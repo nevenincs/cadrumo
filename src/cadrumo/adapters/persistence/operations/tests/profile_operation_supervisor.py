@@ -19,6 +19,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
@@ -154,6 +155,7 @@ def register_subject(label: str = "Profile operation subject") -> UUID:
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             profile_create_context=create_context,
             profile_decode_context=decode_context,
+            authority=pinned_operation_for_tests(),
         )
     return UUID(enrolled.profile_id)
 

@@ -314,7 +314,6 @@ def prepare_profile_export(
     require_profile_record_session(
         pointer.bucket_id,
         profile_decode_context=profile_decode_context,
-        authority=authority_operation,
     )
     bundle = _serialize_export_bundle(
         pointer.bucket_id,
@@ -710,7 +709,7 @@ def _render_export_payload(
     bundle: UserProfilePortableExport,
     *,
     request: ProfileBundleExportRequest,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     if request.transport is ProfileBundleExportTransport.CLEARTEXT_LOCAL:
         if request.passphrase is not None:
@@ -718,11 +717,9 @@ def _render_export_payload(
                 translated_message="errors.fail.profile_export",
                 context={"export_mode": "cleartext", "passphrase_supplied": True},
             )
-        if authority is not None:
-            from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
+        from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
 
-            return dump_governed_model_json(bundle, authority=authority, indent=2)
-        return bundle.model_dump_json(indent=2)
+        return dump_governed_model_json(bundle, authority=authority, indent=2)
     if request.passphrase is None:
         raise ProfileExportError(
             translated_message="errors.fail.profile_export",

@@ -25,6 +25,7 @@ from cadrumo.domain.iva.classification import (
 from cadrumo.domain.iva.components import category_cuota_is_zero_by_law, registry_category_projection
 from cadrumo.domain.iva.flow import IvaFlowDirection, derive_flow_for_classification
 from cadrumo.domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory, IvaRateKind, IvaTerritorialScope
+from dev.registry.compiler.authority import compiled_bundled_authority
 
 from .ledger_iva_aggregation_support import (
     M303_AUTOREPERCUTIDO_INTRACOMUNITARIA_DEDUCIBLE_CASILLA,
@@ -342,7 +343,9 @@ def test_64_advisory_no_longer_fires_on_aic_or_import() -> None:
         iva=Decimal("33.00"),
         deduction_fact_kind=IvaDeductionFactKind.from_registry("import_current"),
     )
-    assert unsupported_ledger_iva_observations(revision, (aic, import_row)) == ()
+    assert (
+        unsupported_ledger_iva_observations(revision, (aic, import_row), authority=compiled_bundled_authority()) == ()
+    )
 
 
 def test_64_advisory_residual_flagged_set_is_empty_for_all_declarable_categories() -> None:
@@ -368,76 +371,82 @@ def test_64_advisory_residual_flagged_set_is_empty_for_all_declarable_categories
             effective_date=revision.valid_from,
             authority=operation,
         ).all_categories
-    non_declarable = {
-        IvaCategory("recargo_equivalencia"),
-        IvaCategory("unknown"),
-        IvaCategory("erroneous_invoice"),
-    }
-    rate_for_category = {
-        IvaCategory("domestic_reduced"): IvaRateKind("reduced"),
-        IvaCategory("domestic_super_reduced"): IvaRateKind("super_reduced"),
-    }
-    # The rate each probe row states it carried. Stated rather than inferred from
-    # the tier: this sweep is about routing, so the ordinary rate is the truthful
-    # one here, and a probe that ever means a transitional rate must say so.
-    ordinary_rate_for_tier = {
-        IvaRateKind("general"): Decimal("0.21"),
-        IvaRateKind("reduced"): Decimal("0.10"),
-        IvaRateKind("super_reduced"): Decimal("0.04"),
-    }
-    # Imports are an inbound purchase the operator received; everything else here
-    # is an outbound sale/supply the operator issued. This is the realistic
-    # invoice direction the live classifier produces per category.
-    received_categories = {IvaCategory("import_third_country")}
-    deduction_kind_by_input_category = {
-        IvaCategory("domestic_reverse_charge"): IvaDeductionFactKind.from_registry("domestic_current"),
-        IvaCategory("intra_community_acquisition_reverse_charge"): IvaDeductionFactKind.from_registry(
-            "intra_eu_current"
-        ),
-        IvaCategory("intra_community_service_acquisition_reverse_charge"): IvaDeductionFactKind.from_registry(
-            "intra_eu_current"
-        ),
-        IvaCategory("import_third_country"): IvaDeductionFactKind.from_registry("import_current"),
-    }
+        non_declarable = {
+            IvaCategory("recargo_equivalencia"),
+            IvaCategory("unknown"),
+            IvaCategory("erroneous_invoice"),
+        }
+        rate_for_category = {
+            IvaCategory("domestic_reduced"): IvaRateKind("reduced"),
+            IvaCategory("domestic_super_reduced"): IvaRateKind("super_reduced"),
+        }
+        # The rate each probe row states it carried. Stated rather than inferred from
+        # the tier: this sweep is about routing, so the ordinary rate is the truthful
+        # one here, and a probe that ever means a transitional rate must say so.
+        ordinary_rate_for_tier = {
+            IvaRateKind("general"): Decimal("0.21"),
+            IvaRateKind("reduced"): Decimal("0.10"),
+            IvaRateKind("super_reduced"): Decimal("0.04"),
+        }
+        # Imports are an inbound purchase the operator received; everything else here
+        # is an outbound sale/supply the operator issued. This is the realistic
+        # invoice direction the live classifier produces per category.
+        received_categories = {IvaCategory("import_third_country")}
+        deduction_kind_by_input_category = {
+            IvaCategory("domestic_reverse_charge"): IvaDeductionFactKind.from_registry("domestic_current"),
+            IvaCategory("intra_community_acquisition_reverse_charge"): IvaDeductionFactKind.from_registry(
+                "intra_eu_current"
+            ),
+            IvaCategory("intra_community_service_acquisition_reverse_charge"): IvaDeductionFactKind.from_registry(
+                "intra_eu_current"
+            ),
+            IvaCategory("import_third_country"): IvaDeductionFactKind.from_registry("import_current"),
+        }
 
-    flagged: list[tuple[str, str]] = []
-    for category in categories:
-        if category in non_declarable or category in registry_category_projection(
-            "cuota_less_m303", effective_date=date(_YEAR, 6, 15)
-        ):
-            continue
-        invoice_direction = InvoiceKind.RECEIVED if category in received_categories else InvoiceKind.ISSUED
-        # Cuota-less-by-law is a (category, SIDE) fact, while
-        # registry cuota-less projection is keyed on the category alone, so the
-        # skip above cannot express it. Domestic reverse charge forces the
-        # distinction: the recipient self-assesses a real cuota, while the
-        # supplier repercutes nothing under LIVA art. 84.Uno.2. Synthesising a
-        # cuota on the supplier's side builds an operation that cannot exist --
-        # the row the ingest guard refuses -- so the advisory would flag an
-        # impossible probe rather than an unrouted euro.
-        #
-        # Flip to the side that bears the cuota rather than dropping the category:
-        # skipping it would leave the reverse-charge tail probed on NEITHER side,
-        # which is the coverage this module exists to assert.
-        if category_cuota_is_zero_by_law(category, invoice_direction, effective_date=date(_YEAR, 6, 15)):
-            invoice_direction = InvoiceKind.RECEIVED if invoice_direction is InvoiceKind.ISSUED else InvoiceKind.ISSUED
-            if category_cuota_is_zero_by_law(category, invoice_direction, effective_date=date(_YEAR, 6, 15)):
+        flagged: list[tuple[str, str]] = []
+        for category in categories:
+            if category in non_declarable or category in registry_category_projection(
+                "cuota_less_m303", effective_date=date(_YEAR, 6, 15), authority=operation
+            ):
                 continue
-        flow = derive_flow_for_classification(
-            category=category, invoice_direction=invoice_direction, effective_date=_ON_DATE
-        )
-        probe_tier = rate_for_category.get(category, IvaRateKind("general"))
-        observation = ledger_iva_aggregation_observation(
-            ledger_id=f"probe-{category.value}",
-            category=category,
-            rate_kind=probe_tier,
-            applied_rate=ordinary_rate_for_tier[probe_tier],
-            flow=flow,
-            iva=Decimal("10.00"),
-            deduction_fact_kind=deduction_kind_by_input_category.get(category),
-        )
-        if unsupported_ledger_iva_observations(revision, (observation,)):
-            flagged.append((category.value, flow.value))
+            invoice_direction = InvoiceKind.RECEIVED if category in received_categories else InvoiceKind.ISSUED
+            # Cuota-less-by-law is a (category, SIDE) fact, while
+            # registry cuota-less projection is keyed on the category alone, so the
+            # skip above cannot express it. Domestic reverse charge forces the
+            # distinction: the recipient self-assesses a real cuota, while the
+            # supplier repercutes nothing under LIVA art. 84.Uno.2. Synthesising a
+            # cuota on the supplier's side builds an operation that cannot exist --
+            # the row the ingest guard refuses -- so the advisory would flag an
+            # impossible probe rather than an unrouted euro.
+            #
+            # Flip to the side that bears the cuota rather than dropping the category:
+            # skipping it would leave the reverse-charge tail probed on NEITHER side,
+            # which is the coverage this module exists to assert.
+            if category_cuota_is_zero_by_law(
+                category, invoice_direction, effective_date=date(_YEAR, 6, 15), authority=operation
+            ):
+                invoice_direction = (
+                    InvoiceKind.RECEIVED if invoice_direction is InvoiceKind.ISSUED else InvoiceKind.ISSUED
+                )
+                if category_cuota_is_zero_by_law(
+                    category, invoice_direction, effective_date=date(_YEAR, 6, 15), authority=operation
+                ):
+                    continue
+            flow = derive_flow_for_classification(
+                category=category, invoice_direction=invoice_direction, effective_date=_ON_DATE, authority=operation
+            )
+            probe_tier = rate_for_category.get(category, IvaRateKind("general"))
+            observation = ledger_iva_aggregation_observation(
+                ledger_id=f"probe-{category.value}",
+                category=category,
+                rate_kind=probe_tier,
+                applied_rate=ordinary_rate_for_tier[probe_tier],
+                flow=flow,
+                iva=Decimal("10.00"),
+                deduction_fact_kind=deduction_kind_by_input_category.get(category),
+            )
+            if unsupported_ledger_iva_observations(revision, (observation,), authority=operation):
+                flagged.append((category.value, flow.value))
 
     assert flagged == [], f"#64 advisory residual must be empty; still flagged: {sorted(flagged)}"
 

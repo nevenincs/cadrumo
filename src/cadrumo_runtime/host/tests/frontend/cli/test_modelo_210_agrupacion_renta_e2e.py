@@ -31,7 +31,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import (
     persona_facts_beneath,
 )
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
@@ -144,7 +144,9 @@ def _verify_plazo_notices(calculation_revision_id: str) -> tuple[dict[str, objec
     return tuple(notices)
 
 
-def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path(tmp_path: Path) -> None:
+def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Real 0A calculation retains compatible rows but still uses manual casilla 5.
 
     The rows total EUR 300 while the declared ``rendimientos_integros`` is EUR
@@ -157,7 +159,7 @@ def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path
             tipo_renta_code="01",
             importe=Decimal("100.00"),
             tipo_gravamen=Decimal("0.24"),
-            pagador_mode=resolve_m210_payer_mode("single_payer", effective_date=_CLOCK.date()),
+            pagador_mode=resolve_m210_payer_mode("single_payer", effective_date=_CLOCK.date(), authority=operation),
             pagador_id="ES-PAGADOR-1",
             deriva_de_bien_derecho=True,
             bien_derecho_id="ES-INMUEBLE-1",
@@ -167,7 +169,7 @@ def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path
             tipo_renta_code="01",
             importe=Decimal("200.00"),
             tipo_gravamen=Decimal("0.24"),
-            pagador_mode=resolve_m210_payer_mode("single_payer", effective_date=_CLOCK.date()),
+            pagador_mode=resolve_m210_payer_mode("single_payer", effective_date=_CLOCK.date(), authority=operation),
             pagador_id="ES-PAGADOR-1",
             deriva_de_bien_derecho=True,
             bien_derecho_id="ES-INMUEBLE-1",
@@ -296,6 +298,7 @@ def test_calculate_and_verify_project_exactly_one_grounded_qualified_plazo_notic
     text_tipo_renta: str,
     expected_resultado: str,
     expected_window: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Real calculation and verification retain one identical grounded notice."""
     with _secure_backend(tmp_path) as bucket_id:
@@ -334,6 +337,7 @@ def test_calculate_and_verify_project_exactly_one_grounded_qualified_plazo_notic
                             pagador_mode=resolve_m210_payer_mode(
                                 "multiple_payers_code_35" if tipo_renta_code == "35" else "single_payer",
                                 effective_date=_CLOCK.date(),
+                                authority=operation,
                             ),
                             pagador_id=None if tipo_renta_code == "35" else "ES-PAGADOR-1",
                             deriva_de_bien_derecho=True,

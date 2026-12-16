@@ -241,7 +241,10 @@ def test_no_evidence_transaction_does_not_trigger_consent_gate_and_uploads_no_ev
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         txn = _transaction(evidence_id=None)
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((txn,)))
+        repository.save(
+            TransactionCatalogue.from_transactions((txn,), authority=_authority_operation_for_test),
+            operation=_authority_operation_for_test,
+        )
 
         # No consent posture left to assert: the read is on-host either way. What
         # this case is actually about -- a transaction carrying NO evidence -- is

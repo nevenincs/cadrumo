@@ -161,6 +161,7 @@ def _write(persona: MaterialisedPersona, shape: Household) -> None:
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=_record(persona),
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         )
     if shape.stated:
         apply_profile_fact_changes(
@@ -169,6 +170,7 @@ def _write(persona: MaterialisedPersona, shape: Household) -> None:
             door=ProfileFactWriteDoor.MANAGER_DESCENDANTS,
             expected_record=_record(persona),
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         )
 
 

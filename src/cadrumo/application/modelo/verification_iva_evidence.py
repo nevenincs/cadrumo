@@ -38,7 +38,7 @@ from .verification_preconditions import (
 )
 
 if TYPE_CHECKING:
-    pass
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 _SELECTED_SCOPE_EVIDENCE_REASONS = frozenset(
@@ -98,6 +98,7 @@ def unrecordable_deduction_documents(
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     *,
     rectification_evidence_recordable: bool,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[UnrecordableDeductionDocument, ...]:
     """Read each held-back row's registry-required supporting authority.
 
@@ -116,7 +117,7 @@ def unrecordable_deduction_documents(
     transaction_ids = selected_scope_transaction_ids(target)
     if not transaction_ids:
         return ()
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     documents: list[UnrecordableDeductionDocument] = []
     for transaction_id in sorted(transaction_ids):
         transaction = catalogue.get(transaction_id)
@@ -126,6 +127,7 @@ def unrecordable_deduction_documents(
             kind=transaction.deduction_fact_kind,
             category=transaction.iva_category,
             effective_date=transaction_operation_date(transaction),
+            authority=operation,
         )
         scenario = None if authority is None else UNRECORDABLE_DEDUCTION_SCENARIOS.get(authority.value)
         if authority is None or scenario is None:
@@ -149,6 +151,7 @@ def cuota_disagreeing_documents(
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     *,
     excluded_transaction_ids: tuple[str, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CuotaDisagreeingDocument, ...]:
     """Read each held-back row's base, tipo and cuota, keeping the rows whose cuota disagrees.
 
@@ -162,7 +165,7 @@ def cuota_disagreeing_documents(
     transaction_ids = selected_scope_transaction_ids(target) - set(excluded_transaction_ids)
     if not transaction_ids:
         return ()
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     documents: list[CuotaDisagreeingDocument] = []
     for transaction_id in sorted(transaction_ids):
         transaction = catalogue.get(transaction_id)
@@ -307,6 +310,7 @@ def append_iva_selected_scope_evidence_finding(
     rectification_evidence_recordable: bool,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Append specific and general IVA evidence refusals without dropping persisted issues.
 
@@ -316,10 +320,11 @@ def append_iva_selected_scope_evidence_finding(
         target,
         transaction_repository,
         rectification_evidence_recordable=rectification_evidence_recordable,
+        operation=operation,
     )
     unrecordable_transaction_ids = tuple(document.transaction.transaction_id for document in documents)
     cuota_documents = cuota_disagreeing_documents(
-        target, transaction_repository, excluded_transaction_ids=unrecordable_transaction_ids
+        target, transaction_repository, excluded_transaction_ids=unrecordable_transaction_ids, operation=operation
     )
     for cuota_document in cuota_documents:
         cuota_finding = cuota_disagreement_finding(cuota_document)

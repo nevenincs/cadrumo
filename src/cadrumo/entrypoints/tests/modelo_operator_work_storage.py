@@ -92,6 +92,7 @@ from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_work_lifecycle_ports,
 )
 
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .production_operation_registry import production_operation_registry
 
 SEEDED_AT = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
@@ -207,7 +208,7 @@ class SeededOperatorWork:
             operation_contracts=production_operation_registry().public_contract_set,
             issued_at=issued_at,
             observation_repository=self.ports.observation_repository,
-            filing_catalogue=self.ports.filing_repository.load(),
+            filing_catalogue=self.ports.filing_repository.load(operation=published_authority_operation()),
         )
 
     def renew(self, baseline: ModeloEditBaselineV1) -> ModeloEditRenewalResultV1:
@@ -219,7 +220,7 @@ class SeededOperatorWork:
             operation=self.operation,
             operation_contracts=production_operation_registry().public_contract_set,
             observation_repository=self.ports.observation_repository,
-            filing_catalogue=self.ports.filing_repository.load(),
+            filing_catalogue=self.ports.filing_repository.load(operation=published_authority_operation()),
         )
 
     def sibling(self, period_code: str) -> SeededOperatorWork:
@@ -291,6 +292,7 @@ class SeededOperatorWork:
             profile_id=UUID(self.work_unit.bucket_id),
             subject_ref=request.subject_ref,
             input_json=request.payload.model_dump_json(),
+            authority=self.operation,
         )
         typed_request = OperationRequest(
             definition_id=request.definition_id,

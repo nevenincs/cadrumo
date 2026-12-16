@@ -42,7 +42,7 @@ _SUPPORTED_YEARS = tuple(range(filing_year_envelope().floor, filing_year_envelop
 def _calendar(year: int, operation: PinnedAuthorityOperation, **extra: object) -> OverviewCalendar:
     values = {**_FACTS, **extra}
     return build_overview_calendar(
-        taxpayer_profile_from_mapping(values, tax_id_default="12345678Z"),
+        taxpayer_profile_from_mapping(values, tax_id_default="12345678Z", authority=operation),
         OverviewCalendarRange(from_date=date(year, 1, 1), to_date=date(year + 1, 1, 31)),
         operation=operation,
         today=date(year, 6, 1),

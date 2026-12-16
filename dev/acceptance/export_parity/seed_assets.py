@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import cast
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .scenario import (
@@ -161,13 +162,13 @@ class AssetSeedStage(SeedState):
                 stage=f"{stage}.bienes_inversion",
             )
 
-    def amortization(self, year: int) -> None:
+    def amortization(self, year: int, *, authority: GovernedFactSource) -> None:
         """Forecast and claim each registered asset's charge for ``year``, as the operator would."""
         stage = f"amortization:{year}"
         if not self._stage(stage):
             return
         settled = True
-        for asset in scenario_assets():
+        for asset in scenario_assets(authority=authority):
             if asset.in_service.year > year or not self._pending(f"claim-{asset.asset_id}-{year}"):
                 continue
             settled &= self._attempt(lambda asset=asset: self._claim(asset, year))

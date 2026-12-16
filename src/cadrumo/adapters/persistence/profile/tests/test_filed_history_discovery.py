@@ -208,11 +208,11 @@ def test_every_nominated_modelo_is_one_the_registry_actually_models() -> None:
 
 
 def test_an_out_of_scope_modelo_is_absent() -> None:
-    from cadrumo.domain.calculations.registry.modelo_obligation_scope import OUT_OF_SCOPE_OBLIGATIONS
+    from cadrumo.domain.calculations.registry.modelo_obligation_scope import resolve_modelo_obligation_scope
 
     with bundled_indexed_authority().operation() as operation:
         grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
-    out_of_scope = {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
+        out_of_scope = {str(code) for code in resolve_modelo_obligation_scope(authority=operation)[0]}
     assert out_of_scope
     assert not set(grid.modelos) & out_of_scope
 

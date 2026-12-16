@@ -146,7 +146,7 @@ def _pinned(query: ReferenceQuery, operation: PinnedAuthorityOperation) -> BaseM
         return catalogue.list_apoderado_scopes(operation=operation)
     if read is ReferenceRead.CATEGORIES:
         # The category vocabularies are governed facts, read under the pin.
-        return catalogue.read_ledger_categories()
+        return catalogue.read_ledger_categories(operation=operation)
     if read is ReferenceRead.BINDINGS:
         return _bindings(query, operation)
     return _pinned_modelo(query, operation)

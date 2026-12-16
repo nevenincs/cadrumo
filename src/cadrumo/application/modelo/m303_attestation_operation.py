@@ -166,7 +166,7 @@ class ModeloWorkM303AttestationExecutor:
                 )
                 if unit.bucket_id != bucket_id:
                     raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-                if str(unit.modelo) != form_for_role("iva.periodic"):
+                if str(unit.modelo) != form_for_role("iva.periodic", authority=context.authority_operation):
                     raise request_attestation_unadmissible(
                         RequestAttestationRefusal.NOT_MODELO_303_WORK_UNIT, work_unit_id=unit.work_unit_id
                     )

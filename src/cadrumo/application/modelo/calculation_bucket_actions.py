@@ -19,6 +19,8 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -370,6 +372,7 @@ def _resolved_m210_gross_income_mode(
     casilla_inputs: Mapping[CasillaId, Decimal] | None,
     text_casilla_inputs: Mapping[CasillaId, str] | None,
     detail_rows: tuple[ModeloDetailRow, ...],
+    authority: GovernedFactSource,
 ) -> M210GrossIncomeSourceMode | None:
     """Resolve the M210 gross-income source mode and refuse the overrides it forbids.
 
@@ -378,7 +381,7 @@ def _resolved_m210_gross_income_mode(
     agrupacion rows are each refused here rather than silently losing to the
     ledger projection downstream.
     """
-    mode = m210_gross_source_mode(work_unit, m210_gross_income_source_mode)
+    mode = m210_gross_source_mode(work_unit, m210_gross_income_source_mode, authority=authority)
     reject_manual_m210_gross_income_override_in_ledger_mode(
         mode=mode,
         casilla_inputs=casilla_inputs or {},
@@ -387,6 +390,7 @@ def _resolved_m210_gross_income_mode(
         mode=mode,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
         text_casilla_inputs=text_casilla_inputs or {},
+        authority=authority,
     )
     reject_manual_m210_agrupacion_rows_in_ledger_mode(
         mode=mode,
@@ -451,15 +455,18 @@ def refuse_empty_retenciones_window(
         invoice_catalogue=ports.invoice_catalogue_read_ports,
     )
     refusal = resolver.empty_window_refusal(
-        CalculationSourceContext(
-            bucket_id=work_unit.bucket_id,
-            work_unit_id=work_unit.work_unit_id,
-            modelo=work_unit.modelo,
-            filing_year=work_unit.filing_year,
-            period=work_unit.period,
-            revision=snapshot.revision,
-            profile=checked_profile,
-            operation=ports.operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=work_unit.bucket_id,
+                work_unit_id=work_unit.work_unit_id,
+                modelo=work_unit.modelo,
+                filing_year=work_unit.filing_year,
+                period=work_unit.period,
+                revision=snapshot.revision,
+                profile=checked_profile,
+                operation=ports.operation,
+            ),
+            authority=ports.operation,
         )
     )
     if refusal is not None:
@@ -498,6 +505,7 @@ def _prepare_bucket_aggregation_calculation(
         casilla_inputs=validated_casilla_inputs,
         text_casilla_inputs=text_casilla_inputs,
         detail_rows=detail_rows,
+        authority=operation,
     )
     caller_binding_values = binding_values or {}
     stated_records_none = stated_records_none_binding_ids(
@@ -815,6 +823,7 @@ def _bucket_aggregation_source_diagnostics(
         with_element_names(source_diagnostics, ports.activity_asset_history_repository),
         transactions=transaction_repository,
         invoices=ports.invoice_catalogue_read_ports.invoice_reader,
+        operation=ports.operation,
     )
 
 
@@ -905,7 +914,7 @@ def _stated_prior_compensation_decision(
     """
     work_unit = preparation.work_unit
     owned = iva_wallet_owned_binding_ids_for_revision(
-        modelo_id=str(work_unit.modelo), revision_id=preparation.snapshot.revision.id
+        modelo_id=str(work_unit.modelo), revision_id=preparation.snapshot.revision.id, authority=ports.operation
     )
     stated = [binding_id for binding_id in owned if binding_id in value_attestations]
     if not stated:

@@ -63,6 +63,7 @@ from .schema_input_kind import InputKind
 from .schema_surfaces import CasillaDefinition
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
@@ -595,7 +596,7 @@ def binding_source_modelo(binding: BindingDefinition) -> ModeloId | None:
             return None
 
 
-def validate_binding_selector_shape(binding: BindingDefinition) -> list[str]:
+def validate_binding_selector_shape(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a binding against its provider kind's single enrolled validator.
 
     Dispatch is one join through the canonical enrollment authority: the
@@ -613,4 +614,4 @@ def validate_binding_selector_shape(binding: BindingDefinition) -> list[str]:
     preserving the underlying pydantic field error, so the snapshot-build gate
     collects every failure across a revision in one pass.
     """
-    return validator_for(binding.source)(binding)
+    return validator_for(binding.source)(binding, authority=authority)

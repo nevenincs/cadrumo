@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from ....domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ....domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -15,7 +16,6 @@ from ....domain.contribuyente.inventory.closing_value_facts import (
     InventoryClosingValueFacts,
     build_closing_authority_record,
 )
-from ....domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ....domain.contribuyente.inventory.records import InventoryLedger, InventoryLedgerDocument, ValuationMethod
 from ....domain.filing_evidence import FilingEvidenceReference
 

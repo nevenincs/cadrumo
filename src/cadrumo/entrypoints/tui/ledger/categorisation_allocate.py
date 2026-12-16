@@ -87,6 +87,14 @@ class LedgerAllocateScreen(CategorisationScreen):
         async def write() -> bool:
             result = await self.door(request)
             transaction = result.transaction
+            if transaction is None:
+                example = result.category_example or "-"
+                self.show_outcome(
+                    lambda: tr(
+                        "cli.ledger.errors.unknown_category", category=request.category_id or "", example=example
+                    )
+                )
+                return False
             classification = classification_label(transaction.business_classification)
             share = transaction.business_pct or "-"
             self.show_outcome(

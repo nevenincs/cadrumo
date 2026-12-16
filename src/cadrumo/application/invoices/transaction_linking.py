@@ -16,6 +16,7 @@ from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.secure_object_write import SecureObjectWrite
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.errors import InvoiceLinkError
 from ...domain.invoices.models import Invoice
@@ -131,6 +132,7 @@ def link_invoice_transaction_repositories(
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None = None,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     extra_writes: tuple[SecureObjectWrite, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> InvoiceTransactionLinkResult:
     """Persist a bidirectional invoice link as one all-or-nothing write.
 
@@ -161,6 +163,7 @@ def link_invoice_transaction_repositories(
             history. Treated as opaque: this service commits them atomically
             with the two catalogues but never inspects or constructs them, so
             the invoice layer stays free of event-history concerns.
+        operation: The pinned authority operation the caller holds.
 
     Both repositories are application-owned co-commit ports. Their concrete
     secure-object implementations are supplied by an outer composition root;
@@ -181,7 +184,7 @@ def link_invoice_transaction_repositories(
     # The link changes one invoice: it is read and written by its key, guarded
     # on that row, so a concurrent change to it refuses before either side is
     # replaced and no other invoice is read or contended with.
-    invoice_catalogue = invoices_repo.load_by_ids((invoice_id,))
+    invoice_catalogue = invoices_repo.load_by_ids((invoice_id,), operation=operation)
     invoice = invoice_catalogue.get(invoice_id)
     if invoice is None:
         raise InvoiceLinkError(
@@ -200,13 +203,13 @@ def link_invoice_transaction_repositories(
 
     def invoice_writes(result: InvoiceTransactionLinkResult) -> tuple[SecureObjectWrite, ...]:
         return invoices_repo.guarded_row_writes(
-            tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values())
+            tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values()), operation=operation
         )
 
     if isinstance(transactions_repo, TransactionRowWriterProtocol):
         # The link changes one movement: it is read and written by its key,
         # guarded on that row, so no other movement is read or contended with.
-        opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()})
+        opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()}, operation=operation)
         result = link_invoice_transaction_catalogues(
             invoice_catalogue,
             opened,
@@ -217,9 +220,10 @@ def link_invoice_transaction_repositories(
             opened.transactions[result.transaction_id],
             result.transactions.transactions[result.transaction_id],
             (*invoice_writes(result), *extra_writes),
+            operation=operation,
         )
         return result
-    transactions, transaction_revision_id = transactions_repo.load_revisioned()
+    transactions, transaction_revision_id = transactions_repo.load_revisioned(operation=operation)
     result = link_invoice_transaction_catalogues(
         invoice_catalogue,
         transactions,
@@ -230,6 +234,7 @@ def link_invoice_transaction_repositories(
         result.transactions,
         expected_revision_id=transaction_revision_id,
         extra_writes=(*invoice_writes(result), *extra_writes),
+        operation=operation,
     )
     return result
 

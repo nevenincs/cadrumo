@@ -17,19 +17,20 @@ over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -66,6 +67,7 @@ def _invoice(year: int, *, linked: tuple[str, ...] = (), authority: GovernedFact
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "INV-US-0315",
@@ -121,7 +123,9 @@ def _declared(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal]:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(year: int, operation: GovernedFactSource) -> None:
+def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(
+    year: int, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, authority=operation)
 
     screen = _screen(invoice, year, ())
@@ -134,7 +138,9 @@ def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_famil
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(year: int, operation: GovernedFactSource) -> None:
+def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(
+    year: int, operation: GovernedFactSource
+) -> None:
     movement = _paying_movement()
     invoice = _invoice(year, linked=(movement.transaction_id,), authority=operation)
 

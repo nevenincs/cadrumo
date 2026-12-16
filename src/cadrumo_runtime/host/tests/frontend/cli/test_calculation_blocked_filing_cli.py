@@ -151,7 +151,10 @@ def _plant_current(
         planted = with_issues.model_copy(
             update={"calculation_revision_id": derive_calculation_revision_id_from_revision(with_issues)}
         )
-        calculations.save(upsert_calculation_revision(calculations.load(operation=operation), planted))
+        calculations.save(
+            upsert_calculation_revision(calculations.load(operation=operation), planted, authority=operation),
+            operation=operation,
+        )
 
         def advance(catalogue: WorkUnitCatalogue) -> WorkUnitCatalogue:
             unit = catalogue.get(work_unit_id)

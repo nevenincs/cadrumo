@@ -29,6 +29,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import list_current_profile_custody_capsule_ids
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -78,6 +79,7 @@ def _register(label: str, *, facts: Mapping[str, str]) -> None:
         facts=tuple(UserProfileFact(path=path, value=value) for path, value in facts.items()),
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
 
 

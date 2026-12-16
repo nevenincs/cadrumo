@@ -15,6 +15,7 @@ from ....period import calculation_filing_date
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
 from ..errors import CasillaConstraintViolationError
 from ..formula_runtime import calculate_registry_snapshot
+from ..governed_fact_scope import GovernedFactSource
 from ..ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ..schema import ModeloDefinition, ModeloRevision
 from ..schema_catalogues import RegistryCatalogues
@@ -63,6 +64,7 @@ def calculate(
     row_bases: dict[str, Decimal],
     period: str | None = None,
     manual_inputs: dict[str, Decimal] | None = None,
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, Decimal]:
     """Calculate one edition with an empty ledger and the promotor's autoconsumo as stated."""
     modelo, catalogues = load_modelo_303()
@@ -93,7 +95,9 @@ def calculate(
         **{validated_casilla_id(RATE_ROWS[row][0]): base for row, base in row_bases.items()},
         **{validated_casilla_id(name): value for name, value in (manual_inputs or {}).items()},
     }
-    filing_period = calculation_filing_date(Period.from_year_and_code(revision.valid_from.year, period))
+    filing_period = calculation_filing_date(
+        Period.from_year_and_code(revision.valid_from.year, period), authority=authority
+    )
     result = calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
@@ -118,7 +122,10 @@ def prorrata_cnae_width(revision: ModeloRevision, casilla_id: str = "500") -> in
 
 
 def check_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_edition(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], row: str
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    row: str,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Oracle: 1,400,000 of construction cost self-supplied at one rate, nothing else in the period.
 
@@ -132,7 +139,7 @@ def check_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_e
     base = Decimal("1400000")
     cuota = (base * rate).quantize(Decimal("0.01"))
     for revision in revisions(load_modelo_303):
-        values = calculate(load_modelo_303, revision, profile_base=base, row_bases={row: base})
+        values = calculate(load_modelo_303, revision, profile_base=base, row_bases={row: base}, authority=authority)
         assert box(values, base_box) == base, revision.id
         assert box(values, f"iva.cuota-devengada.{row}") == cuota, revision.id
         assert box(values, "27") == cuota, revision.id
@@ -147,21 +154,25 @@ def check_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_e
 
 
 def check_the_rate_row_cuota_is_proportional_to_the_base_it_is_given(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], *, authority: GovernedFactSource
 ) -> None:
     """Anti-tautology: one base in two rows yields cuotas in the ratio of their statutory rates."""
     revision = revisions(load_modelo_303)[-1]
     base = Decimal("700000")
-    reducido = calculate(load_modelo_303, revision, profile_base=base, row_bases={"reducido": base})
-    general = calculate(load_modelo_303, revision, profile_base=base, row_bases={"general": base})
+    reducido = calculate(
+        load_modelo_303, revision, profile_base=base, row_bases={"reducido": base}, authority=authority
+    )
+    general = calculate(load_modelo_303, revision, profile_base=base, row_bases={"general": base}, authority=authority)
     assert box(reducido, "iva.cuota-devengada.reducido") == Decimal("70000.00")
     assert box(general, "iva.cuota-devengada.general") == Decimal("147000.00")
-    doubled = calculate(load_modelo_303, revision, profile_base=base * 2, row_bases={"general": base * 2})
+    doubled = calculate(
+        load_modelo_303, revision, profile_base=base * 2, row_bases={"general": base * 2}, authority=authority
+    )
     assert box(doubled, "iva.cuota-devengada.general") == Decimal("2") * box(general, "iva.cuota-devengada.general")
 
 
 def check_every_edition_refuses_a_profile_base_the_rate_rows_do_not_account_for(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], *, authority: GovernedFactSource
 ) -> None:
     """The profile's rate-less base cannot reach [27] alone; the reconciling guard is blocking.
 
@@ -177,11 +188,11 @@ def check_every_edition_refuses_a_profile_base_the_rate_rows_do_not_account_for(
             'equals(["iva.autoconsumo.promotor.base", "iva.autoconsumo.promotor.base.por-tipo"])'
         )
         assert predicate.finding_kind is VerificationFindingKind.BLOCKING_RULE, revision.id
-        unsplit = calculate(load_modelo_303, revision, profile_base=base, row_bases={})
+        unsplit = calculate(load_modelo_303, revision, profile_base=base, row_bases={}, authority=authority)
         assert box(unsplit, "iva.autoconsumo.promotor.base") == base, revision.id
         assert unsplit[BASE_POR_TIPO] == Decimal("0"), revision.id
         assert box(unsplit, "27") == Decimal("0"), revision.id
-        split = calculate(load_modelo_303, revision, profile_base=base, row_bases=split_rows)
+        split = calculate(load_modelo_303, revision, profile_base=base, row_bases=split_rows, authority=authority)
         assert split[BASE_POR_TIPO] == base, revision.id
         # 1,000,000 x 10 % + 400,000 x 21 %
         assert box(split, "27") == Decimal("184000.00"), revision.id
@@ -231,7 +242,10 @@ def check_modelo_303_four_digit_cnae_width_has_a_distinct_authority_role(
 
 
 def check_early_2026_112_zero_preserves_prior_result_and_nonzero_is_refused(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], period: str
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    period: str,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Official 2026 transport retains112 while the early-period deduction is inapplicable."""
     modelo, _ = load_modelo_303()
@@ -249,6 +263,7 @@ def check_early_2026_112_zero_preserves_prior_result_and_nonzero_is_refused(
         row_bases={},
         period=period,
         manual_inputs={"112": Decimal("0")},
+        authority=authority,
     )
     assert box(actual, "112") == Decimal("0")
     assert box(actual, "71") == box(actual, "iva.resultado") - box(actual, "70") + box(actual, "109")
@@ -260,6 +275,7 @@ def check_early_2026_112_zero_preserves_prior_result_and_nonzero_is_refused(
             row_bases={},
             period=period,
             manual_inputs={"112": Decimal("1")},
+            authority=authority,
         )
     context = refused.value.context
     assert context is not None
@@ -271,7 +287,10 @@ def check_early_2026_112_zero_preserves_prior_result_and_nonzero_is_refused(
 
 
 def check_later_2026_112_payment_deduction_uses_current_result_formula(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], period: str
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    period: str,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """The actual amended monthly/quarterly branches allow a positive112 payment."""
     modelo, _ = load_modelo_303()
@@ -284,13 +303,14 @@ def check_later_2026_112_payment_deduction_uses_current_result_formula(
         row_bases={},
         period=period,
         manual_inputs={"112": Decimal("1")},
+        authority=authority,
     )
     assert box(actual, "112") == Decimal("1")
     assert box(actual, "71") == box(actual, "iva.resultado") - box(actual, "70") + box(actual, "109") - Decimal("1")
 
 
 def check_historical_2025_contract_keeps_its_prior_casillas_and_result(
-    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]],
+    load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]], *, authority: GovernedFactSource
 ) -> None:
     modelo, _ = load_modelo_303()
     revision = select_revision(modelo, filing_year=_PRIOR_EXERCISE, period="1T")
@@ -300,5 +320,7 @@ def check_historical_2025_contract_keeps_its_prior_casillas_and_result(
     early = select_revision(modelo, filing_year=_SPLIT_EXERCISE, period="01")
     assert {casilla.id for casilla in revision.casillas} == {casilla.id for casilla in early.casillas} - {"112"}
     assert not any(casilla.id == "112" for casilla in revision.casillas)
-    actual = calculate(load_modelo_303, revision, profile_base=Decimal("0"), row_bases={}, period="1T")
+    actual = calculate(
+        load_modelo_303, revision, profile_base=Decimal("0"), row_bases={}, period="1T", authority=authority
+    )
     assert box(actual, "71") == box(actual, "iva.resultado") - box(actual, "70") + box(actual, "109")

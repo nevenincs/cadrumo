@@ -44,6 +44,7 @@ from ...core.amendment_kind_regime import (
 from ...core.casilla_id import CasillaId
 from ...core.period import Period
 from ...domain.calculations.registry.amendment_regime_policy import resolve_amendment_kind_regime_for_period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.result_casillas import canonical_result_amount, result_disposition_casilla_ids
 from ...domain.modelos.filing_record import FilingDeclarationKind
 from .action_errors import AmendmentComplementariaLiabilityDecreaseError, AmendmentKindNotPermittedError
@@ -135,6 +136,8 @@ def _summed_result(
     modelo: str,
     casilla_values: Mapping[CasillaId, Decimal],
     prior_paid_casilla_ids: tuple[CasillaId, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> Decimal | None:
     """Sum the modelo's declared final-result casilla(s) from a casilla-value map.
 
@@ -143,12 +146,13 @@ def _summed_result(
     the liability-direction guard rather than compare against a fabricated
     zero baseline.
     """
-    result_ids = result_disposition_casilla_ids(modelo)
+    result_ids = result_disposition_casilla_ids(modelo, authority=authority)
     if result_ids is None:
         return None
     result = canonical_result_amount(
         modelo,
         {casilla_id: casilla_values[casilla_id] for casilla_id in result_ids if casilla_id in casilla_values},
+        authority=authority,
     )
     if result is None:
         return None
@@ -164,6 +168,7 @@ def assert_complementaria_liability_direction_permitted(
     baseline_casilla_values: Mapping[CasillaId, Decimal],
     corrected_casilla_values: Mapping[CasillaId, Decimal],
     prior_paid_casilla_ids: tuple[CasillaId, ...] = (),
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a pre-rectificativa ``complementaria`` that decreases liability.
 
@@ -194,8 +199,8 @@ def assert_complementaria_liability_direction_permitted(
 
     # A complementaria's result is the additional payment. Compare total
     # liability, including the registry-declared earlier same-period payments.
-    baseline_result = _summed_result(modelo, baseline_casilla_values, prior_paid_casilla_ids)
-    corrected_result = _summed_result(modelo, corrected_casilla_values, prior_paid_casilla_ids)
+    baseline_result = _summed_result(modelo, baseline_casilla_values, prior_paid_casilla_ids, authority=authority)
+    corrected_result = _summed_result(modelo, corrected_casilla_values, prior_paid_casilla_ids, authority=authority)
     if baseline_result is None or corrected_result is None:
         return
 

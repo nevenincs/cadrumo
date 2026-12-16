@@ -16,6 +16,8 @@ from typing import Protocol
 
 from pydantic import SecretStr
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 
 class CertificateHealthBand(StrEnum):
     """Application vocabulary for a certificate's expiry health."""
@@ -91,7 +93,7 @@ ClaveIdentityProbeResult = ClaveIdentityObservation | ClaveIdentityFailure
 class ClaveIdentityProbePort(Protocol):
     """Classify a configured Cl@ve identity at the outbound boundary."""
 
-    def classify(self, raw: str) -> ClaveIdentityProbeResult:
+    def classify(self, raw: str, *, authority: GovernedFactSource) -> ClaveIdentityProbeResult:
         """Return an accepted identity kind or a translated configuration fault."""
         ...
 

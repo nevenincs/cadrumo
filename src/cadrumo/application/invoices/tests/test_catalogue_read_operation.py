@@ -22,6 +22,7 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.iva.schema import InvoiceKind
 from ...exchange_rate_provider import exchange_rate_provider
 from ...operations import profile_guard
@@ -55,7 +56,15 @@ from ..catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumen
 from ..catalogue_selection import InvoiceLookupRefusalReason
 from ..inspection_read_ports import InvoiceInspectionReadPorts
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _OTHER_PROFILE = UUID("6bb00000-0000-4000-8000-0000000000bb")
@@ -163,7 +172,9 @@ def _invoice_snapshot() -> CatalogueInvoiceSnapshot:
             rate_provider=exchange_rate_provider(),
             operation=operation,
         )
-    return CatalogueInvoiceSnapshot.from_invoice(invoice, documents=InvoiceDocumentIndex.from_manifests(()))
+    return CatalogueInvoiceSnapshot.from_invoice(
+        invoice, documents=InvoiceDocumentIndex.from_manifests(()), authority=_pinned_operation()
+    )
 
 
 def test_registration_uses_independent_closed_request_and_result_schemas() -> None:

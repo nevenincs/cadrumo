@@ -36,7 +36,7 @@ from cadrumo.domain.renta.actividad_asset.schedule import (
     schedule_charge,
 )
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .ledger_support import MemoryLedger
 from .register_support import MemoryRepository, memory_register_authority
 from .test_baja_correction import low_value_forecast, low_value_revision
@@ -48,10 +48,10 @@ _FIRST = register_revision().in_service_date.year
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _ASSET = "laptop-1"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..aggregation.source_mesh import CalculationSourceDiagnostic, CalculationSourceRow
 
 if TYPE_CHECKING:
@@ -38,6 +39,7 @@ def with_row_subjects(
     *,
     transactions: TransactionCatalogueRepositoryProtocol,
     invoices: InvoiceCatalogueReader,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Give each diagnostic about one movement or invoice the row it names, read once per calculation."""
     unnamed = [diagnostic for diagnostic in diagnostics if diagnostic.row is None]
@@ -53,12 +55,14 @@ def with_row_subjects(
         return diagnostics
     rows: dict[str, CalculationSourceRow] = {}
     if transaction_ids:
-        for transaction_id, transaction in transactions.load_by_ids(transaction_ids).transactions.items():
+        for transaction_id, transaction in transactions.load_by_ids(
+            transaction_ids, operation=operation
+        ).transactions.items():
             rows[f"t:{transaction_id}"] = CalculationSourceRow.movement(
                 transaction.raw.booked_date, transaction.raw.amount
             )
     if invoice_ids:
-        catalogue = invoices.load()
+        catalogue = invoices.load(operation=operation)
         for invoice_id in invoice_ids:
             invoice = catalogue.invoices.get(invoice_id)
             if invoice is not None:

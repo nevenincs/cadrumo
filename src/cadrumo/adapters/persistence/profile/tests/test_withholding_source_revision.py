@@ -33,8 +33,18 @@ from cadrumo.core.secure_object_write import SecureObjectRevisionAssertion, Secu
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .test_ledger_payment_withholding import YEAR, ledger_payment_withholding_request, payroll_payment
 from .test_withholding_monthly_filer_capture import professional_request, received_professional_invoice
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [
     pytest.mark.integration,
@@ -58,12 +68,14 @@ class _SourceCapture:
     current_revision: Callable[[], str | None]
 
 
-def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -> _SourceCapture:
+def _source_capture(
+    objects: SecureObjectRepository, source_kind: _SourceKind, *, operation: PinnedAuthorityOperation
+) -> _SourceCapture:
     if source_kind is BindingSourceKind.PAYABLE_INVOICE:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        invoice = received_professional_invoice()
-        invoices.save(build_invoice_catalogue((invoice,)))
-        loaded_invoices, revision_id = invoices.load_revisioned()
+        invoice = received_professional_invoice(authority=_pinned_operation())
+        invoices.save(build_invoice_catalogue((invoice,)), operation=operation)
+        loaded_invoices, revision_id = invoices.load_revisioned(operation=operation)
         invoice = loaded_invoices.invoices[invoice.invoice_id]
         capture = build_invoice_withholding_capture(
             invoice,
@@ -71,18 +83,24 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
             request=professional_request(invoice),
             applicable_year=YEAR,
             cadence=quarterly_filer_cadence(YEAR),
+            authority=_pinned_operation(),
         )
 
         def edit_invoice() -> None:
-            invoices.save(build_invoice_catalogue((invoice.model_copy(update={"invoice_number": "CORRECTED-001"}),)))
+            invoices.save(
+                build_invoice_catalogue((invoice.model_copy(update={"invoice_number": "CORRECTED-001"}),)),
+                operation=operation,
+            )
 
         repository = invoices
         edit = edit_invoice
     else:
         transactions = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
         transaction = payroll_payment()
-        transactions.save(TransactionCatalogue.from_transactions((transaction,)))
-        loaded_transactions, revision_id = transactions.load_revisioned()
+        transactions.save(
+            TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
+        )
+        loaded_transactions, revision_id = transactions.load_revisioned(operation=operation)
         transaction = loaded_transactions.transactions[transaction.transaction_id]
         capture = build_ledger_payment_withholding_capture(
             transaction,
@@ -90,11 +108,15 @@ def _source_capture(objects: SecureObjectRepository, source_kind: _SourceKind) -
             request=ledger_payment_withholding_request(transaction),
             applicable_year=YEAR,
             cadence=quarterly_filer_cadence(YEAR),
+            authority=_pinned_operation(),
         )
 
         def edit_transaction() -> None:
             transactions.save(
-                TransactionCatalogue.from_transactions((transaction.model_copy(update={"group_label": "corrected"}),))
+                TransactionCatalogue.from_transactions(
+                    (transaction.model_copy(update={"group_label": "corrected"}),), authority=operation
+                ),
+                operation=operation,
             )
 
         repository = transactions
@@ -121,14 +143,17 @@ def _workflow(
 
 @_SOURCE_KINDS
 def test_source_guarded_capture_reopens_both_projections_and_replays_after_source_edit(
-    tmp_path: Path, source_kind: _SourceKind
+    tmp_path: Path, source_kind: _SourceKind, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Admission control neither advances the source nor changes the command's replay identity."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        source = _source_capture(profile.repository, source_kind)
+        source = _source_capture(profile.repository, source_kind, operation=authority_operation)
         producer, _ = _workflow(profile.repository, source)
         result = producer.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=source.revision_id
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=source.revision_id,
+            authority=_pinned_operation(),
         )
         assert result is not None and not result.mutation.replayed
         assert source.current_revision() == source.revision_id
@@ -156,7 +181,10 @@ def test_source_guarded_capture_reopens_both_projections_and_replays_after_sourc
         fresh_revision = source.current_revision()
         assert fresh_revision is not None and fresh_revision != source.revision_id
         replay = reopened.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=fresh_revision
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=fresh_revision,
+            authority=_pinned_operation(),
         )
         assert replay is not None and replay.mutation.replayed
         assert replay.mutation.baseline == result.mutation.baseline
@@ -165,11 +193,14 @@ def test_source_guarded_capture_reopens_both_projections_and_replays_after_sourc
 
 @_SOURCE_KINDS
 def test_source_edit_after_assertion_preparation_refuses_every_withholding_write(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source_kind: _SourceKind
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    source_kind: _SourceKind,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """A late real source edit aborts projections, head, history, replay key and liability guard together."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        source = _source_capture(profile.repository, source_kind)
+        source = _source_capture(profile.repository, source_kind, operation=authority_operation)
         producer, workflow = _workflow(profile.repository, source)
         before = workflow.load_window(source.scope)
         original_apply_batch = profile.repository.apply_batch
@@ -194,7 +225,10 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
         monkeypatch.setattr(profile.repository, "apply_batch", apply_batch)
         with pytest.raises(WithholdingObservationMutationError) as raised:
             producer.capture(
-                source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=source.revision_id
+                source.command,
+                cadence=quarterly_filer_cadence(YEAR),
+                source_catalogue_revision_id=source.revision_id,
+                authority=_pinned_operation(),
             )
         assert raced
         assert raised.value.refusal_code == "source_revision_changed"
@@ -217,7 +251,10 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
             == ()
         )
         fresh_result = producer.capture(
-            source.command, cadence=quarterly_filer_cadence(YEAR), source_catalogue_revision_id=fresh_revision
+            source.command,
+            cadence=quarterly_filer_cadence(YEAR),
+            source_catalogue_revision_id=fresh_revision,
+            authority=_pinned_operation(),
         )
         assert fresh_result is not None and not fresh_result.mutation.replayed
         assert len(reopened.load_window(source.scope).entries) == 2

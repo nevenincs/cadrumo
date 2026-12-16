@@ -9,19 +9,28 @@ import pytest
 from pydantic import ValidationError
 
 from .....core.identity.nif_iva import NifIvaFormatSpec, NifIvaPrefix
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .. import invoice_row_materialization
 from ..invoice_bindings import M347ThirdPartyOperationProvider
 from ..nif_iva_catalogue import NifIvaCatalogue, NifIvaDefinition
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 @pytest.fixture
@@ -45,7 +54,7 @@ def identification_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
             )
         )
     catalogue = NifIvaCatalogue(definitions=tuple(definitions))
-    monkeypatch.setattr(invoice_row_materialization, "resolve_nif_iva_catalogue", lambda: catalogue)
+    monkeypatch.setattr(invoice_row_materialization, "resolve_nif_iva_catalogue", lambda *, authority: catalogue)
 
 
 @pytest.mark.parametrize(
@@ -66,7 +75,7 @@ def test_nonresident_identification_uses_only_the_declared_country_format(
     expected_number: str,
 ) -> None:
     """Foreign rows leave the Spanish NIF blank and never guess a mismatched prefix."""
-    row = invoice_row_materialization.m347_declarado_identification(identifier, country)
+    row = invoice_row_materialization.m347_declarado_identification(identifier, country, authority=_pinned_operation())
 
     assert row == {
         "declarado_tax_id": "",
@@ -84,7 +93,9 @@ def test_domestic_identification_does_not_require_a_foreign_format_fact(monkeypa
 
     monkeypatch.setattr(invoice_row_materialization, "resolve_nif_iva_catalogue", unexpected_catalogue)
 
-    assert invoice_row_materialization.m347_declarado_identification("B11111112", "ES") == {
+    assert invoice_row_materialization.m347_declarado_identification(
+        "B11111112", "ES", authority=_pinned_operation()
+    ) == {
         "declarado_tax_id": "B11111112",
         "residence_country_code": "",
         "community_iva_number": "",

@@ -250,12 +250,12 @@ def test_proof_and_fallback_admit_the_same_projection_and_leave_base_and_later_e
     base = modelo.revisions[delta.base_revision_id]
     proof = SnapshotCrossCheckProof(snapshot_proof_key(base, modelo_id=modelo.id, **request), base.id)
     with validating_governed_facts(authority):
-        proven = build_validated_snapshot(modelo, authority.catalogues, proof=proof, **request)
-        without_delta = build_validated_snapshot(modelo, baseline, **request)
+        proven = build_validated_snapshot(modelo, authority.catalogues, proof=proof, **request, authority=authority)
+        without_delta = build_validated_snapshot(modelo, baseline, **request, authority=authority)
         for year in (projected.edition_filing_year, delta.last_tax_year + 1):
             ordinary = authority.snapshot(modelo.id, filing_year=year, period=delta.period, grade=_CALCULATION)
             assert ordinary == build_validated_snapshot(
-                modelo, baseline, filing_year=year, period=delta.period, grade=_CALCULATION
+                modelo, baseline, filing_year=year, period=delta.period, grade=_CALCULATION, authority=authority
             )
             assert _calculate(authority, ordinary, delta, 10_000, None).values[_PROVISION] == 500
     assert proven == projected
@@ -329,6 +329,7 @@ def test_full_period_evidence_containment_cannot_be_bypassed_by_a_snapshot_proof
                 period=delta.period,
                 grade=_CALCULATION,
                 proof=admitted_proof,
+                authority=authority,
             )
 
 
@@ -370,6 +371,7 @@ def test_same_result_with_different_evidence_has_different_persisted_calculation
             filing_year=delta.first_tax_year,
             period=delta.period,
             grade=_CALCULATION,
+            authority=authority,
         )
     assert held == operation.reading_snapshot(delta.modelo_id, filing_year=delta.first_tax_year, period=delta.period)
     assert held.snapshot_ref == current.snapshot_ref

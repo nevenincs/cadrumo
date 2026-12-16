@@ -385,7 +385,7 @@ def test_observation_write_failure_rolls_back_entire_external_import_batch(
     )
     baseline_work_units = wu_repo.load()
     baseline_revisions = cr_repo.load(operation=operation)
-    baseline_filings = fr_repo.load()
+    baseline_filings = fr_repo.load(operation=operation)
     baseline_events = bv_repo.load()
     observations = _ConflictingObservationRepository()
     baseline_observation = observations.load_observation("130", work_unit.period)
@@ -417,6 +417,6 @@ def test_observation_write_failure_rolls_back_entire_external_import_batch(
 
     assert wu_repo.load() == baseline_work_units
     assert cr_repo.load(operation=operation) == baseline_revisions
-    assert fr_repo.load() == baseline_filings
+    assert fr_repo.load(operation=operation) == baseline_filings
     assert bv_repo.load() == baseline_events
     assert observations.load_observation("130", work_unit.period) == baseline_observation

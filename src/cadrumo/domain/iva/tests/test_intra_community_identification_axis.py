@@ -74,9 +74,9 @@ def operation() -> Iterator[PinnedAuthorityOperation]:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _registry_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _registry_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _DATE = date(2025, 6, 15)
@@ -573,13 +573,15 @@ def test_the_resolved_treatment_admits_no_cuota_at_all(
     """
     category = _outbound(customer, kind, operation=operation)
 
-    assert category_cuota_is_zero_by_law(category, InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    assert category_cuota_is_zero_by_law(category, InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=operation)
 
 
-def test_a_domestic_treatment_is_not_cuota_less_so_the_check_stays_narrow() -> None:
+def test_a_domestic_treatment_is_not_cuota_less_so_the_check_stays_narrow(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """The precision half: the contradiction must not fire on ordinary invoices."""
     assert not category_cuota_is_zero_by_law(
-        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE
+        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=operation
     )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests import modelo_303_registry_autoconsumo_scenarios as scenarios
 
@@ -13,15 +14,21 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 @pytest.mark.parametrize("row", sorted(scenarios.RATE_ROWS))
 def test_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_edition(row: str) -> None:
-    scenarios.check_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_edition(load_modelo_303, row)
+    scenarios.check_the_promotor_autoconsumo_is_declared_in_the_row_of_its_rate_in_every_edition(
+        load_modelo_303, row, authority=pinned_operation_for_tests()
+    )
 
 
 def test_the_rate_row_cuota_is_proportional_to_the_base_it_is_given() -> None:
-    scenarios.check_the_rate_row_cuota_is_proportional_to_the_base_it_is_given(load_modelo_303)
+    scenarios.check_the_rate_row_cuota_is_proportional_to_the_base_it_is_given(
+        load_modelo_303, authority=pinned_operation_for_tests()
+    )
 
 
 def test_every_edition_refuses_a_profile_base_the_rate_rows_do_not_account_for() -> None:
-    scenarios.check_every_edition_refuses_a_profile_base_the_rate_rows_do_not_account_for(load_modelo_303)
+    scenarios.check_every_edition_refuses_a_profile_base_the_rate_rows_do_not_account_for(
+        load_modelo_303, authority=pinned_operation_for_tests()
+    )
 
 
 def test_modelo_303_workbook_parity_ref_anchors_record_design_layout() -> None:

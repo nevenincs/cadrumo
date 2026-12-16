@@ -27,6 +27,7 @@ from ..application.storage.calc_sheets.records import (
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..core.bucket_pointer import require_active_bucket_id
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..domain.calculations.registry.schema import RegistrySnapshot
 
 if TYPE_CHECKING:
@@ -58,6 +59,7 @@ def build_modelo_spreadsheet_operation_ports(
         operator_inputs: OperatorInputs,
         relation_values: RelationValues | None = None,
         relation_resolver: RelationResolver | None = None,
+        authority: GovernedFactSource,
     ) -> SheetExportPlan:
         require_profile()
         return build_export_plan(
@@ -65,6 +67,7 @@ def build_modelo_spreadsheet_operation_ports(
             operator_inputs=operator_inputs,
             relation_values=relation_values,
             relation_resolver=bound_relation_resolver if relation_resolver is not None else None,
+            authority=authority,
         )
 
     def materialize(plan: AnySheetExportPlan) -> bytes:

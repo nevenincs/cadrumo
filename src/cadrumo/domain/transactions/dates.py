@@ -24,6 +24,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING
 
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..iva.schema import is_iva_cash_accounting_none
 
 if TYPE_CHECKING:  # pragma: no cover — typing-only import
@@ -51,7 +52,7 @@ def transaction_operation_date(transaction: Transaction) -> date:
     return transaction.operation_date or transaction_filing_date(transaction)
 
 
-def transaction_eligible_date_span(transaction: Transaction) -> tuple[date, date]:
+def transaction_eligible_date_span(transaction: Transaction, *, authority: GovernedFactSource) -> tuple[date, date]:
     """Return the inclusive ``(earliest, latest)`` span of every date this row can file under.
 
     A period-scoped read cannot select candidates on
@@ -81,7 +82,7 @@ def transaction_eligible_date_span(transaction: Transaction) -> tuple[date, date
     if operation_date is None:
         return filing_date, filing_date
     candidates = [filing_date, operation_date]
-    if not is_iva_cash_accounting_none(transaction.cash_accounting_treatment, operation_date):
+    if not is_iva_cash_accounting_none(transaction.cash_accounting_treatment, operation_date, authority=authority):
         # Both extras are criterio-de-caja constructs and must not widen a
         # general-regime row. That row files on its art. 75 devengo date, full
         # stop: it settles in one movement, so there is no collection series

@@ -80,7 +80,9 @@ def test_reloaded_scope_is_the_registry_projected_token(
     original = _confirmed_fact(operation=operation)
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
-    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
 
     assert loaded is not None
     assert type(loaded.territorial_scope) is IvaTerritorialScope
@@ -97,11 +99,11 @@ def test_stored_scope_outside_the_registry_vocabulary_is_refused_at_load(
     repository.save(original)
 
     _rewrite_scope(secure_objects, original.counterparty_key, "es_ceuta_melilla")
-    assert repository.load(original.counterparty_key) == original
+    assert repository.load(original.counterparty_key, operation=operation) == original
 
     _rewrite_scope(secure_objects, original.counterparty_key, "atlantis")
     with pytest.raises(CounterpartyEstablishmentPersistenceError):
-        repository.load(original.counterparty_key)
+        repository.load(original.counterparty_key, operation=operation)
 
 
 def test_reload_under_a_leased_authority_returns_both_projected_axes(
@@ -118,7 +120,9 @@ def test_reload_under_a_leased_authority_returns_both_projected_axes(
     )
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
-    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
 
     assert loaded == original
     assert loaded is not None

@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.taxpayer_persona_support import seed_modelo_ready_profile
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -75,9 +76,10 @@ def test_create_manual_transaction_validates_and_persists_usage_ratio_reference(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load().get(result.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(result.ref.transaction_id)
     assert persisted is not None
     assert persisted.usage_ratio_id == category.value
     assert persisted.business_pct == Decimal("0.60")
@@ -113,9 +115,10 @@ def test_create_manual_transaction_rejects_usage_ratio_reference_missing_from_pr
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before
 
 
@@ -145,6 +148,7 @@ def test_create_manual_transaction_rejects_usage_ratio_alias_and_category_mismat
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with (
@@ -165,9 +169,10 @@ def test_create_manual_transaction_rejects_usage_ratio_alias_and_category_mismat
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 31, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before
 
 
@@ -197,7 +202,8 @@ def test_create_manual_transaction_rejects_usage_ratio_business_pct_drift(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=pinned_operation_for_tests()).transactions == {}
     assert event_repository.load() == events_before

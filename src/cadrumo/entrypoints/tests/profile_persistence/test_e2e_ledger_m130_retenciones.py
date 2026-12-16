@@ -24,7 +24,6 @@ Every figure is invoice arithmetic worked out here, with synthetic data.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -68,11 +67,12 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.contribuyente.entity_type import EntityType
 from cadrumo.domain.deadlines.models import IrpfEstimationRegime, IrpfIncomeCategory, IVARegime, TaxpayerProfile
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
@@ -238,7 +238,8 @@ def _issued_invoice(
     retencion: Decimal,
     linked: str | None,
     issued_at: date | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_WITHHELD_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -264,6 +265,7 @@ def _issued_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "iva_category": IvaCategory("domestic_general"),
             "retention_rate": Decimal("0.15"),
             "retention_amount": retencion,
@@ -272,7 +274,13 @@ def _issued_invoice(
     )
 
 
-def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = (), authority: GovernedFactSource) -> None:
+def _persist_ledger(
+    secure_objects: SecureObjectRepository,
+    *,
+    older: tuple[Invoice, ...] = (),
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The capped quarter's two invoiced receipts, and an earlier year's receipt paid in full."""
     receipts = [_receipt(number, value_date=date(_WITHHELD_YEAR, 2, 10), cash=cash) for number, _, _, cash in _INVOICES]
     unwithheld = _receipt(
@@ -282,16 +290,16 @@ def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invo
         taxable_base=_UNWITHHELD_BASE,
         iva=_UNWITHHELD_IVA,
     )
-    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld))
+    catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld), authority=operation)
     invoices = tuple(
         _issued_invoice(number, base=base, retencion=retencion, linked=receipt.transaction_id, authority=authority)
         for (number, base, retencion, _), receipt in zip(_INVOICES, receipts, strict=True)
     )
     for invoice, receipt in zip(invoices, receipts, strict=True):
         catalogue = link_invoice(catalogue, receipt.transaction_id, invoice.invoice_id)
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
-        build_invoice_catalogue((*invoices, *older)),
+        build_invoice_catalogue((*invoices, *older)), operation=operation
     )
 
 
@@ -363,7 +371,12 @@ def _review_notes_by_box(
         revision.calculation_revision_id, profile_id=UUID(_BUCKET_ID), operation=operation
     )
     plan = build_review_workbook(
-        snapshot, publication_id=UUID(int=7), exported_at=_T0, label=ReviewWorkbookLabels(language), language=language
+        snapshot,
+        publication_id=UUID(int=7),
+        exported_at=_T0,
+        label=ReviewWorkbookLabels(language),
+        language=language,
+        authority=operation,
     )
     cells = {
         address.qualified(): value for block in plan_value_blocks(plan) for address, value in block.addressed_values()
@@ -390,9 +403,11 @@ def _verify(revision: CalculationRevision, operation: PinnedAuthorityOperation) 
     ).report
 
 
-def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: SecureObjectRepository, operation: GovernedFactSource) -> None:
+def test_stated_retenciones_reach_casilla_06_at_filing_grade(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
@@ -424,8 +439,8 @@ def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: Sec
 
 
 def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     _seed_taxpayer_profile()
     with bundled_indexed_authority().operation() as operation:
         floor = operation.supported_filing_years().floor
@@ -435,23 +450,26 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
             retencion=Decimal("150.00"),
             linked=None,
             issued_at=date(floor - 1, 2, 10),
-        , authority=operation)
-        _persist_ledger(secure_objects, older=(older,), authority=operation)
+            authority=operation,
+        )
+        _persist_ledger(secure_objects, older=(older,), authority=operation, operation=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         revision = _calculate(work_unit, operation)
 
         assert Decimal(revision.casilla_values[_RETENCIONES_BOX]) == _STATED_RETENCION
         assert older.invoice_id in {
             invoice.invoice_id
-            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).load()
+            for invoice in InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
+            .load(operation=operation)
+            .values()
         }
 
 
 def test_receipts_without_a_retencion_state_casilla_06_zero_and_pass_the_gate(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _ZERO_YEAR, operation)
@@ -496,7 +514,10 @@ def _store_as_filed_before_stamps(
             "calculation_revision_id": derive_calculation_revision_id_from_revision(old_shape),
         }
     )
-    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), filed))
+    revisions.save(
+        upsert_calculation_revision(revisions.load(operation=operation), filed, authority=operation),
+        operation=operation,
+    )
     unit = units.load().work_units[work_unit.work_unit_id]
     units.save(
         upsert_work_unit(
@@ -513,10 +534,10 @@ def _store_as_filed_before_stamps(
 
 
 def test_a_revision_filed_before_screen_stamps_with_a_casilla_06_figure_still_exports(
-    secure_objects: SecureObjectRepository,
- operation: GovernedFactSource) -> None:
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects, authority=operation)
+    _persist_ledger(secure_objects, authority=operation, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
@@ -563,7 +584,14 @@ _BOOK_ORACLE: Final[dict[str, Decimal]] = {
 
 
 def _book_invoice(
-    number: str, day: date, *, base: Decimal, cuota: Decimal, spanish: bool, linked: str | None
+    number: str,
+    day: date,
+    *,
+    base: Decimal,
+    cuota: Decimal,
+    spanish: bool,
+    linked: str | None,
+    authority: GovernedFactSource,
 ) -> Invoice:
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -588,6 +616,7 @@ def _book_invoice(
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "iva_category": None,
             "retention_rate": Decimal("0.15") if spanish else None,
             "retention_amount": _BOOK_RETENCION if spanish else None,
@@ -596,7 +625,9 @@ def _book_invoice(
     )
 
 
-def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> None:
+def _persist_invoice_book_quarter(
+    secure_objects: SecureObjectRepository, *, authority: GovernedFactSource, operation: PinnedAuthorityOperation
+) -> None:
     spanish = (
         ("2026-001", date(_WITHHELD_YEAR, 1, 15)),
         ("2026-003", date(_WITHHELD_YEAR, 2, 14)),
@@ -620,6 +651,7 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> Non
             cuota=_BOOK_CUOTA,
             spanish=True,
             linked=None if number == "2026-004" else cobro.transaction_id,
+            authority=authority,
         )
         for (number, day), cobro in zip(spanish, cobros, strict=True)
     ]
@@ -631,6 +663,7 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> Non
             cuota=Decimal("0"),
             spanish=False,
             linked=kunde.transaction_id,
+            authority=authority,
         )
     )
     catalogue = TransactionCatalogue.from_transactions(
@@ -643,21 +676,24 @@ def _persist_invoice_book_quarter(secure_objects: SecureObjectRepository) -> Non
                 category=SpendingCategory.from_registry("material_oficina"),
                 taxable_base=_BOOK_EXPENSE,
             ),
-        )
+        ),
+        authority=operation,
     )
     for movement, invoice in zip((*cobros, kunde), invoices, strict=True):
         catalogue = link_invoice(catalogue, movement.transaction_id, invoice.invoice_id)
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(build_invoice_catalogue(invoices))
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue, operation=operation)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
+        build_invoice_catalogue(invoices), operation=operation
+    )
 
 
 def test_an_invoice_book_quarter_credits_its_retenciones_and_pays_the_remainder(
     secure_objects: SecureObjectRepository,
 ) -> None:
     _seed_taxpayer_profile(estimation_regime="directa_normal")
-    _persist_invoice_book_quarter(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:
+        _persist_invoice_book_quarter(secure_objects, authority=operation, operation=operation)
         revision = _calculate(_work_unit(secure_objects, _WITHHELD_YEAR, operation), operation)
 
         assert {

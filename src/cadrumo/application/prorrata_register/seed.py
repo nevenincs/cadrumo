@@ -45,7 +45,11 @@ from ...domain.calculations.registry.binding_targets import casillas_by_binding
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_boundary import create_governed_dataclass, require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import (
+    create_governed_dataclass,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.prorrata_register_activity_bindings import (
@@ -167,7 +171,7 @@ class _OfficialPriorDefinitiva:
 
 def prior_definitiva_source_coordinates(
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, str], ...]:
     """Return every ``(modelo, period)`` coordinate a prior definitive can be read from.
 
@@ -217,7 +221,7 @@ def evaluate_carried_prior_definitiva_seed_from_observations(
                 ),
             )
         return ProrrataPriorDefinitivaSeedEvaluation(
-            seed=_seed_from_source(ejercicio=ejercicio, source=source, sector_id=sector_id),
+            seed=_seed_from_source(ejercicio=ejercicio, source=source, sector_id=sector_id, authority=operation),
             findings=(),
         )
     if stated_percentage is None:
@@ -259,7 +263,7 @@ def cross_check_prorrata_entry_against_observations(
         evaluation.findings,
         fallback=seed.stamped_revision_id,
     )
-    if entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance():
+    if entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(authority=operation):
         contradiction_detail = _carried_entry_contradiction_detail(entry, seed.entry)
         if contradiction_detail is None:
             return evaluation.findings
@@ -271,19 +275,19 @@ def cross_check_prorrata_entry_against_observations(
                 detail=contradiction_detail,
             ),
         )
-    if entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance():
+    if entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance(authority=operation):
         if entry.provisional_percentage == seed.entry.provisional_percentage:
             return evaluation.findings
         return (
             *evaluation.findings,
             _return_contradicts_figure_finding(
-                _seed_source(seed),
+                _seed_source(seed, operation=operation),
                 figure=entry.provisional_percentage,
                 figure_label="the stated percentage held in the register",
             ),
         )
     if (
-        entry.provisional_provenance in prorrata_referenced_provenances()
+        entry.provisional_provenance in prorrata_referenced_provenances(authority=operation)
         and entry.provisional_percentage != seed.entry.provisional_percentage
     ):
         return (
@@ -300,7 +304,7 @@ def cross_check_prorrata_entry_against_observations(
 def operator_stated_seed_finding(
     seed: ProrrataPriorDefinitivaSeed,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataSeedFinding:
     """Disclose, without blocking, that the carried percentage is the taxpayer's own statement."""
     selected = require_governed_fact_authority(authority, subject="operator_stated_seed_finding")
@@ -325,7 +329,7 @@ def differentiated_sector_seed_finding(
     *,
     ejercicio: int,
     sector_ids: tuple[str, ...],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataSeedFinding:
     """Withhold a whole-entity carry from a register partitioned into differentiated sectors.
 
@@ -425,13 +429,16 @@ def _prior_annual_summary_definitiva(
     if payload is None:
         return _OfficialPriorDefinitiva(source=None)
     refusal = _revision_divergence(
-        _PriorSettlementObservation(
-            percentage=Decimal(0),
-            source_filing_year=prior_year,
-            source_period=annual_period,
-            stamped_revision_id=payload.stamped_revision_id,
-            captured_at=payload.captured_at,
-            source_modelo=annual_modelo,
+        validate_governed_model(
+            _PriorSettlementObservation(
+                percentage=Decimal(0),
+                source_filing_year=prior_year,
+                source_period=annual_period,
+                stamped_revision_id=payload.stamped_revision_id,
+                captured_at=payload.captured_at,
+                source_modelo=annual_modelo,
+            ),
+            authority=operation,
         ),
         operation=operation,
     )
@@ -439,7 +446,12 @@ def _prior_annual_summary_definitiva(
         return _OfficialPriorDefinitiva(source=None, findings=(refusal,))
     rows = _activity_row_casillas(operation.revision(annual_modelo, payload.stamped_revision_id))
     return _definitiva_from_activity_rows(
-        payload, rows, prior_year=prior_year, annual_modelo=annual_modelo, annual_period=annual_period
+        payload,
+        rows,
+        prior_year=prior_year,
+        annual_modelo=annual_modelo,
+        annual_period=annual_period,
+        operation=operation,
     )
 
 
@@ -450,6 +462,7 @@ def _definitiva_from_activity_rows(
     prior_year: int,
     annual_modelo: str,
     annual_period: str,
+    operation: PinnedAuthorityOperation,
 ) -> _OfficialPriorDefinitiva:
     """Take the first activity row's percentage, refusing a summary that declares further activities."""
     percentage_id = rows.get(1, {}).get(ProrrataActivityField.PORCENTAJE)
@@ -457,14 +470,17 @@ def _definitiva_from_activity_rows(
     percentage = None if percentage_id is None else values.get(percentage_id)
     if percentage is None or percentage_id is None:
         return _OfficialPriorDefinitiva(source=None)
-    source = _PriorSettlementObservation(
-        percentage=percentage,
-        source_filing_year=prior_year,
-        source_period=annual_period,
-        stamped_revision_id=payload.stamped_revision_id,
-        captured_at=payload.captured_at,
-        source_modelo=annual_modelo,
-        source_casilla_id=percentage_id,
+    source = validate_governed_model(
+        _PriorSettlementObservation(
+            percentage=percentage,
+            source_filing_year=prior_year,
+            source_period=annual_period,
+            stamped_revision_id=payload.stamped_revision_id,
+            captured_at=payload.captured_at,
+            source_modelo=annual_modelo,
+            source_casilla_id=percentage_id,
+        ),
+        authority=operation,
     )
     further_rows = [
         slot
@@ -518,11 +534,11 @@ def _operator_stated_seed(
         return None
     entry = ProrrataRegisterEntry(
         ejercicio=ejercicio,
-        regime=general_prorrata_register_regime(),
+        regime=general_prorrata_register_regime(authority=operation),
         especial_transition=None,
         sector_id=sector_id,
         provisional_percentage=percentage,
-        provisional_provenance=operator_stated_prior_definitiva_prorrata_provenance(),
+        provisional_provenance=operator_stated_prior_definitiva_prorrata_provenance(authority=operation),
         source_registry_snapshot_refs=(),
     )
     return ProrrataPriorDefinitivaSeed(
@@ -537,18 +553,15 @@ def _operator_stated_seed(
 
 
 def _seed_from_source(
-    *,
-    ejercicio: int,
-    source: _PriorSettlementObservation,
-    sector_id: str | None,
+    *, ejercicio: int, source: _PriorSettlementObservation, sector_id: str | None, authority: GovernedFactSource
 ) -> ProrrataPriorDefinitivaSeed:
     entry = ProrrataRegisterEntry(
         ejercicio=ejercicio,
-        regime=general_prorrata_register_regime(),
+        regime=general_prorrata_register_regime(authority=authority),
         especial_transition=None,
         sector_id=sector_id,
         provisional_percentage=source.percentage,
-        provisional_provenance=carried_prior_definitiva_prorrata_provenance(),
+        provisional_provenance=carried_prior_definitiva_prorrata_provenance(authority=authority),
         source_observation_ref=_source_observation_ref(source),
         source_registry_snapshot_refs=(
             RegistrySnapshotRef(
@@ -569,19 +582,24 @@ def _seed_from_source(
     )
 
 
-def _seed_source(seed: ProrrataPriorDefinitivaSeed) -> _PriorSettlementObservation:
+def _seed_source(
+    seed: ProrrataPriorDefinitivaSeed, *, operation: PinnedAuthorityOperation
+) -> _PriorSettlementObservation:
     """Recover the source coordinate a carried seed names, for a finding about it."""
     percentage = seed.entry.provisional_percentage
     if percentage is None:
         raise ValueError("a carried prorrata seed always carries its percentage")
-    return _PriorSettlementObservation(
-        percentage=percentage,
-        source_filing_year=seed.source_filing_year,
-        source_period=seed.source_period,
-        stamped_revision_id=seed.stamped_revision_id,
-        captured_at=datetime.min,
-        source_modelo=seed.source_modelo,
-        source_casilla_id=seed.source_casilla_id,
+    return validate_governed_model(
+        _PriorSettlementObservation(
+            percentage=percentage,
+            source_filing_year=seed.source_filing_year,
+            source_period=seed.source_period,
+            stamped_revision_id=seed.stamped_revision_id,
+            captured_at=datetime.min,
+            source_modelo=seed.source_modelo,
+            source_casilla_id=seed.source_casilla_id,
+        ),
+        authority=operation,
     )
 
 

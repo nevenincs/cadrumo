@@ -6,6 +6,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..form_workbook import add_form_workbook
@@ -41,20 +42,22 @@ def test_missing_predicate_precedes_selection_and_unselected_amount_is_not_requi
     assert not guard.startswith("OR(")
 
 
-def test_branch_guard_survives_transitive_calculations_and_both_visible_surfaces(form_source):
+def test_branch_guard_survives_transitive_calculations_and_both_visible_surfaces(
+    form_source, operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     formulas = tuple(
         formula.model_copy(update={"expression": _conditional()}) if formula.target_casilla_id == "03" else formula
         for formula in snapshot.revision.formulas
     )
     snapshot = snapshot.model_copy(update={"revision": snapshot.revision.model_copy(update={"formulas": formulas})})
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     source = next(cell for cell in plan.formula_cells if cell.casilla_id == "03")
     downstream = next(cell for cell in plan.formula_cells if cell.casilla_id == "04")
     assert source.missing_input_condition is not None
     assert downstream.missing_input_condition is not None
     assert f"NOT(ISNUMBER({source.address.qualified()}))" in downstream.missing_input_condition
-    rendered = add_form_workbook(plan, snapshot)
+    rendered = add_form_workbook(plan, snapshot, authority=operation)
     support = next(cell for cell in rendered.formula_cells if cell.address == source.address)
     assert support.formula == f'IF({source.missing_input_condition},"Sin dato",{source.formula})'
     form = next(cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id == "03")
@@ -190,7 +193,9 @@ def test_a_declared_unresolved_branch_is_an_unknown_in_the_workbook_and_missing_
     )
 
 
-def test_a_reduction_left_out_while_its_earlier_figure_is_blank_reads_the_fallback_not_zero(form_source):
+def test_a_reduction_left_out_while_its_earlier_figure_is_blank_reads_the_fallback_not_zero(
+    form_source, authority_operation: PinnedAuthorityOperation
+):
     """Box 13 applies its reduction only on the prior year's net activity income (RIRPF art. 110.3.c).
 
     A blank income cell is unknown, not zero: read as zero it would satisfy "at most 9.000" and
@@ -198,7 +203,7 @@ def test_a_reduction_left_out_while_its_earlier_figure_is_blank_reads_the_fallba
     does, and the box itself is never unknown, so the boxes worked out from it still compute.
     """
     snapshot, _ = form_source
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=authority_operation)
     layout = plan_layout(snapshot.revision)
     income = layout.address_for_binding("irpf.previous_year_economic_activity_net_income").qualified()
     box_13 = next(cell for cell in plan.formula_cells if cell.casilla_id == "13")

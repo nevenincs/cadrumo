@@ -102,7 +102,7 @@ def _raw_values(
         record_to_path_values(record) if shape == "path" else record_to_values(record, schema=schema)
     )
     calendar = build_overview_calendar(
-        projection_for_taxpayer(record, schema=schema),
+        projection_for_taxpayer(record, schema=schema, authority=operation),
         _RANGE,
         operation=operation,
         today=_TODAY,

@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
@@ -54,6 +55,7 @@ def test_an_added_row_is_bound_and_an_edit_keeps_or_moves_the_binding(secure_obj
             _command(own_account_id="acc-01"),
             ports=bound_ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     assert created.transaction.own_account_id == "acc-01"
     assert created.ref.transaction_id == derive_transaction_id(created.transaction.raw, own_account_id="acc-01")
@@ -85,7 +87,7 @@ def test_an_added_row_is_bound_and_an_edit_keeps_or_moves_the_binding(secure_obj
     assert moved.transaction.own_account_id == "acc-02"
     assert moved.ref.transaction_id == derive_transaction_id(moved.transaction.raw, own_account_id="acc-02")
 
-    stored = transaction_repository.load()
+    stored = transaction_repository.load(operation=pinned_operation_for_tests())
     assert set(stored.transactions) == {moved.ref.transaction_id}
     assert stored.transactions[moved.ref.transaction_id].own_account_id == "acc-02"
 
@@ -103,6 +105,7 @@ def test_an_unbound_add_keeps_the_unbound_id(secure_objects: SecureObjectReposit
             _command(),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     assert created.transaction.own_account_id is None

@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
 from cadrumo.application.ledger.models import ManualLedgerTransactionPatch
@@ -99,9 +100,9 @@ def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
     )
 
 
-def _state_the_expense_accrual(work: SeededOperatorWork) -> None:
+def _state_the_expense_accrual(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
     """State the accrual date of the quarter's undocumented payment, the day it was paid, through the ledger edit."""
-    catalogue = work.ports.transaction_repository.load()
+    catalogue = work.ports.transaction_repository.load(operation=operation)
     (expense,) = (row for row in catalogue.transactions.values() if row.raw.description == UNPLACED_PAYMENT)
     bucket_id = work.work_unit.bucket_id
     update_manual_transaction_fields(
@@ -157,7 +158,7 @@ def test_a_quarter_whose_expenses_cannot_be_placed_is_refused_naming_what_is_ope
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=pinned_operation_for_tests())
         head = quarter.recalculate()
         # The calculation really stored the quarter without its final result, so the refusal is not a stand-in.
         assert head.casilla_values["01"] == SALE_BASE
@@ -204,7 +205,7 @@ def test_the_refusal_names_the_earliest_quarter_that_lacks_a_box(tmp_path: Path)
             extra_facts=(accrual_criterion(year),),
         ) as first,
     ):
-        keep_unplaced_expense_quarter(first)
+        keep_unplaced_expense_quarter(first, operation=pinned_operation_for_tests())
         # The second quarter is calculated first, so storage order does not put the first quarter ahead.
         second = first.sibling("2T")
         _answer_earlier_quarters(second)
@@ -232,12 +233,12 @@ def test_stating_the_open_expense_lets_the_estimate_run(tmp_path: Path) -> None:
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=pinned_operation_for_tests())
         quarter.recalculate()
         with pytest.raises(ModeloProjectQuarterIncompleteError):
             _estimate(quarter)
 
-        _state_the_expense_accrual(quarter)
+        _state_the_expense_accrual(quarter, operation=pinned_operation_for_tests())
         head = quarter.recalculate()
 
         result = _estimate(quarter)

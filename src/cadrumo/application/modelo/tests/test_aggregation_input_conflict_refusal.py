@@ -157,31 +157,45 @@ def test_the_manual_route_keeps_a_typed_gross_income() -> None:
     )
 
 
-def test_the_ledger_route_without_an_official_tipo_renta_code_serves_an_operator_decision() -> None:
+def test_the_ledger_route_without_an_official_tipo_renta_code_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
         validate_m210_official_tipo_renta_selection(
-            mode=M210GrossIncomeSourceMode.LEDGER, m210_official_tipo_renta_code=None, text_casilla_inputs={}
+            mode=M210GrossIncomeSourceMode.LEDGER,
+            m210_official_tipo_renta_code=None,
+            text_casilla_inputs={},
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m210.tipo_renta.ledger_selection_missing", NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-def test_an_unrecognised_official_tipo_renta_code_serves_an_operator_decision() -> None:
+def test_an_unrecognised_official_tipo_renta_code_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
         validate_m210_official_tipo_renta_selection(
-            mode=M210GrossIncomeSourceMode.MANUAL, m210_official_tipo_renta_code="ZZ", text_casilla_inputs={}
+            mode=M210GrossIncomeSourceMode.MANUAL,
+            m210_official_tipo_renta_code="ZZ",
+            text_casilla_inputs={},
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m210.tipo_renta.official_code_mismatch", NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision() -> None:
+def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     row = Modelo210AgrupacionRentaRow(
         source_id="manual-renta-jan",
         tipo_renta_code="01",
         importe=Decimal("100.00"),
         tipo_gravamen=Decimal("0.24"),
-        pagador_mode=resolve_m210_payer_mode(effective_date=date(filing_year_envelope().horizon, 1, 1)),
+        pagador_mode=resolve_m210_payer_mode(
+            effective_date=date(filing_year_envelope().horizon, 1, 1), authority=authority_operation
+        ),
         pagador_id="ES-PAGADOR-1",
         deriva_de_bien_derecho=False,
     )
@@ -196,14 +210,16 @@ def test_manual_agrupacion_rows_over_the_ledger_route_serve_an_operator_decision
     )
 
 
-def test_the_ledger_route_on_another_modelo_serves_an_operator_decision() -> None:
+def test_the_ledger_route_on_another_modelo_serves_an_operator_decision(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     work_unit = _work_unit("303", "1T")
 
     with pytest.raises(ModeloAggregationInputConflictError) as refused:
-        m210_gross_source_mode(work_unit, M210GrossIncomeSourceMode.LEDGER)
+        m210_gross_source_mode(work_unit, M210GrossIncomeSourceMode.LEDGER, authority=authority_operation)
 
     _assert_door(refused.value, "m210.gross_income_source.ledger_on_other_modelo", NoRecoveryOutcome.OPERATOR_DECISION)
-    assert m210_gross_source_mode(work_unit, None) is None
+    assert m210_gross_source_mode(work_unit, None, authority=authority_operation) is None
 
 
 def test_two_detail_rows_naming_one_declarant_differently_serve_an_operator_decision() -> None:
@@ -246,7 +262,10 @@ def test_a_handoff_the_revision_does_not_declare_serves_a_terminal_door(
 
     with pytest.raises(ModeloAggregationBindingError) as refused:
         require_m303_regimen_simplificado_annual_summary_handoff(
-            revision=revision, profile=_work_profile(authority_operation), handoff=handoff
+            revision=revision,
+            profile=_work_profile(authority_operation),
+            handoff=handoff,
+            authority=authority_operation,
         )
 
     _assert_door(refused.value, "m303_annual_summary.handoff_required", NoRecoveryOutcome.TERMINAL)

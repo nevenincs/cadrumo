@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 
 from ...core.external_constants import DEFAULT_CURRENCY
-from ...domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
+from ...domain.calculations.registry.prorrata_vocabulary import InputClassificationDefinition
+from ...domain.iva.prorrata import InputClassification
 from ...domain.renta.actividad_asset.claims import current_revisions
 from ...domain.transactions.enums import (
     BUSINESS_BEARING_STATES,
@@ -37,6 +38,8 @@ def acquisition_candidates(
     catalogue: TransactionCatalogue,
     history: ActivityAssetHistory,
     evidence_fingerprints: Mapping[str, str],
+    *,
+    input_classification: Callable[[InputClassification], InputClassificationDefinition],
 ) -> tuple[ActivityAssetAcquisitionCandidate, ...]:
     """List the business payments in a :class:`TransactionCatalogue` not yet named as acquisitions.
 
@@ -66,16 +69,18 @@ def acquisition_candidates(
         and row.transaction_id not in owned
     )
     return tuple(
-        _candidate(row, evidence_fingerprints, split_parents)
+        _candidate(row, evidence_fingerprints, split_parents, input_classification)
         for row in sorted(rows, key=lambda item: (item.raw.booked_date, item.transaction_id), reverse=True)
     )
 
 
-def _non_deductible_iva(row: Transaction) -> Decimal | None:
+def _non_deductible_iva(
+    row: Transaction, input_classification: Callable[[InputClassification], InputClassificationDefinition]
+) -> Decimal | None:
     """Read the row's non-deductible IVA from its classification; anything else stays unknown."""
     if row.iva_amount is None or row.input_classification is None or row.raw.currency != DEFAULT_CURRENCY:
         return None
-    definition = resolve_input_classification_definition(row.input_classification)
+    definition = input_classification(row.input_classification)
     if definition.uses_general_percentage or definition.deductible_percentage is None:
         return None
     if definition.deductible_percentage == Decimal("100"):
@@ -89,8 +94,9 @@ def _candidate(
     row: Transaction,
     evidence_fingerprints: Mapping[str, str],
     split_parents: Mapping[str, str],
+    input_classification: Callable[[InputClassification], InputClassificationDefinition],
 ) -> ActivityAssetAcquisitionCandidate:
-    non_deductible = _non_deductible_iva(row)
+    non_deductible = _non_deductible_iva(row, input_classification)
     state = (
         ActivityAssetNonDeductibleIvaState.UNKNOWN
         if non_deductible is None

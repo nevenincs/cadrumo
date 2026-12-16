@@ -28,18 +28,17 @@ from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.contribuyente.descendant import DescendantInfo
 from ...domain.contribuyente.descendant_facts import descendant_facts_from_list, descendant_list_from_facts
+from ...domain.contribuyente.errors import ProfileValidationError
 from ...domain.contribuyente.household_person_name import admitted_household_person_name, household_person_name_limit
 from ...domain.user_profile.errors import UserProfileValidationError
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from .capsule_record import ProfileRecordConflictError
 from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
+from .governed_profile_rows import DESCENDANT_COUNT_PATH, DESCENDANT_OBJECT_PATH
 from .household_person_tax_id import canonical_person_tax_id
 from .household_row_limit import declared_household_row_limit
 from .profile_record_repository import ProfileRecordRepository
 from .projections import record_to_effective_facts
-
-DESCENDANT_OBJECT_PATH: Final = "renta_family.descendiente"
-DESCENDANT_COUNT_PATH: Final = "renta_family.descendientes_count"
 
 _BIRTH_DATE_LEAF: Final = "birth_date"
 _NIF_LEAF: Final = "nif"
@@ -121,7 +120,7 @@ def _decoded_descendants(
 ) -> tuple[DescendantInfo, ...] | None:
     try:
         return descendant_list_from_facts(supplied, authority=operation)
-    except (ProfileAnswerTypeError, RegistryValidationError, ValueError):
+    except (ProfileAnswerTypeError, ProfileValidationError, RegistryValidationError, ValueError):
         return None
 
 
@@ -259,7 +258,6 @@ def replace_profile_descendants(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=operation,
     ).load(profile_id)
     if current.record_revision != expected_revision or current.content_digest != expected_content_digest:
         raise ProfileRecordConflictError("descendant family replacement baseline is stale")

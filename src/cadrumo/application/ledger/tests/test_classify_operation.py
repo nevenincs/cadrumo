@@ -207,12 +207,12 @@ async def test_executor_loads_in_commit_and_passes_the_same_row_as_expected_curr
     class TransactionRepository:
         bucket_id = str(_PROFILE)
 
-        def load(self) -> object:
+        def load(self, *, operation: PinnedAuthorityOperation) -> object:
             assert in_commit
             loaded.append(catalogue)
             return catalogue
 
-        def load_by_ids(self, _transaction_ids: object) -> object:
+        def load_by_ids(self, _transaction_ids: object, *, operation: PinnedAuthorityOperation) -> object:
             assert in_commit
             return catalogue
 

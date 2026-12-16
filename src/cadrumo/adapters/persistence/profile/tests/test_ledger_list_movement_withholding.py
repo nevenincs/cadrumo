@@ -68,10 +68,12 @@ def _listed(
     """List every movement the way the ledger list operation does, from encrypted stores."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         stored = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        stored.save(movements)
+        stored.save(movements, operation=authority_operation)
         # The profile worker adopts the stored layout at admission, before any read.
-        stored.adopt_stored_layout()
-        InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(invoices)
+        stored.adopt_stored_layout(operation=authority_operation)
+        InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
+            invoices, operation=authority_operation
+        )
         ports = LedgerReadPorts(
             operation=authority_operation,
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
@@ -82,14 +84,20 @@ def _listed(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(())),
             bucket_id=_BUCKET_ID,
             ports=ports,
+            operation=authority_operation,
         )
         listed: tuple[Transaction, ...] = tuple(item.transaction for item in page.results)
         withholding = listed_movement_withholding(
-            listed, bucket_id=_BUCKET_ID, ports=ports, invoices=listed_movement_invoices(listed, ports=ports)
+            listed,
+            bucket_id=_BUCKET_ID,
+            ports=ports,
+            invoices=listed_movement_invoices(listed, ports=ports, operation=authority_operation),
         )
     return {
         transaction.transaction_id: ledger_list_row(
-            transaction, withholding=withholding.get(transaction.transaction_id, ())
+            transaction,
+            withholding=withholding.get(transaction.transaction_id, ()),
+            operation=authority_operation,
         )
         for transaction in listed
     }
@@ -100,7 +108,11 @@ def test_the_paying_movement_lists_the_retencion_in_every_supported_year(
 ) -> None:
     for year in filing_year_envelope().years:
         invoices, movements = professional_fee_quarter(
-            year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=_ACTIVITY, bucket_id=_BUCKET_ID
+            year,
+            tax_id=NATURAL_PERSON_PROFESSIONAL_NIF,
+            irpf_category=_ACTIVITY,
+            bucket_id=_BUCKET_ID,
+            authority=authority_operation,
         )
         (fee,) = movements.values()
 
@@ -122,7 +134,11 @@ def test_the_listed_retencion_is_the_one_modelo_111_reads(
 ) -> None:
     year = filing_year_envelope().years[-1]
     invoices, movements = professional_fee_quarter(
-        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=_ACTIVITY, bucket_id=_BUCKET_ID
+        year,
+        tax_id=NATURAL_PERSON_PROFESSIONAL_NIF,
+        irpf_category=_ACTIVITY,
+        bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     (fee,) = movements.values()
 
@@ -133,6 +149,7 @@ def test_the_listed_retencion_is_the_one_modelo_111_reads(
         bucket_id=_BUCKET_ID,
         modelo="111",
         period=Period.from_year_and_code(year, "1T"),
+        authority=authority_operation,
     )
 
     assert sum(Decimal(item.retencion_amount) for item in declared.observations) == Decimal("45.00")
@@ -144,10 +161,14 @@ def test_a_movement_paying_no_invoice_with_a_retencion_has_none_and_not_zero(
 ) -> None:
     year = filing_year_envelope().years[-1]
     invoices, movements = professional_fee_quarter(
-        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=_ACTIVITY, bucket_id=_BUCKET_ID
+        year,
+        tax_id=NATURAL_PERSON_PROFESSIONAL_NIF,
+        irpf_category=_ACTIVITY,
+        bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     unrelated = paying_movement("LUZ-0301", date(year, 3, 1), cash=Decimal("60.50"), irpf_category=None)
-    movements = TransactionCatalogue.from_transactions((*movements.values(), unrelated))
+    movements = TransactionCatalogue.from_transactions((*movements.values(), unrelated), authority=authority_operation)
 
     rows = _listed(tmp_path, authority_operation, invoices, movements)
 
@@ -160,7 +181,11 @@ def test_a_payment_the_declaration_waits_on_is_held_back_and_not_shown_as_no_ret
 ) -> None:
     year = filing_year_envelope().years[-1]
     invoices, movements = professional_fee_quarter(
-        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=None, bucket_id=_BUCKET_ID
+        year,
+        tax_id=NATURAL_PERSON_PROFESSIONAL_NIF,
+        irpf_category=None,
+        bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     (fee,) = movements.values()
 
@@ -177,7 +202,11 @@ def test_a_professional_company_fee_is_held_back_as_an_entity_fee(
 ) -> None:
     year = filing_year_envelope().years[-1]
     invoices, movements = professional_fee_quarter(
-        year, tax_id=PROFESSIONAL_COMPANY_NIF, irpf_category=_ACTIVITY, bucket_id=_BUCKET_ID
+        year,
+        tax_id=PROFESSIONAL_COMPANY_NIF,
+        irpf_category=_ACTIVITY,
+        bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     (fee,) = movements.values()
 
@@ -211,7 +240,7 @@ def test_each_part_payment_carries_its_share_and_the_shares_add_up_to_the_invoic
         tmp_path,
         authority_operation,
         build_invoice_catalogue((invoice,)),
-        TransactionCatalogue.from_transactions((first, second)),
+        TransactionCatalogue.from_transactions((first, second), authority=authority_operation),
     )
 
     assert tuple(item.retencion for item in rows[first.transaction_id].withholding) == ("22.5",)

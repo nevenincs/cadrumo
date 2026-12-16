@@ -212,7 +212,9 @@ def test_filed_capture_fail_fast_finalizer_raises_on_incomplete_observation(tmp_
     assert stored is None
 
 
-def test_capture_finalizer_persists_in_the_shared_selection_and_ordering_authority(tmp_path: Path) -> None:
+def test_capture_finalizer_persists_in_the_shared_selection_and_ordering_authority(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """The finalizer persists exactly what the shared selector chooses, in its order.
 
     This was a two-route parity case: it asserted the finalizer and a second
@@ -256,7 +258,7 @@ def test_capture_finalizer_persists_in_the_shared_selection_and_ordering_authori
 
     # Pure selection + ordering: the later BAJA is superseded by the earlier ALTA
     # for 2026/1T, and the result is ordered by (year, history-period key).
-    selected = select_latest_filed_observations_in_history_order(observations)
+    selected = select_latest_filed_observations_in_history_order(observations, authority=operation)
     assert tuple((obs.ejercicio, obs.period.registry_token, obs.expediente_id) for obs in selected) == (
         (2025, "4T", "200030300000032Z"),
         (2026, "1T", "200030300000030Z"),
@@ -465,7 +467,9 @@ def test_filed_observation_capture_enrolls_matching_justificante_metadata(tmp_pa
 #: second case used to diverge on the register expediente id, which is not an
 #: axis the predicate consults; it now diverges on the csv the artefact's bytes
 #: were fetched under, which is.
-def test_a_committed_modelo_303_receipt_is_enrolled_from_the_register_path(tmp_path: Path) -> None:
+def test_a_committed_modelo_303_receipt_is_enrolled_from_the_register_path(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A Modelo 303 receipt fixture enrolls through the register-reconciliation path.
 
     Modelo 303 is the case this path used to drop silently: the receipt agreed on
@@ -476,7 +480,7 @@ def test_a_committed_modelo_303_receipt_is_enrolled_from_the_register_path(tmp_p
     divergence rather than sidestepping it, and the enrollment that follows is
     what the divergence used to prevent.
     """
-    receipt = parse_justificante_bytes(modelo_303_justificante_pdf_bytes())
+    receipt = parse_justificante_bytes(modelo_303_justificante_pdf_bytes(), authority=operation)
     expediente_id = "202630300000411A"
     assert receipt.presentation_id is not None
     assert receipt.presentation_id.strip().casefold() != expediente_id.strip().casefold(), (
@@ -574,7 +578,7 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -636,7 +640,7 @@ def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -690,7 +694,7 @@ def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -739,7 +743,7 @@ def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched
         ]
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -779,7 +783,7 @@ def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profi
         assert result.filing_record_ids == ()
         current = (
             ModeloRecordCatalogueRepository()
-            .load()
+            .load(operation=operation)
             .current_for(
                 bucket_id=bucket_id,
                 modelo="130",
@@ -792,7 +796,7 @@ def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profi
         assert current.external_evidence is None
 
 
-def test_iva_history_capture_selects_latest_alta_declaration_per_period() -> None:
+def test_iva_history_capture_selects_latest_alta_declaration_per_period(*, operation: PinnedAuthorityOperation) -> None:
     selected = latest_declarations_by_period(
         (
             filed_declaration(
@@ -814,6 +818,7 @@ def test_iva_history_capture_selects_latest_alta_declaration_per_period() -> Non
                 presented_at=datetime(2026, 7, 20, 10, 0, 0, tzinfo=UTC),
             ),
         ),
+        authority=operation,
     )
 
     assert tuple(row.period for row in selected) == (
@@ -824,7 +829,9 @@ def test_iva_history_capture_selects_latest_alta_declaration_per_period() -> Non
     assert selected[1].expediente_id == "200030300000008Z"
 
 
-def test_iva_history_capture_orders_annual_0a_after_periodic_declarations() -> None:
+def test_iva_history_capture_orders_annual_0a_after_periodic_declarations(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     annual = filed_declaration(
         period="0A",
         expediente_id="200039000000020Z",
@@ -841,12 +848,15 @@ def test_iva_history_capture_orders_annual_0a_after_periodic_declarations() -> N
                 presented_at=datetime(2027, 1, 20, 10, 0, 0, tzinfo=UTC),
             ),
         ),
+        authority=operation,
     )
 
     assert tuple(row.period.registry_token for row in selected) == ("4T", "0A")
 
 
-def test_filed_history_keeps_non_iva_numeric_period_order_alongside_iva_rows() -> None:
+def test_filed_history_keeps_non_iva_numeric_period_order_alongside_iva_rows(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     def declaration_for(modelo: str, period: str, expediente_id: str) -> ExpedientesDeclaration:
         return filed_declaration(
             period=period,
@@ -863,6 +873,7 @@ def test_filed_history_keeps_non_iva_numeric_period_order_alongside_iva_rows() -
             declaration_for("111", "2T", "200011100000021Z"),
             declaration_for("111", "1T", "200011100000020Z"),
         ),
+        authority=operation,
     )
 
     assert tuple(row.period.registry_token for row in selected) == ("1T", "2T", "4T", "10", "0A")

@@ -55,7 +55,7 @@ from cadrumo.application.workflow.run_models import (
 from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
@@ -109,6 +109,8 @@ from cadrumo.entrypoints.tests.profile_persistence.verification_repository_suppo
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,
 )
+
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
@@ -221,7 +223,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
 
         def gate_then_change_prior_filing(**kwargs) -> WorkflowResult:
             result = run_gate(**kwargs)
-            sources = fr_repo.load().records.values()
+            sources = fr_repo.load(operation=operation).records.values()
             assert sources
             objects = secure_object_repository_for_active_bucket()
             for source in sources:
@@ -230,7 +232,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
                 assert objects.delete(
                     CALCULATION_OBSERVATIONS_NAMESPACE.namespace, observation_key(str(source.modelo), source.period)
                 )
-            fr_repo.save(ModeloRecordCatalogue())
+            fr_repo.save(ModeloRecordCatalogue(), operation=operation)
             return result
 
         with monkeypatch.context() as scoped:
@@ -395,6 +397,7 @@ def test_verify_records_deadline_state_as_informational_not_abort(repos: Repos) 
                 canonical_work_unit_period(work_unit),
                 today=T2.date(),
                 purpose=WorkflowPurpose.VERIFY,
+                authority=operation,
             ),
         )
 
@@ -704,7 +707,10 @@ def test_verify_refuses_non_draft_revision_with_no_granting_report(
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), verified, authority=operation),
+        operation=operation,
+    )
     assert verified.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
     with (
@@ -762,6 +768,7 @@ def _received_invoice(bucket_id: str, *, number: str, issued_at: date) -> Invoic
     base_total, iva_total = Decimal("2479.34"), Decimal("520.66")
     grand_total = base_total + iva_total
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=InvoiceKind.RECEIVED,
             invoice_number=number,
@@ -795,7 +802,9 @@ def _received_invoice(bucket_id: str, *, number: str, issued_at: date) -> Invoic
     )
 
 
-def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_registry(repos: Repos) -> None:
+def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_registry(
+    repos: Repos, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Modelo 347's counterparty NIF and operation key are answered by the detail rows.
 
     Both are required manual casillas, and both are fields the counterparty
@@ -811,7 +820,9 @@ def test_verify_takes_modelo_347_counterparty_fields_from_their_rows_real_regist
         _received_invoice(work_unit.bucket_id, number=f"P-{quarter}", issued_at=date(2024, 3 * quarter - 1, 10))
         for quarter in (1, 2, 3, 4)
     )
-    InvoiceCatalogueRepository(bucket_id=work_unit.bucket_id).save(build_invoice_catalogue(invoices))
+    InvoiceCatalogueRepository(bucket_id=work_unit.bucket_id).save(
+        build_invoice_catalogue(invoices), operation=authority_operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -897,7 +908,7 @@ class _GrantWithoutLock(NamedTuple):
     verify: Callable[[datetime, str], VerificationReport]
 
 
-def _grant_without_lock(repos: Repos) -> _GrantWithoutLock:
+def _grant_without_lock(repos: Repos, *, authority: GovernedFactSource) -> _GrantWithoutLock:
     """Grant a revision, then put back its unlocked record, as a lost lock write leaves it."""
     wu_repo, cr_repo, _, vr_repo, bv_repo = repos
     work_unit = seed_work_unit(wu_repo)
@@ -930,7 +941,10 @@ def _grant_without_lock(repos: Repos) -> _GrantWithoutLock:
 
     first = verify(T2, "operator-A")
     assert first.granted_verificado_completo is True
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=authority),
+        operation=operation,
+    )
     assert (
         cr_repo.load(operation=operation).revisions[revision.calculation_revision_id].state
         is CalculationRevisionState.BORRADOR
@@ -953,13 +967,15 @@ def _select_to_file(calculation_revision_id: str) -> ModeloWorkRevisionProjectio
         return _select_revision_to_file(build_test_verification_repository_bundle(), calculation_revision_id, operation)
 
 
-def test_a_grant_saved_before_its_revision_was_locked_is_settled_by_verifying_again(repos: Repos) -> None:
+def test_a_grant_saved_before_its_revision_was_locked_is_settled_by_verifying_again(
+    repos: Repos, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A historical grant can exist beside a revision still in BORRADOR.
 
     Filing refuses that pair as an incomplete verification. Verifying again
     settles it by retaining the same report identity and locking the revision.
     """
-    lost = _grant_without_lock(repos)
+    lost = _grant_without_lock(repos, authority=authority_operation)
     with pytest.raises(VerificationOutcomeIncompleteError):
         _select_to_file(lost.revision_id)
 
@@ -974,14 +990,16 @@ def test_a_grant_saved_before_its_revision_was_locked_is_settled_by_verifying_ag
     assert selected.verification_report_id == lost.first.verification_report_id
 
 
-def test_verifying_again_from_another_surface_after_a_lost_lock_keeps_one_grant(repos: Repos) -> None:
+def test_verifying_again_from_another_surface_after_a_lost_lock_keeps_one_grant(
+    repos: Repos, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The window verified, its lock was lost, and the command line verified again under its own actor.
 
     The second actor's outcome is a distinct report, and it supersedes the
     first actor's grant rather than standing beside it, so the revision is
     locked with exactly the one grant that its lock names and can be filed.
     """
-    lost = _grant_without_lock(repos)
+    lost = _grant_without_lock(repos, authority=authority_operation)
 
     second = lost.verify(T3, "operator-B")
 
@@ -994,7 +1012,9 @@ def test_verifying_again_from_another_surface_after_a_lost_lock_keeps_one_grant(
     assert selected.verification_report_id == second.verification_report_id
 
 
-def test_a_revision_already_locked_beside_a_stray_grant_can_be_filed_on_its_own_grant(repos: Repos) -> None:
+def test_a_revision_already_locked_beside_a_stray_grant_can_be_filed_on_its_own_grant(
+    repos: Repos, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A profile whose earlier verifications left two grants on a locked revision is not stuck.
 
     The stray grant comes from the attempt whose lock never landed; it does not
@@ -1002,7 +1022,7 @@ def test_a_revision_already_locked_beside_a_stray_grant_can_be_filed_on_its_own_
     names instead of refusing the revision forever.
     """
     _wu_repo, _cr_repo, _, vr_repo, _bv_repo = repos
-    lost = _grant_without_lock(repos)
+    lost = _grant_without_lock(repos, authority=authority_operation)
     second = lost.verify(T3, "operator-B")
     # The catalogue as an earlier verification left it, with the first actor's grant beside the lock's.
     vr_repo.save(

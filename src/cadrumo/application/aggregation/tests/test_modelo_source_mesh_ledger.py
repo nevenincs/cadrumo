@@ -12,7 +12,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.invoices.models import Invoice
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -62,7 +62,7 @@ def _apart_from_the_bank_date_advisory(
     return [item for item in resolution.diagnostics if item.reason != "iva_row_placed_on_movement_date"]
 
 
-def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase() -> None:
+def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase(operation: PinnedAuthorityOperation) -> None:
     revision = ledger_source_mesh_revision("303", "2022")
     tx_repo = InMemoryTransactionCatalogueRepository(
         bucket_id=BUCKET_ID,
@@ -81,7 +81,7 @@ def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase() -> None:
         taxable_base=Decimal("50.00"),
         iva_amount=Decimal("10.50"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing)))
+    tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing), authority=operation), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -111,7 +111,9 @@ def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase() -> None:
     }
 
 
-def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance() -> None:
+def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance(
+    operation: PinnedAuthorityOperation,
+) -> None:
     revision = ledger_source_mesh_revision("303", "2022")
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     prorrata_repo = InMemoryProrrataRegisterRepository(bucket_id=BUCKET_ID)
@@ -122,7 +124,7 @@ def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance() ->
         taxable_base=Decimal("50.00"),
         iva_amount=Decimal("10.50"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((outgoing,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((outgoing,), authority=operation), operation=operation)
     prorrata_repo.save(
         ProrrataRegister(
             entries=(
@@ -173,8 +175,8 @@ def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance() ->
 def _resolve_invoices_alone(*invoices: Invoice, code: str = "1T") -> CalculationSourceResolution:
     """Resolve 2025 ``code`` over these invoices with no transaction ledger at all."""
     invoice_repo = InMemoryInvoiceCatalogueRepository()
-    invoice_repo.save(build_invoice_catalogue(invoices))
     with bundled_indexed_authority().operation() as operation:
+        invoice_repo.save(build_invoice_catalogue(invoices), operation=operation)
         return ledger_iva_resolver(
             transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
             invoice_repository=invoice_repo,
@@ -289,7 +291,7 @@ def test_iva_source_mesh_resolver_attributes_a_q1_operation_invoiced_in_q2_to_q1
 
 
 def _resolve_laura_first_quarter_sale(
-    *, operation_date: date | None = None
+    *, operation_date: date | None = None, operation: PinnedAuthorityOperation
 ) -> tuple[Transaction, CalculationSourceResolution]:
     """Resolve the one issued sale, optionally declaring its operation date."""
     revision = m303_revision()
@@ -312,8 +314,8 @@ def _resolve_laura_first_quarter_sale(
         linked_transaction_ids=(transaction.transaction_id,),
         operation_date=operation_date,
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((transaction,)))
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation)
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         return transaction, ledger_iva_resolver(
@@ -332,9 +334,11 @@ def _resolve_laura_first_quarter_sale(
         )
 
 
-def test_iva_source_mesh_resolver_declares_the_invoice_when_its_payment_movement_is_linked() -> None:
+def test_iva_source_mesh_resolver_declares_the_invoice_when_its_payment_movement_is_linked(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The linked movement is payment evidence; the declared figure and its citation are the invoice's."""
-    _transaction, resolution = _resolve_laura_first_quarter_sale()
+    _transaction, resolution = _resolve_laura_first_quarter_sale(operation=operation)
 
     assert resolution.binding_values["modelo-303-iva-repercutido-general-cuota"] == Decimal("2100.00")
     (provenance,) = resolution.provenance
@@ -348,7 +352,9 @@ def test_iva_source_mesh_resolver_declares_the_invoice_when_its_payment_movement
     assert "LAURA-1T-SALE" in devengo.message
 
 
-def test_iva_source_mesh_resolver_raises_no_devengo_advisory_when_the_operation_date_is_recorded() -> None:
+def test_iva_source_mesh_resolver_raises_no_devengo_advisory_when_the_operation_date_is_recorded(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The other direction of the proxy advisory, on the real resolve path.
 
     Same fixture as the accept case above with one field added. An advisory
@@ -356,13 +362,15 @@ def test_iva_source_mesh_resolver_raises_no_devengo_advisory_when_the_operation_
     correctly, so the declared-date case is asserted silent as explicitly as
     the proxy case is asserted noisy.
     """
-    _, resolution = _resolve_laura_first_quarter_sale(operation_date=date(2025, 2, 5))
+    _, resolution = _resolve_laura_first_quarter_sale(operation_date=date(2025, 2, 5), operation=operation)
 
     assert resolution.binding_values["modelo-303-iva-repercutido-general-cuota"] == Decimal("2100.00")
     assert _apart_from_the_bank_date_advisory(resolution) == []
 
 
-def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_37_net_zero() -> None:
+def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_37_net_zero(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A ``DOMESTIC_REVERSE_CHARGE`` operation is now CONSUMED, not surfaced as a gap.
 
     Inversión del sujeto pasivo interior (Ley 37/1992 art. 84.Uno.2): the
@@ -411,7 +419,10 @@ def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_3
         iva_amount=Decimal("42.00"),
         iva_category=IvaCategory("domestic_reverse_charge"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, reverse_charge)))
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((domestic_sale, reverse_charge), authority=operation),
+        operation=operation,
+    )
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -449,7 +460,9 @@ def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_3
     assert reverse_charge.transaction_id in resolution.source_transaction_ids
 
 
-def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation() -> None:
+def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A cuota-less-by-law observation must NOT fire the advisory.
 
     An ``INTRA_COMMUNITY_SUPPLY`` repercutido operation is an entrega
@@ -480,7 +493,9 @@ def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation() 
         iva_category=IvaCategory("intra_community_supply"),
         counterparty_country="DE",
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, exempt_supply)))
+    tx_repo.save(
+        TransactionCatalogue.from_transactions((domestic_sale, exempt_supply), authority=operation), operation=operation
+    )
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -507,7 +522,9 @@ def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation() 
     assert cuota_less_diagnostics == []
 
 
-def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_consumed() -> None:
+def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_consumed(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The converse case: an all-consumed IVA observation set surfaces ZERO unconsumed diagnostics.
 
     This is the anti-tautology guard for the advisory above: only observations no
@@ -525,7 +542,7 @@ def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_con
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale,)))
+    tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale,), authority=operation), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
@@ -547,7 +564,9 @@ def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_con
     assert _apart_from_the_bank_date_advisory(resolution) == []
 
 
-def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagnostic() -> None:
+def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagnostic(
+    operation: PinnedAuthorityOperation,
+) -> None:
     revision = ledger_source_mesh_revision("303", "2022")
     tx_repo = InMemoryTransactionCatalogueRepository(
         bucket_id=BUCKET_ID,
@@ -565,8 +584,8 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
             **dict.fromkeys(fields_refused_by_classification(BusinessClassification.PERSONAL)),
         }
     )
-    catalogue = TransactionCatalogue.from_transactions((personal_q2,))
-    tx_repo.save(catalogue)
+    catalogue = TransactionCatalogue.from_transactions((personal_q2,), authority=operation)
+    tx_repo.save(catalogue, operation=operation)
 
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))
     assert [issue.reason for issue in raw_aggregation.issues] == [IvaLedgerAggregationIssueReason.OUTSIDE_PERIOD]
@@ -599,7 +618,7 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
     assert personal_q2.transaction_id not in resolution.source_transaction_ids
 
 
-def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic() -> None:
+def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic(operation: PinnedAuthorityOperation) -> None:
     revision = ledger_source_mesh_revision("303", "2022")
     tx_repo = InMemoryTransactionCatalogueRepository(
         bucket_id=BUCKET_ID,
@@ -611,8 +630,8 @@ def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic() -> N
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
     ).model_copy(update={"iva_rate": None})
-    catalogue = TransactionCatalogue.from_transactions((missing_rate,))
-    tx_repo.save(catalogue)
+    catalogue = TransactionCatalogue.from_transactions((missing_rate,), authority=operation)
+    tx_repo.save(catalogue, operation=operation)
 
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))
     assert [issue.reason for issue in raw_aggregation.issues] == [IvaLedgerAggregationIssueReason.MISSING_IVA_RATE]
@@ -763,7 +782,7 @@ def test_a_non_es_invoice_carrying_spanish_cuota_is_declared() -> None:
     assert resolution.binding_values["modelo-303-iva-repercutido-general-cuota"] == Decimal("2100.00")
 
 
-def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen() -> None:
+def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen(operation: PinnedAuthorityOperation) -> None:
     """Positive control: a non-ES invoice without cuota is not refused.
 
     An entrega intracomunitaria exenta is the commonest non-ES invoice there
@@ -780,7 +799,7 @@ def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen() -> 
         issued_at=date(2025, 2, 10),
         taxable_base=Decimal("10000.00"),
     )
-    invoice_repo.save(build_invoice_catalogue((exempt,)))
+    invoice_repo.save(build_invoice_catalogue((exempt,)), operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(

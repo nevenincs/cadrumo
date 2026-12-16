@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 
 from ...core.aggregation import LEDGER_BINDING_SOURCE_KINDS
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.schema import is_iva_cash_accounting_none
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.calculation_revision_sources import ActivityAssetConsumption
@@ -157,6 +158,7 @@ def ledger_drift_findings(
     source_refs: tuple[str, ...] = (),
     blocking_finding_observer: _BlockingFindingObserver | None = None,
     asset_register_drift_observer: _AssetRegisterDriftObserver | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Refuse a :class:`CalculationRevision` draft whose ledger rows or register state moved.
 
@@ -171,6 +173,7 @@ def ledger_drift_findings(
         current_membership=current_membership,
         source_refs=source_refs,
         blocking_finding_observer=blocking_finding_observer,
+        operation=operation,
     )
     if target.state is not CalculationRevisionState.BORRADOR or not current_membership.available:
         return findings
@@ -198,6 +201,7 @@ def _transaction_drift_findings(
     current_membership: LedgerSourceMembership,
     source_refs: tuple[str, ...],
     blocking_finding_observer: _BlockingFindingObserver | None,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Refuse a draft whose contributing ledger rows moved since it was calculated.
 
@@ -254,10 +258,10 @@ def _transaction_drift_findings(
         )
         _observe_drift_finding(blocking_finding_observer, finding, False, (), (), added)
         return [finding]
-    catalogue = tx_repo.load()
+    catalogue = tx_repo.load(operation=operation)
     verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
     newly_dated = (
-        *_operation_dated_since_older_anchor(anchor, catalogue),
+        *_operation_dated_since_older_anchor(anchor, catalogue, authority=operation),
         *_accrual_dated_since_older_anchor(anchor, catalogue),
     )
     if newly_dated:
@@ -281,8 +285,7 @@ def _transaction_drift_findings(
 
 
 def _operation_dated_since_older_anchor(
-    anchor: LedgerFilingSnapshot,
-    catalogue: TransactionCatalogue,
+    anchor: LedgerFilingSnapshot, catalogue: TransactionCatalogue, *, authority: GovernedFactSource
 ) -> tuple[str, ...]:
     """Name anchored general-regime rows carrying an operation date a pre-version-5 anchor cannot see."""
     if anchor.fingerprint_field_set_version >= OPERATION_DATE_FIELD_SET_VERSION:
@@ -294,7 +297,9 @@ def _operation_dated_since_older_anchor(
             for transaction in catalogue.values()
             if transaction.transaction_id in anchored
             and transaction.operation_date is not None
-            and is_iva_cash_accounting_none(transaction.cash_accounting_treatment, transaction.operation_date)
+            and is_iva_cash_accounting_none(
+                transaction.cash_accounting_treatment, transaction.operation_date, authority=authority
+            )
         )
     )
 
@@ -342,7 +347,7 @@ def undetermined_mixed_use_contributor_finding(
     contributors = set(target.source_transaction_ids)
     rows = sum(
         1
-        for transaction in transaction_repository.load().values()
+        for transaction in transaction_repository.load(operation=operation).values()
         if transaction.transaction_id in contributors
         and transaction.direction is TransactionDirection.OUTGOING
         and transaction.lifecycle_state is TransactionLifecycleState.ACTIVE

@@ -57,6 +57,7 @@ _CORRECTION_RECORD = {
 
 
 def _correction(
+    operation: PinnedAuthorityOperation,
     number: str = "R-1",
     *,
     rectifies: str = "F-1",
@@ -67,10 +68,10 @@ def _correction(
     supply_date: date = _SUPPLY,
 ) -> Invoice:
     return oss_detail_sections_invoice(
-        UNION, number, country=country, tier=tier, base=base, cuota=cuota, supply_date=supply_date
+        UNION, number, country=country, tier=tier, base=base, cuota=cuota, supply_date=supply_date, authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": rectifies,
@@ -78,8 +79,10 @@ def _correction(
     )
 
 
-def _first() -> Invoice:
-    return oss_detail_sections_invoice(UNION, "F-1", country="FR", tier="general", base="1000.00", cuota="200.00")
+def _first(operation: PinnedAuthorityOperation) -> Invoice:
+    return oss_detail_sections_invoice(
+        UNION, "F-1", country="FR", tier="general", base="1000.00", cuota="200.00", authority=operation
+    )
 
 
 def _refusal(operation: PinnedAuthorityOperation, *invoices: Invoice, on: date = _SUPPLY) -> str:
@@ -89,7 +92,7 @@ def _refusal(operation: PinnedAuthorityOperation, *invoices: Invoice, on: date =
 
 
 def test_a_same_period_correction_nets_its_invoices_row(operation: PinnedAuthorityOperation) -> None:
-    resolution = resolve(operation, UNION, (_first(), _correction()))
+    resolution = resolve(operation, UNION, (_first(operation), _correction(operation)))
     assert oss_detail_sections_row(resolution, UNION, 1) == (
         "FR",
         "S",
@@ -100,7 +103,7 @@ def test_a_same_period_correction_nets_its_invoices_row(operation: PinnedAuthori
 
 
 def test_a_correction_cancelling_its_invoice_leaves_no_row(operation: PinnedAuthorityOperation) -> None:
-    resolution = resolve(operation, UNION, (_first(), _correction(base="1000.00", cuota="200.00")))
+    resolution = resolve(operation, UNION, (_first(operation), _correction(operation, base="1000.00", cuota="200.00")))
     closed = {row_set.record_id: row_set for row_set in resolution.closed_record_row_sets}
     assert [row.row_index for row in closed[UNION.record].rows if row.occupied] == []
 
@@ -112,10 +115,17 @@ def test_a_correction_nets_at_the_rate_of_the_invoice_it_corrects(operation: Pin
     period = UNION.period(change.first_day_after)
     cuota = round_to_cents(Decimal("100.00") * change.pct_before / Decimal("100"))
     original = oss_detail_sections_invoice(
-        UNION, "F-1", country=code, tier="general", base="100.00", cuota=str(cuota), supply_date=change.last_day_before
+        UNION,
+        "F-1",
+        country=code,
+        tier="general",
+        base="100.00",
+        cuota=str(cuota),
+        supply_date=change.last_day_before,
+        authority=operation,
     )
     half = round_to_cents(cuota / 2)
-    corrected = _correction(country=code, base="50.00", cuota=str(half), supply_date=change.first_day_after)
+    corrected = _correction(operation, country=code, base="50.00", cuota=str(half), supply_date=change.first_day_after)
     resolution = resolve(operation, UNION, (original, corrected), period=period)
     assert oss_detail_sections_row(resolution, UNION, 1) == (
         code,
@@ -151,19 +161,28 @@ def _resolve_corrections(
     return resolve(operation, regime, invoices, period=regime.period(on))
 
 
-def _regime_first(regime: Regime, day: date) -> Invoice:
+def _regime_first(operation: PinnedAuthorityOperation, regime: Regime, day: date) -> Invoice:
     return oss_detail_sections_invoice(
-        regime, "F-1", country="FR", tier="general", base="1000.00", cuota="200.00", supply_date=day
+        regime,
+        "F-1",
+        country="FR",
+        tier="general",
+        base="1000.00",
+        cuota="200.00",
+        supply_date=day,
+        authority=operation,
     )
 
 
-def _regime_correction(regime: Regime, day: date, *, number: str = "R-1", cuota: str = "20.00") -> Invoice:
+def _regime_correction(
+    operation: PinnedAuthorityOperation, regime: Regime, day: date, *, number: str = "R-1", cuota: str = "20.00"
+) -> Invoice:
     base = str(Decimal(cuota) * 5)
     return oss_detail_sections_invoice(
-        regime, number, country="FR", tier="general", base=base, cuota=cuota, supply_date=day
+        regime, number, country="FR", tier="general", base=base, cuota=cuota, supply_date=day, authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": "F-1",
@@ -185,7 +204,11 @@ def test_a_correction_of_an_earlier_period_takes_a_row_of_that_period_below_zero
 ) -> None:
     """F-1's 200,00 is filed; R-1 takes 20,00 off it, so the later return states -20,00 for the earlier period."""
     resolution = _resolve_corrections(
-        operation, regime, _regime_first(regime, _SUPPLY), _regime_correction(regime, later), on=later
+        operation,
+        regime,
+        _regime_first(operation, regime, _SUPPLY),
+        _regime_correction(operation, regime, later),
+        on=later,
     )
     assert _correction_rows(resolution, regime) == [("FR", 2026, period_type, period, Decimal("-20.00"))]
 
@@ -198,13 +221,20 @@ def test_corrections_of_one_period_net_into_one_row_and_of_another_take_their_ow
     resolution = _resolve_corrections(
         operation,
         UNION,
-        _regime_first(UNION, _SUPPLY),
-        _regime_correction(UNION, _LATER_QUARTER),
-        _regime_correction(UNION, _LATER_QUARTER, number="R-2", cuota="5.00"),
+        _regime_first(operation, UNION, _SUPPLY),
+        _regime_correction(operation, UNION, _LATER_QUARTER),
+        _regime_correction(operation, UNION, _LATER_QUARTER, number="R-2", cuota="5.00"),
         oss_detail_sections_invoice(
-            UNION, "F-3", country="FR", tier="general", base="100.00", cuota="20.00", supply_date=previous
+            UNION,
+            "F-3",
+            country="FR",
+            tier="general",
+            base="100.00",
+            cuota="20.00",
+            supply_date=previous,
+            authority=operation,
         ),
-        _regime_correction(UNION, _LATER_QUARTER, number="R-3", cuota="10.00").model_copy(
+        _regime_correction(operation, UNION, _LATER_QUARTER, number="R-3", cuota="10.00").model_copy(
             update={"rectifies_invoice_number": "F-3"}
         ),
         on=_LATER_QUARTER,
@@ -217,14 +247,23 @@ def test_corrections_of_one_period_net_into_one_row_and_of_another_take_their_ow
 
 def test_a_correction_issued_in_the_period_of_its_invoice_stays_on_the_row(operation: PinnedAuthorityOperation) -> None:
     resolution = _resolve_corrections(
-        operation, UNION, _regime_first(UNION, _SUPPLY), _regime_correction(UNION, _SUPPLY), on=_SUPPLY
+        operation,
+        UNION,
+        _regime_first(operation, UNION, _SUPPLY),
+        _regime_correction(operation, UNION, _SUPPLY),
+        on=_SUPPLY,
     )
     assert _correction_rows(resolution, UNION) == []
 
 
 def test_a_correction_issued_before_its_invoice_refuses(operation: PinnedAuthorityOperation) -> None:
     assert (
-        _refusal(operation, _regime_first(UNION, _LATER_QUARTER), _regime_correction(UNION, _SUPPLY), on=_SUPPLY)
+        _refusal(
+            operation,
+            _regime_first(operation, UNION, _LATER_QUARTER),
+            _regime_correction(operation, UNION, _SUPPLY),
+            on=_SUPPLY,
+        )
         == "aggregation.oss_ioss.errors.rectificativa_target_later"
     )
 
@@ -234,9 +273,9 @@ def test_corrections_of_one_invoice_refuse_together_above_what_it_declared(opera
     assert (
         _refusal(
             operation,
-            _regime_first(UNION, _SUPPLY),
-            _regime_correction(UNION, _LATER_QUARTER, cuota="150.00"),
-            _regime_correction(UNION, _LATER_QUARTER, number="R-2", cuota="60.00"),
+            _regime_first(operation, UNION, _SUPPLY),
+            _regime_correction(operation, UNION, _LATER_QUARTER, cuota="150.00"),
+            _regime_correction(operation, UNION, _LATER_QUARTER, number="R-2", cuota="60.00"),
             on=_LATER_QUARTER,
         )
         == "aggregation.oss_ioss.errors.rectificativa_above_row"
@@ -257,24 +296,28 @@ def test_the_three_year_limit_counts_from_the_close_of_the_corrected_return(
     operation: PinnedAuthorityOperation, regime: Regime, corrected: date, last_inside: date, first_outside: date
 ) -> None:
     resolution = _resolve_corrections(
-        operation, regime, _regime_first(regime, corrected), _regime_correction(regime, last_inside), on=last_inside
+        operation,
+        regime,
+        _regime_first(operation, regime, corrected),
+        _regime_correction(operation, regime, last_inside),
+        on=last_inside,
     )
     assert _correction_rows(resolution, regime)[0][4] == Decimal("-20.00")
     with pytest.raises(AggregationValidationError) as refused:
         _resolve_corrections(
             operation,
             regime,
-            _regime_first(regime, corrected),
-            _regime_correction(regime, first_outside),
+            _regime_first(operation, regime, corrected),
+            _regime_correction(operation, regime, first_outside),
             on=first_outside,
         )
     assert str(refused.value.translated_message) == "aggregation.oss_ioss.errors.correction_beyond_limit"
 
 
 def test_a_foreign_currency_correction_of_an_earlier_period_refuses(operation: PinnedAuthorityOperation) -> None:
-    corrected = _regime_correction(UNION, _LATER_QUARTER).model_copy(update={"currency": "PLN"})
+    corrected = _regime_correction(operation, UNION, _LATER_QUARTER).model_copy(update={"currency": "PLN"})
     assert (
-        _refusal(operation, _regime_first(UNION, _SUPPLY), corrected, on=_LATER_QUARTER)
+        _refusal(operation, _regime_first(operation, UNION, _SUPPLY), corrected, on=_LATER_QUARTER)
         == "aggregation.oss_ioss.errors.correction_currency_unsourced"
     )
 
@@ -328,19 +371,19 @@ def test_an_entered_row_of_an_earlier_period_stands(operation: PinnedAuthorityOp
 
 
 def test_a_correction_whose_invoice_is_not_recorded_refuses(operation: PinnedAuthorityOperation) -> None:
-    assert _refusal(operation, _correction()) == "aggregation.oss_ioss.errors.rectificativa_target_unknown"
+    assert _refusal(operation, _correction(operation)) == "aggregation.oss_ioss.errors.rectificativa_target_unknown"
 
 
 def test_a_correction_for_another_destination_refuses(operation: PinnedAuthorityOperation) -> None:
     assert (
-        _refusal(operation, _first(), _correction(country="PL", base="100.00", cuota="23.00"))
+        _refusal(operation, _first(operation), _correction(operation, country="PL", base="100.00", cuota="23.00"))
         == "aggregation.oss_ioss.errors.rectificativa_target_differs"
     )
 
 
 def test_a_correction_above_its_row_refuses(operation: PinnedAuthorityOperation) -> None:
     assert (
-        _refusal(operation, _first(), _correction(base="1100.00", cuota="220.00"))
+        _refusal(operation, _first(operation), _correction(operation, base="1100.00", cuota="220.00"))
         == "aggregation.oss_ioss.errors.rectificativa_above_row"
     )
 
@@ -349,12 +392,14 @@ def test_a_consignment_within_the_ceiling_is_still_read_with_its_correction(
     operation: PinnedAuthorityOperation,
 ) -> None:
     period = IMPORT.period(_SUPPLY)
-    first = oss_detail_sections_invoice(IMPORT, "F-1", country="FR", tier="general", base="150.00", cuota="30.00")
+    first = oss_detail_sections_invoice(
+        IMPORT, "F-1", country="FR", tier="general", base="150.00", cuota="30.00", authority=operation
+    )
     corrected = oss_detail_sections_invoice(
-        IMPORT, "R-1", country="FR", tier="general", base="50.00", cuota="10.00"
+        IMPORT, "R-1", country="FR", tier="general", base="50.00", cuota="10.00", authority=operation
     ).model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=operation),
             "series": "R",
             "counterparty_tax_id": _CUSTOMER,
             "rectifies_invoice_number": "F-1",
@@ -375,8 +420,12 @@ def test_frances_second_reduced_rate_takes_its_own_reduced_row(operation: Pinned
         operation,
         UNION,
         (
-            oss_detail_sections_invoice(UNION, "F-1", country="FR", tier="reduced", base="100.00", cuota="5.50"),
-            oss_detail_sections_invoice(UNION, "F-2", country="FR", tier="reduced", base="200.00", cuota="20.00"),
+            oss_detail_sections_invoice(
+                UNION, "F-1", country="FR", tier="reduced", base="100.00", cuota="5.50", authority=operation
+            ),
+            oss_detail_sections_invoice(
+                UNION, "F-2", country="FR", tier="reduced", base="200.00", cuota="20.00", authority=operation
+            ),
         ),
     )
     assert {oss_detail_sections_row(resolution, UNION, row) for row in (1, 2)} == {
@@ -393,7 +442,14 @@ def test_frances_super_reduced_rate_is_written_as_reduced(operation: PinnedAutho
         UNION,
         (
             oss_detail_sections_invoice(
-                UNION, "F-1", country="FR", tier="super_reduced", base="100.00", cuota="2.10", supply_date=on
+                UNION,
+                "F-1",
+                country="FR",
+                tier="super_reduced",
+                base="100.00",
+                cuota="2.10",
+                supply_date=on,
+                authority=operation,
             ),
         ),
         period=UNION.period(on),
@@ -408,13 +464,17 @@ def test_frances_super_reduced_rate_is_written_as_reduced(operation: PinnedAutho
 
 
 def test_a_cuota_matching_no_rate_of_the_tier_still_refuses(operation: PinnedAuthorityOperation) -> None:
-    invoice = oss_detail_sections_invoice(UNION, "F-1", country="FR", tier="reduced", base="100.00", cuota="7.00")
+    invoice = oss_detail_sections_invoice(
+        UNION, "F-1", country="FR", tier="reduced", base="100.00", cuota="7.00", authority=operation
+    )
     assert _refusal(operation, invoice) == "aggregation.oss_ioss.errors.iva_amount_mismatches_destination_rate"
 
 
 def test_a_cuota_two_rates_of_the_tier_both_explain_refuses(operation: PinnedAuthorityOperation) -> None:
     """0,10 at 5,5 and at 10 both round to 0,01, so the row's rate is not known."""
-    invoice = oss_detail_sections_invoice(UNION, "F-1", country="FR", tier="reduced", base="0.10", cuota="0.01")
+    invoice = oss_detail_sections_invoice(
+        UNION, "F-1", country="FR", tier="reduced", base="0.10", cuota="0.01", authority=operation
+    )
     assert _refusal(operation, invoice) == "aggregation.oss_ioss.errors.rate_tier_ambiguous"
 
 
@@ -487,7 +547,14 @@ def test_a_figure_matching_a_projected_rate_is_accepted_with_a_warning(operation
         UNION,
         (
             oss_detail_sections_invoice(
-                UNION, "F-1", country="FR", tier="general", base="100.00", cuota="20.00", supply_date=uncovered
+                UNION,
+                "F-1",
+                country="FR",
+                tier="general",
+                base="100.00",
+                cuota="20.00",
+                supply_date=uncovered,
+                authority=operation,
             ),
         ),
         period=UNION.period(uncovered),
@@ -514,7 +581,14 @@ def test_a_figure_differing_from_a_projected_rate_is_a_coverage_gap_not_a_mismat
             UNION,
             (
                 oss_detail_sections_invoice(
-                    UNION, "F-1", country="FR", tier="general", base="100.00", cuota="19.60", supply_date=uncovered
+                    UNION,
+                    "F-1",
+                    country="FR",
+                    tier="general",
+                    base="100.00",
+                    cuota="19.60",
+                    supply_date=uncovered,
+                    authority=operation,
                 ),
             ),
             period=UNION.period(uncovered),
@@ -525,9 +599,11 @@ def test_a_figure_differing_from_a_projected_rate_is_a_coverage_gap_not_a_mismat
 
 def test_a_correction_two_invoices_could_answer_refuses(operation: PinnedAuthorityOperation) -> None:
     """Two F-1 in different series could each be the one named, and the record cannot say which."""
-    other = oss_detail_sections_invoice(UNION, "F-1", country="FR", tier="general", base="500.00", cuota="100.00")
+    other = oss_detail_sections_invoice(
+        UNION, "F-1", country="FR", tier="general", base="500.00", cuota="100.00", authority=operation
+    )
     other = Invoice.model_validate({**other.model_dump(exclude={"invoice_id"}), "series": "B"})
-    assert _refusal(operation, _first(), other, _correction()) == (
+    assert _refusal(operation, _first(operation), other, _correction(operation)) == (
         "aggregation.oss_ioss.errors.rectificativa_target_ambiguous"
     )
 
@@ -548,9 +624,9 @@ class _Quote:
         )
 
 
-def _dutch(number: int, *, currency: str, base: str, cuota: str) -> Invoice:
+def _dutch(operation: PinnedAuthorityOperation, number: int, *, currency: str, base: str, cuota: str) -> Invoice:
     return oss_detail_sections_invoice(
-        UNION, f"N-{number}", country="NL", tier="general", base=base, cuota=cuota
+        UNION, f"N-{number}", country="NL", tier="general", base=base, cuota=cuota, authority=operation
     ).model_copy(update={"currency": currency})
 
 
@@ -560,7 +636,7 @@ def test_a_foreign_currency_row_converts_at_the_level_of_the_row(operation: Pinn
     Rounding each line first gives 0,92 and 0,19, so 920,00 and 190,00, a cuota that is not
     21 of its own base.
     """
-    invoices = tuple(_dutch(number, currency="USD", base="1.00", cuota="0.21") for number in range(1000))
+    invoices = tuple(_dutch(operation, number, currency="USD", base="1.00", cuota="0.21") for number in range(1000))
     with bind_exchange_rate_provider_factory(_Quote):
         resolution = resolve(operation, UNION, invoices)
     assert oss_detail_sections_row(resolution, UNION, 1) == (
@@ -574,7 +650,7 @@ def test_a_foreign_currency_row_converts_at_the_level_of_the_row(operation: Pinn
 
 def test_a_euro_row_declares_its_cuota_at_its_own_rate(operation: PinnedAuthorityOperation) -> None:
     """100 x 0,99 + 0,21: base 99,00, cuota 99,00 x 0,21 = 20,79, where the lines would add up to 21,00."""
-    invoices = tuple(_dutch(number, currency="EUR", base="0.99", cuota="0.21") for number in range(100))
+    invoices = tuple(_dutch(operation, number, currency="EUR", base="0.99", cuota="0.21") for number in range(100))
     resolution = resolve(operation, UNION, invoices)
     assert oss_detail_sections_row(resolution, UNION, 1) == (
         "NL",

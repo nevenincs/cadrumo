@@ -227,6 +227,8 @@ def facts_in_force_on(record: UserProfileRecord | UserProfileSnapshot, as_of: da
 
     An as-of projection reads only those facts, so two dates with equal
     positions project the same taxpayer.
+
+    ``record`` is a :class:`~cadrumo.domain.user_profile.values.UserProfileRecord` or its snapshot.
     """
     return tuple(index for index, fact in enumerate(record.facts) if _fact_in_force(fact, as_of))
 
@@ -354,7 +356,7 @@ def projection_for_taxpayer(
     schema: ProfileSchemaDefinition | None = None,
     as_of: date | None = None,
     withhold_unanswered_iva_block: bool = False,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Return the deadline-engine :class:`TaxpayerProfile` for the supplied profile facts.
 
@@ -370,8 +372,8 @@ def projection_for_taxpayer(
         withhold_unanswered_iva_block: For a read model only: leave a claimed
             Modelo IVA block with unanswered required facts out of the
             projection and name those facts, instead of refusing.
-        authority: Optional explicit governed-fact authority used when
-            computing default IVA regime and forwarding to readiness helpers.
+        authority: Governed-fact authority used to compute the default IVA
+            regime and to project the taxpayer facts.
 
     The single coercion path goes through :func:`taxpayer_profile_from_mapping`
     so canonical-token semantics stay in lockstep with the wizard descriptor.
@@ -391,15 +393,14 @@ def projection_for_taxpayer(
         mapping = {key: str(value) for key, value in facts.items() if value is not None}
     try:
         resolved_iva_default = (
-            iva_regime_default
-            if iva_regime_default is not None
-            else (default_iva_regime(authority=authority) if authority is not None else default_iva_regime())
+            iva_regime_default if iva_regime_default is not None else default_iva_regime(authority=authority)
         )
         taxpayer = taxpayer_profile_from_mapping(
             mapping,
             tax_id_default=tax_id_default,
             iva_regime_default=resolved_iva_default,
             withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+            authority=authority,
         )
     except ProfileFactUnreadableError as error:
         raise unreadable_profile_fact_refusal(error) from None
@@ -480,7 +481,7 @@ def taxpayer_projection_fingerprint(taxpayer: TaxpayerProfile) -> SnapshotId:
 
 
 def taxpayer_projection_read_fingerprint(
-    record: UserProfileRecord, selector: str, *, schema: ProfileSchemaDefinition
+    record: UserProfileRecord, selector: str, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
 ) -> SnapshotId | None:
     """Project the taxpayer ``selector`` names from ``record`` again, or ``None`` for another projection.
 
@@ -502,6 +503,7 @@ def taxpayer_projection_read_fingerprint(
             schema=schema,
             as_of=None if as_of is None else date.fromisoformat(str(as_of)),
             withhold_unanswered_iva_block=named.get("withhold_unanswered_iva_block") is True,
+            authority=authority,
         )
     )
 
@@ -555,7 +557,6 @@ def profile_path_values_for_bucket(bucket_id: str, *, operation: PinnedAuthority
         record = ProfileRecordRepository.for_current_session(
             bucket_id,
             profile_decode_context=operation.profile_decode_context(),
-            authority=operation,
         ).load(bucket_id)
     except ProfileNotFoundError:
         return None

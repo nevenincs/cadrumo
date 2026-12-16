@@ -19,6 +19,7 @@ from typing import Final
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -146,15 +147,17 @@ def test_an_authenticated_read_equals_full_validation_of_the_same_bytes(
     assert trusted.invoice_ids() == tuple(full.invoices)
     assert len(trusted) == len(full)
     for invoice_id in trusted.invoice_ids():
-        read = trusted.require(invoice_id)
+        read = trusted.require(invoice_id, authority=operation)
         expected = full.invoices[invoice_id]
         assert read == expected
         assert read.model_dump_json() == expected.model_dump_json()
         assert fields_set(read) == fields_set(expected)
-        assert trusted.get(invoice_id) == expected
-    assert trusted.values() == tuple(full.values())
+        assert trusted.get(invoice_id, authority=operation) == expected
+    assert trusted.values(authority=operation) == tuple(full.values())
     for kind in InvoiceKind:
-        assert trusted.values(kind=kind) == tuple(invoice for invoice in full.values() if invoice.kind is kind)
+        assert trusted.values(kind=kind, authority=operation) == tuple(
+            invoice for invoice in full.values() if invoice.kind is kind
+        )
 
 
 def test_the_rich_seed_reaches_the_facts_the_statute_seed_does_not(operation: GovernedFactSource) -> None:
@@ -181,7 +184,9 @@ def test_the_stored_id_is_not_re_derived_but_every_other_path_derives_it(operati
     invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record["invoice_number"] = "PASS-9999"
 
-    read = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation).require(invoice_id)
+    read = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation).require(
+        invoice_id, authority=operation
+    )
     assert read.invoice_id == invoice_id
     assert read.invoice_number == "PASS-9999"
 
@@ -199,14 +204,16 @@ def test_the_stored_id_is_not_re_derived_but_every_other_path_derives_it(operati
 def test_a_stored_view_cannot_be_built_outside_the_entry_point() -> None:
     """Constructing the view directly would trust records no store authenticated."""
     with pytest.raises(TypeError, match="decode_authenticated_invoice_catalogue"):
-        StoredInvoiceCatalogue({})
+        StoredInvoiceCatalogue({}, authority=pinned_operation_for_tests())
     with pytest.raises(TypeError, match="decode_authenticated_invoice_catalogue"):
-        StoredInvoiceCatalogue({}, _authenticated=object())
+        StoredInvoiceCatalogue({}, _authenticated=object(), authority=pinned_operation_for_tests())
 
 
 def _refusal_of(invoice_id: str, record: dict[str, object], *, authority: GovernedFactSource) -> str:
     with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
-        decode_authenticated_invoice_catalogue({invoice_id: record}, authority=authority).require(invoice_id)
+        decode_authenticated_invoice_catalogue({invoice_id: record}, authority=authority).require(
+            invoice_id, authority=authority
+        )
     return str(caught.value)
 
 
@@ -274,7 +281,9 @@ def test_a_record_keyed_by_another_id_is_refused(operation: GovernedFactSource) 
     wrong_key = "0" * 64
 
     with pytest.raises(InvoiceValidationError, match=f"does not match invoice_id '{invoice_id}'"):
-        decode_authenticated_invoice_catalogue({wrong_key: record}, authority=operation).require(wrong_key)
+        decode_authenticated_invoice_catalogue({wrong_key: record}, authority=operation).require(
+            wrong_key, authority=operation
+        )
 
 
 def test_a_read_validates_only_the_invoices_it_returns(operation: GovernedFactSource) -> None:
@@ -295,15 +304,17 @@ def test_a_read_validates_only_the_invoices_it_returns(operation: GovernedFactSo
         authority=operation,
     )
 
-    assert catalogue.require(issued_id).invoice_id == issued_id
-    assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED)] == [issued_id]
+    assert catalogue.require(issued_id, authority=operation).invoice_id == issued_id
+    assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED, authority=operation)] == [
+        issued_id
+    ]
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
-        catalogue.require(received_id)
+        catalogue.require(received_id, authority=operation)
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
-        catalogue.values()
+        catalogue.values(authority=operation)
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
-        catalogue.values(kind=InvoiceKind.RECEIVED)
-    assert catalogue.get("f" * 64) is None
+        catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
+    assert catalogue.get("f" * 64, authority=operation) is None
 
 
 def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out(operation: GovernedFactSource) -> None:
@@ -313,7 +324,7 @@ def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out(operat
     catalogue = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation)
 
     with pytest.raises(ValidationError, match="kind must be an InvoiceKind"):
-        catalogue.values(kind=InvoiceKind.RECEIVED)
+        catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
 
 
 def test_attributed_buckets_are_read_from_every_record_without_validation(operation: GovernedFactSource) -> None:
@@ -340,7 +351,7 @@ def test_lifecycle_stamps_keep_their_utc_typing(operation: GovernedFactSource) -
         authority=operation,
     )
     assert decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation).require(
-        invoice_id
+        invoice_id, authority=operation
     ).created_at == datetime(2025, 7, 7, 10, tzinfo=UTC)
     record["created_at"] = "2025-07-07T10:00:00"
     assert "created_at" in _refusal_of(invoice_id, record, authority=operation)

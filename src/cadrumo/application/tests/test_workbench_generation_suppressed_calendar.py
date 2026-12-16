@@ -69,7 +69,9 @@ def _projection(operation: PinnedAuthorityOperation, record: UserProfileRecord) 
 
 def _held_back(operation: PinnedAuthorityOperation, record: UserProfileRecord) -> SuppressedCalendarEntry:
     """A suppressed row of the calendar the workbench builds, read straight from the overview builder."""
-    taxpayer = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+    taxpayer = projection_for_taxpayer(
+        record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+    )
     calendar = build_overview_calendar(
         taxpayer,
         calendar_query_range(NOW.date()),
@@ -108,7 +110,9 @@ def test_the_entries_stay_the_obligations_the_calendar_finds_applicable(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     record = _sociedad_limitada(authority_operation)
-    taxpayer = projection_for_taxpayer(record, tax_id_default="00000000T", schema=authority_operation.profile_schema())
+    taxpayer = projection_for_taxpayer(
+        record, tax_id_default="00000000T", schema=authority_operation.profile_schema(), authority=authority_operation
+    )
     window = calendar_query_range(NOW.date())
 
     def entries(*, show_suppressed: bool) -> set[tuple[str, int, str]]:
@@ -136,7 +140,10 @@ def test_an_obligation_the_calendar_could_not_decide_is_not_served_as_excluded(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     taxpayer = projection_for_taxpayer(
-        _sociedad_limitada(authority_operation), tax_id_default="00000000T", schema=authority_operation.profile_schema()
+        _sociedad_limitada(authority_operation),
+        tax_id_default="00000000T",
+        schema=authority_operation.profile_schema(),
+        authority=authority_operation,
     )
     calendar = build_overview_calendar(
         taxpayer,

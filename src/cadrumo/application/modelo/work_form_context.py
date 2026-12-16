@@ -17,6 +17,7 @@ from ...domain.calculations.registry.export_field_casilla import (
     export_field_casilla_id,
     layout_fields_in_emission_order,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
@@ -160,6 +161,7 @@ class WorkFormContext:
         known_truths: Mapping[BindingId, bool] | None = None,
         resolutions: SourceDisagreementResolutions = NO_SOURCE_DISAGREEMENT_RESOLUTIONS,
         redeme: RedemeEnrolmentState = RedemeEnrolmentState.UNSTATED,
+        authority: GovernedFactSource,
     ) -> None:
         """Index one work review and its pinned revision for repeated form lookups.
 
@@ -171,6 +173,7 @@ class WorkFormContext:
         a carried IVA credit may be elected as a refund in this period.
         """
         self.review = review
+        self.authority = authority
         self.redeme = redeme
         self.resolutions = resolutions
         self.element_names: Mapping[str, str] = element_names or {}

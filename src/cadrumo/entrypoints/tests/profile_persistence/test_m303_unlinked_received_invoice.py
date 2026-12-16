@@ -169,7 +169,7 @@ def _seed_quarter(
     if wallet_decision:
         IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
 
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation)
     created = create_catalogue_invoice(
         invoice=build_catalogue_invoice(
             bucket_id=_BUCKET,
@@ -202,7 +202,7 @@ def _seed_quarter(
             link_invoice_ids=(created.invoice.invoice_id,),
         ),
     )
-    assert len(transactions.load()) == 0
+    assert len(transactions.load(operation=operation)) == 0
 
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period="1T")
     work_unit = create_work_unit(

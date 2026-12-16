@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.tipos_actividad import TipoActividad
@@ -92,7 +93,12 @@ def test_an_undeclared_concept_is_included_rather_than_dropped() -> None:
     volume -- the silent under-declaration this project treats as its worst failure
     mode. The cost, an unmarked capital subsidy over-declaring, is the tolerable side.
     """
-    assert counts_toward_volumen_de_ingresos(None, effective_date=date(filing_year_envelope().horizon, 4, 1)) is True
+    assert (
+        counts_toward_volumen_de_ingresos(
+            None, effective_date=date(filing_year_envelope().horizon, 4, 1), authority=pinned_operation_for_tests()
+        )
+        is True
+    )
 
 
 def test_the_registry_exclusion_set_agrees_with_the_typed_one() -> None:

@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Protocol
 
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.justificante.schema import Justificante
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
 from .filed_data_ports import FiledEffectGuard
@@ -89,12 +90,12 @@ class JustificanteMetadataPort(Protocol):
 class JustificanteFilingPort(Protocol):
     """Load and save the local filing catalogue."""
 
-    def load(self) -> ModeloRecordCatalogue:
-        """Load the local filing catalogue."""
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
+        """Load the local filing catalogue, validated under ``operation``."""
         ...
 
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
-        """Persist the local filing catalogue."""
+    def save(self, catalogue: ModeloRecordCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        """Persist the local filing catalogue, validated under ``operation``."""
         ...
 
 

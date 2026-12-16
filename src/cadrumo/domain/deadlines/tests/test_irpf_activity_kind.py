@@ -30,9 +30,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def test_the_axis_carries_exactly_the_two_members_the_rate_table_can_consume(
@@ -83,6 +83,7 @@ def test_a_declared_activity_kind_survives_the_projection(operation: PinnedAutho
         profile = taxpayer_profile_from_mapping(
             {"irpf.activity_kind": declared.value},
             tax_id_default="12345678Z",
+            authority=operation,
         )
 
         assert profile.irpf_activity_kind == declared

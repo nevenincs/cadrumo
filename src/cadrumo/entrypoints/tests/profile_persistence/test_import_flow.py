@@ -284,7 +284,7 @@ def test_import_after_a_confirmed_filing_without_a_declared_kind_is_refused(
         expected_tax_id=TAX_ID,
         clock=T1,
     )
-    before = fr_repo.load()
+    before = fr_repo.load(operation=operation)
 
     with pytest.raises(ExternalModeloImportError) as refusal:
         import_external_filing(
@@ -297,7 +297,7 @@ def test_import_after_a_confirmed_filing_without_a_declared_kind_is_refused(
         )
 
     assert refusal.value.translated_message == "application.modelo.errors.external_import_unverifiable"
-    assert fr_repo.load() == before
+    assert fr_repo.load(operation=operation) == before
 
 
 def test_amending_a_figure_that_reaches_an_unrecorded_modality_refuses_and_names_it(

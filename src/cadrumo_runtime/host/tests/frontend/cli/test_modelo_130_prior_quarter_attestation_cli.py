@@ -123,6 +123,7 @@ def _prepare_profile(profile_id: UUID, root: Path, authority_operation: PinnedAu
             profile_id,
             expected_revision=populated.record_revision,
             expected_content_digest=populated.content_digest,
+            authority=authority_operation,
         )
     assert ready.setup_state is ProfileSetupState.COMPLETE
 
@@ -146,14 +147,15 @@ def _present_first_quarter_locally(profile_id: UUID, authority_operation: Pinned
                     update={"state": CalculationRevisionState.PRESENTADO, "filed_at": filed_at, "filed_by": actor}
                 ),
             }
-        )
+        ),
+        operation=authority_operation,
     )
     unit_id = revision.work_unit_id
     unit = WorkUnitCatalogueRepository().load().get(unit_id)
     assert unit is not None
     filing_id = derive_filing_record_id(work_unit_id=unit_id, calculation_revision_id=revision_id, filed_by=actor)
     records = ModeloRecordCatalogueRepository()
-    current = records.load()
+    current = records.load(operation=authority_operation)
     records.save(
         ModeloRecordCatalogue(
             records={
@@ -173,7 +175,8 @@ def _present_first_quarter_locally(profile_id: UUID, authority_operation: Pinned
                     declaration_kind=FilingDeclarationKind.ORIGINAL,
                 ),
             }
-        )
+        ),
+        operation=authority_operation,
     )
     return unit_id, unit.filing_year
 

@@ -6,9 +6,11 @@ from collections.abc import Iterator
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 
 @pytest.fixture
-def published_authority_scope() -> Iterator[None]:
+def published_authority_scope() -> Iterator[PinnedAuthorityOperation]:
     """Resolve tax-identity checks in one requesting test against the published authority.
 
     Synthetic identities are validated through the governed tax-ID format, which
@@ -17,5 +19,5 @@ def published_authority_scope() -> Iterator[None]:
     """
     from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation

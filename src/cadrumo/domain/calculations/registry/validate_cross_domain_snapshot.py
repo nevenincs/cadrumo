@@ -16,6 +16,7 @@ from ....core.modelo import Modelo
 from .ids import BindingId
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import RegistrySnapshot
 
 
@@ -62,6 +63,7 @@ class CrossDomainSnapshotCheck(Protocol):
         revision_binding_ids: frozenset[BindingId] = ...,
         *,
         filing_year: int,
+        authority: GovernedFactSource,
     ) -> list[str]:
         """Return the snapshot-routing failures detected by this peer-domain check."""
         ...
@@ -141,6 +143,8 @@ class _SnapshotReferenceChecker(Protocol):
 def check_cross_domain_snapshot_routing(
     checker: _SnapshotReferenceChecker,
     snapshot: RegistrySnapshot,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Run every registered peer-domain referential-integrity check.
 
@@ -154,6 +158,7 @@ def check_cross_domain_snapshot_routing(
             ``failures`` and exposes the casilla id set against which
             registered cross-domain checks evaluate routing references.
         snapshot: The :class:`RegistrySnapshot` to run peer-domain checks against.
+        authority: The governed-fact authority the snapshot is validated under, passed to every check.
 
     A modelo named in :data:`REQUIRED_CROSS_DOMAIN_CHECK_IDENTITIES` has a
     known-required gate -- Modelo 100's is the renta first-slice routing
@@ -201,5 +206,6 @@ def check_cross_domain_snapshot_routing(
             renta_first_slice_binding_targets,
             revision_binding_ids,
             filing_year=snapshot.filing_year,
+            authority=authority,
         ):
             checker.failures.append(f"{checker.prefix}: {failure}")

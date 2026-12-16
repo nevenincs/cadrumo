@@ -14,6 +14,7 @@ import hashlib
 from datetime import UTC, datetime
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.classification.policies import SensitivityClass
 from ....core.secure_object_write import SecureObjectWrite
@@ -138,7 +139,7 @@ def test_a_co_committed_event_is_persisted() -> None:
         event_repository=events,
         events=(_event("co-committed"),),
         commit=lambda write: transactions.save_with_secure_object_writes(
-            TransactionCatalogue.from_transactions([]),
+            TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             (write,),
         ),
     )
@@ -155,7 +156,7 @@ def test_a_concurrent_event_is_not_discarded_by_the_co_commit() -> None:
         event_repository=events,
         events=(_event("co-committed"),),
         commit=lambda write: transactions.save_with_secure_object_writes(
-            TransactionCatalogue.from_transactions([]),
+            TransactionCatalogue.from_transactions([], authority=pinned_operation_for_tests()),
             (write,),
         ),
     )

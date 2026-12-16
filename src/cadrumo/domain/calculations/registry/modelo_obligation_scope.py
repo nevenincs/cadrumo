@@ -10,18 +10,17 @@ the registry merely to construct an identifier.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from datetime import date
-from typing import override
 
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.modelo import Modelo
 from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
-from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from .governed_fact_boundary import require_explicit_authority
+from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
 __all__ = [
-    "OUT_OF_SCOPE_OBLIGATIONS",
     "UNMODELED_OBLIGATIONS",
     "resolve_modelo_obligation_scope",
 ]
@@ -91,16 +90,14 @@ def _scope_projection(
 def resolve_modelo_obligation_scope(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Mapping[Modelo, str], frozenset[Modelo]]:
-    """Resolve the current Modelo obligation-scope partitions.
+    """Resolve the Modelo obligation-scope partitions declared under ``authority``.
 
-    The authority owns publication identity and cache invalidation.  Resolving
-    on each view access therefore keeps the partitions aligned with the
-    current published artifact instead of introducing a second process-lifetime
-    cache in a value-type module.
+    Returns the out-of-scope obligations with their recorded reasons, and the
+    recognized obligations that have no registry definition.
     """
-    selected_authority = require_governed_fact_authority(authority, subject="Modelo obligation scope")
+    selected_authority = require_explicit_authority(authority, subject="Modelo obligation scope")
     declarations = _OBLIGATION_SCOPE_FACT.resolve_scoped_entries(
         effective_date=effective_date, authority=selected_authority
     )
@@ -110,19 +107,4 @@ def resolve_modelo_obligation_scope(
     return _scope_projection(reasons, suppressed, registry_out)
 
 
-class _ScopeMapping(Mapping[Modelo, str]):
-    @override
-    def __iter__(self) -> Iterator[Modelo]:
-        return iter(resolve_modelo_obligation_scope()[0])
-
-    @override
-    def __len__(self) -> int:
-        return len(resolve_modelo_obligation_scope()[0])
-
-    @override
-    def __getitem__(self, key: Modelo) -> str:
-        return resolve_modelo_obligation_scope()[0][key]
-
-
-OUT_OF_SCOPE_OBLIGATIONS: Mapping[Modelo, str] = _ScopeMapping()
 UNMODELED_OBLIGATIONS: Mapping[Modelo, str] = dict[Modelo, str]()

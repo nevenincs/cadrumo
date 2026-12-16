@@ -5,7 +5,16 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from ..validation_messages import bounded_validation_messages
+from ....core.errors.error_codes import get_registered_error_code
+from ....core.i18n.render import tr
+from ....domain.transactions.errors import TransactionValidationError
+from ..persistence_ports import LedgerWriteRefusedBeforeWriteError
+from ..validation_messages import (
+    bounded_validation_messages,
+    ledger_refusal_diagnostic,
+    ledger_refusal_messages,
+    registered_refusal_causes,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -72,3 +81,37 @@ def test_an_error_with_no_usable_detail_reports_the_fallback() -> None:
     assert bounded_validation_messages(ValueError("   "), limit=4, fallback="values were invalid") == (
         "values were invalid",
     )
+
+
+_WITHHOLDING_KEY = "errors.error.ledger_gross_above_cash_needs_withholding_category"
+
+
+def _refused_at_the_write(cause: Exception) -> LedgerWriteRefusedBeforeWriteError:
+    """Wrap ``cause`` exactly as the transaction repository does at its write boundary."""
+    try:
+        raise LedgerWriteRefusedBeforeWriteError(cause) from cause
+    except LedgerWriteRefusedBeforeWriteError as refused:
+        return refused
+
+
+def test_a_write_boundary_refusal_speaks_as_the_registered_rule_it_wraps() -> None:
+    rule = TransactionValidationError(translated_message=_WITHHOLDING_KEY, context={"amount": "4240.00"})
+    refused = _refused_at_the_write(rule)
+
+    assert registered_refusal_causes(refused) == (rule,)
+    assert ledger_refusal_messages(refused, limit=4, fallback="unused", locale="en") == (
+        tr(_WITHHOLDING_KEY, locale="en"),
+    )
+    diagnostic = ledger_refusal_diagnostic(refused)
+    assert diagnostic == (
+        f"type=TransactionValidationError causes={get_registered_error_code(rule).code}:{_WITHHOLDING_KEY}"
+    )
+    assert "4240" not in diagnostic
+
+
+def test_a_write_boundary_refusal_of_an_unregistered_failure_keeps_the_bounded_fallback() -> None:
+    refused = _refused_at_the_write(ValueError("   "))
+
+    assert registered_refusal_causes(refused) == ()
+    assert ledger_refusal_messages(refused, limit=4, fallback="values were invalid") == ("values were invalid",)
+    assert ledger_refusal_diagnostic(refused) == "type=ValueError"

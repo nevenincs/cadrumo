@@ -135,6 +135,7 @@ def seed_acquisition(
         actor="activity-asset-conformance",
         purchase_invoice_evidence_id=record.evidence_id,
         ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
+        operation=operation,
     )
     return SeededAcquisition(
         transaction_id=transaction_id,
@@ -155,6 +156,7 @@ def _seed_payment(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> s
             actor="activity-asset-conformance",
         ),
         ports=compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation),
+        operation=operation,
     )
     return created.ref.transaction_id
 

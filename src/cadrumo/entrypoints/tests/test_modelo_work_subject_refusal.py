@@ -42,7 +42,7 @@ def _wrong_subject(payload: BaseModel, *, operation: PinnedAuthorityOperation) -
     """The id of the stored record the payload names, and the work unit that owns it."""
     if isinstance(payload, ModeloWorkAmendRequest):
         baseline = payload.baseline.from_filing_record_id
-        record = ModeloRecordCatalogueRepository().load().get(baseline)
+        record = ModeloRecordCatalogueRepository().load(operation=operation).get(baseline)
         assert record is not None
         return baseline, record.work_unit_id
     if isinstance(payload, ModeloWorkFileRequest):

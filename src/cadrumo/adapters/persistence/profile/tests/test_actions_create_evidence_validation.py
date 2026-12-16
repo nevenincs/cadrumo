@@ -21,6 +21,7 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -32,7 +33,9 @@ from .ledger_action_persistence_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 
-def _seed_evidence_free_transaction(secure_objects: SecureObjectRepository, *, idempotency_key: str) -> str:
+def _seed_evidence_free_transaction(
+    secure_objects: SecureObjectRepository, *, idempotency_key: str, operation: PinnedAuthorityOperation
+) -> str:
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -51,14 +54,17 @@ def _seed_evidence_free_transaction(secure_objects: SecureObjectRepository, *, i
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
     return created.ref.transaction_id
 
 
-def test_create_manual_transaction_rejects_missing_purchase_evidence(secure_objects: SecureObjectRepository) -> None:
+def test_create_manual_transaction_rejects_missing_purchase_evidence(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
-    invoice_repository.save(InvoiceCatalogue())
+    invoice_repository.save(InvoiceCatalogue(), operation=authority_operation)
 
     with (
         pytest.raises(TransactionValidationError, match="purchase_invoice_evidence_id"),
@@ -81,13 +87,16 @@ def test_create_manual_transaction_rejects_missing_purchase_evidence(secure_obje
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
-def test_create_manual_transaction_rejects_missing_attachment_manifest(secure_objects: SecureObjectRepository) -> None:
+def test_create_manual_transaction_rejects_missing_attachment_manifest(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     objects = secure_objects
 
@@ -112,19 +121,20 @@ def test_create_manual_transaction_rejects_missing_attachment_manifest(secure_ob
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
 def test_create_manual_transaction_rejects_purchase_evidence_from_other_bucket(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     other_bucket_invoice = purchase_invoice().model_copy(update={"bucket_id": OTHER_BUCKET_ID})
-    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)))
+    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)), operation=authority_operation)
 
     with (
         pytest.raises(TransactionValidationError, match="command bucket"),
@@ -147,13 +157,16 @@ def test_create_manual_transaction_rejects_purchase_evidence_from_other_bucket(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
-def test_create_manual_transaction_rejects_attachment_from_other_bucket(secure_objects: SecureObjectRepository) -> None:
+def test_create_manual_transaction_rejects_attachment_from_other_bucket(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     objects = secure_objects
     store = AttachmentStore(objects=objects)
@@ -196,9 +209,10 @@ def test_create_manual_transaction_rejects_attachment_from_other_bucket(secure_o
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=authority_operation).transactions == {}
     assert event_repository.load().events == {}
 
 
@@ -210,11 +224,15 @@ def test_create_manual_transaction_rejects_attachment_from_other_bucket(secure_o
 # neither door is a weaker route into the evidence catalogue.
 
 
-def test_attach_rejects_missing_purchase_evidence(secure_objects: SecureObjectRepository) -> None:
+def test_attach_rejects_missing_purchase_evidence(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
-    invoice_repository.save(InvoiceCatalogue())
-    transaction_id = _seed_evidence_free_transaction(secure_objects, idempotency_key="attach-missing-evidence")
+    invoice_repository.save(InvoiceCatalogue(), operation=authority_operation)
+    transaction_id = _seed_evidence_free_transaction(
+        secure_objects, idempotency_key="attach-missing-evidence", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError, match="purchase_invoice_evidence_id"),
@@ -233,19 +251,24 @@ def test_attach_rejects_missing_purchase_evidence(secure_objects: SecureObjectRe
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
 
-def test_attach_rejects_purchase_evidence_from_other_bucket(secure_objects: SecureObjectRepository) -> None:
+def test_attach_rejects_purchase_evidence_from_other_bucket(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     other_bucket_invoice = purchase_invoice().model_copy(update={"bucket_id": OTHER_BUCKET_ID})
-    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)))
-    transaction_id = _seed_evidence_free_transaction(secure_objects, idempotency_key="attach-cross-bucket-evidence")
+    invoice_repository.save(build_invoice_catalogue((other_bucket_invoice,)), operation=authority_operation)
+    transaction_id = _seed_evidence_free_transaction(
+        secure_objects, idempotency_key="attach-cross-bucket-evidence", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError, match="command bucket"),
@@ -264,16 +287,21 @@ def test_attach_rejects_purchase_evidence_from_other_bucket(secure_objects: Secu
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
 
-def test_attach_rejects_missing_attachment_manifest(secure_objects: SecureObjectRepository) -> None:
+def test_attach_rejects_missing_attachment_manifest(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
-    transaction_id = _seed_evidence_free_transaction(secure_objects, idempotency_key="attach-missing-attachment")
+    transaction_id = _seed_evidence_free_transaction(
+        secure_objects, idempotency_key="attach-missing-attachment", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError, match="attachment_ids"),
@@ -292,14 +320,17 @@ def test_attach_rejects_missing_attachment_manifest(secure_objects: SecureObject
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.attachment_ids == ()
 
 
-def test_attach_rejects_attachment_from_other_bucket(secure_objects: SecureObjectRepository) -> None:
+def test_attach_rejects_attachment_from_other_bucket(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     store = AttachmentStore(objects=secure_objects)
     body = b"%PDF-1.4\nother bucket evidence\n%%EOF"
@@ -319,7 +350,9 @@ def test_attach_rejects_attachment_from_other_bucket(secure_objects: SecureObjec
             source_command="aeat app ledger attach",
         ),
     )
-    transaction_id = _seed_evidence_free_transaction(secure_objects, idempotency_key="attach-cross-bucket-attachment")
+    transaction_id = _seed_evidence_free_transaction(
+        secure_objects, idempotency_key="attach-cross-bucket-attachment", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError, match="command bucket"),
@@ -338,8 +371,9 @@ def test_attach_rejects_attachment_from_other_bucket(secure_objects: SecureObjec
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(transaction_id)
     assert persisted is not None
     assert persisted.attachment_ids == ()

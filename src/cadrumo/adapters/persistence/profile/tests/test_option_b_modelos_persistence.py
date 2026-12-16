@@ -11,7 +11,7 @@ import pytest
 from .....core.errors.hierarchy import CoreValidationError
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
-from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from .....domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
@@ -48,7 +48,7 @@ _BUCKET_ID = "30330300-0000-4000-8000-000000000901"
 
 def test_modelos_filing_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    authority_operation: GovernedFactSource,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """ModeloRecordCatalogueRepository reads/writes with explicit authority outside ambient scope."""
     record = build_modelo_filing_record_for_test(
@@ -62,8 +62,8 @@ def test_modelos_filing_repository_roundtrips_with_explicit_authority(
         outside_governed_fact_validation(),
     ):
         repo = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repo.save(catalogue, authority=authority_operation)
-        reloaded, revision_id = repo.load_revisioned(authority=authority_operation)
+        repo.save(catalogue, operation=authority_operation)
+        reloaded, revision_id = repo.load_revisioned(operation=authority_operation)
         assert reloaded == catalogue
         assert revision_id
 
@@ -73,12 +73,12 @@ def test_modelos_filing_repository_roundtrips_with_explicit_authority(
         )
         invalid_catalogue = ModeloRecordCatalogue(records={invalid_record.filing_record_id: invalid_record})
         with pytest.raises(ModeloValidationError, match="Modelo 303"):
-            repo.save(invalid_catalogue, authority=authority_operation)
+            repo.save(invalid_catalogue, operation=authority_operation)
 
 
 def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """CalculationRevisionCatalogueRepository validates and serializes under explicit authority."""
     valid_code = next(iter(sorted(m210_tipo_renta_code_projection(authority=operation))))
@@ -139,8 +139,8 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
         outside_governed_fact_validation(),
     ):
         WorkUnitCatalogueRepository(objects=profile.repository).save(build_work_unit_catalogue((work_unit,)))
-        repo = CalculationRevisionCatalogueRepository(objects=profile.repository, authority=operation)
-        repo.save(catalogue, authority=operation)
+        repo = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        repo.save(catalogue, operation=operation)
         reloaded, _revision_id = repo.load_revisioned(operation=operation)
         assert reloaded == catalogue
 
@@ -166,12 +166,12 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
             updated_at=timestamp,
         )
         with pytest.raises(CoreValidationError):
-            repo.save(CalculationRevisionCatalogue(revisions={bad_id: bad_revision}), authority=operation)
+            repo.save(CalculationRevisionCatalogue(revisions={bad_id: bad_revision}), operation=operation)
 
 
 def test_prorrata_register_repository_roundtrips_with_explicit_authority(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """ProrrataRegisterRepository encodes and decodes under explicit authority outside ambient scope."""
     entry = ProrrataRegisterEntry(
@@ -189,9 +189,9 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
         outside_governed_fact_validation(),
     ):
-        repo = ProrrataRegisterRepository(objects=profile.repository, authority=operation)
-        repo.save(register, authority=operation)
-        loaded = repo.load(authority=operation)
+        repo = ProrrataRegisterRepository(objects=profile.repository)
+        repo.save(register, operation=operation)
+        loaded = repo.load(operation=operation)
         assert loaded == register
 
         invalid_entry = ProrrataRegisterEntry(
@@ -204,4 +204,4 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
             source_registry_snapshot_refs=(),
         )
         with pytest.raises(ProrrataRegisterValidationError, match="requires an authorisation_reference"):
-            repo.save(ProrrataRegister(entries=(invalid_entry,)), authority=operation)
+            repo.save(ProrrataRegister(entries=(invalid_entry,)), operation=operation)

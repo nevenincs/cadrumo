@@ -58,13 +58,14 @@ def _resolver(operation: PinnedAuthorityOperation) -> WorkbookSnapshotResolver:
 def test_entry_hands_the_canonical_plan_to_the_transport(operation: PinnedAuthorityOperation) -> None:
     materializer = _RecordingMaterializer()
     expected_snapshot = _m303_snapshot(operation)
-    expected = human_workbook(build_export_plan(expected_snapshot), expected_snapshot)
+    expected = human_workbook(build_export_plan(expected_snapshot, authority=operation), expected_snapshot)
 
     export_modelo_workbook(
         modelo="303",
         period=Period.from_year_and_code(2025, "1T"),
         materializer=materializer,
         snapshot_resolver=_resolver(operation),
+        authority=operation,
     )
 
     assert len(materializer.plans) == 1
@@ -85,6 +86,7 @@ def test_reported_facts_describe_the_returned_payload(operation: PinnedAuthority
         period=Period.from_year_and_code(2025, "1T"),
         materializer=materializer,
         snapshot_resolver=_resolver(operation),
+        authority=operation,
     )
 
     plan = materializer.plans[0]

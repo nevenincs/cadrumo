@@ -59,7 +59,7 @@ def period_start_date(
     filing_year: int,
     registry_period: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> date:
     """Return the inclusive start-of-period date for a registry token.
 
@@ -93,7 +93,7 @@ def period_end_date(
     filing_year: int,
     registry_period: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> date:
     """Return the inclusive end-of-period date for a registry token.
 
@@ -122,7 +122,7 @@ def period_end_date(
     return _last_day_of_month(filing_year, month)
 
 
-def calculation_filing_date(period: Period, *, authority: GovernedFactSource | None = None) -> date:
+def calculation_filing_date(period: Period, *, authority: GovernedFactSource) -> date:
     """Resolve the deterministic filing date used by a calculation context.
 
     This is deliberately distinct from :func:`period_end_date`.  The latter
@@ -156,7 +156,7 @@ def calculation_filing_date(period: Period, *, authority: GovernedFactSource | N
     raise PeriodValidationError(f"calculation filing date is undefined for registry period {code!r}")
 
 
-def instalment_period_in_progress_date(period: Period, *, authority: GovernedFactSource | None = None) -> date | None:
+def instalment_period_in_progress_date(period: Period, *, authority: GovernedFactSource) -> date | None:
     """Return the day whose período impositivo an instalment is paid on account of.
 
     LIS art. 40 makes each pago fraccionado of a contribuyente whose período
@@ -207,7 +207,7 @@ def _ejercicio_closing(year: int, month: int, day: int) -> date:
     return date(year, month, min(day, calendar.monthrange(year, month)[1]))
 
 
-def _instalment_month(token: str, *, authority: GovernedFactSource | None = None) -> int | None:
+def _instalment_month(token: str, *, authority: GovernedFactSource) -> int | None:
     """Return the payment month the registry declares for an instalment token, if it is one."""
     declared = resolve_form_codes(
         _INSTALMENT_MONTHS_FACT, authority=require_governed_fact_authority(authority, subject="resolve form codes")

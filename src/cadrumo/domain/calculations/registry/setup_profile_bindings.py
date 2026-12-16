@@ -20,7 +20,7 @@ from .governed_fact_scope import GovernedFactSource, require_governed_fact_autho
 _SETUP_FACT_ID = "ley-49-2002-profile-binding-catalogue"
 
 
-def mapping_fact_entries(fact_id: str, *, authority: GovernedFactSource | None = None) -> dict[str, str]:
+def mapping_fact_entries(fact_id: str, *, authority: GovernedFactSource) -> dict[str, str]:
     """Resolve one string mapping fact across the support envelope and return its exact entries.
 
     The declarations carry no date of their own, so the read never takes the
@@ -44,7 +44,7 @@ def mapping_fact_entries(fact_id: str, *, authority: GovernedFactSource | None =
 
 def setup_answer_declarations(
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, tuple[str, type[str] | type[bool], str | None]]:
     """Return answer-field profile bindings from the setup catalogue."""
     declarations: dict[str, tuple[str, type[str] | type[bool], str | None]] = {}
@@ -68,7 +68,7 @@ def setup_answer_declarations(
     return declarations
 
 
-def wizard_page_declarations(*, authority: GovernedFactSource | None = None) -> dict[str, dict[str, str]]:
+def wizard_page_declarations(*, authority: GovernedFactSource) -> dict[str, dict[str, str]]:
     """Return page format/widget declarations keyed by page ID."""
     prefix = "wizard.page."
     pages: dict[str, dict[str, str]] = {}
@@ -82,7 +82,7 @@ def wizard_page_declarations(*, authority: GovernedFactSource | None = None) -> 
     return pages
 
 
-def legal_source_kind_declarations(*, authority: GovernedFactSource | None = None) -> dict[str, str]:
+def legal_source_kind_declarations(*, authority: GovernedFactSource) -> dict[str, str]:
     """Return legal-reference kind to citation-source mappings."""
     prefix = "legal.source_kind."
     return {

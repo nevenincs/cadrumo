@@ -5,6 +5,7 @@ from __future__ import annotations
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ....core.period import Period
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.m303_orden_projection_models import M303RegimenSimplificadoSnapshot
 from ....domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ....domain.calculations.registry.m303_schema_vocabulary import (
@@ -29,9 +30,9 @@ from ....domain.modelos.calculation_revision_m303_handoff import (
 from ..m303_regimen_simplificado import calculate_m303_regimen_simplificado_result
 
 
-def _m303_scope_for_composition(composition: str) -> M303RegimenSimplificadoScope:
+def _m303_scope_for_composition(composition: str, *, authority: GovernedFactSource) -> M303RegimenSimplificadoScope:
     """Project one fixture composition through the canonical 0098 vocabulary."""
-    return m303_regime_composition_simplified_scope(composition)
+    return m303_regime_composition_simplified_scope(composition, authority=authority)
 
 
 def regimen_simplificado_filing_evidence(
@@ -65,7 +66,7 @@ def general_m303_filing_evidence(
 ) -> FilingInstanceEvidence:
     """Build explicit not-claimed evidence bound to the exact registry snapshot."""
     scope = M303RegimenSimplificadoScopeDecision(
-        scope=_m303_scope_for_composition("general"),
+        scope=_m303_scope_for_composition("general", authority=operation),
     )
     snapshot = published_snapshot(
         "303",
@@ -78,6 +79,7 @@ def general_m303_filing_evidence(
         regimen_snapshot=resolve_m303_regimen_simplificado_snapshot(
             registry_snapshot=snapshot,
             scope_decision=scope,
+            authority=operation,
         ),
         operation=operation,
     )
@@ -92,7 +94,7 @@ def general_m303_filing_evidence_from_regimen_snapshot(
 ) -> FilingInstanceEvidence:
     """Build real general-scope evidence from an already validated static authority coordinate."""
     scope = M303RegimenSimplificadoScopeDecision(
-        scope=_m303_scope_for_composition("general"),
+        scope=_m303_scope_for_composition("general", authority=operation),
     )
     return FilingInstanceEvidence(
         m303=M303FilingInstanceEvidence(

@@ -18,6 +18,7 @@ from ....application.invoices.catalogue_reads_ports import (
     InvoiceCatalogueReadPorts,
     TransactionCatalogueReader,
 )
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue, StoredInvoiceCatalogue
 from ....domain.invoices.errors import InvoicePersistenceError
 from ....domain.transactions.date_partition import LedgerDatePartition
@@ -43,24 +44,26 @@ class InvoiceCatalogueReadAdapter(InvoiceCatalogueReader):
         return self._repository.bucket_id
 
     @override
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Load the catalogue while hiding persistence implementation errors."""
         try:
-            return self._repository.load()
+            return self._repository.load(operation=operation)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
 
-    def load_authenticated(self) -> StoredInvoiceCatalogue:
+    def load_authenticated(self, *, operation: PinnedAuthorityOperation) -> StoredInvoiceCatalogue:
         """Load the authenticated stored invoices while hiding persistence implementation errors."""
         try:
-            return self._repository.load_authenticated()
+            return self._repository.load_authenticated(operation=operation)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
 
-    def load_authenticated_by_ids(self, invoice_ids: Iterable[str]) -> StoredInvoiceCatalogue:
+    def load_authenticated_by_ids(
+        self, invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> StoredInvoiceCatalogue:
         """Load only the named authenticated stored invoices."""
         try:
-            return self._repository.load_authenticated_by_ids(invoice_ids)
+            return self._repository.load_authenticated_by_ids(invoice_ids, operation=operation)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
 
@@ -113,18 +116,20 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
         return self._repository.bucket_id
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Load the catalogue while hiding persistence implementation errors."""
         try:
-            return self._repository.load()
+            return self._repository.load(operation=operation)
         except (TransactionPersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Partition the catalogue while hiding persistence implementation errors."""
         try:
-            return self._repository.partition_by_date_range(start, end)
+            return self._repository.partition_by_date_range(start, end, operation=operation)
         except (TransactionPersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_partition") from exc
 

@@ -16,6 +16,7 @@ from pydantic import BaseModel, model_validator
 from ...core.casilla_id import CasillaId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.form_context import resolve_form_context_field
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_form_layouts import (
     FormBlockDefinition,
@@ -72,6 +73,8 @@ def _context_value(
     snapshot: RegistrySnapshot,
     revision: CalculationRevision,
     values: Mapping[CasillaId, ModeloFormScalar],
+    *,
+    authority: GovernedFactSource,
 ) -> ModeloFormScalar:
     field = resolve_form_context_field(snapshot.revision, block)
     if field.binding is not None:
@@ -80,7 +83,7 @@ def _context_value(
             return saved
         owners = tuple(casilla.id for casilla in snapshot.revision.casillas if casilla.binding == field.binding)
         return values.get(owners[0]) if len(owners) == 1 else None
-    return form_context_value(snapshot, block, revision=revision)
+    return form_context_value(snapshot, block, revision=revision, authority=authority)
 
 
 def _captured_contexts(
@@ -88,16 +91,22 @@ def _captured_contexts(
     snapshot: RegistrySnapshot,
     revision: CalculationRevision,
     values: Mapping[CasillaId, ModeloFormScalar],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[ReviewFormValue, ...]:
     return tuple(
-        ReviewFormValue(id=block.id, value=_context_value(block, snapshot, revision, values))
+        ReviewFormValue(id=block.id, value=_context_value(block, snapshot, revision, values, authority=authority))
         for block in blocks
         if isinstance(block, FormContextFieldBlock)
     )
 
 
 def _captured_records(
-    blocks: tuple[FormBlockDefinition, ...], snapshot: RegistrySnapshot, revision: CalculationRevision
+    blocks: tuple[FormBlockDefinition, ...],
+    snapshot: RegistrySnapshot,
+    revision: CalculationRevision,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[ReviewFormRecords, ...]:
     return tuple(
         ReviewFormRecords(block_id=block.id, known=known, rows=rows)
@@ -109,15 +118,17 @@ def _captured_records(
                 revision=revision,
                 block=block,
                 column_casillas=tuple(column.casilla_id for column in block.columns),
+                authority=authority,
             ),
         )
     )
 
 
-def capture_review_form(revision: CalculationRevision) -> ReviewSavedForm | None:
+def capture_review_form(revision: CalculationRevision, *, authority: GovernedFactSource) -> ReviewSavedForm | None:
     """Project the original saved registry and channels without current-source resolution.
 
     The ``revision`` parameter uses :class:`CalculationRevision`, which holds the saved calculation and its evidence.
+    ``authority`` supplies the form facts a saved projection record is read through.
     """
     rendering = revision.rendering_snapshot
     if rendering is None or len(rendering.registry_snapshot.revision.form_layouts) != 1:
@@ -135,8 +146,8 @@ def capture_review_form(revision: CalculationRevision) -> ReviewSavedForm | None
         **revision.casilla_values,
     }
 
-    contexts = _captured_contexts(blocks, snapshot, revision, values)
-    records = _captured_records(blocks, snapshot, revision)
+    contexts = _captured_contexts(blocks, snapshot, revision, values, authority=authority)
+    records = _captured_records(blocks, snapshot, revision, authority=authority)
     return ReviewSavedForm(
         rendering=rendering,
         scalars=tuple(ReviewFormValue(id=key, value=value) for key, value in sorted(values.items())),

@@ -49,6 +49,7 @@ from ...domain.bienes_inversion.register import BienesInversionIvaRegister
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import casillas_by_binding
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     LegalRefId,
@@ -236,6 +237,7 @@ def derive_prorrata_applicability(
     declared_volume_total: Decimal | None = None,
     declared_volume_con_derecho: Decimal | None = None,
     ledger_rollup: ProrrataDeclaredVolumeLedgerRollup | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataApplicabilityProjection:
     """Derive whether prorrata applies for an ejercicio.
 
@@ -249,7 +251,7 @@ def derive_prorrata_applicability(
         raise ValueError("declared_volume_total and declared_volume_con_derecho must be supplied together")
 
     entries = tuple(register_entries)
-    register_active = any(regime_apportions_deduction(entry.regime) for entry in entries)
+    register_active = any(regime_apportions_deduction(entry.regime, authority=authority) for entry in entries)
     declared_volume_sin_derecho = (
         Decimal("0")
         if declared_volume_total is None or declared_volume_con_derecho is None
@@ -529,8 +531,9 @@ def _resolve_prorrata_provisional_source(
     context: CalculationSourceContext,
     revision: ModeloRevision,
     current_provenance: CalculationSourceProvenance,
+    authority: GovernedFactSource,
 ) -> _ProrrataProvisionalSource:
-    provisional = register.resolve_provisional(context.filing_year)
+    provisional = register.resolve_provisional(context.filing_year, authority=authority)
     if provisional.resolved:
         register_entry = _entry_for_register_provenance(register, ejercicio=context.filing_year)
         provenance = (
@@ -976,13 +979,14 @@ class ProrrataRegularizacionSourceResolver:
             )
 
         register = require_prorrata_register_coordinates_current(
-            self._prorrata_register_repository.load(),
+            self._prorrata_register_repository.load(operation=self._operation),
             operation=self._operation,
         )
         applicability = derive_prorrata_applicability(
             register_entries=register.entries_for_ejercicio(context.filing_year),
             declared_volume_total=None if undeclared else self._current_year_values[volumen_total_id],
             declared_volume_con_derecho=None if undeclared else self._current_year_values[volumen_con_derecho_id],
+            authority=self._operation,
         )
         current_provenance = _source_provenance(
             context=context,
@@ -1017,6 +1021,7 @@ class ProrrataRegularizacionSourceResolver:
             context=context,
             revision=revision,
             current_provenance=current_provenance,
+            authority=self._operation,
         )
         if provisional_source.percentage is None:
             return self._unresolved(

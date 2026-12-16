@@ -33,6 +33,7 @@ from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.cnae_classification import required_cnae_classification
 from ....domain.calculations.registry.export_semantics import ExportDraftAttribute
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -156,11 +157,18 @@ def _snapshot(start: date | None) -> FilingProducerSnapshot:
         charge_account=None,
         m303_filing_facts=None,
         periodo_impositivo_start=start,
+        authority=pinned_operation_for_tests(),
     )
 
 
-def _rendered_devengo(records: tuple[ExportRecordDefinition, ...], period: Period, values: Mapping[str, str]) -> str:
-    on = instalment_period_in_progress_date(period)
+def _rendered_devengo(
+    records: tuple[ExportRecordDefinition, ...],
+    period: Period,
+    values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
+) -> str:
+    on = instalment_period_in_progress_date(period, authority=authority)
     assert on is not None
     start = periodo_impositivo_from_facts(modelo="202", on=on, profile_values=values).start
     record, field = _devengo_slot(records)
@@ -173,8 +181,8 @@ def _ddmmaaaa(day: date) -> str:
     return f"{day.day:02d}{day.month:02d}{day.year:04d}"
 
 
-def _refusal(period: Period, values: Mapping[str, str]) -> Exception:
-    on = instalment_period_in_progress_date(period)
+def _refusal(period: Period, values: Mapping[str, str], *, authority: GovernedFactSource) -> Exception:
+    on = instalment_period_in_progress_date(period, authority=authority)
     assert on is not None
     with pytest.raises(FilingProducerSnapshotError) as refused:
         periodo_impositivo_from_facts(modelo="202", on=on, profile_values=values)
@@ -187,18 +195,24 @@ def _refusal(period: Period, values: Mapping[str, str]) -> Exception:
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("instalment", _INSTALMENTS)
 def test_a_calendar_ejercicio_writes_the_first_of_january_of_the_instalments_year(
-    year: int, instalment: str, records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]]
+    year: int,
+    instalment: str,
+    records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     period = Period.from_year_and_code(year, instalment)
     values = _stated(closing=(31, 12), constitution=date(year - 3, 3, 15))
 
-    assert _rendered_devengo(records_by_year[year], period, values) == _ddmmaaaa(date(year, 1, 1))
+    assert _rendered_devengo(records_by_year[year], period, values, authority=operation) == _ddmmaaaa(date(year, 1, 1))
 
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("instalment", _INSTALMENTS)
 def test_an_ejercicio_closing_on_30_june_writes_the_first_of_july_in_progress(
-    year: int, instalment: str, records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]]
+    year: int,
+    instalment: str,
+    records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     period = Period.from_year_and_code(year, instalment)
     values = _stated(closing=(30, 6), constitution=date(year - 3, 3, 15))
@@ -207,24 +221,26 @@ def test_an_ejercicio_closing_on_30_june_writes_the_first_of_july_in_progress(
     day_before = date(year, _PAYMENT_MONTH[instalment], 1) - timedelta(days=1)
     expected = date(year, 7, 1) if day_before >= date(year, 7, 1) else date(year - 1, 7, 1)
 
-    assert _rendered_devengo(records_by_year[year], period, values) == _ddmmaaaa(expected)
+    assert _rendered_devengo(records_by_year[year], period, values, authority=operation) == _ddmmaaaa(expected)
 
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_the_first_periodo_after_constitution_starts_on_the_constitution_date(
-    year: int, records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]]
+    year: int, records_by_year: Mapping[int, tuple[ExportRecordDefinition, ...]], operation: PinnedAuthorityOperation
 ) -> None:
     constitution = date(year, 2, 10)
     values = _stated(closing=(31, 12), constitution=constitution)
 
     for instalment in _INSTALMENTS:
         period = Period.from_year_and_code(year, instalment)
-        assert _rendered_devengo(records_by_year[year], period, values) == _ddmmaaaa(constitution)
+        assert _rendered_devengo(records_by_year[year], period, values, authority=operation) == _ddmmaaaa(constitution)
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_without_the_ejercicio_closing_or_constitution_the_export_refuses_with_the_door(year: int) -> None:
-    failure = _refusal(Period.from_year_and_code(year, "1P"), {})
+def test_without_the_ejercicio_closing_or_constitution_the_export_refuses_with_the_door(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    failure = _refusal(Period.from_year_and_code(year, "1P"), {}, authority=operation)
 
     assert isinstance(failure, ModeloProfileReadinessError)
     assert failure.context is not None
@@ -242,11 +258,11 @@ def test_without_the_ejercicio_closing_or_constitution_the_export_refuses_with_t
     assert verdict.action.action_id == _PROFILE_EDIT_ACTION
 
 
-def test_a_closing_day_the_month_never_has_names_both_halves() -> None:
+def test_a_closing_day_the_month_never_has_names_both_halves(operation: PinnedAuthorityOperation) -> None:
     year = _YEARS[-1]
     values = _stated(closing=(31, 4), constitution=date(year - 3, 3, 15))
 
-    failure = _refusal(Period.from_year_and_code(year, "1P"), values)
+    failure = _refusal(Period.from_year_and_code(year, "1P"), values, authority=operation)
 
     assert isinstance(failure, ModeloProfileReadinessError)
     assert failure.context is not None
@@ -256,11 +272,13 @@ def test_a_closing_day_the_month_never_has_names_both_halves() -> None:
     ]
 
 
-def test_an_entity_constituted_after_the_instalments_day_is_refused_at_its_constitution_date() -> None:
+def test_an_entity_constituted_after_the_instalments_day_is_refused_at_its_constitution_date(
+    operation: PinnedAuthorityOperation,
+) -> None:
     year = _YEARS[-1]
     values = _stated(closing=(31, 12), constitution=date(year, 5, 1))
 
-    failure = _refusal(Period.from_year_and_code(year, "1P"), values)
+    failure = _refusal(Period.from_year_and_code(year, "1P"), values, authority=operation)
 
     step = error_next_step(failure, OutputLanguage.EN)
     assert isinstance(step, OperationOpenProfileFieldStepV1)
@@ -369,16 +387,18 @@ def test_a_sociedad_stating_every_page_01_fact_exports_its_1p_instalment(
         charge_account=None,
         m303_filing_facts=None,
         periodo_impositivo_start=periodo.start,
+        authority=operation,
     )
 
     payload = render_filing_layout(
         layout,
         registry_snapshot=provider.get_snapshot("202"),
         draft=draft,
-        headers=filing_producer_values(snapshot),
+        headers=filing_producer_values(snapshot, authority=operation),
         producer_snapshot=snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
 
     record, field = _devengo_slot(tuple(layout.records))

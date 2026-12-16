@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.domain.calculations.registry.authority_location import bundled_authority_descriptor_path
 from cadrumo.domain.calculations.registry.authority_store import AuthorityStoreError
 from cadrumo.domain.filing import software_identity
@@ -50,7 +49,9 @@ def test_fresh_isolated_fixture_receives_recorded_version_and_restores_it(
         f"scope = recorded_export_version(Path({str(tmp_path)!r})); "
         "scope.__enter__(); assert software_identity.PACKAGE_VERSION == '1.6.2'; "
         f"facts = export_version_authority(Path({str(tmp_path)!r})); "
-        "facts.__enter__(); assert software_identity.aeat_aux_version() == '162'; facts.__exit__(None, None, None); "
+        "operation = facts.__enter__(); "
+        "assert software_identity.aeat_aux_version(authority=operation) == '162'; "
+        "facts.__exit__(None, None, None); "
         "scope.__exit__(None, None, None); assert software_identity.PACKAGE_VERSION == before"
     )
     result = run_audited_process([sys.executable, "-I", "-c", script], capture_output=True, text=True, timeout=None)
@@ -84,10 +85,8 @@ def test_missing_record_refuses_and_exception_restores_selected_version(
         pytest.fail("missing version was admitted")
     (tmp_path / EXPORT_VERSION_FILE).write_text('{"package_version":"1.6.2"}', encoding="utf-8")
     with pytest.raises(RuntimeError, match="fixture exception"), recorded_export_version(tmp_path):
-        with pytest.raises(InternalInvariantError):
-            software_identity.aeat_aux_version()
-        with export_version_authority(tmp_path):
-            assert software_identity.aeat_aux_version() == "162"
+        with export_version_authority(tmp_path) as operation:
+            assert software_identity.aeat_aux_version(authority=operation) == "162"
         raise RuntimeError("fixture exception")
     assert before == software_identity.PACKAGE_VERSION
 

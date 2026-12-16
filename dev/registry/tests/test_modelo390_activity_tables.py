@@ -11,6 +11,7 @@ from cadrumo.application.storage.calc_sheets.engine import build_export_plan
 from cadrumo.application.storage.calc_sheets.form_workbook import add_form_workbook
 from cadrumo.application.storage.calc_sheets.layout import plan_layout
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 
 from ..workbook_demo import demonstration_snapshot
@@ -100,8 +101,10 @@ def _assert_seeded_rows_reach_distinct_form_cells(plan, workbook, seeded, row_so
 
 
 @pytest.mark.parametrize("year", _EXERCISES)
-def test_activity_tables_preserve_all_58_independent_live_sources(year: int) -> None:
-    snapshot = demonstration_snapshot(_demo_case(year))
+def test_activity_tables_preserve_all_58_independent_live_sources(
+    year: int, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    snapshot = demonstration_snapshot(_demo_case(year), authority=governed_fact_scope)
     page = next(p for p in snapshot.revision.form_layouts[0].pages if p.id == "pag-5")
     assert page.official_ref is not None and "136900" in page.official_ref
     bindings = frozenset(str(binding.id) for binding in snapshot.revision.bindings)
@@ -110,7 +113,7 @@ def test_activity_tables_preserve_all_58_independent_live_sources(year: int) -> 
     layout = plan_layout(snapshot.revision)
     seeded, row_sources = _seed_grid_cells(layout, grids)
     assert len(seeded) == 58
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     source = source.model_copy(
         update={
             "value_cells": tuple(
@@ -119,6 +122,6 @@ def test_activity_tables_preserve_all_58_independent_live_sources(year: int) -> 
             )
         }
     )
-    plan = add_form_workbook(source, snapshot)
+    plan = add_form_workbook(source, snapshot, authority=operation)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     _assert_seeded_rows_reach_distinct_form_cells(plan, workbook, seeded, row_sources)

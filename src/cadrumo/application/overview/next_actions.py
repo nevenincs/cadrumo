@@ -33,10 +33,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionArgumentSource, ActionArgumentStatus
-from ...domain.calculations.registry.form_codes import form_for_role
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, DeclaredNextAction
 
 if TYPE_CHECKING:
@@ -201,13 +199,13 @@ def _start_work_unit_step(
 
     Work-unit creation needs a modelo, a year and a period the status surface
     has not been given, so the general row names no executable action. The
-    diverted Modelo 210 row does: its description target needs only the modelo
-    the diversion itself identified.
+    diverted Sede-only IRNR row does: its description target needs only the
+    modelo the report already resolved from the pinned authority.
     """
-    if form_for_role("irnr.income") in report.unsupported_work_create_modelos:
+    if report.sede_only_irnr_modelo is not None:
         return OverviewStatusNextStep(
             step_id=OverviewStatusNextStepId.MODELO_210_SEDE_ONLY,
-            next_action=declare_next_action("operator.modelo.describe", modelo=Modelo("210").value),
+            next_action=declare_next_action("operator.modelo.describe", modelo=report.sede_only_irnr_modelo),
         )
     return OverviewStatusNextStep(step_id=step_id)
 

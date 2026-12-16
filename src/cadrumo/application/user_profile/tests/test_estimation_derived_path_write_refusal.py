@@ -15,6 +15,7 @@ which names no surface to edit instead.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.severity import BaseSeverity
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
@@ -36,7 +37,9 @@ _DERIVED_PATHS = (
 
 def _refusals(*facts: UserProfileFact) -> list[tuple[str, str]]:
     """Every blocking issue raised at one of the paths under test, with its code."""
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(_PROFILE_ID, facts)
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_PROFILE_ID, facts)
     subject_paths = {fact.path for fact in facts}
     return [
         (issue.path, issue.code)
@@ -60,6 +63,7 @@ def test_the_application_write_policy_refuses_the_projection_and_names_the_sourc
             (UserProfileFact(path=path, value=True),),
             require_complete=False,
             schema=published_profile_schema(),
+            authority=pinned_operation_for_tests(),
         )
 
     message = str(refusal.value)

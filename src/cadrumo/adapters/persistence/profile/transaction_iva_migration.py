@@ -75,7 +75,7 @@ def migrated_iva_rate_kind(
 ) -> IvaRateKind:
     """Resolve the one dated legal rate tier for persisted IVA evidence."""
     operation_date = transaction.operation_date or transaction.raw.value_date or transaction.raw.booked_date
-    if is_iva_deduction_kind(fact.kind, "kind.reagp"):
+    if is_iva_deduction_kind(fact.kind, "kind.reagp", authority=operation):
         return resolve_iva_rate_kind_catalogue(effective_date=operation_date, authority=operation).exempt_token
     rate_kind = unique_rate_kind_for_declared_rate(
         spanish_eu_member_state(effective_date=operation_date, authority=operation),

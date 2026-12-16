@@ -24,18 +24,17 @@ from cadrumo.core.modelo import Modelo
 from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.temporal import select_revision
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_template_source import load_workbook_template_source
 
 
 def build_agricultural_compensation_plan(
-    *, year: int, period: str = "1T"
+    *, year: int, period: str = "1T", authority: ValidatedRegistryAuthority
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Populate explicit example inputs without copying formulas or cell positions."""
-    authority = compiled_bundled_authority()
     revision = select_revision(authority.modelo("341"), filing_year=year, period=period)
     source = load_workbook_template_source(
         "341",
@@ -43,6 +42,7 @@ def build_agricultural_compensation_plan(
         source_ref="boe-modelo-341-2000-form-pdf",
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     values: dict[str, Decimal | str] = {
         "decl.ejercicio": Decimal(year),
@@ -85,6 +85,7 @@ def build_agricultural_compensation_plan(
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=authority,
         )
         plan = build_template_preview_plan(
             source,
@@ -100,6 +101,7 @@ def build_agricultural_compensation_plan(
                     "El importe solicitado repite el total. Cuenta bancaria y firma quedan sin dato.",
                 ),
             ),
+            authority=authority,
         )
-        plan = add_template_preview_form(plan, source, illustrative_producer=producer)
+        plan = add_template_preview_form(plan, source, illustrative_producer=producer, authority=authority)
     return source, plan

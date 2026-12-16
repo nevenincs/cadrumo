@@ -33,6 +33,7 @@ from playwright.async_api import BrowserContext
 
 from ......application.auth.session_types import AeatLoginAssertion, AeatSession, ClavePermanenteSessionDetail
 from ......core.config import Settings, load_settings
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......tests.live_gate import requires_live_enabled
 from .....persistence.profile.tests.profile_registration import live_clave_movil_profile
 from ...browser.factory import default_browser_session_factory
@@ -78,7 +79,9 @@ async def test_clave_permanente_playwright_entrypoint_reaches_live_selector() ->
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("live_clave_movil_profile")
-async def test_clave_permanente_provider_full_login_with_central_playwright() -> None:
+async def test_clave_permanente_provider_full_login_with_central_playwright(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Run the real Cl@ve Permanente login flow through the centralized Playwright backend.
 
     Routine Cl@ve Permanente login for AEAT read paths requires no
@@ -98,12 +101,12 @@ async def test_clave_permanente_provider_full_login_with_central_playwright() ->
 
     provider = ClavePermanenteAuthProvider(settings, browser_session_factory=_central_browser_session)
     try:
-        session = await provider.authenticate()
+        session = await provider.authenticate(authority=authority_operation)
         assert isinstance(session, AeatSession)
         expected_identity = settings.cadrumo_clave_permanente_dni_nie.get_secret_value().strip().upper()
         assert session.identity_nif == expected_identity
         assert isinstance(session.provider_detail, ClavePermanenteSessionDetail)
-        assertion = await provider.verify(session)
+        assertion = await provider.verify(session, authority=authority_operation)
         assert assertion.is_valid is True, (
             f"fresh Cl@ve Permanente login assertion failed: "
             f"status={assertion.status_code} error={assertion.error_message}"
@@ -124,11 +127,11 @@ async def test_clave_permanente_provider_full_login_with_central_playwright() ->
 
     resume_provider = ClavePermanenteAuthProvider(settings, browser_session_factory=_central_browser_session)
     try:
-        resumed_session = await resume_provider.authenticate()
+        resumed_session = await resume_provider.authenticate(authority=authority_operation)
         assert isinstance(resumed_session, AeatSession)
         assert resumed_session.identity_nif == expected_identity
         assert isinstance(resumed_session.provider_detail, ClavePermanenteSessionDetail)
-        resumed_assertion = await resume_provider.verify(resumed_session)
+        resumed_assertion = await resume_provider.verify(resumed_session, authority=authority_operation)
         assert isinstance(resumed_assertion, AeatLoginAssertion)
         assert resumed_assertion.is_valid is True, (
             "persisted Cl@ve Permanente login assertion failed: "

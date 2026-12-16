@@ -32,11 +32,12 @@ from cadrumo.core.modelo import Modelo
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.core.text_fold import normalise_corpus_text
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from cadrumo.domain.contribuyente.entity_type import require_entity_type
 from cadrumo.domain.deadlines.models import TaxpayerProfile
 from cadrumo.domain.user_profile.schema import ProfileSchemaDefinition
-from dev.registry.compiler.authority import admitted_revision_id
+from dev.registry.compiler.authority import admitted_revision_id, compiled_bundled_authority
 from dev.registry.compiler.loader import load_shared_catalogues
 from dev.registry.compiler.validate_evidence import EvidenceValidator
 
@@ -74,29 +75,24 @@ def _schema() -> ProfileSchemaDefinition:
 
 
 def _profile(
-    *,
-    has_employees: bool | None,
-    epigraphs: tuple[str | None, ...],
+    *, has_employees: bool | None, epigraphs: tuple[str | None, ...], authority: GovernedFactSource
 ) -> TaxpayerProfile:
     """A natural person with economic-activity income, as the defect's consultant is."""
     return TaxpayerProfile(
         tax_id="00000000T",
-        entity_type=require_entity_type("natural_person"),
-        iva_regime=require_iva_regime("GENERAL"),
+        entity_type=require_entity_type("natural_person", authority=compiled_bundled_authority()),
+        iva_regime=require_iva_regime("GENERAL", authority=authority),
         has_employees=has_employees,
         activity_iae_epigraphs=epigraphs,
     )
 
 
-def _requirement(profile: TaxpayerProfile) -> ModeloScopedRequirementState:
+def _requirement(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> ModeloScopedRequirementState:
     schema = _schema()
     field = field_declaring_selector(schema, _SELECTOR)
     assert field is not None, "the committed schema must declare the colegio concertado field"
     return modelo_scoped_requirement(
-        field,
-        profile=profile,
-        schema=schema,
-        effective_date=_EFFECTIVE,
+        field, profile=profile, schema=schema, effective_date=_EFFECTIVE, authority=authority
     ).state
 
 
@@ -168,43 +164,60 @@ def test_the_committed_schema_conditions_the_requirement_rather_than_demanding_i
     assert field.required_for_modelos_when_activity_iae_epigraph_path == _EPIGRAPH_PATH
 
 
-def test_a_consultant_with_no_employees_owes_nothing() -> None:
+def test_a_consultant_with_no_employees_owes_nothing(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """The defect: this profile was refused Modelo 111 for an irrelevant prerequisite."""
-    state = _requirement(_profile(has_employees=False, epigraphs=(_CONSULTANT_EPIGRAPH,)))
-
-    assert state is ModeloScopedRequirementState.DERIVED_ABSENT
-
-
-def test_a_teaching_centre_that_pays_employees_owes_the_attestation() -> None:
-    state = _requirement(_profile(has_employees=True, epigraphs=(_TEACHING_EPIGRAPH,)))
-
-    assert state is ModeloScopedRequirementState.REQUIRED
-
-
-def test_an_employer_outside_the_ensenanza_groups_owes_nothing() -> None:
-    state = _requirement(_profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH,)))
-
-    assert state is ModeloScopedRequirementState.DERIVED_ABSENT
-
-
-def test_one_teaching_activity_among_several_is_enough_to_owe_it() -> None:
     state = _requirement(
-        _profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH, _TEACHING_EPIGRAPH)),
+        _profile(has_employees=False, epigraphs=(_CONSULTANT_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
+    )
+
+    assert state is ModeloScopedRequirementState.DERIVED_ABSENT
+
+
+def test_a_teaching_centre_that_pays_employees_owes_the_attestation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    state = _requirement(
+        _profile(has_employees=True, epigraphs=(_TEACHING_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
     )
 
     assert state is ModeloScopedRequirementState.REQUIRED
 
 
-def test_an_unstated_employee_answer_owes_that_answer_instead() -> None:
+def test_an_employer_outside_the_ensenanza_groups_owes_nothing(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    state = _requirement(
+        _profile(has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH,), authority=governed_fact_scope),
+        authority=governed_fact_scope,
+    )
+
+    assert state is ModeloScopedRequirementState.DERIVED_ABSENT
+
+
+def test_one_teaching_activity_among_several_is_enough_to_owe_it(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    state = _requirement(
+        _profile(
+            has_employees=True, epigraphs=(_CONSULTANT_EPIGRAPH, _TEACHING_EPIGRAPH), authority=governed_fact_scope
+        ),
+        authority=governed_fact_scope,
+    )
+
+    assert state is ModeloScopedRequirementState.REQUIRED
+
+
+def test_an_unstated_employee_answer_owes_that_answer_instead(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     schema = _schema()
     field = field_declaring_selector(schema, _SELECTOR)
     assert field is not None
 
     requirement = modelo_scoped_requirement(
         field,
-        profile=_profile(has_employees=None, epigraphs=(_TEACHING_EPIGRAPH,)),
+        profile=_profile(has_employees=None, epigraphs=(_TEACHING_EPIGRAPH,), authority=governed_fact_scope),
         schema=schema,
         effective_date=_EFFECTIVE,
+        authority=governed_fact_scope,
     )
 
     assert requirement.state is ModeloScopedRequirementState.DEFERRED
@@ -212,16 +225,17 @@ def test_an_unstated_employee_answer_owes_that_answer_instead() -> None:
     assert _FIELD_PATH not in requirement.deferred_paths
 
 
-def test_an_unclassified_activity_owes_its_epigraph_instead() -> None:
+def test_an_unclassified_activity_owes_its_epigraph_instead(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     schema = _schema()
     field = field_declaring_selector(schema, _SELECTOR)
     assert field is not None
 
     requirement = modelo_scoped_requirement(
         field,
-        profile=_profile(has_employees=True, epigraphs=(None,)),
+        profile=_profile(has_employees=True, epigraphs=(None,), authority=governed_fact_scope),
         schema=schema,
         effective_date=_EFFECTIVE,
+        authority=governed_fact_scope,
     )
 
     assert requirement.state is ModeloScopedRequirementState.DEFERRED

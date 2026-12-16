@@ -94,10 +94,14 @@ def _compose(
 ) -> dict[str, object]:
     """Compose the settlement rows from the draft as the export does: disposition from 0670, amount from RESINGDEV."""
     values = _values(draft)
-    disposition = derive_result_disposition("100", {_RESULT: _money(draft, _RESULT)}, period=_PERIOD)
+    disposition = derive_result_disposition(
+        "100", {_RESULT: _money(draft, _RESULT)}, period=_PERIOD, authority=operation
+    )
     return settlement_dictionary_values(
         disposition=disposition,
-        settlement=declared_settlement("100", provider.get_snapshot("100").revision, values, disposition=disposition),
+        settlement=declared_settlement(
+            "100", provider.get_snapshot("100").revision, values, disposition=disposition, authority=operation
+        ),
         instalment=instalment,
         first_instalment_share=first_instalment_share("100", period_day=_PERIOD.end_date, authority=operation),
         charge_account=None,
@@ -185,7 +189,9 @@ def test_an_unresolved_settled_box_refuses_the_settlement_and_never_reads_the_re
     draft = _draft(provider, {_WITHHELD: Decimal("20000.00"), _WAIVED: Decimal("100.00")})
     assert _money(draft, _RESULT) < 0 and _values(draft).get(_SETTLED) is None
 
-    settled = declared_settlement("100", provider.get_snapshot("100").revision, _values(draft), disposition=None)
+    settled = declared_settlement(
+        "100", provider.get_snapshot("100").revision, _values(draft), disposition=None, authority=operation
+    )
     with pytest.raises(ModeloExportError) as refused:
         _compose(operation, provider, draft)
 

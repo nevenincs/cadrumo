@@ -123,7 +123,7 @@ def _calculate(
             retencion=payer_retencion,
             importe_integro=payer_integro,
         )
-    seed_linked_rows(objects, rows)
+    seed_linked_rows(objects, rows, operation=operation)
     register_refund_account(objects)
     return calculate_annual(objects, binding_values=savings_carries_stated_zero(operation))
 

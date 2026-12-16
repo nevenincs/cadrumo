@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
@@ -13,11 +14,12 @@ from cadrumo.application.aggregation.source_mesh import CalculationSourceContext
 from cadrumo.application.invoices.source_resolver import M349_CLAVE_INFERRED_REASON
 from cadrumo.core.aggregation import IntracomOperationType
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
-from cadrumo.domain.invoices.models import Invoice
+from cadrumo.domain.invoices.errors import InvoiceValidationError
+from cadrumo.domain.invoices.models import Invoice, validate_invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.modelos.row_models import Modelo349OperadorRow
@@ -62,7 +64,7 @@ def test_converted_foreign_invoice_projects_its_euro_value_not_its_face_value(
         fx_rate_date=date(2026, 1, 15),
         fx_rate_source=ECB_RATE_SOURCE_ID,
     )
-    repository.save(build_invoice_catalogue((converted,)))
+    repository.save(build_invoice_catalogue((converted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     expected_eur = (Decimal("1000.00") * gbp_rate).quantize(Decimal("0.01"))
@@ -90,7 +92,7 @@ def test_unconverted_foreign_invoice_is_withheld_from_projection(
         iva_category=IvaCategory("intra_community_supply"),
         currency="GBP",
     )
-    repository.save(build_invoice_catalogue((unconverted,)))
+    repository.save(build_invoice_catalogue((unconverted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     # No operator counted, and no importe declared from the foreign face value.
@@ -249,7 +251,10 @@ def test_an_inferred_entrega_clave_is_disclosed_when_the_bucket_also_holds_an_im
     importation, so the guess could be wrong and the operator is told.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_ic_supply_without_operation_type(), _third_country_import())))
+    repository.save(
+        build_invoice_catalogue((_ic_supply_without_operation_type(), _third_country_import())),
+        operation=pinned_operation_for_tests(),
+    )
 
     resolution = m349_resolution(repository)
 
@@ -282,7 +287,9 @@ def test_the_same_supply_is_silent_when_the_taxpayer_never_imports(
     rejected.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_ic_supply_without_operation_type(),)))
+    repository.save(
+        build_invoice_catalogue((_ic_supply_without_operation_type(),)), operation=pinned_operation_for_tests()
+    )
 
     assert _inferred_clave_reasons(m349_resolution(repository)) == []
 
@@ -301,7 +308,7 @@ def test_a_stated_operation_type_is_never_disclosed_as_inferred(
     stated = _ic_supply_without_operation_type().model_copy(
         update={"operation_type": IntracomOperationType.E},
     )
-    repository.save(build_invoice_catalogue((stated, _third_country_import())))
+    repository.save(build_invoice_catalogue((stated, _third_country_import())), operation=pinned_operation_for_tests())
 
     assert _inferred_clave_reasons(m349_resolution(repository)) == []
 
@@ -333,7 +340,7 @@ def test_an_unconverted_foreign_invoice_is_excluded_but_reported(
         iva_category=IvaCategory("intra_community_supply"),
         currency="GBP",
     )
-    repository.save(build_invoice_catalogue((unconverted,)))
+    repository.save(build_invoice_catalogue((unconverted,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.diagnostics, (
@@ -425,6 +432,7 @@ def test_m349_declarable_facts_are_reachable_on_the_canonical_path(
 
 def test_canonical_invoice_refuses_the_tax_id_country_mismatch_slim_permits(
     secure_profile: TestRuntimeProfile,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The mechanism by which canonical conserves M349 party identity.
 
@@ -442,19 +450,20 @@ def test_canonical_invoice_refuses_the_tax_id_country_mismatch_slim_permits(
     can disagree about who was invoiced -- on the axis where a disagreement is
     a mis-declared intra-community operator.
     """
-    from pydantic import ValidationError
+    mismatched = source_resolver_invoice(
+        bucket_id=secure_profile.bucket_id,
+        kind=InvoiceKind.RECEIVED,
+        invoice_number="IT-SERV-2026-002",
+        issued_at=date(2026, 3, 11),
+        counterparty_tax_id="B00015016",
+        counterparty_name="Servizi SRL",
+        counterparty_country="DE",
+        base_total=Decimal("3000.00"),
+        iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
+    )
 
     # Matched on the message, not merely on the exception type: the point is
-    # that the COUNTRY/TAX-ID coupling fired, not that some validator did.
-    with pytest.raises(ValidationError, match="DE"):
-        source_resolver_invoice(
-            bucket_id=secure_profile.bucket_id,
-            kind=InvoiceKind.RECEIVED,
-            invoice_number="IT-SERV-2026-002",
-            issued_at=date(2026, 3, 11),
-            counterparty_tax_id="B00015016",
-            counterparty_name="Servizi SRL",
-            counterparty_country="DE",
-            base_total=Decimal("3000.00"),
-            iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
-        )
+    # that the COUNTRY/TAX-ID coupling fired, not that some validator did. The
+    # coupling is a governed rule, so it fires where a record is admitted.
+    with pytest.raises(InvoiceValidationError, match="DE"):
+        validate_invoice(mismatched, authority=operation)

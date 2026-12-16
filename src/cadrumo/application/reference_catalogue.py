@@ -531,7 +531,7 @@ def read_support_matrix(*, operation: PinnedAuthorityOperation) -> ModeloSupport
     return ModeloSupportMatrixResult(modelo_count=len(entries), entries=entries)
 
 
-def read_ledger_categories() -> LedgerCategoriesResult:
+def read_ledger_categories(*, operation: PinnedAuthorityOperation) -> LedgerCategoriesResult:
     """Read the spending-category families and the IRPF categories a ledger row may carry."""
     from ..domain.categories.spending_category import SpendingCategoryFamily, categories_for_family
     from ..domain.categories.spending_category_catalogue import spending_category_tokens
@@ -540,7 +540,7 @@ def read_ledger_categories() -> LedgerCategoriesResult:
     families = [
         SpendingCategoryFamilyPayload(family=family.value, category_ids=[member.value for member in members])
         for family in SpendingCategoryFamily
-        if (members := categories_for_family(family))
+        if (members := categories_for_family(family, authority=operation))
     ]
     irpf_categories = [
         LedgerIrpfCategoryPayload(
@@ -550,11 +550,11 @@ def read_ledger_categories() -> LedgerCategoriesResult:
             net_paid_invoice=category.net_paid,
             related_category_ids=list(category.related_ids),
         )
-        for category in ledger_irpf_category_catalogue()
+        for category in ledger_irpf_category_catalogue(authority=operation)
     ]
     return LedgerCategoriesResult(
         families=families,
-        category_ids=[category.value for category in spending_category_tokens()],
+        category_ids=[category.value for category in spending_category_tokens(authority=operation)],
         irpf_categories=irpf_categories,
         irpf_category_ids=[category.id for category in irpf_categories],
         net_paid_withholding_irpf_category_ids=[

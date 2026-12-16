@@ -952,10 +952,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: A kiválasztott 100-as modell
       XML-megadások nem leképezés típusú tények. Az alkalmazás ezt a saját exportálási
       tervéből származtatja, ezért az adataid módosítása nem javítja ki.
-    filing_export_modelo100_declarations_unpinned: A 100-as modell XML-exportálási
-      megadásaihoz egy hitelesítő generációhoz rögzített művelet kell. Az alkalmazás
-      ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem
-      javítja ki.
     filing_export_modelo100_declarations_unresolved: A 100-as modell XML-megadásai
       nem lettek feloldva. Az alkalmazás ezt a saját exportálási tervéből származtatja,
       ezért az adataid módosítása nem javítja ki.
@@ -1934,6 +1930,8 @@ errors:
       érvényes pénzmozgások, ezért nem lett importálva.
     refused_ledger_own_account_register_validation: Egy saját bankszámla vagy annak
       kijelölése nem ment át az ellenőrzésen.
+    refused_ledger_write_invalid: Ez a tétel megsért egy főkönyvi szabályt, ezért
+      semmi sem mentődött el. Javítsd ki, és próbáld újra.
     refused_live_borrador_snapshot_not_found: Nem létezik Modelo 100 tervezet-pillanatkép
       a megadott azonosítóval.
     refused_live_expedientes_snapshot_not_found: Nem létezik expediente-pillanatkép

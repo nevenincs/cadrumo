@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping, ValuesView
 from types import MappingProxyType
-from typing import Final, Self, final, override
+from typing import Final, Self, final
 
 from pydantic import (
     BaseModel,
@@ -43,12 +43,22 @@ def _catalogue_invoice(
     item: object,
     *,
     json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource | None,
 ) -> Invoice:
-    """Hydrate one catalogue member structurally, deferring governed validation to the catalogue pass."""
+    """Admit one catalogue member, deferring governed validation to the catalogue pass.
+
+    A validated instance joins as it stands. A raw payload is hydrated only
+    under the authority its decode context carries, and refused without one.
+    """
     if isinstance(item, Invoice):
         return item
-    ctx = authority_context(authority) if authority is not None else None
+    if authority is None:
+        raise InvoiceValidationError("an invoice catalogue payload member requires the authority of its decode context")
+    return _hydrate_catalogue_invoice(item, json_mode=json_mode, authority=authority)
+
+
+def _hydrate_catalogue_invoice(item: object, *, json_mode: bool, authority: GovernedFactSource) -> Invoice:
+    ctx = authority_context(authority)
     if json_mode:
         return Invoice.model_validate_json(json.dumps(item), context=ctx)
     return Invoice.model_validate(item, context=ctx)
@@ -170,11 +180,6 @@ class InvoiceCatalogue(BaseModel):
             return self
         return self.model_copy(update={"invoices": MappingProxyType(validated)})
 
-    @override
-    def __iter__(self) -> Iterator[Invoice]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Invoice records, not BaseModel field-value tuples
-        """Iterate over catalogue invoices."""
-        return iter(self.invoices.values())
-
     def __len__(self) -> int:
         """Return the number of invoices in the catalogue."""
         return len(self.invoices)
@@ -198,9 +203,9 @@ class InvoiceCatalogue(BaseModel):
         """
         return self.invoices.get(invoice_id)
 
-    def values(self) -> Iterator[Invoice]:
-        """Iterate over catalogue :class:`Invoice` records."""
-        return iter(self.invoices.values())
+    def values(self) -> ValuesView[Invoice]:
+        """Return a live view over every catalogue :class:`Invoice` record."""
+        return self.invoices.values()
 
 
 _INVOICE_KIND_TOKENS: Final[frozenset[str]] = frozenset(member.value for member in InvoiceKind)
@@ -232,7 +237,7 @@ class StoredInvoiceCatalogue:
         self,
         records: Mapping[str, Mapping[str, object]],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
         _authenticated: object = None,
     ) -> None:
         """Hold ``records``; only :func:`decode_authenticated_invoice_catalogue` may construct one."""
@@ -278,42 +283,32 @@ class StoredInvoiceCatalogue:
         self,
         invoice_id: str,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Invoice | None:
         """Validate and return one stored invoice, or ``None`` when no record has that id."""
         record = self._records.get(invoice_id)
         if record is None:
             return None
-        selected = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.get")
-        )
-        return _validate_stored_invoice(invoice_id, record, authority=selected)
+        return _validate_stored_invoice(invoice_id, record, authority=authority)
 
     def require(
         self,
         invoice_id: str,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Invoice:
         """Validate and return one stored invoice.
 
         Raises:
             KeyError: No stored record has ``invoice_id``.
         """
-        selected = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.require")
-        )
-        return _validate_stored_invoice(invoice_id, self._records[invoice_id], authority=selected)
+        return _validate_stored_invoice(invoice_id, self._records[invoice_id], authority=authority)
 
     def values(
         self,
         *,
         kind: InvoiceKind | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[Invoice, ...]:
         """Validate and return the stored invoices in catalogue order, optionally only those of ``kind``.
 
@@ -323,11 +318,7 @@ class StoredInvoiceCatalogue:
         read rather than dropping out of a filtered one. Every invoice
         validates inside one memoised registry pass, as a catalogue decode does.
         """
-        selected_authority = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.values")
-        )
+        selected_authority = require_explicit_authority(authority, subject="StoredInvoiceCatalogue.values")
         selected: list[Invoice] = []
         with invoice_validation_pass(selected_authority) as memo:
             for invoice_id, record in self._records.items():

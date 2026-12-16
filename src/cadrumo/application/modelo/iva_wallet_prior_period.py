@@ -13,6 +13,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_AVAILABLE_CASILLA,
 )
@@ -105,7 +106,7 @@ class CataloguePriorModeloCalculations:
         """Return the newest live calculation revision of ``modelo`` for ``period``, or ``None``."""
         unit_ids = tuple(
             unit.work_unit_id
-            for unit in self._work_units
+            for unit in self._work_units.values()
             if unit.modelo == modelo and unit.period == period and unit.state is not WorkUnitState.DESCARTADO
         )
         if not unit_ids:
@@ -124,7 +125,7 @@ class CataloguePriorModeloCalculations:
     def _revisions_by_work_unit(self) -> dict[str, tuple[CalculationRevision, ...]]:
         if self._revisions is None:
             grouped: dict[str, list[CalculationRevision]] = {}
-            for revision in self._calculation_repository.load(operation=self._operation):
+            for revision in self._calculation_repository.load(operation=self._operation).values():
                 grouped.setdefault(revision.work_unit_id, []).append(revision)
             self._revisions = {unit_id: tuple(revisions) for unit_id, revisions in grouped.items()}
         return self._revisions
@@ -138,12 +139,16 @@ _NO_PRIOR_PERIOD_OBSERVATION: Final = _PriorPeriodCarryEvidence(
 
 def _prior_period_observation_requirement(
     snapshot: RegistrySnapshot,
+    *,
+    authority: GovernedFactSource,
 ) -> RegistryFoldRequirement | None:
-    return _prior_compensation_requirement(snapshot.revision, filing_year=snapshot.filing_year, period=snapshot.period)
+    return _prior_compensation_requirement(
+        snapshot.revision, filing_year=snapshot.filing_year, period=snapshot.period, authority=authority
+    )
 
 
 def _prior_compensation_requirement(
-    revision: ModeloRevision, *, filing_year: int, period: str
+    revision: ModeloRevision, *, filing_year: int, period: str, authority: GovernedFactSource
 ) -> RegistryFoldRequirement | None:
     requirements = tuple(
         requirement
@@ -152,7 +157,7 @@ def _prior_compensation_requirement(
             filing_year=filing_year,
             period=period,
         )
-        if requirement.source_modelo == form_for_role("iva.periodic")
+        if requirement.source_modelo == form_for_role("iva.periodic", authority=authority)
         and _M303_PRIOR_COMPENSATION_BINDING_ID in requirement.binding_ids
     )
     if len(requirements) != 1 or len(requirements[0].periods) != 1:
@@ -168,7 +173,9 @@ def _prior_period_source_period(requirement: RegistryFoldRequirement) -> Period:
     )
 
 
-def prior_compensation_source_period(revision: ModeloRevision, carry_period: Period) -> Period | None:
+def prior_compensation_source_period(
+    revision: ModeloRevision, carry_period: Period, *, authority: GovernedFactSource
+) -> Period | None:
     """The Modelo 303 period whose closing balance ``carry_period``'s prior compensation reads.
 
     It is the period an opening balance is declared for, since a period's
@@ -179,7 +186,7 @@ def prior_compensation_source_period(revision: ModeloRevision, carry_period: Per
     Parameter types: ``revision`` (:class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`).
     """
     requirement = _prior_compensation_requirement(
-        revision, filing_year=carry_period.filing_year, period=carry_period.registry_token
+        revision, filing_year=carry_period.filing_year, period=carry_period.registry_token, authority=authority
     )
     return None if requirement is None else _prior_period_source_period(requirement)
 
@@ -330,6 +337,7 @@ def _local_calculation_carry_evidence(
     requirement: RegistryFoldRequirement,
     source_period: Period,
     profile_values: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> _PriorPeriodCarryEvidence:
     """Project the taxpayer's calculation of ``source_period`` into evidence where nothing filed records it.
 
@@ -339,7 +347,7 @@ def _local_calculation_carry_evidence(
     """
     if prior_calculations is None:
         return _NO_PRIOR_PERIOD_OBSERVATION
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=authority)
     revision = prior_calculations.latest_revision(modelo, source_period)
     if revision is None:
         return _NO_PRIOR_PERIOD_OBSERVATION
@@ -401,7 +409,7 @@ def prior_period_carry_evidence(
 
     Takes ``snapshot`` as a :class:`RegistrySnapshot`.
     """
-    requirement = _prior_period_observation_requirement(snapshot)
+    requirement = _prior_period_observation_requirement(snapshot, authority=operation)
     if requirement is None:
         return _NO_PRIOR_PERIOD_OBSERVATION
     source_period = _prior_period_source_period(requirement)
@@ -420,6 +428,7 @@ def prior_period_carry_evidence(
             requirement=requirement,
             source_period=source_period,
             profile_values=profile_values,
+            authority=operation,
         )
     found = _PriorPeriodCarryEvidence(recurrence=None, prior_period_observation_found=True)
     if not _prior_period_observation_is_usable(

@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from ...application.user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
@@ -32,7 +33,7 @@ _NIF_NUMBER = 34567890
 
 def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER)}"
+        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER, authority=operation)}"
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
     with registered_profile(tmp_path, {**facts, "identity.tax_id": nif}) as (profile_id, operation):
         with bound_test_profile_record(profile_id) as repository:
@@ -41,6 +42,7 @@ def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_
                 profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=pinned_operation_for_tests(),
             )
             # Stored before the date was owed.
             stored = repository.apply_fact_changes(
@@ -72,6 +74,7 @@ def test_a_profile_without_its_alta_loads_lists_says_why_and_names_the_date(tmp_
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=stored,
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         assert listed() is False
         assert _START not in missing()

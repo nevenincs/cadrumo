@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.retencion_soportada import RetencionSoportadaClase
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -66,7 +67,9 @@ def _days(first: date, last: date) -> int:
 
 
 def _concepts(year: int) -> GastoCapitalInmobiliarioCatalogue:
-    return resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31))
+    return resolve_gasto_capital_inmobiliario_catalogue(
+        effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+    )
 
 
 def _terms(year: int) -> RentaInmuebleTerms:

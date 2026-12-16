@@ -225,7 +225,10 @@ def _seed_verified_m303_settlement(
         current_calculation_revision_id=calculation_revision_id,
     )
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
+    calculation_repository.save(
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision, work_unit
 
 
@@ -237,11 +240,14 @@ def _settlement_revision() -> ModeloRevision:
     )
 
 
-def test_mixed_trader_in_year_missing_carry_is_visible_not_defaulted_to_100() -> None:
+def test_mixed_trader_in_year_missing_carry_is_visible_not_defaulted_to_100(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Positive sin-derecho volume with no provisional carry emits an in-year advisory."""
     applicability = derive_prorrata_applicability(
         declared_volume_total=Decimal("100000.00"),
         declared_volume_con_derecho=Decimal("80000.00"),
+        authority=authority_operation,
     )
 
     diagnostic = build_prorrata_missing_provisional_advisory(
@@ -305,9 +311,9 @@ def test_modelo_303_period_below_the_support_floor_refuses() -> None:
         published_authority_operation().snapshot(Modelo("303").value, filing_year=2020, period="4T")
 
 
-def test_fully_taxable_art94_no_volume_default_stays_quiet() -> None:
+def test_fully_taxable_art94_no_volume_default_stays_quiet(authority_operation: PinnedAuthorityOperation) -> None:
     """No prorrata-volume evidence leaves the full-deduction default without advisory noise."""
-    applicability = derive_prorrata_applicability()
+    applicability = derive_prorrata_applicability(authority=authority_operation)
     missing_carry = build_prorrata_missing_provisional_advisory(
         applicability=applicability,
         provisional_resolution=_unresolved_prorrata(),
@@ -338,7 +344,7 @@ def test_settlement_writeback_persists_observation_that_seeds_next_year_carried_
             )
             verification_repository = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID)
             report_id = seed_filing_gate_report(revision, verification_repository)
-            _, filing_baseline_revision_id = filing_repository.load_revisioned()
+            _, filing_baseline_revision_id = filing_repository.load_revisioned(operation=operation)
 
             persist_filed_revision(
                 target=revision,
@@ -363,7 +369,7 @@ def test_settlement_writeback_persists_observation_that_seeds_next_year_carried_
                 operation=_authority_operation_for_test,
             )
 
-            settled_entry = prorrata_repository.load().entry_for(_SETTLEMENT_YEAR)
+            settled_entry = prorrata_repository.load(operation=operation).entry_for(_SETTLEMENT_YEAR)
             seed_evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
                 ejercicio=_CARRY_YEAR,
                 observations=tuple(observation_repository.iter_modelo(Modelo("303").value)),

@@ -31,6 +31,7 @@ from cadrumo.domain.user_profile.values import ProfileSetupState
 
 from ....core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from ....core.config import Settings, override_settings
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...user_profile.preflight import build_profile_preflight_requirement
 from .. import sessions
 from ..sessions import (
@@ -75,7 +76,7 @@ def _profile_fact_operation() -> Iterator[PinnedAuthorityOperation]:
 def _bind_profile_facts(
     monkeypatch: pytest.MonkeyPatch,
     _profile_fact_operation: PinnedAuthorityOperation,
-) -> Iterator[None]:
+) -> Iterator[PinnedAuthorityOperation]:
     """Inject one explicit application-owned profile-facts capability per test."""
 
     global _ACTIVE_PROFILE_FACTS
@@ -86,7 +87,7 @@ def _bind_profile_facts(
         lambda **_: _ACTIVE_PROFILE_FACTS,
     )
     with validating_governed_facts(_profile_fact_operation):
-        yield
+        yield _profile_fact_operation
 
 
 @pytest.mark.parametrize(
@@ -97,8 +98,7 @@ def _bind_profile_facts(
     ],
 )
 def test_profile_tax_id_is_the_clave_identity_when_none_is_stored_apart(
-    provider: AuthProviderKind,
-    setting: str,
+    provider: AuthProviderKind, setting: str, _bind_profile_facts: PinnedAuthorityOperation
 ) -> None:
     """A profile that recorded its NIF/NIE is never asked for it again.
 
@@ -115,6 +115,7 @@ def test_profile_tax_id_is_the_clave_identity_when_none_is_stored_apart(
             provider,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
@@ -124,7 +125,7 @@ def test_profile_tax_id_is_the_clave_identity_when_none_is_stored_apart(
 
 
 def test_a_profile_that_never_chose_a_route_signs_in_with_the_app_request(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, _bind_profile_facts: PinnedAuthorityOperation
 ) -> None:
     """An unchosen route is the app request, never a QR code and never a refusal.
 
@@ -142,6 +143,7 @@ def test_a_profile_that_never_chose_a_route_signs_in_with_the_app_request(
         AuthProviderKind.CLAVE_MOVIL,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
         profile_decode_context=leased_profile_decode_context(),
+        authority=_bind_profile_facts,
     )
 
     assert expected_identity == _TAX_ID
@@ -150,7 +152,7 @@ def test_a_profile_that_never_chose_a_route_signs_in_with_the_app_request(
 
 
 def test_an_unchosen_route_without_a_contraste_names_the_missing_contraste(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, _bind_profile_facts: PinnedAuthorityOperation
 ) -> None:
     """The default route needs the contraste, so its absence is the refusal.
 
@@ -170,6 +172,7 @@ def test_an_unchosen_route_without_a_contraste_names_the_missing_contraste(
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     schema = published_profile_schema()
@@ -182,7 +185,9 @@ def test_an_unchosen_route_without_a_contraste_names_the_missing_contraste(
 
 
 @pytest.mark.parametrize(("stored", "expected"), [(_SOPORTE, _SOPORTE), ("C1234567", "C01234567")])
-def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting(stored: str, expected: str) -> None:
+def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting(
+    stored: str, expected: str, _bind_profile_facts: PinnedAuthorityOperation
+) -> None:
     """The numero de soporte is the contraste the non-QR form types in.
 
     It is read from :class:`Settings` by the page flow, so a profile-borne
@@ -205,13 +210,14 @@ def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting(stored: str
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert bound.cadrumo_clave_movil_nie_soporte is not None
     assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == expected
 
 
-def test_rebinding_the_settings_preserves_every_other_secret() -> None:
+def test_rebinding_the_settings_preserves_every_other_secret(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """Binding one credential must not mask or drop the rest.
 
     The rebind revalidates a dumped mapping, and a dump that masked
@@ -230,6 +236,7 @@ def test_rebinding_the_settings_preserves_every_other_secret() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert bound is not settings
@@ -237,7 +244,9 @@ def test_rebinding_the_settings_preserves_every_other_secret() -> None:
     assert bound.cadrumo_clave_permanente_password.get_secret_value() == "permanente-password"
 
 
-def test_clave_mode_without_any_dni_nie_refuses_naming_the_absent_credential() -> None:
+def test_clave_mode_without_any_dni_nie_refuses_naming_the_absent_credential(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """Neither the profile (no tax identifier) nor the settings carry the identity half.
 
     The refusal has to name what is absent, so the assertion pins the
@@ -254,6 +263,7 @@ def test_clave_mode_without_any_dni_nie_refuses_naming_the_absent_credential() -
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert raised.value.translated_message == "application.auth.sessions.errors.clave_identity_missing"
@@ -269,7 +279,7 @@ def test_clave_mode_without_any_dni_nie_refuses_naming_the_absent_credential() -
     assert raised.value.context == {"provider": "clave_movil", "identity_field": expected_label}
 
 
-def _assert_non_qr_route_refused_for_missing_contraste() -> None:
+def _assert_non_qr_route_refused_for_missing_contraste(*, authority: GovernedFactSource) -> None:
     _register_profile(
         **{"auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value},
     )
@@ -287,12 +297,15 @@ def _assert_non_qr_route_refused_for_missing_contraste() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=authority,
         )
 
     assert raised.value.translated_message == "application.auth.sessions.errors.clave_contraste_missing"
 
 
-def test_non_qr_route_without_a_contraste_refuses_before_the_browser_opens() -> None:
+def test_non_qr_route_without_a_contraste_refuses_before_the_browser_opens(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """The non-QR form needs a contraste and cannot proceed without one.
 
     Refusing here is the point of the change: the operator learns what is
@@ -300,7 +313,7 @@ def test_non_qr_route_without_a_contraste_refuses_before_the_browser_opens() -> 
     AEAT form.
     """
 
-    _assert_non_qr_route_refused_for_missing_contraste()
+    _assert_non_qr_route_refused_for_missing_contraste(authority=_bind_profile_facts)
 
 
 @pytest.mark.parametrize(
@@ -311,9 +324,7 @@ def test_non_qr_route_without_a_contraste_refuses_before_the_browser_opens() -> 
     ],
 )
 def test_the_other_documents_contraste_does_not_satisfy_the_app_request_route(
-    identity: str,
-    contraste_fact: str,
-    contraste_value: str,
+    identity: str, contraste_fact: str, contraste_value: str, _bind_profile_facts: PinnedAuthorityOperation
 ) -> None:
     """The page flow types the contraste of the identity's own document.
 
@@ -342,12 +353,13 @@ def test_the_other_documents_contraste_does_not_satisfy_the_app_request_route(
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert raised.value.translated_message == "application.auth.sessions.errors.clave_contraste_missing"
 
 
-def test_qr_route_is_not_refused_for_a_missing_contraste() -> None:
+def test_qr_route_is_not_refused_for_a_missing_contraste(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """The QR route never types a contraste, so its absence is not a fault.
 
     This is the guard against over-refusing: an operator who explicitly
@@ -367,12 +379,13 @@ def test_qr_route_is_not_refused_for_a_missing_contraste() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
 
 
-def test_profile_qr_route_overrides_an_environment_app_request() -> None:
+def test_profile_qr_route_overrides_an_environment_app_request(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """The encrypted profile owns the route once the operator chooses it."""
     _register_profile(
         **{
@@ -388,13 +401,16 @@ def test_profile_qr_route_overrides_an_environment_app_request() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
     assert bound.cadrumo_clave_prefer_non_qr is False
 
 
-def test_profile_app_request_route_requires_contraste_and_reaches_provider_settings() -> None:
+def test_profile_app_request_route_requires_contraste_and_reaches_provider_settings(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """The non-QR choice is both validated and bound onto the live provider."""
     _register_profile(
         **{
@@ -412,13 +428,14 @@ def test_profile_app_request_route_requires_contraste_and_reaches_provider_setti
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _NIE
     assert bound.cadrumo_clave_prefer_non_qr is True
 
 
-def test_dni_validity_date_from_settings_satisfies_the_contraste() -> None:
+def test_dni_validity_date_from_settings_satisfies_the_contraste(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """A DNI holder's contraste is the validity date, not a soporte number.
 
     The refusal must accept the date as the contraste rather than
@@ -440,12 +457,15 @@ def test_dni_validity_date_from_settings_satisfies_the_contraste() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
 
 
-def test_profile_fecha_validez_carries_a_dni_holder_through_the_non_qr_route() -> None:
+def test_profile_fecha_validez_carries_a_dni_holder_through_the_non_qr_route(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """A DNI holder's contraste now has a home on the profile.
 
     Until it was declared, only a NIE holder could keep their half on the
@@ -472,13 +492,14 @@ def test_profile_fecha_validez_carries_a_dni_holder_through_the_non_qr_route() -
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
     assert bound.cadrumo_clave_movil_dni_fecha == _FECHA_VALIDEZ
 
 
-def test_clave_permanente_resolves_its_identity_from_the_profile() -> None:
+def test_clave_permanente_resolves_its_identity_from_the_profile(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """Cl@ve Permanente reads its own DNI/NIE setting, not the movil one.
 
     Its password stays environment-only - the profile schema declares no
@@ -492,6 +513,7 @@ def test_clave_permanente_resolves_its_identity_from_the_profile() -> None:
             AuthProviderKind.CLAVE_PERMANENTE,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert bound.cadrumo_clave_permanente_dni_nie is not None
@@ -507,7 +529,7 @@ def test_clave_permanente_resolves_its_identity_from_the_profile() -> None:
     assert expected_identity == _TAX_ID
 
 
-def test_certificate_provider_needs_neither_clave_field() -> None:
+def test_certificate_provider_needs_neither_clave_field(_bind_profile_facts: PinnedAuthorityOperation) -> None:
     """The certificate provider authenticates with an installed certificate.
 
     It must not be refused for absent Cl@ve credentials, and it must not
@@ -521,6 +543,7 @@ def test_certificate_provider_needs_neither_clave_field() -> None:
             AuthProviderKind.CERTIFICATE,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert bound is settings
@@ -532,7 +555,9 @@ def test_certificate_provider_needs_neither_clave_field() -> None:
     assert expected_identity == _TAX_ID
 
 
-def test_every_provider_carries_an_expectation_for_the_session_check() -> None:
+def test_every_provider_carries_an_expectation_for_the_session_check(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """The guard promises fail-closed; it must deliver it for each mode.
 
     It returned early for anything but Cl@ve Movil, so two of three
@@ -556,6 +581,7 @@ def test_every_provider_carries_an_expectation_for_the_session_check() -> None:
                 kind,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 profile_decode_context=leased_profile_decode_context(),
+                authority=_bind_profile_facts,
             )
         if expected_identity != _TAX_ID:
             missing.append(f"{kind.value} -> {expected_identity!r}")
@@ -573,7 +599,9 @@ def test_every_provider_carries_an_expectation_for_the_session_check() -> None:
         (AuthProviderKind.CLAVE_PERMANENTE, "cadrumo_clave_permanente_dni_nie"),
     ],
 )
-def test_the_profile_tax_id_wins_over_a_differing_setting(provider: AuthProviderKind, setting: str) -> None:
+def test_the_profile_tax_id_wins_over_a_differing_setting(
+    provider: AuthProviderKind, setting: str, _bind_profile_facts: PinnedAuthorityOperation
+) -> None:
     """The profile's ``identity.tax_id`` is the Cl@ve identity; a setting naming another person is not read."""
 
     _register_profile(**{"auth.clave_movil_route": ClaveMovilRoute.QR.value})
@@ -583,6 +611,7 @@ def test_the_profile_tax_id_wins_over_a_differing_setting(provider: AuthProvider
             provider,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID
@@ -593,7 +622,7 @@ def test_the_profile_tax_id_wins_over_a_differing_setting(provider: AuthProvider
 
 @pytest.mark.parametrize("support_number", ["235566", "IXESPE00235566", "e00235566", "C123456789"])
 def test_an_environment_support_number_outside_the_printed_format_is_refused_as_a_profile_one_is(
-    support_number: str,
+    support_number: str, _bind_profile_facts: PinnedAuthorityOperation
 ) -> None:
     """The settings fallback passes the same format check a profile write does, with the same reason.
 
@@ -618,6 +647,7 @@ def test_an_environment_support_number_outside_the_printed_format_is_refused_as_
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert raised.value.translated_message == "application.user_profile.errors.profile_value_format"
@@ -631,7 +661,9 @@ def test_an_environment_support_number_outside_the_printed_format_is_refused_as_
 @pytest.mark.parametrize(
     ("entered", "expected"), [(_SOPORTE, _SOPORTE), ("E235566", "E00235566"), ("C1234567", "C01234567")]
 )
-def test_an_environment_support_number_reaches_the_form_padded(entered: str, expected: str) -> None:
+def test_an_environment_support_number_reaches_the_form_padded(
+    entered: str, expected: str, _bind_profile_facts: PinnedAuthorityOperation
+) -> None:
     """The provider reads the normalized fallback after the format check."""
     _register_profile(
         **{"identity.tax_id": _NIE, "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value},
@@ -645,6 +677,7 @@ def test_an_environment_support_number_reaches_the_form_padded(entered: str, exp
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _NIE
@@ -652,7 +685,9 @@ def test_an_environment_support_number_reaches_the_form_padded(entered: str, exp
     assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == expected
 
 
-def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types() -> None:
+def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types(
+    _bind_profile_facts: PinnedAuthorityOperation,
+) -> None:
     """The check covers the value the form types; a DNI holder's form asks for the validity date only."""
     _register_profile(**{"auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value})
     with override_settings(
@@ -665,6 +700,7 @@ def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types()
             AuthProviderKind.CLAVE_MOVIL,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             profile_decode_context=leased_profile_decode_context(),
+            authority=_bind_profile_facts,
         )
 
     assert expected_identity == _TAX_ID

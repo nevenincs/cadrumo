@@ -19,10 +19,11 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.service import invoice_settlement, invoice_settlement_eur, recipient_self_assesses
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -32,6 +33,14 @@ from ....domain.transactions.models import Transaction
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..renta_ledger_classification import classify_renta_transaction
 from ..renta_ledger_models import RentaLedgerAggregationIssue, RentaLedgerAggregationIssueReason
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 _DAY = date(_YEAR, 3, 3)
@@ -84,6 +93,7 @@ def _invoice(*, number: str, iva_category: str | None, supplier: tuple[str, str]
     payload: dict[str, object] = {
         "bucket_id": _BUCKET,
         "kind": InvoiceKind.RECEIVED,
+        "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
         "invoice_number": number,
         "issued_at": _DAY,
         "counterparty_name": "Cloud Hosting Ltd",
@@ -127,6 +137,7 @@ def _classify(
         region_overrides={},
         context=RentaDeductibilityContext(profile_year=_YEAR),
         activity_key="activity-1",
+        authority=operation,
     )
 
 
@@ -142,11 +153,11 @@ def _reverse_charge_pair() -> tuple[Transaction, Invoice]:
 def test_a_reverse_charge_invoice_settles_for_its_base_without_the_self_assessed_cuota() -> None:
     _, invoice = _reverse_charge_pair()
 
-    assert recipient_self_assesses(invoice)
+    assert recipient_self_assesses(invoice, authority=_pinned_operation())
     assert invoice.grand_total == _BASE + _CUOTA
     assert invoice.iva_total == _CUOTA
-    assert invoice_settlement(invoice) == _BASE
-    assert invoice_settlement_eur(invoice) == _BASE
+    assert invoice_settlement(invoice, authority=_pinned_operation()) == _BASE
+    assert invoice_settlement_eur(invoice, authority=_pinned_operation()) == _BASE
 
 
 def test_a_reverse_charge_purchase_paid_at_its_base_is_admitted_as_an_expense(
@@ -170,8 +181,8 @@ def test_an_ordinary_purchase_paid_short_of_base_plus_iva_is_still_refused(
         number="ES-HOST-01", iva_category=category, supplier=_SPANISH_SUPPLIER, transaction_id=payment.transaction_id
     )
 
-    assert not recipient_self_assesses(invoice)
-    assert invoice_settlement(invoice) == _BASE + _CUOTA
+    assert not recipient_self_assesses(invoice, authority=operation)
+    assert invoice_settlement(invoice, authority=operation) == _BASE + _CUOTA
 
     result = _classify(payment, invoice, operation)
 

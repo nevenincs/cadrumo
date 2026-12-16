@@ -315,7 +315,8 @@ def m130_activity_asset_projection(
         )
     )
     rows = transactions.load_by_ids(
-        transaction_id for revision in current.values() for transaction_id in revision.acquisition_transaction_ids
+        (transaction_id for revision in current.values() for transaction_id in revision.acquisition_transaction_ids),
+        operation=operation,
     ).transactions
     activities = {asset_id: revision.activity_in(rows) for asset_id, revision in current.items()}
     observations: list[ActivityAssetExpenseObservation] = []
@@ -513,7 +514,8 @@ def activity_asset_disposal_excess(
         )
     )
     rows = transactions.load_by_ids(
-        transaction_id for revision in disposed for transaction_id in revision.acquisition_transaction_ids
+        (transaction_id for revision in disposed for transaction_id in revision.acquisition_transaction_ids),
+        operation=operation,
     ).transactions
     return _m130_excess_rows(
         disposed,

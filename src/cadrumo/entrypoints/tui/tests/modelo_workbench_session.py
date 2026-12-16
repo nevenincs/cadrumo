@@ -249,7 +249,7 @@ def application_lifecycle_door(
             operation=operation,
             operation_contracts=contracts,
             observation_repository=ports.observations,
-            filing_catalogue=None if ports.filings is None else ports.filings.load(),
+            filing_catalogue=None if ports.filings is None else ports.filings.load(operation=operation),
         )
 
     def preflight(submission: ModeloEditSubmissionV1) -> ModeloEditPreflightResultV1:

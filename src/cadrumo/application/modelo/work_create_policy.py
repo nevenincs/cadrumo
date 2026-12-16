@@ -102,6 +102,10 @@ class ModeloWorkCreateApplicabilityRefusedError(ModeloError):
     """Registered refusal identity for blocked work creation in profile custody."""
 
 
+class ModeloWorkCreateCededRefusedError(ModeloError):
+    """Registered refusal identity for work on a tax another administration manages."""
+
+
 BLOCKING_APPLICABILITY_VERDICTS = frozenset(
     {ApplicabilityVerdict.NOT_APPLICABLE, ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH}
 )
@@ -118,12 +122,15 @@ def project_work_taxpayer(
     schema: ProfileSchemaDefinition,
     period: Period,
     today: date,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Project the profile facts in force for a work target.
 
     ``record`` is the profile's :class:`UserProfileRecord`.
     """
-    return projection_for_taxpayer(record, schema=schema, as_of=work_profile_as_of(period, today=today))
+    return projection_for_taxpayer(
+        record, schema=schema, as_of=work_profile_as_of(period, today=today), authority=authority
+    )
 
 
 def derive_work_applicability(
@@ -156,8 +163,8 @@ def modelo_work_create_refusal_locale_key(modelo: str, *, authority: GovernedFac
     See Also:
         :func:`ceded_autonomic_modelo_locale_key`:
             The domain-owned jurisdiction classifier delegated to here.
-        :mod:`cadrumo.entrypoints.cli.modelo_work_lifecycle_cli`:
-            Converts the locale key into a typed CLI refusal.
+        :mod:`cadrumo.application.modelo.work_create_operation`:
+            Refuses work creation with this key as its ceded refusal detail.
     """
     return ceded_autonomic_modelo_locale_key(modelo, authority=authority)
 
@@ -205,9 +212,11 @@ def modelo_work_create_applicability_refusal(
 
     try:
         profile = (
-            projection_for_taxpayer({}, schema=operation.profile_schema())
+            projection_for_taxpayer({}, schema=operation.profile_schema(), authority=operation)
             if record is None
-            else project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+            else project_work_taxpayer(
+                record, schema=operation.profile_schema(), period=period, today=today_madrid(), authority=operation
+            )
         )
     except (ProfileFactUnreadableError, ValidationError):
         return None
@@ -236,7 +245,7 @@ def taxpayer_work_create_applicability_refusal(
     return ModeloWorkCreateApplicabilityRefusal(modelo=modelo.strip(), reason=applicability.reason)
 
 
-def guard_active_profile_foral_ccaa(record: UserProfileRecord | None) -> None:
+def guard_active_profile_foral_ccaa(record: UserProfileRecord | None, *, authority: GovernedFactSource) -> None:
     """Raise the canonical foral-regime refusal for the active profile, if present.
 
     The guard reads ``tax_residence.ccaa`` from the active profile record the
@@ -253,13 +262,14 @@ def guard_active_profile_foral_ccaa(record: UserProfileRecord | None) -> None:
 
     raw_ccaa = fact_value(record, "tax_residence.ccaa")
     if raw_ccaa is not None and raw_ccaa:
-        parse_tax_region(raw_ccaa)
+        parse_tax_region(raw_ccaa, authority=authority)
 
 
 __all__ = [
     "BLOCKING_APPLICABILITY_VERDICTS",
     "ModeloWorkCreateApplicabilityRefusal",
     "ModeloWorkCreateApplicabilityRefusedError",
+    "ModeloWorkCreateCededRefusedError",
     "ceded_autonomic_modelo_locale_key",
     "derive_work_applicability",
     "guard_active_profile_foral_ccaa",

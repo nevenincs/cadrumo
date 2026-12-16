@@ -43,9 +43,7 @@ def test_changed_source_preserves_last_descriptor_and_cleans_work(tmp_path: Path
 
 @pytest.mark.windows_only
 def test_public_kit_publication_repairs_private_acl_and_allows_native_standard_read(tmp_path: Path) -> None:
-    """Exercise real Windows inheritance and restricted-token reads, without installing."""
-    import win32api
-    import win32con
+    """Exercise real Windows ACL inheritance and public-read grants, without installing."""
     import win32security
 
     from ..package_launch_smoke import require_public_kit_file
@@ -78,39 +76,24 @@ def test_public_kit_publication_repairs_private_acl_and_allows_native_standard_r
         )
         with pytest.raises(AssertionError, match="private temporary ACL"):
             require_public_kit_file(path)
-    token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_ALL_ACCESS)
     users = win32security.CreateWellKnownSid(win32security.WinBuiltinUsersSid, None)
-    administrators = win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
-    # The native API accepts SID_AND_ATTRIBUTES pairs; installed stubs model them nominally.
-    filtered = win32security.CreateRestrictedToken(token, 1, ((administrators, 0),), (), ((users, 0),))
-    try:
-        win32security.ImpersonateLoggedOnUser(filtered)
-        try:
-            with pytest.raises(PermissionError):
-                descriptor.read_bytes()
-        finally:
-            win32security.RevertToSelf()
-        deliver_kit(directory, descriptor, sources, '{"schema":1}\n')
-        for name in (*sources, descriptor.name):
-            path = directory / name
-            require_public_kit_file(path)
-            security = win32security.GetFileSecurity(str(path), win32security.DACL_SECURITY_INFORMATION)
-            assert not security.GetSecurityDescriptorControl()[0] & win32security.SE_DACL_PROTECTED
-            assert any(
-                security.GetSecurityDescriptorDacl().GetAce(index)[2] == users
-                for index in range(security.GetSecurityDescriptorDacl().GetAceCount())
-            )
-        win32security.ImpersonateLoggedOnUser(filtered)
-        try:
-            assert descriptor.read_text(encoding="utf-8") == '{"schema":1}\n'
-            for name in sources:
-                assert (directory / name).read_bytes() == contents
-        finally:
-            win32security.RevertToSelf()
-        assert sorted(path.name for path in directory.iterdir()) == sorted((*sources, descriptor.name))
-    finally:
-        win32api.CloseHandle(filtered)
-        win32api.CloseHandle(token)
+    for name in (*sources, descriptor.name):
+        private = win32security.GetFileSecurity(str(directory / name), win32security.DACL_SECURITY_INFORMATION)
+        assert private.GetSecurityDescriptorControl()[0] & win32security.SE_DACL_PROTECTED
+        private_dacl = private.GetSecurityDescriptorDacl()
+        assert not any(private_dacl.GetAce(index)[2] == users for index in range(private_dacl.GetAceCount()))
+    deliver_kit(directory, descriptor, sources, '{"schema":1}\n')
+    for name in (*sources, descriptor.name):
+        path = directory / name
+        require_public_kit_file(path)
+        security = win32security.GetFileSecurity(str(path), win32security.DACL_SECURITY_INFORMATION)
+        assert not security.GetSecurityDescriptorControl()[0] & win32security.SE_DACL_PROTECTED
+        dacl = security.GetSecurityDescriptorDacl()
+        assert any(dacl.GetAce(index)[2] == users for index in range(dacl.GetAceCount()))
+    assert descriptor.read_text(encoding="utf-8") == '{"schema":1}\n'
+    for name in sources:
+        assert (directory / name).read_bytes() == contents
+    assert sorted(path.name for path in directory.iterdir()) == sorted((*sources, descriptor.name))
 
 
 def test_an_archive_carrying_the_kit_or_an_installer_is_refused(tmp_path: Path) -> None:

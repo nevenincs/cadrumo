@@ -122,8 +122,9 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return self._catalogue, _REPOSITORY_REVISION_ID
 
     @override
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Replace the in-memory calculation catalogue."""
+        del operation
         self._catalogue = catalogue
 
     @override
@@ -133,8 +134,10 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Prepare a typed calculation-catalogue write without persistence."""
+        del operation
         assert work_unit_update is None
         return SecureObjectWriteUnit(
             writes=(
@@ -154,9 +157,10 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the catalogue while accepting the co-write contract."""
-        del extra_writes, expected_revision_id
+        del extra_writes, expected_revision_id, operation
         self._catalogue = catalogue
 
 
@@ -239,8 +243,9 @@ class _FilingRepository(ModeloRecordCatalogueRepositoryProtocol):
         return _BUCKET_ID
 
     @override
-    def load(self) -> ModeloRecordCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
         """Return the current in-memory filing-record catalogue."""
+        del operation
         return self._catalogue
 
     @override
@@ -249,18 +254,26 @@ class _FilingRepository(ModeloRecordCatalogueRepositoryProtocol):
         return bool(self._catalogue.records)
 
     @override
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Return the catalogue and its stable in-memory revision marker."""
+        del operation
         return self._catalogue, _REPOSITORY_REVISION_ID
 
     @override
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
+    def save(self, catalogue: ModeloRecordCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Replace the in-memory filing-record catalogue."""
+        del operation
         self._catalogue = catalogue
 
     @override
-    def mutate(self, mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue]) -> ModeloRecordCatalogue:
+    def mutate(
+        self,
+        mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> ModeloRecordCatalogue:
         """Apply one catalogue mutation and retain its result."""
+        del operation
         self._catalogue = mutation(self._catalogue)
         return self._catalogue
 
@@ -270,8 +283,10 @@ class _FilingRepository(ModeloRecordCatalogueRepositoryProtocol):
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Prepare a typed filing-catalogue write without persistence."""
+        del operation
         return _secure_write(
             namespace="application-test-filing-records",
             object_key="participation-rebuild",
@@ -287,9 +302,10 @@ class _FilingRepository(ModeloRecordCatalogueRepositoryProtocol):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the catalogue while accepting the co-write contract."""
-        del extra_writes, expected_revision_id, assertions
+        del extra_writes, expected_revision_id, assertions, operation
         self._catalogue = catalogue
 
 
@@ -441,8 +457,8 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
 
     revisions = cr_repo.load(operation=operation)
     for rev in (filed_rev, verified_rev, borrador_rev):
-        revisions = upsert_calculation_revision(revisions, rev)
-    cr_repo.save(revisions)
+        revisions = upsert_calculation_revision(revisions, rev, authority=operation)
+    cr_repo.save(revisions, operation=operation)
 
     # A filing record bound to the filed revision so rebuild can attach filing_record_id.
     filing_id = derive_filing_record_id(
@@ -465,9 +481,8 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), filing_record))
-
     with bundled_indexed_authority().operation() as operation:
+        fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), filing_record), operation=operation)
         stats = rebuild_participation_index(ports=ports, operation=operation)
 
     index_filed = participation_repo.load(_TX_FILED)
@@ -588,7 +603,10 @@ def test_rebuild_prunes_only_transactions_the_catalogue_dropped(*, operation: Pi
         txids=(_TX_VERIFIED,),
     )
     wu_repo.save(upsert_work_unit(wu_repo.load(), kept_wu))
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), kept_rev, authority=operation),
+        operation=operation,
+    )
 
     # A stale object for a transaction no revision references any more.
     participation_repo.save(TransactionRevisionParticipationIndex(transaction_id=_TX_BORRADOR))

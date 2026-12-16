@@ -90,7 +90,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
     )
     repository = InMemoryTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions((row,)),
+        catalogue=TransactionCatalogue.from_transactions((row,), authority=operation),
         permit_secure_object_writes=True,
     )
     ports = LedgerActionPorts(
@@ -112,6 +112,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
         purchase_invoice_evidence_id=evidence.evidence_id,
         ports=ports,
         occurred_at=_AT,
+        operation=operation,
     )
     assert attached.transaction.purchase_invoice_evidence_id == evidence.evidence_id
     assert attached.transaction.attachment_ids == (), "purchase reference is independent of supplementary blobs"
@@ -149,7 +150,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
         context,
     )
 
-    stored = repository.load().transactions[attached.transaction.transaction_id]
+    stored = repository.load(operation=operation).transactions[attached.transaction.transaction_id]
     assert stored.deduction_fact_kind is not None
     assert stored.deduction_fact_kind.value == "domestic_current"
     assert stored.purchase_invoice_evidence_id == evidence.evidence_id
@@ -161,7 +162,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
     assert stored.deduction_provenance.authority.value == "invoice_evidence"
     assert stored.deduction_provenance.source_locator == evidence.evidence_id
     assert stored.deduction_provenance.evidence_digest == digest
-    read = LedgerTransactionProjection.from_payload(ledger_transaction_payload(stored))
+    read = LedgerTransactionProjection.from_payload(ledger_transaction_payload(stored, authority=operation))
     assert read.deduction_fact_kind == "domestic_current"
     assert read.investment_asset_id is None
     assert read.purchase_invoice_evidence_id == evidence.evidence_id
@@ -170,7 +171,7 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
 
 @pytest.mark.parametrize("deduction_kind, asset_id", [(None, None), ("domestic_current", "synthetic-existing-asset")])
 def test_normal_read_preserves_nullable_deduction_and_asset_facts(
-    deduction_kind: str | None, asset_id: str | None
+    deduction_kind: str | None, asset_id: str | None, operation: PinnedAuthorityOperation
 ) -> None:
     row = outgoing_manual_row(
         "read-fiscal-facts",
@@ -186,7 +187,7 @@ def test_normal_read_preserves_nullable_deduction_and_asset_facts(
             "investment_asset_id": asset_id,
         }
     )
-    payload = ledger_transaction_payload(stored)
+    payload = ledger_transaction_payload(stored, authority=operation)
     projected = LedgerTransactionProjection.from_payload(payload)
     assert payload.deduction_fact_kind == deduction_kind
     assert projected.deduction_fact_kind == deduction_kind

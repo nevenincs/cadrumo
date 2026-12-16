@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.external_constants import PROVENANCE_SOURCE_MANUAL_CLI
 from ....core.text_bounds import PROFILE_TEXT_MAX_LENGTH
@@ -41,6 +42,7 @@ def _write(value: str, *, changed: str = _DESCRIPTION) -> None:
         require_complete=False,
         schema=published_profile_schema(),
         changed_paths=frozenset({changed}),
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -67,9 +69,9 @@ def test_a_stored_control_character_does_not_refuse_a_write_to_another_field() -
 
 
 def test_the_issue_report_names_a_stored_control_character_at_its_path() -> None:
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(
-        _BUCKET, (UserProfileFact(path=_DESCRIPTION, value="legacy\x00value"),)
-    )
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_BUCKET, (UserProfileFact(path=_DESCRIPTION, value="legacy\x00value"),))
     assert [(issue.code, issue.path) for issue in report.issues if issue.path == _DESCRIPTION] == [
         (TEXT_CONTROL_CHARACTER_ISSUE_CODE, _DESCRIPTION)
     ]
@@ -95,9 +97,11 @@ def test_a_stored_text_past_the_entry_bound_is_held_and_refuses_no_filing(
         facts=(UserProfileFact(path=_DESCRIPTION, value="a" * (PROFILE_TEXT_MAX_LENGTH + 1)),),
         setup_state=ProfileSetupState.INCOMPLETE,
     )
-    report = ProfileValidationService(schema=published_profile_schema()).validate_record(record)
+    report = ProfileValidationService(schema=published_profile_schema(), authority=authority_operation).validate_record(
+        record
+    )
     assert TEXT_LENGTH_ISSUE_CODE in {issue.code for issue in report.issues}
-    refuse_overlong_profile_text(record, schema=published_profile_schema())
+    refuse_overlong_profile_text(record, schema=published_profile_schema(), authority=authority_operation)
     _write("a" * (PROFILE_TEXT_MAX_LENGTH + 1), changed=_OTHER)
 
 

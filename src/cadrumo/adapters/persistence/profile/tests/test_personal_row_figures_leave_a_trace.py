@@ -25,6 +25,7 @@ from .....application.aggregation.tests.iva_cash_accounting_support import cash_
 from .....application.ledger.manual_update import update_manual_transaction_fields
 from .....application.ledger.models import ManualLedgerTransactionPatch
 from .....domain.buckets.event import BucketEvent, BucketEventType
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment
 from .....domain.transactions.classification_effects import fields_refused_by_classification
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -63,9 +64,11 @@ def _stored_row(ledger: Ledger, transaction_id: str) -> dict[str, object]:
     return _JSON_OBJECT.validate_python(_stored_envelope(ledger, transaction_id)[0]["payload"])
 
 
-def _store_legacy_personal_row(ledger: Ledger) -> str:
+def _store_legacy_personal_row(ledger: Ledger, *, operation: PinnedAuthorityOperation) -> str:
     """Write a business row with figures, then re-encrypt it as personal, as rows stored before the refusal were."""
-    transaction_id = add_row(ledger, description="Office chair", classification=BusinessClassification.BUSINESS)
+    transaction_id = add_row(
+        ledger, description="Office chair", classification=BusinessClassification.BUSINESS, operation=operation
+    )
     update_manual_transaction_fields(
         bucket_id=BUCKET_ID,
         transaction_id=transaction_id,
@@ -103,12 +106,14 @@ def _events_for(ledger: Ledger, transaction_id: str) -> list[BucketEvent]:
     return [event for event in ledger.events.load().events.values() if event.object_id == transaction_id]
 
 
-def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_values(ledger: Ledger) -> None:
-    transaction_id = _store_legacy_personal_row(ledger)
+def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_values(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     legacy = _stored_row(ledger, transaction_id)
     assert legacy["category_id"] == "material_oficina"
     assert legacy["taxable_base"] is not None
-    _, revision_before = ledger.transactions.load_revisioned()
+    _, revision_before = ledger.transactions.load_revisioned(operation=operation)
     events_before = {event.event_id for event in _events_for(ledger, transaction_id)}
 
     result = update_manual_transaction_fields(
@@ -124,7 +129,7 @@ def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_va
     assert stored["business_classification"] == _PERSONAL.value
     assert stored["notes"] == "kept for the household"
     assert all(stored[name] is None for name in fields_refused_by_classification(_PERSONAL))
-    _, revision_after = ledger.transactions.load_revisioned()
+    _, revision_after = ledger.transactions.load_revisioned(operation=operation)
     assert revision_after != revision_before
 
     new_events = [event for event in _events_for(ledger, transaction_id) if event.event_id not in events_before]
@@ -137,11 +142,13 @@ def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_va
     assert trace.payload["withheld_category_id"] == "material_oficina"
     assert Decimal(trace.payload["withheld_taxable_base"]) == Decimal("100.00")
     assert trace.payload["withheld_irpf_category"] == "actividad_economica"
-    assert ledger.row(result.ref.transaction_id).edit_lineage[-1].bucket_event_id == trace.event_id
+    assert ledger.row(result.ref.transaction_id, operation=operation).edit_lineage[-1].bucket_event_id == trace.event_id
 
 
-def test_a_later_write_of_a_row_without_withheld_figures_records_none(ledger: Ledger) -> None:
-    transaction_id = _store_legacy_personal_row(ledger)
+def test_a_later_write_of_a_row_without_withheld_figures_records_none(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     first = update_manual_transaction_fields(
         bucket_id=BUCKET_ID,
         transaction_id=transaction_id,
@@ -172,13 +179,17 @@ def _traced(events: list[BucketEvent]) -> list[BucketEvent]:
     return [event for event in events if "withheld_figure_count" in event.payload]
 
 
-def test_a_write_through_another_repository_instance_records_the_dropped_figures(ledger: Ledger) -> None:
-    transaction_id = _store_legacy_personal_row(ledger)
+def test_a_write_through_another_repository_instance_records_the_dropped_figures(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     events_before = {event.event_id for event in _events_for(ledger, transaction_id)}
-    loaded = ledger.transactions.load()
+    loaded = ledger.transactions.load(operation=operation)
     edited = loaded.transactions[transaction_id].model_copy(update={"notes": "edited elsewhere"})
 
-    _another_instance(ledger).save(TransactionCatalogue.from_transactions([edited]))
+    _another_instance(ledger).save(
+        TransactionCatalogue.from_transactions([edited], authority=operation), operation=operation
+    )
 
     stored = _stored_row(ledger, transaction_id)
     assert stored["notes"] == "edited elsewhere"
@@ -192,21 +203,25 @@ def test_a_write_through_another_repository_instance_records_the_dropped_figures
     assert traced[0].payload["withheld_irpf_category"] == "actividad_economica"
 
 
-def test_saving_an_untouched_legacy_row_through_another_instance_keeps_its_bytes(ledger: Ledger) -> None:
-    transaction_id = _store_legacy_personal_row(ledger)
+def test_saving_an_untouched_legacy_row_through_another_instance_keeps_its_bytes(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _store_legacy_personal_row(ledger, operation=operation)
     before = _stored_envelope(ledger, transaction_id)[1].payload
     events_before = frozenset(ledger.events.load().events)
-    loaded = ledger.transactions.load()
-    copied = TransactionCatalogue.from_transactions(row.model_copy() for row in loaded.values())
+    loaded = ledger.transactions.load(operation=operation)
+    copied = TransactionCatalogue.from_transactions((row.model_copy() for row in loaded.values()), authority=operation)
 
-    _another_instance(ledger).save(loaded)
-    _another_instance(ledger).save(copied)
+    _another_instance(ledger).save(loaded, operation=operation)
+    _another_instance(ledger).save(copied, operation=operation)
 
     assert _stored_envelope(ledger, transaction_id)[1].payload == before
     assert frozenset(ledger.events.load().events) == events_before
 
 
-def test_a_cash_accounting_personal_row_writes_without_its_figures_and_records_them(ledger: Ledger) -> None:
+def test_a_cash_accounting_personal_row_writes_without_its_figures_and_records_them(
+    ledger: Ledger, operation: PinnedAuthorityOperation
+) -> None:
     """Criterio-de-caja timing settles the base and IVA a personal row no longer carries, so it goes with them."""
     cash = cash_accounting_transaction(
         "legacy-cash-personal",
@@ -222,10 +237,10 @@ def test_a_cash_accounting_personal_row_writes_without_its_figures_and_records_t
             ),
         ),
     )
-    ledger.transactions.save(TransactionCatalogue.from_transactions([cash]))
+    ledger.transactions.save(TransactionCatalogue.from_transactions([cash], authority=operation), operation=operation)
     _relabel_as_personal(ledger, cash.transaction_id)
 
-    read = ledger.row(cash.transaction_id)
+    read = ledger.row(cash.transaction_id, operation=operation)
     assert read.taxable_base is None
     assert read.iva_amount is None
     assert read.cash_accounting_payment_evidence == ()

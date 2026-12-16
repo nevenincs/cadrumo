@@ -31,7 +31,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -74,6 +74,7 @@ def _issued(
         iva_amount=Decimal("0"),
     )
     payload: dict[str, object] = {
+        "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
         "bucket_id": BUCKET_ID,
         "kind": InvoiceKind.ISSUED,
         "invoice_number": number,
@@ -105,8 +106,10 @@ def _uk_business_services(year: int) -> tuple[Invoice, ...]:
 
 def _resolve(year: int, modelo: str, period: str, invoices: tuple[Invoice, ...]) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
     with bundled_indexed_authority().operation() as operation:
+        invoice_repository.save(
+            InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+        )
         return ledger_iva_resolver(
             transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
             invoice_repository=invoice_repository,

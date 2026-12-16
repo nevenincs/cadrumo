@@ -46,9 +46,10 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
-from cadrumo.application.flows.definition import FlowPage
+from cadrumo.application.flows.definition import FlowDefinition, FlowPage, iter_flow_pages
 from cadrumo.application.flows.errors import FlowAnswerError
 from cadrumo.application.flows.scripted import run_scripted_flow
+from cadrumo.application.flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from cadrumo.application.modelo.action_errors import amendment_evidence_missing_precondition
 from cadrumo.application.modelo.amendment_context_operation import ModeloWorkAmendmentContextProjection
 from cadrumo.application.modelo.calculation_projection import ModeloCalculationSnapshot
@@ -96,6 +97,7 @@ from cadrumo.entrypoints.tests.filing_record_read_support import persisted_filin
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .cli_fixture_worlds import HumanProbeSession, ProfileSeeder, invoke_filing_import, invoke_joined_cli
 from .modelo_cli import create_modelo_work_unit_via_cli
 from .modelo_work_scenarios import create_m130_work_unit, create_m303_work_unit, load_work_unit_by_id
@@ -294,7 +296,7 @@ def _profile_amend_catalogue_state(
         assert str(runtime_profile.profile_id) == bucket_id
         return (
             work_unit_catalogue_repository(bucket_id=bucket_id).load(),
-            modelo_record_catalogue_repository(bucket_id=bucket_id).load(),
+            modelo_record_catalogue_repository(bucket_id=bucket_id).load(operation=published_authority_operation()),
             calculation_revision_catalogue_repository(bucket_id=bucket_id, operation=operation).load(
                 operation=operation
             ),
@@ -402,6 +404,13 @@ class _AmendableBaseline(NamedTuple):
     amendable: tuple[ModeloCasillaRow, ...]
 
 
+def _assert_names_no_flow_validator(definition: FlowDefinition) -> None:
+    """This client-run flow passes ``NO_FLOW_VALIDATOR_CHECKS``, so it must name no registered validator."""
+    assert definition.flow_validator_ids == ()
+    assert all(section.exit_validator_ids == () for section in definition.sections)
+    assert all(page.answer_validator_ids == () for page in iter_flow_pages(definition))
+
+
 def _amendable_baseline(work_unit_id: str, *, bucket_id: str) -> _AmendableBaseline:
     """Resolve the unit's AEAT-attested baseline and its amendable rows; call inside an open profile session."""
     unit = load_work_unit_by_id(work_unit_id=work_unit_id)
@@ -464,10 +473,12 @@ def _scripted_amend(
                 unit=unit,
                 run_token=run_id,
             )
+            _assert_names_no_flow_validator(selection_definition)
             selection_state, selection_projection = run_scripted_flow(
                 selection_definition,
                 [",".join(selected_ids)],
                 mode=FlowMode.CREATE,
+                checks=NO_FLOW_VALIDATOR_CHECKS,
             )
             assert selection_projection.submit_eligible
             selected = selected_rows(amendable=amendable, unit=unit, state=selection_state)
@@ -479,6 +490,7 @@ def _scripted_amend(
                 m303_rectificativa_motive_applicable=context.m303_rectificativa_motive_applicable,
                 run_token=run_id,
             )
+            _assert_names_no_flow_validator(corrections_definition)
             has_motive_page = any(
                 page.id == MOTIVE_PAGE_ID for section in corrections_definition.sections for page in section.items
             )
@@ -490,6 +502,7 @@ def _scripted_amend(
                 corrections_definition,
                 tokens,
                 mode=FlowMode.CREATE,
+                checks=NO_FLOW_VALIDATOR_CHECKS,
             )
             assert corrections_projection.submit_eligible
             overrides: dict[str, str] = {}
@@ -987,7 +1000,9 @@ def test_amend_wizard_blank_selection_yields_no_corrections(seed_profile: Profil
                 unit=unit,
                 run_token=run_id,
             )
-            state, projection = run_scripted_flow(definition, [""], mode=FlowMode.CREATE)
+            state, projection = run_scripted_flow(
+                definition, [""], mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS
+            )
             assert projection.submit_eligible
             assert selected_rows(amendable=amendable, unit=unit, state=state) == ()
         finally:

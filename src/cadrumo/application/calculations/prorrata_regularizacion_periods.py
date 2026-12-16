@@ -34,6 +34,7 @@ from ...core.period import Period
 from ...domain.bienes_inversion.register import BienesInversionIvaRegister
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...domain.calculations.registry.prorrata_register_catalogue import (
@@ -193,10 +194,13 @@ def _provisional_apportionment(
     definitive percentage (LIVA art. 105.Uno).
     """
     if ledger_apportionment is None:
-        return IvaLedgerProrrataApportionment(
-            percentage=provisional_percentage,
-            provenance=carried_prior_definitiva_prorrata_provenance(authority=operation),
-            regime=general_prorrata_register_regime(authority=operation),
+        return validate_governed_model(
+            IvaLedgerProrrataApportionment(
+                percentage=provisional_percentage,
+                provenance=carried_prior_definitiva_prorrata_provenance(authority=operation),
+                regime=general_prorrata_register_regime(authority=operation),
+            ),
+            authority=operation,
         )
     return ledger_apportionment.model_copy(update={"percentage": provisional_percentage, "settlement": None})
 
@@ -466,7 +470,7 @@ class RegularisedPeriodLedger:
         payloads = self._filed_payloads(periods, source_modelo=source_modelo)
         if isinstance(payloads, RegularisedPeriodRefusal):
             return payloads
-        register = self._prorrata_register_repository.load()
+        register = self._prorrata_register_repository.load(operation=self._operation)
         collected: list[RegularisedPeriodTotals] = []
         for period, payload in payloads.items():
             period_totals = self._period_totals(

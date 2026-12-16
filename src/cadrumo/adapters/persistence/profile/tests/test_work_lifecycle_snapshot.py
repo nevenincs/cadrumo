@@ -169,7 +169,7 @@ def test_stale_metadata_snapshot_cannot_undo_the_competing_write(tmp_path: Path,
         assert racing.triggered and len(landed) == 1
         assert repository.load() == landed[0][0]
         assert events.load() == landed[0][1]
-        final = next(unit for unit in repository.load() if unit.work_unit_id == initial.work_unit_id)
+        final = next(unit for unit in repository.load().values() if unit.work_unit_id == initial.work_unit_id)
         if competing_change == "discard":
             assert final.state is WorkUnitState.DESCARTADO
             assert final.name == "Original display"

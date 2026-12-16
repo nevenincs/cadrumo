@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -20,7 +21,7 @@ from ....core.filing_projection_ref import (
 from ....core.modelo import Modelo
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.export_field_kind import CasillaFieldKind
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.schema_exports import (
     ExportFieldDefinition,
@@ -50,10 +51,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 # The layout below is synthetic -- it exists to give the preflight an exact
@@ -169,7 +170,9 @@ def test_projection_preflight_accepts_only_the_exact_address_bijection() -> None
         preflight_projection_plan(FilingProjectionPlan(contexts=(context, context), values=(value,)))
 
 
-def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authority() -> None:
+def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
     context, _reference = _projection_authority()
     # A real snapshot that does NOT own the synthetic layout: same coordinate,
     # but its own declared export layouts, so the ownership check must fire.
@@ -193,6 +196,7 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(period_code="1T"),
+        authority=operation,
     )
     snapshot_2026 = published_snapshot("303", filing_year=2026, period="1T")
     snapshot_2025 = published_snapshot("303", filing_year=2025, period="4T")
@@ -201,12 +205,14 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
             registry_snapshot=snapshot_2025,
             layout=context.layout,
             producer_snapshot=producer,
+            authority=operation,
         )
     with pytest.raises(FilingExportValidationError, match="layout is not owned"):
         build_m303_filing_projection_plan(
             registry_snapshot=snapshot_2026,
             layout=context.layout,
             producer_snapshot=producer,
+            authority=operation,
         )
     mixed_ref = M303DifferentiatedDeductionProjectionRef(
         projection_kind="m303_differentiated_deduction",
@@ -228,6 +234,7 @@ def test_render_context_and_m303_builder_refuse_nonowned_or_cross_period_authori
             record=context.record,
             refs=(admitted_ref, mixed_ref, unsupported_third_family),
             producer_snapshot=producer,
+            authority=operation,
         )
 
 
@@ -251,6 +258,7 @@ def test_m303_projection_refuses_wrong_annual_orden_authority(orden_update: dict
         refund_account=None,
         charge_account=None,
         m303_filing_facts=m303_filing_facts(),
+        authority=pinned_operation_for_tests(),
     )
     facts = producer.m303_filing_facts
     assert facts is not None

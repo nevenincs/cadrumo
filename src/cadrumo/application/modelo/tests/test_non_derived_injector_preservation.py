@@ -39,6 +39,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -80,6 +81,7 @@ def _dispatch_madrid(facts: dict[str, Any], operation: PinnedAuthorityOperation)
         schema=published_profile_schema(),
         context=family_fact_context(snapshot, operation=operation),
         bucket_id="0de41ce4-0000-4000-8000-000000000082",
+        authority=operation,
     )
 
 
@@ -98,7 +100,7 @@ def _common_regime_profile() -> dict[str, Any]:
 
 def test_marriage_facts_preserve_a_stored_value() -> None:
     seeded: dict[str, Any] = {**_married_profile(), _MARRIAGE_FULL_YEAR: _UNREACHABLE_FLAG}
-    inject_derived_marriage_facts(seeded, 2024)
+    inject_derived_marriage_facts(seeded, 2024, authority=pinned_operation_for_tests())
 
     assert seeded[_MARRIAGE_FULL_YEAR] == _UNREACHABLE_FLAG
 
@@ -106,7 +108,7 @@ def test_marriage_facts_preserve_a_stored_value() -> None:
     # absent, and writes something DIFFERENT, so the survival above is
     # deference rather than the injector doing nothing.
     computed: dict[str, Any] = _married_profile()
-    inject_derived_marriage_facts(computed, 2024)
+    inject_derived_marriage_facts(computed, 2024, authority=pinned_operation_for_tests())
     assert _MARRIAGE_FULL_YEAR in computed
     assert computed[_MARRIAGE_FULL_YEAR] != _UNREACHABLE_FLAG
 

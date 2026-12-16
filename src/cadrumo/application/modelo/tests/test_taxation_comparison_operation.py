@@ -298,7 +298,7 @@ def _executor_context(
 
 
 def test_executor_passes_exact_bucket_and_owner_authority_and_stores_closed_projection(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
     from .. import taxation_comparison_operation as operation_module
 
@@ -319,7 +319,7 @@ def test_executor_passes_exact_bucket_and_owner_authority_and_stores_closed_proj
         return _CALCULATION_PORTS
 
     definition = build_modelo_taxation_comparison_definition(factory)
-    authority = cast(PinnedAuthorityOperation, object())
+    authority = authority_operation
     submitted: list[tuple[str, str, CalculationActionPorts]] = []
 
     def compare(work_unit_id: str, *, bucket_id: str, ports: CalculationActionPorts):
@@ -394,14 +394,14 @@ def test_executor_passes_exact_bucket_and_owner_authority_and_stores_closed_proj
 
 
 def test_executor_preserves_typed_comparison_refusal_and_rejects_oversized_projection(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
     from .. import taxation_comparison_operation as operation_module
 
     unit = _unit()
     request = _request(unit)
     definition = build_modelo_taxation_comparison_definition(lambda **_kwargs: _CALCULATION_PORTS)
-    authority = cast(PinnedAuthorityOperation, object())
+    authority = authority_operation
 
     monkeypatch.setattr(
         operation_module,
@@ -541,11 +541,16 @@ def test_revision_without_a_filing_mode_refuses_as_not_declared() -> None:
     assert refused.value.refusal is TaxationComparisonRefusal.NOT_DECLARED
 
 
-def test_projection_rejects_non_finite_amount_and_unmodeled_scope() -> None:
+def test_projection_rejects_non_finite_amount_and_unmodeled_scope(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ValidationError):
         ModeloTaxationComparisonProjection.model_validate(
             ModeloTaxationComparisonProjection.from_comparison(
-                _comparison(), profile_id=_PROFILE, work_unit_id=_unit().work_unit_id
+                _comparison(),
+                profile_id=_PROFILE,
+                work_unit_id=_unit().work_unit_id,
+                authority=authority_operation,
             ).model_dump()
             | {"delta_resultado": "NaN"}
         )
@@ -553,7 +558,10 @@ def test_projection_rejects_non_finite_amount_and_unmodeled_scope() -> None:
     with pytest.raises(ValidationError, match="does not belong to its recommendation"):
         ModeloTaxationComparisonProjection.model_validate(
             ModeloTaxationComparisonProjection.from_comparison(
-                _comparison(), profile_id=_PROFILE, work_unit_id=_unit().work_unit_id
+                _comparison(),
+                profile_id=_PROFILE,
+                work_unit_id=_unit().work_unit_id,
+                authority=authority_operation,
             ).model_dump()
             | {"recommendation_reason": TaxationRecommendationReason.INDIVIDUAL_LOWER_RESULT}
         )
@@ -561,7 +569,10 @@ def test_projection_rejects_non_finite_amount_and_unmodeled_scope() -> None:
     with pytest.raises(ValidationError, match="conjunta_resultado_words does not say conjunta_resultado"):
         ModeloTaxationComparisonProjection.model_validate(
             ModeloTaxationComparisonProjection.from_comparison(
-                _comparison(), profile_id=_PROFILE, work_unit_id=_unit().work_unit_id
+                _comparison(),
+                profile_id=_PROFILE,
+                work_unit_id=_unit().work_unit_id,
+                authority=authority_operation,
             ).model_dump()
             | {"conjunta_resultado_words": "1.00"}
         )
@@ -572,5 +583,6 @@ def test_projection_rejects_non_finite_amount_and_unmodeled_scope() -> None:
             unsupported,
             profile_id=_PROFILE,
             work_unit_id=_unit().work_unit_id,
+            authority=authority_operation,
         )
     assert refused.value.refusal is TaxationComparisonRefusal.NOT_DECLARED

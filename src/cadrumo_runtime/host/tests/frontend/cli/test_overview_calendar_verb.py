@@ -14,6 +14,7 @@ from click.testing import Result
 from cadrumo.adapters.persistence.profile.justificante import JustificanteRepository
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
+from cadrumo.adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import open_test_profile_session
 from cadrumo.application.live.expedientes import (
@@ -274,9 +275,11 @@ def test_calendar_json_matches_application_coordinates_for_every_supported_year(
             record = workflow_state_repository().load().active_profile_record(operation=operation)
             raw_values = record_to_values(record, schema=operation.profile_schema()) if record is not None else None
             profile = (
-                projection_for_taxpayer({})
+                projection_for_taxpayer({}, authority=operation)
                 if record is None
-                else projection_for_taxpayer(record, schema=operation.profile_decode_context().schema)
+                else projection_for_taxpayer(
+                    record, schema=operation.profile_decode_context().schema, authority=operation
+                )
             )
         supported_years = published_supported_filing_years()
         assert supported_years is not None
@@ -638,7 +641,10 @@ def test_calendar_warns_of_conflicting_aeat_evidence_references() -> None:
     )
     with open_test_profile_session(PRIMARY_PROFILE_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=PRIMARY_PROFILE_ID)
-        repo.save(upsert_filing_record(repo.load(), record))
+        repo.save(
+            upsert_filing_record(repo.load(operation=published_authority_operation()), record),
+            operation=published_authority_operation(),
+        )
     ExpedientesService(ports=build_expedientes_ports(bucket_id=PRIMARY_PROFILE_ID)).capture(
         bucket_id=PRIMARY_PROFILE_ID,
         capture=ExpedientesCapture(
@@ -715,7 +721,10 @@ def test_calendar_all_profiles_warns_of_conflicting_aeat_evidence_references() -
     )
     with open_test_profile_session(PRIMARY_PROFILE_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=PRIMARY_PROFILE_ID)
-        repo.save(upsert_filing_record(repo.load(), record))
+        repo.save(
+            upsert_filing_record(repo.load(operation=published_authority_operation()), record),
+            operation=published_authority_operation(),
+        )
     ExpedientesService(ports=build_expedientes_ports(bucket_id=PRIMARY_PROFILE_ID)).capture(
         bucket_id=PRIMARY_PROFILE_ID,
         capture=ExpedientesCapture(
@@ -800,7 +809,10 @@ def test_calendar_warns_of_an_imported_csv_register_without_justificante() -> No
     )
     with open_test_profile_session(PRIMARY_PROFILE_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=PRIMARY_PROFILE_ID)
-        repo.save(upsert_filing_record(repo.load(), record))
+        repo.save(
+            upsert_filing_record(repo.load(operation=published_authority_operation()), record),
+            operation=published_authority_operation(),
+        )
 
     text = _invoke(
         [
@@ -854,7 +866,10 @@ def test_calendar_text_output_names_verified_aeat_evidence() -> None:
     stamp_calendar_enrolment_from_censo()
     with open_test_profile_session(PRIMARY_PROFILE_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=PRIMARY_PROFILE_ID)
-        repo.save(upsert_filing_record(repo.load(), record))
+        repo.save(
+            upsert_filing_record(repo.load(operation=published_authority_operation()), record),
+            operation=published_authority_operation(),
+        )
         JustificanteRepository().save(justificante_metadata(csv=csv, tax_id="00001003Z"))
 
     result = _invoke(

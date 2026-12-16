@@ -31,6 +31,7 @@ schema objects and the real renderer. No mocks, stubs, skips or xfail.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.fixed_width_codec import ExportJustification, ExportPadding, pad_fixed_width_text
 from ....domain.calculations.registry.schema_base import CasillaDataType
@@ -97,6 +98,7 @@ def _render(fields: tuple[ExportFieldDefinition, ...]) -> str:
         row=RecordRenderRow(row_index=None, active_binding_ids=frozenset()),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
 
 

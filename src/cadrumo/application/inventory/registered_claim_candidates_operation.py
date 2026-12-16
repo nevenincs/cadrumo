@@ -145,7 +145,9 @@ class InventoryClaimCandidatesExecutor:
         bucket_id = str(payload.profile_id)
 
         def read() -> tuple[InventoryClaimCandidate, ...]:
-            return InventoryService(ports=self._ports_factory(bucket_id=bucket_id)).movement_claim_candidates(
+            return InventoryService(
+                ports=self._ports_factory(bucket_id=bucket_id, operation=context.authority_operation)
+            ).movement_claim_candidates(
                 bucket_id=bucket_id,
                 actividad_id=payload.actividad_id,
                 year=payload.year,

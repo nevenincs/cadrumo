@@ -133,6 +133,7 @@ class ProfileReviewDoors:
             label=self.label,
             schema=self.operation.profile_decode_context().schema,
             flow=build_setup_flow(self.operation),
+            authority=self.operation,
         )
 
     def overview(self) -> ProfileOverview:
@@ -154,6 +155,7 @@ class ProfileReviewDoors:
                 expected_revision=expected_revision,
                 expected_content_digest=expected_content_digest,
                 profile_decode_context=self.operation.profile_decode_context(),
+                authority=self.operation,
             )
         )
 
@@ -213,6 +215,7 @@ class ProfileReviewDoors:
             expected_revision=expected_revision,
             expected_content_digest=expected_content_digest,
             rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+            authority=self.operation,
         )
         return self._project(applied.record)
 
@@ -232,6 +235,7 @@ class ProfileReviewDoors:
             state=state,
             surface=PlantillaMediaWriteSurface.MANAGER,
             profile_decode_context=self.operation.profile_decode_context(),
+            authority=self.operation,
         )
         return self.overview()
 
@@ -242,6 +246,7 @@ class ProfileReviewDoors:
             year=year,
             surface=PlantillaMediaWriteSurface.MANAGER,
             profile_decode_context=self.operation.profile_decode_context(),
+            authority=self.operation,
         )
         return self.overview()
 
@@ -256,6 +261,7 @@ class ProfileReviewDoors:
                 self.profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=self.operation,
             )
         )
 

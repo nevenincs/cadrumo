@@ -20,12 +20,10 @@ from datetime import date
 
 from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN
 from ...core.identity.nif_iva import normalise_nif_iva
-from ...core.identity.tax_id import validate_spanish_tax_id
-from ...core.time.clock import today_madrid
 from ..calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
-from ..calculations.registry.tax_id_format import tax_id_format
 from ..calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from .errors import InvoiceValidationError
 
@@ -80,7 +78,7 @@ def is_eu_member_state_code(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return ``True`` when ``value`` matches one of the 27 EU Member State codes on ``effective_date``.
 
@@ -110,7 +108,7 @@ def validate_iva_number(
     value: str,
     country: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Validate a non-ES IVA number shape against its country format.
 
@@ -127,7 +125,7 @@ def validate_iva_number(
     Args:
         value: Raw IVA identifier to validate.
         country: ISO-3166 alpha-2 country code already validated.
-        authority: Optional explicit governed-fact source.
+        authority: Explicit governed-fact source.
 
     Returns:
         The uppercased, whitespace-trimmed IVA identifier.
@@ -140,7 +138,7 @@ def validate_iva_number(
     if not normalized:
         raise InvoiceValidationError("IVA number must not be blank")
 
-    selected = require_governed_fact_authority(authority, subject="NIF-IVA catalogue")
+    selected = require_explicit_authority(authority, subject="NIF-IVA catalogue")
     spec = resolve_nif_iva_catalogue(authority=selected).format_for_country(country)
     if spec is not None:
         if not spec.pattern.match(normalized):
@@ -163,7 +161,7 @@ def validate_counterparty_tax_id(
     tax_id: str,
     *,
     country: str | None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Validate a counterparty's tax identifier under its country's regime.
 
@@ -185,7 +183,7 @@ def validate_counterparty_tax_id(
         tax_id: The counterparty identifier as declared.
         country: The counterparty's ISO alpha-2 country, or ``None`` when the
             document states none.
-        authority: Optional explicit governed-fact source.
+        authority: The governed-fact source the caller holds.
 
     Returns:
         The identifier in the canonical form its regime's validator returns,
@@ -197,7 +195,5 @@ def validate_counterparty_tax_id(
     if country is None:
         return tax_id
     if country == _SPAIN_COUNTRY_CODE:
-        if authority is not None:
-            return validate_spanish_tax_id(tax_id, tax_id_format(authority, effective_date=today_madrid()))
-        return validate_runtime_spanish_tax_id(tax_id)
+        return validate_runtime_spanish_tax_id(tax_id, authority=authority)
     return validate_iva_number(tax_id, country, authority=authority)

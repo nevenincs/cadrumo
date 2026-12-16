@@ -15,7 +15,7 @@ from collections.abc import Iterator
 import pytest
 from pydantic import ValidationError
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..enums import InvoiceClass
 from ..errors import InvoiceValidationError
 from .issued_services_invoice_support import issued_services_invoice
@@ -24,10 +24,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _INVOICE_NUMBER = "2026/RECT-1"

@@ -155,15 +155,15 @@ def _catalogue(entries: Mapping[str, str]) -> NifIvaCatalogue:
 def resolve_nif_iva_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> NifIvaCatalogue:
     """Resolve the selected NIF-IVA country/format fact."""
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 
-def nif_iva_format_for_country(iso_country: str) -> NifIvaFormatSpec | None:
+def nif_iva_format_for_country(iso_country: str, *, authority: GovernedFactSource) -> NifIvaFormatSpec | None:
     """Return the published structural format for a country, when declared."""
-    return resolve_nif_iva_catalogue().format_for_country(iso_country)
+    return resolve_nif_iva_catalogue(authority=authority).format_for_country(iso_country)
 
 
 __all__ = [

@@ -504,8 +504,9 @@ def _filing_facts(
             filed=filed,
             own_accounts=_own_accounts(ports),
             amended=_is_amendment(head),
+            authority=operation,
         ),
-        receipt=_receipt(unit, form, filed=filed, ports=ports, language=language),
+        receipt=_receipt(unit, form, filed=filed, ports=ports, language=language, operation=operation),
     )
 
 
@@ -524,7 +525,7 @@ def _admit(
         operation=operation,
         operation_contracts=operation_contracts,
         observation_repository=ports.observations,
-        filing_catalogue=_filing_catalogue(ports),
+        filing_catalogue=_filing_catalogue(ports, operation=operation),
     )
 
 
@@ -706,8 +707,10 @@ def read_modelo_workbench_filing_state(
     )
 
 
-def _filing_catalogue(ports: ModeloWorkbenchReadPorts) -> ModeloRecordCatalogue | None:
-    return None if ports.filings is None else ports.filings.load()
+def _filing_catalogue(
+    ports: ModeloWorkbenchReadPorts, *, operation: PinnedAuthorityOperation
+) -> ModeloRecordCatalogue | None:
+    return None if ports.filings is None else ports.filings.load(operation=operation)
 
 
 def _ledger_transactions(ports: ModeloWorkbenchReadPorts) -> TransactionCatalogueRepositoryProtocol | None:
@@ -892,12 +895,13 @@ def _receipt(
     filed: bool,
     ports: ModeloWorkbenchReadPorts,
     language: OutputLanguage,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloFormReceipt | None:
     """The recorded filing's receipt state, read from the unit's current filing record."""
     if ports.filings is None or not form_recorded(form, filed=filed):
         return None
     record_id = unit.current_filing_record_id
-    record = None if record_id is None else ports.filings.load().get(record_id)
+    record = None if record_id is None else ports.filings.load(operation=operation).get(record_id)
     if record is not None and (record.bucket_id != unit.bucket_id or record.work_unit_id != unit.work_unit_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     filing = form.filing

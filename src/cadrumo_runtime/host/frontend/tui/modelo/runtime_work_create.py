@@ -11,13 +11,13 @@ from cadrumo.application.modelo.declarations_calendar import DeclarationsCalenda
 from cadrumo.application.modelo.declarations_workspace_contracts import DeclarationsWorkspaceDeclarationRefV1
 from cadrumo.application.modelo.work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
     ModeloWorkCreateProjection,
     ModeloWorkCreateRefusal,
     ModeloWorkCreateRequest,
     ModeloWorkCreateSuccess,
 )
-from cadrumo.application.modelo.work_create_policy import modelo_work_create_refusal_locale_key
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
@@ -62,16 +62,18 @@ async def _read_terminal_state(
     )
 
 
+_ADMITTED_REFUSAL_CODES = frozenset(
+    {MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE, MODELO_WORK_CREATE_CEDED_REFUSAL_CODE}
+)
+
+
 def _admitted_terminal_details(
     state: OperationPublicProjectionV1,
 ) -> tuple[OperationTerminalCondition, OperationEffect, str | None]:
     condition, refusal_code = state.terminal_condition, state.refusal_ref
     if condition is OperationTerminalCondition.SUCCEEDED:
         return condition, state.effect, refusal_code
-    if (
-        condition is OperationTerminalCondition.REFUSED
-        and refusal_code == MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE
-    ):
+    if condition is OperationTerminalCondition.REFUSED and refusal_code in _ADMITTED_REFUSAL_CODES:
         return condition, state.effect, refusal_code
     raise FrontendRefusedError(refusal_code or state.failure_error_code or "operation_not_successful")
 
@@ -99,7 +101,7 @@ def _result_matches_request(
     )
 
 
-def _is_admitted_applicability_refusal(
+def _is_admitted_refusal(
     outcome: ModeloWorkCreateRefusal,
     payload: ModeloWorkCreateRequest,
     condition: OperationTerminalCondition,
@@ -108,7 +110,7 @@ def _is_admitted_applicability_refusal(
 ) -> bool:
     return (
         condition is OperationTerminalCondition.REFUSED
-        and refusal_code == MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE
+        and refusal_code in _ADMITTED_REFUSAL_CODES
         and effect is OperationEffect.NONE
         and outcome.modelo == payload.modelo
     )
@@ -141,18 +143,21 @@ def _validate_create_outcome(
 ) -> ModeloWorkCreateSuccess:
     outcome = result.outcome
     if isinstance(outcome, ModeloWorkCreateRefusal):
-        if not _is_admitted_applicability_refusal(outcome, payload, condition, effect, refusal_code):
+        if not _is_admitted_refusal(outcome, payload, condition, effect, refusal_code):
             raise RefusalError(RefusalCode.INVALID_FRAME)
+        receipt = {
+            "operation_id": str(controller.operation_id),
+            "terminal_condition": condition.value,
+            "effect": effect.value,
+            "refusal_code": refusal_code,
+        }
+        if refusal_code == MODELO_WORK_CREATE_CEDED_REFUSAL_CODE:
+            raise ModeloLifecycleActionUnavailableError(
+                translated_message=outcome.reason, context={"modelo": outcome.modelo, **receipt}
+            )
         raise ModeloLifecycleActionUnavailableError(
             translated_message="workspace.declarations.work_create.refusal.not_applicable",
-            context={
-                "modelo": outcome.modelo,
-                "reason": outcome.reason,
-                "operation_id": str(controller.operation_id),
-                "terminal_condition": condition.value,
-                "effect": effect.value,
-                "refusal_code": refusal_code,
-            },
+            context={"modelo": outcome.modelo, "reason": outcome.reason, **receipt},
         )
     if not _is_valid_create_success(outcome, payload, condition, effect, refusal_code):
         raise RefusalError(RefusalCode.INVALID_FRAME)
@@ -246,10 +251,6 @@ def compose_runtime_work_create_handoff(
         if period.filing_year != filing_year:
             raise ModeloLifecycleActionUnavailableError(
                 translated_message="workspace.declarations.work_create.refusal.period"
-            )
-        if (locale_key := modelo_work_create_refusal_locale_key(modelo)) is not None and locale_key != "":
-            raise ModeloLifecycleActionUnavailableError(
-                translated_message=locale_key, context={"modelo": modelo.strip()}
             )
         payload = ModeloWorkCreateRequest(
             profile_id=profile_id,

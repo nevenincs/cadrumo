@@ -24,6 +24,7 @@ from .....application.ledger.workspace import LedgerWorkspaceArea
 from .....core.config import override_settings
 from .....core.errors.error_codes import resolve_error_message
 from .....core.i18n.render import tr
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from ...account import AccountSessionExpiredError
 from ...operations.outcome import SessionExpiredOutcomeUnknownError, SessionUnavailableOutcomeUnknownError
@@ -69,13 +70,13 @@ class _SessionLostGate(Gate):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", sorted(FLOWS))
 async def test_a_write_whose_session_is_lost_with_its_outcome_unknown_is_said_to_be_unknown(
-    name: str, tmp_path: Path
+    name: str, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     lost = SessionExpiredOutcomeUnknownError(UNKNOWN)
     gate = _SessionLostGate(lost)
     gate.release.set()
     with override_settings(cadrumo_output_language="en"):
-        flow = FLOWS[name](gate, tmp_path)
+        flow = FLOWS[name](gate, tmp_path, operation)
         async with ReplacingHostApp(flow.body).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             body = await flow.submit(pilot)
@@ -93,13 +94,13 @@ async def test_a_write_whose_session_is_lost_with_its_outcome_unknown_is_said_to
 
 @pytest.mark.asyncio
 async def test_a_write_whose_runtime_stops_answering_with_its_outcome_unknown_is_said_to_be_unknown(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     lost = SessionUnavailableOutcomeUnknownError(UNKNOWN)
     gate = _SessionLostGate(lost)
     gate.release.set()
     with override_settings(cadrumo_output_language="en"):
-        flow = FLOWS["invoice-entry"](gate, tmp_path)
+        flow = FLOWS["invoice-entry"](gate, tmp_path, operation)
         async with ReplacingHostApp(flow.body).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             body = await flow.submit(pilot)
@@ -110,11 +111,13 @@ async def test_a_write_whose_runtime_stops_answering_with_its_outcome_unknown_is
 
 
 @pytest.mark.asyncio
-async def test_an_exclusion_whose_session_is_lost_drops_the_queue_it_was_read_for(tmp_path: Path) -> None:
+async def test_an_exclusion_whose_session_is_lost_drops_the_queue_it_was_read_for(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     gate = _SessionLostGate(SessionExpiredOutcomeUnknownError(UNKNOWN))
     gate.release.set()
     with override_settings(cadrumo_output_language="en"):
-        flow = FLOWS["review-exclusion"](gate, tmp_path)
+        flow = FLOWS["review-exclusion"](gate, tmp_path, operation)
         async with ReplacingHostApp(flow.body).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             body = await flow.submit(pilot)

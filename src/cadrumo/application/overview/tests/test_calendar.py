@@ -364,7 +364,7 @@ def test_build_decides_the_special_regime_route_by_the_returns_period_not_the_cl
     prior_year = _YEAR - 1
     # Modelo 100 falls due in the year after its tax period, so the range holds the prior year's returns.
     return_year = prior_year - 1
-    window = irpf_special_regime_impatriado_window_years()
+    window = irpf_special_regime_impatriado_window_years(authority=authority_operation)
     rng = OverviewCalendarRange(from_date=date(prior_year, 1, 1), to_date=date(prior_year, 12, 31))
     last_window_year = calendar_profile().model_copy(
         update={

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import TypeAdapter
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.iva_ledger import aggregate_iva_ledger_observations_from_repositories
 from .....application.aggregation.renta_gasto_ledger import aggregate_renta_gasto_ledger_from_repositories
@@ -110,11 +111,15 @@ def _activity_expense(provider_id: str, classification: BusinessClassification, 
     )
 
 
-def _store_legacy_personal_expense(objects: SecureObjectRepository) -> tuple[Transaction, Transaction]:
+def _store_legacy_personal_expense(
+    objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, Transaction]:
     """Store an activity-marked expense, relabel it personal, and store an undecided marked control row."""
     legacy = _activity_expense("legacy-personal", BusinessClassification.BUSINESS, "180.00")
     undecided = _activity_expense("still-undecided", BusinessClassification.NOT_YET_PROCESSED, "120.00")
-    _repository(objects).save(TransactionCatalogue.from_transactions((legacy, undecided)))
+    _repository(objects).save(
+        TransactionCatalogue.from_transactions((legacy, undecided), authority=operation), operation=operation
+    )
     _relabel_as_personal(objects, legacy.transaction_id)
     return legacy, undecided
 
@@ -130,12 +135,20 @@ def _assert_read_without_figures(row: Transaction, stored: Transaction) -> None:
 def test_every_read_admits_a_stored_personal_row_without_its_business_figures(
     objects: SecureObjectRepository,
 ) -> None:
-    legacy, _ = _store_legacy_personal_expense(objects)
+    legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     assert _stored_row(objects, legacy.transaction_id)["category_id"] == "asesoria_fiscal"
 
-    loaded = _repository(objects).load().transactions[legacy.transaction_id]
-    validated = _repository(objects).load_fully_validated().transactions[legacy.transaction_id]
-    targeted = _repository(objects).load_by_ids([legacy.transaction_id]).transactions[legacy.transaction_id]
+    loaded = _repository(objects).load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
+    validated = (
+        _repository(objects)
+        .load_fully_validated(operation=pinned_operation_for_tests())
+        .transactions[legacy.transaction_id]
+    )
+    targeted = (
+        _repository(objects)
+        .load_by_ids([legacy.transaction_id], operation=pinned_operation_for_tests())
+        .transactions[legacy.transaction_id]
+    )
 
     for row in (loaded, validated, targeted):
         _assert_read_without_figures(row, legacy)
@@ -144,41 +157,49 @@ def test_every_read_admits_a_stored_personal_row_without_its_business_figures(
 
 def test_saving_an_untouched_catalogue_keeps_the_stored_bytes(objects: SecureObjectRepository) -> None:
     """Reading withholds the figures; it does not rewrite the row that holds them."""
-    legacy, _ = _store_legacy_personal_expense(objects)
+    legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     before = _stored_payload(objects, legacy.transaction_id)
 
     repository = _repository(objects)
-    repository.save(repository.load())
+    repository.save(repository.load(operation=pinned_operation_for_tests()), operation=pinned_operation_for_tests())
 
     assert _stored_payload(objects, legacy.transaction_id) == before
 
 
 def test_the_rows_next_write_persists_the_absence_of_its_business_figures(objects: SecureObjectRepository) -> None:
-    legacy, _ = _store_legacy_personal_expense(objects)
+    legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     repository = _repository(objects)
-    current = repository.load().transactions[legacy.transaction_id]
+    current = repository.load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
 
     edited = current.model_copy(update={"notes": "reviewed"})
-    repository.replace_if_current_with_secure_object_writes(current, edited, ())
+    repository.replace_if_current_with_secure_object_writes(current, edited, (), operation=pinned_operation_for_tests())
 
     stored = _stored_row(objects, legacy.transaction_id)
     assert stored["business_classification"] == _PERSONAL.value
     assert stored["notes"] == "reviewed"
     assert all(stored[name] is None for name in fields_refused_by_classification(_PERSONAL))
-    assert _repository(objects).load_fully_validated().transactions[legacy.transaction_id] == edited
+    assert (
+        _repository(objects)
+        .load_fully_validated(operation=pinned_operation_for_tests())
+        .transactions[legacy.transaction_id]
+        == edited
+    )
 
 
 def test_a_copied_personal_row_with_a_business_figure_is_refused_before_any_byte_is_written(
     objects: SecureObjectRepository,
 ) -> None:
-    legacy, _ = _store_legacy_personal_expense(objects)
+    legacy, _ = _store_legacy_personal_expense(objects, operation=pinned_operation_for_tests())
     repository = _repository(objects)
-    current = repository.load().transactions[legacy.transaction_id]
+    current = repository.load(operation=pinned_operation_for_tests()).transactions[legacy.transaction_id]
     before = _stored_payload(objects, legacy.transaction_id)
 
     with pytest.raises(TransactionFiguresWithoutBusinessError):
         repository.replace_if_current_with_secure_object_writes(
-            current, current.model_copy(update={"category_id": "asesoria_fiscal"}), ()
+            current,
+            current.model_copy(update={"category_id": "asesoria_fiscal"}),
+            (),
+            operation=pinned_operation_for_tests(),
         )
 
     assert _stored_payload(objects, legacy.transaction_id) == before
@@ -202,7 +223,10 @@ def test_a_stored_personal_row_contributes_no_quarterly_expense(objects: SecureO
     """The activity marker would make the row a pago fraccionado expense; withheld, it counts for nothing."""
     legacy = _activity_expense("legacy-personal", BusinessClassification.BUSINESS, "180.00")
     undecided = _activity_expense("still-undecided", BusinessClassification.NOT_YET_PROCESSED, "120.00")
-    _repository(objects).save(TransactionCatalogue.from_transactions((legacy, undecided)))
+    _repository(objects).save(
+        TransactionCatalogue.from_transactions((legacy, undecided), authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
     as_business = _m130_expenses(objects)
     assert {item.transaction_id for item in as_business.observations} == {
         legacy.transaction_id,
@@ -236,7 +260,9 @@ def test_a_stored_personal_row_contributes_no_iva_observation(
         taxable_base=Decimal("200.00"),
         iva_amount=Decimal("42.00"),
     )
-    _repository(objects).save(TransactionCatalogue.from_transactions((legacy, business)))
+    _repository(objects).save(
+        TransactionCatalogue.from_transactions((legacy, business), authority=operation), operation=operation
+    )
     _relabel_as_personal(objects, legacy.transaction_id)
 
     aggregation = aggregate_iva_ledger_observations_from_repositories(

@@ -28,6 +28,7 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.errors.error_codes import get_registered_error_code
 from ....core.modelo import Modelo
 from ....domain.calculations.registry import schema_verification
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import (
     ParsedVerificationPredicate,
     VerificationPredicateDefinition,
@@ -53,7 +54,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 # ---------------------------------------------------------------------------
 
 
-def test_nonzero_collection_predicates() -> None:
+def test_nonzero_collection_predicates(authority_operation: PinnedAuthorityOperation) -> None:
     """all_nonzero and any_nonzero evaluate present, zero, and absent casillas explicitly."""
     cases = (
         (
@@ -90,15 +91,22 @@ def test_nonzero_collection_predicates() -> None:
     )
 
     for case_id, expression, values, expected in cases:
-        assert evaluate_predicate_expression(expression, values, workflow_profile()) is expected, case_id
+        assert (
+            evaluate_predicate_expression(expression, values, workflow_profile(), authority=authority_operation)
+            is expected
+        ), case_id
 
 
-def test_predicate_expression_rejects_noncanonical_casilla_id_token() -> None:
+def test_predicate_expression_rejects_noncanonical_casilla_id_token(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Predicate casilla references fail instead of reading malformed ids as absent zeroes."""
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000")}
 
     with pytest.raises(ModeloError) as raised:
-        evaluate_predicate_expression('all_nonzero(["01", "bad key"])', values, workflow_profile())
+        evaluate_predicate_expression(
+            'all_nonzero(["01", "bad key"])', values, workflow_profile(), authority=authority_operation
+        )
 
     # The refusal carries the offending token as a machine fact; the text is
     # catalogue-rendered, so there is no sentence to match on.
@@ -106,13 +114,18 @@ def test_predicate_expression_rejects_noncanonical_casilla_id_token() -> None:
     assert raised.value.context["casilla_id_canonical"] is False
 
 
-def test_cap_le_when_positive_passes_when_limited_within_ceiling() -> None:
+def test_cap_le_when_positive_passes_when_limited_within_ceiling(authority_operation: PinnedAuthorityOperation) -> None:
     """cap_le_when_positive: passes when ceiling > 0 AND limited ≤ ceiling."""
     values: dict[CasillaId, Decimal] = {CASILLA_11: Decimal("300"), CASILLA_10: Decimal("500")}
-    assert evaluate_predicate_expression('cap_le_when_positive(["11", "10"])', values, workflow_profile()) is True
+    assert (
+        evaluate_predicate_expression(
+            'cap_le_when_positive(["11", "10"])', values, workflow_profile(), authority=authority_operation
+        )
+        is True
+    )
 
 
-def test_cap_le_when_positive_fails_when_limited_exceeds_ceiling() -> None:
+def test_cap_le_when_positive_fails_when_limited_exceeds_ceiling(authority_operation: PinnedAuthorityOperation) -> None:
     """cap_le_when_positive: fails when ceiling > 0 AND limited > ceiling.
 
     Predicate case: M131 C11 (resultados negativos anteriores) MUST NOT
@@ -121,7 +134,12 @@ def test_cap_le_when_positive_fails_when_limited_exceeds_ceiling() -> None:
     a la cantidad positiva consignada en la casilla 10".
     """
     values: dict[CasillaId, Decimal] = {CASILLA_11: Decimal("750"), CASILLA_10: Decimal("500")}
-    assert evaluate_predicate_expression('cap_le_when_positive(["11", "10"])', values, workflow_profile()) is False
+    assert (
+        evaluate_predicate_expression(
+            'cap_le_when_positive(["11", "10"])', values, workflow_profile(), authority=authority_operation
+        )
+        is False
+    )
 
 
 def test_cap_le_when_positive_emits_blocking_rule_finding_for_violated_predicate() -> None:
@@ -188,8 +206,7 @@ def test_cap_le_when_positive_emits_no_finding_when_within_cap() -> None:
     ),
 )
 def test_cap_le_when_positive_admits_no_positive_amount_without_a_positive_ceiling(
-    casilla_values: dict[CasillaId, Decimal],
-    expected: bool,
+    casilla_values: dict[CasillaId, Decimal], expected: bool, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """cap_le_when_positive: a positive limited amount needs a present, positive ceiling.
 
@@ -198,7 +215,9 @@ def test_cap_le_when_positive_admits_no_positive_amount_without_a_positive_ceili
     admits no positive C11, and a C10 that is not known cannot admit one.
     """
     assert (
-        evaluate_predicate_expression('cap_le_when_positive(["11", "10"])', casilla_values, workflow_profile())
+        evaluate_predicate_expression(
+            'cap_le_when_positive(["11", "10"])', casilla_values, workflow_profile(), authority=authority_operation
+        )
         is expected
     )
 
@@ -258,12 +277,14 @@ _M200_POSITIVE_APPLICATION_STOCK = 'positive_application_le_present_stock(["DP20
     ),
 )
 def test_positive_application_le_present_stock_contract(
-    casilla_values: dict[CasillaId, Decimal],
-    expected: bool,
+    casilla_values: dict[CasillaId, Decimal], expected: bool, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Only a positive application requires a present stock no smaller than itself."""
     assert (
-        evaluate_predicate_expression(_M200_POSITIVE_APPLICATION_STOCK, casilla_values, workflow_profile()) is expected
+        evaluate_predicate_expression(
+            _M200_POSITIVE_APPLICATION_STOCK, casilla_values, workflow_profile(), authority=authority_operation
+        )
+        is expected
     )
 
 
@@ -313,11 +334,15 @@ _APPLICATION_MAXIMUM = 'application_equals_present_maximum(["15", "14"])'
     ),
 )
 def test_application_equals_present_maximum_contract(
-    casilla_values: dict[CasillaId, Decimal],
-    expected: bool,
+    casilla_values: dict[CasillaId, Decimal], expected: bool, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Only an application equal to a present maximum holds; an unknown maximum never does."""
-    assert evaluate_predicate_expression(_APPLICATION_MAXIMUM, casilla_values, workflow_profile()) is expected
+    assert (
+        evaluate_predicate_expression(
+            _APPLICATION_MAXIMUM, casilla_values, workflow_profile(), authority=authority_operation
+        )
+        is expected
+    )
 
 
 def _application_maximum_predicate() -> VerificationPredicateDefinition:
@@ -399,9 +424,16 @@ _APPLICATION_ORDER = 'application_order_immaterial(["14", "10", "11"])'
         ),
     ),
 )
-def test_application_order_immaterial_contract(casilla_values: dict[CasillaId, Decimal], expected: bool) -> None:
+def test_application_order_immaterial_contract(
+    casilla_values: dict[CasillaId, Decimal], expected: bool, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The order of the stocks matters only when two are positive and a positive capacity falls short."""
-    assert evaluate_predicate_expression(_APPLICATION_ORDER, casilla_values, workflow_profile()) is expected
+    assert (
+        evaluate_predicate_expression(
+            _APPLICATION_ORDER, casilla_values, workflow_profile(), authority=authority_operation
+        )
+        is expected
+    )
 
 
 def _application_order_predicate() -> VerificationPredicateDefinition:
@@ -447,15 +479,19 @@ def test_application_order_with_an_unknown_capacity_blocks_as_unresolved() -> No
     assert dict(findings[0].message_facts) == {"predicate_id": "test-orden", "pending_total": Decimal("2800")}
 
 
-def test_at_most_one_positive_blocks_only_multiple_positive_casillas() -> None:
+def test_at_most_one_positive_blocks_only_multiple_positive_casillas(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """at_most_one_positive treats absent, zero, and negative values as non-positive."""
 
     expression = 'at_most_one_positive(["01", "02", "07"])'
     allowed = verification_substance_casilla_values((CASILLA_01, "1200"), (CASILLA_02, "0"), (CASILLA_07, "-50"))
     violating = verification_substance_casilla_values((CASILLA_01, "1200"), (CASILLA_02, "1"), (CASILLA_07, "0"))
 
-    assert evaluate_predicate_expression(expression, allowed, workflow_profile()) is True
-    assert evaluate_predicate_expression(expression, violating, workflow_profile()) is False
+    assert evaluate_predicate_expression(expression, allowed, workflow_profile(), authority=authority_operation) is True
+    assert (
+        evaluate_predicate_expression(expression, violating, workflow_profile(), authority=authority_operation) is False
+    )
 
 
 def test_at_most_one_positive_emits_blocking_rule_finding() -> None:
@@ -493,7 +529,7 @@ def test_at_most_one_positive_emits_blocking_rule_finding() -> None:
 _BIN_ROLL_FORWARD = 'roll_forward_balances(["00671", "00670", "DP200014:00547", "DP200014:00552"])'
 
 
-def test_roll_forward_balances_core_cases() -> None:
+def test_roll_forward_balances_core_cases(authority_operation: PinnedAuthorityOperation) -> None:
     """The BIN roll-forward predicate distinguishes continuous filings from dropped stock."""
     cases = (
         (
@@ -543,11 +579,17 @@ def test_roll_forward_balances_core_cases() -> None:
     )
 
     for case_id, values, predicate_holds, advisory_fires in cases:
-        assert evaluate_predicate_expression(_BIN_ROLL_FORWARD, values, workflow_profile()) is predicate_holds, case_id
-        assert evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, values) is advisory_fires, case_id
+        assert (
+            evaluate_predicate_expression(_BIN_ROLL_FORWARD, values, workflow_profile(), authority=authority_operation)
+            is predicate_holds
+        ), case_id
+        assert (
+            evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, values, authority=authority_operation)
+            is advisory_fires
+        ), case_id
 
 
-def test_roll_forward_balances_tolerates_one_cent_but_not_euros() -> None:
+def test_roll_forward_balances_tolerates_one_cent_but_not_euros(authority_operation: PinnedAuthorityOperation) -> None:
     """Sub-cent drift reconciles; a euro-scale discontinuity fires."""
     base: dict[CasillaId, Decimal] = {
         M200_BIN_OPEN_CASILLA: Decimal("10000"),
@@ -555,9 +597,9 @@ def test_roll_forward_balances_tolerates_one_cent_but_not_euros() -> None:
         M200_BIN_GENERATED_CASILLA: Decimal("5000"),
     }
     within = {**base, M200_BIN_CLOSING_CASILLA: Decimal("7000.01")}
-    assert evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, within) is False
+    assert evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, within, authority=authority_operation) is False
     beyond = {**base, M200_BIN_CLOSING_CASILLA: Decimal("7001")}
-    assert evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, beyond) is True
+    assert evaluate_advisory_predicate_fires(_BIN_ROLL_FORWARD, beyond, authority=authority_operation) is True
 
 
 def _assert_predicate_refused(
@@ -580,7 +622,7 @@ def _assert_predicate_refused(
         }
 
 
-def test_roll_forward_balances_bad_arity_refuses_on_both_routes() -> None:
+def test_roll_forward_balances_bad_arity_refuses_on_both_routes(authority_operation: PinnedAuthorityOperation) -> None:
     """A malformed arity is a malformed registry predicate: it neither holds nor stays silent."""
     expr = 'roll_forward_balances(["00671", "00670", "DP200014:00547"])'
     values: dict[CasillaId, Decimal] = {
@@ -589,13 +631,13 @@ def test_roll_forward_balances_bad_arity_refuses_on_both_routes() -> None:
     }
     profile = workflow_profile()
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression(expr, values, profile),
+        lambda: evaluate_predicate_expression(expr, values, profile, authority=authority_operation),
         refusal=VerificationPredicateRefusal.ARITY,
         operator=VerificationPredicateOperator.ROLL_FORWARD_BALANCES,
         route=VerificationPredicateRoute.BLOCKING,
     )
     _assert_predicate_refused(
-        lambda: evaluate_advisory_predicate_fires(expr, values),
+        lambda: evaluate_advisory_predicate_fires(expr, values, authority=authority_operation),
         refusal=VerificationPredicateRefusal.ARITY,
         operator=VerificationPredicateOperator.ROLL_FORWARD_BALANCES,
         route=VerificationPredicateRoute.ADVISORY,
@@ -644,48 +686,58 @@ def test_roll_forward_balances_emits_no_finding_when_continuous() -> None:
         assert evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation) == []
 
 
-def test_unknown_expression_refuses_on_both_routes() -> None:
+def test_unknown_expression_refuses_on_both_routes(authority_operation: PinnedAuthorityOperation) -> None:
     """An expression outside the operator vocabulary is refused, never read as holding or silent."""
     values: dict[CasillaId, Decimal] = {}
     profile = workflow_profile()
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression('threshold(["01"], 100)', values, profile),
+        lambda: evaluate_predicate_expression('threshold(["01"], 100)', values, profile, authority=authority_operation),
         refusal=VerificationPredicateRefusal.UNPARSEABLE,
         operator=None,
         route=VerificationPredicateRoute.BLOCKING,
     )
     _assert_predicate_refused(
-        lambda: evaluate_advisory_predicate_fires('threshold(["01"], 100)', values),
+        lambda: evaluate_advisory_predicate_fires('threshold(["01"], 100)', values, authority=authority_operation),
         refusal=VerificationPredicateRefusal.UNPARSEABLE,
         operator=None,
         route=VerificationPredicateRoute.ADVISORY,
     )
 
 
-def test_known_operator_with_broken_syntax_refuses_naming_its_operator() -> None:
+def test_known_operator_with_broken_syntax_refuses_naming_its_operator(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """A vocabulary operator whose arguments do not match its grammar is unparseable."""
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000")}
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression('all_nonzero("01", "02")', values, workflow_profile()),
+        lambda: evaluate_predicate_expression(
+            'all_nonzero("01", "02")', values, workflow_profile(), authority=authority_operation
+        ),
         refusal=VerificationPredicateRefusal.UNPARSEABLE,
         operator=VerificationPredicateOperator.ALL_NONZERO,
         route=VerificationPredicateRoute.BLOCKING,
     )
 
 
-def test_repeated_evaluation_keeps_unknown_and_hostile_token_refusals() -> None:
+def test_repeated_evaluation_keeps_unknown_and_hostile_token_refusals(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Every evaluation repeats the unknown-expression refusal and the hostile-token refusal."""
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000")}
     profile = workflow_profile()
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression('threshold(["01"], 100)', values, profile),
+        lambda: evaluate_predicate_expression('threshold(["01"], 100)', values, profile, authority=authority_operation),
         refusal=VerificationPredicateRefusal.UNPARSEABLE,
         operator=None,
         route=VerificationPredicateRoute.BLOCKING,
     )
     for evaluate in (
-        lambda: evaluate_predicate_expression('all_nonzero(["01", "bad key"])', values, profile),
-        lambda: evaluate_advisory_predicate_fires('implies_nonzero(["01", "bad key"])', values),
+        lambda: evaluate_predicate_expression(
+            'all_nonzero(["01", "bad key"])', values, profile, authority=authority_operation
+        ),
+        lambda: evaluate_advisory_predicate_fires(
+            'implies_nonzero(["01", "bad key"])', values, authority=authority_operation
+        ),
     ):
         for _ in range(3):
             with pytest.raises(ModeloError) as raised:
@@ -693,17 +745,19 @@ def test_repeated_evaluation_keeps_unknown_and_hostile_token_refusals() -> None:
             assert raised.value.context == {"casilla_id_token": "bad key", "casilla_id_canonical": False}
 
 
-def test_an_operator_on_the_wrong_route_refuses() -> None:
+def test_an_operator_on_the_wrong_route_refuses(authority_operation: PinnedAuthorityOperation) -> None:
     """A blocking predicate must name a blocking operator, and an advisory one an advisory operator."""
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000")}
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression('advisory_when_positive(["01"])', values, workflow_profile()),
+        lambda: evaluate_predicate_expression(
+            'advisory_when_positive(["01"])', values, workflow_profile(), authority=authority_operation
+        ),
         refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
         operator=VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE,
         route=VerificationPredicateRoute.BLOCKING,
     )
     _assert_predicate_refused(
-        lambda: evaluate_advisory_predicate_fires('all_nonzero(["01"])', values),
+        lambda: evaluate_advisory_predicate_fires('all_nonzero(["01"])', values, authority=authority_operation),
         refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
         operator=VerificationPredicateOperator.ALL_NONZERO,
         route=VerificationPredicateRoute.ADVISORY,
@@ -743,20 +797,21 @@ def test_an_unreadable_registry_literal_refuses(
     expression: str,
     operator: VerificationPredicateOperator,
     route: VerificationPredicateRoute,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """A registry-authored cutoff, flag field or comparison literal that cannot be read is refused."""
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000")}
     profile = workflow_profile()
     if route is VerificationPredicateRoute.BLOCKING:
         _assert_predicate_refused(
-            lambda: evaluate_predicate_expression(expression, values, profile),
+            lambda: evaluate_predicate_expression(expression, values, profile, authority=authority_operation),
             refusal=VerificationPredicateRefusal.LITERAL,
             operator=operator,
             route=route,
         )
     else:
         _assert_predicate_refused(
-            lambda: evaluate_advisory_predicate_fires(expression, values, {}, profile),
+            lambda: evaluate_advisory_predicate_fires(expression, values, {}, profile, authority=authority_operation),
             refusal=VerificationPredicateRefusal.LITERAL,
             operator=operator,
             route=route,
@@ -798,7 +853,7 @@ def test_each_verification_route_refuses_its_own_malformed_predicate() -> None:
 
 
 def test_repeated_evaluation_reuses_the_parse_and_keeps_its_verdicts(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """A second evaluation of the same expression runs no grammar and reaches the same verdicts."""
     expression = 'implies_nonzero(["01", "07"])'
@@ -806,8 +861,8 @@ def test_repeated_evaluation_reuses_the_parse_and_keeps_its_verdicts(
     satisfied = verification_substance_casilla_values((CASILLA_01, "100"), (CASILLA_07, "5"))
     profile = workflow_profile()
     first_verdicts = (
-        evaluate_predicate_expression(expression, violated, profile),
-        evaluate_predicate_expression(expression, satisfied, profile),
+        evaluate_predicate_expression(expression, violated, profile, authority=authority_operation),
+        evaluate_predicate_expression(expression, satisfied, profile, authority=authority_operation),
     )
     grammar_calls: list[str] = []
     real_operator_name = schema_verification.verification_predicate_operator_name
@@ -819,8 +874,8 @@ def test_repeated_evaluation_reuses_the_parse_and_keeps_its_verdicts(
     monkeypatch.setattr(schema_verification, "verification_predicate_operator_name", counting_operator_name)
 
     second_verdicts = (
-        evaluate_predicate_expression(expression, violated, profile),
-        evaluate_predicate_expression(expression, satisfied, profile),
+        evaluate_predicate_expression(expression, violated, profile, authority=authority_operation),
+        evaluate_predicate_expression(expression, satisfied, profile, authority=authority_operation),
     )
 
     assert grammar_calls == []
@@ -835,7 +890,7 @@ def test_repeated_evaluation_reuses_the_parse_and_keeps_its_verdicts(
 _IMPLIES_NONZERO_C01_C07 = 'implies_nonzero(["01", "07"])'
 
 
-def test_predicate_implies_nonzero_cases() -> None:
+def test_predicate_implies_nonzero_cases(authority_operation: PinnedAuthorityOperation) -> None:
     """implies_nonzero engages only for strictly-positive antecedents and treats absent consequents as zero."""
     cases = (
         ("antecedent-zero", verification_substance_casilla_values((CASILLA_01, "0"), (CASILLA_07, "0")), True),
@@ -850,7 +905,12 @@ def test_predicate_implies_nonzero_cases() -> None:
     )
 
     for case_id, values, expected in cases:
-        assert evaluate_predicate_expression(_IMPLIES_NONZERO_C01_C07, values, workflow_profile()) is expected, case_id
+        assert (
+            evaluate_predicate_expression(
+                _IMPLIES_NONZERO_C01_C07, values, workflow_profile(), authority=authority_operation
+            )
+            is expected
+        ), case_id
 
 
 # ---------------------------------------------------------------------------
@@ -867,7 +927,7 @@ def test_predicate_implies_nonzero_cases() -> None:
 _CASILLA_EQUALS_IMPLIES_NONZERO = 'casilla_equals_implies_nonzero(["01", "literal-value", "07"])'
 
 
-def test_casilla_equals_implies_nonzero_fires_cases() -> None:
+def test_casilla_equals_implies_nonzero_fires_cases(authority_operation: PinnedAuthorityOperation) -> None:
     """The advisory fires only when the antecedent text value equals the literal AND the consequent is zero."""
     cases = (
         (
@@ -898,44 +958,71 @@ def test_casilla_equals_implies_nonzero_fires_cases() -> None:
 
     for case_id, casilla_values, text_values, expected in cases:
         assert (
-            evaluate_advisory_predicate_fires(_CASILLA_EQUALS_IMPLIES_NONZERO, casilla_values, text_values) is expected
+            evaluate_advisory_predicate_fires(
+                _CASILLA_EQUALS_IMPLIES_NONZERO, casilla_values, text_values, authority=authority_operation
+            )
+            is expected
         ), case_id
 
 
-def test_casilla_equals_implies_nonzero_defaults_text_values_to_empty() -> None:
+def test_casilla_equals_implies_nonzero_defaults_text_values_to_empty(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Callers that omit text_values (every pre-existing call site) never fire this operator."""
     values: dict[CasillaId, Decimal] = {CASILLA_07: Decimal("0")}
-    assert evaluate_advisory_predicate_fires(_CASILLA_EQUALS_IMPLIES_NONZERO, values) is False
+    assert (
+        evaluate_advisory_predicate_fires(_CASILLA_EQUALS_IMPLIES_NONZERO, values, authority=authority_operation)
+        is False
+    )
 
 
-def test_casilla_equals_implies_nonzero_bad_arity_refuses_on_both_routes() -> None:
+def test_casilla_equals_implies_nonzero_bad_arity_refuses_on_both_routes(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Two tokens where three are required is a malformed predicate on either route."""
     expr = 'casilla_equals_implies_nonzero(["01", "07"])'
     values: dict[CasillaId, Decimal] = {CASILLA_07: Decimal("0")}
     text_values = {CASILLA_01: "literal-value"}
     _assert_predicate_refused(
-        lambda: evaluate_advisory_predicate_fires(expr, values, text_values),
+        lambda: evaluate_advisory_predicate_fires(expr, values, text_values, authority=authority_operation),
         refusal=VerificationPredicateRefusal.ARITY,
         operator=VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO,
         route=VerificationPredicateRoute.ADVISORY,
     )
     _assert_predicate_refused(
-        lambda: evaluate_predicate_expression(expr, values, workflow_profile(), text_values),
+        lambda: evaluate_predicate_expression(
+            expr, values, workflow_profile(), text_values, authority=authority_operation
+        ),
         refusal=VerificationPredicateRefusal.ARITY,
         operator=VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO,
         route=VerificationPredicateRoute.BLOCKING,
     )
 
 
-def test_casilla_equals_implies_nonzero_blocking_branch_uses_exact_text() -> None:
+def test_casilla_equals_implies_nonzero_blocking_branch_uses_exact_text(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Missing/nonmatching text does not trigger; an exact match requires the value."""
     values: dict[CasillaId, Decimal] = {CASILLA_07: Decimal("0")}
-    assert evaluate_predicate_expression(_CASILLA_EQUALS_IMPLIES_NONZERO, values, workflow_profile()) is True
+    assert (
+        evaluate_predicate_expression(
+            _CASILLA_EQUALS_IMPLIES_NONZERO, values, workflow_profile(), authority=authority_operation
+        )
+        is True
+    )
     assert not evaluate_predicate_expression(
-        _CASILLA_EQUALS_IMPLIES_NONZERO, values, workflow_profile(), {CASILLA_01: "literal-value"}
+        _CASILLA_EQUALS_IMPLIES_NONZERO,
+        values,
+        workflow_profile(),
+        {CASILLA_01: "literal-value"},
+        authority=authority_operation,
     )
     assert evaluate_predicate_expression(
-        _CASILLA_EQUALS_IMPLIES_NONZERO, values, workflow_profile(), {CASILLA_01: "literal-value "}
+        _CASILLA_EQUALS_IMPLIES_NONZERO,
+        values,
+        workflow_profile(),
+        {CASILLA_01: "literal-value "},
+        authority=authority_operation,
     )
 
 
@@ -1129,7 +1216,9 @@ def test_categorical_blocking_rule_reports_required_field(marker, receipt) -> No
 
 @pytest.mark.parametrize("marker", [None, "  ", "C ", " S", " "])
 @pytest.mark.parametrize("receipt", [None, "0", "1", "-1", "0.01"])
-def test_categorical_zero_rule_requires_explicit_zero_only_for_exact_marker(marker, receipt) -> None:
+def test_categorical_zero_rule_requires_explicit_zero_only_for_exact_marker(
+    marker, receipt, authority_operation: PinnedAuthorityOperation
+) -> None:
     expression = 'casilla_equals_implies_zero(["01", "  ", "07"])'
     predicate = VerificationPredicateDefinition(
         id="casilla-equals-implies-zero:test-receipt",
@@ -1146,7 +1235,7 @@ def test_categorical_zero_rule_requires_explicit_zero_only_for_exact_marker(mark
             (predicate,), values, workflow_profile(), texts, operation=operation
         )
     assert bool(findings) is violation
-    assert evaluate_advisory_predicate_fires(expression, values, texts) is violation
+    assert evaluate_advisory_predicate_fires(expression, values, texts, authority=authority_operation) is violation
     if violation:
         assert findings[0].casilla_id == CASILLA_07
         assert findings[0].message_locale_key == "application.modelo.findings.selected_option_requires_zero"

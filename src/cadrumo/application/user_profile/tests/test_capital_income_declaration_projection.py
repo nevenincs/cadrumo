@@ -28,7 +28,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 def _verdicts(operation: PinnedAuthorityOperation, *, answer: bool | None) -> dict[str, ApplicabilityVerdict]:
     record = capital_income_record(operation, answer=answer)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     return {
         modelo: derive_modelo_applicability(
             profile, modelo, operation=operation, reference_date=latest_period_end()
@@ -68,5 +68,5 @@ def test_an_unanswered_record_carries_no_capital_income_fact_at_all(
     record = capital_income_record(operation, answer=None)
 
     assert not [fact for fact in record.facts if fact.path == CAPITAL_PATH]
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     assert profile.pays_capital_income_with_retencion is None

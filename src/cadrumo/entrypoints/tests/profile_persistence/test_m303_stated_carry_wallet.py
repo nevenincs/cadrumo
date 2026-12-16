@@ -83,6 +83,7 @@ def _decision(work: SeededOperatorWork) -> IvaCompensationReconciliationDecision
             unit,
             repository=work.ports.iva_compensation_decision_repository,
             profile_values=profile_path_values_for_bucket(unit.bucket_id, operation=operation),
+            authority=operation,
         )
 
 

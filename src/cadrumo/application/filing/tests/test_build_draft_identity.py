@@ -313,5 +313,9 @@ def test_build_draft_rejects_ambiguous_reused_printed_number(operation: PinnedAu
 def test_typed_extended_and_event_periods_resolve_filing_date_context() -> None:
     """Typed non-standard registry periods still supply the calculation date axis."""
 
-    assert filing_period_date(Period.from_year_and_code(2025, "EXT-1T")) == date(2025, 3, 31)
-    assert filing_period_date(Period.from_year_and_code(2025, "EXT-4T")) == date(2025, 12, 31)
+    assert filing_period_date(
+        Period.from_year_and_code(2025, "EXT-1T"), authority=pinned_operation_for_tests()
+    ) == date(2025, 3, 31)
+    assert filing_period_date(
+        Period.from_year_and_code(2025, "EXT-4T"), authority=pinned_operation_for_tests()
+    ) == date(2025, 12, 31)

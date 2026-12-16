@@ -27,6 +27,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_LET_PROPERTY_BINDINGS
 from ....domain.calculations.registry.tests.scenarios import (
     RegistryCalculationScenario,
@@ -35,7 +36,7 @@ from ....domain.calculations.registry.tests.scenarios import (
     run_registry_calculation_scenario,
 )
 from ....domain.categories.spending_category import SpendingCategory
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction
@@ -79,10 +80,13 @@ def _linked_expense() -> tuple[Transaction, Invoice]:
         iva_rate=IvaRate.from_registry("RATE_0"),
         iva_amount=Decimal("0.00"),
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     invoice = Invoice.model_validate(
         {
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": "ASE-RET-1",
             "issued_at": date(_YEAR, 2, 5),
             "counterparty_name": "Asesor Profesional",
@@ -114,9 +118,9 @@ def _others() -> Transaction:
     )
 
 
-def _invoices(invoice: Invoice) -> InMemoryInvoiceCatalogueRepository:
+def _invoices(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> InMemoryInvoiceCatalogueRepository:
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     return repository
 
 
@@ -124,10 +128,16 @@ def _casilla(code: str) -> CasillaId:
     return validated_casilla_id(code, surface=code)
 
 
-def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once() -> None:
+def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once(operation: PinnedAuthorityOperation) -> None:
     row, invoice = _linked_expense()
 
-    resolution = resolve_m130(ActivityAssetHistory(), "4T", rows=(row, _others()), invoices=_invoices(invoice))
+    resolution = resolve_m130(
+        ActivityAssetHistory(),
+        "4T",
+        rows=(row, _others()),
+        invoices=_invoices(invoice, operation=operation),
+        operation=operation,
+    )
 
     assert (
         resolution.binding_values[m130_binding_id(ledger_source_mesh_revision("130", "2019-y-siguientes"))]
@@ -135,9 +145,16 @@ def test_the_expense_box_of_modelo_130_counts_the_linked_invoice_once() -> None:
     )
 
 
-def test_the_annual_chain_counts_the_linked_invoice_once_to_the_rendimiento_neto() -> None:
+def test_the_annual_chain_counts_the_linked_invoice_once_to_the_rendimiento_neto(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row, invoice = _linked_expense()
-    resolution = resolve_m100(ActivityAssetHistory(), rows=(row, _others()), invoices=_invoices(invoice))
+    resolution = resolve_m100(
+        ActivityAssetHistory(),
+        rows=(row, _others()),
+        invoices=_invoices(invoice, operation=operation),
+        operation=operation,
+    )
     revision = ledger_source_mesh_revision("100", str(_YEAR))
     expense_inputs = {
         _casilla(str(getattr(binding.provider, "target_casilla_id", None))): resolution.binding_values[binding.id]

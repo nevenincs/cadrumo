@@ -14,6 +14,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.gasto_capital_inmobiliario import resolve_gasto_capital_inmobiliario_catalogue
@@ -78,7 +79,9 @@ def _build(year: int, record: InmuebleRecord, leases=(), rows=()) -> RentaInmueb
         path_values=profile_facts((record,), tuple(leases)),
         transactions=tuple(rows),
         ejercicio=year,
-        concepts=resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31)),
+        concepts=resolve_gasto_capital_inmobiliario_catalogue(
+            effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+        ),
         terms=_terms(year),
     )
 

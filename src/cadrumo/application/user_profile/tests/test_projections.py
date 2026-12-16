@@ -91,7 +91,7 @@ def test_record_to_values_uses_schema_model_selectors() -> None:
     assert record_to_values(record, schema=_SCHEMA)["tax.id"] == "12345678Z"
 
 
-def test_projection_for_taxpayer_round_trips_iva_regime_through_descriptor() -> None:
+def test_projection_for_taxpayer_round_trips_iva_regime_through_descriptor(operation: PinnedAuthorityOperation) -> None:
     record = _record(
         setup_state=ProfileSetupState.COMPLETE,
         profile_id="11111111-1111-4111-8111-111111111111",
@@ -101,12 +101,14 @@ def test_projection_for_taxpayer_round_trips_iva_regime_through_descriptor() -> 
             *_COMMON_REGIME_IVA_FACTS,
         ),
     )
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
-def test_projection_for_taxpayer_uses_no_aplica_for_natural_person_without_activity_or_iva_fact() -> None:
+def test_projection_for_taxpayer_uses_no_aplica_for_natural_person_without_activity_or_iva_fact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     record = _record(
         setup_state=ProfileSetupState.COMPLETE,
         profile_id="11111111-1111-4111-8111-111111111111",
@@ -117,13 +119,15 @@ def test_projection_for_taxpayer_uses_no_aplica_for_natural_person_without_activ
         ),
     )
 
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
 
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == iva_regime_no_aplica_token()
+    assert profile.iva_regime == iva_regime_no_aplica_token(authority=operation)
 
 
-def test_projection_for_taxpayer_preserves_explicit_iva_regime_for_natural_person_without_activity() -> None:
+def test_projection_for_taxpayer_preserves_explicit_iva_regime_for_natural_person_without_activity(
+    operation: PinnedAuthorityOperation,
+) -> None:
     record = _record(
         setup_state=ProfileSetupState.COMPLETE,
         profile_id="11111111-1111-4111-8111-111111111111",
@@ -136,13 +140,13 @@ def test_projection_for_taxpayer_preserves_explicit_iva_regime_for_natural_perso
         ),
     )
 
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
 
     assert profile.tax_id == "12345678Z"
-    assert profile.iva_regime == iva_regime_exento_token()
+    assert profile.iva_regime == iva_regime_exento_token(authority=operation)
 
 
-def test_projection_for_taxpayer_accepts_a_flat_mapping_directly() -> None:
+def test_projection_for_taxpayer_accepts_a_flat_mapping_directly(operation: PinnedAuthorityOperation) -> None:
     profile = projection_for_taxpayer(
         {
             "tax.id": "X0001004S",
@@ -154,18 +158,19 @@ def test_projection_for_taxpayer_accepts_a_flat_mapping_directly() -> None:
             "iva.voluntary_sii_enrolled": "false",
             "iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "false",
         },
+        authority=operation,
     )
     assert profile.tax_id == "X0001004S"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
-def test_projection_for_taxpayer_uses_defaults_when_record_is_blank() -> None:
+def test_projection_for_taxpayer_uses_defaults_when_record_is_blank(operation: PinnedAuthorityOperation) -> None:
     record = _record(
         setup_state=ProfileSetupState.COMPLETE, profile_id="11111111-1111-4111-8111-111111111111", facts=()
     )
-    profile = projection_for_taxpayer(record, tax_id_default="Z0001008R", schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, tax_id_default="Z0001008R", schema=_SCHEMA, authority=operation)
     assert profile.tax_id == "Z0001008R"
-    assert profile.iva_regime == default_iva_regime()
+    assert profile.iva_regime == default_iva_regime(authority=operation)
 
 
 def test_projection_for_taxpayer_carries_section_prefixed_withholding_facts(
@@ -234,7 +239,7 @@ def test_record_to_values_emits_bare_key_for_third_party_threshold() -> None:
     assert "obligations.third_party_transactions_above_347_threshold" not in values
 
 
-def test_crypto_abroad_threshold_projects_to_taxpayer_profile() -> None:
+def test_crypto_abroad_threshold_projects_to_taxpayer_profile(operation: PinnedAuthorityOperation) -> None:
     """Modelo 721's threshold is distinct from Modelo 720's foreign-assets fact."""
 
     record = _record(
@@ -250,7 +255,7 @@ def test_crypto_abroad_threshold_projects_to_taxpayer_profile() -> None:
     )
 
     values = record_to_values(record, schema=_SCHEMA)
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
 
     assert values["monedas_virtuales_extranjero_above_threshold"] == "true"
     assert "obligations.monedas_virtuales_extranjero_above_threshold" not in values
@@ -258,7 +263,7 @@ def test_crypto_abroad_threshold_projects_to_taxpayer_profile() -> None:
     assert profile.monedas_virtuales_extranjero_above_threshold is True
 
 
-def test_projection_for_taxpayer_reads_path_keyed_facts_from_a_record() -> None:
+def test_projection_for_taxpayer_reads_path_keyed_facts_from_a_record(operation: PinnedAuthorityOperation) -> None:
     """Path-keyed facts survive the record projection beside the selector overlay."""
     record = _record(
         setup_state=ProfileSetupState.COMPLETE,
@@ -268,14 +273,14 @@ def test_projection_for_taxpayer_reads_path_keyed_facts_from_a_record() -> None:
             UserProfileFact(path="taxpayer_type.incn_prior_12_months", value="50000.00"),
         ),
     )
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
     # Path-keyed direct read carried by the merged mapping.
     assert profile.incn_prior_12_months == Decimal("50000.00")
     # Path-keyed typed projection unaffected by the selector overlay.
     assert profile.tax_id == "12345678Z"
 
 
-def test_projection_for_taxpayer_is_the_single_state_projection_authority() -> None:
+def test_projection_for_taxpayer_is_the_single_state_projection_authority(operation: PinnedAuthorityOperation) -> None:
     """A record and its selector-keyed flat projection coerce identically.
 
     Guards the delegation chain (workflow state projection ->
@@ -295,9 +300,9 @@ def test_projection_for_taxpayer_is_the_single_state_projection_authority() -> N
             UserProfileFact(path="withholding.has_employees", value=True),
         ),
     )
-    via_record = projection_for_taxpayer(record, schema=_SCHEMA)
+    via_record = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
     via_merged_mapping = projection_for_taxpayer(
-        dict(record_to_path_values(record)) | record_to_values(record, schema=_SCHEMA),
+        dict(record_to_path_values(record)) | record_to_values(record, schema=_SCHEMA), authority=operation
     )
     assert via_record == via_merged_mapping
 
@@ -389,12 +394,13 @@ def _year_windowed_threshold_record() -> UserProfileRecord:
     )
 
 
-def test_as_of_projection_reads_the_fact_in_force_on_that_date() -> None:
+def test_as_of_projection_reads_the_fact_in_force_on_that_date(operation: PinnedAuthorityOperation) -> None:
     """An effective-dated answer is read for the year asked about, not the latest one for every year."""
     record = _year_windowed_threshold_record()
 
     by_year = {
-        year: projection_for_taxpayer(record, schema=_SCHEMA, as_of=date(year, 12, 31)) for year in (2023, 2024, 2025)
+        year: projection_for_taxpayer(record, schema=_SCHEMA, as_of=date(year, 12, 31), authority=operation)
+        for year in (2023, 2024, 2025)
     }
 
     assert by_year[2024].third_party_transactions_above_347_threshold is False
@@ -402,10 +408,15 @@ def test_as_of_projection_reads_the_fact_in_force_on_that_date() -> None:
     # No fact is in force before 2024: the answer is unanswered, not borrowed from a later year.
     assert by_year[2023].third_party_transactions_above_347_threshold is None
     # Without an as-of date the latest window still wins, as every undated reader resolves it.
-    assert projection_for_taxpayer(record, schema=_SCHEMA).third_party_transactions_above_347_threshold is True
+    assert (
+        projection_for_taxpayer(
+            record, schema=_SCHEMA, authority=operation
+        ).third_party_transactions_above_347_threshold
+        is True
+    )
     assert record_to_path_values(record, as_of=date(2024, 6, 30))[_THRESHOLD_PATH] == "false"
 
 
-def test_as_of_projection_refuses_a_mapping_that_carries_no_windows() -> None:
+def test_as_of_projection_refuses_a_mapping_that_carries_no_windows(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(UserProfileValidationError):
-        projection_for_taxpayer({"tax.id": "12345678Z"}, schema=_SCHEMA, as_of=date(2025, 12, 31))
+        projection_for_taxpayer({"tax.id": "12345678Z"}, schema=_SCHEMA, as_of=date(2025, 12, 31), authority=operation)

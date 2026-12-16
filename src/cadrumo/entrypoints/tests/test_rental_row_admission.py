@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -63,7 +64,7 @@ class _World:
         self.leases_named_by_ledger: dict[str, int] = {}
         self.properties_named_by_ledger: dict[str, int] = {}
 
-    def ledger_references(self, *, profile_id: str) -> RentalLedgerReferences:
+    def ledger_references(self, *, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
         assert profile_id == self.profile_id
         return RentalLedgerReferences(leases=self.leases_named_by_ledger, properties=self.properties_named_by_ledger)
 
@@ -97,7 +98,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, section: str, row: int) -> None:
+    def remove(self, section: str, row: int, *, authority: PinnedAuthorityOperation) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,
@@ -106,6 +107,7 @@ class _World:
             schema=decode.schema,
             profile_decode_context=decode,
             rental_ledger_references=self.ledger_references,
+            authority=authority,
         )
 
     def stored(self, section: str, row: int) -> dict[str, str]:
@@ -125,6 +127,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -254,13 +257,13 @@ def test_a_principal_with_an_accessory_cannot_be_removed_until_the_accessory_goe
     principal = world.add(INMUEBLE_SECTION, _property())
     accessory = world.add(INMUEBLE_SECTION, {"situacion": "5", "inmueble_principal": str(principal)})
 
-    refused = _refusal(world, lambda: world.remove(INMUEBLE_SECTION, principal))
+    refused = _refusal(world, lambda: world.remove(INMUEBLE_SECTION, principal, authority=pinned_operation_for_tests()))
     assert refused.translated_message == "application.user_profile.errors.rental_property_has_accessories"
     assert (refused.context or {})["accessories"] == str(accessory)
     assert _door(refused) == (("config", "profile", "inmueble", "edit"), {"row": accessory})
 
-    world.remove(INMUEBLE_SECTION, accessory)
-    world.remove(INMUEBLE_SECTION, principal)
+    world.remove(INMUEBLE_SECTION, accessory, authority=pinned_operation_for_tests())
+    world.remove(INMUEBLE_SECTION, principal, authority=pinned_operation_for_tests())
     assert inmuebles_from_facts(world.facts()) == ()
 
 
@@ -315,12 +318,14 @@ def test_a_property_a_lease_names_cannot_be_removed_until_the_lease_goes(world: 
     property_row = world.add(INMUEBLE_SECTION, _property())
     lease_row = world.add(ARRENDAMIENTO_SECTION, _lease(property_row))
 
-    refused = _refusal(world, lambda: world.remove(INMUEBLE_SECTION, property_row))
+    refused = _refusal(
+        world, lambda: world.remove(INMUEBLE_SECTION, property_row, authority=pinned_operation_for_tests())
+    )
     assert refused.translated_message == "application.user_profile.errors.rental_property_has_leases"
     assert _door(refused) == (("config", "profile", "arrendamiento", "remove"), {"row": lease_row})
 
-    world.remove(ARRENDAMIENTO_SECTION, lease_row)
-    world.remove(INMUEBLE_SECTION, property_row)
+    world.remove(ARRENDAMIENTO_SECTION, lease_row, authority=pinned_operation_for_tests())
+    world.remove(INMUEBLE_SECTION, property_row, authority=pinned_operation_for_tests())
     assert inmuebles_from_facts(world.facts()) == ()
 
 
@@ -336,7 +341,7 @@ def test_an_edit_cannot_point_a_lease_at_a_missing_property(world: _World) -> No
 
 def test_a_removed_position_is_never_given_to_the_next_property(world: _World) -> None:
     first = world.add(INMUEBLE_SECTION, _property())
-    world.remove(INMUEBLE_SECTION, first)
+    world.remove(INMUEBLE_SECTION, first, authority=pinned_operation_for_tests())
 
     second = world.add(INMUEBLE_SECTION, {"situacion": "5"})
 
@@ -391,12 +396,12 @@ def test_a_property_a_ledger_row_names_is_not_removed(world: _World) -> None:
     row = world.add(INMUEBLE_SECTION, _property())
     world.properties_named_by_ledger = {str(row): 2}
 
-    refusal = _refusal(world, lambda: world.remove(INMUEBLE_SECTION, row))
+    refusal = _refusal(world, lambda: world.remove(INMUEBLE_SECTION, row, authority=pinned_operation_for_tests()))
 
     assert refusal.translated_message == "application.user_profile.errors.rental_property_has_ledger_rows"
     assert _door(refusal) == (("app", "ledger", "classify"), {})
     world.properties_named_by_ledger = {}
-    world.remove(INMUEBLE_SECTION, row)
+    world.remove(INMUEBLE_SECTION, row, authority=pinned_operation_for_tests())
     assert row not in rows_from_facts(INMUEBLE_SECTION, world.facts())
 
 
@@ -405,7 +410,9 @@ def test_a_lease_a_ledger_row_names_is_not_removed(world: _World) -> None:
     lease_row = world.add(ARRENDAMIENTO_SECTION, _lease(property_row))
     world.leases_named_by_ledger = {str(lease_row): 1}
 
-    refusal = _refusal(world, lambda: world.remove(ARRENDAMIENTO_SECTION, lease_row))
+    refusal = _refusal(
+        world, lambda: world.remove(ARRENDAMIENTO_SECTION, lease_row, authority=pinned_operation_for_tests())
+    )
 
     assert refusal.translated_message == "application.user_profile.errors.rental_lease_has_ledger_rows"
     assert _door(refusal) == (("app", "ledger", "classify"), {})
@@ -414,7 +421,7 @@ def test_a_lease_a_ledger_row_names_is_not_removed(world: _World) -> None:
 
 @pytest.mark.parametrize("reader", [None, "given"])
 def test_the_remove_operation_is_composed_with_or_without_a_ledger_read(reader: str | None) -> None:
-    def read(*, profile_id: str) -> RentalLedgerReferences:
+    def read(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
         return RentalLedgerReferences(leases={}, properties={})
 
     definitions = build_user_profile_operation_definitions(read if reader is not None else None)

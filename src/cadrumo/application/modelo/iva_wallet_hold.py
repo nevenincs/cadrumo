@@ -81,7 +81,7 @@ def iva_wallet_calculation_refusal(
     stated on the declaration is recorded by the calculation itself as the
     period's override, so a declaration stating one is not held here.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=ports.operation):
         return None
     operation = ports.operation
     snapshot = resolve_registry_snapshot_for_work_unit(
@@ -158,7 +158,9 @@ def _iva_wallet_calculation_refusal(
     head_id = None if work_unit is None else work_unit.current_calculation_revision_id
     head = None if head_id is None else ports.calculation_repository.load(operation=operation).get(head_id)
     replay = caller_context_calculation_inputs(caller_context_of(head), revision=snapshot.revision)
-    owned = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo, revision_id=snapshot.revision.id)
+    owned = iva_wallet_owned_binding_ids_for_revision(
+        modelo_id=modelo, revision_id=snapshot.revision.id, authority=operation
+    )
     if any(binding_id in replay.value_attestations for binding_id in owned):
         return None
     casilla_inputs = dict(replay.casilla_inputs)

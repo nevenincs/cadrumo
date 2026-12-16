@@ -22,7 +22,7 @@ from ...core.operations import OperationEffect
 from ...core.retencion_soportada import RetencionSoportadaCantidad
 from ...core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from ...core.time.clock import now
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from ...domain.renta.retencion_soportada import (
     RetencionSoportadaIdentity,
@@ -134,6 +134,7 @@ def _build_record(
     ports: RetencionSoportadaCertificadoPorts,
     *,
     fingerprint: str | None,
+    authority: GovernedFactSource,
 ) -> RetencionSoportadaRecord | _CertificateRefusal:
     """Build the record the write path will judge, or name why its shape cannot be represented."""
     amounts = {
@@ -157,7 +158,7 @@ def _build_record(
     # one would file the certificate under a payer that does not exist, and the printed and the bare
     # forms of one identifier would key two rows. The checksum-validated canonical form fixes both.
     try:
-        payer_tax_id = validate_runtime_spanish_tax_id(request.payer_tax_id)
+        payer_tax_id = validate_runtime_spanish_tax_id(request.payer_tax_id, authority=authority)
     except IdentityError:
         return _CertificateRefusal("validation")
     payer_ref = ports.repository.payer_reference(payer_tax_id)
@@ -185,6 +186,8 @@ def _build_record(
 def _prepare_record(
     request: RetencionSoportadaRecordRequest,
     ports: RetencionSoportadaCertificadoPorts,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[str, _CertificateFile | None, RetencionSoportadaRecord] | _CertificateRefusal:
     """Settle the taxpayer, the certificate file and the record to write, or name why none can be."""
     taxpayer_tax_id = ports.taxpayer_tax_id()
@@ -197,6 +200,7 @@ def _prepare_record(
         request,
         ports,
         fingerprint=request.evidence_fingerprint if certificate is None else certificate.fingerprint,
+        authority=authority,
     )
     if isinstance(record, _CertificateRefusal):
         return record
@@ -221,8 +225,10 @@ def _stored_projection(
 def _record_certificate(
     request: RetencionSoportadaRecordRequest,
     ports: RetencionSoportadaCertificadoPorts,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[RetencionSoportadaRowProjection, int] | _CertificateRefusal:
-    prepared = _prepare_record(request, ports)
+    prepared = _prepare_record(request, ports, authority=authority)
     if isinstance(prepared, _CertificateRefusal):
         return prepared
     taxpayer_tax_id, certificate, record = prepared
@@ -360,7 +366,7 @@ class RetencionSoportadaCertificadoExecutor:
                     ports = self._ports(context, request.profile_id)
                     if isinstance(request, RetencionSoportadaRecordRequest):
                         with validating_governed_facts(context.authority_operation):
-                            return _record_certificate(request, ports)
+                            return _record_certificate(request, ports, authority=context.authority_operation)
                     removed = _remove_certificate(request, ports)
                     if isinstance(removed, _CertificateRefusal):
                         return removed

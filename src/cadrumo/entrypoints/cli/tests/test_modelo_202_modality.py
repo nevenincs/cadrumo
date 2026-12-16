@@ -100,7 +100,7 @@ def _attribution_entity_profile() -> TaxpayerProfile:
 # ---------------------------------------------------------------------------
 
 
-def test_incn_above_threshold_yields_art_40_3_mandatory() -> None:
+def test_incn_above_threshold_yields_art_40_3_mandatory(authority_operation: PinnedAuthorityOperation) -> None:
     """INCN > 6.000.000 EUR → ART_40_3_MANDATORY.
 
     When the prior-12-months INCN exceeds the Art. 40.3 threshold the
@@ -109,13 +109,13 @@ def test_incn_above_threshold_yields_art_40_3_mandatory() -> None:
     """
 
     profile = _sl_profile(incn=_INCN_ABOVE_THRESHOLD)
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.ART_40_3_MANDATORY
     assert verdict.legal_refs  # legal grounding must be populated
 
 
-def test_incn_at_threshold_yields_art_40_2_optional() -> None:
+def test_incn_at_threshold_yields_art_40_2_optional(authority_operation: PinnedAuthorityOperation) -> None:
     """INCN == 6.000.000 EUR → ART_40_2_OPTIONAL.
 
     The Art. 40.3 threshold is strictly greater-than; equality keeps the
@@ -123,24 +123,24 @@ def test_incn_at_threshold_yields_art_40_2_optional() -> None:
     """
 
     profile = _sl_profile(incn=_INCN_AT_THRESHOLD)
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.ART_40_2_OPTIONAL
 
 
-def test_incn_below_threshold_yields_art_40_2_optional() -> None:
+def test_incn_below_threshold_yields_art_40_2_optional(authority_operation: PinnedAuthorityOperation) -> None:
     """INCN < 6.000.000 EUR → ART_40_2_OPTIONAL.
 
     Both modalities are reachable; Art. 40.2 is the declared default.
     """
 
     profile = _sl_profile(incn=_INCN_BELOW_THRESHOLD)
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.ART_40_2_OPTIONAL
 
 
-def test_incn_undeclared_yields_incomplete() -> None:
+def test_incn_undeclared_yields_incomplete(authority_operation: PinnedAuthorityOperation) -> None:
     """INCN undeclared → INCOMPLETE.
 
     The engine cannot decide the modality without the INCN value. An
@@ -150,12 +150,12 @@ def test_incn_undeclared_yields_incomplete() -> None:
     """
 
     profile = _sl_profile(incn=None)
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.INCOMPLETE
 
 
-def test_natural_person_yields_incomplete_modality() -> None:
+def test_natural_person_yields_incomplete_modality(authority_operation: PinnedAuthorityOperation) -> None:
     """A natural person → INCOMPLETE from the modality gate.
 
     Modelo 202 is an IS pago fraccionado; natural persons are IRPF
@@ -167,12 +167,12 @@ def test_natural_person_yields_incomplete_modality() -> None:
     """
 
     profile = _natural_person_profile()
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.INCOMPLETE
 
 
-def test_attribution_entity_yields_incomplete_modality() -> None:
+def test_attribution_entity_yields_incomplete_modality(authority_operation: PinnedAuthorityOperation) -> None:
     """An attribution entity → INCOMPLETE from the modality gate.
 
     Attribution entities are not IS contribuyentes; they have no
@@ -181,7 +181,7 @@ def test_attribution_entity_yields_incomplete_modality() -> None:
     """
 
     profile = _attribution_entity_profile()
-    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31))
+    verdict = derive_modelo_202_modality(profile, effective_date=date(2025, 12, 31), authority=authority_operation)
 
     assert verdict.modality is Modelo202Modality.INCOMPLETE
 

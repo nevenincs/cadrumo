@@ -78,18 +78,27 @@ class Repository(InMemoryTransactionRepository):
         self.commits = 0
         self.attempts = 0
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         assert not self.fence.active
         return self._catalogue, self.revision
 
     @override
     def save_with_secure_object_writes(
-        self, catalogue: TransactionCatalogue, extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        catalogue: TransactionCatalogue,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("export/link must never enter an unguarded writer")
 
     def save_if_revision_with_secure_object_writes(
-        self, catalogue: TransactionCatalogue, *, expected_revision_id: str, extra_writes: tuple[SecureObjectWrite, ...]
+        self,
+        catalogue: TransactionCatalogue,
+        *,
+        expected_revision_id: str,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         assert self.fence.active and extra_writes
         self.attempts += 1
@@ -121,7 +130,7 @@ class Subject:
         self.operation = operation
         self.fence, self.effects, self.operands = CommitFence(), EffectEvents(), PrivateOperands()
         self.transaction = transaction(provider_id="export-link", description="Synthetic export/link row")
-        catalogue = TransactionCatalogue.from_transactions((self.transaction,))
+        catalogue = TransactionCatalogue.from_transactions((self.transaction,), authority=operation)
         self.invoice: Invoice = build_catalogue_invoice(
             bucket_id=str(PROFILE_ID),
             kind=InvoiceKind.RECEIVED,

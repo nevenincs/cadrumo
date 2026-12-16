@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.auth import clave_movil
 from cadrumo.adapters.outbound.aeat.auth.clave_movil import ClaveMovilAuthProvider
@@ -48,6 +49,7 @@ async def test_no_desktop_refuses_before_browser_start_and_returns_public_url(
             dni_nie="12345678Z",
             storage_state_path=tmp_path / "unused",
             target_url=WWW6_PRIVATE_QUERY_DISCLOSURE_CANARY,
+            authority=pinned_operation_for_tests(),
         )
     error = caught.value
     assert error.context is not None

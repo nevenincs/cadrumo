@@ -30,6 +30,7 @@ from ...iva.regimen_simplificado_rows import (
 )
 from .errors import RegistryValidationError
 from .form_codes import exceeds_form_bound, resolve_form_codes
+from .governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from ...modelos.calculation_revision_m303_evidence import M303RegimenSimplificadoCalculationResult
@@ -85,16 +86,16 @@ _SINGLE_PAGE_FACTS = frozenset(
 )
 
 
-def _validate_m303_regimen_simplificado_revision_epoch(revision_id: str) -> bool:
-    row_codes = resolve_form_codes("form-row-codes")
+def _validate_m303_regimen_simplificado_revision_epoch(revision_id: str, *, authority: GovernedFactSource) -> bool:
+    row_codes = resolve_form_codes("form-row-codes", authority=authority)
     early = row_codes.codes("m303.dp30302.early_epochs")
     if revision_id not in early | row_codes.codes("m303.dp30302.late_epochs"):
         raise RegistryValidationError(f"unknown DP30302 simplified-regime revision {revision_id!r}")
     return revision_id in early
 
 
-def _validate_mesa_fact_epoch(ref: M303RegimenSimplificadoFactProjectionRef) -> None:
-    if ref.fact in _MESA_FACTS and ref.sub_index not in _sub_indices():
+def _validate_mesa_fact_epoch(ref: M303RegimenSimplificadoFactProjectionRef, *, authority: GovernedFactSource) -> None:
+    if ref.fact in _MESA_FACTS and ref.sub_index not in _sub_indices(authority=authority):
         raise RegistryValidationError("Mesa DP30302 facts require sub_index 1..4")
 
 
@@ -103,10 +104,11 @@ def _validate_horno_days_fact_epoch(
     *,
     revision_id: str,
     early_epoch: bool,
+    authority: GovernedFactSource,
 ) -> None:
     if ref.fact is not _HORNO_DIAS:
         return
-    expected = {None} if early_epoch else _sub_indices()
+    expected = {None} if early_epoch else _sub_indices(authority=authority)
     if ref.sub_index not in expected:
         raise RegistryValidationError(f"horno-days fact is not admitted by revision {revision_id!r}")
 
@@ -116,25 +118,28 @@ def _validate_horno_surface_fact_epoch(
     *,
     revision_id: str,
     early_epoch: bool,
+    authority: GovernedFactSource,
 ) -> None:
-    if ref.fact is _HORNO_SUPERFICIE and (early_epoch or ref.sub_index not in _sub_indices()):
+    if ref.fact is _HORNO_SUPERFICIE and (early_epoch or ref.sub_index not in _sub_indices(authority=authority)):
         raise RegistryValidationError(f"horno-surface fact is not admitted by revision {revision_id!r}")
 
 
 def validate_m303_regimen_simplificado_endpoint_epoch(
-    refs: tuple[_RegimenSimplificadoProjectionRef, ...], *, revision_id: str
+    refs: tuple[_RegimenSimplificadoProjectionRef, ...], *, revision_id: str, authority: GovernedFactSource
 ) -> None:
     """Refuse simplified fact multiplicity that the selected record-design epoch never admits."""
-    early_epoch = _validate_m303_regimen_simplificado_revision_epoch(revision_id)
-    single_page_epochs = resolve_form_codes("form-row-codes").codes("m303.dp30302.single_page_epochs")
+    early_epoch = _validate_m303_regimen_simplificado_revision_epoch(revision_id, authority=authority)
+    single_page_epochs = resolve_form_codes("form-row-codes", authority=authority).codes(
+        "m303.dp30302.single_page_epochs"
+    )
     for ref in refs:
         if not isinstance(ref, M303RegimenSimplificadoFactProjectionRef):
             continue
         if revision_id in single_page_epochs and (ref.fact not in _SINGLE_PAGE_FACTS or ref.sub_index is not None):
             raise RegistryValidationError(f"fact is not admitted by the single-page {revision_id} record")
-        _validate_mesa_fact_epoch(ref)
-        _validate_horno_days_fact_epoch(ref, revision_id=revision_id, early_epoch=early_epoch)
-        _validate_horno_surface_fact_epoch(ref, revision_id=revision_id, early_epoch=early_epoch)
+        _validate_mesa_fact_epoch(ref, authority=authority)
+        _validate_horno_days_fact_epoch(ref, revision_id=revision_id, early_epoch=early_epoch, authority=authority)
+        _validate_horno_surface_fact_epoch(ref, revision_id=revision_id, early_epoch=early_epoch, authority=authority)
 
 
 class M303RegimenSimplificadoFieldProjection(BaseModel):
@@ -146,8 +151,8 @@ class M303RegimenSimplificadoFieldProjection(BaseModel):
     value: str | Decimal | None
 
 
-def _sub_indices() -> frozenset[int]:
-    codes = resolve_form_codes("form-row-codes").codes("m303.dp30302.sub_indices")
+def _sub_indices(*, authority: GovernedFactSource) -> frozenset[int]:
+    codes = resolve_form_codes("form-row-codes", authority=authority).codes("m303.dp30302.sub_indices")
     return frozenset(int(code) for code in codes)
 
 
@@ -177,6 +182,7 @@ def project_m303_regimen_simplificado_rows(
     applicable: bool,
     calculation_result: M303RegimenSimplificadoCalculationResult | None,
     censo_iae_epigraphs: frozenset[str],
+    authority: GovernedFactSource,
 ) -> tuple[M303RegimenSimplificadoRecordProjection, ...]:
     """Select exact authored fields from immutable evidence and calculated results."""
     validate_regimen_simplificado_rows(
@@ -185,6 +191,7 @@ def project_m303_regimen_simplificado_rows(
         agricultural_authority=agricultural_authority,
         applicable=applicable,
         censo_iae_epigraphs=censo_iae_epigraphs,
+        authority=authority,
     )
     _validate_refs(projection_refs)
     if not applicable:
@@ -207,6 +214,7 @@ def project_m303_regimen_simplificado_rows(
                         agricultural=agricultural[record_index * 2 : record_index * 2 + 2],
                         non_agricultural=non_agricultural[record_index * 2 : record_index * 2 + 2],
                         calculation_result=calculation_result,
+                        authority=authority,
                     ),
                 )
                 for ref in projection_refs
@@ -229,12 +237,13 @@ def _project_ref(
     agricultural: tuple[ActividadAgricolaSimplificado, ...],
     non_agricultural: tuple[ActividadNoAgricolaSimplificado, ...],
     calculation_result: M303RegimenSimplificadoCalculationResult | None,
+    authority: GovernedFactSource,
 ) -> str | Decimal | None:
     row = _select_row(ref, agricultural=agricultural, non_agricultural=non_agricultural)
     if row is None:
         return None
     if isinstance(ref, M303RegimenSimplificadoActivityProjectionRef):
-        return _project_activity_ref(ref, row)
+        return _project_activity_ref(ref, row, authority=authority)
     if isinstance(ref, M303RegimenSimplificadoFactProjectionRef):
         return _project_fact_ref(ref, row, calculation_result)
     return _project_module_ref(ref, row, calculation_result)
@@ -253,6 +262,8 @@ def _select_row(
 def _project_activity_ref(
     ref: M303RegimenSimplificadoActivityProjectionRef,
     row: RegimenSimplificadoActivity,
+    *,
+    authority: GovernedFactSource,
 ) -> str | None:
     if ref.field is M303RegimenSimplificadoActivityField.ACTIVITY_CODE:
         if not isinstance(row, ActividadAgricolaSimplificado):
@@ -261,7 +272,7 @@ def _project_activity_ref(
     if ref.field is M303RegimenSimplificadoActivityField.IAE_EPIGRAFE:
         if not isinstance(row, ActividadNoAgricolaSimplificado):
             raise RegistryValidationError("IAE-epigraph reference resolved an agricultural row")
-        return m303_iae_epigraph_wire_value(row.iae_epigrafe)
+        return m303_iae_epigraph_wire_value(row.iae_epigrafe, authority=authority)
     if ref.field is M303RegimenSimplificadoActivityField.AUXILIARY_ACTIVITY_INDICATOR:
         if not isinstance(row, ActividadNoAgricolaSimplificado):
             raise RegistryValidationError("auxiliary activity indicator reference resolved an agricultural row")
@@ -269,7 +280,7 @@ def _project_activity_ref(
     raise RegistryValidationError(f"unsupported regimen-simplificado activity field {ref.field!r}")
 
 
-def m303_iae_epigraph_wire_value(iae_epigrafe: str) -> str:
+def m303_iae_epigraph_wire_value(iae_epigrafe: str, *, authority: GovernedFactSource) -> str:
     """Encode one canonical annual-Orden IAE identity for DP30302's four-byte field.
 
     The annual Orden keeps an epigraph such as ``691.9`` in its official,
@@ -281,18 +292,18 @@ def m303_iae_epigraph_wire_value(iae_epigrafe: str) -> str:
     """
     whole, separator, fractional = iae_epigrafe.partition(".")
     if separator:
-        if _is_canonical_dotted_iae_epigraph(whole, fractional):
+        if _is_canonical_dotted_iae_epigraph(whole, fractional, authority=authority):
             return f"{whole}{fractional}"
         raise RegistryValidationError(
             f"DP30302 cannot encode noncanonical dotted IAE epigraph {iae_epigrafe!r}",
         )
-    if _is_canonical_plain_iae_epigraph(iae_epigrafe):
+    if _is_canonical_plain_iae_epigraph(iae_epigrafe, authority=authority):
         return iae_epigrafe
     raise RegistryValidationError(f"DP30302 cannot encode IAE epigraph {iae_epigrafe!r} into its four-byte field")
 
 
-def _is_canonical_dotted_iae_epigraph(whole: str, fractional: str) -> bool:
-    row_codes = resolve_form_codes("form-row-codes")
+def _is_canonical_dotted_iae_epigraph(whole: str, fractional: str, *, authority: GovernedFactSource) -> bool:
+    row_codes = resolve_form_codes("form-row-codes", authority=authority)
     return (
         len(whole) == int(row_codes.code("m303.dp30302.iae_whole_digits"))
         and len(fractional) == int(row_codes.code("m303.dp30302.iae_fractional_digits"))
@@ -303,8 +314,8 @@ def _is_canonical_dotted_iae_epigraph(whole: str, fractional: str) -> bool:
     )
 
 
-def _is_canonical_plain_iae_epigraph(value: str) -> bool:
-    whole_digits = int(resolve_form_codes("form-row-codes").code("m303.dp30302.iae_whole_digits"))
+def _is_canonical_plain_iae_epigraph(value: str, *, authority: GovernedFactSource) -> bool:
+    whole_digits = int(resolve_form_codes("form-row-codes", authority=authority).code("m303.dp30302.iae_whole_digits"))
     return len(value) == whole_digits and value.isascii() and value.isdecimal()
 
 

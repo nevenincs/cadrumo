@@ -39,6 +39,7 @@ import pytest
 
 from cadrumo.core.directory_scan import iter_directory
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from dev.registry.compiler.authority import compiled_bundled_authority
 from dev.registry.compiler.authority_state import source_root_for
@@ -91,7 +92,9 @@ def test_m303_snapshot_resolves_extraction_profile_verification_source() -> None
     )
 
 
-def test_m303_public_registry_validation_still_refuses_the_partial_shape() -> None:
+def test_m303_public_registry_validation_still_refuses_the_partial_shape(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The public registry validator still refuses a verification-source regression.
 
     Build the exact historical partial from the live M303 declaration profile,
@@ -127,7 +130,7 @@ def test_m303_public_registry_validation_still_refuses_the_partial_shape() -> No
             source_root=source_root_for(authority),
             justificante_corpus_root=_JUSTIFICANTE_CORPUS_ROOT,
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(partial_modelo)
+        ).validate_modelo(partial_modelo, authority=governed_fact_scope)
 
 
 def test_justificante_corpus_root_exists_so_the_guard_is_not_dormant() -> None:

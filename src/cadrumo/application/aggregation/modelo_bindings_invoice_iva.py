@@ -22,6 +22,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_selector_utils import provider_member
 from ...domain.calculations.registry.errors import RegistryError, RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -363,35 +364,39 @@ def _one_stop_shop_line_observation(
         return None
     rate_kind = (
         line.oss_rate_kind
-        or iva_rate_kind(line.iva_rate, devengo_date)
+        or iva_rate_kind(line.iva_rate, devengo_date, authority=operation)
         or resolve_iva_rate_kind_catalogue(effective_date=devengo_date, authority=operation).exempt_token
     )
-    return IvaLedgerObservation(
-        ledger_id=ledger_id,
-        transaction_date=devengo_date,
-        category=category,
-        rate_kind=rate_kind,
-        flow_direction=derive_flow_for_classification(
-            category=category, invoice_direction=invoice.kind, effective_date=devengo_date
-        ),
-        base_amount=base_amount_eur,
-        iva_amount=Decimal("0"),
-        recargo_amount=recargo_amount,
-        applied_rate=None,
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-        # An issued supply bears no deduction.
-        deduction_fact_kind=None,
-        deduction_provenance=None,
-        one_stop_shop_regime=invoice.oss_ioss_regime,
-    )
+    with validating_governed_facts(operation):
+        return IvaLedgerObservation(
+            ledger_id=ledger_id,
+            transaction_date=devengo_date,
+            category=category,
+            rate_kind=rate_kind,
+            flow_direction=derive_flow_for_classification(
+                category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
+            ),
+            base_amount=base_amount_eur,
+            iva_amount=Decimal("0"),
+            recargo_amount=recargo_amount,
+            applied_rate=None,
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+            # An issued supply bears no deduction.
+            deduction_fact_kind=None,
+            deduction_provenance=None,
+            one_stop_shop_regime=invoice.oss_ioss_regime,
+        )
 
 
 def _declares_reverse_charge(invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation) -> bool:
     """Whether the invoice declares a category whose cuota the recipient self-assesses."""
     category = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
     return category is not None and is_inversion_sujeto_pasivo_flow(
-        derive_flow_for_classification(category=category, invoice_direction=invoice.kind, effective_date=devengo_date),
+        derive_flow_for_classification(
+            category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
+        ),
         effective_date=devengo_date,
+        authority=operation,
     )
 
 
@@ -449,16 +454,16 @@ def _declared_category_line_observation(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
-        authority=operation,
+        operation=operation,
     )
     if classification.rate_kind is None:
         return None
     flow_direction = derive_flow_for_classification(
-        category=category, invoice_direction=invoice.kind, effective_date=devengo_date
+        category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
     )
     if (
-        is_deducible_flow(flow_direction, effective_date=devengo_date)
-        and not is_devengada_flow(flow_direction, effective_date=devengo_date)
+        is_deducible_flow(flow_direction, effective_date=devengo_date, authority=operation)
+        and not is_devengada_flow(flow_direction, effective_date=devengo_date, authority=operation)
         and deduction_authority is None
     ):
         # An input-side fact needs the linked ledger's deduction authority; the
@@ -467,25 +472,30 @@ def _declared_category_line_observation(
         # and 84.Uno.2.º), so it is declared bearing no authority and only its
         # deduction waits (art. 97.Uno).
         return None
-    return IvaLedgerObservation(
-        ledger_id=ledger_id,
-        transaction_date=devengo_date,
-        category=category,
-        rate_kind=classification.rate_kind,
-        flow_direction=flow_direction,
-        base_amount=base_amount_eur,
-        iva_amount=iva_amount_eur,
-        recargo_amount=recargo_amount,
-        applied_rate=iva_rate_percentage(line.iva_rate, devengo_date),
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-        deduction_fact_kind=(deduction_authority.deduction_fact_kind if deduction_authority is not None else None),
-        deduction_provenance=(deduction_authority.deduction_provenance if deduction_authority is not None else None),
-        investment_asset_id=(deduction_authority.investment_asset_id if deduction_authority is not None else None),
-        rectifies_ledger_id=(deduction_authority.rectifies_ledger_id if deduction_authority is not None else None),
-        input_classification=(deduction_authority.input_classification if deduction_authority is not None else None),
-        prorrata_sector_id=(deduction_authority.prorrata_sector_id if deduction_authority is not None else None),
-        one_stop_shop_regime=invoice.oss_ioss_regime,
-    )
+    with validating_governed_facts(operation):
+        return IvaLedgerObservation(
+            ledger_id=ledger_id,
+            transaction_date=devengo_date,
+            category=category,
+            rate_kind=classification.rate_kind,
+            flow_direction=flow_direction,
+            base_amount=base_amount_eur,
+            iva_amount=iva_amount_eur,
+            recargo_amount=recargo_amount,
+            applied_rate=iva_rate_percentage(line.iva_rate, devengo_date, authority=operation),
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+            deduction_fact_kind=(deduction_authority.deduction_fact_kind if deduction_authority is not None else None),
+            deduction_provenance=(
+                deduction_authority.deduction_provenance if deduction_authority is not None else None
+            ),
+            investment_asset_id=(deduction_authority.investment_asset_id if deduction_authority is not None else None),
+            rectifies_ledger_id=(deduction_authority.rectifies_ledger_id if deduction_authority is not None else None),
+            input_classification=(
+                deduction_authority.input_classification if deduction_authority is not None else None
+            ),
+            prorrata_sector_id=(deduction_authority.prorrata_sector_id if deduction_authority is not None else None),
+            one_stop_shop_regime=invoice.oss_ioss_regime,
+        )
 
 
 def iva_category_unresolved(
@@ -563,7 +573,7 @@ def _standard_invoice_line_iva_observation(
         issued_at=devengo_date,
         invoice_kind=invoice.kind,
         iva_rate=line.iva_rate,
-        authority=operation,
+        operation=operation,
         base_amount=base_amount_eur,
         iva_amount=iva_amount_eur,
         recargo_amount=recargo_amount,
@@ -576,7 +586,7 @@ def _standard_invoice_line_iva_observation(
     )
 
 
-def reverse_charge_cuota_not_derivable(invoice: Invoice) -> bool:
+def reverse_charge_cuota_not_derivable(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> bool:
     """Whether a declared reverse charge carries no rate to self-assess against.
 
     A reverse charge obliges the RECIPIENT to settle the cuota (LIVA art.
@@ -595,6 +605,7 @@ def reverse_charge_cuota_not_derivable(invoice: Invoice) -> bool:
 
     Args:
         invoice: The invoice being screened.
+        operation: The pinned authority operation resolving the flow and rate vocabularies.
 
     Returns:
         ``True`` when a self-assessment is owed and the record cannot support
@@ -610,14 +621,17 @@ def reverse_charge_cuota_not_derivable(invoice: Invoice) -> bool:
             category=invoice.iva_category,
             invoice_direction=invoice.kind,
             effective_date=devengo_date,
+            authority=operation,
         ),
         effective_date=devengo_date,
+        authority=operation,
     ):
         return False
     # A rate-bearing line supplies its own evidence. Whether a slot carries a
     # rate is the registry's answer for the invoice date, not a local tier list.
     return not any(
-        (iva_rate_percentage(line.iva_rate, invoice.issued_at) or Decimal("0")) > Decimal("0") for line in invoice.lines
+        (iva_rate_percentage(line.iva_rate, invoice.issued_at, authority=operation) or Decimal("0")) > Decimal("0")
+        for line in invoice.lines
     )
 
 
@@ -800,7 +814,7 @@ def modelo_bindings_invoice_iva_recargo_rate_divergence(
     """
     if invoice.kind is InvoiceKind.ISSUED:
         return None
-    recargo_inputs = _recargo_comparison_inputs(invoice, devengo_date=devengo_date)
+    recargo_inputs = _recargo_comparison_inputs(invoice, devengo_date=devengo_date, operation=operation)
     if recargo_inputs is None:
         return None
     recorded, taxable_base, applied_rate = recargo_inputs
@@ -829,7 +843,12 @@ def modelo_bindings_invoice_iva_recargo_rate_divergence(
     )
 
 
-def _recargo_comparison_inputs(invoice: Invoice, *, devengo_date: date) -> tuple[Decimal, Decimal, Decimal] | None:
+def _recargo_comparison_inputs(
+    invoice: Invoice,
+    *,
+    devengo_date: date,
+    operation: PinnedAuthorityOperation,
+) -> tuple[Decimal, Decimal, Decimal] | None:
     recorded = invoice.recargo_amount
     if recorded is None or recorded == 0:
         return None
@@ -838,7 +857,7 @@ def _recargo_comparison_inputs(invoice: Invoice, *, devengo_date: date) -> tuple
         return None
     line = invoice.lines[line_index]
     # Pairing uses the same explicit devengo date as the persisted rate slot.
-    applied_rate = iva_rate_percentage(line.iva_rate, devengo_date)
+    applied_rate = iva_rate_percentage(line.iva_rate, devengo_date, authority=operation)
     if applied_rate is None:
         return None
     return recorded, line.subtotal, applied_rate
@@ -1026,14 +1045,20 @@ def invoice_screen_of(aggregation: IvaLedgerAggregation) -> ScreenedInvoiceIva:
     return screen if isinstance(screen, ScreenedInvoiceIva) else ScreenedInvoiceIva()
 
 
-def invoice_iva_in_period(invoice: Invoice, *, bucket_id: str, period: Period) -> bool:
+def invoice_iva_in_period(
+    invoice: Invoice,
+    *,
+    bucket_id: str,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+) -> bool:
     """Whether ``invoice`` accrues in ``period`` for this bucket (LIVA art. 75).
 
     Only a POPULATED, mismatching bucket excludes: an unattributed invoice
     belongs to the store it was loaded from.
     """
     return (invoice.bucket_id is None or invoice.bucket_id == bucket_id) and invoice_devengo_in_period(
-        invoice, period=period
+        invoice, period=period, operation=operation
     )
 
 
@@ -1086,7 +1111,9 @@ def _invoices_screened_for_period(
 ) -> tuple[Invoice, ...]:
     """The bucket's invoices this period screens: those that accrue in it, plus the modifications it declares."""
     in_period = tuple(
-        invoice for invoice in catalogue if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period)
+        invoice
+        for invoice in catalogue
+        if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period, operation=operation)
     )
     selected = {invoice.invoice_id for invoice in in_period}
     declared = tuple(
@@ -1094,7 +1121,7 @@ def _invoices_screened_for_period(
         for invoice in catalogue
         if invoice.invoice_id not in selected
         and invoice.bucket_id in (None, bucket_id)
-        and is_rectificativa(invoice)
+        and is_rectificativa(invoice, authority=operation)
         and decided_rectificativa_period(invoice, cadence=period.kind, operation=operation).period == period
     )
     return (*in_period, *declared)
@@ -1277,7 +1304,7 @@ def _screened_rectificativa_result(
     """Derive one rectificativa's modification, place it, and declare it where this period holds it."""
     derived = derive_rectification_modification(
         invoice,
-        originals=rectified_invoices(invoice, catalogue),
+        originals=rectified_invoices(invoice, catalogue, authority=operation),
         authority=operation,
     )
     decided = decided_rectificativa_period(invoice, cadence=period.kind, operation=operation)
@@ -1336,7 +1363,7 @@ def _issued_rectification_declaration(
     modification, so nothing about the box depends on the original; it supplies
     only the devengo date the rate is read on.
     """
-    originals = rectified_invoices(invoice, catalogue)
+    originals = rectified_invoices(invoice, catalogue, authority=operation)
     declaration = issued_rectification_observations(
         invoice,
         modification=modification,
@@ -1400,7 +1427,7 @@ def _received_rectification_declaration(
     operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[IvaLedgerObservation, ...], RectificationDeclarationRefusal | None]:
     """Project a received modification into casillas 40 and 41, or say why it reached none."""
-    originals = rectified_invoices(invoice, catalogue)
+    originals = rectified_invoices(invoice, catalogue, authority=operation)
     declaration = received_rectification_observations(
         invoice,
         modification=modification,
@@ -1445,7 +1472,7 @@ def screened_invoice_iva_result(
     read only to place a rectificativa's modification: no other invoice's
     declaration depends on it, because the period selection already happened.
     """
-    if is_rectificativa(invoice):
+    if is_rectificativa(invoice, authority=operation):
         # A rectificativa's lines are magnitudes with no direction, so a rate
         # row would add an abono to the tax it reduces. The Modelo 303 states
         # the modification with its sign in casillas 14/15 (LIVA art. 80) or
@@ -1494,7 +1521,7 @@ def screened_invoice_iva_result(
             category_counterparty_mismatch=False,
             iva_category_unresolved=True,
         )
-    reverse_charge_underivable = reverse_charge_cuota_not_derivable(invoice)
+    reverse_charge_underivable = reverse_charge_cuota_not_derivable(invoice, operation=operation)
     recargo_rate_divergence = modelo_bindings_invoice_iva_recargo_rate_divergence(
         invoice,
         devengo_date=devengo.devengo_date,
@@ -1746,6 +1773,7 @@ def _classification_fits_invoice(
                 investment_asset_id=authority.investment_asset_id,
                 rectifies_ledger_id=authority.rectifies_ledger_id,
                 effective_date=devengo_date,
+                authority=operation,
             )
         except (IvaValidationError, RegistryValidationError):
             return False
@@ -1767,7 +1795,7 @@ def _cuota_line_frame(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
-        authority=operation,
+        operation=operation,
     )
     if classification.rate_kind is None:
         return None
@@ -1779,7 +1807,7 @@ def _cuota_line_frame(
     ):
         return None
     flow_direction = derive_flow_for_classification(
-        category=category, invoice_direction=invoice.kind, effective_date=devengo_date
+        category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
     )
     return category, classification.rate_kind, flow_direction
 
@@ -1819,7 +1847,7 @@ def _issued_recargo_not_declarable(
     if invoice.kind is not InvoiceKind.ISSUED or recorded is None or sole_index is None:
         return False
     rate = invoice.lines[sole_index].iva_rate
-    applied_rate = iva_rate_percentage(rate, devengo_date)
+    applied_rate = iva_rate_percentage(rate, devengo_date, authority=operation)
     if applied_rate is None:
         return False
     base = sum((invoice.lines[index].subtotal for index in _cuota_lines_by_rate(invoice)[rate]), Decimal("0"))
@@ -1850,7 +1878,7 @@ def _recargo_parts_by_rate(
     """
     parts: dict[int, Decimal] = {}
     for rate, indices in _cuota_lines_by_rate(invoice).items():
-        applied_rate = iva_rate_percentage(rate, devengo_date)
+        applied_rate = iva_rate_percentage(rate, devengo_date, authority=operation)
         if applied_rate is None:
             return None
         record = recargo_rate_record_for_applied_rate(applied_rate, devengo_date, operation=operation)

@@ -41,7 +41,8 @@ from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEv
 from ...domain.buckets.event_repository import build_bucket_event
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.iva_category_catalogue import (
     registry_category_projection,
     require_iva_category,
@@ -66,7 +67,7 @@ from ...domain.invoices.figures import (
     computed_line_iva,
     rounded_line_totals,
 )
-from ...domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ...domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.errors import IvaRateNotFoundError
 from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
@@ -289,7 +290,7 @@ def rate_line_description(invoice_number: str | None) -> str:
     return invoice_number or "Invoice"
 
 
-def resolve_iva_rate_slot(iva_rate: Decimal | None, on_date: date) -> IvaRate:
+def resolve_iva_rate_slot(iva_rate: Decimal | None, on_date: date, *, authority: GovernedFactSource) -> IvaRate:
     """Map a printed percentage to its dated authority-backed persisted slot.
 
     ``None`` resolves to the registry-declared exempt slot so a base-only
@@ -305,7 +306,7 @@ def resolve_iva_rate_slot(iva_rate: Decimal | None, on_date: date) -> IvaRate:
     saw depended on whether their document happened to print a cuota.
     """
     try:
-        return resolve_iva_rate_slot_for_date(iva_rate, on_date)
+        return resolve_iva_rate_slot_for_date(iva_rate, on_date, authority=authority)
     except IvaRateNotFoundError as exc:
         accepted = (exc.context or {}).get("accepted", "")
         raise InvoiceValidationError(
@@ -759,10 +760,10 @@ def _build_pinned_catalogue_invoice(
         currency = normalise_iso_4217_currency(currency)
         devengo_date = operation_date or issued_at
         if lines is None:
-            rate_slot = resolve_iva_rate_slot(iva_rate, devengo_date)
+            rate_slot = resolve_iva_rate_slot(iva_rate, devengo_date, authority=operation)
             # The exact devengo date is present at this composition boundary, so both
             # synthesis and Invoice validation project the same authority fact.
-            pct = iva_rate_percentage(rate_slot, devengo_date)
+            pct = iva_rate_percentage(rate_slot, devengo_date, authority=operation)
             base_total, iva_total, payload_lines = _resolve_invoice_line_totals(
                 taxable_base=taxable_base,
                 lines=None,
@@ -803,7 +804,7 @@ def _build_pinned_catalogue_invoice(
             "payment_status": payment_status.value,
             "lines": payload_lines,
             "notes": notes,
-            "invoice_class": (invoice_class or default_invoice_class()).value,
+            "invoice_class": (invoice_class or default_invoice_class(authority=operation)).value,
         }
         _apply_operator_asserted_invoice_facts(
             invoice_payload,
@@ -846,7 +847,12 @@ def _build_pinned_catalogue_invoice(
             rate_provider=rate_provider,
             declared_fx_rate=declared_fx_rate,
         )
-        return Invoice.model_validate(invoice_payload, context=INVOICE_WRITE_ADMISSION)
+        # The identity hash is derived from the canonical counterparty tax id only
+        # when the authority normalises it before derivation, as every stored read
+        # does; a structural build would hash the printed form and the record
+        # would refuse its own id when read back.
+        invoice = Invoice.model_validate(invoice_payload, context=authority_context(operation))
+        return validate_invoice(invoice, authority=operation, write_admission=True)
 
 
 def create_catalogue_invoice(

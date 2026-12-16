@@ -47,8 +47,10 @@ def test_another_attributed_refusal_names_its_own_key() -> None:
 
 def test_the_guarderia_spend_conflict_keeps_its_dedicated_copy() -> None:
     """Driven through the real parser so the mapper reads the context it actually raises."""
-    with bundled_indexed_authority().operation(), pytest.raises(ProfileAnswerTypeError) as raised:
-        parse_descendiente_flag("NACIMIENTO=2021-04-15,GASTOS_GUARDERIA=2400,GASTOS_GUARDERIA_MENSUAL=5-7:200")
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ProfileAnswerTypeError) as raised:
+        parse_descendiente_flag(
+            "NACIMIENTO=2021-04-15,GASTOS_GUARDERIA=2400,GASTOS_GUARDERIA_MENSUAL=5-7:200", authority=operation
+        )
 
     assert descendiente_refusal_key(raised.value) == (
         "cli.config.profile.descendiente.guarderia_spend_shapes_conflict",
@@ -68,14 +70,14 @@ def test_the_guarderia_spend_conflict_keeps_its_dedicated_copy() -> None:
 def test_relationship_advisory_matches_the_actual_ambiguous_axis(
     locale: str, descendant_word: str, blood_word: str, custody_word: str
 ) -> None:
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         ambiguous = DescendantInfo(birth_date=date(filing_year_envelope().horizon, 1, 1), meses_madre_trabajo=(1,))
         judicial = DescendantInfo(
             birth_date=date(filing_year_envelope().horizon, 1, 1),
             meses_madre_trabajo=(1,),
             relacion=DescendantRelacion.from_registry("guarda_y_custodia_judicial"),
         )
-        assert ambiguous_relacion_indices([ambiguous, judicial], index_offset=4) == (4,)
+        assert ambiguous_relacion_indices([ambiguous, judicial], index_offset=4, authority=operation) == (4,)
 
     message = tr("cli.config.profile.descendiente.ambiguous_relacion_advisory", locale=locale, indices="4")
     with output_language_scope(OutputLanguage(locale)):

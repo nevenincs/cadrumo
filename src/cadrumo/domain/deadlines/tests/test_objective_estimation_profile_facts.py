@@ -11,7 +11,7 @@ from ..profiles import taxpayer_profile_from_mapping
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 
-def test_taxpayer_profile_projects_objective_estimation_exclusion_volumes() -> None:
+def test_taxpayer_profile_projects_objective_estimation_exclusion_volumes(operation: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(
         {
             "identity.tax_id": "X0001500M",
@@ -29,6 +29,7 @@ def test_taxpayer_profile_projects_objective_estimation_exclusion_volumes() -> N
             "irpf.objective_estimation_prior_year_purchases_eur": "250000.01",
         },
         tax_id_default="X0001500M",
+        authority=operation,
     )
 
     assert profile.irpf_estimation_regime == IrpfEstimationRegime.from_registry("objetiva")

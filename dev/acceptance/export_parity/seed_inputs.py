@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 from decimal import Decimal
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .scenario import (
     ReceivedInvoice,
     m303_compensation_pending_after,
@@ -22,7 +24,7 @@ def rate(value: Decimal) -> str:
     return f"{value.normalize():f}"
 
 
-def m303_opening_balance_args(year: int, period: str) -> tuple[str, ...]:
+def m303_opening_balance_args(year: int, period: str, *, authority: GovernedFactSource) -> tuple[str, ...]:
     """The IVA wallet opening balance a Modelo 303 filed outside the store left for later periods."""
     return (
         "app",
@@ -34,19 +36,22 @@ def m303_opening_balance_args(year: int, period: str) -> tuple[str, ...]:
         "--period",
         period,
         "--amount",
-        money(m303_compensation_pending_after(year, period)),
+        money(m303_compensation_pending_after(year, period, authority=authority)),
         "--confirm",
     )
 
 
-def is_investment_good(item: ReceivedInvoice) -> bool:
+def is_investment_good(item: ReceivedInvoice, *, authority: GovernedFactSource) -> bool:
     """Report whether the invoice's asset is an IVA investment good."""
-    return any(asset.asset_id == item.asset_id and asset.is_iva_investment_good for asset in scenario_assets())
+    return any(
+        asset.asset_id == item.asset_id and asset.is_iva_investment_good
+        for asset in scenario_assets(authority=authority)
+    )
 
 
-def investment_asset_args(item: ReceivedInvoice) -> tuple[str, ...]:
+def investment_asset_args(item: ReceivedInvoice, *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Name the bienes-inversion record an investment deduction must reciprocate."""
-    if item.asset_id is None or not is_investment_good(item):
+    if item.asset_id is None or not is_investment_good(item, authority=authority):
         return ()
     return ("--investment-asset-id", item.asset_id)
 

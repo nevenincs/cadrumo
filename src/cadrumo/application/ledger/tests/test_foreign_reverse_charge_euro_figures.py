@@ -166,7 +166,7 @@ def _invoice(year: int) -> PurchaseInvoiceEvidence:
     )
 
 
-def _subscription(year: int, *, rate_source: str | None) -> Transaction:
+def _subscription(year: int, *, rate_source: str | None, operation: PinnedAuthorityOperation) -> Transaction:
     """The stored USD reverse-charge purchase, converted at entry when a rate series is bound."""
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET,
@@ -195,10 +195,11 @@ def _subscription(year: int, *, rate_source: str | None) -> Transaction:
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=normalizer,
         evidence_records=(_invoice(year),),
+        operation=operation,
     )
 
 
-def _recargo_sale(year: int) -> Transaction:
+def _recargo_sale(year: int, *, operation: PinnedAuthorityOperation) -> Transaction:
     """The stored USD sale to a retailer in recargo de equivalencia, converted at entry at the ECB rate."""
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET,
@@ -222,11 +223,14 @@ def _recargo_sale(year: int) -> Transaction:
         command,
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
+        operation=operation,
     )
 
 
 def _scenario(stored: Transaction, operation: PinnedAuthorityOperation, year: int) -> ClassificationScenario:
-    scenario = ClassificationScenario(TransactionCatalogue.from_transactions((stored,)), operation=operation)
+    scenario = ClassificationScenario(
+        TransactionCatalogue.from_transactions((stored,), authority=operation), operation=operation
+    )
     scenario.ports = replace(scenario.ports, purchase_invoice_evidence_records=(_invoice(year),))
     return scenario
 
@@ -314,9 +318,9 @@ def _preflight(scenario: ClassificationScenario, operation: PinnedAuthorityOpera
     )
 
 
-def _declared(catalogue: TransactionCatalogue, year: int) -> dict[str, Decimal]:
+def _declared(catalogue: TransactionCatalogue, year: int, *, operation: PinnedAuthorityOperation) -> dict[str, Decimal]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(catalogue)
+    repository.save(catalogue, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
             transaction_repository=repository,
@@ -336,8 +340,8 @@ def _declared(catalogue: TransactionCatalogue, year: int) -> dict[str, Decimal]:
     return {str(key): value for key, value in resolution.binding_values.items() if value}
 
 
-def _stored(scenario: ClassificationScenario) -> Transaction:
-    (row,) = scenario.ports.transaction_repository.load().values()
+def _stored(scenario: ClassificationScenario, *, operation: PinnedAuthorityOperation) -> Transaction:
+    (row,) = scenario.ports.transaction_repository.load(operation=operation).values()
     return row
 
 
@@ -351,7 +355,7 @@ def _active_profile(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_reverse_charge_boxes(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     assert stored.value_in_eur == _EUR_BASE
     scenario = _scenario(stored, operation, year)
 
@@ -363,13 +367,13 @@ async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_re
     detail = await _update(scenario, operation, stored.transaction_id, derive=True)
 
     assert detail.outcome == "updated", detail
-    derived = _stored(scenario).eur_tax_substrate
+    derived = _stored(scenario, operation=operation).eur_tax_substrate
     assert derived is not None
     assert (derived.taxable_base_eur, derived.iva_amount_eur) == (_EUR_BASE, _EUR_CUOTA)
     assert derived.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE
     assert (derived.rate, derived.rate_date, derived.rate_source) == (_RATE, _paid_on(year), ECB_RATE_SOURCE_ID)
     _preflight(scenario, operation, year)
-    declared = _declared(scenario.ports.transaction_repository.load(), year)
+    declared = _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation)
     assert declared.get(_SELF_ASSESSED_BASE) == _EUR_BASE, declared
     assert declared.get(_SELF_ASSESSED_CUOTA) == _EUR_CUOTA, declared
     assert declared.get(_DEDUCTED_BASE) == _EUR_BASE, declared
@@ -381,7 +385,7 @@ async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_re
 async def test_a_stated_pair_replaces_the_derived_one_and_the_history_keeps_both(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -394,14 +398,14 @@ async def test_a_stated_pair_replaces_the_derived_one_and_the_history_keeps_both
     )
 
     assert detail.outcome == "updated", detail
-    row = _stored(scenario)
+    row = _stored(scenario, operation=operation)
     assert row.eur_tax_substrate is not None
     assert row.eur_tax_substrate.origin is EurTaxSubstrateOrigin.STATED
     assert [(pair.origin, pair.taxable_base_eur, pair.iva_amount_eur) for pair in row.eur_tax_substrate_history] == [
         (EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE, _EUR_BASE, _EUR_CUOTA),
         (EurTaxSubstrateOrigin.STATED, _STATED_BASE, _STATED_CUOTA),
     ]
-    declared = _declared(scenario.ports.transaction_repository.load(), year)
+    declared = _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation)
     assert declared.get(_SELF_ASSESSED_BASE) == _STATED_BASE, declared
     assert declared.get(_DEDUCTED_CUOTA) == _STATED_CUOTA, declared
 
@@ -421,13 +425,13 @@ async def test_a_row_without_an_article_79_rate_is_refused_with_the_reason(
     reason: EurTaxSubstrateDerivationRefusal,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    stored = _subscription(year, rate_source=rate_source)
+    stored = _subscription(year, rate_source=rate_source, operation=operation)
     scenario = _scenario(stored, operation, year)
 
     detail = await _update(scenario, operation, stored.transaction_id, derive=True)
 
     assert detail.outcome == "validation_error", detail
-    assert _stored(scenario) == stored
+    assert _stored(scenario, operation=operation) == stored
     (sentence,) = detail.validation_messages
     assert sentence == tr(
         f"errors.transaction.eur_figures_derivation.{reason.value}",
@@ -450,7 +454,7 @@ def _refused_reason(scenario: ClassificationScenario, operation: PinnedAuthority
 async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_declares_it(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _recargo_sale(year)
+    stored = _recargo_sale(year, operation=operation)
     scenario = _scenario(stored, operation, year)
     assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
 
@@ -467,7 +471,7 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
     derived = await _update(scenario, operation, stored.transaction_id, derive=True)
 
     assert derived.outcome == "updated", derived
-    figures = _stored(scenario).eur_tax_substrate
+    figures = _stored(scenario, operation=operation).eur_tax_substrate
     assert figures is not None
     assert (figures.taxable_base_eur, figures.iva_amount_eur, figures.recargo_amount_eur) == (
         _SALE_EUR_BASE,
@@ -476,9 +480,9 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
     )
     assert figures.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE
     _preflight(scenario, operation, year)
-    assert _declared(scenario.ports.transaction_repository.load(), year).get(_GENERAL_RECARGO_CUOTA) == (
-        _SALE_EUR_RECARGO
-    )
+    assert _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation).get(
+        _GENERAL_RECARGO_CUOTA
+    ) == (_SALE_EUR_RECARGO)
 
 
 @pytest.mark.asyncio
@@ -486,14 +490,14 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
 async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held_pair(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _recargo_sale(year)
+    stored = _recargo_sale(year, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
     detail = await _update(scenario, operation, stored.transaction_id, recargo_amount_eur=str(_SALE_STATED_RECARGO))
 
     assert detail.outcome == "updated", detail
-    figures = _stored(scenario).eur_tax_substrate
+    figures = _stored(scenario, operation=operation).eur_tax_substrate
     assert figures is not None
     assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur, figures.recargo_amount_eur) == (
         EurTaxSubstrateOrigin.STATED,
@@ -502,9 +506,9 @@ async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held
         _SALE_STATED_RECARGO,
     )
     _preflight(scenario, operation, year)
-    assert _declared(scenario.ports.transaction_repository.load(), year).get(_GENERAL_RECARGO_CUOTA) == (
-        _SALE_STATED_RECARGO
-    )
+    assert _declared(scenario.ports.transaction_repository.load(operation=operation), year, operation=operation).get(
+        _GENERAL_RECARGO_CUOTA
+    ) == (_SALE_STATED_RECARGO)
 
 
 # A payment for an operation outside the Spanish IVA taxable event (LIVA arts. 4 and 7; a service whose place
@@ -524,6 +528,7 @@ def _non_subject(
     taxable_base: Decimal | None = None,
     iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Transaction:
     """A stored USD movement whose IVA category places it outside the Spanish IVA, converted at the ECB rate."""
     command = ManualLedgerTransactionCommand(
@@ -551,12 +556,15 @@ def _non_subject(
         command,
         occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
+        operation=operation,
     )
 
 
-def _iva_diagnostic_reasons(catalogue: TransactionCatalogue, year: int) -> set[str]:
+def _iva_diagnostic_reasons(
+    catalogue: TransactionCatalogue, year: int, *, operation: PinnedAuthorityOperation
+) -> set[str]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(catalogue)
+    repository.save(catalogue, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         resolution = ledger_iva_resolver(
             transaction_repository=repository,
@@ -596,13 +604,15 @@ def test_a_foreign_payment_outside_spanish_iva_needs_no_euro_figures(
     operation: PinnedAuthorityOperation,
 ) -> None:
     base, rate, cuota = native
-    stored = _non_subject(year, category, taxable_base=base, iva_rate=rate, iva_amount=cuota)
+    stored = _non_subject(year, category, taxable_base=base, iva_rate=rate, iva_amount=cuota, operation=operation)
     assert stored.value_in_eur == _NON_SUBJECT_EUR
     assert stored.eur_tax_substrate is None
     scenario = _scenario(stored, operation, year)
 
     _preflight(scenario, operation, year)
-    reasons = _iva_diagnostic_reasons(scenario.ports.transaction_repository.load(), year)
+    reasons = _iva_diagnostic_reasons(
+        scenario.ports.transaction_repository.load(operation=operation), year, operation=operation
+    )
     assert not any("missing_" in reason for reason in reasons), reasons
 
 
@@ -617,11 +627,14 @@ def test_a_foreign_non_subject_supply_the_taxpayer_makes_still_needs_its_euro_ba
         taxable_base=_NON_SUBJECT_USD,
         iva_rate=Decimal(0),
         iva_amount=Decimal(0),
+        operation=operation,
     )
     scenario = _scenario(stored, operation, year)
 
     assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
-    reasons = _iva_diagnostic_reasons(scenario.ports.transaction_repository.load(), year)
+    reasons = _iva_diagnostic_reasons(
+        scenario.ports.transaction_repository.load(operation=operation), year, operation=operation
+    )
     assert any("missing_eur_tax_substrate" in reason for reason in reasons), reasons
 
 
@@ -631,13 +644,13 @@ async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_languag
     language: OutputLanguage, operation: PinnedAuthorityOperation
 ) -> None:
     year = _YEARS[-1]
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
 
     detail = await _update(scenario, operation, stored.transaction_id, language=language, taxable_base_eur="13.15")
 
     assert detail.outcome == "validation_error", detail
-    assert _stored(scenario) == stored
+    assert _stored(scenario, operation=operation) == stored
     (sentence,) = detail.validation_messages
     assert sentence == tr("errors.transaction.eur_figures.pair_incomplete", locale=language.value)
     if language is OutputLanguage.ES:
@@ -655,7 +668,7 @@ async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_languag
 async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD)
+    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, taxable_base_eur="13.15", iva_amount_eur="0")
 
@@ -664,7 +677,7 @@ async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
     assert detail.outcome == "updated", detail
     assert detail.result is not None
     assert detail.result.eur_figures_effect is None
-    figures = _stored(scenario).eur_tax_substrate
+    figures = _stored(scenario, operation=operation).eur_tax_substrate
     assert figures is not None
     assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
         EurTaxSubstrateOrigin.STATED,
@@ -678,7 +691,7 @@ async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
 async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conflict(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(
         scenario,
@@ -687,14 +700,14 @@ async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conf
         taxable_base_eur=str(_STATED_BASE),
         iva_amount_eur=str(_STATED_CUOTA),
     )
-    held = _stored(scenario)
+    held = _stored(scenario, operation=operation)
 
     detail = await _update(
         scenario, operation, stored.transaction_id, language=OutputLanguage.ES, iva_rate="0", iva_amount="0"
     )
 
     assert detail.outcome == "validation_error", detail
-    assert _stored(scenario) == held
+    assert _stored(scenario, operation=operation) == held
     assert detail.validation_messages == (
         tr("errors.transaction.eur_figures.stated_cuota_contradicted", locale=OutputLanguage.ES.value),
     )
@@ -706,7 +719,7 @@ async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conf
 async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_result_says_so(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -718,7 +731,7 @@ async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_resul
     assert detail.outcome == "updated", detail
     assert detail.result is not None
     assert detail.result.eur_figures_effect is EurFiguresEffect.REDERIVED
-    figures = _stored(scenario).eur_tax_substrate
+    figures = _stored(scenario, operation=operation).eur_tax_substrate
     assert figures is not None
     assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
         EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE,
@@ -732,7 +745,7 @@ async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_resul
 async def test_a_derived_pair_the_stored_rate_can_no_longer_give_is_withdrawn_and_the_result_says_so(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     scenario = _scenario(stored, operation, year)
     await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -742,6 +755,6 @@ async def test_a_derived_pair_the_stored_rate_can_no_longer_give_is_withdrawn_an
     assert detail.outcome == "updated", detail
     assert detail.result is not None
     assert detail.result.eur_figures_effect is EurFiguresEffect.WITHDRAWN
-    row = _stored(scenario)
+    row = _stored(scenario, operation=operation)
     assert row.eur_tax_substrate is None
     assert [pair.origin for pair in row.eur_tax_substrate_history] == [EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE]

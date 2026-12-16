@@ -23,6 +23,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.models import Invoice
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -91,9 +92,9 @@ def _refund_invoice(number: str, linked: str) -> Invoice:
     return received(_REFUNDED_ON, linked=(linked,)).model_copy(update={"invoice_number": number})
 
 
-def _repository(*invoices: Invoice) -> InMemoryInvoiceCatalogueRepository:
+def _repository(*invoices: Invoice, operation: PinnedAuthorityOperation) -> InMemoryInvoiceCatalogueRepository:
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue(invoices))
+    repository.save(build_invoice_catalogue(invoices), operation=operation)
     return repository
 
 
@@ -109,13 +110,15 @@ def _case_a() -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]
     ), (first, second)
 
 
-def _case_b(*, accrual_date: date | None) -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]:
+def _case_b(
+    *, accrual_date: date | None, authority: GovernedFactSource
+) -> tuple[tuple[Transaction, Transaction], tuple[Invoice, Invoice]]:
     """Paid on R-1, a 100,00 correction naming R-1, the refund linked to the correction."""
     paid_unlinked = expense_row(_PAID_ON, evidence_id=None)
     refund_unlinked = _supplier_refund(_REFUNDED_ON, evidence_id=None, accrual_date=accrual_date)
     first = received(_PAID_ON, linked=(paid_unlinked.transaction_id,))
     correction = renta_rectificativa_expense_correction(
-        _REFUNDED_ON, base=_HUNDRED, linked=(refund_unlinked.transaction_id,)
+        _REFUNDED_ON, base=_HUNDRED, linked=(refund_unlinked.transaction_id,), authority=authority
     )
     return (
         expense_row(_PAID_ON, evidence_id=first.invoice_id),
@@ -152,7 +155,8 @@ def test_a_refund_of_a_cash_expense_nets_to_nothing_in_the_annual_return(operati
         ActivityAssetHistory(),
         rows=rows,
         profile=renta_imputation_criterion_profile(operation, declared((_YEAR, CASH))),
-        invoices=_repository(*invoices),
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     assert income.binding_values[INCOME_0171] == _ZERO
     assert INCOME_0171 not in unresolved_bindings(income)
@@ -164,7 +168,14 @@ def test_the_instalment_reads_a_cash_refund_as_the_annual_return_does(operation:
     rows, invoices = _case_a()
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     income = _income(operation, CASH, rows, invoices, modelo="130", period="2T")
-    expense = resolve_m130(ActivityAssetHistory(), "2T", rows=rows, profile=profile, invoices=_repository(*invoices))
+    expense = resolve_m130(
+        ActivityAssetHistory(),
+        "2T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
+    )
     assert income.binding_values[INCOME_M130_01] == _ZERO
     assert m130_box(expense) == _ZERO
     assert _blocked(expense) == []
@@ -173,7 +184,14 @@ def test_the_instalment_reads_a_cash_refund_as_the_annual_return_does(operation:
 def test_the_instalment_before_the_refund_keeps_the_whole_expense(operation: PinnedAuthorityOperation) -> None:
     rows, invoices = _case_a()
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
-    expense = resolve_m130(ActivityAssetHistory(), "1T", rows=rows, profile=profile, invoices=_repository(*invoices))
+    expense = resolve_m130(
+        ActivityAssetHistory(),
+        "1T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
+    )
     assert m130_box(expense) == _HUNDRED
 
 
@@ -181,11 +199,24 @@ def test_the_instalment_before_the_refund_keeps_the_whole_expense(operation: Pin
 def test_a_refund_on_a_correction_is_left_to_the_netting_in_both_returns(
     operation: PinnedAuthorityOperation, accrual_date: date | None
 ) -> None:
-    rows, invoices = _case_b(accrual_date=accrual_date)
+    rows, invoices = _case_b(accrual_date=accrual_date, authority=operation)
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
     income = _income(operation, DEVENGO, rows, invoices)
-    annual = resolve_m100(ActivityAssetHistory(), rows=rows, profile=profile, invoices=_repository(*invoices))
-    instalment = resolve_m130(ActivityAssetHistory(), "2T", rows=rows, profile=profile, invoices=_repository(*invoices))
+    annual = resolve_m100(
+        ActivityAssetHistory(),
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
+    )
+    instalment = resolve_m130(
+        ActivityAssetHistory(),
+        "2T",
+        rows=rows,
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
+    )
     assert income.binding_values[INCOME_0171] == _ZERO
     assert INCOME_0171 not in unresolved_bindings(income)
     assert _m100_expense(annual) == _ZERO
@@ -250,6 +281,11 @@ def test_a_refund_counts_against_the_shared_cap_of_the_instalment(
     rows.append(_premium(refund_on, direction=TransactionDirection.INCOMING, evidence_id=refund_invoice.invoice_id))
     profile = renta_imputation_criterion_profile(operation, declared((_YEAR, CASH)))
     expense = resolve_m130(
-        ActivityAssetHistory(), "2T", rows=tuple(rows), profile=profile, invoices=_repository(*invoices)
+        ActivityAssetHistory(),
+        "2T",
+        rows=tuple(rows),
+        profile=profile,
+        invoices=_repository(*invoices, operation=operation),
+        operation=operation,
     )
     assert m130_box(expense) == expected

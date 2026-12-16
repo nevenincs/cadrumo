@@ -123,6 +123,7 @@ def _profile_session(
                 profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
 
@@ -426,4 +427,8 @@ def test_the_refused_revision_cannot_be_filed_locally(
         assert error["context"]["calculation_revision_id"] == calculation_revision_id
         assert error["context"]["state"] == "borrador"
         with password_profile_session(session.profile_id, authority_operation):
-            assert not ModeloRecordCatalogueRepository(bucket_id=str(session.profile_id)).load().records
+            assert (
+                not ModeloRecordCatalogueRepository(bucket_id=str(session.profile_id))
+                .load(operation=authority_operation)
+                .records
+            )

@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 import pytest
 
 from ....core.export_layout_format import ExportLayoutFormat
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ....domain.filing.errors import FilingExportError, FilingExportValidationError
 from ..export_parity import assert_xml_declaration_aux_declared
@@ -69,7 +70,7 @@ def test_optional_zero_only_branches_are_omitted_but_required_zero_siblings_rema
     assert retained.findtext("Amount") == "12.00"
 
 
-def test_holder_role_is_encoded_to_the_official_tipo_titular_value() -> None:
-    assert format_xml_dictionary_value("TIT", "declarante") == "2"
+def test_holder_role_is_encoded_to_the_official_tipo_titular_value(operation: PinnedAuthorityOperation) -> None:
+    assert format_xml_dictionary_value("TIT", "declarante", authority=operation) == "2"
     with pytest.raises(FilingExportValidationError, match="holder"):
-        format_xml_dictionary_value("TIT", "unknown-member")
+        format_xml_dictionary_value("TIT", "unknown-member", authority=operation)

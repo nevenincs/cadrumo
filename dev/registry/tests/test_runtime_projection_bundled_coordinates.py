@@ -106,7 +106,7 @@ def test_runtime_projection_rejects_ambiguous_casilla_refs_for_every_bundled_sch
                         f"bundled runtime schema coordinate {context} has ambiguous revision refs: "
                         f"{identity_failures!r}"
                     )
-                    collection = collection_from_snapshot(snapshot)
+                    collection = collection_from_snapshot(snapshot, authority=authority)
                     assert collection.schema_version == f"registry:{modelo.id}:{revision.id}"
                     source_ids = tuple(sorted(casilla.id for casilla in snapshot.revision.casillas))
                     projected_ids = tuple(schema.casilla_id for schema in collection.all())

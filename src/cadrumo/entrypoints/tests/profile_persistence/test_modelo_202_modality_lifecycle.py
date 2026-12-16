@@ -374,7 +374,10 @@ def _seed_legacy_zero_m202_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
+    calculation_repository.save(
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision
 
 

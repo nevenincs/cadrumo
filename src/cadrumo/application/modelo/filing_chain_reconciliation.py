@@ -47,6 +47,7 @@ from ...core.time.clock import MADRID_TZ
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.justificante.schema import Justificante
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
@@ -342,7 +343,7 @@ def reconcile_aeat_register_entry(
             to the coordinate, or its casillas are not declared by the registry.
     """
     _require_entry_target(entry, ports)
-    catalogue, catalogue_revision_id = ports.filing_repository.load_revisioned()
+    catalogue, catalogue_revision_id = ports.filing_repository.load_revisioned(operation=operation)
     history = catalogue.history_for(
         bucket_id=entry.bucket_id,
         modelo=entry.modelo,
@@ -658,6 +659,7 @@ def _confirm(context: _Context, *, pending: ModeloRecord, comparison: _Compariso
         source_kind=_OFFICIAL_SOURCE_KIND_BY_EVIDENCE[entry.evidence_kind],
         source_metadata=_official_source_metadata(context, filing_record_id=confirmed.filing_record_id),
         captured_at=context.now,
+        operation=context.operation,
     )
     result = _result(
         entry,
@@ -778,7 +780,10 @@ def _record_aeat_content(
             FilingImportRefusalCause.SOURCE_CONSISTENCY,
             translated_message="application.modelo.errors.external_filing_no_casilla_values",
         )
-    if entry.modelo == form_for_role("iva.periodic") and entry.filing_instance_evidence is None:
+    if (
+        entry.modelo == form_for_role("iva.periodic", authority=context.operation)
+        and entry.filing_instance_evidence is None
+    ):
         return _unverifiable(
             context,
             subject=superseded,
@@ -838,6 +843,7 @@ def _record_aeat_content(
         superseded=superseded,
         baseline=baseline,
         revisions=draft.revisions,
+        authority=context.operation,
     )
     new_record = build_external_filing_record(
         filing_record_id=new_id,
@@ -976,6 +982,7 @@ def _retire_for_aeat_entry(
     superseded: ModeloRecord | None,
     baseline: ModeloRecord | None,
     revisions: CalculationRevisionCatalogue,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloRecordCatalogue, CalculationRevisionCatalogue, tuple[str, ...]]:
     """Take ``superseded`` out of force and point ``baseline`` at the new entry.
 
@@ -993,6 +1000,7 @@ def _retire_for_aeat_entry(
             new_filing_id=new_id,
             # AEAT's register can predate a local entry recorded afterwards.
             now=max(context.now, superseded.filed_at),
+            authority=authority,
         )
         if superseded.confirmation is AeatConfirmationState.PENDIENTE:
             retired = catalogue.records[superseded.filing_record_id].model_copy(
@@ -1026,7 +1034,10 @@ def _aeat_content_writes(
     ports = context.ports
     revisions, revisions_revision_id = draft_revisions
     revisions_unit = ports.calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=revisions_revision_id, work_unit_update=work_units
+        revisions,
+        expected_revision_id=revisions_revision_id,
+        work_unit_update=work_units,
+        operation=context.operation,
     )
     writes = list(revisions_unit.writes)
     observation_payload = build_external_filing_observation_payload(
@@ -1093,6 +1104,7 @@ def _commit(
         (*extra_writes, bucket_event_history_write(context.ports.work_lifecycle.bucket_event_repository, events)),
         expected_revision_id=context.catalogue_revision_id,
         assertions=assertions,
+        operation=context.operation,
     )
 
 

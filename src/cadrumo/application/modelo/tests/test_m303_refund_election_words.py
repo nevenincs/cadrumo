@@ -138,6 +138,7 @@ def _form(
         overridden_binding_ids=frozenset(),
         language=language,
         redeme=redeme,
+        authority=operation,
     )
 
 
@@ -151,6 +152,7 @@ def _refund_question(
         form=form,
         verified=False,
         filed=False,
+        authority=operation,
     )
     return next((question for question in offer.elections if question.election is ModeloFormElection.REFUND), None)
 
@@ -335,6 +337,7 @@ def test_a_form_built_without_a_profile_read_offers_only_what_is_certain(
             entered_casilla_ids=frozenset(),
             overridden_binding_ids=frozenset(),
             language=OutputLanguage.ES,
+            authority=operation,
         ).result
 
         assert result is not None, (year, code)

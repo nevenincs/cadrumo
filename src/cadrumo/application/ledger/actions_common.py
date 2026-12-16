@@ -503,12 +503,11 @@ def verify_evidence_references(
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
     attachment_store: AttachmentStoreProtocol | None,
     evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     if command.purchase_invoice_evidence_id is not None:
         _verify_purchase_invoice_evidence(
-            command,
-            invoice_repository=invoice_repository,
-            evidence_records=evidence_records,
+            command, invoice_repository=invoice_repository, evidence_records=evidence_records, operation=operation
         )
     if command.attachment_ids:
         _verify_attachment_references(command, transaction_id=transaction_id, attachment_store=attachment_store)
@@ -526,6 +525,7 @@ def _verify_purchase_invoice_evidence(
     *,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
     evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse a purchase-invoice evidence reference that no id space accepts.
 
@@ -543,7 +543,9 @@ def _verify_purchase_invoice_evidence(
         evidence_id,
         bucket_id=command.bucket_id,
         evidence_records=evidence_records,
-        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(),
+        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(
+            operation=operation
+        ),
     )
     if reference.is_acceptable:
         return
@@ -680,10 +682,11 @@ def _catalogue_from_validated_members(
     Validating the whole mapping re-runs every transaction's model validators,
     so a bulk edit re-validated the entire ledger once per row. Every other
     member came out of a validated catalogue and is frozen; the newcomer is
-    validated again from its own fields, which re-derives its id and re-checks
-    its cross-field invariants even when it was produced by a copy that skipped
-    validation. The catalogue takes a member as it is, so this is the one check
-    a copied newcomer meets. Keys match ids by construction.
+    validated again from its own fields, which re-derives its id even when it
+    was produced by a copy that skipped validation. The governed cross-field
+    rules need the pinned authority, so they are not checked here: the
+    transaction repository checks them where it writes the row. Keys match ids
+    by construction.
     """
     if newcomer is not None:
         Transaction.model_validate(newcomer.model_dump())
@@ -746,13 +749,15 @@ def require_transaction(catalogue: TransactionCatalogue, transaction_id: str) ->
     return transaction
 
 
-def open_transaction(repository: TransactionCatalogueCoCommitWriterProtocol, transaction_id: str) -> Transaction:
+def open_transaction(
+    repository: TransactionCatalogueCoCommitWriterProtocol, transaction_id: str, *, operation: PinnedAuthorityOperation
+) -> Transaction:
     """Read the one stored transaction ``transaction_id`` names, whatever else the ledger holds.
 
     Raises:
         TransactionNotFoundError: When no stored transaction has that id.
     """
-    return require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+    return require_transaction(repository.load_by_ids((transaction_id,), operation=operation), transaction_id)
 
 
 def mutation_signature(transaction: Transaction) -> tuple[object, ...]:
@@ -1127,6 +1132,7 @@ def save_transaction_catalogue_and_events(
     expected_current: Transaction | None = None,
     replacement: Transaction | None = None,
     expected_catalogue_revision: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     if expected_current is not None and expected_catalogue_revision is not None:
         raise ValueError("transaction co-commit accepts only one expected snapshot guard")
@@ -1137,9 +1143,7 @@ def save_transaction_catalogue_and_events(
             event_repository=event_repository,
             events=events,
             commit=lambda event_write: transaction_repository.replace_if_current_with_secure_object_writes(
-                expected_current,
-                replacement,
-                (event_write,),
+                expected_current, replacement, (event_write,), operation=operation
             ),
         )
         return
@@ -1153,6 +1157,7 @@ def save_transaction_catalogue_and_events(
                 catalogue,
                 expected_revision_id=expected_catalogue_revision,
                 extra_writes=(event_write,),
+                operation=operation,
             ),
         )
         return
@@ -1160,8 +1165,7 @@ def save_transaction_catalogue_and_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
-            catalogue,
-            (event_write,),
+            catalogue, (event_write,), operation=operation
         ),
     )
 
@@ -1177,6 +1181,7 @@ def save_transaction_catalogue_invoices_and_events(
     opened_invoices: InvoiceCatalogue,
     invoice_catalogue: InvoiceCatalogue,
     events: tuple[BucketEvent, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Save the ledger, the invoices changed from ``opened_invoices`` and the events as one unit.
 
@@ -1184,14 +1189,13 @@ def save_transaction_catalogue_invoices_and_events(
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
     """
     invoice_writes = invoice_repository.guarded_row_writes(
-        tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values())
+        tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values()), operation=operation
     )
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
-            transaction_catalogue,
-            (*invoice_writes, event_write),
+            transaction_catalogue, (*invoice_writes, event_write), operation=operation
         ),
     )
 
@@ -1203,6 +1207,7 @@ def replace_transaction_and_events(
     current: Transaction,
     replacement: Transaction,
     events: tuple[BucketEvent, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Replace the opened transaction ``current`` and record ``events`` as one unit, touching no other row.
 
@@ -1216,15 +1221,15 @@ def replace_transaction_and_events(
         TransactionValidationError: When the edit would replace a different
             stored transaction or change an invoice association.
     """
-    named = transaction_repository.load_by_ids({current.transaction_id, replacement.transaction_id})
+    named = transaction_repository.load_by_ids(
+        {current.transaction_id, replacement.transaction_id}, operation=operation
+    )
     replace_transaction(named, old_transaction_id=current.transaction_id, replacement=replacement)
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.replace_if_current_with_secure_object_writes(
-            current,
-            replacement,
-            (event_write,),
+            current, replacement, (event_write,), operation=operation
         ),
     )
 
@@ -1236,6 +1241,7 @@ def replace_transactions_and_events(
     opened: tuple[Transaction, ...],
     written: tuple[Transaction, ...],
     events: tuple[BucketEvent, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Make the stored rows of ``opened`` those of ``written`` and record ``events`` as one unit.
 
@@ -1255,15 +1261,13 @@ def replace_transactions_and_events(
             event_repository=event_repository,
             events=events,
             commit=lambda event_write: transaction_repository.replace_rows_if_current_with_secure_object_writes(
-                opened,
-                written,
-                (event_write,),
+                opened, written, (event_write,), operation=operation
             ),
         )
         return
     if not isinstance(transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
         raise InternalInvariantError("a multi-row ledger write requires keyed or revision-guarded persistence")
-    catalogue, revision = transaction_repository.load_revisioned()
+    catalogue, revision = transaction_repository.load_revisioned(operation=operation)
     rows = dict(catalogue.transactions)
     for row in opened:
         if rows.pop(row.transaction_id, None) != row:
@@ -1277,9 +1281,7 @@ def replace_transactions_and_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.save_if_revision_with_secure_object_writes(
-            updated,
-            expected_revision_id=revision,
-            extra_writes=(event_write,),
+            updated, expected_revision_id=revision, extra_writes=(event_write,), operation=operation
         ),
     )
 
@@ -1291,6 +1293,7 @@ def remove_transaction_and_events(
     current: Transaction,
     events: tuple[BucketEvent, ...],
     related_writes: tuple[SecureObjectWrite, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Remove the opened transaction ``current`` and record ``events`` as one unit.
 
@@ -1303,18 +1306,18 @@ def remove_transaction_and_events(
             event_repository=event_repository,
             events=events,
             commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
-                current,
-                (*related_writes, event_write),
+                current, (*related_writes, event_write), operation=operation
             ),
         )
         return
-    catalogue = remove_transaction(transaction_repository.load(), transaction_id=current.transaction_id)
+    catalogue = remove_transaction(
+        transaction_repository.load(operation=operation), transaction_id=current.transaction_id
+    )
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
-            catalogue,
-            (*related_writes, event_write),
+            catalogue, (*related_writes, event_write), operation=operation
         ),
     )
 

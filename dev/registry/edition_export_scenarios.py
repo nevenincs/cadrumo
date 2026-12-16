@@ -145,6 +145,7 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.iva_deduction_catalogue import iva_deduction_fact_kinds
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
@@ -241,8 +242,8 @@ __all__ = [
 ]
 
 
-def _presenter() -> PresenterIdentity:
-    """Build the example presenter on first use.
+def _presenter(operation: PinnedAuthorityOperation) -> PresenterIdentity:
+    """Build the example presenter on first use, validated under the scenario's pinned ``operation``.
 
     PresenterIdentity validates its tax_id through the published authority, so
     constructing one at module scope makes importing this module — and every
@@ -250,7 +251,8 @@ def _presenter() -> PresenterIdentity:
     whenever the published artifact is stale. Building it on demand keeps the
     dependency where it belongs, at the scenario that actually renders.
     """
-    return PresenterIdentity(tax_id="00000000T", full_name="Gestoría Prueba")
+    with validating_governed_facts(operation):
+        return PresenterIdentity(tax_id="00000000T", full_name="Gestoría Prueba")
 
 
 _TAXPAYER: Final = TaxpayerIdentityFacts(legal_name=None, given_name="Ana", surnames="Prueba", full_name="Ana Prueba")
@@ -258,24 +260,26 @@ _TAXPAYER: Final = TaxpayerIdentityFacts(legal_name=None, given_name="Ana", surn
 _CHARGE_IBAN: Final = "ES9121000418450200051332"
 
 
-def _m390_product_software_identity() -> AeatProductSoftwareIdentity:
+def _m390_product_software_identity(operation: PinnedAuthorityOperation) -> AeatProductSoftwareIdentity:
     """Build Modelo 390's example software identity on first use; see :func:`_presenter`."""
-    return AeatProductSoftwareIdentity(
-        program_identifier="C390",
-        developer_tax_id="Y0001006P",
-        evidence=(AeatProductSoftwareEvidence(reference="edition-round-trip:m390-software", digest="b" * 64),),
-    )
+    with validating_governed_facts(operation):
+        return AeatProductSoftwareIdentity(
+            program_identifier="C390",
+            developer_tax_id="Y0001006P",
+            evidence=(AeatProductSoftwareEvidence(reference="edition-round-trip:m390-software", digest="b" * 64),),
+        )
 
 
-def _product_software_identity() -> AeatProductSoftwareIdentity:
+def _product_software_identity(operation: PinnedAuthorityOperation) -> AeatProductSoftwareIdentity:
     """Build Modelo 303's example software identity on first use; see :func:`_presenter`."""
-    return AeatProductSoftwareIdentity(
-        program_identifier="C303",
-        developer_tax_id="Y0001006P",
-        evidence=(
-            AeatProductSoftwareEvidence(reference="aeat-software-registration:edition-round-trip", digest="a" * 64),
-        ),
-    )
+    with validating_governed_facts(operation):
+        return AeatProductSoftwareIdentity(
+            program_identifier="C303",
+            developer_tax_id="Y0001006P",
+            evidence=(
+                AeatProductSoftwareEvidence(reference="aeat-software-registration:edition-round-trip", digest="a" * 64),
+            ),
+        )
 
 
 _EVIDENCE: Final = FilingEvidenceReference(reference="edition-round-trip:m303-facts")
@@ -284,7 +288,7 @@ _M303_EXONERADO_ACTIVITY_SLOTS: Final = range(1, 7)
 _M303_PRORRATA_ACTIVITY_SLOTS: Final = range(1, 6)
 
 
-def _m303_differentiated_sectors() -> tuple[SectorDefinition, ...]:
+def _m303_differentiated_sectors(*, authority: GovernedFactSource) -> tuple[SectorDefinition, ...]:
     """Modelo 303's two differentiated sectors, built on demand rather than at import.
 
     `SectorDiferenciadoLetra` is an opaque registry-projected token: it refuses
@@ -300,7 +304,7 @@ def _m303_differentiated_sectors() -> tuple[SectorDefinition, ...]:
     construction of a projected token is the anti-pattern that has broken this
     import chain repeatedly; this is one instance of it removed.
     """
-    letters = prorrata_sector_letters()
+    letters = prorrata_sector_letters(authority=authority)
     return (
         SectorDefinition(sector_id="a", letra=letters[0], member_activity_codes=("4711",)),
         SectorDefinition(sector_id="b", letra=letters[1], member_activity_codes=("6820",)),
@@ -427,23 +431,22 @@ def m303_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m303_producer_snapshot(period: Period) -> FilingProducerSnapshot:
-    """Build the scenario's facts from one published bundled generation.
+def _m303_producer_snapshot(period: Period, operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
+    """Build the scenario's facts from the round trip's one pinned operation.
 
     The edition snapshot, the governed facts and the regimen calculation all
-    read the same pinned operation, so the facts never mix a source compile
-    with the published generation, and building them does not compile the
-    whole bundled registry.
+    read that operation, so the facts never mix a source compile with the
+    published generation, and building them does not compile the whole
+    bundled registry.
     """
-    with bundled_indexed_authority().operation() as operation:
-        registry_snapshot = operation.snapshot(
-            str(Modelo("303")), filing_year=period.filing_year, period=period.registry_token
-        )
-        m303_filing_facts = _m303_filing_facts(
-            period,
-            registry_snapshot=registry_snapshot,
-            operation=operation,
-        )
+    registry_snapshot = operation.snapshot(
+        str(Modelo("303")), filing_year=period.filing_year, period=period.registry_token
+    )
+    m303_filing_facts = _m303_filing_facts(
+        period,
+        registry_snapshot=registry_snapshot,
+        operation=operation,
+    )
     profile = ModeloIVAProfile(
         tax_territory=M303TaxTerritory.from_registry("common_regime"),
         regime_composition=M303RegimeComposition.from_registry("general"),
@@ -456,7 +459,7 @@ def _m303_producer_snapshot(period: Period) -> FilingProducerSnapshot:
         modelo=Modelo("303"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=profile,
         elections=FilingElectionFacts(
             result_disposition=ResultDisposition.DOMICILIACION,
@@ -468,6 +471,7 @@ def _m303_producer_snapshot(period: Period) -> FilingProducerSnapshot:
         refund_account=None,
         charge_account=ChargeAccount(iban=_CHARGE_IBAN),
         m303_filing_facts=m303_filing_facts,
+        authority=operation,
     )
 
 
@@ -543,7 +547,7 @@ def _m303_regimen_simplificado_evidence(
         scope=m303_regime_composition_simplified_scope("simplified", authority=operation)
     )
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
-        registry_snapshot=registry_snapshot, scope_decision=scope
+        registry_snapshot=registry_snapshot, scope_decision=scope, authority=operation
     )
     activity, epigrafe = next(
         (activity, activity.iae_epigrafe)
@@ -612,27 +616,31 @@ def _m303_prorrata_provisional_source(
     prior_year = period.filing_year - 1
     if prior_year >= operation.supported_filing_years().floor:
         prior_snapshot_ref = operation.snapshot(str(Modelo("303")), filing_year=prior_year, period="4T").snapshot_ref
-        return carried_prior_definitiva_prorrata_provenance(), None, (prior_snapshot_ref,)
-    return require_prorrata_provenance("inicio_actividad"), "edition-round-trip:prorrata:inicio-actividad", ()
+        return carried_prior_definitiva_prorrata_provenance(authority=operation), None, (prior_snapshot_ref,)
+    return (
+        require_prorrata_provenance("inicio_actividad", authority=operation),
+        "edition-round-trip:prorrata:inicio-actividad",
+        (),
+    )
 
 
 def _m303_prorrata_register(period: Period, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
     """A general-regime register carrying the prior year's definitive percentage for the common and both sectors."""
     provenance, reference, snapshot_refs = _m303_prorrata_provisional_source(period, operation=operation)
     return ProrrataRegister(
-        sector_definitions=_m303_differentiated_sectors(),
+        sector_definitions=_m303_differentiated_sectors(authority=operation),
         entries=tuple(
             ProrrataRegisterEntry(
                 ejercicio=period.filing_year,
                 sector_id=sector_id,
-                regime=general_prorrata_register_regime(),
+                regime=general_prorrata_register_regime(authority=operation),
                 especial_transition=None,
                 provisional_percentage=Decimal("50"),
                 provisional_provenance=provenance,
                 authorisation_reference=reference,
                 source_registry_snapshot_refs=snapshot_refs,
             )
-            for sector_id in (None, *(sector.sector_id for sector in _m303_differentiated_sectors()))
+            for sector_id in (None, *(sector.sector_id for sector in _m303_differentiated_sectors(authority=operation)))
         ),
         activity_rows=tuple(
             ProrrataActivityRow(
@@ -667,7 +675,7 @@ def _m303_differentiated_contributions(
             base_amount=Decimal("100"),
             deducible_iva_amount=Decimal("20"),
         )
-        for sector in _m303_differentiated_sectors()
+        for sector in _m303_differentiated_sectors(authority=operation)
         for index, kind in enumerate(kinds, start=1)
     )
 
@@ -693,12 +701,12 @@ def m390_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m390_producer_snapshot() -> FilingProducerSnapshot:
+def _m390_producer_snapshot(operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
     return build_filing_producer_snapshot(
         modelo=Modelo("390"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=GeneralFilingProfileFacts(),
         elections=FilingElectionFacts(
             result_disposition=ResultDisposition.NEGATIVA,
@@ -710,6 +718,7 @@ def _m390_producer_snapshot() -> FilingProducerSnapshot:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -733,12 +742,12 @@ def m131_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m131_producer_snapshot() -> FilingProducerSnapshot:
+def _m131_producer_snapshot(operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
     return build_filing_producer_snapshot(
         modelo=Modelo("131"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=GeneralFilingProfileFacts(),
         elections=FilingElectionFacts(
             result_disposition=ResultDisposition.INGRESO,
@@ -750,6 +759,7 @@ def _m131_producer_snapshot() -> FilingProducerSnapshot:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -850,13 +860,16 @@ def m193_export_scenario(period: Period) -> EditionExportScenario:
 # ── modelos whose export path asks for no draft input ───────────────────────
 
 
-def _scenario_software_identity(modelo_id: str) -> AeatProductSoftwareIdentity:
-    """Validate synthetic software evidence inside the candidate fact scope."""
-    return AeatProductSoftwareIdentity(
-        program_identifier=f"C{modelo_id}",
-        developer_tax_id="Y0001006P",
-        evidence=(AeatProductSoftwareEvidence(reference=f"edition-round-trip:m{modelo_id}-software", digest="c" * 64),),
-    )
+def _scenario_software_identity(modelo_id: str, operation: PinnedAuthorityOperation) -> AeatProductSoftwareIdentity:
+    """Validate synthetic software evidence under the scenario's pinned ``operation``."""
+    with validating_governed_facts(operation):
+        return AeatProductSoftwareIdentity(
+            program_identifier=f"C{modelo_id}",
+            developer_tax_id="Y0001006P",
+            evidence=(
+                AeatProductSoftwareEvidence(reference=f"edition-round-trip:m{modelo_id}-software", digest="c" * 64),
+            ),
+        )
 
 
 def m200_export_scenario(
@@ -993,14 +1006,17 @@ def m200_one_row_per_family() -> Modelo200ProjectionRows:
 
 
 def _m200_producer_snapshot(
-    *, result_disposition: ResultDisposition, projection_rows: Modelo200ProjectionRows
+    operation: PinnedAuthorityOperation,
+    *,
+    result_disposition: ResultDisposition,
+    projection_rows: Modelo200ProjectionRows,
 ) -> FilingProducerSnapshot:
     """The Modelo 200 snapshot whose typed rows feed the layout's projection pages."""
     return build_filing_producer_snapshot(
         modelo=Modelo("200"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=Modelo200ProfileFacts(projection_rows=projection_rows),
         elections=FilingElectionFacts(
             result_disposition=result_disposition,
@@ -1012,6 +1028,7 @@ def _m200_producer_snapshot(
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -1025,12 +1042,12 @@ def m222_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m222_producer_snapshot(period: Period) -> FilingProducerSnapshot:
+def _m222_producer_snapshot(period: Period, operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
     return build_filing_producer_snapshot(
         modelo=Modelo("222"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=Modelo222ProfileFacts(
             numero_grupo="0001/25",
             entidad_dominante_identificacion="B00010082",
@@ -1048,6 +1065,7 @@ def _m222_producer_snapshot(period: Period) -> FilingProducerSnapshot:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -1060,12 +1078,12 @@ def m296_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m296_producer_snapshot(period: Period) -> FilingProducerSnapshot:
+def _m296_producer_snapshot(period: Period, operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
     return build_filing_producer_snapshot(
         modelo=Modelo("296"),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=Modelo296ProfileFacts(
             ejercicio=str(period.filing_year),
             nif_del_declarante=SYNTHETIC_TAX_ID,
@@ -1085,6 +1103,7 @@ def _m296_producer_snapshot(period: Period) -> FilingProducerSnapshot:
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -1115,7 +1134,7 @@ def general_export_scenario(modelo_id: str, period: Period) -> EditionExportScen
 
 
 def _general_producer_snapshot(
-    modelo_id: str, *, amendment_evidence: AmendmentEvidence | None = None
+    modelo_id: str, operation: PinnedAuthorityOperation, *, amendment_evidence: AmendmentEvidence | None = None
 ) -> FilingProducerSnapshot:
     """The general-profile producer snapshot the no-input scenarios render through.
 
@@ -1127,7 +1146,7 @@ def _general_producer_snapshot(
         modelo=Modelo(modelo_id),
         taxpayer_tax_id=SYNTHETIC_TAX_ID,
         taxpayer_identity=_TAXPAYER,
-        presenter=_presenter(),
+        presenter=_presenter(operation),
         model_profile=GeneralFilingProfileFacts(),
         elections=FilingElectionFacts(
             result_disposition=ResultDisposition.NEGATIVA,
@@ -1139,6 +1158,7 @@ def _general_producer_snapshot(
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=operation,
     )
 
 
@@ -1167,9 +1187,10 @@ def m322_export_scenario(period: Period) -> EditionExportScenario:
     )
 
 
-def _m322_producer_snapshot() -> FilingProducerSnapshot:
+def _m322_producer_snapshot(operation: PinnedAuthorityOperation) -> FilingProducerSnapshot:
     return _general_producer_snapshot(
         "322",
+        operation,
         amendment_evidence=AmendmentEvidence(
             kind=FilingDeclarationKind.COMPLEMENTARIA,
             m303_rectificativa_motive=None,

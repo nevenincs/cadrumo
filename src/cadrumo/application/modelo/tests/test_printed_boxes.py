@@ -109,6 +109,7 @@ def _m390_form_and_boxes(
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
         calculation_diagnostics=(_unresolved_imports(),),
+        authority=operation,
     )
     return snapshot, form, snapshot_printed_boxes(operation, snapshot)
 

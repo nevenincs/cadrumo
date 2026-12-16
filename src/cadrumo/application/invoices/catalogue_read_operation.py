@@ -315,8 +315,8 @@ class InvoiceCatalogueReadExecutor:
             if movements.bucket_id != profile:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             if isinstance(payload, InvoiceViewRequest):
-                return _capture_invoice_view(payload, ports, movements)
-            return _capture_invoice_page(payload, ports, movements)
+                return _capture_invoice_view(payload, ports, movements, authority=operation)
+            return _capture_invoice_page(payload, ports, movements, authority=operation)
 
     async def execute(
         self, request: OperationRequest[InvoiceListRequest | InvoiceViewRequest], context: OperationExecutorContext
@@ -352,7 +352,10 @@ def _own_invoices(catalogue: StoredInvoiceCatalogue, profile: str) -> StoredInvo
 
 
 def _linked_movements(
-    invoices: Sequence[Invoice], movements: TransactionCatalogueRepositoryProtocol
+    invoices: Sequence[Invoice],
+    movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> Mapping[str, Mapping[str, Transaction]]:
     """Return, for each of ``invoices``, the movements linked to it, read by key.
 
@@ -361,10 +364,12 @@ def _linked_movements(
     citing movements by key is read whole instead.
     """
     if not isinstance(movements, InvoiceCitingMovementsReaderProtocol):
-        transactions = movements.load().transactions
+        transactions = movements.load(operation=operation).transactions
         return {invoice.invoice_id: transactions for invoice in invoices}
     # One keyed read answers for every invoice listed; a read per invoice made a page cost its length in queries.
-    citing = movements.transaction_ids_citing_invoices(tuple(invoice.invoice_id for invoice in invoices))
+    citing = movements.transaction_ids_citing_invoices(
+        tuple(invoice.invoice_id for invoice in invoices), operation=operation
+    )
     named: dict[str, list[str]] = {}
     for invoice in invoices:
         ids = list(invoice.linked_transaction_ids)
@@ -373,7 +378,7 @@ def _linked_movements(
         ids.extend(citing[invoice.invoice_id])
         named[invoice.invoice_id] = list(dict.fromkeys(ids))
     wanted = {transaction_id for ids in named.values() for transaction_id in ids}
-    stored: Mapping[str, Transaction] = movements.load_by_ids(wanted).transactions
+    stored: Mapping[str, Transaction] = movements.load_by_ids(wanted, operation=operation).transactions
     return {
         invoice_id: {transaction_id: stored[transaction_id] for transaction_id in ids if transaction_id in stored}
         for invoice_id, ids in named.items()
@@ -397,6 +402,8 @@ def _capture_invoice_page(
     payload: InvoiceListRequest,
     ports: InvoiceInspectionReadPorts,
     movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> InvoiceListResult:
     """Read one page of the list: the index names it, and only its invoices and their movements are read."""
     profile = str(payload.profile_id)
@@ -411,8 +418,8 @@ def _capture_invoice_page(
     named = _named_invoice_ids(payload, ports)
     more = named is None
     if named is not None:
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named), profile)
-        found = (stored.get(invoice_id) for invoice_id in stored.invoice_ids())
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named, operation=authority), profile)
+        found = (stored.get(invoice_id, authority=authority) for invoice_id in stored.invoice_ids())
         chosen = sorted(
             (
                 invoice
@@ -429,11 +436,14 @@ def _capture_invoice_page(
             limit=limit, after=position, issued_from=payload.issued_from, issued_to=payload.issued_to
         )
         more = len(pairs) == limit
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(invoice_id for _, invoice_id in pairs), profile)
+        stored = _own_invoices(
+            ports.invoices.load_authenticated_by_ids((invoice_id for _, invoice_id in pairs), operation=authority),
+            profile,
+        )
         for index, pair in enumerate(pairs):
             position = pair
             # An invoice removed since the index was read is simply not listed.
-            invoice = stored.get(pair[1])
+            invoice = stored.get(pair[1], authority=authority)
             if invoice is None or (payload.kind is not None and invoice.kind is not payload.kind):
                 continue
             chosen.append(invoice)
@@ -441,12 +451,14 @@ def _capture_invoice_page(
                 more = more or index < len(pairs) - 1
                 break
     documents = InvoiceDocumentIndex.read(ports.documents) if chosen else InvoiceDocumentIndex({})
-    linked = _linked_movements(chosen, movements)
+    linked = _linked_movements(chosen, movements, operation=authority)
     return InvoiceListResult(
         profile_id=payload.profile_id,
         kind=payload.kind,
         items=tuple(
-            CatalogueInvoiceSnapshot.from_invoice(invoice, documents=documents, transactions=linked[invoice.invoice_id])
+            CatalogueInvoiceSnapshot.from_invoice(
+                invoice, documents=documents, transactions=linked[invoice.invoice_id], authority=authority
+            )
             for invoice in chosen
         ),
         next_cursor=(
@@ -465,14 +477,18 @@ def _capture_invoice_view(
     payload: InvoiceViewRequest,
     ports: InvoiceInspectionReadPorts,
     movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> InvoiceViewResult:
     """Read the one invoice the selector names: its id from the index, then its row and its movements."""
     selector = payload.invoice_id.strip()
     try:
         candidates = ports.invoices.invoice_ids_with_prefix(selector) if selector else ()
         invoice_id = select_catalogue_invoice_id(candidates, payload.invoice_id)
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids((invoice_id,)), str(payload.profile_id))
-        invoice = stored.get(invoice_id)
+        stored = _own_invoices(
+            ports.invoices.load_authenticated_by_ids((invoice_id,), operation=authority), str(payload.profile_id)
+        )
+        invoice = stored.get(invoice_id, authority=authority)
         if invoice is None:
             raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=selector)
     except InvoiceLookupRefusedError as exc:
@@ -482,7 +498,8 @@ def _capture_invoice_view(
             invoice=CatalogueInvoiceSnapshot.from_invoice(
                 invoice,
                 documents=InvoiceDocumentIndex.read(ports.documents),
-                transactions=_linked_movements((invoice,), movements)[invoice_id],
+                transactions=_linked_movements((invoice,), movements, operation=authority)[invoice_id],
+                authority=authority,
             )
         )
     return InvoiceViewResult(profile_id=payload.profile_id, invoice_id=payload.invoice_id, outcome=outcome)

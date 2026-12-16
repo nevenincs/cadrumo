@@ -46,7 +46,7 @@ import pytest
 
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.components import IvaKindApplicability, registry_component_catalogue
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
@@ -72,9 +72,9 @@ _DEFAULT_EU_MEMBER_STATE = "DE"
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _component_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _transaction(
@@ -165,23 +165,23 @@ def _direction_for(kind: InvoiceKind) -> TransactionDirection:
     raise AssertionError(f"no ledger direction maps to {kind!r}")
 
 
-def _non_arising_pairs() -> list[tuple[IvaCategory, InvoiceKind]]:
+def _non_arising_pairs(operation: PinnedAuthorityOperation) -> list[tuple[IvaCategory, InvoiceKind]]:
     """Every pair the table declares impossible, read at runtime."""
     return [
         (category, kind)
-        for (category, kind), row in registry_component_catalogue(effective_date=_ON_DATE).items()
+        for (category, kind), row in registry_component_catalogue(effective_date=_ON_DATE, authority=operation).items()
         if row.applicability == IvaKindApplicability.from_registry("does_not_arise")
     ]
 
 
-def test_the_table_declares_pairs_to_guard() -> None:
+def test_the_table_declares_pairs_to_guard(pinned_operation: PinnedAuthorityOperation) -> None:
     """Anti-vacuity. Without it, an emptied table makes every check below agree.
 
     Deliberately "at least one" rather than a count: the number is today's
     table, and pinning it would turn a legitimate new declaration into a red
     gate while detecting nothing about the guard itself.
     """
-    assert _non_arising_pairs(), (
+    assert _non_arising_pairs(pinned_operation), (
         "the component table declares no non-arising pair, so the guard below has nothing to refuse "
         "and these tests assert nothing"
     )
@@ -254,7 +254,7 @@ def test_an_ordinary_two_sided_category_is_untouched_on_both_sides() -> None:
         assert len(observations) == 1
 
 
-def test_every_declared_non_arising_pair_is_refused_at_ingest() -> None:
+def test_every_declared_non_arising_pair_is_refused_at_ingest(pinned_operation: PinnedAuthorityOperation) -> None:
     """The population is the table's, so a pair added later is covered unedited.
 
     Some pairs are unconstructible as a ledger row and some are refused earlier
@@ -266,7 +266,7 @@ def test_every_declared_non_arising_pair_is_refused_at_ingest() -> None:
     refused_here: list[str] = []
     refused_elsewhere: list[str] = []
     unconstructible: list[str] = []
-    for category, kind in _non_arising_pairs():
+    for category, kind in _non_arising_pairs(pinned_operation):
         label = f"{category.value}/{kind.value}"
         try:
             transaction = _transaction(
@@ -291,7 +291,9 @@ def test_every_declared_non_arising_pair_is_refused_at_ingest() -> None:
     )
 
 
-def test_the_refusal_names_the_counterpart_the_operator_probably_meant() -> None:
+def test_the_refusal_names_the_counterpart_the_operator_probably_meant(
+    pinned_operation: PinnedAuthorityOperation,
+) -> None:
     """An operator told only "this cannot arise" will guess at the fix.
 
     The table's own note names the category that IS this side's counterpart, so
@@ -307,7 +309,7 @@ def test_the_refusal_names_the_counterpart_the_operator_probably_meant() -> None
     catalogue = TransactionCatalogue.model_validate({"transactions": {transaction.transaction_id: transaction}})
     detail = aggregate_iva_ledger_observations(catalogue, period=_PERIOD).issues[0].detail
 
-    note = registry_component_catalogue(effective_date=_ON_DATE)[
+    note = registry_component_catalogue(effective_date=_ON_DATE, authority=pinned_operation)[
         (IvaCategory("intra_community_supply"), InvoiceKind.RECEIVED)
     ].retencion_note
     assert IvaCategory("intra_community_acquisition_reverse_charge").value in note, (

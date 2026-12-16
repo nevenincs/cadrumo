@@ -28,6 +28,7 @@ from __future__ import annotations
 from datetime import date
 
 from ...core.config import Settings
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .preflight import Preflight
 from .protocols import AuthProviderProbe, DeadlineWindowChecker, ModeloDraftLike, SubmissionRepositoryProtocol
 
@@ -79,6 +80,7 @@ class SubmissionEngine:
         today: date,
         skip_deadline_window: bool = False,
         skip_auth_readiness: bool = False,
+        authority: GovernedFactSource,
     ) -> None:
         """Run preflight gates without browser work or AEAT writes.
 
@@ -94,10 +96,12 @@ class SubmissionEngine:
                 readiness gate is skipped. Local build/verify/file/export
                 purposes pass this; only live/AEAT-touching callers leave
                 it enabled.
+            authority: Governed-fact authority the caller holds.
         """
         self._preflight.check(
             draft,
             today=today,
             skip_deadline_window=skip_deadline_window,
             skip_auth_readiness=skip_auth_readiness,
+            authority=authority,
         )

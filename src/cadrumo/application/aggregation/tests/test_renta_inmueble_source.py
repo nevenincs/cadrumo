@@ -12,6 +12,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.gasto_capital_inmobiliario import (
@@ -74,7 +75,9 @@ def _cents(value: Decimal) -> Decimal:
 
 
 def _concepts(year: int) -> GastoCapitalInmobiliarioCatalogue:
-    return resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31))
+    return resolve_gasto_capital_inmobiliario_catalogue(
+        effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+    )
 
 
 def _terms(year: int) -> RentaInmuebleTerms:

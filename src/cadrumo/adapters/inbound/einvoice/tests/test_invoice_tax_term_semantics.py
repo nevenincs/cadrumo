@@ -41,6 +41,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.einvoice.parsers import parse_einvoice_document
 from cadrumo.application.ledger.closure_findings import closure_findings
@@ -100,7 +101,9 @@ class TestTheProducerEmitsTheIdentitysCuotaTerm:
     """
 
     def test_the_bundled_recargo_document_yields_cuota_alone(self) -> None:
-        parsed = parse_einvoice_document((_CORPUS / _RECARGO_DOCUMENT).read_bytes())
+        parsed = parse_einvoice_document(
+            (_CORPUS / _RECARGO_DOCUMENT).read_bytes(), authority=pinned_operation_for_tests()
+        )
 
         assert parsed.taxable_base == _BASE
         assert parsed.iva_amount == _CUOTA, "the cuota term must exclude the recargo carried beside it"
@@ -114,7 +117,9 @@ class TestTheProducerEmitsTheIdentitysCuotaTerm:
         checked the breakdown and the surcharge but never the scalar the
         breakdown is supposed to sum to.
         """
-        parsed = parse_einvoice_document((_CORPUS / _RECARGO_DOCUMENT).read_bytes())
+        parsed = parse_einvoice_document(
+            (_CORPUS / _RECARGO_DOCUMENT).read_bytes(), authority=pinned_operation_for_tests()
+        )
 
         band_cuotas = sum(
             (cuota for _rate, _base, cuota in parsed.iva_breakdown if cuota is not None),
@@ -125,7 +130,9 @@ class TestTheProducerEmitsTheIdentitysCuotaTerm:
 
     def test_the_printed_total_closes_over_the_produced_terms(self) -> None:
         """The regression, stated as arithmetic rather than as a finding kind."""
-        parsed = parse_einvoice_document((_CORPUS / _RECARGO_DOCUMENT).read_bytes())
+        parsed = parse_einvoice_document(
+            (_CORPUS / _RECARGO_DOCUMENT).read_bytes(), authority=pinned_operation_for_tests()
+        )
         assert parsed.taxable_base is not None
         assert parsed.iva_amount is not None
         assert parsed.recargo_amount is not None
@@ -138,7 +145,9 @@ class TestTheConsumerAcceptsACorrectRecargoInvoiceAndStillCatchesABrokenOne:
 
     def test_a_recargo_document_whose_arithmetic_closes_raises_no_closure_finding(self) -> None:
         """The regression: the defect's own input shape, driven end to end."""
-        parsed = parse_einvoice_document((_CORPUS / _RECARGO_DOCUMENT).read_bytes())
+        parsed = parse_einvoice_document(
+            (_CORPUS / _RECARGO_DOCUMENT).read_bytes(), authority=pinned_operation_for_tests()
+        )
         draft = _draft(
             taxable_base=parsed.taxable_base,
             iva_amount=parsed.iva_amount,

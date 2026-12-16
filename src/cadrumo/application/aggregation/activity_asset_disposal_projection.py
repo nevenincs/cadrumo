@@ -293,7 +293,7 @@ class ActivityAssetBajaReader:
         """Return the day the element was acquired: stated on it, or the day of its acquisition row."""
         if revision.declared_acquisition_date is not None:
             return revision.declared_acquisition_date
-        row = revision.acquisition_row_in(self._transactions.load().transactions)
+        row = revision.acquisition_row_in(self._transactions.load(operation=self._operation).transactions)
         return None if row is None else transaction_filing_date(row)
 
     def _figures(
@@ -445,7 +445,7 @@ class ActivityAssetBajaReader:
         )
         if token != str(irpf_estimation_regime_objetiva_token(authority=self._operation)):
             return ActivityAssetDisposalRoute.EXCESS_DIRECT_ESTIMATION
-        activity = revision.activity_in(self._transactions.load().transactions)
+        activity = revision.activity_in(self._transactions.load(operation=self._operation).transactions)
         agrarian = frozenset(
             TipoActividad(code)
             for code in tipo_actividad_code_set(

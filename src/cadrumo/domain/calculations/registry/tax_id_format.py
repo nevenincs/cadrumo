@@ -16,6 +16,7 @@ from .facts.payloads import GovernedFactFamily, MappingFactPayload
 from .facts.resolution import MappingFactQuery, ResolvedGovernedFact, ResolvedMappingFact
 from .facts.schema import GovernedFactCatalogue
 from .form_codes import form_codes_in_scope
+from .governed_fact_boundary import require_explicit_authority
 from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
@@ -154,7 +155,7 @@ def tax_id_format_value(
     key: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Resolve one declaration through the established runtime authority."""
     selected_authority = require_governed_fact_authority(authority, subject="Spanish tax-ID format")
@@ -182,10 +183,10 @@ def tax_id_format_value(
 def runtime_tax_id_format(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpanishTaxIdFormat:
-    """Resolve the format from the established authority operation or scope."""
-    selected_authority = require_governed_fact_authority(authority, subject="Spanish tax-ID format")
+    """Resolve the format from the caller's explicit authority."""
+    selected_authority = require_explicit_authority(authority, subject="Spanish tax-ID format")
     return tax_id_format(selected_authority, effective_date=effective_date or today_madrid())
 
 
@@ -209,7 +210,8 @@ def require_spanish_tax_id_width(value: str | None) -> str | None:
 @pydantic_validation_boundary
 def _validate_subject_tax_id(value: str) -> str:
     """Validate an ordinary runtime subject against the established artifact."""
-    return validate_spanish_tax_id(value, runtime_tax_id_format())
+    authority = require_governed_fact_authority(None, subject="subject tax ID")
+    return validate_spanish_tax_id(value, runtime_tax_id_format(authority=authority))
 
 
 type SubjectTaxId = Annotated[str, AfterValidator(_validate_subject_tax_id)]

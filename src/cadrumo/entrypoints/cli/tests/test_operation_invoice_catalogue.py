@@ -61,7 +61,10 @@ def _record() -> tuple[Invoice, CatalogueInvoiceSnapshot]:
             rate_provider=exchange_rate_provider(),
             operation=operation,
         )
-    return invoice, CatalogueInvoiceSnapshot.from_invoice(invoice, documents=InvoiceDocumentIndex.from_manifests(()))
+        snapshot = CatalogueInvoiceSnapshot.from_invoice(
+            invoice, documents=InvoiceDocumentIndex.from_manifests(()), authority=operation
+        )
+    return invoice, snapshot
 
 
 def _client(monkeypatch: pytest.MonkeyPatch) -> None:

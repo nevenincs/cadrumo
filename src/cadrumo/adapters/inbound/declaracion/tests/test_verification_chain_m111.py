@@ -34,6 +34,7 @@ from pathlib import Path
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.inventory import FIXTURES_DIR
 from .parser_boundary_support import specimen_period
@@ -114,6 +115,7 @@ def test_verification_chain_m111_parses_each_committed_render(
     year: int,
     period: str,
     expected_extracted_casillas: frozenset[CasillaId],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Each committed M111 render parses to exactly the casilla set it declares.
 
@@ -149,11 +151,7 @@ def test_verification_chain_m111_parses_each_committed_render(
     # about the placeholder amounts that flow through it.
     inputs = decimal_inputs_from_extracted_values(extracted, excluding=COMPUTED_CASILLAS_M111)
     engine_values = calculate_engine_values_from_inputs(
-        modelo="111",
-        year=year,
-        period=period,
-        label=pdf_stem,
-        inputs=inputs,
+        modelo="111", year=year, period=period, label=pdf_stem, inputs=inputs, authority=operation
     )
     for computed_id in (_M111_RETENCIONES_TOTAL_CASILLA, _M111_RESULTADO_CASILLA):
         assert isinstance(engine_values.get(computed_id), Decimal), (
@@ -163,7 +161,7 @@ def test_verification_chain_m111_parses_each_committed_render(
         )
 
 
-def test_verification_chain_m111_aggregates_the_epigrafes_the_orden_names() -> None:
+def test_verification_chain_m111_aggregates_the_epigrafes_the_orden_names(operation: PinnedAuthorityOperation) -> None:
     """Casilla 28 sums exactly the nine epígrafes, and casilla 30 subtracts 29.
 
     GROUNDING: the órden's stated aggregation rule, not a numeric example.
@@ -189,6 +187,7 @@ def test_verification_chain_m111_aggregates_the_epigrafes_the_orden_names() -> N
         period="1T",
         label="M111/probe/aggregation",
         inputs={**_M111_EPIGRAFE_PROBES, _M111_PAGOS_ANTERIORES_CASILLA: _M111_PAGOS_ANTERIORES_PROBE},
+        authority=operation,
     )
 
     expected_28 = sum(_M111_EPIGRAFE_PROBES[leaf] for leaf in _M111_RETENCIONES_TOTAL_LEAVES)

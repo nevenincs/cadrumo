@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Mapping
 from dataclasses import dataclass, is_dataclass
-from importlib import import_module
+from importlib.util import resolve_name
 from pathlib import Path
 from types import UnionType
 from typing import Union, get_args, get_origin
@@ -152,9 +152,74 @@ def test_the_walk_reaches_the_nested_pairs_it_guards() -> None:
     assert len(generation.pairs) > 40
 
 
+def _qualified(value: object) -> tuple[str, str]:
+    module, name = getattr(value, "__module__", None), getattr(value, "__qualname__", None)
+    assert isinstance(module, str) and isinstance(name, str)
+    return module, name
+
+
+def _import_source(node: ast.ImportFrom, package: str) -> str:
+    return resolve_name("." * node.level + (node.module or ""), package) if node.level else node.module or ""
+
+
+def _mirror_roots(source: str, module: str, package: str, label: str) -> tuple[set[tuple[str, str]], list[str]]:
+    """Resolve each project_public_mirror call's two type names to (defining module, name) through the AST alone."""
+    tree = ast.parse(source)
+    bindings: dict[str, tuple[str, str]] = {}
+    aliases: set[str] = set()
+    subscripts: dict[str, ast.expr] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.asname is not None and alias.asname != alias.name:
+                    aliases.add(alias.asname)
+                elif alias.name != "*":
+                    bindings[alias.name] = (_import_source(node, package), alias.name)
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            bindings[node.name] = (module, node.name)
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            subscripts[node.targets[0].id] = node.value
+
+    problems: list[str] = []
+
+    def resolve(name: str, *, nested: bool) -> tuple[str, str] | None:
+        if name in bindings:
+            return bindings[name]
+        if name in subscripts and not nested:
+            value = subscripts[name]
+            arguments = value.slice if isinstance(value, ast.Subscript) else None
+            names = arguments.elts if isinstance(arguments, ast.Tuple) else [arguments]
+            if (
+                isinstance(value, ast.Subscript)
+                and isinstance(value.value, ast.Name)
+                and all(isinstance(item, ast.Name) for item in names)
+            ):
+                base = resolve(value.value.id, nested=True)
+                members = [resolve(item.id, nested=True) for item in names if isinstance(item, ast.Name)]
+                if base is not None and None not in members:
+                    return base[0], f"{base[1]}[{', '.join(member[1] for member in members if member)}]"
+                return None
+        problems.append(f"{label}: {name} is bound by an alias, attribute, star import or unsupported assignment")
+        return None
+
+    called: set[tuple[str, str]] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "project_public_mirror":
+            pair = node.args[1:3]
+            if len(pair) != 2 or not all(isinstance(arg, ast.Name) for arg in pair):
+                problems.append(f"{label}: project_public_mirror roots are not two plain names")
+                continue
+            resolved = [resolve(arg.id, nested=False) for arg in pair if isinstance(arg, ast.Name)]
+            if None not in resolved:
+                called.update(root for root in resolved if root is not None)
+    return called, problems
+
+
 def test_every_production_projection_root_is_enrolled() -> None:
-    enrolled = {(id(canonical), id(public)) for canonical, public in _ENROLLED}
-    called: set[tuple[int, int]] = set()
+    enrolled = {_qualified(root) for pair in _ENROLLED for root in pair}
+    called: set[tuple[str, str]] = set()
+    problems: list[str] = []
     package_root = _APPLICATION_ROOT.parent
     for path in package_root.rglob("*.py"):
         if "tests" in path.parts or path.name == "public_mirror.py":
@@ -162,18 +227,63 @@ def test_every_production_projection_root_is_enrolled() -> None:
         source = path.read_text(encoding="utf-8")
         if "project_public_mirror(" not in source:
             continue
-        module = import_module(".".join((package_root.name, *path.relative_to(package_root).with_suffix("").parts)))
-        for node in ast.walk(ast.parse(source)):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "project_public_mirror"
-            ):
-                canonical, public = node.args[1], node.args[2]
-                # Each root names module-level types, so the enrolment compares the types themselves.
-                assert isinstance(canonical, ast.Name) and isinstance(public, ast.Name)
-                called.add((id(getattr(module, canonical.id)), id(getattr(module, public.id))))
+        parts = (package_root.name, *path.relative_to(package_root).with_suffix("").parts)
+        package = ".".join(parts if path.name == "__init__.py" else parts[:-1])
+        module = ".".join(parts[:-1] if path.name == "__init__.py" else parts)
+        found, refused = _mirror_roots(source, module, package, str(path.relative_to(package_root)))
+        called |= found
+        problems += refused
+    assert problems == []
     assert called == enrolled
+    home = (
+        "cadrumo.application.workbench_generation_contracts",
+        "WorkbenchGenerationProjectionResultV1[HomeProjectionV1]",
+    )
+    assert home in called
+
+
+_MIRROR_FIXTURE = """
+from .contracts import Canonical, Generic{imports}
+
+class Local:
+    pass
+
+Parametrized = Generic[Canonical]
+Nested = Generic[Generic[Canonical]]
+{body}
+"""
+
+
+def _fixture_roots(body: str, imports: str = "") -> tuple[set[tuple[str, str]], list[str]]:
+    return _mirror_roots(_MIRROR_FIXTURE.format(body=body, imports=imports), "pkg.sub.mod", "pkg.sub", "mod.py")
+
+
+def test_the_mirror_resolver_names_local_imported_and_parametrized_roots() -> None:
+    called, problems = _fixture_roots(
+        "project_public_mirror(x, Canonical, Local)\nproject_public_mirror(x, Parametrized, Local)"
+    )
+    assert problems == []
+    assert called == {
+        ("pkg.sub.contracts", "Canonical"),
+        ("pkg.sub.mod", "Local"),
+        ("pkg.sub.contracts", "Generic[Canonical]"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("body", "imports"),
+    [
+        ("project_public_mirror(x, Aliased, Local)", "\nfrom .contracts import Canonical as Aliased"),
+        ("project_public_mirror(x, contracts.Canonical, Local)", ""),
+        ("project_public_mirror(x, Starred, Local)", "\nfrom .other import *"),
+        ("project_public_mirror(x, Nested, Local)", ""),
+    ],
+)
+def test_the_mirror_resolver_refuses_every_other_binding(body: str, imports: str) -> None:
+    called, problems = _fixture_roots(body, imports)
+    assert len(problems) == 1
+    assert problems[0].startswith("mod.py:")
+    assert called == set()
 
 
 class _Child(BaseModel):

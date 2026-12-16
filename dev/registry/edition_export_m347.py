@@ -24,11 +24,13 @@ def third_party_export_inputs(period: Period) -> ModeloInputs:
     effective_date = date(period.filing_year, 12, 31)
     with validating_governed_facts(authority):
         inputs: dict[str, ModeloInputValue] = dict(
-            resolve_invoice_binding_values(snapshot.revision, observations, effective_date=effective_date)
+            resolve_invoice_binding_values(
+                snapshot.revision, observations, effective_date=effective_date, authority=authority
+            )
         )
         rows: dict[str, dict[str, ModeloInputScalar]] = {}
         for (binding, index), value in resolve_invoice_binding_row_values(
-            snapshot.revision, observations, effective_date=effective_date
+            snapshot.revision, observations, effective_date=effective_date, authority=authority
         ).items():
             rows.setdefault(binding, {})[str(index)] = value
     inputs.update(rows)

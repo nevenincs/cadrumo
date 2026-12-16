@@ -1,13 +1,13 @@
 """Tests for repository-backed Renta ledger expense aggregation."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
 )
@@ -27,9 +27,9 @@ from ....domain.categories.proportionality import (
     ProportionalityRule,
     parse_http_url,
 )
-from ....domain.contribuyente.ccaa import CCAA
+from ....domain.contribuyente.ccaa import ccaa_member
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import PaymentStatus
+from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.renta.ledger_expenses import RentaExpenseDirection
@@ -79,7 +79,8 @@ def _invoice(
     issued_at: date = date(2025, 4, 1),
     grand_total: Decimal = Decimal("121.00"),
     linked_transaction_ids: tuple[str, ...] | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     base_total = grand_total - Decimal("21.00")
     line = InvoiceLine(
         description="Asesoria fiscal",
@@ -93,6 +94,7 @@ def _invoice(
         {
             "bucket_id": bucket_id,
             "kind": kind,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "invoice_number": f"INV-{tx_id[:8]}",
             "issued_at": issued_at,
             "counterparty_name": "Proveedor SL",
@@ -121,7 +123,7 @@ def test_mixed_business_percentage_scales_transaction_only_expenses() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((mixed,)),
+            TransactionCatalogue.from_transactions((mixed,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -156,7 +158,7 @@ def test_archived_and_stashed_transactions_do_not_feed_renta_expense_aggregation
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((active, archived, stashed)),
+            TransactionCatalogue.from_transactions((active, archived, stashed), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -181,7 +183,7 @@ def test_manual_transaction_tax_fields_feed_renta_observation_without_invoice_ca
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((manual,)),
+            TransactionCatalogue.from_transactions((manual,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -227,7 +229,7 @@ def test_a_purchase_in_an_amortizable_category_deducts_nothing_whatever_its_valu
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((purchase,)),
+            TransactionCatalogue.from_transactions((purchase,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -257,7 +259,7 @@ def test_a_shared_use_line_or_vehicle_deducts_nothing_and_says_why(category_id: 
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((shared,)),
+            TransactionCatalogue.from_transactions((shared,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -282,7 +284,7 @@ def test_an_exclusively_business_line_or_vehicle_deducts_in_full(category_id: st
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((business,)),
+            TransactionCatalogue.from_transactions((business,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -313,7 +315,7 @@ def test_an_annual_cap_holds_across_the_rows_of_the_year() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(premiums),
+            TransactionCatalogue.from_transactions(premiums, authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -333,7 +335,7 @@ def test_linked_invoice_issue_date_controls_period_filtering(operation: Governed
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((linked,)),
+            TransactionCatalogue.from_transactions((linked,), authority=operation),
             build_invoice_catalogue((invoice,)),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -349,12 +351,14 @@ def test_linked_invoice_issue_date_controls_period_filtering(operation: Governed
 def test_multi_transaction_invoice_link_is_excluded_from_first_slice(operation: GovernedFactSource) -> None:
     first = ledger_expense_transaction("row-partial-a")
     second = ledger_expense_transaction("row-partial-b", amount=Decimal("60.50"))
-    invoice = _invoice(first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation)
+    invoice = _invoice(
+        first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation
+    )
     linked = ledger_expense_transaction("row-partial-a", purchase_invoice_evidence_id=invoice.invoice_id)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((linked,)),
+            TransactionCatalogue.from_transactions((linked,), authority=operation),
             build_invoice_catalogue((invoice,)),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -376,7 +380,7 @@ def test_purchase_invoice_evidence_from_other_bucket_is_reported_as_issue(operat
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((linked,)),
+            TransactionCatalogue.from_transactions((linked,), authority=operation),
             build_invoice_catalogue((invoice,)),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -405,7 +409,7 @@ def test_linked_incoming_refund_becomes_negative_binding_value(operation: Govern
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((refund,)),
+            TransactionCatalogue.from_transactions((refund,), authority=operation),
             build_invoice_catalogue((invoice,)),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -456,7 +460,7 @@ def test_transaction_only_renta_expense_buckets_on_value_date_caja_basis() -> No
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((caja_in_year, caja_out_of_year)),
+            TransactionCatalogue.from_transactions((caja_in_year, caja_out_of_year), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -486,7 +490,7 @@ def test_non_eur_transaction_is_reported_as_issue_before_fact_creation() -> None
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((usd_expense,)),
+            TransactionCatalogue.from_transactions((usd_expense,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -510,7 +514,7 @@ def test_zero_business_amount_is_reported_as_invalid_fact_issue() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((zero_business,)),
+            TransactionCatalogue.from_transactions((zero_business,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -527,7 +531,7 @@ def test_zero_business_amount_is_reported_as_invalid_fact_issue() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _region_override_profile(category: SpendingCategory) -> CategoryProfile:
+def _region_override_profile(category: SpendingCategory, *, authority: GovernedFactSource) -> CategoryProfile:
     """A SYNTHETIC per-comunidad override profile for wiring tests only.
 
     Fixed 50% deductibility, distinct from the GASTOS_BANCARIOS state profile
@@ -538,7 +542,7 @@ def _region_override_profile(category: SpendingCategory) -> CategoryProfile:
         category=category,
         display_label=tr("Override territorial de prueba"),
         proportionality=ProportionalityRule(
-            kind=require_proportionality_kind("fixed_percentage"),
+            kind=require_proportionality_kind("fixed_percentage", authority=authority),
             fixed_pct=Decimal("0.50"),
             citations=(
                 CategoryCitation(
@@ -557,7 +561,7 @@ def _region_override_profile(category: SpendingCategory) -> CategoryProfile:
     )
 
 
-def test_non_regional_category_profile_preserves_result_across_region() -> None:
+def test_non_regional_category_profile_preserves_result_across_region(operation: PinnedAuthorityOperation) -> None:
     """With the empty override layer, the residence CCAA is inert.
 
     A category with no territorial-regime override produces byte-identical
@@ -566,7 +570,7 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
     row = ledger_expense_transaction(
         "row-region-inert", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
     )
-    catalogue = TransactionCatalogue.from_transactions((row,))
+    catalogue = TransactionCatalogue.from_transactions((row,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         without_region = aggregate_renta_ledger_expenses(
@@ -584,7 +588,7 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=CCAA.MADRID,
+            residence_ccaa=ccaa_member("MADRID", authority=operation),
             operation=operation,
         )
 
@@ -593,7 +597,7 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
     assert with_region.issues == without_region.issues == ()
 
 
-def test_region_override_selected_when_residence_matches() -> None:
+def test_region_override_selected_when_residence_matches(authority_operation: PinnedAuthorityOperation) -> None:
     """A declared residence with a territorial override selects the override.
 
     The synthetic 50% override for the residence comunidad halves the deductible
@@ -603,46 +607,48 @@ def test_region_override_selected_when_residence_matches() -> None:
         "row-region-hit", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
     )
     overrides = {
-        CCAA.CANARIAS: {
+        ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
-                SpendingCategory.from_registry("gastos_bancarios")
+                SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )
         }
     }
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=CCAA.CANARIAS,
+            residence_ccaa=ccaa_member("CANARIAS", authority=operation),
             region_category_overrides=overrides,
             operation=operation,
         )
 
     assert result.issues == ()
-    assert result.observations[0].proportionality_kind == require_proportionality_kind("fixed_percentage")
+    assert result.observations[0].proportionality_kind == require_proportionality_kind(
+        "fixed_percentage", authority=authority_operation
+    )
     assert result.observations[0].deductible_amount == Decimal("50.0000")
 
 
-def test_region_override_undeclared_residence_fails_closed() -> None:
+def test_region_override_undeclared_residence_fails_closed(authority_operation: PinnedAuthorityOperation) -> None:
     """A category carrying an override with no declared residence fails closed."""
     row = ledger_expense_transaction(
         "row-region-undeclared", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
     )
     overrides = {
-        CCAA.CANARIAS: {
+        ccaa_member("CANARIAS", authority=authority_operation): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
-                SpendingCategory.from_registry("gastos_bancarios")
+                SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )
         }
     }
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             InvoiceCatalogue(),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -718,7 +724,7 @@ def test_home_office_utility_bill_deducts_the_statutory_share_once(
     )
 
     result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((bill,)),
+        TransactionCatalogue.from_transactions((bill,), authority=operation),
         InvoiceCatalogue(),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=_ANNUAL_2025,
@@ -762,7 +768,7 @@ def test_a_40_of_100_m2_home_office_bill_deducts_12_per_cent_in_renta_though_its
     )
 
     result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((bill,)),
+        TransactionCatalogue.from_transactions((bill,), authority=operation),
         InvoiceCatalogue(),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=_ANNUAL_2025,
@@ -800,7 +806,7 @@ def test_operator_usage_ratio_on_a_dwelling_lease_applies_once(
     )
 
     result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((bill,)),
+        TransactionCatalogue.from_transactions((bill,), authority=operation),
         InvoiceCatalogue(),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=_ANNUAL_2025,

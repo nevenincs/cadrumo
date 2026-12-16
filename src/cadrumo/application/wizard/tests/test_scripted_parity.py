@@ -35,6 +35,7 @@ from ...flows.engine import FlowState, answer, jump_to, next_page, start_flow, v
 from ...flows.errors import FlowAnswerError
 from ...flows.review import review
 from ...flows.scripted import run_scripted_flow
+from ...flows.validators import FlowValidatorChecks
 from ..commands import project_scripted_answers, setup_flow_definition
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -98,7 +99,9 @@ _LEGAL_ENTITY_CANONICAL: dict[str, str] = {
 }
 
 
-def _drive_interactive(definition: FlowDefinition, intended: Mapping[str, str], *, mode: FlowMode) -> FlowState:
+def _drive_interactive(
+    definition: FlowDefinition, intended: Mapping[str, str], *, mode: FlowMode, checks: FlowValidatorChecks
+) -> FlowState:
     """Drive the engine page-by-page like an interactive frontend would.
 
     Walks the visible sequence from the top, committing each page's intended
@@ -115,8 +118,8 @@ def _drive_interactive(definition: FlowDefinition, intended: Mapping[str, str], 
         if target is None:
             return state
         raw = intended.get(target.key, target.page.default or "")
-        state = answer(definition, jump_to(definition, state, target.key), target.key, raw)
-        state = next_page(definition, state)
+        state = answer(definition, jump_to(definition, state, target.key), target.key, raw, checks=checks)
+        state = next_page(definition, state, checks=checks)
 
 
 @pytest.mark.parametrize(
@@ -130,9 +133,21 @@ def test_scripted_and_interactive_walks_agree(canonical: dict[str, str], *, regi
         definition = setup_flow_definition(registry_setup_flow, operation=_authority_operation_for_test)
         tokens, intended = project_scripted_answers(definition, canonical, mode=FlowMode.CREATE)
 
-        scripted_state, scripted_projection = run_scripted_flow(definition, tokens, mode=FlowMode.CREATE)
-        interactive_state = _drive_interactive(definition, intended, mode=FlowMode.CREATE)
-        interactive_projection = review(definition, interactive_state)
+        scripted_state, scripted_projection = run_scripted_flow(
+            definition,
+            tokens,
+            mode=FlowMode.CREATE,
+            checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
+        )
+        interactive_state = _drive_interactive(
+            definition,
+            intended,
+            mode=FlowMode.CREATE,
+            checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
+        )
+        interactive_projection = review(
+            definition, interactive_state, checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test)
+        )
 
         assert dict(scripted_state.answers) == dict(interactive_state.answers)
         assert scripted_projection.submit_eligible == interactive_projection.submit_eligible
@@ -153,7 +168,12 @@ def test_scripted_walk_refuses_a_starved_required_page(*, registry_setup_flow: W
         with pytest.raises(FlowAnswerError) as caught:
             # ``tax-id`` is the first unconditionally-required page and carries no
             # default; the empty queue starves it once the optional openers blank.
-            run_scripted_flow(definition, [], mode=FlowMode.CREATE)
+            run_scripted_flow(
+                definition,
+                [],
+                mode=FlowMode.CREATE,
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
+            )
 
         assert caught.value.translated_message == "application.flows.errors.scripted_queue_underflow"
         assert caught.value.context is not None
@@ -167,7 +187,12 @@ def test_scripted_walk_refuses_trailing_unconsumed_tokens(*, registry_setup_flow
         tokens, _intended = project_scripted_answers(definition, _INDIVIDUAL_CANONICAL, mode=FlowMode.CREATE)
 
         with pytest.raises(FlowAnswerError) as caught:
-            run_scripted_flow(definition, [*tokens, "orphan-token"], mode=FlowMode.CREATE)
+            run_scripted_flow(
+                definition,
+                [*tokens, "orphan-token"],
+                mode=FlowMode.CREATE,
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
+            )
 
         assert caught.value.translated_message == "application.flows.errors.scripted_queue_overflow"
         assert caught.value.context is not None

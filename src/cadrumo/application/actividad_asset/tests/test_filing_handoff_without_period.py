@@ -34,7 +34,7 @@ from cadrumo.domain.renta.actividad_asset.schedule import (
     ScheduledAmortizationCharge,
 )
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..schedule_walk import M100GapKind
 from .ledger_support import MemoryLedger
 from .operations_support import ACQUISITION, build_forecast, build_operations, build_revision
@@ -46,10 +46,10 @@ _FIRST = build_revision().in_service_date.year
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _AUTHORITY = {"logical_generation": "a" * 64, "reader_incarnation": "b" * 64}

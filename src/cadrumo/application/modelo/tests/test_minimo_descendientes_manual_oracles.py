@@ -43,6 +43,7 @@ from cadrumo.domain.calculations.registry.authority import (
 )
 
 from ....core.resources.bundled_data import bundled_path
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.contribuyente.renta_codes import RentaMaritalStatus
@@ -147,7 +148,7 @@ def test_the_valenciana_oracle_grounds_only_the_estatal_casilla() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _asturias_children() -> dict[str, UserProfileFactValue]:
+def _asturias_children(*, authority: GovernedFactSource) -> dict[str, UserProfileFactValue]:
     """Matrimonio, three cohabiting children aged 27 (discapacidad 33 %), 22 and 19.
 
     The manual states no child holds rentas above 8.000 nor files their own
@@ -159,14 +160,14 @@ def _asturias_children() -> dict[str, UserProfileFactValue]:
         "renta_family.descendiente.0.discapacidad": "33",
         "renta_family.descendiente.1.birth_date": f"{_ORACLE_YEAR - 22}-01-01",
         "renta_family.descendiente.2.birth_date": f"{_ORACLE_YEAR - 19}-01-01",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=authority),
     }
 
 
 def test_asturias_individual_matches_the_printed_prorated_total(*, operation: PinnedAuthorityOperation) -> None:
     """AEAT prints 4.550 for each spouse filing individually, each tranche at 50 %."""
     estatal, autonomico = _aggregates(
-        {**_asturias_children(), "renta_filing.declaration_type": "1"}, operation=operation
+        {**_asturias_children(authority=operation), "renta_filing.declaration_type": "1"}, operation=operation
     )
     assert estatal == _expected(_ASTURIAS_ORACLE, "0513")
     assert autonomico == _expected(_ASTURIAS_ORACLE, "0514")
@@ -179,7 +180,7 @@ def test_asturias_conjunta_matches_the_printed_full_total(*, operation: PinnedAu
     sides: married spouses form one unidad familiar (LIRPF art. 82.1.1ª), so no
     second contribuyente remains to prorate with and the tranches are whole.
     """
-    facts = {**_asturias_children(), "renta_filing.declaration_type": "2"}
+    facts = {**_asturias_children(authority=operation), "renta_filing.declaration_type": "2"}
     estatal, autonomico = _aggregates(facts, operation=operation)
     assert estatal == Decimal("9100")
     assert autonomico == Decimal("9100")
@@ -204,7 +205,9 @@ def test_asturias_oracle_does_not_assert_the_artefacted_contribuyente_row() -> N
 # ---------------------------------------------------------------------------
 
 
-def _valenciana_children(*, youngest_files_own_return: bool) -> dict[str, UserProfileFactValue]:
+def _valenciana_children(
+    *, youngest_files_own_return: bool, authority: GovernedFactSource
+) -> dict[str, UserProfileFactValue]:
     """Pareja de hecho, three cohabiting children aged 18, 12 and 6.
 
     The youngest holds 4.050 euros of rendimientos del capital mobiliario —
@@ -215,7 +218,7 @@ def _valenciana_children(*, youngest_files_own_return: bool) -> dict[str, UserPr
         "renta_family.descendiente.1.birth_date": f"{_ORACLE_YEAR - 12}-01-01",
         "renta_family.descendiente.2.birth_date": f"{_ORACLE_YEAR - 6}-01-01",
         "renta_family.descendiente.2.rentas_anuales": "4050",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code_for(authority=authority),
         "renta_filing.declaration_type": "1",
     }
     if youngest_files_own_return:
@@ -225,7 +228,9 @@ def _valenciana_children(*, youngest_files_own_return: bool) -> dict[str, UserPr
 
 def test_valenciana_individual_matches_the_printed_estatal_total(*, operation: PinnedAuthorityOperation) -> None:
     """AEAT prints 2.550 estatal: 1.200 + 1.350 + 0 for the excluded youngest."""
-    estatal, _ = _aggregates(_valenciana_children(youngest_files_own_return=True), operation=operation)
+    estatal, _ = _aggregates(
+        _valenciana_children(youngest_files_own_return=True, authority=operation), operation=operation
+    )
     assert estatal == _expected(_VALENCIANA_ORACLE, "0513")
 
 
@@ -236,7 +241,9 @@ def test_the_youngest_child_is_excluded_by_norma_2a_and_not_by_the_cap(*, operat
     must restore that child's full tranche. If the cap were doing the work the
     total would not move, and this test would fail.
     """
-    without_own_return, _ = _aggregates(_valenciana_children(youngest_files_own_return=False), operation=operation)
+    without_own_return, _ = _aggregates(
+        _valenciana_children(youngest_files_own_return=False, authority=operation), operation=operation
+    )
     printed_with_exclusion = _expected(_VALENCIANA_ORACLE, "0513")
     assert without_own_return > printed_with_exclusion
     # The restored child is the third by birth order, so it takes the 4.000
@@ -249,7 +256,7 @@ def test_the_youngest_child_is_excluded_by_norma_2a_and_not_by_the_cap(*, operat
 # ---------------------------------------------------------------------------
 
 
-def _valenciana_conjunta() -> dict[str, UserProfileFactValue]:
+def _valenciana_conjunta(*, authority: GovernedFactSource) -> dict[str, UserProfileFactValue]:
     """The same three children, filed jointly by one unmarried progenitor.
 
     In the joint return the youngest does not present a separate declaración,
@@ -262,7 +269,7 @@ def _valenciana_conjunta() -> dict[str, UserProfileFactValue]:
         "renta_family.descendiente.1.birth_date": f"{_ORACLE_YEAR - 12}-01-01",
         "renta_family.descendiente.2.birth_date": f"{_ORACLE_YEAR - 6}-01-01",
         "renta_family.descendiente.2.rentas_anuales": "4050",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code_for(authority=authority),
         "renta_filing.declaration_type": "2",
     }
 
@@ -324,9 +331,12 @@ def test_an_unmarried_conjunta_return_is_prorated_and_a_married_one_is_not(
     """
     whole = _PRINTED_THREE_CHILD_WHOLE_TRANCHES
 
-    unmarried, _ = _aggregates(_valenciana_conjunta(), operation=operation)
+    unmarried, _ = _aggregates(_valenciana_conjunta(authority=operation), operation=operation)
     married, _ = _aggregates(
-        {**_valenciana_conjunta(), "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code},
+        {
+            **_valenciana_conjunta(authority=operation),
+            "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=operation),
+        },
         operation=operation,
     )
 
@@ -338,17 +348,25 @@ def test_an_unmarried_conjunta_return_is_prorated_and_a_married_one_is_not(
 
 
 @pytest.mark.usefixtures("authority_operation")
-def test_the_unmarried_conjunta_branch_is_the_thing_being_exercised() -> None:
+def test_the_unmarried_conjunta_branch_is_the_thing_being_exercised(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Pins the derivation input directly, so the branch cannot go unentered.
 
     The engine assertions above run through several layers; this one names the
     predicate. Replacing the conjunta branch's return with a constant flips
     exactly this pair.
     """
-    conjunta = _valenciana_conjunta()
-    assert second_entitled_filer_indicated(conjunta) is True
+    conjunta = _valenciana_conjunta(authority=authority_operation)
+    assert second_entitled_filer_indicated(conjunta, authority=authority_operation) is True
     assert (
-        second_entitled_filer_indicated({**conjunta, "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code})
+        second_entitled_filer_indicated(
+            {
+                **conjunta,
+                "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=authority_operation),
+            },
+            authority=authority_operation,
+        )
         is False
     )
 
@@ -389,8 +407,12 @@ def test_the_same_predicate_change_moves_both_aggregates_together(*, operation: 
     exactly — both when the prorrateo applies and when it does not. A predicate
     wired into only one of the two injectors fails this.
     """
-    individual = _aggregates({**_asturias_children(), "renta_filing.declaration_type": "1"}, operation=operation)
-    conjunta = _aggregates({**_asturias_children(), "renta_filing.declaration_type": "2"}, operation=operation)
+    individual = _aggregates(
+        {**_asturias_children(authority=operation), "renta_filing.declaration_type": "1"}, operation=operation
+    )
+    conjunta = _aggregates(
+        {**_asturias_children(authority=operation), "renta_filing.declaration_type": "2"}, operation=operation
+    )
     assert individual[0] == individual[1]
     assert conjunta[0] == conjunta[1]
     assert individual[0] != conjunta[0]

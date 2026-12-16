@@ -109,15 +109,17 @@ class _PassTransactionReads:
     def bucket_id(self) -> str | None:
         return self._inner.bucket_id if isinstance(self._inner, BucketBoundCatalogueReader) else None
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         if self._catalogue is None:
-            self._catalogue = self._inner.load()
+            self._catalogue = self._inner.load(operation=operation)
         return self._catalogue
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         key = (start, end)
         if key not in self._partitions:
-            self._partitions[key] = self._inner.partition_by_date_range(start, end)
+            self._partitions[key] = self._inner.partition_by_date_range(start, end, operation=operation)
         return self._partitions[key]
 
 
@@ -135,22 +137,26 @@ class _PassTransactionRepository(_PassTransactionReads):
     def bucket_id(self) -> str:
         return self._repository.bucket_id
 
-    def exists(self) -> bool:
-        return self._repository.exists()
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
+        return self._repository.exists(operation=operation)
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         key = (start, end)
         if key not in self._ranges:
-            self._ranges[key] = self._repository.load_for_date_range(start, end)
+            self._ranges[key] = self._repository.load_for_date_range(start, end, operation=operation)
         return self._ranges[key]
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         key = tuple(sorted(set(transaction_ids)))
         if key not in self._by_ids:
-            self._by_ids[key] = self._repository.load_by_ids(key)
+            self._by_ids[key] = self._repository.load_by_ids(key, operation=operation)
         return self._by_ids[key]
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise PermissionError("a filed-register pass only reads transactions")
 
 
@@ -237,9 +243,9 @@ class _PassInvoiceReads:
         self._inner = inner
         self._catalogue: InvoiceCatalogue | None = None
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._catalogue is None:
-            self._catalogue = self._inner.load()
+            self._catalogue = self._inner.load(operation=operation)
         return self._catalogue
 
 
@@ -274,7 +280,7 @@ def filed_invoice_reader(
             return InvoiceFingerprintVerdict()
         try:
             revision = operation.revision(work_unit.modelo, work_unit.revision_id)
-            if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit):
+            if not screens_invoice_iva_without_criterion(revision, work_unit=work_unit, authority=operation):
                 return InvoiceFingerprintVerdict()
             return evaluate_invoice_fingerprint(
                 snapshot,
@@ -283,6 +289,7 @@ def filed_invoice_reader(
                 contributors=draft_contributor_identities(target.source_transaction_ids, target.source_issues),
                 ports=pass_ports,
                 criteria=declared_imputation_criteria(None),
+                authority=operation,
             )
         except (CadrumoError, LookupError):
             return None

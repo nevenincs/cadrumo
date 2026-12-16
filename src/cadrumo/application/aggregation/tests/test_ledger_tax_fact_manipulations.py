@@ -30,6 +30,8 @@ from cadrumo.domain.iva.schema import IvaCategory
 
 from ....core.period import Period
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -46,6 +48,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -121,7 +131,7 @@ def test_base_iva_rederivation_without_invoice_evidence_is_refused() -> None:
                     },
                 ),
             )
-        catalogue = TransactionCatalogue.from_transactions(tuple(txns))
+        catalogue = TransactionCatalogue.from_transactions(tuple(txns), authority=_authority_operation_for_test)
         result = aggregate_iva_ledger_observations(
             catalogue,
             period=_Q1_2025,
@@ -141,7 +151,9 @@ def test_base_iva_rederivation_without_invoice_evidence_is_refused() -> None:
 _DEDUCTIBLE_CATEGORY = SpendingCategory.from_registry("arrendamiento_local")
 
 
-def _deductible_total(*, classification: BusinessClassification, business_pct: Decimal | None) -> Decimal:
+def _deductible_total(
+    *, classification: BusinessClassification, business_pct: Decimal | None, authority: GovernedFactSource
+) -> Decimal:
     payload = {
         "raw": _raw("row-mixed", amount=Decimal("121.00"), description="Alquiler local comercial"),
         "direction": TransactionDirection.OUTGOING,
@@ -159,7 +171,7 @@ def _deductible_total(*, classification: BusinessClassification, business_pct: D
     }
     if business_pct is not None:
         payload["business_pct"] = business_pct
-    catalogue = TransactionCatalogue.from_transactions((Transaction.model_validate(payload),))
+    catalogue = TransactionCatalogue.from_transactions((Transaction.model_validate(payload),), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
             catalogue, InvoiceCatalogue(), bucket_id="corpus", period=_ANNUAL_2025, operation=operation
@@ -167,10 +179,14 @@ def _deductible_total(*, classification: BusinessClassification, business_pct: D
     return sum((o.deductible_amount for o in result.observations), start=Decimal("0"))
 
 
-def test_business_pct_change_scales_deductible_base_proportionally() -> None:
-    half = _deductible_total(classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"))
-    high = _deductible_total(classification=BusinessClassification.MIXED, business_pct=Decimal("0.8"))
-    full = _deductible_total(classification=BusinessClassification.BUSINESS, business_pct=None)
+def test_business_pct_change_scales_deductible_base_proportionally(operation: PinnedAuthorityOperation) -> None:
+    half = _deductible_total(
+        classification=BusinessClassification.MIXED, business_pct=Decimal("0.5"), authority=operation
+    )
+    high = _deductible_total(
+        classification=BusinessClassification.MIXED, business_pct=Decimal("0.8"), authority=operation
+    )
+    full = _deductible_total(classification=BusinessClassification.BUSINESS, business_pct=None, authority=operation)
     assert half > 0 and high > 0 and full > 0
     # The deductible base scales with business_pct (0.8/0.5 = 1.6x), and a wholly
     # business row deducts the full amount.
@@ -189,7 +205,7 @@ def test_business_proportion_primitive_drives_deductible_scaling() -> None:
 
 
 # --- behavior contract: irpf_category reassignment flips M130 routing ---------------------
-def _income_observation_count(irpf_category: str) -> int:
+def _income_observation_count(irpf_category: str, *, authority: GovernedFactSource) -> int:
     txn = Transaction.model_validate(
         {
             "raw": _raw("row-income", amount=Decimal("1000.00"), description="Cobro cliente"),
@@ -203,7 +219,7 @@ def _income_observation_count(irpf_category: str) -> int:
             "classified_by": "manual",
         },
     )
-    catalogue = TransactionCatalogue.from_transactions((txn,))
+    catalogue = TransactionCatalogue.from_transactions((txn,), authority=authority)
     result = aggregate_renta_income_ledger(
         catalogue,
         bucket_id="corpus",
@@ -212,11 +228,12 @@ def _income_observation_count(irpf_category: str) -> int:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     return len(result.observations)
 
 
-def test_irpf_category_reassignment_flips_m130_income_routing() -> None:
+def test_irpf_category_reassignment_flips_m130_income_routing(operation: PinnedAuthorityOperation) -> None:
     # actividad económica receipts feed M130 income; trabajo (nómina) does not.
-    assert _income_observation_count("actividad_economica") == 1
-    assert _income_observation_count("trabajo") == 0
+    assert _income_observation_count("actividad_economica", authority=operation) == 1
+    assert _income_observation_count("trabajo", authority=operation) == 0

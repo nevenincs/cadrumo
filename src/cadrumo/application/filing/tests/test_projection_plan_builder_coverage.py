@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.form_codes import form_for_role
 
 pytestmark = [pytest.mark.usefixtures("authority_operation"), pytest.mark.integration, pytest.mark.hex_application]
@@ -34,7 +35,7 @@ _PROJECTION_KIND = re.compile(r"""kind\s*=\s*['"]projection['"]""")
 #: A dispatch arm names its modelo either as an enum member or as a constructed code.
 _DISPATCHED_MODELO = re.compile(r"""Modelo(?:\.M(\d{3})\b|\(\s*['"](\d{3})['"]\s*\))""")
 #: Or by the role the registry routes to that form.
-_DISPATCHED_ROLE = re.compile(r"""form_for_role\(\s*['"]([^'"]+)['"]\s*\)""")
+_DISPATCHED_ROLE = re.compile(r"""form_for_role\(\s*['"]([^'"]+)['"]\s*(?:,[^)]*)?\)""")
 
 
 def _modelos_with_projection_fields() -> dict[str, int]:
@@ -48,7 +49,7 @@ def _modelos_with_projection_fields() -> dict[str, int]:
     return counts
 
 
-def _dispatched_modelos(source: str) -> set[str]:
+def _dispatched_modelos(source: str, *, authority: PinnedAuthorityOperation) -> set[str]:
     """Return the modelos the ``_projection_plan_for_layout`` body in ``source`` dispatches on."""
     body = source.partition("def _projection_plan_for_layout(")[2].partition("\ndef ")[0]
     named: set[str] = set()
@@ -59,17 +60,17 @@ def _dispatched_modelos(source: str) -> set[str]:
     for match in _DISPATCHED_ROLE.finditer(body):
         role = match.group(1)
         assert isinstance(role, str)
-        named.add(form_for_role(role))
+        named.add(form_for_role(role, authority=authority))
     return named
 
 
-def _modelos_with_a_plan_builder() -> set[str]:
+def _modelos_with_a_plan_builder(*, authority: PinnedAuthorityOperation) -> set[str]:
     """Return the modelos ``_projection_plan_for_layout`` actually dispatches on.
 
     Read from the dispatcher's own source rather than from a hand-kept list: a list here
     would be a second copy of the fact, and the two would drift.
     """
-    return _dispatched_modelos(_EXPORT_SOURCE.read_text(encoding="utf-8"))
+    return _dispatched_modelos(_EXPORT_SOURCE.read_text(encoding="utf-8"), authority=authority)
 
 
 @pytest.mark.parametrize(
@@ -81,18 +82,22 @@ def _modelos_with_a_plan_builder() -> set[str]:
         'if draft.modelo == form_for_role("iva.periodic"):',
     ],
 )
-def test_the_dispatcher_scan_reads_every_spelling_of_a_dispatch_arm(arm: str) -> None:
+def test_the_dispatcher_scan_reads_every_spelling_of_a_dispatch_arm(
+    arm: str, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A spelling the scan cannot read reports a served modelo as unserved, or hides a removed arm."""
     source = (
         f"def _projection_plan_for_layout(layout):\n    {arm}\n        return plan\n\ndef after():\n    Modelo('200')\n"
     )
 
-    assert _dispatched_modelos(source) == {"303"}
+    assert _dispatched_modelos(source, authority=authority_operation) == {"303"}
 
 
-def test_the_dispatcher_scan_reads_the_shipped_dispatcher() -> None:
+def test_the_dispatcher_scan_reads_the_shipped_dispatcher(authority_operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology for the builder side: the shipped dispatcher must yield at least one modelo."""
-    assert _modelos_with_a_plan_builder(), "no dispatch arm was read -- the scan is broken, not the dispatcher"
+    assert _modelos_with_a_plan_builder(authority=authority_operation), (
+        "no dispatch arm was read -- the scan is broken, not the dispatcher"
+    )
 
 
 def test_the_scan_finds_projection_fields_at_all() -> None:
@@ -107,10 +112,10 @@ def test_the_scan_finds_projection_fields_at_all() -> None:
     assert sum(found.values()) > 100, f"only {sum(found.values())} projection fields found; the parse is suspect"
 
 
-def test_every_modelo_with_projection_fields_has_a_plan_builder() -> None:
+def test_every_modelo_with_projection_fields_has_a_plan_builder(authority_operation: PinnedAuthorityOperation) -> None:
     """Fail with the modelos whose projection fields nothing can resolve."""
     cited = _modelos_with_projection_fields()
-    built = _modelos_with_a_plan_builder()
+    built = _modelos_with_a_plan_builder(authority=authority_operation)
     uncovered = {modelo: count for modelo, count in sorted(cited.items()) if modelo not in built}
 
     assert not uncovered, (

@@ -72,7 +72,7 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         pytest.fail("Selector must not perform a write-boundary read")
 
     @override
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         pytest.fail("Selector must not persist a catalogue")
 
     @override
@@ -82,6 +82,7 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         *,
         expected_revision_id: str | None = None,
         work_unit_update: object = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         pytest.fail("Selector must not prepare a write")
 
@@ -92,6 +93,7 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         pytest.fail("Selector must not persist co-emitted writes")
 

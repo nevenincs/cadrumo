@@ -99,7 +99,7 @@ def test_evidence_roundtrips_through_encrypted_revision(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     txn = filing_evidence_transaction()
-    catalogue = TransactionCatalogue.from_transactions((txn,))
+    catalogue = TransactionCatalogue.from_transactions((txn,), authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(txn.transaction_id,),
         catalogue=catalogue,
@@ -129,7 +129,7 @@ def test_evidence_roundtrips_through_encrypted_revision(
         secure_objects=secure_objects,
     )
     repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    repo.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repo.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation)
 
     loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
     loaded_revision = loaded.revisions[original.calculation_revision_id]

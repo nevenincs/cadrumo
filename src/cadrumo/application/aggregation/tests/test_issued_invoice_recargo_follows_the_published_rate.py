@@ -14,17 +14,18 @@ published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
@@ -46,7 +47,9 @@ def _issued_on(year: int) -> date:
     return date(year, 5, 12)
 
 
-def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource) -> Invoice:
+def _invoice(
+    year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource
+) -> Invoice:
     on = _issued_on(year)
     line = InvoiceLine(
         description="General",
@@ -58,6 +61,7 @@ def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED,
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": kind,
             "invoice_number": f"RECARGO-{kind.value}-{recargo}",
@@ -94,7 +98,9 @@ def _screen(invoice: Invoice, year: int) -> ScreenedInvoiceIva:
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("recargo", ["52.00", "52.01", "51.99"])
-def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(year: int, recargo: str, operation: GovernedFactSource) -> None:
+def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(
+    year: int, recargo: str, operation: GovernedFactSource
+) -> None:
     invoice = _invoice(year, recargo=recargo, authority=operation)
 
     screened = _screen(invoice, year)
@@ -124,7 +130,12 @@ def test_a_recargo_off_the_published_rate_is_named(year: int, recargo: str, oper
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_a_received_invoice_keeps_the_recargo_its_supplier_charged(year: int, operation: GovernedFactSource) -> None:
-    assert _screen(_invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED, authority=operation), year).recargo_not_declarable == ()
+    assert (
+        _screen(
+            _invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED, authority=operation), year
+        ).recargo_not_declarable
+        == ()
+    )
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -140,7 +151,7 @@ def test_an_issued_invoice_raises_the_refusal_and_not_the_advisory(year: int, op
 @pytest.mark.parametrize("year", _YEARS)
 def test_the_refusal_blocks_the_period_with_a_door_to_the_invoice(year: int, operation: GovernedFactSource) -> None:
     invoice = _invoice(year, recargo="14.00", authority=operation)
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(

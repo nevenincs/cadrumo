@@ -27,7 +27,6 @@ No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -35,12 +34,14 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.classifier_input_source import ClassifierInputSource
 from ....core.decimal.formatting import format_decimal
 from ....core.iva_category_resolution import IvaCategoryOutcome
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -80,6 +81,14 @@ from .ledger_source_mesh_support import (
     empty_prorrata_repository,
     ledger_iva_resolver,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -163,11 +172,11 @@ def _sale(on: date, category: IvaCategory, *, taxed_here: bool, authority: Gover
     )
 
 
-def _resolve(year: int, invoice: Invoice) -> CalculationSourceResolution:
+def _resolve(year: int, invoice: Invoice, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()))
+    transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -213,7 +222,9 @@ def test_a_stated_art_73_position_places_the_sale_and_its_boxes(
         assert result.matched_rule_id == "R15_distance_sales_b2c", result
         assert result.category == IvaCategory("operacion_no_sujeta"), result
 
-    quarter = _resolve(year, _sale(on, result.category, taxed_here=taxed_here, authority=operation))
+    quarter = _resolve(
+        year, _sale(on, result.category, taxed_here=taxed_here, authority=operation), operation=operation
+    )
 
     if taxed_here:
         assert _value(quarter, _GENERAL_BASE) == _BASE, quarter.binding_values
@@ -257,10 +268,10 @@ def test_the_stated_dispatch_state_is_compared_with_spain_on_the_sale_date(
     on = date(year, 5, 12)
 
     from_germany = filer_distance_sale_place(
-        None, on=on, dispatch_member_state=require_eu_member_state("DE"), operation=operation
+        None, on=on, dispatch_member_state=require_eu_member_state("DE", authority=operation), operation=operation
     )
     from_spain = filer_distance_sale_place(
-        None, on=on, dispatch_member_state=require_eu_member_state("ES"), operation=operation
+        None, on=on, dispatch_member_state=require_eu_member_state("ES", authority=operation), operation=operation
     )
 
     # No profile: the limit and the option are unstated. Dispatch from Germany
@@ -325,11 +336,16 @@ def test_an_invoice_fingerprint_without_dispatch_cannot_prove_iva_current(year: 
         rows=(), snapshot_fingerprint="a" * 64, captured_at=stamp, field_set_version=5
     )
     assert fingerprint_scope_is_narrower(
-        before_dispatch, revision=snapshot.revision, work_unit=work_unit, criteria=ImputationCriteria()
+        before_dispatch,
+        revision=snapshot.revision,
+        work_unit=work_unit,
+        criteria=ImputationCriteria(),
+        authority=_pinned_operation(),
     )
     assert not fingerprint_scope_is_narrower(
         before_dispatch.model_copy(update={"field_set_version": CURRENT_INVOICE_FIELD_SET_VERSION}),
         revision=snapshot.revision,
         work_unit=work_unit,
         criteria=ImputationCriteria(),
+        authority=_pinned_operation(),
     )

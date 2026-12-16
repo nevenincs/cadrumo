@@ -606,7 +606,7 @@ def apply_usage_ratio_override(
         profile = load_usage_ratio_profile(bucket_id=bucket_id, operation=operation)
         prior = profile.ratios.get(category)
         with validating_governed_facts(operation):
-            updated = profile.with_ratio(category, ratio)
+            updated = profile.with_ratio(category, ratio, authority=operation)
         events = [
             _ratio_event(
                 bucket_id=bucket_id,

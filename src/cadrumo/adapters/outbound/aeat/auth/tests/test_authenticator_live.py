@@ -13,6 +13,7 @@ After live opt-in, missing certificate configuration is a failing prerequisite.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ......application.auth.protocols import BrowserSessionFactoryPort
 from ......application.auth.session_types import AeatLoginAssertion, AeatSession
@@ -61,7 +62,7 @@ def test_aeat_authenticator_synchronous_surface_live() -> None:
     }, f"cert health is {health.severity}; renew before live run"
 
     cert = authenticator.load_certificate()
-    nif = extract_nif_from_subject(cert)
+    nif = extract_nif_from_subject(cert, authority=pinned_operation_for_tests())
     assert nif, "could not extract NIF from FNMT certificate subject"
     # DNI: 7-8 digits + letter; NIE: X/Y/Z + 7 digits + letter.
     assert len(nif) in {8, 9}, f"unexpected NIF shape: {nif!r}"
@@ -96,11 +97,11 @@ async def test_aeat_authenticator_full_live_flow() -> None:
         credentials=unnamed_certificate_credentials(settings),
         browser_session_factory=typed_factory,
     ) as auth:
-        aeat_session = await auth.authenticate()
+        aeat_session = await auth.authenticate(authority=pinned_operation_for_tests())
         assert isinstance(aeat_session, AeatSession)
         assert aeat_session.is_stale() is False
         assert aeat_session.identity_nif
-        assertion = await auth.verify(aeat_session)
+        assertion = await auth.verify(aeat_session, authority=pinned_operation_for_tests())
         assert isinstance(assertion, AeatLoginAssertion)
         assert assertion.is_valid is True, (
             f"login assertion invalid: status={assertion.status_code} err={assertion.error_message}"

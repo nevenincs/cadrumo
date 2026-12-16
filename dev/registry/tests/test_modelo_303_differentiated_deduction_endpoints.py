@@ -199,6 +199,7 @@ def _apportionment(*, regime: ProrrataRegisterRegime = _DEFAULT_PRORRATA_REGIME)
     return IvaLedgerProrrataApportionment(
         percentage=Decimal("50"),
         provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+        regime=regime,
         sector_apportionments=(IvaLedgerSectorApportionment(sector_id="a", percentage=Decimal("50"), regime=regime),),
     )
 
@@ -269,6 +270,7 @@ def test_apportioned_contributions_and_regularisation_project_once(
         ejercicio=_EXERCISE,
         contributions=_contributions(authority=registry_authority),
         regularisation_result=regularisation,
+        authority=registry_authority,
     )
     assert tuple((row.slot, row.sector_id, row.percentage) for row in projection) == (
         (1, "a", Decimal("80")),
@@ -295,6 +297,7 @@ def test_projection_refuses_incomplete_or_double_consumed_sources(
             register=_register(),
             ejercicio=_EXERCISE,
             contributions=contributions[:-1],
+            authority=registry_authority,
         )
     with pytest.raises(RegistryValidationError, match="double-consumed"):
         project_m303_differentiated_deduction_rows(
@@ -302,6 +305,7 @@ def test_projection_refuses_incomplete_or_double_consumed_sources(
             register=_register(),
             ejercicio=_EXERCISE,
             contributions=(*contributions, contributions[0]),
+            authority=registry_authority,
         )
 
 
@@ -341,6 +345,7 @@ def test_canonical_aggregation_emits_apportioned_sector_kind_contributions() -> 
             apportionment=IvaLedgerProrrataApportionment(
                 percentage=Decimal("50"),
                 provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+                regime=ProrrataRegisterRegime.from_registry("especial"),
                 sector_apportionments=(
                     IvaLedgerSectorApportionment(
                         sector_id="a",
@@ -407,7 +412,11 @@ def test_projector_refuses_reused_source_ledger_across_kinds(
     contributions[1] = contributions[1].model_copy(update={"source_ledger_ids": contributions[0].source_ledger_ids})
     with pytest.raises(RegistryValidationError, match="source ledgers are double-consumed"):
         project_m303_differentiated_deduction_rows(
-            projection_refs=_projection_refs(), register=_register(), ejercicio=_EXERCISE, contributions=contributions
+            projection_refs=_projection_refs(),
+            register=_register(),
+            ejercicio=_EXERCISE,
+            contributions=contributions,
+            authority=registry_authority,
         )
 
 
@@ -421,7 +430,11 @@ def test_projector_refuses_wrong_owner_contribution_even_when_structurally_forge
     )
     with pytest.raises(RegistryValidationError, match="cannot enter the ordinary deduction contribution channel"):
         project_m303_differentiated_deduction_rows(
-            projection_refs=_projection_refs(), register=_register(), ejercicio=_EXERCISE, contributions=contributions
+            projection_refs=_projection_refs(),
+            register=_register(),
+            ejercicio=_EXERCISE,
+            contributions=contributions,
+            authority=registry_authority,
         )
 
 
@@ -452,6 +465,7 @@ def test_projector_refuses_inactive_or_percentage_less_active_sector(
             register=register,
             ejercicio=_EXERCISE,
             contributions=_contributions(authority=registry_authority),
+            authority=registry_authority,
         )
 
 
@@ -484,6 +498,7 @@ def test_projector_refuses_unlinked_and_duplicate_regularisation_assets(
             ejercicio=_EXERCISE,
             contributions=_contributions(authority=registry_authority),
             regularisation_result=unlinked,
+            authority=registry_authority,
         )
     duplicated = RegistroRegularizacionResult(
         regularizacion_year=_EXERCISE,
@@ -504,6 +519,7 @@ def test_projector_refuses_unlinked_and_duplicate_regularisation_assets(
             ejercicio=_EXERCISE,
             contributions=_contributions(authority=registry_authority),
             regularisation_result=duplicated,
+            authority=registry_authority,
         )
 
 
@@ -537,4 +553,5 @@ def test_projector_refuses_regularisation_asset_sector_mismatch(
             ejercicio=_EXERCISE,
             contributions=_contributions(authority=registry_authority),
             regularisation_result=result,
+            authority=registry_authority,
         )

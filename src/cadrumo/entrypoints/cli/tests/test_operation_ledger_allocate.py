@@ -81,6 +81,7 @@ def _projection(
     )
     return LedgerAllocateOperationResult(
         profile_id=profile_id,
+        outcome="allocated",
         transaction=transaction,
         review_status=LedgerReviewStatus.PENDING,
         bucket_event_ids=bucket_event_ids,

@@ -78,9 +78,10 @@ from ....core.secure_object_write import (
 )
 from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
@@ -172,18 +173,17 @@ _OVERRIDE_FREE_PAYLOADS = _OverrideFreePayloadDigests()
 class _ValidationInputs:
     """Everything one catalogue validation reads, compared by identity or value.
 
-    The pinned operation and the governed-fact scope are compared by identity,
-    so a validation is never reused under another authority reader or
-    governed-fact source; the parent authorities by value, as read for this
-    call. The result is held by one repository, which composition builds for
-    each operation's ports, and by :class:`_SessionValidatedCatalogues` for the
-    later operations of the same bucket session.
+    The pinned operation is compared by identity, so a validation is never
+    reused under another operation, whatever scope encloses the read; the
+    parent authorities by value, as read for this call. The result is held by
+    one repository, which composition builds for each operation's ports, and by
+    :class:`_SessionValidatedCatalogues` for the later operations of the same
+    bucket session.
     """
 
     revision_id: str
     payload_digest: str
     operation: PinnedAuthorityOperation
-    governed_facts: GovernedFactSource | None
     validated_on: date
     aggregate_context: CalculationRevisionAggregateContext
     rendering_rows: tuple[tuple[str, str | None], ...]
@@ -195,7 +195,6 @@ class _ValidationInputs:
             self.revision_id == other.revision_id
             and self.payload_digest == other.payload_digest
             and self.operation is other.operation
-            and self.governed_facts is other.governed_facts
             and self.validated_on == other.validated_on
             and self.aggregate_context == other.aggregate_context
             and self.rendering_rows == other.rendering_rows
@@ -222,19 +221,15 @@ class _ValidatedCatalogue:
     ) -> dict[str, CalculationRevision]:
         """The validated revisions ``stored`` may reuse because their stored JSON is unchanged.
 
-        A revision is reused only under the same pinned operation, governed
-        facts and day, and only when the body of its rendering was itself
-        reused rather than read again. A revision whose validation reads the
+        A revision is reused only under the same pinned operation and day, and
+        only when the body of its rendering was itself reused rather than read
+        again. A revision whose validation reads the
         aggregate context, a rectificativa, is reused only under an equal one:
         every write of a work unit moves that context, and the other revisions
         validate the same under any.
         """
         held = self.inputs
-        if (
-            held.operation is not inputs.operation
-            or held.governed_facts is not inputs.governed_facts
-            or held.validated_on != inputs.validated_on
-        ):
+        if held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
             return {}
         same_aggregate = held.aggregate_context == inputs.aggregate_context
         reusable: dict[str, CalculationRevision] = {}
@@ -253,15 +248,11 @@ class _ValidatedCatalogue:
         """The verified bodies ``inputs`` may reuse without reading their rows again.
 
         A rendering row is content addressed: a body is reused only under the
-        same pinned operation, governed facts and day, and only for a digest
-        whose row still has the revision it was verified at.
+        same pinned operation and day, and only for a digest whose row still has
+        the revision it was verified at.
         """
         held = self.inputs
-        if (
-            held.operation is not inputs.operation
-            or held.governed_facts is not inputs.governed_facts
-            or held.validated_on != inputs.validated_on
-        ):
+        if held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
             return {}
         verified_rows = {row for row in held.rendering_rows if row[1] is not None}
         return {
@@ -507,12 +498,10 @@ class CalculationRevisionCatalogueRepository:
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
         m303_rectificativa_taxpayer_tax_id: SubjectTaxId | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind the repository to a bucket id and/or an explicit secure-object store."""
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         self._m303_rectificativa_taxpayer_tax_id = m303_rectificativa_taxpayer_tax_id
-        self._authority = authority
         self._last_validated: _ValidatedCatalogue | None = None
         if objects is not None:
             self._objects = objects
@@ -583,27 +572,8 @@ class CalculationRevisionCatalogueRepository:
                 supports, or an integrity error surfaces while decrypting and
                 decoding the record.
         """
-        if operation is None:
-            selected = self._authority if isinstance(self._authority, PinnedAuthorityOperation) else None
-            if selected is None:
-                scoped = governed_facts_in_scope()
-                if isinstance(scoped, PinnedAuthorityOperation):
-                    selected = scoped
-            if selected is not None:
-                return self.load(operation=selected)
-            with bundled_indexed_authority().operation() as indexed_operation:
-                return self.load(operation=indexed_operation)
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
-
-    def _authority_scope(self, authority: GovernedFactSource | None):
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return contextlib.nullcontext(selected)
-        scoped = governed_facts_in_scope()
-        if scoped is not None:
-            return contextlib.nullcontext(scoped)
-        return bundled_indexed_authority().operation()
 
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
@@ -654,7 +624,6 @@ class CalculationRevisionCatalogueRepository:
             revision_id=record.revision_id,
             payload_digest=payload_digest,
             operation=operation,
-            governed_facts=operation,
             validated_on=today_madrid(),
             aggregate_context=aggregate_context,
             rendering_rows=tuple((digest, rendering_revisions.get(digest)) for digest in referenced),
@@ -777,7 +746,7 @@ class CalculationRevisionCatalogueRepository:
                 raise _persistence_refusal(
                     "saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable"
                 )
-            body = self._decoded_rendering_body(stored.payload, authority=authority)
+            body = self._decoded_rendering_body(stored.payload, object_key=digest, authority=authority)
             if not body.holds_rendering_digest(digest):
                 raise _persistence_refusal(
                     "saved rendering snapshot row does not hold the body of its digest",
@@ -789,7 +758,9 @@ class CalculationRevisionCatalogueRepository:
         return bodies
 
     @staticmethod
-    def _decoded_rendering_body(payload: bytes, *, authority: GovernedFactSource) -> SavedRenderingBody:
+    def _decoded_rendering_body(
+        payload: bytes, *, object_key: str, authority: GovernedFactSource
+    ) -> SavedRenderingBody:
         """Decode one stored rendering body and check its envelope's classification and version."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError
 
@@ -801,7 +772,7 @@ class CalculationRevisionCatalogueRepository:
             decoded = decode_governed_envelope_payload(
                 payload,
                 namespace=definition.namespace,
-                object_key=definition.require_default_object_key(),
+                object_key=object_key,
                 expected_classification=definition.sensitivity,
                 expected_schema_version=definition.schema_version,
                 model_type=SavedRenderingBody,
@@ -809,7 +780,7 @@ class CalculationRevisionCatalogueRepository:
             )
         except (ClassificationError, EnvelopeVersionError):
             unreadable = True
-        except (ValidationError, CadrumoError, TypeError, ValueError):
+        except (ValidationError, RegistryValidationError, TypeError):
             invalid = True
         if unreadable:
             raise _persistence_refusal(
@@ -978,7 +949,7 @@ class CalculationRevisionCatalogueRepository:
         from .modelos_work_units import WorkUnitCatalogueRepository
 
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
-        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(authority=operation)
+        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(operation=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
         snapshots: dict[str, RegistrySnapshot] = {
             unit.work_unit_id: operation.snapshot(
@@ -1001,7 +972,7 @@ class CalculationRevisionCatalogueRepository:
         self,
         catalogue: CalculationRevisionCatalogue,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the calculation-revision catalogue to encrypted storage.
 
@@ -1014,9 +985,9 @@ class CalculationRevisionCatalogueRepository:
         Args:
             catalogue: The :class:`CalculationRevisionCatalogue` to serialise and
                 store.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
-        unit = self.to_secure_object_write_unit(catalogue, authority=authority)
+        unit = self.to_secure_object_write_unit(catalogue, operation=operation)
         self._objects.apply_batch(unit.writes, assertions=unit.assertions)
 
     def load_revisioned(
@@ -1049,7 +1020,7 @@ class CalculationRevisionCatalogueRepository:
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -1084,39 +1055,38 @@ class CalculationRevisionCatalogueRepository:
                     work_units, expected_revision_id=work_units_revision_id
                 ),
             )
-        with self._authority_scope(authority) as active_authority:
-            validate_governed_model(catalogue, authority=active_authority)
-            catalogue_write = self._storage.to_secure_object_write(
-                catalogue,
-                expected_revision_id=expected_revision_id,
-                serialization_context=authority_context(active_authority),
-            )
-            _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
-            renderings: dict[str, CalculationRenderingSnapshot] = {}
-            for revision in catalogue.values():
-                rendering = revision.rendering_snapshot
-                if rendering is not None:
-                    renderings.setdefault(rendering.rendering_digest, rendering)
-            definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-            stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
-            body_writes: list[SecureObjectWrite] = []
-            assertions: list[SecureObjectRevisionAssertion] = []
-            for digest, rendering in sorted(renderings.items()):
-                if digest not in stored:
-                    body_writes.append(self._rendering_body_write(digest, rendering, authority=active_authority))
-                    continue
-                stored_revision = stored[digest]
-                if stored_revision is None:
-                    raise _persistence_refusal(
-                        "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
-                    )
-                assertions.append(
-                    SecureObjectRevisionAssertion(
-                        namespace=definition.namespace,
-                        object_key=digest,
-                        expected_revision_id=stored_revision,
-                    )
+        validate_governed_model(catalogue, authority=operation)
+        catalogue_write = self._storage.to_secure_object_write(
+            catalogue,
+            expected_revision_id=expected_revision_id,
+            serialization_context=authority_context(operation),
+        )
+        _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
+        renderings: dict[str, CalculationRenderingSnapshot] = {}
+        for revision in catalogue.values():
+            rendering = revision.rendering_snapshot
+            if rendering is not None:
+                renderings.setdefault(rendering.rendering_digest, rendering)
+        definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
+        stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
+        body_writes: list[SecureObjectWrite] = []
+        assertions: list[SecureObjectRevisionAssertion] = []
+        for digest, rendering in sorted(renderings.items()):
+            if digest not in stored:
+                body_writes.append(self._rendering_body_write(digest, rendering, authority=operation))
+                continue
+            stored_revision = stored[digest]
+            if stored_revision is None:
+                raise _persistence_refusal(
+                    "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
                 )
+            assertions.append(
+                SecureObjectRevisionAssertion(
+                    namespace=definition.namespace,
+                    object_key=digest,
+                    expected_revision_id=stored_revision,
+                )
+            )
         _catalogue_phase("encode_end")
         return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
 
@@ -1154,7 +1124,7 @@ class CalculationRevisionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -1176,12 +1146,12 @@ class CalculationRevisionCatalogueRepository:
                 run added between the read and this call is discarded -- and a
                 dropped calculation revision is a dropped tax computation. Omit
                 only when the catalogue was not derived from a read.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
         unit = self.to_secure_object_write_unit(
             catalogue,
             expected_revision_id=expected_revision_id,
-            authority=authority,
+            operation=operation,
         )
         self._objects.apply_batch((*unit.writes, *extra_writes), assertions=unit.assertions)
 

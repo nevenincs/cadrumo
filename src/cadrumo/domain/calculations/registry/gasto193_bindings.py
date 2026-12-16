@@ -24,6 +24,7 @@ from .errors import RegistryValidationError
 from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -64,7 +65,7 @@ def _gasto193_selector(binding: BindingDefinition) -> Gasto193ContributorProvide
     return provider_member(binding, Gasto193ContributorProvider)
 
 
-def validate_gasto193_binding_selector_shape(binding: BindingDefinition) -> list[str]:
+def validate_gasto193_binding_selector_shape(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a ``gasto193`` binding's fact/aggregation invariants.
 
     The provider shape is the union member's own gate; only the fact/op

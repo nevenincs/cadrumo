@@ -458,14 +458,26 @@ if sys.platform == "win32":
         return InputSourceIdentity.SAME if identities[0] == identities[1] else InputSourceIdentity.DISTINCT
 
 
+def require_machine_secret_payload_type(model: type[object], *, refusal: str) -> None:
+    """Refuse a payload model outside the strict frozen machine-secret base.
+
+    The reader signatures already narrow ``model`` statically; this guard takes
+    the wide type it defends so the refusal is reachable, and testable, for a
+    model that bypassed the type checker.
+    """
+    if not issubclass(model, MachineSecretPayload):
+        raise TypeError(refusal)
+
+
 def read_machine_secret_payload[SecretsModelT: MachineSecretPayload](
     model: type[SecretsModelT],
     *,
     selection: MachineSecretSelection,
 ) -> SecretsModelT:
     """Read and validate one previously selected bounded machine channel."""
-    if not issubclass(cast(type[object], model), MachineSecretPayload):
-        raise TypeError("canonical machine-secret payloads must inherit MachineSecretPayload")
+    require_machine_secret_payload_type(
+        model, refusal="canonical machine-secret payloads must inherit MachineSecretPayload"
+    )
     staged = dict(_STAGED_MACHINE_SECRET_PAYLOADS.get() or {})
     prevalidated = staged.pop(model, None)
     if prevalidated is not None:
@@ -483,8 +495,7 @@ def read_profile_secret_payload[SecretsModelT: MachineSecretPayload](
     model: type[SecretsModelT], *, selection: ProfileSecretSelection
 ) -> SecretsModelT:
     """Read a root profile payload with canonical mechanics and distinct diagnostics."""
-    if not issubclass(cast(type[object], model), MachineSecretPayload):
-        raise TypeError("profile-secret payloads must inherit MachineSecretPayload")
+    require_machine_secret_payload_type(model, refusal="profile-secret payloads must inherit MachineSecretPayload")
     if selection.channel is ProfileSecretChannel.STDIN:
         return _read_secrets_stdin(model, diagnostic_prefix="profile_secrets")
     descriptor = selection.descriptor
@@ -744,6 +755,7 @@ __all__ = [
     "read_profile_secret_payload",
     "read_protected_document_stdin",
     "read_protected_json_stdin",
+    "require_machine_secret_payload_type",
     "select_machine_secret_channel",
     "select_profile_secret_channel",
     "stage_machine_secret_payload",

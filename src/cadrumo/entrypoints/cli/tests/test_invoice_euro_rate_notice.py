@@ -76,11 +76,18 @@ def _invoice(currency: str, invoice_number: str) -> Invoice:
         )
 
 
+def _snapshot(invoice: Invoice) -> CatalogueInvoiceSnapshot:
+    with bundled_indexed_authority().operation() as operation:
+        return CatalogueInvoiceSnapshot.from_invoice(
+            invoice, documents=InvoiceDocumentIndex.from_manifests(()), authority=operation
+        )
+
+
 def _present_add_result(monkeypatch: pytest.MonkeyPatch, *, currency: str, invoice_number: str):
     invoice = _invoice(currency, invoice_number)
     added = InvoiceAddResult.created(
         _PROFILE,
-        invoice=CatalogueInvoiceSnapshot.from_invoice(invoice, documents=InvoiceDocumentIndex.from_manifests(())),
+        invoice=_snapshot(invoice),
         bucket_event_ids=("bucket-event",),
         euro_value_pending=invoice.euro_value_pending,
         simplificada_tax_id_advisory_required=False,

@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from .schema import ModeloRevision, RegistrySnapshot
 
 type BindingOutputRedirect = Callable[
-    [ModeloRevision, GovernedFactSource | None, date], Mapping[BindingId, tuple[CasillaId, ...]]
+    [ModeloRevision, GovernedFactSource, date], Mapping[BindingId, tuple[CasillaId, ...]]
 ]
 """Read one domain's declared redirects: each redirected binding of the revision and the casillas it writes,
 as the governed facts in force on the given filing-period date declare them."""
@@ -92,12 +92,12 @@ def snapshot_reach_date(snapshot: RegistrySnapshot) -> date:
 
 
 def binding_output_redirects(
-    revision: ModeloRevision, *, authority: GovernedFactSource | None, effective_date: date
+    revision: ModeloRevision, *, authority: GovernedFactSource, effective_date: date
 ) -> dict[BindingId, tuple[CasillaId, ...]]:
     """Return every declared output redirect of ``revision``, read through ``authority`` at ``effective_date``.
 
-    ``authority`` is the generation-pinned fact source; ``None`` reads the facts
-    of the registry validation in progress. ``effective_date`` is the
+    ``authority`` is the fact source the caller holds: a pinned generation, or the
+    candidate a registry validation compiles. ``effective_date`` is the
     filing-period date the governed facts are selected for.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
@@ -112,7 +112,7 @@ def binding_output_redirects(
 
 
 def snapshot_output_redirects(
-    snapshot: RegistrySnapshot, *, authority: GovernedFactSource | None
+    snapshot: RegistrySnapshot, *, authority: GovernedFactSource
 ) -> dict[BindingId, tuple[CasillaId, ...]]:
     """Return the output redirects in force for ``snapshot``'s period, read through ``authority``.
 
@@ -127,7 +127,7 @@ def snapshot_output_redirects(
 
 
 def capped_binding_reach(
-    revision: ModeloRevision, *, authority: GovernedFactSource | None, effective_date: date
+    revision: ModeloRevision, *, authority: GovernedFactSource, effective_date: date
 ) -> Mapping[BindingId, CappedBindingReach]:
     """Map each capped binding of ``revision`` to its cap and the casillas it reaches on ``effective_date``.
 

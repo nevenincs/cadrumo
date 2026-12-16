@@ -89,6 +89,7 @@ from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.irpf_categories import has_prize_irpf_category
@@ -270,6 +271,7 @@ def build_ledger_payment_withholding_capture(
     request: LedgerPaymentWithholdingEvidenceRequest,
     applicable_year: int,
     cadence: WithholdingFilerCadence,
+    authority: GovernedFactSource,
 ) -> LedgerPaymentWithholdingCapture:
     """Derive one work, prize or capital producer command from the paying ledger transaction.
 
@@ -280,9 +282,11 @@ def build_ledger_payment_withholding_capture(
     ``cadence`` is the filer's canonical schedule for ``applicable_year``; a
     recognition quarter it does not assign is refused.
     """
-    _validate_ledger_payment_capture(transaction, request, applicable_year=applicable_year, cadence=cadence)
+    _validate_ledger_payment_capture(
+        transaction, request, applicable_year=applicable_year, cadence=cadence, authority=authority
+    )
     # The shared producer re-derives the modelo from the scheme at capture and refuses a disagreement.
-    modelo = modelo_for_income_kind(request.income_kind)
+    modelo = modelo_for_income_kind(request.income_kind, authority=authority)
     if modelo is None:
         raise LedgerPaymentWithholdingEvidenceError("unsupported_income_projection")
     payment_on = transaction.raw.booked_date
@@ -293,6 +297,7 @@ def build_ledger_payment_withholding_capture(
         modelo=modelo,
         applicable_year=applicable_year,
         payment_on=payment_on,
+        authority=authority,
     )
     period = quarterly_withholding_capture_period(cadence, modelo=modelo, recognized_on=recognized_on)
     perceptor_nif, perceptor_name = _perceptor(request)
@@ -319,12 +324,13 @@ def _validate_ledger_payment_capture(
     *,
     applicable_year: int,
     cadence: WithholdingFilerCadence,
+    authority: GovernedFactSource,
 ) -> None:
     _validate_payment_identity_and_state(transaction, request, applicable_year=applicable_year, cadence=cadence)
     _validate_payment_currency_and_amounts(transaction, request)
     _validate_recipient_residence(request)
     if request.income_kind is WithholdingIncomeKind.PRIZE:
-        _validate_prize_payment(transaction, request)
+        _validate_prize_payment(transaction, request, authority=authority)
 
 
 def _validate_payment_identity_and_state(
@@ -367,11 +373,13 @@ def _validate_recipient_residence(request: LedgerPaymentWithholdingEvidenceReque
         raise LedgerPaymentWithholdingEvidenceError("recipient_residence_unknown")
 
 
-def _validate_prize_payment(transaction: Transaction, request: LedgerPaymentWithholdingEvidenceRequest) -> None:
+def _validate_prize_payment(
+    transaction: Transaction, request: LedgerPaymentWithholdingEvidenceRequest, *, authority: GovernedFactSource
+) -> None:
     """Admit a prize only where the ledger names it and the registry says it bears this retención."""
-    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         raise LedgerPaymentWithholdingEvidenceError("transaction_not_classified_as_prize")
-    terms = load_premios_retencion_terms(effective_date=transaction.raw.booked_date)
+    terms = load_premios_retencion_terms(effective_date=transaction.raw.booked_date, authority=authority)
     if request.gross_base <= terms.exclusion_threshold_eur:
         raise LedgerPaymentWithholdingEvidenceError("prize_base_within_withholding_exclusion")
     if not conforms_to_fixed_rate(request.gross_base, request.withholding_amount, terms.rate):
@@ -399,9 +407,10 @@ def _recognized_payment_date(
     modelo: str,
     applicable_year: int,
     payment_on: date,
+    authority: GovernedFactSource,
 ) -> date:
     try:
-        recognition = derive_withholding_recognition(evidence, modelo=modelo)
+        recognition = derive_withholding_recognition(evidence, modelo=modelo, authority=authority)
     except WithholdingRecognitionError as exc:
         raise LedgerPaymentWithholdingEvidenceError(exc.refusal_code) from exc
     recognized_on = recognition.recognized_on
@@ -531,6 +540,7 @@ def uncaptured_prize_payments(
     modelo: str,
     period: Period,
     captured_transaction_ids: frozenset[str] = frozenset(),
+    authority: GovernedFactSource,
 ) -> tuple[UncapturedPrizePayment, ...]:
     """Return ``period``'s paid prizes that bear retención and no stored allocation declares.
 
@@ -544,7 +554,7 @@ def uncaptured_prize_payments(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
     :class:`~cadrumo.core.period.Period`.
     """
-    if modelo != modelo_for_income_kind(WithholdingIncomeKind.PRIZE):
+    if modelo != modelo_for_income_kind(WithholdingIncomeKind.PRIZE, authority=authority):
         return ()
     return tuple(
         sorted(
@@ -554,16 +564,16 @@ def uncaptured_prize_payments(
                     paid_on=transaction.raw.booked_date,
                     net_paid=transaction.raw.amount,
                 )
-                for transaction in transactions
+                for transaction in transactions.values()
                 if transaction.transaction_id not in captured_transaction_ids
-                and _is_withheld_prize_payment(transaction, period=period)
+                and _is_withheld_prize_payment(transaction, period=period, authority=authority)
             ),
             key=lambda payment: payment.transaction_id,
         )
     )
 
 
-def _is_withheld_prize_payment(transaction: Transaction, *, period: Period) -> bool:
+def _is_withheld_prize_payment(transaction: Transaction, *, period: Period, authority: GovernedFactSource) -> bool:
     """Whether one movement is a prize paid in ``period`` whose base bears retención."""
     paid_on = transaction.raw.booked_date
     if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
@@ -574,9 +584,9 @@ def _is_withheld_prize_payment(transaction: Transaction, *, period: Period) -> b
         return False
     if transaction.raw.currency != DEFAULT_CURRENCY:
         return False
-    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction):
+    if not has_prize_irpf_category(transaction.irpf_category, direction=transaction.direction, authority=authority):
         return False
-    terms = load_premios_retencion_terms(effective_date=paid_on)
+    terms = load_premios_retencion_terms(effective_date=paid_on, authority=authority)
     # The net is at most the base less the retención, so this bounds the base from below.
     least_base = transaction.raw.amount / (Decimal("1") - terms.rate)
     return least_base > terms.exclusion_threshold_eur

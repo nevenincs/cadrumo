@@ -103,7 +103,7 @@ _ENTRIES_FACT = StringMappingFact(
 def resolve_fiscal_residency_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> FiscalResidencyCatalogue:
     """Resolve the fiscal-residency vocabulary through fact 0122.
 
@@ -154,7 +154,7 @@ def require_fiscal_residency(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> FiscalResidency:
     """Project one registry-governed fiscal-residency token."""
     return resolve_fiscal_residency_catalogue(
@@ -166,7 +166,7 @@ def require_fiscal_residency(
 def fiscal_residency_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[FiscalResidency, ...]:
     """Return fiscal-residency choices in authored order."""
     return resolve_fiscal_residency_catalogue(
@@ -179,7 +179,7 @@ def fiscal_residency_requires_country(
     value: FiscalResidency | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-declared country requirement for one token."""
     if value is None or value == "":
@@ -214,7 +214,7 @@ def _country_entities(resolved: ResolvedGovernedFact) -> frozenset[str]:
 def ue_eea_country_codes(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return the EU/EEA country-code entity set from fact 0123.
 
@@ -239,7 +239,7 @@ def is_ue_eea_country_code(
     country_code: str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a country token is in the selected EU/EEA entity set."""
     if country_code is None:
@@ -264,7 +264,7 @@ class EnvelopeMembership(StrEnum):
 def ue_eea_membership_across_envelope(
     country_code: str | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EnvelopeMembership | None:
     """Return what every edition inside the support envelope says of one country, or ``None`` for no country.
 

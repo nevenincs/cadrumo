@@ -22,7 +22,7 @@ from decimal import Decimal
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision import derive_calculation_revision_id
 from ....domain.modelos.row_models import Modelo232VinculadaRow, ModeloDetailRow
@@ -37,15 +37,17 @@ _EFFECTIVE_DATE = date(_FILING_YEAR, 12, 31)
 
 # Parametrization is fixed at collection, so the row-bearing membership is
 # projected once from a generation-pinned operation rather than per test.
-with bundled_indexed_authority().operation():
-    _DETAIL_ROW_DECLARATION_MODELOS = tuple(sorted(detail_row_declaration_modelos(effective_date=_EFFECTIVE_DATE)))
+with bundled_indexed_authority().operation() as operation:
+    _DETAIL_ROW_DECLARATION_MODELOS = tuple(
+        sorted(detail_row_declaration_modelos(effective_date=_EFFECTIVE_DATE, authority=operation))
+    )
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _revision_id(*, detail_rows: Sequence[ModeloDetailRow] | None = None) -> str:
@@ -85,20 +87,33 @@ def _counterparty() -> Modelo232VinculadaRow:
 
 
 @pytest.mark.parametrize("modelo", _DETAIL_ROW_DECLARATION_MODELOS)
-def test_a_row_bearing_modelo_refuses_an_amendment_that_omits_its_rows(modelo: str) -> None:
+def test_a_row_bearing_modelo_refuses_an_amendment_that_omits_its_rows(
+    modelo: str, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
     """Silence is not a nil declaration; the two amendment kinds read it apart."""
     with pytest.raises(AmendmentDetailRowsRequiredError):
-        require_amendment_detail_rows(modelo=modelo, filing_year=_FILING_YEAR, supplied=None)
+        require_amendment_detail_rows(
+            modelo=modelo, filing_year=_FILING_YEAR, supplied=None, authority=_generation_pinned_authority
+        )
 
 
 @pytest.mark.parametrize("modelo", _DETAIL_ROW_DECLARATION_MODELOS)
-def test_an_explicitly_empty_set_is_an_answer_and_is_accepted(modelo: str) -> None:
+def test_an_explicitly_empty_set_is_an_answer_and_is_accepted(
+    modelo: str, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
     """Declaring that the period had no counterparts is a statement, not silence."""
-    assert require_amendment_detail_rows(modelo=modelo, filing_year=_FILING_YEAR, supplied=[]) == ()
+    assert (
+        require_amendment_detail_rows(
+            modelo=modelo, filing_year=_FILING_YEAR, supplied=[], authority=_generation_pinned_authority
+        )
+        == ()
+    )
 
 
 @pytest.mark.parametrize("modelo", ["303", "130", "210"])
-def test_a_modelo_whose_rows_are_not_the_declaration_needs_no_answer(modelo: str) -> None:
+def test_a_modelo_whose_rows_are_not_the_declaration_needs_no_answer(
+    modelo: str, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
     """210 is the interesting one: it HAS a row type, and still does not qualify.
 
     ``Modelo210AgrupacionRentaRow`` groups several rentas into one return as a
@@ -106,13 +121,20 @@ def test_a_modelo_whose_rows_are_not_the_declaration_needs_no_answer(modelo: str
     return rather than a nil declaration. Requiring rows there would refuse a
     perfectly complete amendment.
     """
-    assert require_amendment_detail_rows(modelo=modelo, filing_year=_FILING_YEAR, supplied=None) == ()
+    assert (
+        require_amendment_detail_rows(
+            modelo=modelo, filing_year=_FILING_YEAR, supplied=None, authority=_generation_pinned_authority
+        )
+        == ()
+    )
 
 
-def test_supplied_rows_are_carried_through_unchanged() -> None:
+def test_supplied_rows_are_carried_through_unchanged(_generation_pinned_authority: PinnedAuthorityOperation) -> None:
     """The guard resolves, it does not filter."""
     row = _counterparty()
-    assert require_amendment_detail_rows(modelo="232", filing_year=_FILING_YEAR, supplied=[row]) == (row,)
+    assert require_amendment_detail_rows(
+        modelo="232", filing_year=_FILING_YEAR, supplied=[row], authority=_generation_pinned_authority
+    ) == (row,)
 
 
 def test_detail_rows_move_the_revision_content_address() -> None:

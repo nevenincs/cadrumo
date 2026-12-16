@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -78,9 +79,11 @@ def _resolve(
     facts: dict[str, str],
     rows: tuple[Transaction, ...],
     withholding: tuple[RetencionSoportadaRecord, ...] = (),
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows))
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return RentaInmuebleSourceResolver(
             transaction_repository=repository,
@@ -117,10 +120,12 @@ def _let_all_year(year: int) -> tuple[dict[str, str], tuple[Transaction, ...]]:
     return facts, rows
 
 
-def test_every_supported_year_places_the_property_on_row_one_of_its_columns() -> None:
+def test_every_supported_year_places_the_property_on_row_one_of_its_columns(
+    operation: PinnedAuthorityOperation,
+) -> None:
     for year in supported_exercises_with_projection("100"):
         revision = m100_revision(year)
-        resolution = _resolve(year, *_let_all_year(year))
+        resolution = _resolve(year, *_let_all_year(year), operation=operation)
         values = resolution.row_binding_values
 
         assert values[(_column(revision, RentaInmuebleRowField.INGRESOS_INTEGROS.value), 1)] == _RENT * 12, year
@@ -138,7 +143,9 @@ def test_every_supported_year_places_the_property_on_row_one_of_its_columns() ->
 def test_every_declared_column_is_one_the_source_reads_and_each_expense_fills_its_concept_box() -> None:
     for year in supported_exercises_with_projection("100"):
         declared = renta_inmueble_columns(m100_revision(year))
-        vocabulary = resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31))
+        vocabulary = resolve_gasto_capital_inmobiliario_catalogue(
+            effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+        )
         deductible = {
             str(concept.token): concept.casilla_id for concept in vocabulary.concepts if not concept.capitalised
         }
@@ -155,10 +162,12 @@ def test_every_declared_column_is_one_the_source_reads_and_each_expense_fills_it
         assert fields == {field.value for field in RentaInmuebleRowField}, year
 
 
-def test_an_occurrence_missing_a_fact_of_its_net_chain_blocks_filing_and_leaves_the_totals_open() -> None:
+def test_an_occurrence_missing_a_fact_of_its_net_chain_blocks_filing_and_leaves_the_totals_open(
+    operation: PinnedAuthorityOperation,
+) -> None:
     year = newest_authored_edition("100")
     revision = m100_revision(year)
-    resolution = _resolve(year, *_let_all_year(year))
+    resolution = _resolve(year, *_let_all_year(year), operation=operation)
     by_reason = {diagnostic.reason for diagnostic in resolution.diagnostics}
 
     assert "source_domain_not_ready" in GATE_REFUSED_REASONS
@@ -202,7 +211,9 @@ def _tenant_withholding(year: int, retencion: Decimal) -> RetencionSoportadaReco
     )
 
 
-def test_two_complete_properties_total_their_reduced_net_yields_and_their_withholding() -> None:
+def test_two_complete_properties_total_their_reduced_net_yields_and_their_withholding(
+    operation: PinnedAuthorityOperation,
+) -> None:
     year = newest_authored_edition("100")
     revision = m100_revision(year)
     first_day = date(year, 1, 1)
@@ -227,7 +238,7 @@ def test_two_complete_properties_total_their_reduced_net_yields_and_their_withho
         *monthly_rent(year, amount=Decimal(600), lease_clave=1),
         expense("comunidad", concept="comunidad", amount=Decimal("540.00"), booked=date(year, 3, 10)),
     )
-    resolution = _resolve(year, facts, rows, (_tenant_withholding(year, Decimal("2166.00")),))
+    resolution = _resolve(year, facts, rows, (_tenant_withholding(year, Decimal("2166.00")),), operation=operation)
     values = resolution.row_binding_values
 
     # Construction shares 80 % and 75 %; bases 100.000 x 80 % = 80.000 and 51.000 x 75 % = 38.250,
@@ -250,10 +261,10 @@ def test_two_complete_properties_total_their_reduced_net_yields_and_their_withho
     assert {diagnostic.reason for diagnostic in resolution.diagnostics} <= {"deferred_binding_source"}
 
 
-def test_a_refusal_withholds_every_row_and_names_its_door() -> None:
+def test_a_refusal_withholds_every_row_and_names_its_door(operation: PinnedAuthorityOperation) -> None:
     year = newest_authored_edition("100")
     facts, _rows = _let_all_year(year)
-    resolution = _resolve(year, facts, ())
+    resolution = _resolve(year, facts, (), operation=operation)
 
     assert not resolution.row_binding_values
     revision = m100_revision(year)
@@ -266,9 +277,9 @@ def test_a_refusal_withholds_every_row_and_names_its_door() -> None:
     ]
 
 
-def test_a_profile_with_no_property_resolves_no_row_and_no_finding() -> None:
+def test_a_profile_with_no_property_resolves_no_row_and_no_finding(operation: PinnedAuthorityOperation) -> None:
     year = newest_authored_edition("100")
-    resolution = _resolve(year, {}, ())
+    resolution = _resolve(year, {}, (), operation=operation)
 
     assert not resolution.row_binding_values
     assert not resolution.unresolved_binding_ids

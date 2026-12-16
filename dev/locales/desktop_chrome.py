@@ -1026,7 +1026,7 @@ def shell_named_keys(
     prefix is naming the family, not a catalogue leaf.
     """
     named_prefixes = (templates | literals) & families.keys()
-    return (literals - families.keys()) | frozenset(
+    return literals.difference(families.keys()) | frozenset(
         f"{prefix}{member}" for prefix in named_prefixes for member in families[prefix]
     )
 

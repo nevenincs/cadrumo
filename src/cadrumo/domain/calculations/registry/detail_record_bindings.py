@@ -34,6 +34,7 @@ from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
     from ...foreign_assets.record_join import Modelo720Record
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
@@ -214,7 +215,7 @@ def _validated_foreign_asset_selector(binding: BindingDefinition) -> ForeignAsse
     return selector
 
 
-def validate_foreign_asset_binding(binding: BindingDefinition) -> list[str]:
+def validate_foreign_asset_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a foreign-asset binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against
@@ -261,8 +262,7 @@ def _resolve_foreign_asset_rows(
 
 
 def resolve_foreign_asset_binding_row_values(
-    revision: ModeloRevision,
-    records: Iterable[Modelo720Record],
+    revision: ModeloRevision, records: Iterable[Modelo720Record], *, authority: GovernedFactSource
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Resolve row-producer foreign-asset bindings into per-row indexed values.
 
@@ -270,6 +270,7 @@ def resolve_foreign_asset_binding_row_values(
         revision: The :class:`ModeloRevision` whose foreign-asset bindings are resolved.
         records: Joined type 2 records, one per lot and declared condition; row
             indexes follow the record key, never an input position.
+        authority: Governed-fact authority the caller holds.
     """
     available = tuple(records)
     members, cohort_classes = _foreign_asset_binding_members(revision)
@@ -281,7 +282,7 @@ def resolve_foreign_asset_binding_row_values(
     filtered = tuple(
         record for record in available if not class_filter or record.row.observation.asset_class_code in class_filter
     )
-    rows = _build_foreign_asset_rows(filtered)
+    rows = _build_foreign_asset_rows(filtered, authority=authority)
     return _resolve_foreign_asset_rows(members, rows)
 
 
@@ -297,16 +298,18 @@ def foreign_asset_row_order(row: Modelo720ValuedRow) -> tuple[str, str, str, str
     )
 
 
-def foreign_asset_record_order(record: Modelo720Record) -> tuple[str, str, str, str, str, str]:
+def foreign_asset_record_order(
+    record: Modelo720Record, *, authority: GovernedFactSource
+) -> tuple[str, str, str, str, str, str]:
     """Return the deterministic row order of a type 2 record: its lot, then the declarant condition."""
-    return (*foreign_asset_row_order(record.row), record.declaration.condition.code)
+    return (*foreign_asset_row_order(record.row), record.declaration.condition.code_for(authority=authority))
 
 
 def _build_foreign_asset_rows(
-    records: tuple[Modelo720Record, ...],
+    records: tuple[Modelo720Record, ...], *, authority: GovernedFactSource
 ) -> tuple[Mapping[str, Decimal | str], ...]:
     rows: list[Mapping[str, Decimal | str]] = []
-    for record in sorted(records, key=foreign_asset_record_order):
+    for record in sorted(records, key=lambda record: foreign_asset_record_order(record, authority=authority)):
         row = record.row
         obs = row.observation
         declaration = record.declaration
@@ -325,7 +328,7 @@ def _build_foreign_asset_rows(
                 "identifier_scheme": record.asset.identifier.scheme,
                 # Position 103 is zero for a class without subclaves (I).
                 "subclave": str(record.asset.subclave) if record.asset.subclave is not None else "0",
-                "declarant_condition": declaration.condition.code,
+                "declarant_condition": declaration.condition.code_for(authority=authority),
                 "titularidad_detail": declaration.titularidad_detail or "",
                 "participation_pct": declaration.participation_pct,
             },
@@ -474,7 +477,7 @@ def _validated_atribucion_selector(binding: BindingDefinition) -> AtribucionMemb
     return selector
 
 
-def validate_atribucion_binding(binding: BindingDefinition) -> list[str]:
+def validate_atribucion_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate an atribuci�n-member binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against

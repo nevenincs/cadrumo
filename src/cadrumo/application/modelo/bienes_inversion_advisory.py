@@ -54,12 +54,12 @@ from __future__ import annotations
 from datetime import date
 
 from ...core.period import Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.bienes_inversion.register import BienInversionRecordError
 from ...domain.bienes_inversion.regularizacion_parameters import (
     BienesInversionParameterResolutionError,
     resolve_bienes_inversion_regularizacion_parameters,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.iva.m303_settlement import is_m303_annual_settlement_period
@@ -116,6 +116,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
             goods are compared, and whose disposals are regularised).
         bucket_id: Bucket identifier used for diagnostic context.
         register_repository: Required bucket-bound register capability.
+        operation: The pinned authority operation the annual-settlement period check resolves through.
 
     Returns:
         A tuple carrying the annual advisory and/or the disposal advisory when
@@ -123,11 +124,9 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         for ``filing_year``, or a one-element ``storage_degraded`` diagnostic
         when the encrypted register cannot be read; an empty tuple otherwise.
     """
-    if modelo != form_for_role("iva.periodic"):
+    if modelo != form_for_role("iva.periodic", authority=operation):
         return ()
-    if not is_m303_annual_settlement_period(
-        Period.from_year_and_code(filing_year, period_token), authority=operation
-    ):
+    if not is_m303_annual_settlement_period(Period.from_year_and_code(filing_year, period_token), authority=operation):
         return ()
 
     try:
@@ -164,6 +163,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         regularizacion_year=filing_year,
         prorrata_definitiva_by_identifier={},
         parameters=parameters,
+        authority=operation,
     )
     if annual_diagnostic is not None:
         diagnostics.append(annual_diagnostic)
@@ -173,6 +173,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
         register,
         disposal_year=filing_year,
         parameters=parameters,
+        authority=operation,
     )
     if transmision_diagnostic is not None:
         diagnostics.append(transmision_diagnostic)

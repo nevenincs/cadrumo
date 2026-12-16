@@ -359,7 +359,8 @@ def test_reads_leave_a_verified_revisions_saved_rendering_byte_for_byte(
         },
     )
     calculations.save(
-        CalculationRevisionCatalogue(revisions={**catalogue.revisions, sealed.calculation_revision_id: sealed})
+        CalculationRevisionCatalogue(revisions={**catalogue.revisions, sealed.calculation_revision_id: sealed}),
+        operation=operation,
     )
     rendering = sealed.rendering_snapshot
     assert rendering is not None

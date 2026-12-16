@@ -273,7 +273,7 @@ def _publish_later_candidate(
     later = _unit(profile_id, period=_FIRST, revision="2026-history-b", name="Revision B")
     assert later.work_unit_id != original.work_unit_id
     repository.save(upsert_work_unit(repository.load(), later))
-    assert {item.work_unit_id for item in repository.load()} == {
+    assert {item.work_unit_id for item in repository.load().values()} == {
         original.work_unit_id,
         later.work_unit_id,
         other_period.work_unit_id,

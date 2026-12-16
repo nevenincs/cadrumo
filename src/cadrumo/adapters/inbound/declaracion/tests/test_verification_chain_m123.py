@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .verification_chain_support import (
     COMPUTED_CASILLAS_M123_2019,
     COMPUTED_CASILLAS_M123_2024,
@@ -44,6 +45,7 @@ def test_verification_chain_m123_engine_recomputes_closure_casillas(
     period: str,
     computed_set: frozenset[CasillaId],
     closure_ids: tuple[CasillaId, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Engine recomputes M123 closure casillas from leaf inputs.
 
@@ -77,11 +79,7 @@ def test_verification_chain_m123_engine_recomputes_closure_casillas(
     extracted = parse_extracted_declaracion_values(modelo="123", fixture_stem=pdf_stem, year=year, period=period)
     inputs = decimal_inputs_from_extracted_values(extracted, excluding=computed_set)
     engine_values = calculate_engine_values_from_inputs(
-        modelo="123",
-        year=year,
-        period=period,
-        label=f"M123/{pdf_stem}",
-        inputs=inputs,
+        modelo="123", year=year, period=period, label=f"M123/{pdf_stem}", inputs=inputs, authority=operation
     )
 
     for closure_id in closure_ids:

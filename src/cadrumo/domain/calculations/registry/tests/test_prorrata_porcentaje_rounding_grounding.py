@@ -43,6 +43,7 @@ from decimal import Decimal
 
 import pytest
 
+from ..authority import PinnedAuthorityOperation
 from . import prorrata_porcentaje_rounding_grounding_scenarios as scenarios
 from .published_authority import published_snapshot
 
@@ -76,8 +77,8 @@ def test_both_live_m303_revisions_declare_the_round_up_code(filing_year: int) ->
     (*scenarios.DISCRIMINATING_VOLUMES, *scenarios.MANUAL_VOLUMES, scenarios.EXACT_VOLUMES),
 )
 def test_registry_and_domain_agree_on_the_prorrata_percentage(
-    filing_year: int, con_derecho: Decimal, total: Decimal
+    filing_year: int, con_derecho: Decimal, total: Decimal, operation: PinnedAuthorityOperation
 ) -> None:
     scenarios.check_registry_and_domain_agree_on_the_prorrata_percentage(
-        published_snapshot, filing_year, con_derecho, total
+        published_snapshot, filing_year, con_derecho, total, authority=operation
     )

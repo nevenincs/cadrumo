@@ -14,13 +14,14 @@ percepciones or is not owed; neither is a filing.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -30,7 +31,7 @@ from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.modelos.calculation_revision import (
@@ -150,7 +151,8 @@ def _professional_invoice(
     issued_at: date,
     retention_amount: str | None = "150.00",
     kind: InvoiceKind = InvoiceKind.RECEIVED,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     subtotal = Decimal("1000.00")
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), issued_at, authority=authority)
     assert rate is not None
@@ -166,6 +168,7 @@ def _professional_invoice(
         {
             "kind": kind,
             "invoice_number": number,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "issued_at": issued_at,
             "counterparty_name": "Asesoría Profesional SL",
             "counterparty_tax_id": "B00015016",
@@ -194,11 +197,11 @@ def _quarterly_invoices(authority: GovernedFactSource) -> tuple[Invoice, ...]:
     )
 
 
-def _activity_irpf_category() -> str:
+def _activity_irpf_category(*, authority: GovernedFactSource) -> str:
     """Return the registry-declared activity-income withholding category token."""
     return next(
         descriptor.id
-        for descriptor in ledger_irpf_category_catalogue()
+        for descriptor in ledger_irpf_category_catalogue(authority=authority)
         if descriptor.purpose == "activity_income_withholding"
     )
 
@@ -209,6 +212,7 @@ def _professional_payment_row(
     paid_on: date,
     direction: TransactionDirection = TransactionDirection.OUTGOING,
     lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
+    authority: GovernedFactSource,
 ) -> Transaction:
     """Build one ledger row paying a professional, the retenedor-side renta."""
     return _payment_row(
@@ -216,7 +220,7 @@ def _professional_payment_row(
         paid_on=paid_on,
         direction=direction,
         lifecycle_state=lifecycle_state,
-        irpf_category=_activity_irpf_category(),
+        irpf_category=_activity_irpf_category(authority=authority),
     )
 
 
@@ -306,7 +310,9 @@ def test_invoice_evidence_of_practised_withholding_blocks_an_empty_summary(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Four received professional invoices against an empty store is a blocking disagreement."""
-    snapshot, _work, absence = _absence(operation=operation, invoices=_quarterly_invoices(authority=operation), profile_values=None)
+    snapshot, _work, absence = _absence(
+        operation=operation, invoices=_quarterly_invoices(authority=operation), profile_values=None
+    )
     assert absence is not None
 
     assert len(absence.contradicting_invoice_ids) == 4
@@ -354,7 +360,9 @@ def test_an_outgoing_professional_payment_row_contradicts_an_attested_nil_summar
     snapshot, _work, absence = _absence(
         operation=operation,
         invoices=(),
-        ledger_rows=(_professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4)),),
+        ledger_rows=(
+            _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4), authority=operation),
+        ),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
     )
     assert absence is not None
@@ -381,6 +389,7 @@ def test_an_incoming_activity_row_is_the_taxpayers_own_income(operation: PinnedA
                 reference="COBRO-CLIENTE-1",
                 paid_on=date(2022, 7, 4),
                 direction=TransactionDirection.INCOMING,
+                authority=operation,
             ),
         ),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
@@ -396,7 +405,7 @@ def test_a_ledger_row_outside_the_declared_year_is_not_evidence(operation: Pinne
     _snap, _work, absence = _absence(
         operation=operation,
         invoices=(),
-        ledger_rows=(_professional_payment_row(reference="PAGO-2023", paid_on=date(2023, 2, 1)),),
+        ledger_rows=(_professional_payment_row(reference="PAGO-2023", paid_on=date(2023, 2, 1), authority=operation),),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
     )
     assert absence is not None
@@ -415,6 +424,7 @@ def test_a_row_the_operator_archived_is_not_evidence(operation: PinnedAuthorityO
                 reference="PAGO-ARCHIVADO",
                 paid_on=date(2022, 7, 4),
                 lifecycle_state=TransactionLifecycleState.ARCHIVED,
+                authority=operation,
             ),
         ),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
@@ -491,7 +501,11 @@ def test_an_issued_invoice_is_not_evidence_of_a_retenedor_liability(operation: P
     """Retención suffered on an issued invoice is a credit, never this store's liability."""
     _snap, _work, absence = _absence(
         operation=operation,
-        invoices=(_professional_invoice(number="F-CLIENTE-1", issued_at=date(2022, 5, 5), kind=InvoiceKind.ISSUED, authority=operation),),
+        invoices=(
+            _professional_invoice(
+                number="F-CLIENTE-1", issued_at=date(2022, 5, 5), kind=InvoiceKind.ISSUED, authority=operation
+            ),
+        ),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
     )
     assert absence is not None
@@ -518,7 +532,11 @@ def test_a_received_invoice_declaring_no_retencion_is_not_evidence(operation: Pi
     """Most received invoices carry no retención at all and must not fire the gate."""
     _snap, _work, absence = _absence(
         operation=operation,
-        invoices=(_professional_invoice(number="F-PROV-NO-RET", issued_at=date(2022, 4, 4), retention_amount=None, authority=operation),),
+        invoices=(
+            _professional_invoice(
+                number="F-PROV-NO-RET", issued_at=date(2022, 4, 4), retention_amount=None, authority=operation
+            ),
+        ),
         profile_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
     )
     assert absence is not None
@@ -539,7 +557,7 @@ def test_no_absence_is_classified_when_the_calculate_path_recorded_none(
             target=_revision(work_unit, source_issues=()),
             invoice_repository=InvoiceCatalogueFake(*_quarterly_invoices(authority=operation)),
             transaction_repository=TransactionCatalogueFake(
-                _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4)),
+                _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4), authority=operation),
             ),
             profile_path_values=None,
             operation=operation,
@@ -566,7 +584,7 @@ def test_a_source_modelo_without_an_attestation_channel_can_never_prove_absence(
         target=_revision(work_unit, source_issues=(_detail_absent_issue(),)),
         invoice_repository=InvoiceCatalogueFake(),
         transaction_repository=TransactionCatalogueFake(
-            _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4)),
+            _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4), authority=operation),
         ),
         profile_path_values={M111_NO_RETENCIONES_PROFILE_PATH: _ALL_QUARTERS_ATTESTED},
         operation=operation,
@@ -597,7 +615,7 @@ def test_the_blocking_finding_carries_a_typed_precondition_failure(operation: Pi
         snapshot=snapshot,
         invoice_repository=InvoiceCatalogueFake(*_quarterly_invoices(authority=operation)),
         transaction_repository=TransactionCatalogueFake(
-            _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4)),
+            _professional_payment_row(reference="PAGO-ASESOR-1", paid_on=date(2022, 7, 4), authority=operation),
         ),
         profile_path_values=None,
         operation=operation,

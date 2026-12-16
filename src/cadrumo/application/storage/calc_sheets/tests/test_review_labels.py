@@ -9,6 +9,7 @@ import pytest
 
 from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import MissingTranslationError, override_locales_root
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....export.review_snapshot import CalculationReviewSelection, ReviewSnapshotContent, seal_review_snapshot
 from ..records import TabName
 from ..review_labels import REVIEW_LABEL_KEYS, ReviewWorkbookLabels
@@ -102,7 +103,12 @@ def test_all_required_review_labels_are_authored_in_packaged_catalogue(locale: O
 )
 @pytest.mark.parametrize("ledger_only", (False, True))
 def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
-    locale: OutputLanguage, overview: str, review: str, missing: str, ledger_only: bool
+    locale: OutputLanguage,
+    overview: str,
+    review: str,
+    missing: str,
+    ledger_only: bool,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Resolve real product copy and preserve the independently captured baseline."""
     labels = ReviewWorkbookLabels(locale)
@@ -112,6 +118,7 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
         exported_at=datetime(2026, 10, 5, tzinfo=UTC),
         label=labels,
         language=OutputLanguage.ES,
+        authority=operation,
     )
     cells = {cell.address.qualified(): cell.value for cell in plan.value_cells}
     if ledger_only:
@@ -147,7 +154,7 @@ def test_packaged_catalogues_render_real_calculation_and_ledger_plans(
         assert identifier not in visible
 
 
-def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
+def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words(operation: PinnedAuthorityOperation) -> None:
     """Direction, classification, IVA category and lifecycle read as the grid shows them, never as tokens."""
     snapshot = review_snapshot()
     original = snapshot.ledger_rows[0]
@@ -172,6 +179,7 @@ def test_spanish_review_says_stored_tokens_by_the_ledger_grid_words() -> None:
         exported_at=datetime.fromtimestamp(1_780_000_000, UTC),
         label=labels,
         language=OutputLanguage.ES,
+        authority=operation,
     )
     headers = {
         cell.address.column: cell.value

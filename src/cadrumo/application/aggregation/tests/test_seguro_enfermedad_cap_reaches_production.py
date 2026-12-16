@@ -108,7 +108,7 @@ def _profile(*, operation: PinnedAuthorityOperation, **facts: str) -> UserProfil
 def _deducted(profile: UserProfileRecord | None, *, operation: PinnedAuthorityOperation) -> Decimal:
     """Run the shipped aggregation and return what it allowed for the premium."""
     result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((_seguro_transaction(),)),
+        TransactionCatalogue.from_transactions((_seguro_transaction(),), authority=operation),
         InvoiceCatalogue(),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=_ANNUAL,

@@ -38,7 +38,8 @@ from cadrumo.application.invoices.source_resolver_ports import InvoiceSourceReso
 from cadrumo.core.aggregation import IntracomOperationType, InvoiceDevengoRank
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.currency.models import EurRateLookup
 from cadrumo.domain.currency.tests.fx_lookup import eur_rate_lookup
@@ -63,9 +64,15 @@ def _build_catalogue_invoice(**kwargs: Any) -> Invoice:
         "rate_provider",
         CatalogueCreationRateProviderAdapter(provider=exchange_rate_provider()),
     )
-    with bundled_indexed_authority().operation() as operation:
-        kwargs.setdefault("operation", operation)
-        return build_catalogue_invoice(**kwargs)
+    kwargs.setdefault("operation", _pinned_operation())
+    return build_catalogue_invoice(**kwargs)
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this module scopes every test to."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
 
 
 pytestmark = [
@@ -175,7 +182,9 @@ def test_build_catalogue_invoice_refuses_unsupported_rate() -> None:
     assert "21" in accepted, exc.value.context
 
 
-def test_create_catalogue_invoice_persists_and_refuses_duplicate(tmp_path: Path) -> None:
+def test_create_catalogue_invoice_persists_and_refuses_duplicate(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The service persists the rich invoice and refuses a duplicate identity.
 
     A round-trip through the real encrypted repository confirms the invoice is
@@ -184,7 +193,7 @@ def test_create_catalogue_invoice_persists_and_refuses_duplicate(tmp_path: Path)
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         result = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.RECEIVED,
@@ -199,12 +208,16 @@ def test_create_catalogue_invoice_persists_and_refuses_duplicate(tmp_path: Path)
                 payment_status=PaymentStatus.PENDING,
             ),
         )
-        reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load().get(result.invoice.invoice_id)
+        reloaded = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
+            .load(operation=authority_operation)
+            .get(result.invoice.invoice_id)
+        )
         assert reloaded == result.invoice
 
         with pytest.raises(InvoiceValidationError):
             create_catalogue_invoice(
-                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
                 invoice=_build_catalogue_invoice(
                     bucket_id=_BUCKET_ID,
                     kind=InvoiceKind.RECEIVED,
@@ -260,7 +273,9 @@ def test_build_catalogue_invoice_carries_intra_community_category() -> None:
     assert domestic.iva_category is None
 
 
-def test_create_catalogue_invoice_intra_community_feeds_modelo_349(tmp_path: Path) -> None:
+def test_create_catalogue_invoice_intra_community_feeds_modelo_349(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """End-to-end: a stamped intra-community invoice reaches the M349 aggregate.
 
     This is the anti-tautology proof that ``iva_category`` is not merely stored
@@ -271,7 +286,7 @@ def test_create_catalogue_invoice_intra_community_feeds_modelo_349(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
         create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -305,11 +320,13 @@ def test_create_catalogue_invoice_intra_community_feeds_modelo_349(tmp_path: Pat
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("2000.00")
 
 
-def test_create_catalogue_invoice_service_keys_feed_modelo_349(tmp_path: Path) -> None:
+def test_create_catalogue_invoice_service_keys_feed_modelo_349(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
         issued = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -325,7 +342,7 @@ def test_create_catalogue_invoice_service_keys_feed_modelo_349(tmp_path: Path) -
             ),
         ).invoice
         received = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.RECEIVED,
@@ -422,7 +439,9 @@ def test_build_catalogue_invoice_rounds_half_cent_cuota_away_from_zero() -> None
     assert invoice.grand_total == Decimal("12.71")
 
 
-def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank(tmp_path: Path) -> None:
+def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The operator has a route to a declared devengo date, and it reaches the rank.
 
     Period attribution reads the LIVA art. 75 devengo date and discloses when
@@ -433,7 +452,7 @@ def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         recorded = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -448,7 +467,11 @@ def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank
                 operation_date=date(_YEAR, 3, 28),
             ),
         )
-        reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load().get(recorded.invoice.invoice_id)
+        reloaded = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
+            .load(operation=authority_operation)
+            .get(recorded.invoice.invoice_id)
+        )
         assert reloaded is not None
         assert reloaded.operation_date == date(_YEAR, 3, 28)
         assert reloaded.operation_date_role == InvoiceOperationDateRole.from_registry("OPERATION_PERFORMED")
@@ -456,7 +479,12 @@ def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank
         devengo = resolve_invoice_devengo(reloaded)
         assert devengo.devengo_date == date(_YEAR, 3, 28)
         assert devengo.rank is InvoiceDevengoRank.OPERATION_DATE_DECLARED
-        assert invoice_devengo_in_period(reloaded, period=Period.from_year_and_code(_YEAR, "1T")) is True
+        assert (
+            invoice_devengo_in_period(
+                reloaded, period=Period.from_year_and_code(_YEAR, "1T"), operation=_pinned_operation()
+            )
+            is True
+        )
         assert (
             devengo_proxy_attribution_diagnostics(
                 (reloaded,), source_kind="ledger_iva_aggregation", resolver_id="ledger_iva_aggregation"
@@ -465,7 +493,9 @@ def test_an_operator_supplied_operation_date_survives_to_a_declared_devengo_rank
         )
 
 
-def test_omitting_the_operation_date_leaves_the_record_on_the_issue_date_proxy(tmp_path: Path) -> None:
+def test_omitting_the_operation_date_leaves_the_record_on_the_issue_date_proxy(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The other direction: the field stays optional and the rank says so.
 
     Recording a fecha de operacion must not become a precondition for creating
@@ -474,7 +504,7 @@ def test_omitting_the_operation_date_leaves_the_record_on_the_issue_date_proxy(t
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         recorded = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -488,7 +518,11 @@ def test_omitting_the_operation_date_leaves_the_record_on_the_issue_date_proxy(t
                 currency="EUR",
             ),
         )
-        reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load().get(recorded.invoice.invoice_id)
+        reloaded = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
+            .load(operation=authority_operation)
+            .get(recorded.invoice.invoice_id)
+        )
         assert reloaded is not None
         assert reloaded.operation_date is None
         assert resolve_invoice_devengo(reloaded).rank is InvoiceDevengoRank.ISSUE_DATE_PROXY
@@ -499,7 +533,9 @@ def test_omitting_the_operation_date_leaves_the_record_on_the_issue_date_proxy(t
         assert reloaded.invoice_number in diagnostics[0].message
 
 
-def test_m349_excludes_a_self_contradicting_record_but_names_it(tmp_path: Path) -> None:
+def test_m349_excludes_a_self_contradicting_record_but_names_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """An art. 25 exemption recorded alongside a repercuted cuota grounds neither.
 
     The record asserts two things that cannot both be true: an entrega
@@ -514,7 +550,7 @@ def test_m349_excludes_a_self_contradicting_record_but_names_it(tmp_path: Path) 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
         contradictory = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -557,7 +593,9 @@ def test_m349_excludes_a_self_contradicting_record_but_names_it(tmp_path: Path) 
     assert "cuota_contradicts_category" in messages[0]
 
 
-def test_m349_declares_a_coherent_exempt_supply_with_no_diagnostic(tmp_path: Path) -> None:
+def test_m349_declares_a_coherent_exempt_supply_with_no_diagnostic(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The other direction: the same operation, recorded consistently, declares.
 
     Identical to the contradiction case except the cuota is zero, as LIVA
@@ -567,7 +605,7 @@ def test_m349_declares_a_coherent_exempt_supply_with_no_diagnostic(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
         create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -602,7 +640,9 @@ def test_m349_declares_a_coherent_exempt_supply_with_no_diagnostic(tmp_path: Pat
     assert resolution.diagnostics == ()
 
 
-def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: Path) -> None:
+def test_intracommunity_services_now_carry_a_category_and_reach_m349(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """An intracomunitaria de servicios is grounded, and files under S and I.
 
     Before the service categories existed, operation types S and I mapped to no
@@ -619,7 +659,7 @@ def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: P
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
         issued = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -636,7 +676,7 @@ def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: P
             ),
         ).invoice
         received = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.RECEIVED,
@@ -669,7 +709,7 @@ def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: P
     # Grounded now: the decomposition contract can answer for these records,
     # which is what the category being absent previously made impossible.
     for invoice in (issued, received):
-        assert decompose_invoice(invoice).defects == ()
+        assert decompose_invoice(invoice, authority=_pinned_operation()).defects == ()
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("2")
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("7000.00")
@@ -709,7 +749,7 @@ def _mixed_rate_lines() -> tuple[InvoiceLine, ...]:
 
 
 def test_a_supplied_line_set_persists_per_rate_instead_of_collapsing_to_one_line(
-    tmp_path: Path,
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """A mixed-rate invoice keeps its per-rate breakdown through persistence.
 
@@ -727,7 +767,7 @@ def test_a_supplied_line_set_persists_per_rate_instead_of_collapsing_to_one_line
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         result = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=profile.bucket_id),
+            ports=build_catalogue_creation_ports(bucket_id=profile.bucket_id, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=profile.bucket_id,
                 kind=InvoiceKind.ISSUED,
@@ -742,7 +782,11 @@ def test_a_supplied_line_set_persists_per_rate_instead_of_collapsing_to_one_line
                 lines=_mixed_rate_lines(),
             ),
         )
-        restored = InvoiceCatalogueRepository(objects=profile.repository).load().get(result.invoice.invoice_id)
+        restored = (
+            InvoiceCatalogueRepository(objects=profile.repository)
+            .load(operation=authority_operation)
+            .get(result.invoice.invoice_id)
+        )
 
     assert restored is not None
     assert len(restored.lines) == 2
@@ -819,7 +863,9 @@ def test_omitting_the_line_set_still_synthesises_the_single_line() -> None:
     assert invoice.grand_total == Decimal("1210.00")
 
 
-def test_a_rectificativa_with_series_and_recargo_is_writable_and_persists(tmp_path: Path) -> None:
+def test_a_rectificativa_with_series_and_recargo_is_writable_and_persists(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The four axes the aggregate modelled and no write path could set.
 
     Before these parameters existed every canonically-written invoice was
@@ -835,7 +881,7 @@ def test_a_rectificativa_with_series_and_recargo_is_writable_and_persists(tmp_pa
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         result = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
@@ -853,7 +899,11 @@ def test_a_rectificativa_with_series_and_recargo_is_writable_and_persists(tmp_pa
                 recargo_amount=Decimal("52.00"),
             ),
         )
-        restored = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load().get(result.invoice.invoice_id)
+        restored = (
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
+            .load(operation=authority_operation)
+            .get(result.invoice.invoice_id)
+        )
 
     assert restored is not None
     assert restored.invoice_class == InvoiceClass.from_registry("RECTIFICATIVA")
@@ -879,7 +929,7 @@ def test_a_recargo_on_an_exempt_supply_refuses() -> None:
     """
     from pydantic import ValidationError
 
-    with pytest.raises(ValidationError, match="recargo_amount must be zero"):
+    with pytest.raises(ValidationError, match="recargo_amount must not exceed iva_total"):
         _build_catalogue_invoice(
             bucket_id=_BUCKET_ID,
             kind=InvoiceKind.ISSUED,
@@ -928,9 +978,7 @@ def test_the_default_invoice_class_is_still_ordinaria() -> None:
     ],
 )
 def test_canonical_creation_emits_the_lifecycle_event_for_its_direction(
-    tmp_path: Path,
-    kind: InvoiceKind,
-    expected_event: str,
+    tmp_path: Path, kind: InvoiceKind, expected_event: str, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """The canonical store now emits the audit trail the slim store carried.
 
@@ -950,7 +998,7 @@ def test_canonical_creation_emits_the_lifecycle_event_for_its_direction(
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         result = create_catalogue_invoice(
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=authority_operation),
             invoice=_build_catalogue_invoice(
                 bucket_id=_BUCKET_ID,
                 kind=kind,

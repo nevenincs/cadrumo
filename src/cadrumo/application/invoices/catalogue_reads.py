@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.service import LinkInconsistency, verify_link_consistency
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts
 
@@ -21,6 +22,7 @@ def verify_invoice_repository_links(
     *,
     ports: InvoiceCatalogueReadPorts,
     transactions: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LinkInconsistency, ...]:
     """Load both catalogues and return one-sided invoice/transaction links.
 
@@ -29,6 +31,6 @@ def verify_invoice_repository_links(
     rows: a row outside the caller's period can still hold a one-sided link.
     """
     return verify_link_consistency(
-        ports.invoice_reader.load(),
-        transactions if transactions is not None else ports.transaction_reader.load(),
+        ports.invoice_reader.load(operation=operation),
+        transactions if transactions is not None else ports.transaction_reader.load(operation=operation),
     )

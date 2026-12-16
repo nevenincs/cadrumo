@@ -29,10 +29,10 @@ it -- in the application module, which imports this one.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, Literal, get_args
+from typing import TYPE_CHECKING, Final, Literal, Protocol, get_args
 
 from pydantic import BaseModel
 
@@ -127,6 +127,7 @@ from .withholding296_bindings import Withholding296Provider, validate_withholdin
 from .withholding_bindings import WithholdingProvider, validate_withholding_binding_selector_shape
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
     from .schema_references import TemporalSupportEnvelope
 
@@ -148,8 +149,19 @@ __all__ = [
     "validator_for",
 ]
 
-type BindingProviderValidator = Callable[[BindingDefinition], list[str]]
-"""One family's accumulating build-time validator: ``validate(binding) -> list[str]``."""
+
+class BindingProviderValidator(Protocol):
+    """One family's accumulating build-time validator.
+
+    Every family receives the governed-fact authority the snapshot build
+    validates against, whether or not it reads a governed fact, so dispatch
+    has one contract and no family reaches for a generation of its own.
+    """
+
+    def __call__(self, binding: BindingDefinition, /, *, authority: GovernedFactSource) -> list[str]:
+        """Return the binding's build-time diagnostics under ``authority``."""
+        ...
+
 
 BindingRouteStage = Literal["pre_mesh", "mesh", "conditional", "post_mesh", "manual"]
 """A production calculation-route stage, spelled as the route table spells it."""
@@ -310,7 +322,7 @@ _DEFERRED_PERCEPTOR_OWNER: Final = (
 )
 
 
-def _validate_relation_prefill(binding: BindingDefinition) -> list[str]:
+def _validate_relation_prefill(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Join the relation_prefill shape-and-reach gate with the fold-arity gate.
 
     The shape gate already owns a copy's single source casilla, so the fold

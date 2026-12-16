@@ -43,6 +43,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.categories.spending_category import (
     HOME_OFFICE_FAMILIES,
@@ -387,19 +388,21 @@ def preflight_ledger_tax_readiness(
             "transaction repository bucket_id does not match the ledger preflight bucket",
             context={"bucket_id": bucket_id, "repository_bucket_id": repository.bucket_id},
         )
-    transactions = catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period)
+    transactions = (
+        catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period, operation=operation)
+    )
     censo_ratio_mismatch_detail = None
     missing_home_office_afectacion_detail = None
-    invoices = tuple(invoice_reader.load())
+    invoices = tuple(invoice_reader.load(operation=operation).values())
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
         bucket_profile_record(bucket_id, operation=operation)
         if invoices
-        or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions)
+        or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions, authority=operation)
         or _catalogue_has_issued_rows(transactions)
         else None
     )
-    if _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions):
+    if _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions, authority=operation):
         if raw_afectacion_ratio is None and profile_record is not None:
             raw_afectacion_ratio = raw_afectacion_ratio_for_record(profile_record)
         censo_ratio_mismatch_detail = _censo_ratio_mismatch_detail(
@@ -430,8 +433,7 @@ def preflight_ledger_tax_readiness(
 
 
 def load_period_preflight_catalogue(
-    repository: TransactionCatalogueRepositoryProtocol,
-    period: Period,
+    repository: TransactionCatalogueRepositoryProtocol, period: Period, *, operation: PinnedAuthorityOperation
 ) -> TransactionCatalogue:
     """Read only the stored rows a preflight of ``period`` can inspect.
 
@@ -448,8 +450,8 @@ def load_period_preflight_catalogue(
     and the preflight reports it as unsupported.
     """
     if not period.has_date_span():
-        return repository.load()
-    return repository.partition_by_date_range(period.start_date, period.end_date).in_window
+        return repository.load(operation=operation)
+    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
 
 
 def preflight_transaction_catalogue(
@@ -547,12 +549,17 @@ class HeldTransactionCatalogue:
         """Hold ``catalogue``; every by-id read is answered from it."""
         self._catalogue = catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the held movements among ``transaction_ids``."""
         return TransactionCatalogue.from_transactions(
-            transaction
-            for transaction_id in transaction_ids
-            if (transaction := self._catalogue.get(transaction_id)) is not None
+            (
+                transaction
+                for transaction_id in transaction_ids
+                if (transaction := self._catalogue.get(transaction_id)) is not None
+            ),
+            authority=operation,
         )
 
 
@@ -769,7 +776,7 @@ def _missing_home_office_afectacion_detail(
         operation=operation,
         profile_record=profile_record,
     )
-    if any(category in ratios for category in home_office_categories()):
+    if any(category in ratios for category in home_office_categories(authority=operation)):
         return None
     return _words(LedgerPreflightIssueReason.MISSING_HOME_OFFICE_AFECTACION.value)
 
@@ -812,17 +819,17 @@ def _share_words(share: Decimal, language: OutputLanguage) -> str:
     return format_casilla_value(share, data_type="ratio", language=language, ratio_unit=ModeloEditRatioUnit.FRACTION)
 
 
-def _is_home_office_usage_ratio_id(value: str | None) -> bool:
+def _is_home_office_usage_ratio_id(value: str | None, *, authority: GovernedFactSource) -> bool:
     if value is None:
         return False
     try:
-        category = require_spending_category(value.strip())
+        category = require_spending_category(value.strip(), authority=authority)
     except (TypeError, ValueError):
         return False
-    return family_for(category) in HOME_OFFICE_FAMILIES
+    return family_for(category, authority=authority) in HOME_OFFICE_FAMILIES
 
 
-def _transaction_takes_home_office_ratio(transaction: Transaction) -> bool:
+def _transaction_takes_home_office_ratio(transaction: Transaction, *, authority: GovernedFactSource) -> bool:
     """Return whether a home-office usage ratio would actually apply to this row.
 
     Screens the row's CATEGORY, because that is the field the expense
@@ -845,14 +852,16 @@ def _transaction_takes_home_office_ratio(transaction: Transaction) -> bool:
     screen gates only a non-blocking advisory, so a superset that occasionally
     speaks up where nothing applies is the safe direction to be wrong in.
     """
-    if _is_home_office_usage_ratio_id(transaction.usage_ratio_id):
+    if _is_home_office_usage_ratio_id(transaction.usage_ratio_id, authority=authority):
         return True
-    return _is_home_office_usage_ratio_id(transaction.category_id)
+    return _is_home_office_usage_ratio_id(transaction.category_id, authority=authority)
 
 
-def _catalogue_uses_home_office_usage_ratio(*, period: Period, transactions: TransactionCatalogue) -> bool:
+def _catalogue_uses_home_office_usage_ratio(
+    *, period: Period, transactions: TransactionCatalogue, authority: GovernedFactSource
+) -> bool:
     return any(
-        _transaction_takes_home_office_ratio(transaction)
+        _transaction_takes_home_office_ratio(transaction, authority=authority)
         for transaction in _period_transactions(period=period, transactions=transactions)
     )
 
@@ -886,23 +895,27 @@ def _missing_business_classification_issue(transaction: Transaction) -> LedgerPr
     )
 
 
-def _non_declarable_iva_issue(transaction: Transaction) -> LedgerPreflightIssue | None:
+def _non_declarable_iva_issue(
+    transaction: Transaction, *, authority: GovernedFactSource
+) -> LedgerPreflightIssue | None:
     iva_category = transaction.iva_category
     effective_date = transaction_operation_date(transaction)
     if iva_category is not None:
-        if iva_category == require_iva_category("unknown", effective_date=effective_date):
+        if iva_category == require_iva_category("unknown", effective_date=effective_date, authority=authority):
             return _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
                 _words("anomaly_non_declarable_iva_category_unknown"),
             )
-        if iva_category == require_iva_category("erroneous_invoice", effective_date=effective_date):
+        if iva_category == require_iva_category(
+            "erroneous_invoice", effective_date=effective_date, authority=authority
+        ):
             return _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
                 _words("anomaly_non_declarable_iva_category_erroneous_invoice"),
             )
-    if iva_category == require_iva_category("recargo_equivalencia", effective_date=effective_date):
+    if iva_category == require_iva_category("recargo_equivalencia", effective_date=effective_date, authority=authority):
         return _preflight_issue(
             transaction,
             LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA,
@@ -968,8 +981,9 @@ def _home_office_preflight_issues(
     *,
     censo_ratio_mismatch_detail: str | None,
     missing_home_office_afectacion_detail: str | None,
+    authority: GovernedFactSource,
 ) -> tuple[LedgerPreflightIssue, ...]:
-    if not _transaction_takes_home_office_ratio(transaction):
+    if not _transaction_takes_home_office_ratio(transaction, authority=authority):
         return ()
     issues: list[LedgerPreflightIssue] = []
     # Same screen as the catalogue-level gate above: the detail is computed
@@ -1087,7 +1101,7 @@ def issues_for_transaction(
         return (classification_issue,)
 
     if not paid_by_invoice:
-        anomaly_issue = _non_declarable_iva_issue(transaction)
+        anomaly_issue = _non_declarable_iva_issue(transaction, authority=operation)
         if anomaly_issue is not None:
             return (anomaly_issue,)
 
@@ -1101,6 +1115,7 @@ def issues_for_transaction(
             transaction,
             censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
             missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+            authority=operation,
         ),
     )
     if not paid_by_invoice:

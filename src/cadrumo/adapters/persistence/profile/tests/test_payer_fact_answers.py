@@ -32,7 +32,7 @@ from .....application.overview.payer_fact_answers import (
 from .....domain.calculations.registry.applicability_models import LedgerPayerFactDerivation
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from .....domain.iva.schema import InvoiceKind
 from .....domain.user_profile.values import (
@@ -72,6 +72,7 @@ def _invoice(year: int, number: str, *, tax_id: str, base: str, iva: str, kind: 
             grand_total=grand_total,
         ),
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=issued_at,
         counterparty_name="CONTRAPARTE SL",
@@ -116,7 +117,7 @@ def _record(operation: PinnedAuthorityOperation, bucket_id: str, *extra: UserPro
 def _live(
     repo: InvoiceCatalogueRepository, record: UserProfileRecord, operation: PinnedAuthorityOperation
 ) -> StoredPayerFactAnswers:
-    catalogue, revision = repo.load_revisioned()
+    catalogue, revision = repo.load_revisioned(operation=operation)
     return compute_payer_fact_answers(
         loaded_invoice_source_ports(catalogue), invoice_revision=revision, record=record, operation=operation
     )
@@ -143,7 +144,7 @@ def _assert_decides_as_live(
     )
     assert current is not None
     assert current == _live(repo, record, operation)
-    ports = loaded_invoice_source_ports(repo.load())
+    ports = loaded_invoice_source_ports(repo.load(operation=operation))
     today = date(operation.supported_filing_years().horizon + 1, 3, 1)
     for year in operation.supported_filing_years().years:
         live = derive_ledger_payer_facts(
@@ -165,19 +166,28 @@ def _threshold(answers: StoredPayerFactAnswers, year: int) -> LedgerPayerFactDer
     return derivation_of(answers.years[year][_THRESHOLD_FACT], year_ended=True)
 
 
-def _insert(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _insert(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del profile
-    repo.insert_with_secure_object_writes((_above_floor(year, "V-NEW"),), ())
+    repo.insert_with_secure_object_writes((_above_floor(year, "V-NEW"),), (), operation=operation)
 
 
-def _save(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _save(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del profile
-    current = repo.load()
+    current = repo.load(operation=operation)
     kept = {key: invoice for key, invoice in current.invoices.items() if invoice.invoice_number != "V-1"}
-    repo.save(InvoiceCatalogue(invoices={**kept, _above_floor(year, "V-NEW").invoice_id: _above_floor(year, "V-NEW")}))
+    repo.save(
+        InvoiceCatalogue(invoices={**kept, _above_floor(year, "V-NEW").invoice_id: _above_floor(year, "V-NEW")}),
+        operation=operation,
+    )
 
 
-def _mutate(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _mutate(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del profile, year
 
     def drop_sale(catalogue: InvoiceCatalogue) -> InvoiceCatalogue:
@@ -185,31 +195,42 @@ def _mutate(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year:
             invoices={key: invoice for key, invoice in catalogue.invoices.items() if invoice.invoice_number != "V-1"}
         )
 
-    repo.mutate(drop_sale)
+    repo.mutate(drop_sale, operation=operation)
 
 
-def _save_with_writes(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _save_with_writes(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del profile
-    catalogue, revision = repo.load_revisioned()
+    catalogue, revision = repo.load_revisioned(operation=operation)
     added = _above_floor(year, "V-NEW")
     repo.save_with_secure_object_writes(
         InvoiceCatalogue(invoices={**catalogue.invoices, added.invoice_id: added}),
         expected_revision_id=revision,
         extra_writes=(),
+        operation=operation,
     )
 
 
-def _guarded_rows(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _guarded_rows(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del year
-    opened = next(invoice for invoice in repo.load().invoices.values() if invoice.invoice_number == "V-1")
+    opened = next(
+        invoice for invoice in repo.load(operation=operation).invoices.values() if invoice.invoice_number == "V-1"
+    )
     changed = opened.model_copy(update={"payment_status": PaymentStatus.PENDING})
-    profile.repository.apply_batch(repo.guarded_row_writes((opened,), (changed,)))
+    profile.repository.apply_batch(repo.guarded_row_writes((opened,), (changed,), operation=operation))
 
 
-def _remove(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int) -> None:
+def _remove(
+    repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year: int, operation: PinnedAuthorityOperation
+) -> None:
     del profile, year
-    opened = next(invoice for invoice in repo.load().invoices.values() if invoice.invoice_number == "V-1")
-    repo.remove_with_secure_object_writes(opened, ())
+    opened = next(
+        invoice for invoice in repo.load(operation=operation).invoices.values() if invoice.invoice_number == "V-1"
+    )
+    repo.remove_with_secure_object_writes(opened, (), operation=operation)
 
 
 @pytest.mark.parametrize(
@@ -220,19 +241,21 @@ def _remove(repo: InvoiceCatalogueRepository, profile: TestRuntimeProfile, year:
 def test_every_invoice_write_makes_the_stored_answers_stale_until_a_refresh_stores_the_live_ones(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
-    write: Callable[[InvoiceCatalogueRepository, TestRuntimeProfile, int], None],
+    write: Callable[[InvoiceCatalogueRepository, TestRuntimeProfile, int, PinnedAuthorityOperation], None],
 ) -> None:
     year = _filing_year(operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"), _below_floor(year, "C-1")), ())
+        repo.insert_with_secure_object_writes(
+            (_above_floor(year, "V-1"), _below_floor(year, "C-1")), (), operation=operation
+        )
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         assert _refresh(store, repo, record, operation)
         before = _assert_decides_as_live(store, repo, record, operation)
         assert _threshold(before, year) is LedgerPayerFactDerivation.DERIVED_YES
 
-        write(repo, profile, year)
+        write(repo, profile, year, operation)
 
         assert (
             stale_reason(store.read(), operation=operation, record=record, invoice_revision=repo.load_revision())
@@ -254,11 +277,13 @@ def test_a_write_that_changes_a_verdict_is_reflected_once_refreshed(
     year = _filing_year(operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"), _below_floor(year, "C-1")), ())
+        repo.insert_with_secure_object_writes(
+            (_above_floor(year, "V-1"), _below_floor(year, "C-1")), (), operation=operation
+        )
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         _refresh(store, repo, record, operation)
-        _remove(repo, profile, year)
+        _remove(repo, profile, year, operation=operation)
         _refresh(store, repo, record, operation)
         after = _assert_decides_as_live(store, repo, record, operation)
         assert _threshold(after, year) is LedgerPayerFactDerivation.DERIVED_NO
@@ -268,7 +293,7 @@ def test_a_profile_edit_makes_the_stored_answers_stale(tmp_path: Path, operation
     year = _filing_year(operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), ())
+        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), (), operation=operation)
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         _refresh(store, repo, record, operation)
@@ -290,7 +315,7 @@ def test_answers_of_another_authority_generation_are_stale(tmp_path: Path, opera
     year = _filing_year(operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), ())
+        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), (), operation=operation)
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         _refresh(store, repo, record, operation)
@@ -328,13 +353,13 @@ def test_adopting_a_store_held_as_one_document_is_answered_as_live(
             payload=envelope.model_dump_json().encode("utf-8"),
         )
         repo = InvoiceCatalogueRepository()
-        repo.adopt_stored_layout()
+        repo.adopt_stored_layout(operation=operation)
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         assert _refresh(store, repo, record, operation)
         _assert_decides_as_live(store, repo, record, operation)
 
-        InvoiceCatalogueRepository().adopt_stored_layout()
+        InvoiceCatalogueRepository().adopt_stored_layout(operation=operation)
 
         assert not _refresh(store, repo, record, operation)
         _assert_decides_as_live(store, repo, record, operation)
@@ -345,7 +370,7 @@ def test_the_answers_are_stored_only_encrypted(tmp_path: Path, operation: Pinned
     year = _filing_year(operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), ())
+        repo.insert_with_secure_object_writes((_above_floor(year, "V-1"),), (), operation=operation)
         store = PayerFactAnswerRepository(profile.repository, profile.bucket_id)
         record = _record(operation, profile.bucket_id)
         _refresh(store, repo, record, operation)

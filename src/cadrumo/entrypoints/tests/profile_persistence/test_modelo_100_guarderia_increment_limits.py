@@ -25,6 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
@@ -47,6 +48,7 @@ from ....application.operator_actions.models import PreconditionVerdict
 from ....core.casilla_id import validated_casilla_id
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ids import BindingId, RelationId
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
 from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids
@@ -174,16 +176,22 @@ def _mother_facts(
     monthly_spend: Decimal,
     schedule: str | None = None,
     cotizaciones: Decimal | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[UserProfileFact, ...]:
     child = _nursery_child(
         filing_year, months=months, monthly_spend=monthly_spend, schedule=schedule, cotizaciones=cotizaciones
     )
-    return _household_facts((child,))
+    return _household_facts((child,), authority=authority)
 
 
-def _household_facts(children: tuple[DescendantInfo, ...]) -> tuple[UserProfileFact, ...]:
+def _household_facts(
+    children: tuple[DescendantInfo, ...], *, authority: GovernedFactSource
+) -> tuple[UserProfileFact, ...]:
     """The facts of a mother who states each of her children's rows."""
-    child_facts = tuple(UserProfileFact(path=path, value=value) for path, value in descendant_facts_from_list(children))
+    child_facts = tuple(
+        UserProfileFact(path=path, value=value)
+        for path, value in descendant_facts_from_list(children, authority=authority)
+    )
     return (
         UserProfileFact(path="renta_taxpayer.sex", value="M"),
         UserProfileFact(path="renta_family.minor_children_in_unit", value=True),
@@ -331,7 +339,11 @@ def test_a_mother_calculates_the_increment_without_any_cotizaciones_fact(
     target = _incremento_target(_snapshot(filing_year))
     assert target is not None
 
-    with _profile(tmp_path, filing_year, _mother_facts(filing_year, months=months, monthly_spend=monthly_spend)):
+    with _profile(
+        tmp_path,
+        filing_year,
+        _mother_facts(filing_year, months=months, monthly_spend=monthly_spend, authority=pinned_operation_for_tests()),
+    ):
         revision = _calculate(filing_year)
 
     expected = _expected_incremento(months=months, monthly_spend=monthly_spend)
@@ -394,10 +406,14 @@ def test_a_childless_filer_calculates_without_the_cotizaciones_before_the_reform
     assert revision.casilla_values[validated_casilla_id(target)] == Decimal("0")
 
 
-def _stated_cotizaciones_leaf_and_group() -> tuple[str, str]:
+def _stated_cotizaciones_leaf_and_group(*, authority: GovernedFactSource) -> tuple[str, str]:
     """The row fact the real descendant serializer writes for a stated figure, and the household group it sits in."""
     stated = _nursery_child(_supported_years()[0], months=1, monthly_spend=Decimal("1"), cotizaciones=Decimal("1"))
-    paths = [path for path, value in descendant_facts_from_list((stated,)) if value == "1" and "cotizaciones" in path]
+    paths = [
+        path
+        for path, value in descendant_facts_from_list((stated,), authority=authority)
+        if value == "1" and "cotizaciones" in path
+    ]
     assert len(paths) == 1, paths
     row_path, leaf = paths[0].rsplit(".", 1)
     return row_path.rsplit(".", 1)[0], leaf
@@ -410,8 +426,10 @@ def test_a_mother_owed_the_increment_is_refused_until_she_states_her_cotizacione
     """The refusal is the household row fact it waits on: the descendant row, with the door that states it."""
     monthly_spend = Decimal("50")
     assert _expected_incremento(months=_CALENDAR_MONTHS, monthly_spend=monthly_spend) > 0
-    mother = _mother_facts(filing_year, months=_CALENDAR_MONTHS, monthly_spend=monthly_spend)
-    group, leaf = _stated_cotizaciones_leaf_and_group()
+    mother = _mother_facts(
+        filing_year, months=_CALENDAR_MONTHS, monthly_spend=monthly_spend, authority=pinned_operation_for_tests()
+    )
+    group, leaf = _stated_cotizaciones_leaf_and_group(authority=pinned_operation_for_tests())
 
     with _profile(tmp_path, filing_year, mother), pytest.raises(ModeloHouseholdRowFactInputRequiredError) as refused:
         _calculate(filing_year)
@@ -444,7 +462,13 @@ def test_a_mother_calculates_the_increment_bounded_by_her_stated_cotizaciones(
 ) -> None:
     target = _incremento_target(_snapshot(filing_year))
     assert target is not None
-    stated = _mother_facts(filing_year, months=months, monthly_spend=monthly_spend, cotizaciones=cotizaciones)
+    stated = _mother_facts(
+        filing_year,
+        months=months,
+        monthly_spend=monthly_spend,
+        cotizaciones=cotizaciones,
+        authority=pinned_operation_for_tests(),
+    )
 
     with _profile(tmp_path, filing_year, stated):
         revision = _calculate(filing_year)
@@ -463,7 +487,7 @@ def test_each_childs_own_cotizaciones_limit_that_childs_increment(tmp_path: Path
     limited = _nursery_child(filing_year, months=_CALENDAR_MONTHS, monthly_spend=spend, cotizaciones=Decimal("450"))
     free = _nursery_child(filing_year, months=6, monthly_spend=other_spend, cotizaciones=Decimal("5000"))
 
-    with _profile(tmp_path, filing_year, _household_facts((limited, free))):
+    with _profile(tmp_path, filing_year, _household_facts((limited, free), authority=pinned_operation_for_tests())):
         revision = _calculate(filing_year)
 
     expected = _expected_incremento(
@@ -479,7 +503,13 @@ def test_a_stated_cotizaciones_figure_does_not_limit_a_year_that_retired_the_lim
     target = _incremento_target(_snapshot(filing_year))
     assert target is not None
     months, monthly_spend = _CALENDAR_MONTHS, Decimal("150")
-    stated = _mother_facts(filing_year, months=months, monthly_spend=monthly_spend, cotizaciones=Decimal("1"))
+    stated = _mother_facts(
+        filing_year,
+        months=months,
+        monthly_spend=monthly_spend,
+        cotizaciones=Decimal("1"),
+        authority=pinned_operation_for_tests(),
+    )
 
     with _profile(tmp_path, filing_year, stated):
         revision = _calculate(filing_year)
@@ -501,6 +531,7 @@ def test_a_month_without_a_paid_fee_is_not_prorated(tmp_path: Path, filing_year:
         months=paid_months,
         monthly_spend=monthly_spend,
         schedule=f"1-7:{monthly_spend};9-12:{monthly_spend}",
+        authority=pinned_operation_for_tests(),
     )
 
     with _profile(tmp_path, filing_year, mother):

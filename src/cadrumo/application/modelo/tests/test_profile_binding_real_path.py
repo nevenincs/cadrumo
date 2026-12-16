@@ -264,7 +264,7 @@ def test_every_scalar_profile_binding_resolves_to_typed_value(
     # Marriage-derived facts (full_year, month_start, month_end) are not stored as
     # profile facts but are injected at binding-resolution time.  The full-population
     # fixture supplies renta_taxpayer.marriage_date so injection populates them here.
-    inject_derived_marriage_facts(fact_index, _YEAR)
+    inject_derived_marriage_facts(fact_index, _YEAR, authority=authority_operation)
     snapshot = _modelo_100_snapshot()
     # The enrolled autonomic deducciones' counts (and the unidad-familiar base term)
     # are likewise injected at resolution time by the shared dispatch.
@@ -274,6 +274,7 @@ def test_every_scalar_profile_binding_resolves_to_typed_value(
         schema=schema,
         context=family_fact_context(snapshot, operation=authority_operation),
         bucket_id=_BUCKET_ID,
+        authority=authority_operation,
     )
     # The Art. 64/75 anualidades separate-escala flag is derived the same way.
     inject_ordinary_work_maritime_facts(fact_index)

@@ -126,7 +126,7 @@ class TestTaxpayerProfile:
 
         assert block.redeme_enrolled is None
 
-    def test_the_filing_projection_refuses_an_unanswered_redeme(self) -> None:
+    def test_the_filing_projection_refuses_an_unanswered_redeme(self, operation: PinnedAuthorityOperation) -> None:
         answered = {
             "tax.id": "12345678Z",
             "activity": "design",
@@ -140,15 +140,19 @@ class TestTaxpayerProfile:
         }
         values = {path: value for path, value in answered.items() if path != "iva.redeme_enrolled"}
 
-        assert taxpayer_profile_from_mapping(answered, tax_id_default="12345678Z").iva is not None
+        assert taxpayer_profile_from_mapping(answered, tax_id_default="12345678Z", authority=operation).iva is not None
         with pytest.raises(ProfileError, match=r"iva\.redeme_enrolled"):
-            taxpayer_profile_from_mapping(values, tax_id_default="12345678Z")
-        read = taxpayer_profile_from_mapping(values, tax_id_default="12345678Z", withhold_unanswered_iva_block=True)
+            taxpayer_profile_from_mapping(values, tax_id_default="12345678Z", authority=operation)
+        read = taxpayer_profile_from_mapping(
+            values, tax_id_default="12345678Z", withhold_unanswered_iva_block=True, authority=operation
+        )
         assert read.iva is not None
         assert read.iva.redeme_enrolled is None
         assert read.iva_block_unanswered_paths == ("iva.redeme_enrolled",)
 
-    def test_mapping_projection_preserves_enrollment_and_schedule_facts(self) -> None:
+    def test_mapping_projection_preserves_enrollment_and_schedule_facts(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         profile = taxpayer_profile_from_mapping(
             {
                 "tax.id": "12345678Z",
@@ -173,6 +177,7 @@ class TestTaxpayerProfile:
                 "enrollment.public_administration_budget_gt_6000000": "false",
             },
             tax_id_default="00000000T",
+            authority=operation,
         )
 
         assert profile.tax_id == "12345678Z"

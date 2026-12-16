@@ -12,10 +12,10 @@ codebase as enum additions, never as ad-hoc strings.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, ValuesView
+from collections.abc import Mapping, ValuesView
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Final, override
+from typing import Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -529,14 +529,6 @@ class BucketEventHistoryCatalogue(BaseModel):
     def values(self) -> ValuesView[BucketEvent]:
         """Return a live view over every :class:`BucketEvent` in the catalogue."""
         return self.events.values()
-
-    @override
-    # TYPE-IGNORE-RATIONALE-HARD-DEFERRED-PYDANTIC-METACLASS:
-    # pydantic BaseModel.__iter__ override requires a pydantic-v2
-    # metaclass-aware base class, which is not yet available.
-    def __iter__(self) -> Iterator[BucketEvent]:  # type: ignore[override]  # pyrefly: ignore[bad-override]  # reason: TYPE-IGNORE-RATIONALE-HARD-DEFERRED-PYDANTIC-METACLASS: pydantic BaseModel.__iter__ override requires a pydantic-v2 metaclass-aware base class, whi...
-        """Iterate over every :class:`BucketEvent` in insertion order."""
-        return iter(self.events.values())
 
     def __len__(self) -> int:
         """Return the total number of events in the catalogue."""

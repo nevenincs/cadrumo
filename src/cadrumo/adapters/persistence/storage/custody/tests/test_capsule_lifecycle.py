@@ -51,6 +51,7 @@ from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFac
 
 from ......application.user_profile.tests.record_session_scope import bound_profile_record_session
 from ......application.user_profile.tests.unlocked_profile_probe import load_unlocked
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.tests.published_authority import published_profile_schema
 from .label_head_probe import begin_advance, load_current
 
@@ -157,7 +158,9 @@ def test_repository_refuses_retired_bucket_directories_without_treating_them_as_
     assert captured.value.refusal is ProfileCustodyRefusal.LEGACY_CUSTODY_DETECTED
 
 
-def test_complete_setup_cas_replaces_only_the_current_authenticated_record(tmp_path) -> None:
+def test_complete_setup_cas_replaces_only_the_current_authenticated_record(
+    tmp_path, authority_operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     envelope, sentinel, data_files, dek = _current_capsule_input()
     record_session = ProfileRecordSession.from_envelope(
@@ -193,6 +196,7 @@ def test_complete_setup_cas_replaces_only_the_current_authenticated_record(tmp_p
             _PROFILE_ID,
             expected_revision=initial.record_revision,
             expected_content_digest=initial.content_digest,
+            authority=authority_operation,
         )
         reloaded = repository.load(_PROFILE_ID)
         assert completed.setup_state is ProfileSetupState.COMPLETE
@@ -206,6 +210,7 @@ def test_complete_setup_cas_replaces_only_the_current_authenticated_record(tmp_p
                 _PROFILE_ID,
                 expected_revision=initial.record_revision,
                 expected_content_digest=initial.content_digest,
+                authority=authority_operation,
             )
 
 

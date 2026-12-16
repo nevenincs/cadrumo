@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from ...core.bucket_pointer import resolve_active_bucket_id
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.user_profile.schema import ProfileSchemaDefinition
 from ...domain.user_profile.values import UserProfileRecord
@@ -220,10 +221,12 @@ def load_active_taxpayer_profile(
         raise WizardStatusError(
             "active taxpayer projection requires the schema pinned to the authority operation",
         )
-    return taxpayer_profile_from_record(record, schema=schema)
+    return taxpayer_profile_from_record(record, schema=schema, authority=operation)
 
 
-def taxpayer_profile_from_record(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> TaxpayerProfile:
+def taxpayer_profile_from_record(
+    record: UserProfileRecord, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
+) -> TaxpayerProfile:
     """Apply canonical taxpayer readiness to an explicitly captured profile record.
 
     Parameter types: ``record`` (:class:`~cadrumo.domain.user_profile.values.UserProfileRecord`).
@@ -235,7 +238,7 @@ def taxpayer_profile_from_record(record: UserProfileRecord, *, schema: ProfileSc
             active_profile=record.profile_id,
             requirement=grounded_tax_id_requirement(schema=schema),
         )
-    return projection_for_taxpayer(record, schema=schema)
+    return projection_for_taxpayer(record, schema=schema, authority=authority)
 
 
 TAX_ID_PATH = "identity.tax_id"

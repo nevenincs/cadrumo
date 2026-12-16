@@ -70,6 +70,7 @@ from cadrumo.domain.transactions.own_accounts import (
 )
 from cadrumo.entrypoints.tests.profile_persistence.modelo_303_export_support import build_verified_modelo_303_revision
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from .export_output_paths_support import (
     authored_export_clock,
     export_output_paths_baseline_justificante,
@@ -128,7 +129,10 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
             imported_at=datetime(2026, 5, 21, 11, 58, tzinfo=UTC),
         ),
     )
-    filing_repository.save(upsert_filing_record(filing_repository.load(), baseline))
+    filing_repository.save(
+        upsert_filing_record(filing_repository.load(operation=published_authority_operation()), baseline),
+        operation=published_authority_operation(),
+    )
 
     source_header_locator = "modelo-303-fichero-boe:modelo-303-page-01:declaration-type:13:1"
     with bundled_indexed_authority().operation() as operation:
@@ -199,7 +203,7 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
                 rectificativa,
                 aggregate_context=CalculationRevisionAggregateContext(
                     work_units=work_repo.load(),
-                    filing_records=filing_repository.load(),
+                    filing_records=filing_repository.load(operation=published_authority_operation()),
                     justificantes=(baseline_justificante,),
                     registry_snapshots={
                         work_unit.work_unit_id: _authority_operation_for_test.snapshot(
@@ -208,7 +212,9 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
                     },
                     expected_taxpayer_tax_id=taxpayer_nif,
                 ),
-            )
+                authority=_authority_operation_for_test,
+            ),
+            operation=_authority_operation_for_test,
         )
 
     output_path = tmp_path / "modelo-303-prior-domiciliation.txt"
@@ -253,7 +259,7 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
         rectificativa,
         verification_repository,
     )
-    _, filing_baseline_revision_id = filing_repository.load_revisioned()
+    _, filing_baseline_revision_id = filing_repository.load_revisioned(operation=published_authority_operation())
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         filing = persist_filed_revision(
             target=rectificativa,

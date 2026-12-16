@@ -15,7 +15,6 @@ from cadrumo.adapters.persistence.profile.tests.cross_period_seeding import seed
 from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.modelo.action_errors import CalculationRevisionStateError, VerificationReportNotFoundError
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -79,10 +78,6 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
     #: save it injects must build an ordinary unit rather than race again.
     _concurrent_save_running = False
 
-    def __init__(self, *, objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> None:
-        super().__init__(objects=objects)
-        self._operation = operation
-
     @override
     def to_secure_object_write_unit(
         self,
@@ -90,15 +85,16 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Keep the old row but change its persistence revision after the read."""
         unit = super().to_secure_object_write_unit(
-            catalogue, expected_revision_id=expected_revision_id, work_unit_update=work_unit_update
+            catalogue, expected_revision_id=expected_revision_id, work_unit_update=work_unit_update, operation=operation
         )
         if not self._concurrent_save_running:
             self._concurrent_save_running = True
             try:
-                self.save(self.load(operation=self._operation))
+                self.save(self.load(operation=operation), operation=operation)
             finally:
                 self._concurrent_save_running = False
         return unit
@@ -131,14 +127,16 @@ class _FilingRevisionChangedBeforeCommit(ModeloRecordCatalogueRepository):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Keep the old row but change its persistence revision before commit."""
-        self.save(self.load())
+        self.save(self.load(operation=operation), operation=operation)
         super().save_with_secure_object_writes(
             catalogue,
             extra_writes,
             expected_revision_id=expected_revision_id,
             assertions=assertions,
+            operation=operation,
         )
 
 
@@ -146,10 +144,10 @@ class _FilingRevisionChangedBeforePersistenceRead(ModeloRecordCatalogueRepositor
     """Change the encrypted filing lineage between preflight and persistence."""
 
     @override
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Advance lineage on each read while retaining the same safe content."""
-        self.save(self.load())
-        return super().load_revisioned()
+        self.save(super().load_revisioned(operation=operation)[0], operation=operation)
+        return super().load_revisioned(operation=operation)
 
 
 def _verified_target(repos: Repos):
@@ -211,7 +209,7 @@ def _file(repos: Repos, work_unit, draft, report_id: str, *, race: str | None = 
         elif race == "calculation":
             ports = replace(
                 ports,
-                calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects, operation=operation),
+                calculation_repository=_CalculationRevisionChangedBeforeCommit(objects=objects),
             )
         elif race == "work_unit":
             ports = replace(ports, work_unit_repository=_WorkUnitRevisionChangedBeforeCommit(objects=objects))
@@ -244,7 +242,8 @@ def test_filing_requires_exact_grant_and_reports_actual_noop(repos: Repos, opera
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
 
     published = _file(repos, work_unit, draft, report_id)
@@ -285,7 +284,8 @@ def test_filing_refuses_a_grant_retimed_away_from_the_revision_lock(
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
 
 
@@ -336,7 +336,8 @@ def test_changed_catalogue_rolls_back_entire_filing_batch(
         _file(repos, work_unit, draft, report_id, race=race)
 
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
     retained_revision = calculations.load(operation=operation).get(draft.calculation_revision_id)
     assert retained_revision is not None
@@ -361,7 +362,8 @@ def test_filing_refuses_when_preflight_filing_snapshot_changes(
     assert retained_revision is not None
     assert retained_revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert all(
-        record.calculation_revision_id != draft.calculation_revision_id for record in filings.load().records.values()
+        record.calculation_revision_id != draft.calculation_revision_id
+        for record in filings.load(operation=operation).records.values()
     )
     assert work_units.load().get(work_unit.work_unit_id) == before_work_unit
     assert events.load().for_bucket(work_unit.bucket_id, event_types=(BucketEventType.MODELO_FILED,)) == ()

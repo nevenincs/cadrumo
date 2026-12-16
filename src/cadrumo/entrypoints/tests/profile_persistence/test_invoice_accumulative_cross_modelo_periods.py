@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.calculation_observations import (
@@ -104,6 +105,7 @@ from ....adapters.persistence.profile.tests.published_authority_support import p
 from ....application.aggregation.tests.inventory_source_support import closed_no_stock_ledger
 from ....application.modelo.calculation_source_policy import BUCKET_AGGREGATION_LOCK_SOURCES
 from ....application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.contribuyente.inventory.records import InventoryLedgerDocument
 from ....domain.iva.schema import InvoiceKind
 
@@ -128,8 +130,10 @@ _T0 = datetime(_YEAR, 1, 10, 10, 0, tzinfo=UTC)
 _FILE_AT = datetime(_YEAR, 4, 6, 12, 0, tzinfo=UTC)
 
 
-def _build_catalogue_invoice(**kwargs: Any) -> Any:
-    kwargs.setdefault("rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID).rate_provider)
+def _build_catalogue_invoice(*, operation: PinnedAuthorityOperation, **kwargs: Any) -> Any:
+    kwargs.setdefault(
+        "rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation).rate_provider
+    )
     with bundled_indexed_authority().operation() as operation:
         kwargs.setdefault("operation", operation)
         return build_catalogue_invoice(**kwargs)
@@ -320,7 +324,7 @@ def _income_transaction(period: str) -> Transaction:
     )
 
 
-def _persist_invoice_life(secure_objects: SecureObjectRepository) -> None:
+def _persist_invoice_life(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> None:
     """Persist and bidirectionally link one issued invoice to one transaction per quarter.
 
     The invoice and the transaction describe the SAME sale: same period, same
@@ -346,6 +350,7 @@ def _persist_invoice_life(secure_objects: SecureObjectRepository) -> None:
             iva_rate=Decimal("21"),
             currency="EUR",
             iva_category=IvaCategory("domestic_general"),
+            operation=operation,
         )
         invoices = InvoiceCatalogue.model_validate({"invoices": {**invoices.invoices, invoice.invoice_id: invoice}})
         transaction = _income_transaction(period)
@@ -361,8 +366,8 @@ def _persist_invoice_life(secure_objects: SecureObjectRepository) -> None:
         invoices = linked.invoices
         transactions = linked.transactions
 
-    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(invoices)
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(transactions)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(invoices, operation=operation)
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(transactions, operation=operation)
 
 
 def _seed_prior_year_m100(secure_objects: SecureObjectRepository) -> None:
@@ -621,7 +626,7 @@ def test_one_invoice_life_lands_in_one_period_on_both_modelo_pairs(
 ) -> None:
     """A quarterly invoice's IVA and income reach both M390 and M100 exactly once, in one period each."""
     _seed_taxpayer_profile()
-    _persist_invoice_life(secure_objects)
+    _persist_invoice_life(secure_objects, operation=pinned_operation_for_tests())
     _seed_prior_year_m100(secure_objects)
     # The declared activity records no IAE epigraph, so an urban rental carried on as an activity is not
     # excluded; its credit, casilla 0598, is read through the operator's attestation that no payer withheld.

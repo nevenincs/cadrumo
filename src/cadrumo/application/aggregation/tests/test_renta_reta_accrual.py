@@ -22,7 +22,8 @@ from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_reg
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ....domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values,
@@ -45,6 +46,14 @@ from .test_renta_gasto_linked_invoice import BUCKET, YEAR, criteria
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 _CUOTA = Decimal("250.00")
 _RETA = SpendingCategory.from_registry("cuotas_autonomos_ss")
 _ASESORIA = SpendingCategory.from_registry("asesoria_contable")
@@ -57,11 +66,11 @@ def _row(name: str, category: SpendingCategory, charged: date, amount: Decimal =
     )
 
 
-def _quarter(rows: tuple[Transaction, ...], code: str) -> RentaGastoLedgerAggregation:
-    assert criteria().usable(YEAR) is ActivityImputationCriterion.DEVENGO
+def _quarter(rows: tuple[Transaction, ...], code: str, *, authority: GovernedFactSource) -> RentaGastoLedgerAggregation:
+    assert criteria().usable(YEAR, authority=authority) is ActivityImputationCriterion.DEVENGO
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, code),
             modelo="130",
@@ -77,21 +86,23 @@ def _total(result: RentaGastoLedgerAggregation) -> Decimal:
     return sum((o.deductible_amount for o in result.observations), Decimal("0.00"))
 
 
-def test_monthly_cuotas_without_an_invoice_are_placed_in_their_months() -> None:
+def test_monthly_cuotas_without_an_invoice_are_placed_in_their_months(operation: PinnedAuthorityOperation) -> None:
     rows = tuple(_row(f"reta-{month}", _RETA, date(YEAR, month, 28)) for month in (1, 2, 3))
 
-    result = _quarter(rows, "1T")
+    result = _quarter(rows, "1T", authority=operation)
 
     assert result.issues == ()
     assert _total(result) == Decimal("750.00")
 
 
-def test_a_cuota_charged_in_a_later_quarter_is_not_in_the_first() -> None:
-    assert _total(_quarter((_row("reta-abril", _RETA, date(YEAR, 4, 28)),), "1T")) == Decimal("0.00")
+def test_a_cuota_charged_in_a_later_quarter_is_not_in_the_first(operation: PinnedAuthorityOperation) -> None:
+    assert _total(_quarter((_row("reta-abril", _RETA, date(YEAR, 4, 28)),), "1T", authority=operation)) == Decimal(
+        "0.00"
+    )
 
 
-def test_an_expense_that_is_not_a_cuota_and_has_no_invoice_stays_unplaced() -> None:
-    result = _quarter((_row("asesoria", _ASESORIA, date(YEAR, 2, 10)),), "1T")
+def test_an_expense_that_is_not_a_cuota_and_has_no_invoice_stays_unplaced(operation: PinnedAuthorityOperation) -> None:
+    result = _quarter((_row("asesoria", _ASESORIA, date(YEAR, 2, 10)),), "1T", authority=operation)
 
     assert _total(result) == Decimal("0.00")
     assert [issue.reason.value for issue in result.issues] == ["imputation_unresolved"]
@@ -103,7 +114,7 @@ def test_a_december_cuota_belongs_to_its_ejercicio_and_a_january_one_to_the_next
 
     with bundled_indexed_authority().operation() as operation:
         annual = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions((december, january)),
+            TransactionCatalogue.from_transactions((december, january), authority=operation),
             build_invoice_catalogue(()),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, "0A"),
@@ -148,13 +159,17 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
     revision = _m130_first_quarter_revision(year)
     prior_expenses = next(c for c in revision.casillas if c.id == validated_casilla_id("gastos-deducibles-previos"))
     assert prior_expenses.binding is not None
-    outside = registry_category_projection("received_outside_iva_scope", effective_date=date(year, 2, 28))
+    outside = registry_category_projection(
+        "received_outside_iva_scope", effective_date=date(year, 2, 28), authority=_pinned_operation()
+    )
     assert outside, "the registry names no category outside the IVA taxable event"
 
     for iva_category in sorted(outside):
         with bundled_indexed_authority().operation() as operation:
             result = aggregate_renta_gasto_ledger(
-                TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=iva_category),)),
+                TransactionCatalogue.from_transactions(
+                    (_outside_iva_cuota(year, iva_category=iva_category),), authority=operation
+                ),
                 bucket_id=BUCKET,
                 period=renta_income_aggregation_period(year, "1T"),
                 modelo="130",
@@ -180,7 +195,7 @@ def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) 
     """
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(year, "1T"),
             modelo="130",
@@ -205,7 +220,7 @@ def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation
     )
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(year, "1T"),
             modelo="130",

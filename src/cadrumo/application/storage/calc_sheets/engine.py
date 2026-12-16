@@ -27,6 +27,7 @@ from ....domain.calculations.registry.binding_value_contract import BindingDataT
 from ....domain.calculations.registry.casilla_membership import casillas_by_id
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import (
     BindingDefinition,
     FormulaDefinition,
@@ -939,6 +940,7 @@ def build_export_plan(
     ledger_filing_evidence: LedgerFilingEvidence | None = None,
     casilla_ids_by_contributor_id: Mapping[str, Iterable[CasillaId]] | None = None,
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...] = (),
+    authority: GovernedFactSource,
 ) -> SheetExportPlan:
     """Walk a registry snapshot and produce a complete `SheetExportPlan`.
 
@@ -986,6 +988,7 @@ def build_export_plan(
         closed_record_row_sets: Admitted source membership from the same
             saved calculation. This enables unused-row predicates, without
             converting an unfilled operator row into evidence of absence.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         A complete :class:`SheetExportPlan` ready for the Google apply adapter.
@@ -997,7 +1000,7 @@ def build_export_plan(
     # window selection) at the snapshot's filing date so the workbook
     # mirrors the same registry slice the local runtime would consult.
     filing_anchor = (
-        calculation_filing_date(snapshot.filing_period)
+        calculation_filing_date(snapshot.filing_period, authority=authority)
         if snapshot.filing_period is not None
         else date(snapshot.filing_year, 12, 31)
     )
@@ -1065,10 +1068,15 @@ def build_template_preview_plan(
     guide: SheetGuideContent,
     operator_inputs: OperatorInputs | None = None,
     unused_example_rows: Mapping[str, tuple[str, ...]] | None = None,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[SheetTemplatePreviewMetadata]:
     """Compile fictional inputs without profile, evidence, or relation resolution."""
     frame = source.preview_frame
-    anchor = calculation_filing_date(frame) if isinstance(frame, Period) else date(frame.filing_year, 12, 31)
+    anchor = (
+        calculation_filing_date(frame, authority=authority)
+        if isinstance(frame, Period)
+        else date(frame.filing_year, 12, 31)
+    )
     excluded = _untranslatable_internal_only_casillas(source.revision, bracket_filter_date=anchor)
     layout = plan_layout(source.revision, bracket_filter_date=anchor, excluded_casilla_ids=excluded)
     if unused_example_rows is not None and unused_example_rows:

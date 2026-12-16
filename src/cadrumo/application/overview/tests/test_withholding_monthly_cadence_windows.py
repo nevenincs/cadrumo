@@ -51,7 +51,9 @@ _FILING_YEAR = PublishedGovernedFactSource().supported_filing_years().horizon
 
 
 def _profile(operation: PinnedAuthorityOperation, *, answer: bool | None) -> TaxpayerProfile:
-    return projection_for_taxpayer(large_company_record(operation, answer=answer), schema=operation.profile_schema())
+    return projection_for_taxpayer(
+        large_company_record(operation, answer=answer), schema=operation.profile_schema(), authority=operation
+    )
 
 
 def _admitted_periods(operation: PinnedAuthorityOperation, *, modelo: str, answer: bool | None) -> frozenset[str]:

@@ -38,7 +38,7 @@ from ...domain.bienes_inversion.regularizacion_parameters import (
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role, require_form_fit_for, require_form_width_for
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import ChargeAccount, ModeloIVAProfile, RefundAccount, TaxpayerProfile
 from ...domain.iva.refund_eligibility import is_last_filing_period_of_year
@@ -944,11 +944,16 @@ def build_filing_producer_snapshot(
     refund_account: RefundAccount | None,
     charge_account: ChargeAccount | None,
     m303_filing_facts: M303FilingFacts | None,
+    authority: GovernedFactSource,
     declaration_contact: DeclarationContactFacts | None = None,
     account_page_refund_account: bool = False,
     periodo_impositivo_start: date | None = None,
 ) -> FilingProducerSnapshot:
     """Build a snapshot retaining only the account selected by disposition.
+
+    The snapshot is validated against ``authority`` before it is returned, so
+    the governed model-profile and account-page facts, and those of every nested
+    fact, are checked at the point the snapshot is assembled.
 
     ``declaration_contact`` is optional so every caller that predates the
     informativa contact fact keeps working unchanged; an absent contact renders
@@ -964,19 +969,22 @@ def build_filing_producer_snapshot(
         account_page_refund_account=account_page_refund_account,
     )
     try:
-        return FilingProducerSnapshot(
-            modelo=modelo,
-            taxpayer_tax_id=taxpayer_tax_id,
-            taxpayer_identity=taxpayer_identity,
-            presenter=presenter,
-            model_profile=model_profile,
-            elections=elections,
-            amendment_evidence=amendment_evidence,
-            selected_account=selected_account,
-            m303_filing_facts=m303_filing_facts,
-            m390_filing_facts=None,
-            declaration_contact=declaration_contact or DeclarationContactFacts(),
-            periodo_impositivo_start=periodo_impositivo_start,
+        return validate_governed_model(
+            FilingProducerSnapshot(
+                modelo=modelo,
+                taxpayer_tax_id=taxpayer_tax_id,
+                taxpayer_identity=taxpayer_identity,
+                presenter=presenter,
+                model_profile=model_profile,
+                elections=elections,
+                amendment_evidence=amendment_evidence,
+                selected_account=selected_account,
+                m303_filing_facts=m303_filing_facts,
+                m390_filing_facts=None,
+                declaration_contact=declaration_contact or DeclarationContactFacts(),
+                periodo_impositivo_start=periodo_impositivo_start,
+            ),
+            authority=authority,
         )
     except ValueError as exc:
         raise _registered_snapshot_refusal(exc) or _snapshot_design_fault(

@@ -17,7 +17,15 @@ import pytest
 from cadrumo.application.operations.contract_manifest import OperationContractManifestV1
 from dev.paths import REPO_ROOT
 
-from ..generate import main, manifest_drifts, render_manifest, target_path
+from ..generate import (
+    entrypoint_composition_modules,
+    family_modules_path,
+    main,
+    manifest_drifts,
+    render_family_modules,
+    render_manifest,
+    target_path,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -39,6 +47,21 @@ def fresh() -> str:
     return render_manifest()
 
 
+@pytest.fixture(scope="module")
+def fresh_modules(fresh: str) -> str:
+    return render_family_modules(
+        OperationContractManifestV1.model_validate_json(fresh), entrypoint_composition_modules()
+    )
+
+
+def _targets(tmp_path: Path, fresh_modules: str | None = None) -> list[str]:
+    """Point both generated files into the test's directory, writing a fresh module list when given."""
+    modules = tmp_path / "operation_family_modules.py"
+    if fresh_modules is not None:
+        modules.write_text(fresh_modules, encoding="utf-8", newline="\n")
+    return ["--target", str(tmp_path / "contract_manifest.json"), "--modules-target", str(modules)]
+
+
 def _stale_fingerprint(document: str) -> str:
     """Change one schema fingerprint, as a model edit without regeneration leaves the manifest."""
     match = _FINGERPRINT.search(document)
@@ -49,38 +72,55 @@ def _stale_fingerprint(document: str) -> str:
 
 def test_generate_writes_a_manifest_that_reproduces_its_own_digest(tmp_path: Path, fresh: str) -> None:
     target = tmp_path / "contract_manifest.json"
-    assert main(["--target", str(target)]) == 0
+    assert main(_targets(tmp_path)) == 0
     written = target.read_text(encoding="utf-8")
     assert written == fresh
     manifest = OperationContractManifestV1.model_validate_json(written)
     assert manifest.render() == written
+    assert (tmp_path / "operation_family_modules.py").read_text(encoding="utf-8") == render_family_modules(
+        manifest, entrypoint_composition_modules()
+    )
 
 
-def test_check_accepts_a_fresh_manifest(tmp_path: Path, fresh: str) -> None:
+def test_check_accepts_a_fresh_manifest(tmp_path: Path, fresh: str, fresh_modules: str) -> None:
     target = tmp_path / "contract_manifest.json"
     target.write_text(fresh, encoding="utf-8", newline="\n")
-    assert main(["--check", "--target", str(target)]) == 0
+    assert main(["--check", *_targets(tmp_path, fresh_modules)]) == 0
+
+
+def test_check_fails_on_a_stale_family_module_list(
+    tmp_path: Path, fresh: str, fresh_modules: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "contract_manifest.json").write_text(fresh, encoding="utf-8", newline="\n")
+    first_family = next(line for line in fresh_modules.splitlines(keepends=True) if line.startswith('    "'))
+    stale = fresh_modules.replace(first_family, "", 1)
+    assert main(["--check", *_targets(tmp_path, stale)]) == 1
+    assert "operation_family_modules.py" in capsys.readouterr().err
+
+
+def test_the_shipped_family_module_list_is_fresh(fresh_modules: str) -> None:
+    assert not manifest_drifts(family_modules_path(), fresh_modules)
 
 
 def test_check_fails_on_a_manifest_with_a_stale_fingerprint(
-    tmp_path: Path, fresh: str, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, fresh: str, fresh_modules: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     target = tmp_path / "contract_manifest.json"
     target.write_text(_stale_fingerprint(fresh), encoding="utf-8", newline="\n")
     assert manifest_drifts(target, fresh)
-    assert main(["--check", "--target", str(target)]) == 1
+    assert main(["--check", *_targets(tmp_path, fresh_modules)]) == 1
     assert "DRIFT" in capsys.readouterr().err
 
 
-def test_check_fails_when_an_operation_is_missing(tmp_path: Path, fresh: str) -> None:
+def test_check_fails_when_an_operation_is_missing(tmp_path: Path, fresh: str, fresh_modules: str) -> None:
     lines = fresh.splitlines(keepends=True)
     target = tmp_path / "contract_manifest.json"
     target.write_text("".join(lines[:1] + lines[2:]), encoding="utf-8", newline="\n")
-    assert main(["--check", "--target", str(target)]) == 1
+    assert main(["--check", *_targets(tmp_path, fresh_modules)]) == 1
 
 
-def test_check_fails_when_the_manifest_is_absent(tmp_path: Path) -> None:
-    assert main(["--check", "--target", str(tmp_path / "absent.json")]) == 1
+def test_check_fails_when_the_manifest_is_absent(tmp_path: Path, fresh_modules: str) -> None:
+    assert main(["--check", *_targets(tmp_path, fresh_modules)]) == 1
 
 
 async def _generate_under(root: Path, seed: str) -> bytes:

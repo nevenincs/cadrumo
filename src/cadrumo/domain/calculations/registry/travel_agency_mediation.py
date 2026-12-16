@@ -118,7 +118,7 @@ def _catalogue(entries: Mapping[str, str]) -> TravelAgencyMediationCatalogue:
 def resolve_travel_agency_mediation_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TravelAgencyMediationCatalogue:
     """Resolve the dated travel-agency mediation vocabulary."""
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
@@ -128,7 +128,7 @@ def require_travel_agency_mediation(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TravelAgencyMediationType:
     """Project one travel-agency mediation token through fact 0133."""
     return resolve_travel_agency_mediation_catalogue(
@@ -141,7 +141,7 @@ def is_travel_agency_air_passenger_transport(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return the registry-derived air-passenger mediation predicate."""
     return resolve_travel_agency_mediation_catalogue(

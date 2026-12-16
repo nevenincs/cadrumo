@@ -23,6 +23,7 @@ from typing import TypeGuard
 
 from ...core.decimal.constants import ZERO
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_bindings import InvoiceObservation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
@@ -80,7 +81,11 @@ def _mark_m347_earlier_year_modifications(
     """
     marked: list[ObservedInvoice] = []
     for invoice, observation in observed_items:
-        candidates = rectified_invoices(invoice, catalogue) if is_rectificativa(invoice) else ()
+        candidates = (
+            rectified_invoices(invoice, catalogue.values(), authority=context.operation)
+            if is_rectificativa(invoice, authority=context.operation)
+            else ()
+        )
         target = candidates[0] if len(candidates) == 1 else None
         earlier = target is not None and target.issued_at.year < context.filing_year
         marked.append(
@@ -118,10 +123,10 @@ def _place_m349_rectifications(
     earlier: list[_EarlierCorrection] = []
     diagnostics: list[CalculationSourceDiagnostic] = []
     for invoice, observation in observed_items:
-        if not is_rectificativa(invoice):
+        if not is_rectificativa(invoice, authority=context.operation):
             same_period.append((invoice, observation))
             continue
-        candidates = rectified_invoices(invoice, catalogue)
+        candidates = rectified_invoices(invoice, catalogue.values(), authority=context.operation)
         rectified = candidates[0] if len(candidates) == 1 else None
         if len(candidates) > 1:
             diagnostics.append(
@@ -161,12 +166,15 @@ def _place_m349_rectifications(
             )
         else:
             earlier.append(_EarlierCorrection(invoice, observation, rectified))
-    netted, netted_refusals = _net_same_period_records(same_period, resolver_id=resolver_id)
+    netted, netted_refusals = _net_same_period_records(
+        same_period, resolver_id=resolver_id, authority=context.operation
+    )
     rectifications, rectification_refusals = _m349_rectification_observations(
         earlier,
         declarations=() if not earlier or filed_declarations is None else filed_declarations.load(),
         context=context,
         resolver_id=resolver_id,
+        authority=context.operation,
     )
     return (*netted, *rectifications), (*diagnostics, *netted_refusals, *rectification_refusals)
 
@@ -189,6 +197,7 @@ def _net_same_period_records(
     items: Sequence[ObservedInvoice],
     *,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[list[ObservedInvoice], list[CalculationSourceDiagnostic]]:
     """Drop a record its corrections cancel, and refuse the corrections of one they would take below zero.
 
@@ -205,7 +214,7 @@ def _net_same_period_records(
         total = totals[_record_key(observation)]
         if total > ZERO:
             kept.append((invoice, observation))
-        elif total < ZERO and is_rectificativa(invoice):
+        elif total < ZERO and is_rectificativa(invoice, authority=authority):
             refusals.append(
                 _m349_refusal(
                     invoice,
@@ -246,6 +255,7 @@ def _m349_rectification_observations(
     declarations: tuple[M349FiledDeclaration, ...],
     context: CalculationSourceContext,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[list[ObservedInvoice], list[CalculationSourceDiagnostic]]:
     """Fill one rectification record per operator, clave and corrected period.
 
@@ -279,7 +289,9 @@ def _m349_rectification_observations(
             )
             continue
         placed.extend(
-            _rectification_items(members, previous=previous, corrected=corrected, filed=filed, context=context)
+            _rectification_items(
+                members, previous=previous, corrected=corrected, filed=filed, context=context, authority=authority
+            )
         )
     return placed, refusals
 
@@ -291,6 +303,7 @@ def _rectification_items(
     corrected: Decimal,
     filed: M349FiledDeclaration,
     context: CalculationSourceContext,
+    authority: GovernedFactSource,
 ) -> Iterable[ObservedInvoice]:
     ordered = sorted(members, key=lambda member: (member.invoice.issued_at, member.invoice.invoice_number))
     for index, member in enumerate(ordered):
@@ -303,6 +316,7 @@ def _rectification_items(
             is_rectification=True,
             rectified_year=filed.period.filing_year,
             rectified_period=filed.period.registry_token,
+            authority=authority,
         )
         yield (
             member.invoice,

@@ -9,6 +9,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 from cadrumo.domain.calculations.registry.export_literal_fact import ExportLiteralFact, resolve_export_literal_fact
+from cadrumo.domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
@@ -23,7 +24,7 @@ from .errors import FilingExportDesignIntegrityError
 _PACKAGE_VERSION_AEAT_AUX_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$", re.ASCII)
 
 
-def aeat_aux_version(*, authority: GovernedFactSource | None = None) -> str:
+def aeat_aux_version(*, authority: GovernedFactSource) -> str:
     """Return the AEAT ``Aux/VERSION`` token for this installed product build.
 
     AEAT permits at most four characters in the slot.  The product version is
@@ -163,7 +164,7 @@ def _is_all_zero(identifier: str) -> bool:
     return bool(digits) and all(character == "0" for character in digits)
 
 
-def development_mock_software_identity(authority: GovernedFactSource | None = None) -> AeatProductSoftwareIdentity:
+def development_mock_software_identity(*, authority: GovernedFactSource) -> AeatProductSoftwareIdentity:
     """Return Cadrumo's development mock identity for envelope-prefixed export headers.
 
     AEAT reserves the program identifier and developer NIF header fields for a
@@ -172,10 +173,9 @@ def development_mock_software_identity(authority: GovernedFactSource | None = No
     :data:`DEVELOPMENT_MOCK_SOFTWARE_IDENTITY_FACT_ID` declares; every consumer
     reports the :attr:`AeatProductSoftwareIdentity.grade` so the operator learns
     the file is not presentable at AEAT. Both the fact and the tax identifier's
-    validation need governed facts, so the caller must hold an authority
-    operation or pass ``authority``.
+    validation need governed facts, so the caller passes its ``authority``.
     """
-    selected = require_governed_fact_authority(authority, subject="development mock software identity")
+    selected = require_explicit_authority(authority, subject="development mock software identity")
     return AeatProductSoftwareIdentity(
         program_identifier=resolve_export_literal_fact(DEVELOPMENT_MOCK_PROGRAM_IDENTIFIER_FACT, authority=selected),
         developer_tax_id=resolve_export_literal_fact(DEVELOPMENT_MOCK_DEVELOPER_TAX_ID_FACT, authority=selected),

@@ -16,6 +16,7 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.hierarchy import CadrumoError
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.contribuyente.inventory.closing_foundations import InventoryLedgerError
 from ...domain.contribuyente.inventory.corrections import (
@@ -143,9 +144,9 @@ class InventoryOperationExecutor:
         """Name the session of an automation, and the runtime for the person's frontends."""
         return execution_actor_label(self._execution_caller_reader, context, supplied=_RUNTIME_ACTOR)
 
-    def _service(self, profile_id: UUID) -> InventoryService:
+    def _service(self, profile_id: UUID, *, operation: PinnedAuthorityOperation) -> InventoryService:
         profile = str(profile_id)
-        return InventoryService(ports=self._ports_factory(bucket_id=profile))
+        return InventoryService(ports=self._ports_factory(bucket_id=profile, operation=operation))
 
     async def execute(
         self,
@@ -246,7 +247,9 @@ class InventoryOperationExecutor:
         profile: str,
     ) -> str | OperationRefusalEvidence:
         async def read() -> str:
-            rows = await asyncio.to_thread(lambda: self._service(profile_id).list_all(bucket_id=profile))
+            rows = await asyncio.to_thread(
+                lambda: self._service(profile_id, operation=context.authority_operation).list_all(bucket_id=profile)
+            )
             result = InventoryOperationExecutionResult(
                 operation_id="list",
                 outcome="success",
@@ -269,7 +272,7 @@ class InventoryOperationExecutor:
     ) -> str | OperationRefusalEvidence:
         async def read() -> str | OperationRefusalEvidence:
             try:
-                service = self._service(profile_id)
+                service = self._service(profile_id, operation=context.authority_operation)
                 ledger = await asyncio.to_thread(
                     lambda: service.show(
                         bucket_id=profile,
@@ -315,7 +318,7 @@ class InventoryOperationExecutor:
         try:
             work = _ledger_change_work(
                 request,
-                service=self._service(profile_id),
+                service=self._service(profile_id, operation=context.authority_operation),
                 profile=profile,
                 actor=self._recorded_actor(context),
             )
@@ -351,7 +354,7 @@ class InventoryOperationExecutor:
         actor = self._recorded_actor(context)
 
         def create() -> InventoryLedgerResult:
-            return self._service(profile_id).create(
+            return self._service(profile_id, operation=context.authority_operation).create(
                 bucket_id=profile,
                 actividad_id=request.actividad_id,
                 year=request.year,
@@ -390,7 +393,7 @@ class InventoryOperationExecutor:
 
         def add_movement() -> InventoryLedgerResult:
             with validating_governed_facts(context.authority_operation):
-                return self._service(profile_id).movement_add(
+                return self._service(profile_id, operation=context.authority_operation).movement_add(
                     bucket_id=profile,
                     actividad_id=request.actividad_id,
                     year=request.year,
@@ -417,7 +420,7 @@ class InventoryOperationExecutor:
         actor = self._recorded_actor(context)
 
         def preview() -> InventoryValuationPreviewResult:
-            return self._service(profile_id).valuation_preview(
+            return self._service(profile_id, operation=context.authority_operation).valuation_preview(
                 bucket_id=profile,
                 actividad_id=request.actividad_id,
                 year=request.year,
@@ -454,7 +457,7 @@ class InventoryOperationExecutor:
             )
 
         def record_closing_authority() -> InventoryLedgerResult:
-            return self._service(profile_id).closing_authority_record(
+            return self._service(profile_id, operation=context.authority_operation).closing_authority_record(
                 bucket_id=profile,
                 actividad_id=request.actividad_id,
                 year=request.year,
@@ -480,7 +483,7 @@ class InventoryOperationExecutor:
         actor = self._recorded_actor(context)
 
         def record_closing_value() -> InventoryLedgerResult:
-            return self._service(profile_id).closing_value_record(
+            return self._service(profile_id, operation=context.authority_operation).closing_value_record(
                 bucket_id=profile,
                 facts=request.facts.to_domain(actividad_id=request.actividad_id, year=request.year),
                 actor=actor,

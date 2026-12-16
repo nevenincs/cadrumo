@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction
 from ...aggregation.tests.ledger_transaction_support import ledger_raw_transaction
@@ -19,9 +19,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _EXPECTED = {

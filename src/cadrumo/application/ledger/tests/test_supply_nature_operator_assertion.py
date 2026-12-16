@@ -30,6 +30,8 @@ from datetime import date
 import pytest
 
 from ....core.classifier_input_source import ClassifierInputSource
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind, IvaCategory, IvaTerritorialScope
 from ....domain.iva.supply_nature import (
@@ -45,8 +47,8 @@ from ..establishment_ladder import CounterpartyEstablishment
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
 
-def _citation_catalogue() -> CitationCatalogue:
-    return registry_citation_catalogue(effective_date=_ON_DATE)
+def _citation_catalogue(*, authority: GovernedFactSource) -> CitationCatalogue:
+    return registry_citation_catalogue(effective_date=_ON_DATE, authority=authority)
 
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -60,8 +62,7 @@ def _counterparty() -> CounterpartyEstablishment:
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
 @pytest.mark.parametrize("nature", [SupplyNature.GOODS, SupplyNature.SERVICES])
 def test_the_assertion_reaches_the_classifier_on_either_direction(
-    kind: InvoiceKind,
-    nature: SupplyNature,
+    kind: InvoiceKind, nature: SupplyNature, operation: PinnedAuthorityOperation
 ) -> None:
     """Both members, both directions: the supply's own property does not swap sides."""
     declared = declared_facts(
@@ -71,6 +72,7 @@ def test_the_assertion_reaches_the_classifier_on_either_direction(
         stated_category=None,
         supply_nature=nature,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None, f"the assertion did not reach the criteria on {kind}"
@@ -78,7 +80,9 @@ def test_the_assertion_reaches_the_classifier_on_either_direction(
 
 
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_the_assertion_is_stamped_operator_and_not_an_evidence_provenance(kind: InvoiceKind) -> None:
+def test_the_assertion_is_stamped_operator_and_not_an_evidence_provenance(
+    kind: InvoiceKind, operation: PinnedAuthorityOperation
+) -> None:
     """The half a value-only assertion would miss.
 
     A wiring that carried the right answer under a document or profile
@@ -93,6 +97,7 @@ def test_the_assertion_is_stamped_operator_and_not_an_evidence_provenance(kind: 
         stated_category=None,
         supply_nature=SupplyNature.SERVICES,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
@@ -102,7 +107,9 @@ def test_the_assertion_is_stamped_operator_and_not_an_evidence_provenance(kind: 
 
 
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_no_assertion_leaves_the_axis_unstated_rather_than_defaulted(kind: InvoiceKind) -> None:
+def test_no_assertion_leaves_the_axis_unstated_rather_than_defaulted(
+    kind: InvoiceKind, operation: PinnedAuthorityOperation
+) -> None:
     """The precision half, and the one that protects the lazy demand.
 
     An operator who says nothing must leave the axis UNSTATED, so the assembly
@@ -117,6 +124,7 @@ def test_no_assertion_leaves_the_axis_unstated_rather_than_defaulted(kind: Invoi
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=None,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is None, "an unanswered axis must stay unanswered, never default"
@@ -143,7 +151,7 @@ def test_no_assertion_leaves_the_axis_unstated_rather_than_defaulted(kind: Invoi
 _GOODS_CITATION = "Exencion art. 21 LIVA"
 
 
-def test_a_printed_citation_now_settles_the_nature() -> None:
+def test_a_printed_citation_now_settles_the_nature(operation: PinnedAuthorityOperation) -> None:
     """The measured gap: this route existed and could not fire."""
     declared = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -152,13 +160,14 @@ def test_a_printed_citation_now_settles_the_nature() -> None:
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None, "the printed citation did not reach the criteria"
     assert declared.supply_nature.value is SupplyNature.GOODS
 
 
-def test_a_citation_derived_nature_is_backed_by_the_page_not_by_a_person() -> None:
+def test_a_citation_derived_nature_is_backed_by_the_page_not_by_a_person(operation: PinnedAuthorityOperation) -> None:
     """The provenance contract, and the reason a value-only check is insufficient.
 
     An auditor asking why this record says goods must be sent to the printed
@@ -172,6 +181,7 @@ def test_a_citation_derived_nature_is_backed_by_the_page_not_by_a_person() -> No
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
@@ -179,7 +189,9 @@ def test_a_citation_derived_nature_is_backed_by_the_page_not_by_a_person() -> No
 
 
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_the_citation_is_direction_independent_like_the_assertion(kind: InvoiceKind) -> None:
+def test_the_citation_is_direction_independent_like_the_assertion(
+    kind: InvoiceKind, operation: PinnedAuthorityOperation
+) -> None:
     """The supply's own property still does not swap sides when the filer does."""
     declared = declared_facts(
         kind=kind,
@@ -188,13 +200,14 @@ def test_the_citation_is_direction_independent_like_the_assertion(kind: InvoiceK
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None, f"the citation did not reach the criteria on {kind}"
     assert declared.supply_nature.value is SupplyNature.GOODS
 
 
-def test_the_operators_own_answer_beats_the_printed_citation() -> None:
+def test_the_operators_own_answer_beats_the_printed_citation(operation: PinnedAuthorityOperation) -> None:
     """They hold the document and can see a mention the reader mis-transcribed.
 
     So an assertion is a CORRECTION rather than a duplicate, and it must win --
@@ -209,6 +222,7 @@ def test_the_operators_own_answer_beats_the_printed_citation() -> None:
         supply_nature=SupplyNature.SERVICES,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
@@ -221,7 +235,9 @@ def test_the_operators_own_answer_beats_the_printed_citation() -> None:
     [None, "", "Factura sujeta al regimen general", "Inversion del sujeto pasivo, art. 84 LIVA"],
     ids=["no-legend", "empty-legend", "no-article-cited", "article-establishing-nothing"],
 )
-def test_a_document_establishing_nothing_still_leaves_the_axis_open(printed: str | None) -> None:
+def test_a_document_establishing_nothing_still_leaves_the_axis_open(
+    printed: str | None, operation: PinnedAuthorityOperation
+) -> None:
     """The precision half, and the ordinary outcome for the domestic majority.
 
     A domestic invoice is obliged to cite no article at all, and art. 84's
@@ -236,12 +252,13 @@ def test_a_document_establishing_nothing_still_leaves_the_axis_open(printed: str
         stated_category=None,
         printed_citation=printed,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is None
 
 
-def test_reading_the_citation_is_what_settles_it() -> None:
+def test_reading_the_citation_is_what_settles_it(operation: PinnedAuthorityOperation) -> None:
     """Mutation proof: without the derivation the citing document asks again.
 
     Re-runs the pre-change builder, which consulted only the operator's answer.
@@ -255,6 +272,7 @@ def test_reading_the_citation_is_what_settles_it() -> None:
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=None,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
     with_citation = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -263,6 +281,7 @@ def test_reading_the_citation_is_what_settles_it() -> None:
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert without_citation.supply_nature is None
@@ -289,7 +308,7 @@ def _stated(category: IvaCategory) -> DeclaredFact[IvaCategory]:
     return DeclaredFact(value=category, source=ClassifierInputSource.DOCUMENT_EVIDENCE)
 
 
-def test_a_declared_category_settles_the_nature_with_nothing_printed() -> None:
+def test_a_declared_category_settles_the_nature_with_nothing_printed(operation: PinnedAuthorityOperation) -> None:
     """The population this closes: cross-border documents citing no article."""
     declared = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -297,6 +316,7 @@ def test_a_declared_category_settles_the_nature_with_nothing_printed() -> None:
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=_stated(IvaCategory("intra_community_supply")),
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None, "the declared category did not settle the nature"
@@ -309,7 +329,9 @@ def test_a_declared_category_settles_the_nature_with_nothing_printed() -> None:
     [IvaCategory("export_assimilated_zero_rated"), IvaCategory("domestic_reverse_charge")],
     ids=["assimilated-exports-art-22", "domestic-reverse-charge-art-84"],
 )
-def test_a_category_whose_law_reaches_both_limbs_stays_open(category: IvaCategory) -> None:
+def test_a_category_whose_law_reaches_both_limbs_stays_open(
+    category: IvaCategory, operation: PinnedAuthorityOperation
+) -> None:
     """The two traps, and the reason this is a join rather than a hand-written map.
 
     LIVA art. 22 covers "las entregas, construcciones, transformaciones,
@@ -326,12 +348,15 @@ def test_a_category_whose_law_reaches_both_limbs_stays_open(category: IvaCategor
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=_stated(category),
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is None
 
 
-def test_the_traps_are_excluded_by_the_tables_rather_than_by_a_special_case() -> None:
+def test_the_traps_are_excluded_by_the_tables_rather_than_by_a_special_case(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Anchor: the safety is structural, so it survives someone editing this file.
 
     If a row for art. 22 is ever added to the citation table, this fails here
@@ -339,19 +364,19 @@ def test_the_traps_are_excluded_by_the_tables_rather_than_by_a_special_case() ->
     """
     assert (
         supply_nature_implied_by_category(
-            IvaCategory("export_assimilated_zero_rated"), catalogue=_citation_catalogue()
+            IvaCategory("export_assimilated_zero_rated"), catalogue=_citation_catalogue(authority=operation)
         ).nature
         is None
     )
     assert (
         supply_nature_implied_by_category(
-            IvaCategory("domestic_reverse_charge"), catalogue=_citation_catalogue()
+            IvaCategory("domestic_reverse_charge"), catalogue=_citation_catalogue(authority=operation)
         ).nature
         is None
     )
 
 
-def test_a_printed_citation_outranks_the_category_it_disagrees_with() -> None:
+def test_a_printed_citation_outranks_the_category_it_disagrees_with(operation: PinnedAuthorityOperation) -> None:
     """The page is more specific than the family.
 
     A document citing an article states something about ITSELF; the category
@@ -365,13 +390,14 @@ def test_a_printed_citation_outranks_the_category_it_disagrees_with() -> None:
         stated_category=_stated(IvaCategory("intra_community_supply")),
         printed_citation="Exencion art. 163 octiesdecies LIVA",
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
     assert declared.supply_nature.value is SupplyNature.SERVICES
 
 
-def test_the_operator_still_outranks_both_derivations() -> None:
+def test_the_operator_still_outranks_both_derivations(operation: PinnedAuthorityOperation) -> None:
     """The precedence holds all the way down, provenance included."""
     declared = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -380,6 +406,7 @@ def test_the_operator_still_outranks_both_derivations() -> None:
         stated_category=_stated(IvaCategory("intra_community_supply")),
         supply_nature=SupplyNature.SERVICES,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
@@ -387,7 +414,7 @@ def test_the_operator_still_outranks_both_derivations() -> None:
     assert declared.supply_nature.source is ClassifierInputSource.OPERATOR_ASSERTION
 
 
-def test_the_category_join_is_what_settles_it() -> None:
+def test_the_category_join_is_what_settles_it(operation: PinnedAuthorityOperation) -> None:
     """Mutation proof: without the category route the same document asks again.
 
     Re-runs the builder with no category declared, which is the pre-change
@@ -400,6 +427,7 @@ def test_the_category_join_is_what_settles_it() -> None:
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=None,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
     with_category = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -407,6 +435,7 @@ def test_the_category_join_is_what_settles_it() -> None:
         filer_scope=IvaTerritorialScope.from_registry("es_mainland"),
         stated_category=_stated(IvaCategory("intra_community_supply")),
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert without_category.supply_nature is None
@@ -439,7 +468,7 @@ def test_the_draft_carries_a_proposal_that_is_not_an_extracted_field() -> None:
     assert InvoiceDraft().proposed_supply_nature is None
 
 
-def test_a_proposal_does_not_reach_the_classifier_on_its_own() -> None:
+def test_a_proposal_does_not_reach_the_classifier_on_its_own(operation: PinnedAuthorityOperation) -> None:
     """The load-bearing separation: a proposal nobody confirmed has no effect.
 
     The declared facts are built from the operator's answer and the document's
@@ -458,13 +487,14 @@ def test_a_proposal_does_not_reach_the_classifier_on_its_own() -> None:
         stated_category=None,
         printed_citation=proposed.regime_legend,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert proposed.proposed_supply_nature is SupplyNature.SERVICES
     assert declared.supply_nature is None, "a proposal nobody confirmed reached the criteria"
 
 
-def test_the_operators_answer_is_what_the_classifier_consumes() -> None:
+def test_the_operators_answer_is_what_the_classifier_consumes(operation: PinnedAuthorityOperation) -> None:
     """The other half: confirming is what makes a value an input.
 
     Together with the case above this is the whole contract -- unconfirmed
@@ -478,6 +508,7 @@ def test_the_operators_answer_is_what_the_classifier_consumes() -> None:
         stated_category=None,
         supply_nature=SupplyNature.SERVICES,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert declared.supply_nature is not None
@@ -485,7 +516,7 @@ def test_the_operators_answer_is_what_the_classifier_consumes() -> None:
     assert declared.supply_nature.source is ClassifierInputSource.OPERATOR_ASSERTION
 
 
-def test_an_undated_document_derives_no_nature_from_its_citation() -> None:
+def test_an_undated_document_derives_no_nature_from_its_citation(operation: PinnedAuthorityOperation) -> None:
     """The citation catalogue is read on the transaction's date; with none, nothing is derived."""
     undated = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -494,6 +525,7 @@ def test_an_undated_document_derives_no_nature_from_its_citation() -> None:
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=None,
+        authority=operation,
     )
     dated = declared_facts(
         kind=InvoiceKind.ISSUED,
@@ -502,6 +534,7 @@ def test_an_undated_document_derives_no_nature_from_its_citation() -> None:
         stated_category=None,
         printed_citation=_GOODS_CITATION,
         transaction_date=_ON_DATE,
+        authority=operation,
     )
 
     assert undated.supply_nature is None

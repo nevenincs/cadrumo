@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ....domain.modelos.errors import ModeloValidationError
 from ....domain.modelos.ledger_filing_snapshot import LedgerFilingEvidence, LedgerFilingSnapshot, ManualFactBasisEntry
@@ -84,8 +86,8 @@ def _tx(
     )
 
 
-def _catalogue(*transactions: Transaction) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions(transactions)
+def _catalogue(*transactions: Transaction, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
 def test_row_fingerprint_is_deterministic_and_ignores_cosmetic_fields() -> None:
@@ -93,9 +95,9 @@ def test_row_fingerprint_is_deterministic_and_ignores_cosmetic_fields() -> None:
     assert row_fingerprint(tx) == row_fingerprint(tx)
 
 
-def test_snapshot_is_deterministic_for_identical_state() -> None:
+def test_snapshot_is_deterministic_for_identical_state(operation: PinnedAuthorityOperation) -> None:
     a, b = _tx("row-a"), _tx("row-b")
-    cat = _catalogue(a, b)
+    cat = _catalogue(a, b, authority=operation)
     ids = [a.transaction_id, b.transaction_id]
     s1 = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_CAPTURED)
     s2 = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_CAPTURED)
@@ -103,9 +105,9 @@ def test_snapshot_is_deterministic_for_identical_state() -> None:
     assert len(s1.rows) == 2
 
 
-def test_snapshot_roundtrips_through_strict_model() -> None:
+def test_snapshot_roundtrips_through_strict_model(operation: PinnedAuthorityOperation) -> None:
     a = _tx("row-a")
-    cat = _catalogue(a)
+    cat = _catalogue(a, authority=operation)
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=[a.transaction_id],
         catalogue=cat,
@@ -115,13 +117,13 @@ def test_snapshot_roundtrips_through_strict_model() -> None:
     assert reloaded == snap
 
 
-def test_evidence_capture_projects_tax_facts_and_manual_basis() -> None:
+def test_evidence_capture_projects_tax_facts_and_manual_basis(operation: PinnedAuthorityOperation) -> None:
     tx = _tx(
         "row-evidence",
         purchase_invoice_evidence_id="purchase-evidence-1",
         attachment_ids=("attachment-1",),
     )
-    catalogue = _catalogue(tx)
+    catalogue = _catalogue(tx, authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=[tx.transaction_id],
         catalogue=catalogue,
@@ -164,7 +166,7 @@ def test_evidence_capture_projects_tax_facts_and_manual_basis() -> None:
     assert row.attachment_ids == ("attachment-1",)
 
 
-def test_evidence_capture_preserves_rent_paid_net_of_withholding_substrate() -> None:
+def test_evidence_capture_preserves_rent_paid_net_of_withholding_substrate(operation: PinnedAuthorityOperation) -> None:
     """Filing evidence keeps bank cash and invoice IVA substrate distinct.
 
     Commercial rent paid as 1020.00 after withholding still contributes the
@@ -179,7 +181,7 @@ def test_evidence_capture_preserves_rent_paid_net_of_withholding_substrate() -> 
         category_id="arrendamiento_local",
         irpf_category="arrendamiento_local",
     )
-    catalogue = _catalogue(tx)
+    catalogue = _catalogue(tx, authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=[tx.transaction_id],
         catalogue=catalogue,
@@ -207,9 +209,9 @@ def test_evidence_capture_preserves_rent_paid_net_of_withholding_substrate() -> 
     assert row.irpf_category == "arrendamiento_local"
 
 
-def test_evidence_capture_rejects_blank_or_malformed_grounding_refs() -> None:
+def test_evidence_capture_rejects_blank_or_malformed_grounding_refs(operation: PinnedAuthorityOperation) -> None:
     tx = _tx("row-invalid-grounding")
-    catalogue = _catalogue(tx)
+    catalogue = _catalogue(tx, authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=[tx.transaction_id],
         catalogue=catalogue,
@@ -232,9 +234,9 @@ def test_evidence_capture_rejects_blank_or_malformed_grounding_refs() -> None:
             )
 
 
-def test_evidence_coverage_guard_refuses_missing_contributor() -> None:
+def test_evidence_coverage_guard_refuses_missing_contributor(operation: PinnedAuthorityOperation) -> None:
     tx = _tx("row-covered")
-    catalogue = _catalogue(tx)
+    catalogue = _catalogue(tx, authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=[tx.transaction_id],
         catalogue=catalogue,
@@ -261,18 +263,20 @@ def test_evidence_coverage_guard_refuses_missing_contributor() -> None:
     assert_evidence_covers_snapshot(snapshot, complete)
 
 
-def test_empty_contributor_set_is_valid_and_uniform() -> None:
+def test_empty_contributor_set_is_valid_and_uniform(operation: PinnedAuthorityOperation) -> None:
     """A non-ledger modelo carries a valid empty snapshot (uniform shape)."""
-    snap = compute_ledger_filing_snapshot(source_transaction_ids=[], catalogue=_catalogue(), captured_at=_CAPTURED)
+    snap = compute_ledger_filing_snapshot(
+        source_transaction_ids=[], catalogue=_catalogue(authority=operation), captured_at=_CAPTURED
+    )
     assert snap.rows == ()
     assert len(snap.snapshot_fingerprint) == 64
-    verdict = evaluate_ledger_filing_staleness(snap, _catalogue())
+    verdict = evaluate_ledger_filing_staleness(snap, _catalogue(authority=operation))
     assert verdict.is_stale is False
 
 
-def test_unchanged_ledger_is_not_stale() -> None:
+def test_unchanged_ledger_is_not_stale(operation: PinnedAuthorityOperation) -> None:
     a, b = _tx("row-a"), _tx("row-b")
-    cat = _catalogue(a, b)
+    cat = _catalogue(a, b, authority=operation)
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=[a.transaction_id, b.transaction_id],
         catalogue=cat,
@@ -283,38 +287,38 @@ def test_unchanged_ledger_is_not_stale() -> None:
     assert set(verdict.unchanged) == {a.transaction_id, b.transaction_id}
 
 
-def test_material_change_to_contributor_is_detected_stale() -> None:
+def test_material_change_to_contributor_is_detected_stale(operation: PinnedAuthorityOperation) -> None:
     original = _tx("row-a", taxable_base=Decimal("100.00"), iva_amount=Decimal("21.00"))
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=[original.transaction_id],
-        catalogue=_catalogue(original),
+        catalogue=_catalogue(original, authority=operation),
         captured_at=_CAPTURED,
     )
     # Operator later re-splits the base/iva of the same 121.00 gross: same row
     # id, material change to a casilla input -> detected as changed, not removed.
     edited = _tx("row-a", taxable_base=Decimal("110.00"), iva_amount=Decimal("11.00"))
     assert edited.transaction_id == original.transaction_id
-    verdict = evaluate_ledger_filing_staleness(snap, _catalogue(edited))
+    verdict = evaluate_ledger_filing_staleness(snap, _catalogue(edited, authority=operation))
     assert verdict.is_stale is True
     assert verdict.changed == (original.transaction_id,)
 
 
-def test_removed_contributor_is_detected_stale() -> None:
+def test_removed_contributor_is_detected_stale(operation: PinnedAuthorityOperation) -> None:
     a, b = _tx("row-a"), _tx("row-b")
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=[a.transaction_id, b.transaction_id],
-        catalogue=_catalogue(a, b),
+        catalogue=_catalogue(a, b, authority=operation),
         captured_at=_CAPTURED,
     )
-    verdict = evaluate_ledger_filing_staleness(snap, _catalogue(a))
+    verdict = evaluate_ledger_filing_staleness(snap, _catalogue(a, authority=operation))
     assert verdict.is_stale is True
     assert verdict.removed == (b.transaction_id,)
 
 
-def test_anti_tautology_tampered_fingerprint_surfaces_mismatch() -> None:
+def test_anti_tautology_tampered_fingerprint_surfaces_mismatch(operation: PinnedAuthorityOperation) -> None:
     """If a persisted row fingerprint is corrupted, staleness must surface it."""
     a = _tx("row-a")
-    cat = _catalogue(a)
+    cat = _catalogue(a, authority=operation)
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=[a.transaction_id],
         catalogue=cat,

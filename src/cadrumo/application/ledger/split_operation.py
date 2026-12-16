@@ -40,6 +40,7 @@ from .actions_common import display_decimal, resolve_revision_guarded_transactio
 from .actions_split_merge import split_transaction
 from .id_resolution import resolve_transaction_id
 from .models import SplitChildCommand, SplitTransactionResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .pinned_transaction_repository import PinnedRevisionedTransactionRepository
 from .read_access import resolve_ledger_request_commit_access
 
@@ -213,7 +214,7 @@ class LedgerSplitExecutor:
                 bucket_id=bucket_id,
                 repository=ports.transaction_repository,
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned()
+            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
             transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
             current = catalogue.transactions[transaction_id]
             children = tuple(
@@ -255,7 +256,12 @@ class LedgerSplitExecutor:
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
-                projection = await asyncio.to_thread(split)
+                try:
+                    projection = await asyncio.to_thread(split)
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one co-commit.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
                 execution = LedgerSplitExecutionResult(profile_id=payload.profile_id, result=projection)
                 return await context.operands.put(execution, written_at=now())

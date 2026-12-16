@@ -6,10 +6,12 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import IntracomOperationType
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.published_authority import published_supported_filing_years
@@ -183,6 +185,7 @@ _M349_CONTEXT_ALLOWED_CASES = (
             clave_operacion="E",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
     ),
     CountryContextCase(
@@ -195,6 +198,7 @@ _M349_CONTEXT_ALLOWED_CASES = (
             is_rectification=True,
             rectified_year=2020,
             rectified_period="4T",
+            authority=pinned_operation_for_tests(),
         ),
     ),
 )
@@ -207,6 +211,7 @@ _M349_CONTEXT_REJECTED_CASES = (
             clave_operacion="S",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
         "service keys",
     ),
@@ -217,6 +222,7 @@ _M349_CONTEXT_REJECTED_CASES = (
             clave_operacion="E",
             filing_year=2025,
             period="4T",
+            authority=pinned_operation_for_tests(),
         ),
         "post-transition",
         "AEAT Brexit IVA NIF-IVA",
@@ -377,9 +383,9 @@ class TestModelo349RectificacionRow:
 
 
 class TestValidateM349NifFormat:
-    def test_country_specific_nif_formats(self) -> None:
+    def test_country_specific_nif_formats(self, operation: PinnedAuthorityOperation) -> None:
         for case in _M349_NIF_FORMAT_CASES:
-            assert validate_m349_nif_format(case.nif, case.pais) is case.expected, case.case_id
+            assert validate_m349_nif_format(case.nif, case.pais, authority=operation) is case.expected, case.case_id
 
 
 class TestValidateM349CountryPrefixContext:
@@ -387,28 +393,26 @@ class TestValidateM349CountryPrefixContext:
         for case in _M349_CONTEXT_ALLOWED_CASES:
             case.call()
 
-    def test_gb_transition_goods_below_the_supported_floor_is_refused(self) -> None:
+    def test_gb_transition_goods_below_the_supported_floor_is_refused(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The 2021 GB goods transition sits below the supported floor and cannot be selected."""
         support = published_supported_filing_years()
         assert support is not None
         with pytest.raises(FilingYearOutsideSupportEnvelopeError):
             validate_m349_country_prefix_context(
-                country_code="GB",
-                clave_operacion="E",
-                filing_year=support.floor - 1,
-                period="1T",
+                country_code="GB", clave_operacion="E", filing_year=support.floor - 1, period="1T", authority=operation
             )
 
-    def test_undeclared_operation_key_is_refused_against_the_selected_registry(self) -> None:
+    def test_undeclared_operation_key_is_refused_against_the_selected_registry(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The row shell accepts any one-character clave; the registry context refuses unknown ones."""
         support = published_supported_filing_years()
         assert support is not None
         with pytest.raises(ValueError, match="operation key is not declared"):
             validate_m349_country_prefix_context(
-                country_code="DE",
-                clave_operacion="Z",
-                filing_year=support.horizon,
-                period="4T",
+                country_code="DE", clave_operacion="Z", filing_year=support.horizon, period="4T", authority=operation
             )
 
     def test_rejected_country_prefix_contexts(self) -> None:
@@ -428,10 +432,10 @@ class TestValidateM349CountryPrefixContext:
 
 
 class TestM349NifNumberForExport:
-    def test_strips_country_prefix_for_boe_nif_subfield(self) -> None:
-        assert m349_nif_number_for_export("DE123456789", "DE") == "123456789"
-        assert m349_nif_number_for_export("FR12345678901", "FR") == "12345678901"
+    def test_strips_country_prefix_for_boe_nif_subfield(self, operation: PinnedAuthorityOperation) -> None:
+        assert m349_nif_number_for_export("DE123456789", "DE", authority=operation) == "123456789"
+        assert m349_nif_number_for_export("FR12345678901", "FR", authority=operation) == "12345678901"
 
-    def test_rejects_invalid_or_mismatched_prefixed_nif(self) -> None:
+    def test_rejects_invalid_or_mismatched_prefixed_nif(self, operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(ValueError, match="expected NIF-IVA format"):
-            m349_nif_number_for_export("FR12345678901", "DE")
+            m349_nif_number_for_export("FR12345678901", "DE", authority=operation)

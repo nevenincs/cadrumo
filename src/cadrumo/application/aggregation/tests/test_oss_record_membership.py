@@ -1,10 +1,11 @@
 """Complete Exterior service membership comes from a bound catalogue and wire layout."""
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.period import Period
 from ....domain.calculations.record_row_membership import ClosedRecordRowSet
@@ -13,7 +14,7 @@ from ....domain.calculations.registry.manual_input_selector import ManualInputPr
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.published_authority import published_revision
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, operation_performed_role
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -39,7 +40,7 @@ class _InvoiceReader:
         self.degraded = degraded
         self.reads = 0
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         self.reads += 1
         if self.degraded:
             raise InvoiceCatalogueReadPersistenceError("synthetic-unavailable-catalogue")
@@ -47,10 +48,12 @@ class _InvoiceReader:
 
 
 class _Transactions:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
@@ -67,7 +70,8 @@ def _invoice(
     supply_date: date = _DATE,
     regime: str = "external_scheme",
     transaction_kind: str = "external_scheme_services",
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     amount = Decimal(base)
     quota = amount * (Decimal("0.19") if country == "DE" else Decimal("0.20"))
     return Invoice.model_validate(
@@ -96,6 +100,7 @@ def _invoice(
                 ),
             ),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "oss_ioss_regime": OssIossRegime(regime),
             "oss_transaction_kind": TransactionKind(transaction_kind),
         }
@@ -186,7 +191,9 @@ def test_incomplete_or_unadmitted_sources_cannot_close_rows(operation: PinnedAut
         context = context.model_copy(update={"work_unit_id": None})
     if scenario == "explicit-candidates":
         ports = InvoiceCatalogueReadPorts(invoice_reader=reader, transaction_reader=_Transactions())
-        projection = oss_ioss_resolver.project_oss_ioss_invoices_from_repositories(period=context.period, ports=ports)
+        projection = oss_ioss_resolver.project_oss_ioss_invoices_from_repositories(
+            period=context.period, ports=ports, operation=operation
+        )
         resolver = oss_ioss_resolver.OssIossLedgerSourceResolver(ports=ports, candidates=projection.candidates)
     resolution = resolver.resolve(context)
     assert resolution.closed_record_row_sets == ()

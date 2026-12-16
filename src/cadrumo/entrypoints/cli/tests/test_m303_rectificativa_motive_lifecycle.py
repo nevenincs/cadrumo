@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.deadlines.models import IVARegime
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -273,7 +274,7 @@ def _authorities(
             "amendment_identity": identity,
             "amendment_reason": "operator explanation only",
         },
-        context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+        context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
     )
     return work_unit, baseline_revision, target, receipt, context, revision
 
@@ -338,6 +339,9 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     payload = revision.model_dump(mode="python")
     with pytest.raises(ValidationError, match="context-bound aggregate"):
         CalculationRevision.model_validate(payload)
+    # The aggregate alone is not enough: its checks read the authority the decode context names.
+    with pytest.raises(ValidationError, match="context-bound aggregate"):
+        CalculationRevision.model_validate(payload, context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context})
 
     amendment_identity = revision.amendment_identity
     assert amendment_identity is not None
@@ -359,7 +363,7 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     with pytest.raises(ValidationError, match="requires exactly one persisted motive"):
         CalculationRevision.model_validate(
             missing_payload,
-            context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
+            context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
         )
 
     wrong_period_target = target.model_copy(update={"period": Period.from_year_and_code(2025, "2T")})
@@ -369,7 +373,7 @@ def test_context_free_missing_and_cross_context_rectificativa_refuse(*, operatio
     with pytest.raises(ValidationError, match="crosses its WorkUnit filing coordinate"):
         CalculationRevision.model_validate(
             payload,
-            context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: cross_context},
+            context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: cross_context}),
         )
 
 
@@ -436,7 +440,7 @@ def test_every_persisted_target_and_justificante_join_refusal_is_biting(*, opera
         with pytest.raises(ValidationError, match=message) as refused:
             CalculationRevision.model_validate(
                 payload,
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: variant},
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: variant}),
             )
         verdict = nested_terminal_precondition_verdict(refused.value)
         assert verdict is not None, message
@@ -460,7 +464,7 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repo.save(receipt)
         calculation_repo.save(
             CalculationRevisionCatalogue.model_validate(
@@ -470,20 +474,21 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
+            ),
+            operation=operation,
         )
         loaded = calculation_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert loaded is not None
         assert loaded.amendment_identity == revision.amendment_identity
 
         wrong_target = target.model_copy(update={"period": Period.from_year_and_code(2025, "2T")})
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}), operation=operation)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid") as crossed:
             calculation_repo.load(operation=operation)
         assert crossed.value.context == {"reason": "invalid_payload"}
 
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         without_taxpayer_authority = CalculationRevisionCatalogueRepository(objects=objects)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid"):
             without_taxpayer_authority.load(operation=operation)
@@ -516,7 +521,7 @@ def test_ledger_action_composition_revalidates_persisted_identity_from_profile(
         filing_repository = ModeloRecordCatalogueRepository(objects=runtime.repository)
         justificante_repository = JustificanteRepository(objects=runtime.repository)
         work_repository.save(build_work_unit_catalogue((work_unit,)))
-        filing_repository.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repository.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repository.save(receipt)
 
         with open_test_profile_session(_BUCKET_ID):
@@ -531,8 +536,9 @@ def test_ledger_action_composition_revalidates_persisted_identity_from_profile(
                             revision.calculation_revision_id: revision,
                         }
                     },
-                    context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-                )
+                    context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
+                ),
+                operation=operation,
             )
             loaded = ports.calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
             assert loaded is not None
@@ -555,7 +561,7 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
         seed_test_profile_record(_taxpayer_profile_record(operation=operation, tax_id=_TAX_ID))
         WorkUnitCatalogueRepository(objects=runtime.repository).save(build_work_unit_catalogue((work_unit,)))
         ModeloRecordCatalogueRepository(objects=runtime.repository).save(
-            ModeloRecordCatalogue(records={target.filing_record_id: target})
+            ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation
         )
         JustificanteRepository(objects=runtime.repository).save(receipt)
         CalculationRevisionCatalogueRepository(
@@ -568,8 +574,9 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
+            ),
+            operation=operation,
         )
 
         with open_test_profile_session(_BUCKET_ID):
@@ -649,10 +656,11 @@ def test_public_amend_service_refuses_missing_motive_before_identity_with_real_p
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         justificante_repo.save(receipt)
         calculation_repo.save(
-            CalculationRevisionCatalogue(revisions={baseline_revision.calculation_revision_id: baseline_revision})
+            CalculationRevisionCatalogue(revisions={baseline_revision.calculation_revision_id: baseline_revision}),
+            operation=operation,
         )
 
         with pytest.raises(AmendmentM303RectificativaMotiveError), bundled_indexed_authority().operation() as operation:
@@ -778,7 +786,7 @@ def test_export_refuses_command_substitution_and_derives_persisted_receipt(
         work_repo = WorkUnitCatalogueRepository(objects=objects)
         filing_repo = ModeloRecordCatalogueRepository(objects=objects)
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         JustificanteRepository(objects=objects).save(receipt)
         justificante_repo = JustificanteRepository(objects=objects)
         exact = AmendmentEvidence(
@@ -854,7 +862,7 @@ def test_export_amendment_gate_refuses_missing_injected_justificante_authority(
         work_repo = WorkUnitCatalogueRepository(objects=objects)
         filing_repo = ModeloRecordCatalogueRepository(objects=objects)
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         command = ModeloExportCommand(
             calculation_revision_id=revision.calculation_revision_id,
             output_path=tmp_path / "s92.303",
@@ -893,7 +901,7 @@ def test_public_export_requires_injected_persisted_justificante_authority(
             m303_rectificativa_taxpayer_tax_id=_TAX_ID,
         )
         work_repo.save(build_work_unit_catalogue((work_unit,)))
-        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
+        filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         JustificanteRepository(objects=objects).save(receipt)
         calculation_repo.save(
             CalculationRevisionCatalogue.model_validate(
@@ -903,8 +911,9 @@ def test_public_export_requires_injected_persisted_justificante_authority(
                         revision.calculation_revision_id: revision,
                     }
                 },
-                context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
-            )
+                context=authority_context(operation, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context}),
+            ),
+            operation=operation,
         )
 
         with pytest.raises(ModeloExportError) as raised, bundled_indexed_authority().operation() as operation:
@@ -930,10 +939,10 @@ def test_public_export_requires_injected_persisted_justificante_authority(
         assert raised.value.context["cause"] == "amendment export requires injected justificante repository authority"
 
 
-@pytest.mark.usefixtures("operation")
-def test_m303_motive_is_refused_for_another_modelo_snapshot() -> None:
+def test_m303_motive_is_refused_for_another_modelo_snapshot(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(FilingProducerSnapshotError, match="valid only for modelo 303"):
         build_filing_producer_snapshot(
+            authority=operation,
             modelo=Modelo("111"),
             taxpayer_tax_id="12345678Z",
             taxpayer_identity=TaxpayerIdentityFacts(

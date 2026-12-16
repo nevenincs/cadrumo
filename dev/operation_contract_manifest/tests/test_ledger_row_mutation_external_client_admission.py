@@ -261,7 +261,7 @@ def _run[ResultT: BaseModel](
 
 def _stored_row(profile_id: UUID, transaction_id: str, operation: PinnedAuthorityOperation) -> Transaction:
     ports = compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-    stored = ports.transaction_repository.load().get(transaction_id)
+    stored = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert stored is not None
     return stored
 
@@ -448,6 +448,7 @@ def test_a_split_records_the_session_keeps_its_parent_stored_and_is_not_undone_b
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         )
         parent_id = created.ref.transaction_id
         parent_before = _stored_row(profile_id, parent_id, operation)

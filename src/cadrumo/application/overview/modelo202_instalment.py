@@ -343,12 +343,14 @@ def _decided_basis(facts: Modelo202InstalmentFacts, outcome: Modelo202Instalment
 def _filed_amount(filing: ObservationEnvelopePayload, *, operation: PinnedAuthorityOperation) -> Decimal | None:
     """Return the filed instalment's canonical result, or ``None`` where the form declares none."""
     modelo = modelo_202_form(operation=operation)
-    result_ids = result_disposition_casilla_ids(modelo)
+    result_ids = result_disposition_casilla_ids(modelo, authority=operation)
     if result_ids is None:
         return None
     observed = filing.observation.casilla_values
     return canonical_result_amount(
-        modelo, {casilla_id: observed[casilla_id] for casilla_id in result_ids if casilla_id in observed}
+        modelo,
+        {casilla_id: observed[casilla_id] for casilla_id in result_ids if casilla_id in observed},
+        authority=operation,
     )
 
 

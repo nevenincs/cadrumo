@@ -85,7 +85,7 @@ def _registry_detail_catalogue(
     effective_date: date,
     filing_year: int | None = None,
     period: str | None = None,
-    operation: GovernedFactSource | None = None,
+    operation: GovernedFactSource,
 ) -> tuple[Mapping[str, str], frozenset[str]]:
     """Resolve detail-row declarations and an explicitly selected M349 revision.
 
@@ -150,7 +150,7 @@ def _detail_values(declarations: Mapping[str, str], key: str) -> frozenset[str]:
 def resolve_detail_row_owning_modelos(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[str, str]:
     """Project registry-declared ownership for every typed detail-row token."""
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
@@ -172,7 +172,7 @@ def resolve_detail_row_owning_modelos(
 def resolve_detail_bearing_modelos(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Project the registry's repeated-detail modelo membership declaration."""
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
@@ -592,7 +592,7 @@ def validate_m349_nif_format(
     nif: str,
     pais: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether ``nif`` has the NIF-IVA structure Modelo 349 accepts for ``pais``."""
     selected = require_governed_fact_authority(authority, subject="Modelo 349 NIF validation")
@@ -621,7 +621,7 @@ def validate_m349_country_prefix_context(
     is_rectification: bool = False,
     rectified_year: int | None = None,
     rectified_period: str | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate the post-Brexit ``GB`` / ``XI`` prefix rules for one Modelo 349 row.
 
@@ -824,7 +824,7 @@ def _normalise_m349_period(period: str | None) -> str:
     return token
 
 
-def m349_nif_number_for_export(nif: str, pais: str) -> str:
+def m349_nif_number_for_export(nif: str, pais: str, *, authority: GovernedFactSource) -> str:
     """Return the BOE NIF subfield without the separate country-code prefix.
 
     Modelo 349 operator records split the IVA identifier into ``codigo_pais``
@@ -834,7 +834,7 @@ def m349_nif_number_for_export(nif: str, pais: str) -> str:
     """
     normalized_pais = pais.upper()
     normalized_nif = nif.upper()
-    if not validate_m349_nif_format(normalized_nif, normalized_pais):
+    if not validate_m349_nif_format(normalized_nif, normalized_pais, authority=authority):
         raise ValueError(
             f"nif_comunitario {nif} does not match the expected NIF-IVA format for country {pais}",
         )
@@ -905,7 +905,7 @@ class Modelo210AgrupacionRentaRow(BaseModel):
         )
         require_form_width_for(self.tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
         if isinstance(selected, PinnedAuthorityOperation):
-            resolve_m210_payer_mode(self.pagador_mode, operation=selected)
+            resolve_m210_payer_mode(self.pagador_mode, authority=selected)
         else:
             declarations, _ = _registry_detail_catalogue(effective_date=today_madrid(), operation=selected)
             declared_modes = tuple(
@@ -961,7 +961,7 @@ def _require_annual_agrupacion_code(
     code: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     if code not in _detail_values(declarations, "m210.annual_grouping_codes"):
@@ -999,7 +999,7 @@ def _validate_agrupacion_payer_grouping(
     code: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     _required_detail_declaration(declarations, "m210.grouping_period")
@@ -1055,7 +1055,7 @@ def validate_m210_agrupacion_renta_rows(
     rows: Sequence[Modelo210AgrupacionRentaRow],
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate a grouped-renta row set against one dated registry catalogue."""
     _require_nonempty_agrupacion(rows)

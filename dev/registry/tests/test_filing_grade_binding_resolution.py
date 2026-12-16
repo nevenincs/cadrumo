@@ -21,6 +21,7 @@ from cadrumo.application.modelo.calculation_route import CALCULATION_ROUTE_ENROL
 from cadrumo.application.modelo.calculation_source_guards import assert_no_novel_source_kinds
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.binding_provider_registration import (
     RouteOwnership,
     registration_for,
@@ -146,21 +147,24 @@ def test_every_filing_grade_binding_has_a_validated_selector_and_calculation_bou
     # Selector validation resolves the OSS/IOSS regime catalogue, a governed
     # fact that refuses to answer outside an authority scope rather than
     # guessing which generation asked.
-    with validating_governed_facts(compiled_bundled_authority()):
-        _validate_selectors(records, violations)
+    authority = compiled_bundled_authority()
+    with validating_governed_facts(authority):
+        _validate_selectors(records, violations, authority=authority)
     for record in revisions:
         assert_no_novel_source_kinds(record.revision)
 
     assert not violations, "filing-grade selector validation failed:\n" + "\n".join(violations)
 
 
-def _validate_selectors(records: tuple[_FilingGradeBinding, ...], violations: list[str]) -> None:
+def _validate_selectors(
+    records: tuple[_FilingGradeBinding, ...], violations: list[str], *, authority: ValidatedRegistryAuthority
+) -> None:
     """Collect the selector and provider-model violations of one binding corpus."""
     for record in records:
         provider_model = registration_for(record.binding.source).provider_model
         if not isinstance(record.binding.provider, provider_model):
             violations.append(f"{record.modelo_id}/{record.revision_id}/{record.binding.id}: provider model mismatch")
-        diagnostics = validate_binding_selector_shape(record.binding)
+        diagnostics = validate_binding_selector_shape(record.binding, authority=authority)
         if diagnostics:
             violations.append(
                 f"{record.modelo_id}/{record.revision_id}/{record.binding.id}: " + "; ".join(diagnostics),

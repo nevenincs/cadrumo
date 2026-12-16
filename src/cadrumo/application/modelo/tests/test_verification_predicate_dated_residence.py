@@ -8,6 +8,7 @@ import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.errors.error_codes import resolve_error_message
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.eu_eea_membership_editions import eu_eea_membership_editions
 from ....domain.contribuyente.renta_codes import FiscalResidency
@@ -44,30 +45,46 @@ def _profile_in(country: str) -> TaxpayerProfile:
     )
 
 
-def test_the_dated_status_follows_the_edition_of_the_date() -> None:
-    with _leaving_member():
+def test_the_dated_status_follows_the_edition_of_the_date(operation: PinnedAuthorityOperation) -> None:
+    with _leaving_member() as facts:
         profile = _profile_in("GB")
 
-        assert profile.ue_eee_status_on(_BEFORE) is True
-        assert profile.ue_eee_status_on(_LEAVES_ON) is False
+        assert profile.ue_eee_status_on(_BEFORE, authority=facts) is True
+        assert profile.ue_eee_status_on(_LEAVES_ON, authority=facts) is False
 
 
-def test_the_residence_advisory_fires_only_on_a_date_the_country_is_outside_the_union() -> None:
-    with _leaving_member():
+def test_the_residence_advisory_fires_only_on_a_date_the_country_is_outside_the_union(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    with _leaving_member() as facts:
         profile = _profile_in("GB")
 
-        assert evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, _TEXTS, profile, fact_date=_BEFORE) is False
-        assert evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, _TEXTS, profile, fact_date=_LEAVES_ON) is True
-        assert evaluate_advisory_predicate_fires(_FLAG_ENABLED, {}, {}, profile, fact_date=_BEFORE) is True
-        assert evaluate_advisory_predicate_fires(_FLAG_ENABLED, {}, {}, profile, fact_date=_LEAVES_ON) is False
+        assert (
+            evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, _TEXTS, profile, fact_date=_BEFORE, authority=facts)
+            is False
+        )
+        assert (
+            evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, _TEXTS, profile, fact_date=_LEAVES_ON, authority=facts)
+            is True
+        )
+        assert (
+            evaluate_advisory_predicate_fires(_FLAG_ENABLED, {}, {}, profile, fact_date=_BEFORE, authority=facts)
+            is True
+        )
+        assert (
+            evaluate_advisory_predicate_fires(_FLAG_ENABLED, {}, {}, profile, fact_date=_LEAVES_ON, authority=facts)
+            is False
+        )
 
 
 @pytest.mark.parametrize("expression", [_UE_RESIDENTE, _FLAG_ENABLED])
-def test_the_residence_flag_without_a_date_is_refused_in_all_locales(expression: str) -> None:
+def test_the_residence_flag_without_a_date_is_refused_in_all_locales(
+    expression: str, operation: PinnedAuthorityOperation
+) -> None:
     profile = _profile_in("FR")
 
     with pytest.raises(ModeloPredicateDateRequiredError) as raised:
-        evaluate_advisory_predicate_fires(expression, {}, _TEXTS, profile)
+        evaluate_advisory_predicate_fires(expression, {}, _TEXTS, profile, authority=operation)
 
     assert raised.value.translated_message == "errors.refused.refused_modelo_predicate_date_required"
     for locale in _LOCALES:
@@ -75,8 +92,8 @@ def test_the_residence_flag_without_a_date_is_refused_in_all_locales(expression:
         assert words and not words.startswith("errors."), (locale, words)
 
 
-def test_an_advisory_that_reads_no_dated_fact_needs_no_date() -> None:
+def test_an_advisory_that_reads_no_dated_fact_needs_no_date(operation: PinnedAuthorityOperation) -> None:
     profile = _profile_in("FR")
     general: dict[CasillaId, str] = {_TIPO_RENTA: "general"}
 
-    assert evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, general, profile) is False
+    assert evaluate_advisory_predicate_fires(_UE_RESIDENTE, {}, general, profile, authority=operation) is False

@@ -9,6 +9,8 @@ from collections.abc import Iterator
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.enums import TransactionLifecycleState
 from ...transactions.models import Transaction
@@ -17,13 +19,21 @@ from ..linked_payment import linked_payment
 from ..models import Invoice
 from .payment_matching_support import build_invoice, build_movement
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _issued(*linked: Transaction, status: PaymentStatus = PaymentStatus.PENDING) -> Invoice:
@@ -50,14 +60,17 @@ def _by_id(*movements: Transaction) -> dict[str, Transaction]:
 
 def test_a_transfer_of_the_whole_total_covers_it_and_offers_paid() -> None:
     transfer = _in("cobro")
-    found = linked_payment(_issued(transfer), _by_id(transfer))
+    found = linked_payment(_issued(transfer), _by_id(transfer), authority=_pinned_operation())
     assert (found.coverage, str(found.covered), found.offer) == ("whole", "1210.00", PaymentStatus.PAID)
 
 
 def test_two_part_payments_add_up_and_one_alone_offers_partly_paid() -> None:
     first, second = _in("primero", "600.00"), _in("segundo", "610.00")
-    assert linked_payment(_issued(first), _by_id(first, second)).offer is PaymentStatus.PARTIALLY_PAID
-    both = linked_payment(_issued(first, second), _by_id(first, second))
+    assert (
+        linked_payment(_issued(first), _by_id(first, second), authority=_pinned_operation()).offer
+        is PaymentStatus.PARTIALLY_PAID
+    )
+    both = linked_payment(_issued(first, second), _by_id(first, second), authority=_pinned_operation())
     assert (both.coverage, str(both.covered), both.offer) == ("whole", "1210.00", PaymentStatus.PAID)
 
 
@@ -65,7 +78,9 @@ def test_a_movement_against_the_flow_in_another_currency_or_split_is_shown_and_n
     refund = build_movement("devolucion", amount="1210.00", direction="OUTGOING")
     dollars = _in("dolares", currency="USD")
     parent = _in("partido", state=TransactionLifecycleState.SPLIT)
-    found = linked_payment(_issued(refund, dollars, parent), _by_id(refund, dollars, parent))
+    found = linked_payment(
+        _issued(refund, dollars, parent), _by_id(refund, dollars, parent), authority=_pinned_operation()
+    )
     assert {each.transaction.raw.provider_transaction_id: each.uncounted for each in found.movements} == {
         "devolucion": "direction",
         "dolares": "currency",
@@ -77,7 +92,7 @@ def test_a_movement_against_the_flow_in_another_currency_or_split_is_shown_and_n
 def test_a_link_only_the_movement_records_still_counts_and_a_vanished_one_is_named() -> None:
     invoice = build_invoice("2026-015", kind="issued", base="1000.00", linked=("f" * 64,))
     held = _in("cobro", invoice_id=invoice.invoice_id)
-    found = linked_payment(invoice, _by_id(held))
+    found = linked_payment(invoice, _by_id(held), authority=_pinned_operation())
     assert (found.coverage, found.missing) == ("whole", ("f" * 64,))
 
 
@@ -97,4 +112,6 @@ def test_the_offer_never_restates_or_overrules_what_the_person_stored(
     stored: PaymentStatus, amount: str, offer: PaymentStatus | None
 ) -> None:
     transfer = _in("cobro", amount)
-    assert linked_payment(_issued(transfer, status=stored), _by_id(transfer)).offer is offer
+    assert (
+        linked_payment(_issued(transfer, status=stored), _by_id(transfer), authority=_pinned_operation()).offer is offer
+    )

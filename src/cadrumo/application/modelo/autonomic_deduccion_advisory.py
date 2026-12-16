@@ -152,7 +152,7 @@ def madrid_nacimiento_adopcion_eligibility_advisory_finding(
     if not candidates:
         return None
     fact_index = load_fact_index(bucket_id, operation=operation, profile=profile)
-    if fact_index is None or not is_indeterminate_unidad_familiar(fact_index):
+    if fact_index is None or not is_indeterminate_unidad_familiar(fact_index, authority=operation):
         return None
     coordinate = date(snapshot.filing_year, 12, 31)
     family_context = FamilyFactResolutionContext(authority=operation, filing_period=coordinate, devengo_date=coordinate)
@@ -167,6 +167,7 @@ def madrid_nacimiento_adopcion_eligibility_advisory_finding(
             snapshot.filing_year,
             following_periods=family_context.integer(eligibility.following_periods_fact),
             context=family_context,
+            authority=operation,
         )
         if weighted_count <= 0:
             continue

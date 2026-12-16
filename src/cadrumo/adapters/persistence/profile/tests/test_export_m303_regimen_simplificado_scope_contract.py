@@ -82,8 +82,7 @@ def _general_m303_filing_facts(*, operation: PinnedAuthorityOperation):
     return resolve_m303_filing_facts(
         evidence=export_m303_filing_evidence(period, operation=operation),
         supplier_regime=resolve_m303_supplier_regime_arrival(
-            period=period,
-            iva_aggregation=IvaLedgerAggregation(period=period),
+            period=period, iva_aggregation=IvaLedgerAggregation(period=period), authority=operation
         ),
         prorrata_transition=resolve_m303_prorrata_transition_arrival(
             period=period,
@@ -121,5 +120,5 @@ def test_export_scope_mapper_rejects_general_evidence_for_a_simplified_profile(
         }
     )
 
-    expected_scope = m303_regimen_simplificado_scope_for_profile(simplified_profile)
+    expected_scope = m303_regimen_simplificado_scope_for_profile(simplified_profile, authority=operation)
     assert filing_facts.regimen_simplificado.scope_decision != expected_scope

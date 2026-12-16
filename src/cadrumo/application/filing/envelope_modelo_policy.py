@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ...core.modelo import Modelo
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from .m303_export_applicability import validate_m303_export_applicability
@@ -54,6 +55,7 @@ class FilingEnvelopeModeloPolicy(BaseModel):
         registry_snapshot: RegistrySnapshot,
         layout: ExportLayoutDefinition,
         producer_snapshot: FilingProducerSnapshot,
+        authority: GovernedFactSource,
     ) -> None:
         """Run the modelo's own applicability gate, where it registered one.
 
@@ -67,6 +69,7 @@ class FilingEnvelopeModeloPolicy(BaseModel):
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
+            authority=authority,
         )
 
 

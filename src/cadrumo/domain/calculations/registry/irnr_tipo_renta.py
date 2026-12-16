@@ -120,7 +120,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_tipo_renta_irnr_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TipoRentaIrnrCatalogue:
     """Resolve and validate every tipo-renta/category/code declaration in 0080."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -262,7 +262,7 @@ def require_tipo_renta_irnr(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TipoRentaIrnr:
     """Return a tipo-renta token only when the selected 0080 fact declares it."""
     return resolve_tipo_renta_irnr_catalogue(
@@ -274,7 +274,7 @@ def require_tipo_renta_irnr(
 def m210_tipo_renta_code_projection(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[str, TipoRentaIrnr]:
     """Return the published-code to conceptual-token projection from 0080."""
     return resolve_tipo_renta_irnr_catalogue(
@@ -286,7 +286,7 @@ def m210_tipo_renta_code_projection(
 def m210_fetch_gated_tipo_renta_codes(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return official codes whose rate projection is explicitly fetch-gated."""
     return resolve_tipo_renta_irnr_catalogue(
@@ -298,7 +298,7 @@ def m210_fetch_gated_tipo_renta_codes(
 def tipo_renta_pension_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TipoRentaIrnr:
     """Return the pension semantic token declared by fact 0080."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -312,7 +312,7 @@ def tipo_renta_pension_token(
 def tipo_renta_ue_residente_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TipoRentaIrnr:
     """Return the EU/EEA-resident income token declared by fact 0080."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -326,7 +326,7 @@ def tipo_renta_ue_residente_token(
 def tipo_renta_inmobiliaria_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TipoRentaIrnr:
     """Return the real-estate income token declared by fact 0080."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)

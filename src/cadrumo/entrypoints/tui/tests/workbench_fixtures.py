@@ -168,7 +168,7 @@ class WorkbenchFixtureScenario(StrEnum):
     FAILURE = "failure"
 
 
-FixtureBuilder = Callable[[], App[Any]]
+FixtureBuilder = Callable[[PinnedAuthorityOperation], App[Any]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -873,7 +873,9 @@ def _ledger_projection(scenario: WorkbenchFixtureScenario) -> LedgerWorkspacePro
     )
 
 
-def _ledger_controller(scenario: WorkbenchFixtureScenario) -> LedgerWorkspaceController:
+def _ledger_controller(
+    scenario: WorkbenchFixtureScenario, *, operation: PinnedAuthorityOperation
+) -> LedgerWorkspaceController:
     from ....application.operator_actions.catalogue import lookup_action
     from ....application.operator_actions.models import ActionReference
     from ..ledger.controller import LedgerWorkspaceController
@@ -895,7 +897,7 @@ def _ledger_controller(scenario: WorkbenchFixtureScenario) -> LedgerWorkspaceCon
             evidence_items=(),
             evidence_review_door=MemoryEvidenceReviewListDoor(drafts),
             link_action=ActionReference(action_id=lookup_action("operator.ledger.link").action_id),
-            own_account_door=cast(LedgerOwnAccountDoorV1, MemoryOwnAccountDoor()),
+            own_account_door=cast(LedgerOwnAccountDoorV1, MemoryOwnAccountDoor(authority=operation)),
         ),
     )
     # The scenarios that used to be handed an injected classification target now
@@ -925,7 +927,9 @@ def _ledger_scenarios(surface_id: str) -> tuple[WorkbenchFixtureScenario, ...]:
     )
 
 
-def _ledger_app(surface_id: str, scenario: WorkbenchFixtureScenario) -> App[Any]:
+def _ledger_app(
+    surface_id: str, scenario: WorkbenchFixtureScenario, *, operation: PinnedAuthorityOperation
+) -> App[Any]:
     """Open one Ledger area the way its own route resolves it.
 
     An UNAVAILABLE area resolves to the refusal screen rather than the area
@@ -935,9 +939,9 @@ def _ledger_app(surface_id: str, scenario: WorkbenchFixtureScenario) -> App[Any]
     """
     from ..ledger.routes import resolve_ledger_screen
 
-    controller = _ledger_controller(scenario)
+    controller = _ledger_controller(scenario, operation=operation)
     if surface_id == "ledger-unavailable":
-        refused = _ledger_controller(WorkbenchFixtureScenario.UNAVAILABLE)
+        refused = _ledger_controller(WorkbenchFixtureScenario.UNAVAILABLE, operation=operation)
         area = _LEDGER_ROUTES[0][2]
         return _host(resolve_ledger_screen(refused, refused.route_target(area)))
     screen_type = next(route[1] for route in _LEDGER_ROUTES if route[0] == surface_id)
@@ -990,9 +994,9 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
         WorkbenchFixtureScenario.UNAVAILABLE,
         WorkbenchFixtureScenario.BLOCKED,
     ):
-        specs.append(_spec("home", scenario, _HOME_INTERFACE, lambda scenario=scenario: _home(scenario)))
+        specs.append(_spec("home", scenario, _HOME_INTERFACE, lambda _operation, scenario=scenario: _home(scenario)))
     specs.extend(
-        _spec("workbench-root", scenario, _ROOT_INTERFACE, lambda scenario=scenario: _root_app(scenario))
+        _spec("workbench-root", scenario, _ROOT_INTERFACE, lambda _operation, scenario=scenario: _root_app(scenario))
         for scenario in (
             WorkbenchFixtureScenario.READY,
             WorkbenchFixtureScenario.EMPTY,
@@ -1015,7 +1019,7 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
                 surface_id,
                 scenario,
                 interfaces,
-                lambda surface_id=surface_id, scenario=scenario: _declaration_app(surface_id, scenario),
+                lambda _operation, surface_id=surface_id, scenario=scenario: _declaration_app(surface_id, scenario),
             )
             for scenario in scenarios
         )
@@ -1024,7 +1028,7 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
             "declarations-unavailable",
             WorkbenchFixtureScenario.UNAVAILABLE,
             ("cadrumo.entrypoints.tui.declarations.routes.DeclarationsUnavailableScreen",),
-            lambda: _declaration_app("declarations-unavailable", WorkbenchFixtureScenario.UNAVAILABLE),
+            lambda _operation: _declaration_app("declarations-unavailable", WorkbenchFixtureScenario.UNAVAILABLE),
         )
     )
     for surface_id, interfaces in _AEAT_INTERFACE_BY_SURFACE.items():
@@ -1043,7 +1047,7 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
                 surface_id,
                 scenario,
                 interfaces,
-                lambda surface_id=surface_id, scenario=scenario: _aeat_app(surface_id, scenario),
+                lambda _operation, surface_id=surface_id, scenario=scenario: _aeat_app(surface_id, scenario),
             )
             for scenario in scenarios
         )
@@ -1052,7 +1056,7 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
             "operation-modal",
             WorkbenchFixtureScenario.READY,
             ("cadrumo.entrypoints.tui.operations.modal.OperationModal",),
-            _operation_modal_app,
+            lambda _operation: _operation_modal_app(),
         )
     )
     specs.extend(
@@ -1060,7 +1064,9 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
             surface_id,
             scenario,
             _LEDGER_INTERFACE_BY_SURFACE[surface_id],
-            lambda surface_id=surface_id, scenario=scenario: _ledger_app(surface_id, scenario),
+            lambda operation, surface_id=surface_id, scenario=scenario: _ledger_app(
+                surface_id, scenario, operation=operation
+            ),
         )
         for surface_id, _screen, _area in _LEDGER_ROUTES
         for scenario in _ledger_scenarios(surface_id)
@@ -1070,7 +1076,9 @@ def _build_specs() -> tuple[WorkbenchFixtureSpec, ...]:
             "ledger-unavailable",
             WorkbenchFixtureScenario.UNAVAILABLE,
             _LEDGER_INTERFACE_BY_SURFACE["ledger-unavailable"],
-            lambda: _ledger_app("ledger-unavailable", WorkbenchFixtureScenario.UNAVAILABLE),
+            lambda operation: _ledger_app(
+                "ledger-unavailable", WorkbenchFixtureScenario.UNAVAILABLE, operation=operation
+            ),
         )
     )
     return tuple(sorted(specs, key=lambda spec: spec.fixture_id))

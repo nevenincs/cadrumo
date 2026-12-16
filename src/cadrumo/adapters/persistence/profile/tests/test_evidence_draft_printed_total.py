@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmation_gate import FindingResolution, confirmation_blockers
@@ -36,6 +37,7 @@ from cadrumo.domain.invoices.enums import InvoiceClass
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -193,6 +195,7 @@ def test_an_unexplained_printed_total_is_reported_against_the_record(
         tmp_path=tmp_path,
         filename="factura_total_sin_desglose.pdf",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     # The derived total still wins -- the printed figure never overwrites it.
@@ -224,6 +227,7 @@ def test_a_coherent_invoice_reports_no_discrepancy(
         tmp_path=tmp_path,
         filename="factura.pdf",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.grand_total == Decimal("121.00")
@@ -254,7 +258,7 @@ def test_the_guarded_no_op_retry_still_reports_the_discrepancy(
         authority=invoice_authority,
     )
 
-    def _run():
+    def _run(*, operation: PinnedAuthorityOperation):
         return confirm_invoice_draft_from_evidence(
             counterparty_country="ES",
             bucket_id=BUCKET_ID,
@@ -263,11 +267,11 @@ def test_the_guarded_no_op_retry_still_reports_the_discrepancy(
             counterparty_name="Acme Suministros SL",
             settings=isolated_settings,
             resolutions=attestations,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority, operation=operation),
         )
 
-    first = _run()
-    second = _run()
+    first = _run(operation=pinned_operation_for_tests())
+    second = _run(operation=pinned_operation_for_tests())
 
     assert first.created is True
     assert second.created is False, "the retry must be the guarded no-op, not a second row"
@@ -283,6 +287,7 @@ def _confirm_with(
     tmp_path: Path,
     filename: str,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
     **overrides: Any,
 ):
     """Confirm with operator overrides, the boundary's widened parameter set."""
@@ -302,7 +307,7 @@ def _confirm_with(
             isolated_settings=isolated_settings,
             authority=authority,
         ),
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
         **overrides,
     )
 
@@ -334,6 +339,7 @@ def test_a_declared_recargo_persists_and_clears_the_printed_total_discrepancy(
         filename="factura_recargo_declarada.pdf",
         authority=invoice_authority,
         recargo_amount=Decimal("5.20"),
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.recargo_amount == Decimal("5.20")
@@ -371,6 +377,7 @@ def test_the_confirm_boundary_carries_the_writer_regime_axes(
         retention_rate=Decimal("0.15"),
         retention_amount=Decimal("15.00"),
         iva_category=IvaCategory("domestic_general"),
+        operation=pinned_operation_for_tests(),
     )
 
     invoice = result.invoice

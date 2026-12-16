@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import override
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -19,6 +20,7 @@ from .....application.prorrata_register.service import (
 from .....application.prorrata_register.tests.provisional_override import record_aeat_autorizada
 from .....core.casilla_id import validated_casilla_id
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
 from .....domain.prorrata_register.register import ProrrataRegister, ProrrataRegisterEntry
 from ...tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
@@ -84,6 +86,7 @@ class _RacingWholeSeedRepository(ProrrataRegisterRepository):
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         if not self._raced:
             self._raced = True
@@ -93,6 +96,7 @@ class _RacingWholeSeedRepository(ProrrataRegisterRepository):
             ejercicio=ejercicio,
             expected_revision_id=expected_revision_id,
             source_snapshot=source_snapshot,
+            operation=operation,
         )
 
 
@@ -105,7 +109,10 @@ def test_new_monthly_source_invalidates_absent_row_and_recomputes_seed() -> None
 
     assert result.seed.source_period == "12"
     assert result.seed.entry.provisional_percentage == Decimal("90")
-    assert ProrrataRegisterRepository().load().entry_for(2026) == result.seed.entry
+    assert (
+        ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(2026)
+        == result.seed.entry
+    )
 
 
 def test_concurrent_regulated_override_survives_target_revision_retry() -> None:
@@ -117,6 +124,7 @@ def test_concurrent_regulated_override_survives_target_revision_retry() -> None:
             ejercicio=2026,
             provisional_percentage=Decimal("55"),
             authorisation_reference="AEAT-PRORRATA-RACE-2026",
+            authority=pinned_operation_for_tests(),
         )
     )
 
@@ -124,7 +132,7 @@ def test_concurrent_regulated_override_survives_target_revision_retry() -> None:
         _service(repository).seed_whole_carried(2026, observation_repository=CalculationObservationRepository())
 
     assert captured.value.reason == "regulated_override_standing"
-    standing = ProrrataRegisterRepository().load().entry_for(2026)
+    standing = ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(2026)
     assert standing is not None
     assert standing.provisional_percentage == Decimal("55")
     assert standing.provisional_provenance == ProrrataProvisionalProvenance.from_registry("aeat_autorizada")
@@ -138,7 +146,7 @@ def test_member_only_settlement_cannot_seed_whole_entity() -> None:
         _service().seed_whole_carried(2026, observation_repository=CalculationObservationRepository())
 
     assert captured.value.reason == "source_absent"
-    assert ProrrataRegisterRepository().load().entry_for(2026) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(2026) is None
 
 
 def _sector_entry(year: int, *, provisional: str, definitive: str | None = None) -> ProrrataRegisterEntry:
@@ -163,22 +171,31 @@ def _sector_entry(year: int, *, provisional: str, definitive: str | None = None)
 
 def test_sector_carry_retry_uses_new_prior_definitive(monkeypatch: pytest.MonkeyPatch) -> None:
     """Sector carry derives inside CAS retry rather than retaining the first read."""
-    ProrrataRegisterRepository().upsert_entry(_sector_entry(2025, provisional="75", definitive="80"))
+    ProrrataRegisterRepository().upsert_entry(
+        _sector_entry(2025, provisional="75", definitive="80"), operation=published_authority_operation()
+    )
     repository = ProrrataRegisterRepository()
-    original_mutate = repository._storage.mutate
+    original_mutate = repository.mutate
     raced = False
 
-    def _mutate_with_interloper(mutation: Callable[[ProrrataRegister], ProrrataRegister]) -> ProrrataRegister:
+    def _mutate_with_interloper(
+        mutation: Callable[[ProrrataRegister], ProrrataRegister],
+        *,
+        operation: PinnedAuthorityOperation,
+        attempts: int = 4,
+    ) -> ProrrataRegister:
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
             nonlocal raced
             if not raced:
                 raced = True
-                ProrrataRegisterRepository().upsert_entry(_sector_entry(2025, provisional="75", definitive="90"))
+                ProrrataRegisterRepository().upsert_entry(
+                    _sector_entry(2025, provisional="75", definitive="90"), operation=published_authority_operation()
+                )
             return mutation(current)
 
-        return original_mutate(_apply)
+        return original_mutate(_apply, operation=operation, attempts=attempts)
 
-    monkeypatch.setattr(repository._storage, "mutate", _mutate_with_interloper)
+    monkeypatch.setattr(repository, "mutate", _mutate_with_interloper)
     committed, entry = _service(repository).seed_sector_carried(2026, "comercio")
 
     assert entry.provisional_percentage == Decimal("90")
@@ -187,22 +204,31 @@ def test_sector_carry_retry_uses_new_prior_definitive(monkeypatch: pytest.Monkey
 
 def test_sector_settlement_retry_preserves_new_provisional(monkeypatch: pytest.MonkeyPatch) -> None:
     """Settlement re-reads current sector state after CAS conflict, preserving its new provisional."""
-    ProrrataRegisterRepository().upsert_entry(_sector_entry(2026, provisional="70"))
+    ProrrataRegisterRepository().upsert_entry(
+        _sector_entry(2026, provisional="70"), operation=published_authority_operation()
+    )
     repository = ProrrataRegisterRepository()
-    original_mutate = repository._storage.mutate
+    original_mutate = repository.mutate
     raced = False
 
-    def _mutate_with_interloper(mutation: Callable[[ProrrataRegister], ProrrataRegister]) -> ProrrataRegister:
+    def _mutate_with_interloper(
+        mutation: Callable[[ProrrataRegister], ProrrataRegister],
+        *,
+        operation: PinnedAuthorityOperation,
+        attempts: int = 4,
+    ) -> ProrrataRegister:
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
             nonlocal raced
             if not raced:
                 raced = True
-                ProrrataRegisterRepository().upsert_entry(_sector_entry(2026, provisional="60"))
+                ProrrataRegisterRepository().upsert_entry(
+                    _sector_entry(2026, provisional="60"), operation=published_authority_operation()
+                )
             return mutation(current)
 
-        return original_mutate(_apply)
+        return original_mutate(_apply, operation=operation, attempts=attempts)
 
-    monkeypatch.setattr(repository._storage, "mutate", _mutate_with_interloper)
+    monkeypatch.setattr(repository, "mutate", _mutate_with_interloper)
     producing_ref = published_authority_operation().snapshot("303", filing_year=2026, period="4T").snapshot_ref
     committed, entry = _service(repository).settle_sector(
         2026,

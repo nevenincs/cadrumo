@@ -476,7 +476,7 @@ def _load_exact_baseline(
     request: OperationRequest[CensalOperationRequest],
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     profile_id = require_active_bucket_id()
     baseline = request.payload.baseline
@@ -485,7 +485,6 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal operation baseline does not identify the active profile")
@@ -596,6 +595,7 @@ class CensalOperationExecutor:
             current,
             censal_facts_from_read(observation),
             incoming_identity=observation.identity.nif,
+            authority=context.authority_operation,
         )
         operand = CensalReviewedOperand(
             observation=observation,
@@ -763,7 +763,7 @@ def _require_current_operand_baseline(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Keep proven stale state at NONE before entering the ambiguous write window."""
     profile_id = require_active_bucket_id()
@@ -771,7 +771,6 @@ def _require_current_operand_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if profile_id != baseline.profile_id or record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("reviewed censal proposal baseline does not identify the active profile")
@@ -787,7 +786,7 @@ def _apply_reviewed_cotejo(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> None:
     """Delegate to the sole exact censal mutation authority."""
     apply_cotejo(

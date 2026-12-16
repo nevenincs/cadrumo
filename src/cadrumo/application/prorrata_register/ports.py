@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol, override
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.prorrata_register.register import (
@@ -28,11 +30,13 @@ from ..calculations.observations_repository import ObservationEnvelopePayload
 class ProrrataRegisterServiceRepositoryProtocol(ProrrataRegisterRepositoryProtocol, Protocol):
     """Complete bucket-bound register capability required by application services."""
 
-    def upsert_entry(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
+    def upsert_entry(self, entry: ProrrataRegisterEntry, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
         """Atomically add or replace one exercise/sector entry."""
         ...
 
-    def upsert_sector_definition(self, definition: SectorDefinition) -> ProrrataRegister:
+    def upsert_sector_definition(
+        self, definition: SectorDefinition, *, operation: PinnedAuthorityOperation
+    ) -> ProrrataRegister:
         """Atomically add or replace one differentiated-sector definition."""
         ...
 
@@ -42,6 +46,7 @@ class ProrrataRegisterServiceRepositoryProtocol(ProrrataRegisterRepositoryProtoc
         sector_id: str,
         *,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Derive the sector carry from each current CAS candidate and commit it."""
         ...
@@ -55,6 +60,7 @@ class ProrrataRegisterServiceRepositoryProtocol(ProrrataRegisterRepositoryProtoc
         sin_derecho_volume: Decimal,
         producing_snapshot_ref: RegistrySnapshotRef,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Derive definitive sector values from each current CAS candidate."""
         ...
@@ -62,12 +68,14 @@ class ProrrataRegisterServiceRepositoryProtocol(ProrrataRegisterRepositoryProtoc
     def rewrite_gross_declarations(
         self,
         rewrite: Callable[[ProrrataRegister], tuple[ProrrataOperatorGrossDeclaration, ...]],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> ProrrataRegister:
         """Replace the gross declarations derived from each current CAS candidate."""
         ...
 
     @override
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
         """Read the register and the exact revision used for a source-fenced seed."""
         ...
 
@@ -78,6 +86,7 @@ class ProrrataRegisterServiceRepositoryProtocol(ProrrataRegisterRepositoryProtoc
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically assert source and register revisions while writing the seed."""
         ...
@@ -104,7 +113,9 @@ class ProrrataPriorSettlementSourceSnapshot:
 class ProrrataPriorSettlementSnapshotRepositoryProtocol(Protocol):
     """Load finite whole-entity 303 settlement sources with their row revisions."""
 
-    def load_prior_definitiva_source_snapshot(self, prior_year: int) -> ProrrataPriorSettlementSourceSnapshot:
+    def load_prior_definitiva_source_snapshot(
+        self, prior_year: int, *, authority: GovernedFactSource
+    ) -> ProrrataPriorSettlementSourceSnapshot:
         """Read unmembered prior-year terminal quarter/month rows and revisions."""
         ...
 

@@ -48,10 +48,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _SUPPORT = published_supported_filing_years()
@@ -233,7 +233,7 @@ def test_a_rename_leaves_the_calculation_and_its_consumption_alone_and_the_sente
     """Both calculations rest on one register but for a name, so the revision and its drift inputs are equal."""
     before, after = _described("Old desk"), _described("Standing desk")
 
-    first, second = resolve_m100(before), resolve_m100(after)
+    first, second = resolve_m100(before, operation=operation), resolve_m100(after, operation=operation)
 
     assert [item.fact for item in first.diagnostics] == [item.fact for item in second.diagnostics]
     assert first.provenance == second.provenance
@@ -263,7 +263,7 @@ def test_the_form_shows_the_current_name_from_the_read_it_was_given(operation: P
     from ..bucket_unrouted_source_issues import unrouted_source_issues
 
     boxes = snapshot_printed_boxes(operation, operation.snapshot("100", filing_year=_M100_YEAR, period="0A"))
-    diagnostics = resolve_m100(_described("Standing desk")).diagnostics
+    diagnostics = resolve_m100(_described("Standing desk"), operation=operation).diagnostics
     revision = work_form_gate_agreement_revision(
         operation, work_unit(operation), *unrouted_source_issues(diagnostics, boxes)
     )
@@ -291,7 +291,7 @@ def test_a_recorded_note_arrives_in_words_for_a_reader_that_only_draws_it(operat
             return _described("Standing desk")
 
     boxes = snapshot_printed_boxes(operation, operation.snapshot("100", filing_year=_M100_YEAR, period="0A"))
-    issues = unrouted_source_issues(resolve_m100(_described("Standing desk")).diagnostics, boxes)
+    issues = unrouted_source_issues(resolve_m100(_described("Standing desk"), operation=operation).diagnostics, boxes)
 
     named = read_recorded_notes(issues, cast(ActivityAssetHistoryRepository, _Register()))
     unnamed = read_recorded_notes(issues, None)

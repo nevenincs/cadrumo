@@ -47,6 +47,8 @@ from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.usefixtures("operation")]
 
 _BUCKET_ID = "78804f92-b6f7-4daf-9ddf-a8ce3829dbb1"
@@ -83,8 +85,7 @@ def _usd_parsed(provider_id: str, *, amount: Decimal = USD_AMOUNT) -> ParsedLedg
 
 
 def test_usd_import_populates_fx_rate_and_value_in_eur(
-    secure_objects: SecureObjectRepository,
-    tmp_path: Path,
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """USD invoice imported with the ECB provider gets fx_rate and value_in_eur set.
 
@@ -102,10 +103,11 @@ def test_usd_import_populates_fx_rate_and_value_in_eur(
         transaction_repository=repo,
         bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
         currency_normalizer=normalizer,
+        operation=operation,
     )
 
     assert result.summary.imported == 1, result
-    catalogue = repo.load()
+    catalogue = repo.load(operation=operation)
     transactions = list(catalogue.values())
     assert len(transactions) == 1
     tx = transactions[0]
@@ -116,8 +118,7 @@ def test_usd_import_populates_fx_rate_and_value_in_eur(
 
 
 def test_missing_rate_leaves_fx_fields_absent(
-    secure_objects: SecureObjectRepository,
-    tmp_path: Path,
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """When the ECB snapshot has no rate for a date, fx_rate and value_in_eur stay None.
 
@@ -135,18 +136,18 @@ def test_missing_rate_leaves_fx_fields_absent(
         transaction_repository=repo,
         bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
         currency_normalizer=normalizer,
+        operation=operation,
     )
 
     assert result.summary.imported == 1
-    catalogue = repo.load()
+    catalogue = repo.load(operation=operation)
     tx = next(iter(catalogue.values()))
     assert tx.fx_rate is None
     assert tx.value_in_eur is None
 
 
 def test_anti_tautology_mutated_rate_changes_value_in_eur(
-    secure_objects: SecureObjectRepository,
-    tmp_path: Path,
+    secure_objects: SecureObjectRepository, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Changing the ECB quote fixture changes the stored value_in_eur.
 
@@ -171,6 +172,7 @@ def test_anti_tautology_mutated_rate_changes_value_in_eur(
         transaction_repository=repo_canonical,
         bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
         currency_normalizer=canonical_normalizer,
+        operation=operation,
     )
     assert result_canonical.summary.imported == 1
 
@@ -183,10 +185,11 @@ def test_anti_tautology_mutated_rate_changes_value_in_eur(
         transaction_repository=repo_mutant,
         bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
         currency_normalizer=mutant_normalizer,
+        operation=operation,
     )
     assert result_mutant.summary.imported == 1
 
-    catalogue = repo_canonical.load()
+    catalogue = repo_canonical.load(operation=operation)
     txs = {tx.raw.provider_transaction_id: tx for tx in catalogue.values()}
 
     canonical_eur = txs["usd-antitauto-canonical"].value_in_eur

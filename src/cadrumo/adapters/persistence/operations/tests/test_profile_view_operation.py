@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
@@ -71,6 +72,7 @@ def _register_profile(*, facts: tuple[UserProfileFact, ...] = ()) -> UUID:
             facts=facts,
             profile_create_context=authority.profile_create_context(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=registered.profile_id,
@@ -454,6 +456,7 @@ def test_readiness_issues_adds_canonical_baseline_without_changing_schema_issues
                 profile_id,
                 expected_revision=incomplete.record_revision,
                 expected_content_digest=incomplete.content_digest,
+                authority=authority,
             )
             assert record.setup_state is ProfileSetupState.COMPLETE
             schema = read_profile_view_page(

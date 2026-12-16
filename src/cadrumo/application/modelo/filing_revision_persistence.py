@@ -15,6 +15,7 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.result_casillas import canonical_result_amount, result_disposition_casilla_ids
 from ...domain.deadlines.effective_close import decide_filing_timeliness
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
@@ -152,12 +153,14 @@ def _build_prorrata_settlement_write(
     # Revisioned: the write this returns joins the caller's co-commit batch, so
     # it cannot self-commit, and an unguarded read would put the whole register
     # back over a sector entry another writer added in between.
-    register, register_revision_id = prorrata_register_repository.load_revisioned()
+    register, register_revision_id = prorrata_register_repository.load_revisioned(operation=operation)
     register = require_prorrata_register_coordinates_current(register, operation=operation)
     settled = settled_prorrata_register(register, revision=filed_target, work_unit=work_unit, operation=operation)
     if settled is None:
         return None
-    return prorrata_register_repository.to_secure_object_write(settled, expected_revision_id=register_revision_id)
+    return prorrata_register_repository.to_secure_object_write(
+        settled, expected_revision_id=register_revision_id, operation=operation
+    )
 
 
 def _new_local_filing_record(
@@ -226,12 +229,13 @@ def _new_local_m303_settlement_snapshot(
     work_unit: WorkUnit,
     prepared_observation: PreparedFiledRevisionObservation,
     result_disposition: ResultDisposition | None,
+    authority: GovernedFactSource,
 ) -> IvaSettlementSnapshot | None:
     """Derive a new local M303 settlement snapshot from filing-time owners only."""
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=authority):
         return None
     state = prepared_observation.iva_compensation_state
-    result_ids = result_disposition_casilla_ids(str(work_unit.modelo))
+    result_ids = result_disposition_casilla_ids(str(work_unit.modelo), authority=authority)
     if state is None or state.prior_pending_amount is None or state.applied_amount is None:
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(
@@ -240,7 +244,7 @@ def _new_local_m303_settlement_snapshot(
             ),
         )
     result_values = _require_m303_settlement_result_values(target, work_unit, result_ids)
-    result_amount = canonical_result_amount(str(work_unit.modelo), result_values)
+    result_amount = canonical_result_amount(str(work_unit.modelo), result_values, authority=authority)
     if result_amount is None or result_disposition is None:
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(
@@ -293,6 +297,7 @@ def supersede_prior_current_filing(
     revisions: CalculationRevisionCatalogue,
     new_filing_id: str,
     now: datetime,
+    authority: GovernedFactSource,
 ) -> tuple[ModeloRecordCatalogue, CalculationRevisionCatalogue]:
     """Supersede the prior current filing record and its PRESENTADO revision.
 
@@ -313,14 +318,11 @@ def supersede_prior_current_filing(
         update["confirmation"] = AeatConfirmationState.DESCARTADA
     superseded_prior = prior_current.model_copy(update=update)
     updated_filing_catalogue = upsert_filing_record(filing_catalogue, superseded_prior)
-    return updated_filing_catalogue, supersede_filed_revision(revisions, prior_current, now=now)
+    return updated_filing_catalogue, supersede_filed_revision(revisions, prior_current, now=now, authority=authority)
 
 
 def supersede_filed_revision(
-    revisions: CalculationRevisionCatalogue,
-    superseded: ModeloRecord,
-    *,
-    now: datetime,
+    revisions: CalculationRevisionCatalogue, superseded: ModeloRecord, *, now: datetime, authority: GovernedFactSource
 ) -> CalculationRevisionCatalogue:
     """Advance the still-``PRESENTADO`` revision of a superseded filing record.
 
@@ -340,6 +342,7 @@ def supersede_filed_revision(
                 "updated_at": now,
             },
         ),
+        authority=authority,
     )
 
 
@@ -570,7 +573,7 @@ def _load_filing_baselines(
         catalogue=reports,
         operation=operation,
     )
-    filing_catalogue, filing_revision_id = filing_repository.load_revisioned()
+    filing_catalogue, filing_revision_id = filing_repository.load_revisioned(operation=operation)
     if filing_revision_id != filing_baseline_revision_id:
         raise CalculationRevisionStateError(
             translated_message="errors.error.error_modelo_calculation_revision_state",
@@ -644,6 +647,7 @@ def _prepare_filing_catalogues_and_writes(
             revisions=revisions,
             new_filing_id=new_filing_id,
             now=now,
+            authority=operation,
         )
 
     updated_filing_catalogue = upsert_filing_record(updated_filing_catalogue, new_filing)
@@ -660,6 +664,7 @@ def _prepare_filing_catalogues_and_writes(
             taxpayer_nif=taxpayer_nif,
             operation=operation,
         ),
+        authority=operation,
     )
 
     participation_writes = build_participation_writes(
@@ -728,6 +733,7 @@ def _prepare_filed_observation_and_settlement(
         work_unit=work_unit,
         prepared_observation=prepared_observation,
         result_disposition=result_disposition,
+        authority=operation,
     )
     return prepared_observation, settlement
 
@@ -762,7 +768,7 @@ def persist_filed_revision(
     Takes ``target`` as a :class:`CalculationRevision`.
     """
     # Refuse missing disposition before any write in the transition.
-    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition)
+    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition, authority=operation)
     calculation_revision_id = target.calculation_revision_id
     (
         revisions,
@@ -842,7 +848,7 @@ def persist_filed_revision(
     )
 
     revisions_unit = calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=revisions_revision_id
+        revisions, expected_revision_id=revisions_revision_id, operation=operation
     )
     extra_writes = (
         *revisions_unit.writes,
@@ -871,6 +877,7 @@ def persist_filed_revision(
         extra_writes,
         expected_revision_id=filing_revision_id,
         assertions=revisions_unit.assertions,
+        operation=operation,
     )
 
     refresh_filing_retention_snapshot(

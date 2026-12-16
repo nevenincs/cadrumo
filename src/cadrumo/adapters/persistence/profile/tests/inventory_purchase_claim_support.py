@@ -11,6 +11,7 @@ from cadrumo.adapters.persistence.storage.runtime_repository import secure_objec
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
 from cadrumo.application.inventory.service import InventoryMovementCommand, InventoryService
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.records import (
     InventoryAcquisitionCost,
     MovementKind,
@@ -81,10 +82,10 @@ def ledger_row_of(provider_id: str, *, base: Decimal = BASE, currency: str = "EU
     )
 
 
-def book_rows(profile: TestRuntimeProfile, *rows: Transaction) -> None:
+def book_rows(profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation) -> None:
     objects = secure_object_repository_for_bucket(profile.bucket_id, profile.settings)
     TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=objects).save(
-        TransactionCatalogue.from_transactions(list(rows))
+        TransactionCatalogue.from_transactions(list(rows), authority=operation), operation=operation
     )
 
 

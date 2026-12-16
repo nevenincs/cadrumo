@@ -1006,10 +1006,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: Las declaraciones XML del modelo
       100 seleccionadas no son un hecho de tipo mapa. La aplicación lo deriva de su
       propio diseño de exportación, así que ningún cambio en tus datos lo corrige.
-    filing_export_modelo100_declarations_unpinned: Las declaraciones de exportación
-      XML del modelo 100 necesitan una operación fijada a una generación de la autoridad.
-      La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio
-      en tus datos lo corrige.
     filing_export_modelo100_declarations_unresolved: No se resolvieron las declaraciones
       XML del modelo 100. La aplicación lo deriva de su propio diseño de exportación,
       así que ningún cambio en tus datos lo corrige.
@@ -2042,6 +2038,8 @@ errors:
       válidos, así que no se ha importado.
     refused_ledger_own_account_register_validation: Una cuenta bancaria propia o su
       designación no superó la validación.
+    refused_ledger_write_invalid: Este movimiento incumple una regla del libro, así
+      que no se ha guardado nada. Corrígelo y vuelve a intentarlo.
     refused_live_borrador_snapshot_not_found: No existe ningún snapshot del borrador
       de Modelo 100 con el identificador indicado.
     refused_live_expedientes_snapshot_not_found: No existe ningún snapshot de expedientes

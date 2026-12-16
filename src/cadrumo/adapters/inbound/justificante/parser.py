@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.justificante.errors import JustificanteParseError
 from ....domain.justificante.schema import Justificante, JustificanteParserBackend
 from ..pdf.redaction import INPUT_PDF_SOURCE_LABEL
@@ -32,6 +33,7 @@ _logger = get_logger(__name__)
 def parse_justificante(
     pdf_path: Path,
     *,
+    authority: GovernedFactSource,
     backend: JustificanteParserBackend | None = None,
 ) -> Justificante:
     """Parse an AEAT justificante PDF into a strict :class:`Justificante`.
@@ -44,6 +46,8 @@ def parse_justificante(
     Args:
         pdf_path: Path to the justificante PDF on disk. Must exist and be
             readable.
+        authority: The pinned governed facts the registry-declared receipt
+            boxes are read from.
         backend: Parser backend to use. Defaults to
             :attr:`core.config.Settings.cadrumo_justificante_parser_backend`
             when omitted.
@@ -71,7 +75,7 @@ def parse_justificante(
     resolved_pdf_path = pdf_path.resolve()
     try:
         text = extract_text(resolved_pdf_path, resolved_backend)
-        return extract_justificante(text, resolved_pdf_path)
+        return extract_justificante(text, resolved_pdf_path, authority=authority)
     except JustificanteParseError as exc:
         if _mentions_source_path(exc, pdf_path, resolved_pdf_path):
             _logger.debug(
@@ -85,6 +89,7 @@ def parse_justificante(
 def parse_justificante_bytes(
     pdf_bytes: bytes,
     *,
+    authority: GovernedFactSource,
     backend: JustificanteParserBackend | None = None,
 ) -> Justificante:
     """Parse an AEAT justificante PDF already loaded from secure storage.
@@ -95,6 +100,8 @@ def parse_justificante_bytes(
 
     Args:
         pdf_bytes: Raw justificante PDF bytes.
+        authority: The pinned governed facts the registry-declared receipt
+            boxes are read from.
         backend: Parser backend to use. Defaults to
             :attr:`core.config.Settings.cadrumo_justificante_parser_backend`
             when omitted.
@@ -113,6 +120,7 @@ def parse_justificante_bytes(
         text,
         source_pdf_sha256=sha256_hex(pdf_bytes),
         source_label="<input-pdf>",
+        authority=authority,
     )
 
 

@@ -10,8 +10,9 @@ from typing import Final
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.service import (
     INVOICE_MATCH_TOLERANCE,
@@ -30,6 +31,14 @@ from ..staged_check import check_stored_row
 from ..staged_check_contracts import LedgerStagedCell, LedgerStagedRow, StageFieldName
 from ..staged_identity import TRANSACTION_IDENTITY_FIELDS
 from .preflight_test_support import BUCKET_ID, Q2_2026, preflight_transaction, raw_transaction
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -53,6 +62,7 @@ def _invoice(kind: InvoiceKind, gross: Decimal) -> Invoice:
     iva = gross - base
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": kind,
             "invoice_number": "F-1",
             "issued_at": date(2026, 4, 1),
@@ -136,7 +146,7 @@ def test_the_staged_check_names_only_identity_fields_as_new_identity(field: Stag
     ((InvoiceKind.ISSUED, TransactionDirection.INCOMING), (InvoiceKind.RECEIVED, TransactionDirection.OUTGOING)),
 )
 def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
-    kind: InvoiceKind, direction: TransactionDirection
+    kind: InvoiceKind, direction: TransactionDirection, operation: PinnedAuthorityOperation
 ) -> None:
     assert invoice_settling_direction(kind) is direction
     rows = {
@@ -145,7 +155,9 @@ def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
     }
 
     suggested = suggest_reconciliations(
-        _invoices(_invoice(kind, Decimal("121.00"))), TransactionCatalogue.from_transactions(tuple(rows.values()))
+        _invoices(_invoice(kind, Decimal("121.00"))),
+        TransactionCatalogue.from_transactions(tuple(rows.values()), authority=operation),
+        authority=_pinned_operation(),
     )
 
     assert [suggestion.transaction_id for suggestion in suggested] == [rows[direction].transaction_id]
@@ -155,7 +167,9 @@ def test_the_settling_direction_is_the_only_one_reconciliation_suggests(
     ("distance", "suggested"),
     ((INVOICE_MATCH_TOLERANCE, True), (INVOICE_MATCH_TOLERANCE + Decimal("0.01"), False)),
 )
-def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(distance: Decimal, suggested: bool) -> None:
+def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(
+    distance: Decimal, suggested: bool, operation: PinnedAuthorityOperation
+) -> None:
     row = preflight_transaction(
         "near",
         direction=TransactionDirection.OUTGOING,
@@ -166,7 +180,9 @@ def test_the_match_tolerance_is_where_reconciliation_stops_suggesting(distance: 
     )
 
     answer = suggest_reconciliations(
-        _invoices(_invoice(InvoiceKind.RECEIVED, Decimal("121.00"))), TransactionCatalogue.from_transactions((row,))
+        _invoices(_invoice(InvoiceKind.RECEIVED, Decimal("121.00"))),
+        TransactionCatalogue.from_transactions((row,), authority=operation),
+        authority=_pinned_operation(),
     )
 
     assert bool(answer) is suggested
@@ -200,11 +216,11 @@ def test_only_a_purchase_can_bear_the_cuota_of_a_capital_good(
 ) -> None:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((_deducting_row(direction),)),
+        transactions=TransactionCatalogue.from_transactions((_deducting_row(direction),), authority=operation),
         operation=operation,
     )
     inadmissible = LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION in {
@@ -234,12 +250,15 @@ def test_a_derivable_reason_is_one_the_derivation_answers(operation: PinnedAutho
         iva_rate=None,
         iva_amount=None,
     )
-    found = {LedgerPreflightIssueReason(reason.value) for reason in iva_ledger_missing_fact_reasons(missing)}
+    found = {
+        LedgerPreflightIssueReason(reason.value)
+        for reason in iva_ledger_missing_fact_reasons(missing, operation=operation)
+    }
     assert found == IVA_DERIVABLE_REASONS
     filled = Transaction.model_validate(
         missing.model_dump() | {"iva_rate": rate, "taxable_base": base, "iva_amount": amount}
     )
-    assert not iva_ledger_missing_fact_reasons(filled)
+    assert not iva_ledger_missing_fact_reasons(filled, operation=operation)
     assert {READINESS_REASON_FIELDS[reason] for reason in IVA_DERIVABLE_REASONS} == {
         "taxable_base",
         "iva_amount",

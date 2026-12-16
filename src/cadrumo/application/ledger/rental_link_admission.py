@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from typing import Final, Protocol
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
@@ -103,15 +104,19 @@ def rental_references_of(transactions: Iterable[Transaction]) -> RentalLedgerRef
     return RentalLedgerReferences(leases=leases, properties=properties, positions=positions)
 
 
-type TransactionRowsLoader = Callable[[str], Iterable[Transaction]]
-"""Load every ledger row of one profile bucket, in any lifecycle state."""
+class TransactionRowsLoader(Protocol):
+    """Load every ledger row of one profile bucket, in any lifecycle state."""
+
+    def __call__(self, bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> Iterable[Transaction]:
+        """Return the rows of ``bucket_id`` decoded under ``operation``."""
+        ...
 
 
 def rental_ledger_references(load_rows: TransactionRowsLoader) -> Callable[..., RentalLedgerReferences]:
     """Bind the profile's removal guard to a read of the ledger rows of the profile it is removing from."""
 
-    def read(*, profile_id: str) -> RentalLedgerReferences:
-        return rental_references_of(load_rows(profile_id))
+    def read(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
+        return rental_references_of(load_rows(profile_id, operation=operation))
 
     return read
 

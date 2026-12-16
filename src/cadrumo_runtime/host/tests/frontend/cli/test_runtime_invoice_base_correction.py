@@ -39,7 +39,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
@@ -82,33 +82,33 @@ class _Seeded:
 
 
 def _issued(profile_id: UUID, number: str, authority: PinnedAuthorityOperation) -> Invoice:
-    with validating_governed_facts(authority):
-        return Invoice.model_validate(
-            {
-                "kind": InvoiceKind.ISSUED,
-                "bucket_id": str(profile_id),
-                "invoice_number": number,
-                "issued_at": _ISSUED_ON.isoformat(),
-                "counterparty_name": "Cliente corregido SL",
-                "counterparty_tax_id": "B00015016",
-                "counterparty_country": "ES",
-                "base_total": Decimal("1000.00"),
-                "iva_total": Decimal("210.00"),
-                "grand_total": Decimal("1210.00"),
-                "currency": "EUR",
-                "payment_status": PaymentStatus.PENDING,
-                "lines": (
-                    InvoiceLine(
-                        description=number,
-                        quantity=Decimal("1"),
-                        unit_price=Decimal("1000.00"),
-                        subtotal=Decimal("1000.00"),
-                        iva_rate=IvaRate.from_registry("RATE_21"),
-                        iva_amount=Decimal("210.00"),
-                    ),
+    return Invoice.model_validate(
+        {
+            "kind": InvoiceKind.ISSUED,
+            "bucket_id": str(profile_id),
+            "invoice_number": number,
+            "issued_at": _ISSUED_ON.isoformat(),
+            "counterparty_name": "Cliente corregido SL",
+            "counterparty_tax_id": "B00015016",
+            "counterparty_country": "ES",
+            "base_total": Decimal("1000.00"),
+            "iva_total": Decimal("210.00"),
+            "grand_total": Decimal("1210.00"),
+            "currency": "EUR",
+            "payment_status": PaymentStatus.PENDING,
+            "lines": (
+                InvoiceLine(
+                    description=number,
+                    quantity=Decimal("1"),
+                    unit_price=Decimal("1000.00"),
+                    subtotal=Decimal("1000.00"),
+                    iva_rate=IvaRate.from_registry("RATE_21"),
+                    iva_amount=Decimal("210.00"),
                 ),
-            }
-        )
+            ),
+        },
+        context=authority_context(authority),
+    )
 
 
 def _seed(authority: PinnedAuthorityOperation):
@@ -120,7 +120,7 @@ def _seed(authority: PinnedAuthorityOperation):
         catalogue = InvoiceCatalogue(
             invoices={invoice.invoice_id: invoice for invoice in (open_invoice, filed_invoice)}
         )
-        InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue)
+        InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(catalogue, operation=authority)
 
         revision_id = authority.reading_snapshot("303", filing_year=_YEAR, period=_PERIOD.registry_token).revision.id
         work_unit_id = persist_work_unit(
@@ -136,7 +136,9 @@ def _seed(authority: PinnedAuthorityOperation):
         persist_filed_revision(work_unit, casilla_values={}, clock=_FILED_AT, operation=authority)
         row = InvoiceRowFingerprint(
             invoice_id=filed_invoice.invoice_id,
-            fingerprint=invoice_row_fingerprint(filed_invoice, field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION),
+            fingerprint=invoice_row_fingerprint(
+                filed_invoice, field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION, authority=authority
+            ),
         )
         repository = CalculationRevisionCatalogueRepository()
         stored = repository.load(operation=authority)
@@ -154,7 +156,9 @@ def _seed(authority: PinnedAuthorityOperation):
                         )
                     }
                 ),
-            )
+                authority=authority,
+            ),
+            operation=authority,
         )
         return _Seeded(
             catalogue=catalogue,
@@ -209,7 +213,9 @@ def _stored(profile_id: UUID, authority: PinnedAuthorityOperation):
     )
     assert login.bucket_id == str(profile_id)
     try:
-        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(), BucketEventHistoryRepository().load()
+        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(
+            operation=authority
+        ), BucketEventHistoryRepository().load()
     finally:
         close_active_bucket_session()
 

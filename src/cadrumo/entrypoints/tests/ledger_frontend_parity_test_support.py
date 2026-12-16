@@ -38,7 +38,7 @@ from ...domain.attachments.service import AttachmentBytesContent, AttachmentInge
 from ...domain.buckets.event import BucketEvent
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -87,6 +87,7 @@ def seed_row(
         ),
         ports=compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation),
         occurred_at=now(),
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -104,7 +105,7 @@ def seed_row_a_rule_classified(profile_id: UUID, operation: PinnedAuthorityOpera
     )
     (match,) = (
         row
-        for row in plan_classification_rules(bucket_id=bucket_id, ports=ports).matches
+        for row in plan_classification_rules(bucket_id=bucket_id, ports=ports, operation=operation).matches
         if row.transaction_id == transaction_id
     )
     applied = apply_classification_rule_match(
@@ -152,6 +153,7 @@ def attach_as_the_person(
         source_command="aeat app ledger attach",
         ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
         occurred_at=now(),
+        operation=operation,
     )
 
 
@@ -174,11 +176,12 @@ def classify_as_the_person(
     )
 
 
-def seed_invoice(profile_id: UUID, *, number: str) -> str:
+def seed_invoice(profile_id: UUID, *, number: str, operation: PinnedAuthorityOperation) -> str:
     """Store one received invoice for the row's amount beside those already stored."""
     bucket_id = str(profile_id)
     invoice = Invoice.model_validate(
         dict(
+            invoice_class=InvoiceClass.from_registry("ORDINARIA"),
             payment_status=PaymentStatus.PENDING,
             kind=InvoiceKind.RECEIVED,
             bucket_id=bucket_id,
@@ -204,15 +207,15 @@ def seed_invoice(profile_id: UUID, *, number: str) -> str:
         )
     )
     repository = InvoiceCatalogueRepository(bucket_id=bucket_id)
-    stored = dict(repository.load().invoices) if repository.exists() else {}
-    repository.save(InvoiceCatalogue(invoices={**stored, invoice.invoice_id: invoice}))
+    stored = dict(repository.load(operation=operation).invoices) if repository.exists() else {}
+    repository.save(InvoiceCatalogue(invoices={**stored, invoice.invoice_id: invoice}), operation=operation)
     return invoice.invoice_id
 
 
 def stored_row(profile_id: UUID, transaction_id: str, operation: PinnedAuthorityOperation) -> Transaction:
     stored = (
         compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-        .transaction_repository.load()
+        .transaction_repository.load(operation=operation)
         .get(transaction_id)
     )
     assert stored is not None
@@ -228,7 +231,7 @@ def stored_state(
 ) -> tuple[dict[str, Transaction], dict[str, BucketEvent]]:
     """Every stored row and every stored event: what an act that does not take effect leaves as it was."""
     ports = compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-    return dict(ports.transaction_repository.load().transactions), stored_events(profile_id)
+    return dict(ports.transaction_repository.load(operation=operation).transactions), stored_events(profile_id)
 
 
 def declared_subject(

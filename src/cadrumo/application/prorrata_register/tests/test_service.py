@@ -44,10 +44,12 @@ class _InMemoryProrrataRegisterRepository:
     def bucket_id(self) -> str:
         return "prorrata-register-policy-test"
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self._register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
+        del operation
         return self._register, "test-revision"
 
     def to_secure_object_write(
@@ -55,12 +57,14 @@ class _InMemoryProrrataRegisterRepository:
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         del register
         del expected_revision_id
         raise AssertionError("secure-object writes are not part of this application-policy test")
 
-    def upsert_entry(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
+    def upsert_entry(self, entry: ProrrataRegisterEntry, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         retained = tuple(
             existing
             for existing in self._register.entries
@@ -73,7 +77,10 @@ class _InMemoryProrrataRegisterRepository:
         )
         return self._register
 
-    def upsert_sector_definition(self, definition: SectorDefinition) -> ProrrataRegister:
+    def upsert_sector_definition(
+        self, definition: SectorDefinition, *, operation: PinnedAuthorityOperation
+    ) -> ProrrataRegister:
+        del operation
         retained = tuple(
             existing for existing in self._register.sector_definitions if existing.sector_id != definition.sector_id
         )
@@ -85,7 +92,12 @@ class _InMemoryProrrataRegisterRepository:
         return self._register
 
     def seed_sector_carried(
-        self, ejercicio: int, sector_id: str, *, validate_entry: Callable[[ProrrataRegisterEntry], None]
+        self,
+        ejercicio: int,
+        sector_id: str,
+        *,
+        validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         raise AssertionError("sector carry is outside these policy tests")
 
@@ -98,12 +110,15 @@ class _InMemoryProrrataRegisterRepository:
         sin_derecho_volume: Decimal,
         producing_snapshot_ref: RegistrySnapshotRef,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         raise AssertionError("sector settlement is outside these policy tests")
 
     def rewrite_gross_declarations(
         self,
         rewrite: Callable[[ProrrataRegister], tuple[ProrrataOperatorGrossDeclaration, ...]],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> ProrrataRegister:
         raise AssertionError("operator gross declarations are outside these policy tests")
 
@@ -114,6 +129,7 @@ class _InMemoryProrrataRegisterRepository:
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("source-fenced carry is outside these policy tests")
 
@@ -138,6 +154,7 @@ def test_record_aeat_autorizada_preserves_sector_and_regime(
         authorisation_reference="AEAT-AUTH-2026-SECTOR-02",
         sector_id="arrendamiento",
         regime=ProrrataRegisterRegime.from_registry("especial"),
+        authority=authority_operation,
     )
 
     entry = updated.entry_for(2026, sector_id="arrendamiento")
@@ -154,7 +171,11 @@ def test_record_inicio_actividad_uses_registry_provenance(
     service = _service(authority_operation)
 
     updated = record_inicio_actividad(
-        service, ejercicio=2026, provisional_percentage=Decimal("50"), proposal_reference="INICIO-2026-01"
+        service,
+        ejercicio=2026,
+        provisional_percentage=Decimal("50"),
+        proposal_reference="INICIO-2026-01",
+        authority=authority_operation,
     )
 
     entry = updated.entry_for(2026)
@@ -190,7 +211,7 @@ def test_resolve_provisional_uses_ladder_for_authorised_candidate(
         source_registry_snapshot_refs=(),
     )
 
-    resolution = service.resolve_provisional(2026, candidate_entries=(authorised,))
+    resolution = service.resolve_provisional(2026, candidate_entries=(authorised,), authority=authority_operation)
 
     assert resolution.resolved
     assert resolution.percentage == Decimal("63")
@@ -222,7 +243,7 @@ def test_resolve_provisional_uses_ladder_for_inicio_candidate(
         source_registry_snapshot_refs=(),
     )
 
-    resolution = service.resolve_provisional(2026, candidate_entries=(inicio,))
+    resolution = service.resolve_provisional(2026, candidate_entries=(inicio,), authority=authority_operation)
 
     assert resolution.resolved
     assert resolution.percentage == Decimal("55")
@@ -257,9 +278,7 @@ def test_resolve_provisional_filters_candidates_to_requested_sector(
     )
 
     resolution = service.resolve_provisional(
-        2026,
-        sector_id="comercio",
-        candidate_entries=(other_sector,),
+        2026, sector_id="comercio", candidate_entries=(other_sector,), authority=authority_operation
     )
 
     assert resolution.resolved

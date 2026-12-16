@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ....core.hashing import content_hash_hex
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import AuthorityGenerationPin, ProfileCreateContext
 from ....domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
-from ..capsule_record import ProfileRecordSession
 from ..completeness import (
     IVA_REGIME_PATH,
     conditional_profile_missing_required,
@@ -81,12 +79,7 @@ def test_validation_and_fact_write_judging_work_outside_ambient_scope(
             profile_id=_PROFILE_UUID,
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             context=create_ctx,
-            authority=operation,
         )
-        # Ambient ValidationService refuses outside scope when no explicit authority is supplied.
-        with pytest.raises(InternalInvariantError):
-            ProfileValidationService(schema=schema).validate_record(record)
-
         report = ProfileValidationService(schema=schema, authority=operation).validate_record(record)
         assert report.issues
 
@@ -106,8 +99,3 @@ def test_validation_and_fact_write_judging_work_outside_ambient_scope(
             authority=operation,
         )
         assert any(f.path == "identity.name" and f.value == "Ada" for f in judgement.facts)
-
-
-def test_capsule_record_session_carries_explicit_authority() -> None:
-    """ProfileRecordSession keeps its bound explicit authority reference."""
-    assert "authority" in ProfileRecordSession.__dataclass_fields__

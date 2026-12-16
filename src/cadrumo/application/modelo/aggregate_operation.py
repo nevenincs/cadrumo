@@ -16,6 +16,7 @@ from ...core.operations import OperationEffect
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.withholding_clave_breakdown import aggregate_withholding_by_clave
 from ..aggregation.errors import AggregationUnsupportedModeloError
@@ -50,7 +51,7 @@ from ..aggregation.withholding_filing_cadence import (
     WithholdingFilingCadenceError,
     load_bucket_withholding_filer_cadence,
 )
-from ..aggregation.withholding_modelo_routing import periodic_withholding_modelos
+from ..aggregation.withholding_modelo_routing import ledger_payment_modelos, periodic_withholding_modelos
 from ..aggregation.withholding_observation_service import (
     WithholdingObservationMutationError,
     WithholdingWindowScope,
@@ -200,7 +201,7 @@ class ModeloAggregateExecutor:
                     )
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
-                    captured = await self._capture_prepared_payment(prepared, capture)
+                    captured = await self._capture_prepared_payment(prepared, capture, operation)
                 except (WithholdingProducerError, WithholdingRecognitionError) as error:
                     # Producer validation and recognition finish before service.apply;
                     # storage failures remain UNKNOWN because their delivery is ambiguous.
@@ -237,7 +238,7 @@ class ModeloAggregateExecutor:
                     capture.scope,
                 )
                 aggregate_command, invoice_findings = await asyncio.to_thread(
-                    self._withholding_command, prepared.aggregate_command, window_state, prepared.ports
+                    self._withholding_command, prepared.aggregate_command, window_state, prepared.ports, operation
                 )
                 aggregate_result = await asyncio.to_thread(self._aggregate, aggregate_command, operation)
                 return await self._publish_aggregate(
@@ -256,6 +257,7 @@ class ModeloAggregateExecutor:
         self,
         prepared: _PreparedModeloAggregate,
         capture: LedgerPaymentWithholdingCapture,
+        operation: PinnedAuthorityOperation,
     ) -> WithholdingEvidenceCaptureResult | None:
         """Apply one prepared payment under the caller's existing commit fence."""
         if prepared.cadence is None:
@@ -265,6 +267,7 @@ class ModeloAggregateExecutor:
             capture.command,
             cadence=prepared.cadence,
             source_catalogue_revision_id=capture.catalogue_read_revision_id,
+            authority=operation,
         )
 
     def _prepare(
@@ -274,6 +277,10 @@ class ModeloAggregateExecutor:
         operation: PinnedAuthorityOperation,
     ) -> _PreparedModeloAggregate:
         self._require_active_profile(profile_id)
+        if payload.ledger_payment is not None and payload.command.modelo not in ledger_payment_modelos(
+            authority=operation
+        ):
+            raise LedgerPaymentWithholdingEvidenceError("ledger_payment_withholding_wrong_modelo")
         ports = _profile_ports(self._factory, profile_id=profile_id)
         with validating_governed_facts(operation):
             command = payload.command.to_domain()
@@ -281,10 +288,10 @@ class ModeloAggregateExecutor:
                 ports.withholding_observation_service.read_window(
                     WithholdingWindowScope(modelo=command.modelo, period=command.period)
                 )
-                if command.modelo in periodic_withholding_modelos()
+                if command.modelo in periodic_withholding_modelos(authority=operation)
                 else None
             )
-            command, invoice_findings = self._withholding_command(command, window_state, ports)
+            command, invoice_findings = self._withholding_command(command, window_state, ports, operation)
             calculation_rows = self._calculation_rows(command, ports, profile_id, operation)
             if calculation_rows is not None:
                 command = command.model_copy(update={"retencion_observations": calculation_rows.retenciones or ()})
@@ -337,7 +344,7 @@ class ModeloAggregateExecutor:
         first_revision = transaction_repository.load_revision()
         if first_revision is None:
             raise LedgerPaymentWithholdingEvidenceError("transaction_catalogue_revision_unavailable")
-        catalogue = transaction_repository.load_by_ids((ledger_payment.transaction_id,))
+        catalogue = transaction_repository.load_by_ids((ledger_payment.transaction_id,), operation=operation)
         second_revision = transaction_repository.load_revision()
         if second_revision is None or second_revision != first_revision:
             raise LedgerPaymentWithholdingEvidenceError("transaction_catalogue_revision_changed")
@@ -349,6 +356,7 @@ class ModeloAggregateExecutor:
                 request=ledger_request,
                 applicable_year=command.period.filing_year,
                 cadence=cadence,
+                authority=operation,
             )
         if capture.scope.modelo != command.modelo or capture.scope.period != command.period:
             raise LedgerPaymentWithholdingEvidenceError("ledger_payment_period_mismatch")
@@ -375,9 +383,9 @@ class ModeloAggregateExecutor:
         withholding store. Every other modelo is an annual summary composed from
         stored windows, so it aggregates exactly what its calculation reads.
         """
-        if command.modelo in periodic_withholding_modelos() or not RetencionesAggregationSourceResolver.supports_modelo(
-            command.modelo
-        ):
+        if command.modelo in periodic_withholding_modelos(
+            authority=operation
+        ) or not RetencionesAggregationSourceResolver.supports_modelo(command.modelo):
             return None
         return load_calculation_withholding_rows(
             command.modelo,
@@ -414,6 +422,7 @@ class ModeloAggregateExecutor:
         command: PerModeloAggregationCommand,
         state: WithholdingWindowState | None,
         ports: ModeloAggregateOperationPorts,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[PerModeloAggregationCommand, tuple[ReceivedInvoiceWithholdingFinding, ...]]:
         """Aggregate a periodic window's stored rows with the received invoices its calculation reads.
 
@@ -433,6 +442,7 @@ class ModeloAggregateExecutor:
             modelo=command.modelo,
             period=command.period,
             stored=stored,
+            authority=operation,
         )
         return (
             command.model_copy(update={"retencion_observations": (*stored, *invoices.observations)}),
@@ -484,24 +494,27 @@ class ModeloAggregateExecutor:
             prepared.ports,
             window_state,
         )
-        projection = ModeloAggregateProjection(
-            outcome="aggregated",
-            profile_id=payload.profile_id,
-            modelo=str(aggregate_result.modelo),
-            period=PublicPeriod.from_period(aggregate_result.period),
-            provider=aggregate_result.provider,
-            observation_count=aggregate_result.log_fields.observation_count,
-            source_kinds=aggregate_result.source_kinds,
-            result_row_count=aggregate_result.log_fields.result_row_count,
-            clave_breakdown=self._clave_totals(prepared.calculation_rows),
-            absent_source_families=(
-                () if prepared.calculation_rows is None else prepared.calculation_rows.absent_source_families
+        projection = validate_governed_model(
+            ModeloAggregateProjection(
+                outcome="aggregated",
+                profile_id=payload.profile_id,
+                modelo=str(aggregate_result.modelo),
+                period=PublicPeriod.from_period(aggregate_result.period),
+                provider=aggregate_result.provider,
+                observation_count=aggregate_result.log_fields.observation_count,
+                source_kinds=aggregate_result.source_kinds,
+                result_row_count=aggregate_result.log_fields.result_row_count,
+                clave_breakdown=self._clave_totals(prepared.calculation_rows),
+                absent_source_families=(
+                    () if prepared.calculation_rows is None else prepared.calculation_rows.absent_source_families
+                ),
+                calculation_revision_id=(
+                    None if prepared.calculation_rows is None else prepared.calculation_rows.revision_id
+                ),
+                withholding_window=window,
+                received_invoice_findings=self._invoice_finding_counts(invoice_findings),
             ),
-            calculation_revision_id=(
-                None if prepared.calculation_rows is None else prepared.calculation_rows.revision_id
-            ),
-            withholding_window=window,
-            received_invoice_findings=self._invoice_finding_counts(invoice_findings),
+            authority=context.authority_operation,
         )
         await context.events.phase(AGGREGATE_RESULT_PHASE)
         report = ModeloAggregateReport(projection=projection, local_write_performed=local_write_performed)
@@ -565,6 +578,7 @@ class ModeloAggregateExecutor:
                 profile_id=payload.profile_id,
                 command=payload.command,
                 reason=reason,
+                authority=context.authority_operation,
             ),
             local_write_performed=False,
             refusal_code=refusal_code,

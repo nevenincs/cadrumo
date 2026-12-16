@@ -85,7 +85,9 @@ def test_the_tui_export_writes_a_readable_file_in_the_workbench_language(
 
         subject = Subject(authority_operation)
         hand = _hand_entered(subject)
-        subject.repository._catalogue = TransactionCatalogue.from_transactions((subject.transaction, hand))
+        subject.repository._catalogue = TransactionCatalogue.from_transactions(
+            (subject.transaction, hand), authority=authority_operation
+        )
 
         def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerActionPorts:
             del bucket_id, operation

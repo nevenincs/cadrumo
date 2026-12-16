@@ -18,6 +18,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from ...adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetAcquisitionCandidatesProjection,
     ActivityAssetClaimProjection,
@@ -197,7 +198,10 @@ def assert_attachment_effects(ctx: ExecutorOutcome) -> None:
     assert attachment_result.outcome == "updated"
     assert attachment_result.result is not None
     assert_ledger_attachment_operation_conformance_result(
-        ctx.attachment_case, attachment_result.result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.attachment_case,
+        attachment_result.result,
+        operation_run_id=ctx.submitted.receipt.operation_id,
+        operation=ctx.operation,
     )
 
 
@@ -208,7 +212,10 @@ def assert_lifecycle_effects(ctx: ExecutorOutcome) -> None:
     assert lifecycle_result.outcome == "updated"
     assert lifecycle_result.result is not None
     assert_ledger_lifecycle_operation_conformance_result(
-        ctx.lifecycle_case, lifecycle_result.result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.lifecycle_case,
+        lifecycle_result.result,
+        operation_run_id=ctx.submitted.receipt.operation_id,
+        operation=ctx.operation,
     )
 
 
@@ -220,7 +227,7 @@ def assert_rule_effects(ctx: ExecutorOutcome) -> None:
         else LedgerRuleAddProjection
     )
     assert_ledger_rule_operation_conformance_result(
-        ctx.rule_case, rule_result, operation_run_id=ctx.submitted.receipt.operation_id
+        ctx.rule_case, rule_result, operation_run_id=ctx.submitted.receipt.operation_id, operation=ctx.operation
     )
 
 
@@ -234,12 +241,12 @@ def assert_evidence_effects(ctx: ExecutorOutcome) -> None:
     evidence_result = ctx.resolve(result_type)
     if ctx.evidence_case.expected_read is not None:
         assert evidence_result == ctx.evidence_case.expected_read
-        assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices == {}
+        assert InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load(operation=ctx.operation).invoices == {}
     else:
         assert isinstance(evidence_result, LedgerEvidenceConfirmProjection)
         assert evidence_result.profile_id == ctx.profile_id
         assert_invoice_evidence_confirmation_persisted(
-            ctx.evidence_case, evidence_result, operation_id=ctx.submitted.receipt.operation_id
+            ctx.evidence_case, evidence_result, operation_id=ctx.submitted.receipt.operation_id, operation=ctx.operation
         )
 
 
@@ -286,7 +293,9 @@ def assert_withholding_effects(ctx: ExecutorOutcome) -> None:
     assert withholding_result.outcome == "captured"
     assert withholding_result.modelo == ctx.withholding_seed.request.command.modelo
     assert withholding_result.period.to_period() == ctx.withholding_seed.period
-    withholding_after = read_invoice_withholding_conformance_case(ctx.profile_id, ctx.withholding_seed)
+    withholding_after = read_invoice_withholding_conformance_case(
+        ctx.profile_id, ctx.withholding_seed, operation=ctx.operation
+    )
     assert_invoice_withholding_conformance_write(
         withholding_after, ctx.withholding_seed, profile_id=ctx.profile_id, operation=ctx.operation
     )
@@ -655,10 +664,10 @@ def assert_overview_pipeline_outcome(ctx: ExecutorOutcome) -> None:
     assert result.report.ledger.total_count == len(ctx.overview_catalogues_before[0].transactions)
     overview_bundle_after = build_verification_repository_bundle(str(ctx.profile_id), operation=ctx.operation)
     assert (
-        overview_bundle_after.transaction.load(),
+        overview_bundle_after.transaction.load(operation=ctx.operation),
         overview_bundle_after.work_unit.load(),
         overview_bundle_after.calculation.load(operation=ctx.operation),
-        overview_bundle_after.filing.load(),
+        overview_bundle_after.filing.load(operation=published_authority_operation()),
         overview_bundle_after.verification.load(operation=ctx.operation),
     ) == ctx.overview_catalogues_before
 

@@ -165,6 +165,7 @@ def _calculated_renta(
         entered_casilla_ids=frozenset(),
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.EN,
+        authority=operation,
     )
 
 

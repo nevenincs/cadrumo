@@ -39,6 +39,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.tests.rental_link_rows import rental_row
 from .. import ledger_commands as commands
@@ -53,9 +54,10 @@ _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _CTX = cast(typer.Context, cast(object, None))
 
 
-def _transaction(**fields: object) -> LedgerTransactionProjection:
+def _transaction(*, authority: GovernedFactSource) -> LedgerTransactionProjection:
     return LedgerTransactionProjection.from_payload(
-        ledger_transaction_payload(rental_row(provider_id="unlink-target", **fields)), language=OutputLanguage.EN
+        ledger_transaction_payload(rental_row(provider_id="unlink-target"), authority=authority),
+        language=OutputLanguage.EN,
     )
 
 
@@ -142,8 +144,7 @@ def test_the_command_is_registered_for_its_operation_with_positional_subjects() 
 def test_an_unlink_reads_both_records_then_submits_their_expected_facts(
     monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    del authority_operation
-    transaction = _transaction()
+    transaction = _transaction(authority=authority_operation)
     invoice = _invoice(linked_transaction_ids=(transaction.transaction_id, "d" * 64))
     result = LedgerUnlinkOperationResult(
         outcome="unlinked",
@@ -208,8 +209,7 @@ def test_a_refusal_raises_the_operator_words_for_its_cause(
     cause: InvoiceUnlinkCause,
     next_step: InvoiceUnlinkNextStep,
 ) -> None:
-    del authority_operation
-    transaction = _transaction()
+    transaction = _transaction(authority=authority_operation)
     invoice = _invoice()
     finalized_revisions = (_stale_revision(),) if cause is InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE else ()
     result = LedgerUnlinkOperationResult(
@@ -241,8 +241,7 @@ def test_a_refusal_raises_the_operator_words_for_its_cause(
 def test_a_refusal_under_another_receipt_is_not_presented_as_the_unlink_refusal(
     monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    del authority_operation
-    transaction = _transaction()
+    transaction = _transaction(authority=authority_operation)
     invoice = _invoice()
     result = LedgerUnlinkOperationResult(
         outcome="refused",
@@ -267,8 +266,7 @@ def test_a_refusal_under_another_receipt_is_not_presented_as_the_unlink_refusal(
 def test_a_settled_success_missing_its_effect_is_not_presented(
     monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    del authority_operation
-    transaction = _transaction()
+    transaction = _transaction(authority=authority_operation)
     invoice = _invoice()
     result = LedgerUnlinkOperationResult(
         outcome="unlinked",

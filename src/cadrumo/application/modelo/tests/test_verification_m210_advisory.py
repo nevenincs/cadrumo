@@ -36,6 +36,7 @@ from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
 from cadrumo.domain.deadlines.models import IVARegime
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_revision
@@ -258,11 +259,11 @@ def test_m210_ue_residente_advisory_ships_with_art_25_1_a_grounding() -> None:
     assert "trlirnr-rdleg-5-2004:art-25.1.a" in tuple(str(r) for r in predicate.legal_refs)
 
 
-def test_m210_ue_residente_advisory_fires_when_country_is_not_eu_eea() -> None:
+def test_m210_ue_residente_advisory_fires_when_country_is_not_eu_eea(operation: PinnedAuthorityOperation) -> None:
     """tipo_renta == "ue_residente" with a non-EU/EEA declared country surfaces a warning advisory."""
     predicate = _m210_ue_residente_advisory_predicate()
     profile = _non_eea_irnr_profile()
-    assert profile.ue_eee_status_on(_ON) is False
+    assert profile.ue_eee_status_on(_ON, authority=operation) is False
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "ue_residente"}
 
     with bundled_indexed_authority().operation() as operation:
@@ -276,11 +277,11 @@ def test_m210_ue_residente_advisory_fires_when_country_is_not_eu_eea() -> None:
     assert "trlirnr-rdleg-5-2004:art-25.1.a" in findings[0].legal_refs
 
 
-def test_m210_ue_residente_advisory_silent_when_country_is_eu_eea() -> None:
+def test_m210_ue_residente_advisory_silent_when_country_is_eu_eea(operation: PinnedAuthorityOperation) -> None:
     """tipo_renta == "ue_residente" with an EU/EEA declared country satisfies the implication."""
     predicate = _m210_ue_residente_advisory_predicate()
     profile = _eea_irnr_profile()
-    assert profile.ue_eee_status_on(_ON) is True
+    assert profile.ue_eee_status_on(_ON, authority=operation) is True
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "ue_residente"}
 
     with bundled_indexed_authority().operation() as operation:

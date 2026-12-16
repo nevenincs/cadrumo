@@ -20,8 +20,7 @@ from cadrumo.core.modelo import Modelo
 
 from ..applicability import _hydrate_declared_applicability_rule, _modelo_applicability_rule, hydrate_applicability_rule
 from ..authority import PinnedAuthorityOperation
-from ..authority_artifact import AuthorityComponentQuery, AuthorityGenerationPin
-from ..authority_store import SQLiteAuthorityReader
+from .distinct_generation import distinct_generation_operation
 from .fact_scope import outside_governed_fact_validation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -105,34 +104,9 @@ def test_same_generation_operation_shares_rules_outside_ambient_scope(operation:
     assert hydrations == 0, "two operations of the same published generation must share cached applicability rules"
 
 
-class _DistinctGenerationReader:
-    """Delegate component loads to an existing reader under a distinct logical generation."""
-
-    def __init__(self, base: SQLiteAuthorityReader, base_pin: AuthorityGenerationPin) -> None:
-        self._base = base
-        self._base_pin = base_pin
-        self._pin = AuthorityGenerationPin(
-            logical_generation=f"{base_pin.logical_generation}-distinct",
-            reader_incarnation=base_pin.reader_incarnation,
-        )
-
-    def pin(self) -> AuthorityGenerationPin:
-        return self._pin
-
-    def load(self, query: AuthorityComponentQuery, *, pin: AuthorityGenerationPin) -> object:
-        if pin != self._pin:
-            raise RuntimeError("stale pin")
-        return self._base.load(query, pin=self._base_pin)
-
-    def component_queries(self) -> tuple[AuthorityComponentQuery, ...]:
-        return self._base.component_queries()
-
-
 def test_different_generation_hydrates_its_own_rules(operation: PinnedAuthorityOperation) -> None:
     _every_rule(operation)
-    assert isinstance(operation.reader, SQLiteAuthorityReader)
-    distinct_reader = _DistinctGenerationReader(operation.reader, operation.generation)
-    other = PinnedAuthorityOperation(distinct_reader, distinct_reader.pin())
+    other = distinct_generation_operation(operation)
 
     with outside_governed_fact_validation():
         hydrations = _hydrations_during(lambda: _every_rule(other))

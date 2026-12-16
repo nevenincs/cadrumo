@@ -175,6 +175,7 @@ def _draft_ledger_anchor(
     source_transaction_ids: tuple[str, ...],
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     captured_at: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerFilingSnapshot | None:
     """Return the ledger snapshot this calculation consumed, or ``None``.
 
@@ -201,7 +202,7 @@ def _draft_ledger_anchor(
 
     return compute_ledger_filing_snapshot(
         source_transaction_ids=source_transaction_ids,
-        catalogue=transaction_repository.load_by_ids(source_transaction_ids),
+        catalogue=transaction_repository.load_by_ids(source_transaction_ids, operation=operation),
         captured_at=captured_at,
     )
 
@@ -225,6 +226,7 @@ def _draft_invoice_fingerprint(
             work_unit=work_unit,
             revision=ports.operation.revision(work_unit.modelo, work_unit.revision_id),
             contributors=draft_contributor_identities(source_transaction_ids, source_issues),
+            authority=ports.operation,
             criteria=declared_imputation_criteria(
                 profile.record,
                 imputation_filings_from_repositories(
@@ -251,6 +253,7 @@ def _draft_anchors(
     transaction_repository: TransactionCatalogueRepositoryProtocol | None,
     profile: ModeloWorkProfile,
     captured_at: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerFilingSnapshot | None, InvoiceFingerprintSnapshot | None]:
     """Pin the ledger rows and invoices a draft was computed from, so verify can detect that they moved."""
     ledger_filing_snapshot = _draft_ledger_anchor(
@@ -260,6 +263,7 @@ def _draft_anchors(
         if transaction_repository is not None
         else ports.transaction_repository,
         captured_at=captured_at,
+        operation=operation,
     )
     invoice_fingerprint = _draft_invoice_fingerprint(
         work_unit=work_unit,
@@ -515,6 +519,7 @@ def _persist_trusted_evaluation(
         transaction_repository=transaction_repository,
         profile=prepared.profile,
         captured_at=now,
+        operation=ports.operation,
     )
     precedence_diagnostics = (
         *channels.precedence_diagnostics,
@@ -559,7 +564,9 @@ def _persist_trusted_evaluation(
         casilla_values=casilla_values,
         source_transaction_ids=source_transaction_ids,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=m210_gross_source_mode(work_unit, m210_gross_income_source_mode),
+        m210_gross_income_source_mode=m210_gross_source_mode(
+            work_unit, m210_gross_income_source_mode, authority=ports.operation
+        ),
         borrador_snapshot_id=channels.borrador_snapshot_id,
         bindings_sourced_from_borrador=channels.bindings_sourced_from_borrador,
         cleared_casilla_ids=cleared_casilla_ids,
@@ -933,7 +940,7 @@ def _refused_missing_input(
         snapshot,
         operation=ports.operation,
         observation_repository=ports.observation_repository,
-        filing_catalogue=ports.filing_repository.load(),
+        filing_catalogue=ports.filing_repository.load(operation=ports.operation),
         set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
     )
     unfiled = prior_period_unfiled(
@@ -1129,14 +1136,20 @@ def _evaluate_prepared_calculation(
         work_unit,
         retencion_ports=ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.CALCULATE,
+        authority=ports.operation,
     )
     require_m303_regimen_simplificado_annual_summary_handoff(
         revision=snapshot.revision,
         profile=prepared.profile,
         handoff=m303_regimen_simplificado_annual_summary_handoff,
+        authority=ports.operation,
     )
-    require_detail_rows_declared_for_their_owning_modelo(work_unit=work_unit, detail_rows=detail_rows)
-    validate_m210_agrupacion_renta_detail_rows(work_unit, detail_rows, m210_official_tipo_renta_code)
+    require_detail_rows_declared_for_their_owning_modelo(
+        work_unit=work_unit, detail_rows=detail_rows, authority=ports.operation
+    )
+    validate_m210_agrupacion_renta_detail_rows(
+        work_unit, detail_rows, m210_official_tipo_renta_code, authority=ports.operation
+    )
     resolved_relations = _optional_mapping_as_dict(relation_values)
     # What the profile leaves unworked stays absent from the engine, never a zero the filer did not give.
     unresolved_binding_ids = tuple(dict.fromkeys((*unresolved_binding_ids, *prepared.channels.withheld_binding_ids)))

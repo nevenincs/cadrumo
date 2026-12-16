@@ -22,6 +22,7 @@ from queue import Queue
 
 import pytest
 from click.testing import Result
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -160,7 +161,7 @@ class _NativeReview:
         assert self.profile.passphrase not in result.output
         return result
 
-    def snapshot(self) -> _Snapshot:
+    def snapshot(self, *, operation: PinnedAuthorityOperation) -> _Snapshot:
         """Decrypt canonical data with a separate password session as the oracle."""
         assert self.profile.label is not None
         close_active_bucket_session()
@@ -170,7 +171,7 @@ class _NativeReview:
             profile_decode_context=self.operation.profile_decode_context(),
         )
         try:
-            catalogue = TransactionCatalogueRepository(bucket_id=login.bucket_id).load()
+            catalogue = TransactionCatalogueRepository(bucket_id=login.bucket_id).load(operation=operation)
             # Password observation emits login events. Compare ledger domain
             # events only, so a successful login cannot look like a row write.
             events = tuple(
@@ -329,24 +330,24 @@ def _assert_edit_and_classification_events(
             assert event.payload["category_id"] == "material_oficina"
 
 
-def _preview_apply_and_incompatible_options(review: _NativeReview) -> None:
+def _preview_apply_and_incompatible_options(review: _NativeReview, *, operation: PinnedAuthorityOperation) -> None:
     """A preview and an incompatible request write nothing; applying persists the classification once."""
     marker = "native-basic-classification"
     review.agent.answers[marker] = _classification_answer()
     transaction_id = _add(review, marker)
-    before = review.snapshot()
+    before = review.snapshot(operation=operation)
     incompatible = review.invoke("app", "ledger", "classify", transaction_id, "--llm", "--classification", "BUSINESS")
     assert incompatible.exit_code != 0
     assert review.agent.runs() == []
-    assert review.snapshot() == before
+    assert review.snapshot(operation=operation) == before
 
     preview = _provider_once(review, marker, "app", "ledger", "classify", transaction_id, "--llm")
     assert preview["persisted"] is False
     assert preview["classification"] == "BUSINESS"
     assert preview["category"] == "material_oficina"
-    assert review.snapshot() == before
+    assert review.snapshot(operation=operation) == before
     _provider_once(review, marker, "app", "ledger", "classify", transaction_id, "--llm", "--apply", expected_posts=0)
-    applied = review.snapshot()
+    applied = review.snapshot(operation=operation)
     row = applied.catalogue.transactions[transaction_id]
     assert row.business_classification is BusinessClassification.BUSINESS
     assert row.category_id == "material_oficina"
@@ -356,14 +357,14 @@ def _preview_apply_and_incompatible_options(review: _NativeReview) -> None:
     ]
 
 
-def _rejection_records_only_the_rejection_event(review: _NativeReview) -> None:
+def _rejection_records_only_the_rejection_event(review: _NativeReview, *, operation: PinnedAuthorityOperation) -> None:
     """Rejecting a suggestion leaves the catalogue unchanged and records one rejection event."""
     rejected_marker = "native-rejected-classification"
     review.agent.answers[rejected_marker] = _classification_answer()
     rejected_id = _add(review, rejected_marker)
-    before_reject = review.snapshot()
+    before_reject = review.snapshot(operation=operation)
     rejection = _provider_once(review, rejected_marker, "app", "ledger", "classify", rejected_id, "--llm", "--reject")
-    after_reject = review.snapshot()
+    after_reject = review.snapshot(operation=operation)
     assert rejection["rejected"] is True and rejection["persisted"] is False
     assert after_reject.catalogue == before_reject.catalogue
     events = _new_events(before_reject, after_reject)
@@ -373,7 +374,9 @@ def _rejection_records_only_the_rejection_event(review: _NativeReview) -> None:
     assert events[0].object_id == rejected_id
 
 
-def _evidence_saturation_previews_then_applies(review: _NativeReview, tmp_path: Path) -> None:
+def _evidence_saturation_previews_then_applies(
+    review: _NativeReview, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """Reading attached text evidence saturates the amounts; only the applied run writes them."""
     evidence_marker = "native-text-evidence-classification"
     review.agent.answers[evidence_marker] = _classification_answer()
@@ -382,10 +385,10 @@ def _evidence_saturation_previews_then_applies(review: _NativeReview, tmp_path: 
     printed_marker = "UNIQUE PRINTED SYNTHETIC INVOICE LINE"
     pdf.write_bytes(text_pdf_bytes((printed_marker, "Base 100,00 IVA 21,00 Total 121,00")))
     linked = _attach(review, evidence_id, pdf)
-    before_saturate = review.snapshot()
+    before_saturate = review.snapshot(operation=operation)
     _provider_once(review, evidence_marker, "app", "ledger", "classify", evidence_id, "--llm", "--read-evidence")
     assert printed_marker in review.agent.runs()[-1].body.prompt
-    assert review.snapshot() == before_saturate
+    assert review.snapshot(operation=operation) == before_saturate
     review.agent.answers[evidence_marker] = _classification_answer(saturated=True)
     saturated = _provider_once(
         review,
@@ -401,7 +404,7 @@ def _evidence_saturation_previews_then_applies(review: _NativeReview, tmp_path: 
     assert saturated["rate_derivable"] is True
     assert Decimal(_text(saturated["taxable_base"])) == Decimal("100")
     assert Decimal(_text(saturated["iva_amount"])) == Decimal("21")
-    assert review.snapshot() == before_saturate
+    assert review.snapshot(operation=operation) == before_saturate
     saturated_apply = _provider_once(
         review,
         evidence_marker,
@@ -415,7 +418,7 @@ def _evidence_saturation_previews_then_applies(review: _NativeReview, tmp_path: 
         "--apply",
         expected_posts=0,
     )
-    after_saturate = review.snapshot()
+    after_saturate = review.snapshot(operation=operation)
     row = after_saturate.catalogue.transactions[evidence_id]
     assert row.taxable_base == Decimal("100") and row.iva_amount == Decimal("21")
     assert row.iva_rate == Decimal("0.21")
@@ -431,7 +434,7 @@ def _evidence_saturation_previews_then_applies(review: _NativeReview, tmp_path: 
     )
 
 
-def _malformed_provider_selection_writes_nothing(review: _NativeReview) -> None:
+def _malformed_provider_selection_writes_nothing(review: _NativeReview, *, operation: PinnedAuthorityOperation) -> None:
     """A selection outside the published categories is refused after one provider call and writes nothing."""
     invalid_marker = "native-invalid-provider-selection"
     invalid_id = _add(review, invalid_marker)
@@ -445,12 +448,12 @@ def _malformed_provider_selection_writes_nothing(review: _NativeReview) -> None:
             }
         )
     )
-    before_invalid = review.snapshot()
+    before_invalid = review.snapshot(operation=operation)
     calls = len(review.agent.runs())
     invalid = review.invoke("app", "ledger", "classify", invalid_id, "--llm", "--apply")
     assert invalid.exit_code != 0, invalid.output
     assert len(review.agent.runs()) == calls + 1
-    assert review.snapshot() == before_invalid
+    assert review.snapshot(operation=operation) == before_invalid
 
 
 def test_native_classification_review_evidence_rejection_and_saturation(
@@ -459,26 +462,28 @@ def test_native_classification_review_evidence_rejection_and_saturation(
 ) -> None:
     """Real registered reviews preserve no-write previews and canonical durable outcomes."""
     review = native_review
-    _preview_apply_and_incompatible_options(review)
-    _rejection_records_only_the_rejection_event(review)
-    _evidence_saturation_previews_then_applies(review, tmp_path)
-    _malformed_provider_selection_writes_nothing(review)
+    _preview_apply_and_incompatible_options(review, operation=pinned_operation_for_tests())
+    _rejection_records_only_the_rejection_event(review, operation=pinned_operation_for_tests())
+    _evidence_saturation_previews_then_applies(review, tmp_path, operation=pinned_operation_for_tests())
+    _malformed_provider_selection_writes_nothing(review, operation=pinned_operation_for_tests())
 
 
-def _single_line_auto_split_classifies_in_place(review: _NativeReview, image: Path) -> None:
+def _single_line_auto_split_classifies_in_place(
+    review: _NativeReview, image: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """An image read that yields one line is classified in place: no children, one edit and one classification event."""
     single_marker = "native-image-single-line-parent"
     review.agent.answers[single_marker] = _split_answer(single=True)
     single_id = _add(review, single_marker)
     _attach(review, single_id, image)
-    before_single = review.snapshot()
+    before_single = review.snapshot(operation=operation)
     command = ("app", "ledger", "classify", single_id, "--read-evidence", "--auto-split")
     single_preview = _provider_once(review, single_marker, *command)
     assert single_preview["persisted"] is False
     assert single_preview["classification"] == "BUSINESS"
-    assert review.snapshot() == before_single
+    assert review.snapshot(operation=operation) == before_single
     single_apply = _provider_once(review, single_marker, *command, "--apply", expected_posts=0)
-    after_single = review.snapshot()
+    after_single = review.snapshot(operation=operation)
     assert len(after_single.catalogue.transactions) == len(before_single.catalogue.transactions)
     single = after_single.catalogue.transactions[single_id]
     assert single.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -550,16 +555,16 @@ def test_native_image_split_review_and_atomic_children(
         if route == "auto_split"
         else ("app", "ledger", "split", parent_id, "--llm", "--read-evidence")
     )
-    before = review.snapshot()
+    before = review.snapshot(operation=pinned_operation_for_tests())
     if route == "split":
         refused = review.invoke(*command, "--apply")
         assert refused.exit_code != 0
         assert review.agent.runs() == []
-        assert review.snapshot() == before
+        assert review.snapshot(operation=pinned_operation_for_tests()) == before
     preview = _provider_once(review, marker, *command)
     assert preview["persisted"] is False
     assert preview["parent_transaction_id"] == parent_id
-    assert review.snapshot() == before
+    assert review.snapshot(operation=pinned_operation_for_tests()) == before
     proposed = [json_object(item) for item in json_array(preview["proposed_children"])]
     assert len(proposed) == 2
     assert [Decimal(_text(item["amount"])) for item in proposed] == [Decimal("72.60"), Decimal("48.40")]
@@ -576,8 +581,13 @@ def test_native_image_split_review_and_atomic_children(
     )
     assert applied["persisted"] is True
     _assert_split_cohort(
-        review.snapshot(), before, parent_id=parent_id, linked=linked, applied=applied, preview=preview
+        review.snapshot(operation=pinned_operation_for_tests()),
+        before,
+        parent_id=parent_id,
+        linked=linked,
+        applied=applied,
+        preview=preview,
     )
 
     if route == "auto_split":
-        _single_line_auto_split_classifies_in_place(review, image)
+        _single_line_auto_split_classifies_in_place(review, image, operation=pinned_operation_for_tests())

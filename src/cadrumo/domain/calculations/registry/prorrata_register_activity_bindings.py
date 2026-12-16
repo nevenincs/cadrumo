@@ -29,6 +29,7 @@ from .schema_base import coerce_enum_member
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -92,7 +93,9 @@ class ProrrataRegisterActivityProvider(BaseModel):
         return int(self.row)
 
 
-def validate_prorrata_register_activity_binding(binding: BindingDefinition) -> list[str]:
+def validate_prorrata_register_activity_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Return the build-time diagnostics for one prorrata activity binding.
 
     The fact fixes the value channel, and the resolver reads one row's fact

@@ -32,6 +32,7 @@ from ....domain.calculations.registry.applicability_modelo202 import (
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.cnae_classification import required_cnae_classification
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
@@ -91,8 +92,8 @@ def page_01(operation: PinnedAuthorityOperation) -> Mapping[int, tuple[ExportRec
     return _PAGE_01_BY_YEAR
 
 
-def _filing_date(year: int) -> date:
-    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD))
+def _filing_date(year: int, *, authority: GovernedFactSource) -> date:
+    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
 
 
 def _threshold(operation: PinnedAuthorityOperation, year: int) -> Decimal:
@@ -102,8 +103,8 @@ def _threshold(operation: PinnedAuthorityOperation, year: int) -> Decimal:
     )
 
 
-def _periodo(year: int) -> PeriodoImpositivo:
-    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD))
+def _periodo(year: int, *, authority: GovernedFactSource) -> PeriodoImpositivo:
+    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
     assert on is not None
     return periodo_impositivo_from_facts(
         modelo="202",
@@ -150,17 +151,17 @@ def _resolve(
         ),
         profile_values={
             "taxpayer_type.principal_cnae_classification": required_cnae_classification(
-                effective_date=_filing_date(year), authority=operation
+                effective_date=_filing_date(year, authority=operation), authority=operation
             ),
             **values,
         },
         cited_producer_keys=_cited(records),
-        effective_date=_filing_date(year),
-        periodo=_periodo(year),
+        effective_date=_filing_date(year, authority=operation),
+        periodo=_periodo(year, authority=operation),
         filing_year=year,
         art_40_3_elected=elected,
         operation=operation,
-        incn_periodo_anterior=nothing_held(operation, _periodo(year).start.year),
+        incn_periodo_anterior=nothing_held(operation, _periodo(year, authority=operation).start.year),
     )
     snapshot = build_filing_producer_snapshot(
         modelo=Modelo("202"),
@@ -173,8 +174,9 @@ def _resolve(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=operation,
     )
-    return filing_producer_values(snapshot)
+    return filing_producer_values(snapshot, authority=operation)
 
 
 def _render(

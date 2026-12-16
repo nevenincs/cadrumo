@@ -18,8 +18,8 @@ from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.binding_temporal import SameTargetContext
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.inventory_bindings import InventoryProvider
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ...domain.calculations.registry.schema_input_kind import InputKind
@@ -130,7 +130,7 @@ def _direct_estimation_activities(context: CalculationSourceContext) -> _DirectE
     activities: set[tuple[str, tuple[tuple[str, str], ...]]] = set()
     regime_undeclared = False
     for day in _fact_change_days(record, context.filing_year):
-        day_activities, day_undeclared = _direct_estimation_activities_on(record, day)
+        day_activities, day_undeclared = _direct_estimation_activities_on(record, day, authority=context.operation)
         activities |= day_activities
         regime_undeclared = regime_undeclared or day_undeclared
     return _DirectEstimationActivities(count=len(activities), regime_undeclared=regime_undeclared)
@@ -149,7 +149,7 @@ def _fact_change_days(record: UserProfileRecord, filing_year: int) -> set[date]:
 
 
 def _direct_estimation_activities_on(
-    record: UserProfileRecord, day: date
+    record: UserProfileRecord, day: date, *, authority: GovernedFactSource
 ) -> tuple[set[tuple[str, tuple[tuple[str, str], ...]]], bool]:
     """Return the direct-estimation activities in force on ``day`` and whether their regime is undeclared."""
     from ...domain.calculations.registry.irpf_regimes import (
@@ -161,10 +161,10 @@ def _direct_estimation_activities_on(
     from ..user_profile.profile_read_recorder import profile_values_under
     from ..user_profile.projections import record_to_path_values
 
-    declared = {str(token) for token in irpf_estimation_regime_tokens()}
+    declared = {str(token) for token in irpf_estimation_regime_tokens(authority=authority)}
     direct = {
-        str(irpf_estimation_regime_directa_normal_token()),
-        str(irpf_estimation_regime_directa_simplificada_token()),
+        str(irpf_estimation_regime_directa_normal_token(authority=authority)),
+        str(irpf_estimation_regime_directa_simplificada_token(authority=authority)),
     }
     values = record_to_path_values(record, as_of=day)
     present = [
@@ -730,7 +730,7 @@ class InventorySourceResolver:
         )
         if isinstance(template, CalculationSourceResolution):
             return template
-        if profile_declares_no_activity_income(context):
+        if profile_declares_no_activity_income(context, authority=context.operation):
             return self._inapplicable(binding_ids)
         if self._inventory_repository is None:
             return self._storage_refusal(binding_ids)

@@ -367,7 +367,7 @@ class TestBeckhamWindow:
             special_regime_start_date=_ELECTION_DATE,
         )
 
-    def test_impatriado_window_boundaries(self) -> None:
+    def test_impatriado_window_boundaries(self, operation: PinnedAuthorityOperation) -> None:
         cases = (
             (date(_ELECTION_DATE.year, 6, 1), True),
             (date(_ELECTION_DATE.year + 4, 12, 31), True),
@@ -377,9 +377,9 @@ class TestBeckhamWindow:
         )
         profile = self._impatriado()
         for today, expected in cases:
-            assert profile.beckham_window_active(today) is expected, today
+            assert profile.beckham_window_active(today, authority=operation) is expected, today
 
-    def test_general_regime_profile_is_always_outside_window(self) -> None:
+    def test_general_regime_profile_is_always_outside_window(self, operation: PinnedAuthorityOperation) -> None:
         from datetime import date
 
         profile = TaxpayerProfile(
@@ -387,13 +387,13 @@ class TestBeckhamWindow:
             iva_regime=IVARegime("GENERAL"),
             irpf_special_regime=IrpfSpecialRegime.from_registry("general"),
         )
-        assert profile.beckham_window_active(date(_YEAR, 5, 27)) is False
+        assert profile.beckham_window_active(date(_YEAR, 5, 27), authority=operation) is False
 
-    def test_profile_without_special_regime_is_always_outside_window(self) -> None:
+    def test_profile_without_special_regime_is_always_outside_window(self, operation: PinnedAuthorityOperation) -> None:
         from datetime import date
 
         profile = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
-        assert profile.beckham_window_active(date(_YEAR, 5, 27)) is False
+        assert profile.beckham_window_active(date(_YEAR, 5, 27), authority=operation) is False
 
 
 class TestNonResidentAxis:
@@ -428,16 +428,16 @@ class TestNonResidentAxis:
         assert profile.fiscal_residency == FiscalResidency.from_registry("non_resident_irnr")
         assert profile.country_of_fiscal_residence == "GB"
 
-    def test_ue_eee_status_true_for_eu_member(self) -> None:
+    def test_ue_eee_status_true_for_eu_member(self, operation: PinnedAuthorityOperation) -> None:
         profile = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
             fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
             country_of_fiscal_residence="FR",
         )
-        assert profile.ue_eee_status_on(_ON) is True
+        assert profile.ue_eee_status_on(_ON, authority=operation) is True
 
-    def test_ue_eee_status_false_for_gb_post_brexit(self) -> None:
+    def test_ue_eee_status_false_for_gb_post_brexit(self, operation: PinnedAuthorityOperation) -> None:
         # GB left the EU/EEA on 2020-12-31; representante is required.
         profile = TaxpayerProfile(
             tax_id="X0001500M",
@@ -447,11 +447,11 @@ class TestNonResidentAxis:
             representante_fiscal_nif="12345678Z",
             representante_fiscal_nombre="Test Representative",
         )
-        assert profile.ue_eee_status_on(_ON) is False
+        assert profile.ue_eee_status_on(_ON, authority=operation) is False
 
-    def test_ue_eee_status_false_when_country_none(self) -> None:
+    def test_ue_eee_status_false_when_country_none(self, operation: PinnedAuthorityOperation) -> None:
         profile = TaxpayerProfile(tax_id="12345678Z", iva_regime=IVARegime("GENERAL"))
-        assert profile.ue_eee_status_on(_ON) is False
+        assert profile.ue_eee_status_on(_ON, authority=operation) is False
 
     def test_non_resident_roundtrip_preserves_fiscal_residency_and_country(
         self, operation: PinnedAuthorityOperation
@@ -715,7 +715,7 @@ class TestThirdPartyDeclarationRoleOrthogonality:
             entity_type=EntityType.from_registry("legal_entity"),
             iva_regime=IVARegime("GENERAL"),
         )
-        assert derive_tax_route(baseline) is TaxRoute.IMPUESTO_SOCIEDADES
+        assert derive_tax_route(baseline, authority=operation) is TaxRoute.IMPUESTO_SOCIEDADES
 
         role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31), authority=operation)
         all_roles = frozenset(role_choices)
@@ -727,7 +727,7 @@ class TestThirdPartyDeclarationRoleOrthogonality:
                 iva_regime=IVARegime("GENERAL"),
                 declaration_roles=roles,
             )
-            assert derive_tax_route(colegio_profesional) is TaxRoute.IMPUESTO_SOCIEDADES
+            assert derive_tax_route(colegio_profesional, authority=operation) is TaxRoute.IMPUESTO_SOCIEDADES
             assert colegio_profesional.entity_type == EntityType.from_registry("legal_entity")
 
     def test_every_role_combination_leaves_the_natural_person_tax_route_unchanged(
@@ -744,4 +744,4 @@ class TestThirdPartyDeclarationRoleOrthogonality:
                 iva_regime=IVARegime("GENERAL"),
                 declaration_roles=roles,
             )
-            assert derive_tax_route(profile) is TaxRoute.IRPF
+            assert derive_tax_route(profile, authority=operation) is TaxRoute.IRPF

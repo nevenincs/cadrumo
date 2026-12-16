@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry import authority as runtime_authority
@@ -56,8 +57,8 @@ def test_unresolved_inspected_candidate_still_fails_publication_validation(
     with validating_governed_facts(
         CandidateFactAuthority(components.catalogues.facts, components.catalogues.require_supported_filing_years())
     ):
-        findings = validator.registry_failures(modelos)
+        findings = validator.registry_failures(modelos, authority=pinned_operation_for_tests())
         with pytest.raises(RegistryValidationError, match="registry validation failed"):
-            validator.validate_registry(modelos)
+            validator.validate_registry(modelos, authority=pinned_operation_for_tests())
 
     assert any("0456" in finding for finding in findings)

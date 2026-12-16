@@ -49,6 +49,7 @@ from .....core.result_disposition import ResultDisposition
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_targets import sole_bound_casilla
 from .....domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_RESULTADO_CASILLA as M303_RESULTADO_CASILLA,
 )
@@ -218,9 +219,12 @@ def _resolve(
     observation_repository = CalculationObservationRepository(objects=profile_repository)
     transaction_repository = TransactionCatalogueRepository(bucket_id=bucket_id, objects=profile_repository)
     if register is not None:
-        register_repository.save(register)
+        register_repository.save(register, operation=published_authority_operation())
     if transactions:
-        transaction_repository.save(TransactionCatalogue.from_transactions(transactions))
+        transaction_repository.save(
+            TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
+            operation=authority_operation,
+        )
     for filed_period, casilla_values in (filed or {}).items():
         _save_m303_observation(observation_repository, period=filed_period, casilla_values=casilla_values)
     snapshot = _snapshot(modelo, period)
@@ -627,7 +631,9 @@ def test_especial_regularises_only_the_common_use_slice(
     assert year_deduction == _MANUAL_ESPECIAL_YEAR_DEDUCTION
 
 
-def _sectorized_register(*, settled: dict[str, tuple[Decimal, Decimal]]) -> ProrrataRegister:
+def _sectorized_register(
+    *, settled: dict[str, tuple[Decimal, Decimal]], authority: GovernedFactSource
+) -> ProrrataRegister:
     """Two differentiated sectors, each general, with the common entry the apportionment requires.
 
     ``settled`` maps a sector to its year's con-derecho and sin-derecho volumes;
@@ -652,6 +658,7 @@ def _sectorized_register(*, settled: dict[str, tuple[Decimal, Decimal]]) -> Pror
                 con_derecho_volume=con_derecho,
                 sin_derecho_volume=sin_derecho,
                 producing_snapshot_ref=snapshot_ref,
+                authority=authority,
             )
         sectors.append(entry)
     return ProrrataRegister(
@@ -716,7 +723,9 @@ def test_each_differentiated_sector_regularises_at_its_own_definitive_percentage
             modelo=Modelo("303").value,
             period="4T",
             authority_operation=authority_operation,
-            register=_sectorized_register(settled={_SECTOR_A: _SECTOR_A_VOLUMES, _SECTOR_B: _SECTOR_B_VOLUMES}),
+            register=_sectorized_register(
+                settled={_SECTOR_A: _SECTOR_A_VOLUMES, _SECTOR_B: _SECTOR_B_VOLUMES}, authority=authority_operation
+            ),
             transactions=_sector_ledger(),
             filed=_SECTOR_FILED,
         )
@@ -736,7 +745,7 @@ def test_an_unsettled_sector_leaves_the_box_unresolved_and_named(
             modelo=Modelo("303").value,
             period="4T",
             authority_operation=authority_operation,
-            register=_sectorized_register(settled={_SECTOR_A: _SECTOR_A_VOLUMES}),
+            register=_sectorized_register(settled={_SECTOR_A: _SECTOR_A_VOLUMES}, authority=authority_operation),
             transactions=_sector_ledger(),
             filed=_SECTOR_FILED,
         )
@@ -760,7 +769,9 @@ def test_cross_sector_common_use_input_keeps_the_box_unresolved(
             modelo=Modelo("303").value,
             period="4T",
             authority_operation=authority_operation,
-            register=_sectorized_register(settled={_SECTOR_A: _SECTOR_A_VOLUMES, _SECTOR_B: _SECTOR_B_VOLUMES}),
+            register=_sectorized_register(
+                settled={_SECTOR_A: _SECTOR_A_VOLUMES, _SECTOR_B: _SECTOR_B_VOLUMES}, authority=authority_operation
+            ),
             transactions=_sector_ledger(
                 _purchase("common-4t", period="4T", cuota=Decimal("30.00"), classification=_COMMON)
             ),

@@ -6,8 +6,9 @@ canonical writer refuses it. The refusal must reach the person as a sentence in
 their language that names the figures, not as an arithmetic report, and the same
 edit with an agreeing base and IVA amount must be written with its history.
 
-Every case drives the real registered update executor against an in-memory
-catalogue and event history.
+The case here drives the real registered update executor against an in-memory
+catalogue and event history. The refusal is the real encrypted repository's,
+where the rule runs, and is proven there with its sentence and its log line.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ from uuid import UUID
 import pytest
 
 from ....core.external_constants import OutputLanguage
-from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -112,7 +112,9 @@ async def _correct(
 ) -> _Run:
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: BUCKET)
     stored = _office_rent()
-    scenario = ClassificationScenario(TransactionCatalogue.from_transactions((stored,)), operation=operation)
+    scenario = ClassificationScenario(
+        TransactionCatalogue.from_transactions((stored,), authority=operation), operation=operation
+    )
     run = _Run(scenario, stored)
     context = SimpleNamespace(
         identity=SimpleNamespace(
@@ -145,57 +147,6 @@ async def _correct(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
-async def test_a_new_amount_the_split_no_longer_matches_is_refused_with_a_sentence_naming_the_figures(
-    language: OutputLanguage, operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    run = await _correct(operation, monkeypatch, language=language, amount="850")
-
-    assert isinstance(run.result, OperationRefusalEvidence)
-    assert run.result.refusal_code == contracts.LEDGER_UPDATE_VALIDATION_REFUSAL_CODE
-    assert run.events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
-    assert run.detail.outcome == "validation_error"
-    (sentence,) = run.detail.validation_messages
-    assert sentence == tr(
-        "errors.error.ledger_gross_does_not_reconstitute",
-        locale=language.value,
-        reconstituted=Decimal("800.00"),
-        expected=Decimal("850.00"),
-    )
-    assert "800.00" in sentence and "850.00" in sentence
-    for developer_text in ("taxable_base", "iva_amount", "recargo_amount", "--recargo", "to the cent"):
-        assert developer_text not in sentence
-    assert run.scenario.ports.transaction_repository.load().transactions == {run.stored.transaction_id: run.stored}
-    assert run.scenario.ports.bucket_event_repository.load().events == {}
-
-
-class _Lines:
-    """The log sink: the logger delivers on another thread, so the test reads what it was handed."""
-
-    def __init__(self) -> None:
-        self.lines: list[str] = []
-
-    def info(self, template: str, *arguments: object) -> None:
-        self.lines.append(template % arguments)
-
-
-@pytest.mark.asyncio
-async def test_the_refusal_is_logged_with_the_rule_that_refused_and_no_figure(
-    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    sink = _Lines()
-    monkeypatch.setattr(update_operation, "_log", sink)
-
-    await _correct(operation, monkeypatch, amount="850")
-
-    (line,) = sink.lines
-    assert line.startswith("ledger update refused ")
-    assert "ERROR_TRANSACTION_VALIDATION:errors.error.ledger_gross_does_not_reconstitute" in line
-    for figure in ("850", "800", "661", "138"):
-        assert figure not in line
-
-
-@pytest.mark.asyncio
 async def test_a_new_amount_with_a_base_and_iva_amount_that_agree_is_written_with_its_history(
     operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -205,7 +156,7 @@ async def test_a_new_amount_with_a_base_and_iva_amount_that_agree_is_written_wit
     assert run.events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
     assert run.detail.outcome == "updated"
     assert run.detail.result is not None and run.detail.result.bucket_event_ids
-    (saved,) = run.scenario.ports.transaction_repository.load().transactions.values()
+    (saved,) = run.scenario.ports.transaction_repository.load(operation=operation).transactions.values()
     assert (saved.raw.amount, saved.taxable_base, saved.iva_amount) == (
         Decimal("850.00"),
         Decimal("702.48"),

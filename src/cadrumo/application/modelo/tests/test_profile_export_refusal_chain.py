@@ -40,7 +40,9 @@ def _assert_chain_carries_no_stored_value(refused: ProfileSchemaValidationError)
 def test_the_identity_refusal_chain_holds_no_stored_name(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileSchemaValidationError) as refused:
         identity_from_profile_facts(
-            {**_PERSON, "identity.name": _STORED, "identity.surnames": "Gil"}, schema=operation.profile_schema()
+            {**_PERSON, "identity.name": _STORED, "identity.surnames": "Gil"},
+            schema=operation.profile_schema(),
+            authority=operation,
         )
 
     _assert_chain_carries_no_stored_value(refused.value)

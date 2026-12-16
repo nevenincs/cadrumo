@@ -85,7 +85,7 @@ def iva_catalogue_years(*, operation: PinnedAuthorityOperation) -> frozenset[int
         [citation.window for citation in regulation.citations]
         for regulation in bundled_iva_catalogue(
             effective_date=date(operation.supported_filing_years().horizon, 12, 31), operation=operation
-        )
+        ).values()
         if not regulation.legal_basis_exempt
     )
 

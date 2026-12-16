@@ -26,7 +26,9 @@ from ....domain.prorrata_register.register import (
     ProrrataEspecialTransitionEvidence,
     ProrrataRegister,
     ProrrataRegisterEntry,
+    ProrrataRegisterValidationError,
     SectorDefinition,
+    create_prorrata_register,
 )
 from ..errors import (
     AggregationValidationError,
@@ -73,7 +75,9 @@ def _observation(
     )
 
 
-def test_supplier_regime_arrival_uses_only_in_period_canonical_iva_observations() -> None:
+def test_supplier_regime_arrival_uses_only_in_period_canonical_iva_observations(
+    operation: PinnedAuthorityOperation,
+) -> None:
     aggregation = IvaLedgerAggregation(
         period=_DESIGN_Q1,
         observations=(
@@ -85,21 +89,23 @@ def test_supplier_regime_arrival_uses_only_in_period_canonical_iva_observations(
         ),
     )
 
-    arrival = resolve_m303_supplier_regime_arrival(period=_DESIGN_Q1, iva_aggregation=aggregation)
+    arrival = resolve_m303_supplier_regime_arrival(period=_DESIGN_Q1, iva_aggregation=aggregation, authority=operation)
 
     assert arrival.period == _DESIGN_Q1
     assert arrival.recipient_of_cash_accounting_operations is True
     assert arrival.source_ledger_ids == ("supplier-regime-purchase",)
 
 
-def test_supplier_regime_arrival_refuses_mismatched_or_out_of_period_canonical_evidence() -> None:
+def test_supplier_regime_arrival_refuses_mismatched_or_out_of_period_canonical_evidence(
+    operation: PinnedAuthorityOperation,
+) -> None:
     aggregation = IvaLedgerAggregation(period=_DESIGN_Q1, observations=(_observation("supplier-regime"),))
 
     with pytest.raises(
         AggregationValidationError,
         match=r"aggregation\.m303_arrivals\.errors\.supplier_regime_aggregation_period_mismatch",
     ):
-        resolve_m303_supplier_regime_arrival(period=_DESIGN_Q2, iva_aggregation=aggregation)
+        resolve_m303_supplier_regime_arrival(period=_DESIGN_Q2, iva_aggregation=aggregation, authority=operation)
 
     malformed_aggregation = IvaLedgerAggregation(
         period=_DESIGN_Q1,
@@ -115,7 +121,9 @@ def test_supplier_regime_arrival_refuses_mismatched_or_out_of_period_canonical_e
         AggregationValidationError,
         match=r"aggregation\.m303_arrivals\.errors\.supplier_regime_observations_outside_period",
     ):
-        resolve_m303_supplier_regime_arrival(period=_DESIGN_Q1, iva_aggregation=malformed_aggregation)
+        resolve_m303_supplier_regime_arrival(
+            period=_DESIGN_Q1, iva_aggregation=malformed_aggregation, authority=operation
+        )
 
 
 def test_prorrata_transition_arrival_carries_option_register_evidence(operation: PinnedAuthorityOperation) -> None:
@@ -260,7 +268,9 @@ def test_prorrata_transition_arrival_does_not_infer_an_option_from_an_existing_e
     assert arrival.register_evidence == ()
 
 
-def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state() -> None:
+def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state(
+    operation: PinnedAuthorityOperation,
+) -> None:
     entry = ProrrataRegisterEntry(
         ejercicio=_PRORRATA_TRANSITION_DESIGN_EXERCISE,
         regime=ProrrataRegisterRegime.from_registry("general"),
@@ -271,8 +281,8 @@ def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state()
         source_registry_snapshot_refs=(),
     )
 
-    with pytest.raises(ValidationError, match="prior-year especial register state"):
-        ProrrataRegister(entries=(entry,))
+    with pytest.raises(ProrrataRegisterValidationError, match="prior-year especial register state"):
+        create_prorrata_register(entries=(entry,), authority=operation)
 
 
 def test_prorrata_transition_arrival_accepts_a_revocation_after_the_prior_especial_state(

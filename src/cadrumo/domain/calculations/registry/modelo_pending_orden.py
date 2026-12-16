@@ -76,6 +76,7 @@ class PendingEjercicioOrden(RegistryModel):
                 _publication_year_message(
                     self.filing_year,
                     self.expected_publication_year,
+                    authority=require_governed_fact_authority(None, subject="pending Orden publication year"),
                 )
             )
         return self
@@ -87,7 +88,7 @@ class PendingEjercicioOrden(RegistryModel):
 _PENDING_ORDEN_VOCABULARY_FACT_ID = "modelo-pending-" + "orden-vocabulary"
 
 
-def pending_orden_vocabulary(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+def pending_orden_vocabulary(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Resolve pending-filing vocabulary through the governed mapping seam."""
     from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
     from .schema_base import DateAxis
@@ -105,8 +106,10 @@ def pending_orden_vocabulary(*, authority: GovernedFactSource | None = None) -> 
     return vocabulary.resolve_support_envelope_entries(selected_authority)
 
 
-def _publication_year_message(filing_year: int, expected_publication_year: int) -> str:
-    template = pending_orden_vocabulary().get("publication_year_error.template")
+def _publication_year_message(
+    filing_year: int, expected_publication_year: int, *, authority: GovernedFactSource
+) -> str:
+    template = pending_orden_vocabulary(authority=authority).get("publication_year_error.template")
     if not (template is not None and template):
         raise RegistryValidationError("registry vocabulary is missing a publication-year declaration message")
     return template.format(

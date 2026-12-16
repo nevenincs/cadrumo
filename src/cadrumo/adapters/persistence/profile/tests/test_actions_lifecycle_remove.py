@@ -40,7 +40,7 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -62,11 +62,13 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
     invoice_repository.save(
         build_invoice_catalogue(
             (purchase_evidence.model_copy(update={"linked_transaction_ids": (created.ref.transaction_id,)}),),
         ),
+        operation=operation,
     )
 
     removed = remove_manual_transaction(
@@ -85,8 +87,8 @@ def test_remove_manual_transaction_deletes_row_detaches_purchase_evidence_and_em
 
     assert removed.removed is True
     assert removed.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
-    assert transaction_repository.load().transactions == {}
-    detached = invoice_repository.load().get(purchase_evidence.invoice_id)
+    assert transaction_repository.load(operation=operation).transactions == {}
+    detached = invoice_repository.load(operation=operation).get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
     # The detach and the removal share the same removal instant, so their
@@ -114,9 +116,7 @@ def test_remove_manual_transaction_dry_run_reports_without_mutation(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository, created = create_manual_row(
-        secure_objects,
-        description="dry run row",
-        idempotency_key="remove-dry-run",
+        secure_objects, description="dry run row", idempotency_key="remove-dry-run", operation=operation
     )
 
     report = remove_manual_transaction(
@@ -134,7 +134,7 @@ def test_remove_manual_transaction_dry_run_reports_without_mutation(
 
     assert report.dry_run is True
     assert report.removed is False
-    assert transaction_repository.load().get(created.ref.transaction_id) is not None
+    assert transaction_repository.load(operation=operation).get(created.ref.transaction_id) is not None
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
         BucketEventType.LEDGER_TRANSACTION_CREATED,
     ]
@@ -206,6 +206,7 @@ def test_remove_manual_transaction_with_eight_attachments_can_construct_its_own_
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
 
     removed = remove_manual_transaction(
@@ -222,7 +223,7 @@ def test_remove_manual_transaction_with_eight_attachments_can_construct_its_own_
     )
 
     assert removed.removed is True
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=operation).transactions == {}
     # The removal summary and the per-attachment detach events share the same
     # removal instant, so their relative order is the content-addressed
     # event_id tie-break (bucket_event_order_key), not a positional contract.

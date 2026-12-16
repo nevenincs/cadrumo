@@ -90,7 +90,9 @@ class LedgerClassifyExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
+            transaction_id, catalogue = open_stored_transaction(
+                payload.transaction_id, ports.transaction_repository, operation=operation
+            )
             current = catalogue.transactions[transaction_id]
             patch = build_manual_classification_patch(
                 payload,
@@ -112,6 +114,7 @@ class LedgerClassifyExecutor:
                     bucket_event_ids=(),
                 ),
                 language=payload.output_language,
+                authority=operation,
             )
             return ports, catalogue, transaction_id, patch
 
@@ -155,7 +158,7 @@ class LedgerClassifyExecutor:
                     await context.events.effect(OperationEffect.NONE)
                     return await refuse(exc)
                 projection = classification_result_from_action(
-                    payload.profile_id, result, language=payload.output_language
+                    payload.profile_id, result, language=payload.output_language, authority=ports.operation
                 )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE

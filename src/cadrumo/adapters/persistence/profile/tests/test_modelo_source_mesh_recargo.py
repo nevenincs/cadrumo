@@ -7,6 +7,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 import cadrumo.application.aggregation.modelo_bindings_iva as modelo_bindings
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -16,10 +17,11 @@ from .....application.aggregation.source_mesh import CalculationSourceContext
 from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from .....core.period import Period
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind as CatalogueInvoiceKind
 from .....domain.transactions.date_partition import LedgerDatePartition
@@ -37,15 +39,17 @@ _BUCKET_ID = "28282828-2828-4828-8828-282828282828"
 
 
 class _EmptyInvoiceCatalogueReader:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
 class _EmptyTransactionCatalogueReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
@@ -97,6 +101,7 @@ def _recargo_invoice(invoice_number: str, *, issued_at: date, taxable_base: Deci
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": CatalogueInvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -133,6 +138,7 @@ def test_an_invoice_recargo_is_declared_though_the_ledger_carries_none(
         build_invoice_catalogue(
             (_recargo_invoice("RECARGO-1T", issued_at=date(2025, 2, 10), taxable_base=Decimal("10000.00")),),
         ),
+        operation=pinned_operation_for_tests(),
     )
 
     with bundled_indexed_authority().operation() as operation:
@@ -184,6 +190,7 @@ def test_an_issued_invoice_with_two_rates_is_one_record_the_resolution_rests_on(
     iva_total = sum((line.iva_amount for line in lines), Decimal("0"))
     invoice = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": CatalogueInvoiceKind.ISSUED,
             "invoice_number": "MULTIRATE-1T",
@@ -202,7 +209,7 @@ def test_an_issued_invoice_with_two_rates_is_one_record_the_resolution_rests_on(
     )
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    invoice_repo.save(build_invoice_catalogue((invoice,)))
+    invoice_repo.save(build_invoice_catalogue((invoice,)), operation=pinned_operation_for_tests())
 
     with bundled_indexed_authority().operation() as operation:
         resolution = LedgerIvaAggregationSourceResolver(

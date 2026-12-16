@@ -43,6 +43,7 @@ from ....core.aggregation import LedgerIncomeGrounding
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     resolve_ledger_renta_income_aggregation_binding_values,
 )
@@ -63,6 +64,14 @@ from .renta_income_aggregation_support import (
     raw_transaction,
 )
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 _YEAR = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -81,7 +90,7 @@ _VALUE_DATE = date(_YEAR, 2, 15)
 _PERIOD = Period.from_year_and_code(_YEAR, "1T")
 
 
-def test_the_scenario_figures_satisfy_the_canonical_invoice_identity() -> None:
+def test_the_scenario_figures_satisfy_the_canonical_invoice_identity(operation: PinnedAuthorityOperation) -> None:
     """The fixture numbers are internally consistent before anything consumes them.
 
     Cheap, and it is the difference between a scenario grounded in invoice
@@ -109,7 +118,9 @@ def test_the_scenario_figures_satisfy_the_canonical_invoice_identity() -> None:
     assert Decimal("1210.00") == _TOTAL
     assert Decimal("1060.00") == _CASH
     assert (_BASE * Decimal("0.21")).quantize(Decimal("0.01")) == _CUOTA
-    statutory_retencion_rate = load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate
+    statutory_retencion_rate = load_retencion_actividades_rates(
+        effective_date=_VALUE_DATE, authority=operation
+    ).general_rate
     assert (_BASE * statutory_retencion_rate).quantize(Decimal("0.01")) == _RETENCION
 
 
@@ -214,6 +225,7 @@ def test_a_grounded_invoice_reconciles_across_income_retenciones_and_iva() -> No
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     iva = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
@@ -287,6 +299,7 @@ def test_an_ungrounded_invoice_is_never_silently_dropped_nor_silently_folded() -
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     iva = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
@@ -322,6 +335,7 @@ def test_the_ungrounded_invoice_costs_the_taxpayer_in_both_directions_at_once() 
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     observation = income.observations[0]
 
@@ -504,6 +518,7 @@ def test_the_filed_figures_close_the_invoice_identity() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     iva = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
@@ -600,6 +615,7 @@ def test_the_two_modelos_draw_the_same_base_from_one_invoice(
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=authority_operation,
     )
     iva = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 

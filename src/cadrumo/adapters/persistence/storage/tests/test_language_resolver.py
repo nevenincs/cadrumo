@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -49,6 +50,7 @@ def isolated_language_state(tmp_path: Path) -> Iterator[str]:
             passphrase=test_value,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -131,6 +133,7 @@ def test_a_language_fact_write_mirrors_the_bucket_hint(isolated_language_state: 
         changes=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value="ca"),),
         door=ProfileFactWriteDoor.MANAGER_FIELD,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
 
     assert resolve_profile_output_language_hint(bucket_id) == "ca"
@@ -154,6 +157,7 @@ def test_clearing_the_language_fact_clears_the_hint(isolated_language_state: str
         changes=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value="ca"),),
         door=ProfileFactWriteDoor.MANAGER_FIELD,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     assert resolve_profile_output_language_hint(bucket_id) == "ca"
 
@@ -162,6 +166,7 @@ def test_clearing_the_language_fact_clears_the_hint(isolated_language_state: str
         changes=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value=None),),
         door=ProfileFactWriteDoor.MANAGER_FIELD,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
 
     assert resolve_profile_output_language_hint(bucket_id) is None

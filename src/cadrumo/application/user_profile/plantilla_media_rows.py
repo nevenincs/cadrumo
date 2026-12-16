@@ -108,12 +108,11 @@ def _load(
     profile_id: str,
     profile_decode_context: ProfileDecodeContext,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     return ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
 
 
@@ -124,7 +123,7 @@ def _publish(
     record: UserProfileRecord,
     surface: PlantillaMediaWriteSurface,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     if surface is PlantillaMediaWriteSurface.CLI:
         return apply_profile_fact_changes(
@@ -166,7 +165,7 @@ def set_plantilla_media_year(
     profile_decode_context: ProfileDecodeContext,
     expected_revision: int | None = None,
     expected_content_digest: ContentDigest | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PlantillaMediaMutation:
     """Declare or replace one year's average workforce with its commit witness."""
     record = _load(profile_id, profile_decode_context, authority=authority)
@@ -200,7 +199,7 @@ def remove_plantilla_media_year(
     profile_decode_context: ProfileDecodeContext,
     expected_revision: int | None = None,
     expected_content_digest: ContentDigest | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PlantillaMediaMutation:
     """Withdraw one declared year and return its commit witness.
 

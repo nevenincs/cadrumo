@@ -67,7 +67,7 @@ from .llm_review_writer_projection import (
     project_ledger_llm_writer_result,
     validate_ledger_llm_writer_effect,
 )
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 
 
 def ledger_llm_review_schemas(
@@ -146,6 +146,7 @@ def apply_reviewed_classification(
             actor=actor,
             ports=ports,
             expected_current=baseline,
+            operation=operation,
         )
 
 
@@ -287,11 +288,17 @@ async def _commit_reviewed_decision(
                     ports=ports.ledger,
                     settings=ports.settings,
                     expected_current=baseline,
+                    operation=context.authority_operation,
                 )
 
         try:
             written = await asyncio.to_thread(write)
-        except (LedgerPersistenceConflictError, TransactionNotFoundError, TransactionValidationError):
+        except (
+            LedgerPersistenceConflictError,
+            TransactionNotFoundError,
+            TransactionValidationError,
+            LedgerWriteRefusedBeforeWriteError,
+        ):
             await context.events.effect(OperationEffect.NONE)
             raise
         effect = validate_ledger_llm_writer_effect(
@@ -305,10 +312,7 @@ async def _commit_reviewed_decision(
         def project() -> LedgerLlmOperationResult:
             with validating_governed_facts(context.authority_operation):
                 return project_ledger_llm_writer_result(
-                    written,
-                    operand=operand,
-                    baseline=baseline,
-                    digest=digest,
+                    written, operand=operand, baseline=baseline, digest=digest, authority=context.authority_operation
                 )
 
         result = await asyncio.to_thread(project)
@@ -360,7 +364,7 @@ class LedgerLlmReviewExecutor:
         def acquire() -> LedgerLlmReviewedOperand:
             with validating_governed_facts(context.authority_operation):
                 transaction_id, catalogue = open_stored_transaction(
-                    payload.transaction_id, ports.ledger.transaction_repository
+                    payload.transaction_id, ports.ledger.transaction_repository, operation=context.authority_operation
                 )
                 baseline = catalogue.transactions[transaction_id]
                 suggest = (

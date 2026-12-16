@@ -33,6 +33,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.justificante import JustificanteRepository
 from ....adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.calculations.cross_period_clean_state import (
     attestable_carry_binding_ids,
     evaluate_cross_period_clean_state,
@@ -159,7 +160,7 @@ def _statements(work: SeededOperatorWork, *, turnover: Decimal | None) -> tuple[
         snapshot,
         operation=work.operation,
         observation_repository=work.ports.observation_repository,
-        filing_catalogue=work.ports.filing_repository.load(),
+        filing_catalogue=work.ports.filing_repository.load(operation=published_authority_operation()),
     )
     others = tuple(
         ModeloBindingEditIntentV1(

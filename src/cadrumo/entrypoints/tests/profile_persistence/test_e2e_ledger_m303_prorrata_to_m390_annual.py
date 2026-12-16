@@ -108,9 +108,13 @@ __all__ = ["bucket_id", "secure_objects"]
 
 def _prorrata_draft(secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> CalculationRevision:
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10")
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     _, calculation = calculate_m303_quarter(secure_objects, period="1T", operation=operation)
     return calculation.revision
@@ -141,10 +145,10 @@ def test_verification_rechecks_a_prorrata_register_change_after_workflow(
 
     def gate_then_change_provisional(**kwargs) -> WorkflowResult:
         result = run_gate(**kwargs)
-        current = register.load()
+        current = register.load(operation=operation)
         (entry,) = current.entries
         revised = entry.model_copy(update={"provisional_percentage": Decimal("74")})
-        register.save(current.model_copy(update={"entries": (revised,)}))
+        register.save(current.model_copy(update={"entries": (revised,)}), operation=operation)
         return result
 
     monkeypatch.setattr(verification_actions, "run_revision_workflow_gate", gate_then_change_provisional)
@@ -199,11 +203,13 @@ def test_general_prorrata_settles_in_the_fourth_quarter_and_folds_into_m390(
     restates the settlement box and sums the per-period deductions.
     """
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
         secure_objects,
         facts_by_period=PRORRATA_QUARTER_FACTS,
         received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
 
     filed: dict[str, CalculationRevision] = {}
@@ -245,11 +251,13 @@ def test_settlement_quarter_without_filed_earlier_quarter_leaves_casilla_44_unre
     note refuses checking, exporting and recording the declaration.
     """
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
         secure_objects,
         facts_by_period=PRORRATA_QUARTER_FACTS,
         received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)
@@ -301,11 +309,13 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
     check, and the form still reads the box as not worked out.
     """
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
         secure_objects,
         facts_by_period=PRORRATA_QUARTER_FACTS,
         received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)
@@ -340,7 +350,8 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     catalogue = cr_repo.load(operation=operation)
     cr_repo.save(
-        catalogue.model_copy(update={"revisions": {**catalogue.revisions, legacy.calculation_revision_id: legacy}})
+        catalogue.model_copy(update={"revisions": {**catalogue.revisions, legacy.calculation_revision_id: legacy}}),
+        operation=operation,
     )
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     current_unit = wu_repo.load().get(work_unit.work_unit_id)
@@ -398,9 +409,13 @@ def test_a_register_prorrata_percentage_is_a_governed_source_and_raises_no_tier_
     silent on a calculation that did apply the register.
     """
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10")
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
 
     settled: BucketAggregationCalculationResult | None = None
@@ -450,9 +465,13 @@ def test_an_operator_value_over_an_unresolved_regularisation_raises_no_tier_dive
     operator's value is used without a divergence being raised.
     """
     store_profile(secure_objects)
-    save_general_prorrata_register(secure_objects)
+    save_general_prorrata_register(secure_objects, operation=operation)
     persist_year_of_invoices(
-        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10")
+        secure_objects,
+        facts_by_period=PRORRATA_QUARTER_FACTS,
+        received_rate_percent=Decimal("10"),
+        authority=operation,
+        operation=operation,
     )
     for period in ("2T", "3T"):
         calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)

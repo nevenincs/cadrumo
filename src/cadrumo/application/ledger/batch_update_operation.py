@@ -179,7 +179,7 @@ class LedgerBatchUpdateExecutor:
                     now=now(),
                 )
             require_reviewed_plan(plan, payload.reviewed_plan_digest)
-            return plan, write_batch_update(bucket_id=bucket_id, plan=plan, ports=tracked)
+            return plan, write_batch_update(bucket_id=bucket_id, plan=plan, ports=tracked, operation=operation)
 
         try:
             plan, event_ids = await run_with_ledger_commit_fence(

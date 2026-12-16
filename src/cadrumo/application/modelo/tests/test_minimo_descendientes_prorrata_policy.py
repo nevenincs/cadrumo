@@ -12,6 +12,7 @@ import pytest
 
 from cadrumo.domain.contribuyente.renta_codes import RentaMaritalStatus
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..profile_derived_facts import (
     married_status_codes,
     partnered_status_codes,
@@ -21,7 +22,7 @@ from ..profile_derived_facts import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 
-def test_the_partnered_tokens_carry_no_foreign_vocabulary() -> None:
+def test_the_partnered_tokens_carry_no_foreign_vocabulary(authority_operation: PinnedAuthorityOperation) -> None:
     """The token sets must hold only values this field can store.
 
     A word form here is not merely dead: it gives a test a way to match on a
@@ -29,13 +30,17 @@ def test_the_partnered_tokens_carry_no_foreign_vocabulary() -> None:
     unnoticed. Deriving the sets from the enum makes that unrepresentable, and
     this asserts the derivation rather than the current contents.
     """
-    storable = set(RentaMaritalStatus.form_codes().values())
+    storable = set(RentaMaritalStatus.form_codes(authority=authority_operation).values())
     for name, tokens in (
-        ("married", married_status_codes()),
-        ("partnered", partnered_status_codes()),
-        ("unmarried", unmarried_status_codes()),
+        ("married", married_status_codes(authority=authority_operation)),
+        ("partnered", partnered_status_codes(authority=authority_operation)),
+        ("unmarried", unmarried_status_codes(authority=authority_operation)),
     ):
         assert tokens <= storable, f"{name} set carries tokens the schema cannot store: {sorted(tokens - storable)}"
     # Married and unmarried partition the enum: no code is both, none is neither.
-    assert storable == married_status_codes() | unmarried_status_codes()
-    assert not married_status_codes() & unmarried_status_codes()
+    assert storable == married_status_codes(authority=authority_operation) | unmarried_status_codes(
+        authority=authority_operation
+    )
+    assert not married_status_codes(authority=authority_operation) & unmarried_status_codes(
+        authority=authority_operation
+    )

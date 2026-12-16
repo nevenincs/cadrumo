@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -138,7 +139,9 @@ def test_canonical_compiler_validator_reports_a_missing_migrated_fact() -> None:
 
     expected = "retired-provider fact 'liva-art-161:recargo-rate-general' is not authored"
     with pytest.raises(RegistryValidationError, match=expected):
-        RegistryValidator(malformed_catalogues, source_root=bundled_path()).validate_registry(())
+        RegistryValidator(malformed_catalogues, source_root=bundled_path()).validate_registry(
+            (), authority=pinned_operation_for_tests()
+        )
 
 
 def test_real_resolution_tracks_known_legal_change_boundaries() -> None:

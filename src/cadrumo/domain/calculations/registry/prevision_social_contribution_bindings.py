@@ -30,6 +30,7 @@ from .ledger_binding_validation import ledger_binding_build_diagnostics, ledger_
 
 if TYPE_CHECKING:
     from ....core.casilla_id import CasillaId
+    from .governed_fact_scope import GovernedFactSource
     from .ids import BindingId
     from .schema import BindingDefinition, ModeloRevision
 
@@ -65,7 +66,9 @@ def _validate_definition(binding: BindingDefinition) -> None:
         )
 
 
-def validate_prevision_social_contribution_binding(binding: BindingDefinition) -> list[str]:
+def validate_prevision_social_contribution_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``prevision_social_contribution`` binding at registry-build time.
 
     Returns:

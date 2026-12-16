@@ -86,11 +86,12 @@ def _command(index: int, *, group: str | None = None) -> ManualLedgerTransaction
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred(), operation=operation)
+        for index in range(_SEEDED)
     )
-    repository.insert_with_secure_object_writes(rows, ())
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
     return [row.transaction_id for row in rows]
 
 
@@ -121,6 +122,7 @@ def _listed(
     *filters: str,
     group: str | None = None,
     descending: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[list[str], int]:
     """Follow a listing page by page and return its ids in the order served, with the total it states."""
     served: list[str] = []
@@ -138,6 +140,7 @@ def _listed(
             ),
             bucket_id=BUCKET_ID,
             ports=ports,
+            operation=operation,
         )
         assert len(page.results) <= _PAGE
         served.extend(item.transaction.transaction_id for item in page.results)
@@ -178,13 +181,13 @@ def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_l
     keep: Callable[[int], bool],
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     ports = _read_ports(secure_objects, transactions, authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     filters = tuple(facet.format(year=_anchor_year()) for facet in filters)
-    ascending, total = _listed(ports, *filters, group=group)
-    descending, total_descending = _listed(ports, *filters, group=group, descending=True)
+    ascending, total = _listed(ports, *filters, group=group, operation=authority_operation)
+    descending, total_descending = _listed(ports, *filters, group=group, descending=True, operation=authority_operation)
 
     expected = _expected(seeded, keep)
     assert ascending == expected
@@ -192,9 +195,11 @@ def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_l
     assert total == total_descending == len(expected)
 
 
-def test_the_keyed_rows_name_neither_a_fact_nor_its_value(secure_objects: SecureObjectRepository) -> None:
+def test_the_keyed_rows_name_neither_a_fact_nor_its_value(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, _ = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
 
     with secure_objects.engine.begin() as connection:
         keys = [str(key) for (key,) in connection.execute(text("SELECT facet_key FROM ledger_transaction_facet"))]
@@ -211,7 +216,7 @@ def test_a_row_edited_or_removed_changes_the_listings_in_its_own_write(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     # Row 1 is in no group and row 8 is in the group.
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
@@ -222,14 +227,14 @@ def test_a_row_edited_or_removed_changes_the_listings_in_its_own_write(
             ports=action_ports,
             occurred_at=_occurred() + timedelta(hours=1),
         ).transaction.transaction_id
-        removed = transactions.load_by_ids((seeded[8],)).transactions[seeded[8]]
-        transactions.remove_if_current_with_secure_object_writes(removed, ())
+        removed = transactions.load_by_ids((seeded[8],), operation=authority_operation).transactions[seeded[8]]
+        transactions.remove_if_current_with_secure_object_writes(removed, (), operation=authority_operation)
     assert regrouped == seeded[1]
     ports = _read_ports(secure_objects, transactions, authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
-    grouped, grouped_total = _listed(ports, group=_GROUP)
-    ungrouped, ungrouped_total = _listed(ports, group="")
+    grouped, grouped_total = _listed(ports, group=_GROUP, operation=authority_operation)
+    ungrouped, ungrouped_total = _listed(ports, group="", operation=authority_operation)
 
     expected_grouped = _expected(seeded, lambda index: index == 1 or (_grouped(index) and index != 8))
     assert grouped == expected_grouped
@@ -244,23 +249,23 @@ def test_a_bucket_without_facet_rows_is_refused_until_they_are_read_from_its_row
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     transactions, _ = repositories(secure_objects)
-    seeded = _seed(transactions)
+    seeded = _seed(transactions, operation=authority_operation)
     ports = _read_ports(secure_objects, transactions, authority_operation)
     # A bucket indexed before the facet table existed holds no facet rows at all.
     with secure_objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_facet"))
 
     with pytest.raises(ProfileStoreNeedsUpgradeError):
-        _listed(ports, "direction=incoming")
-    unfiltered, _ = _listed(ports)
-    transactions.adopt_stored_layout()
+        _listed(ports, "direction=incoming", operation=authority_operation)
+    unfiltered, _ = _listed(ports, operation=authority_operation)
+    transactions.adopt_stored_layout(operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         adopted = connection.execute(text("SELECT COUNT(*) FROM ledger_transaction_facet")).scalar_one()
-    transactions.adopt_stored_layout()
+    transactions.adopt_stored_layout(operation=authority_operation)
     with secure_objects.engine.begin() as connection:
         readopted = connection.execute(text("SELECT COUNT(*) FROM ledger_transaction_facet")).scalar_one()
     _refuse_whole_ledger_reads(transactions, monkeypatch)
-    incoming, total = _listed(ports, "direction=incoming")
+    incoming, total = _listed(ports, "direction=incoming", operation=authority_operation)
 
     assert unfiltered == seeded
     assert adopted == readopted == _SEEDED * 5 + 1

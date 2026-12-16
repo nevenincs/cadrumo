@@ -131,14 +131,18 @@ def prepare_invoice_evidence_conformance_case(
 
 
 def assert_invoice_evidence_confirmation_persisted(
-    case: InvoiceEvidenceConformanceCase, result: LedgerEvidenceConfirmProjection, *, operation_id: str
+    case: InvoiceEvidenceConformanceCase,
+    result: LedgerEvidenceConfirmProjection,
+    *,
+    operation_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Compare the full disclosure with encrypted invoice, link and audit records."""
     assert case.prepared is not None
     prepared = case.prepared
     with bundled_indexed_authority().operation() as operation:
         ports = build_invoice_evidence_operation_ports(bucket_id=prepared.bucket_id, operation=operation)
-    catalogue = InvoiceCatalogueRepository(bucket_id=prepared.bucket_id).load()
+    catalogue = InvoiceCatalogueRepository(bucket_id=prepared.bucket_id).load(operation=operation)
     assert len(catalogue.invoices) == 1
     stored = catalogue.invoices[prepared.candidate.invoice_id]
     assert stored == prepared.candidate.model_copy(
@@ -168,7 +172,11 @@ def assert_invoice_evidence_confirmation_persisted(
     assert tuple(document.attachment_id for document in result.confirmation.invoice.documents) == (
         prepared.preparation.attachment_id,
     )
-    assert result.confirmation == InvoiceConfirmationProjectionV1.from_result(canonical, documents=documents)
+    with bundled_indexed_authority().operation() as projection_operation:
+        projection = InvoiceConfirmationProjectionV1.from_result(
+            canonical, documents=documents, authority=projection_operation
+        )
+    assert result.confirmation == projection
 
 
 __all__ = [

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Never, override
@@ -17,6 +18,7 @@ from ....domain.attachments.models import Attachment
 from ....domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..evidence import PurchaseInvoiceEvidence
 from ..evidence_errors import PurchaseInvoiceEvidenceInputError
 from ..evidence_ingestion_operation_ports import LedgerEvidenceIngestionPorts
@@ -269,7 +271,8 @@ class Subject(ActionSubject):
             row = next(row for row in self.evidence.rows if row.evidence_id == evidence_id)
             return resolve_purchase_invoice_evidence_input(row, store=self.store, ports=input_ports)
 
-        def structured(data: bytes) -> StructuredInvoiceRecord:
+        def structured(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+            del authority
             if self.revoke_reader:
                 self.fence.deny = True
                 before_read()
@@ -290,6 +293,7 @@ class Subject(ActionSubject):
                 invoice_classification=None,
                 rectifies_invoice_number=None,
                 invoice_date="2026-01-01",
+                issued_on=date(2026, 1, 1),
                 currency="EUR",
                 taxable_base=Decimal("100"),
                 iva_amount=Decimal("21"),
@@ -297,7 +301,7 @@ class Subject(ActionSubject):
                 recargo_amount=None,
                 retencion_amount=None,
                 suplidos_amount=None,
-                iva_category="S",
+                iva_category_code="S",
                 regime_legend=None,
                 record_text="Synthetic structured invoice",
                 lines=(),

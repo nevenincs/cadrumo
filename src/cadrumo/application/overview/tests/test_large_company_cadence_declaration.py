@@ -64,14 +64,14 @@ at all. Their cadence is asserted through the schedule evaluator instead.
 
 def _profile(operation: PinnedAuthorityOperation, *, answer: bool | None) -> TaxpayerProfile:
     record = large_company_record(operation, answer=answer)
-    return projection_for_taxpayer(record, schema=operation.profile_schema())
+    return projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
 
 
 def _calendar(operation: PinnedAuthorityOperation, *, answer: bool | None) -> OverviewCalendar:
     record = large_company_record(operation, answer=answer)
     schema = operation.profile_schema()
     return build_overview_calendar(
-        projection_for_taxpayer(record, schema=schema),
+        projection_for_taxpayer(record, schema=schema, authority=operation),
         _RANGE,
         operation=operation,
         today=_TODAY,

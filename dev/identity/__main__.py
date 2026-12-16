@@ -18,6 +18,8 @@ import sys
 from collections import Counter
 from collections.abc import Sequence
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.paths import REPO_ROOT
 
 from .catalogue_gate import GATE_SUFFIXES, ConventionScan, scan_convention
@@ -67,8 +69,8 @@ def _print_blocking(scan: TreeScan) -> None:
         print(f"  {fragment:28s} {count:6d}   {reason}")
 
 
-def _print_advisory(files: Sequence[CandidateFile]) -> None:
-    advisory = advisory_findings(_REPO_ROOT, files=files)
+def _print_advisory(files: Sequence[CandidateFile], *, authority: GovernedFactSource) -> None:
+    advisory = advisory_findings(_REPO_ROOT, files=files, authority=authority)
     print(f"\nadvisory, outside the blocking scope: {len(advisory)} occurrences")
     for bucket, count in sorted(Counter(main___bucket(finding.path) for finding in advisory).items()):
         print(f"  {bucket:34s} {count:6d}")
@@ -96,12 +98,16 @@ def main() -> int:
     # about which files existed.
     files = repository_files(_REPO_ROOT, suffixes=SCANNED_SUFFIXES)
 
-    scan = scan_tree(_REPO_ROOT, files=files)
-    _print_blocking(scan)
-    _print_advisory(files)
+    # One lease for the whole report: every checksum in both sections reads the same generation.
+    with bundled_indexed_authority().operation() as operation:
+        scan = scan_tree(_REPO_ROOT, files=files, authority=operation)
+        _print_blocking(scan)
+        _print_advisory(files, authority=operation)
 
-    convention = scan_convention(_REPO_ROOT, files=repository_files(_REPO_ROOT, suffixes=GATE_SUFFIXES))
-    _print_convention(convention)
+        convention = scan_convention(
+            _REPO_ROOT, files=repository_files(_REPO_ROOT, suffixes=GATE_SUFFIXES), authority=operation
+        )
+        _print_convention(convention)
 
     return 1 if scan.findings or convention.findings or convention.unreadable else 0
 

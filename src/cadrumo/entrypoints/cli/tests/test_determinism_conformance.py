@@ -33,6 +33,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
@@ -49,6 +50,7 @@ from ....core.json_contract import Notice, NoticeSeverity, emit_json_success
 from ....core.observability.tests.envelope_capture import capture_envelopes
 from ....core.observability.tests.fingerprint import compute_db_sha256
 from ....core.time.clock import frozen_clock
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import TransactionDirection
 from ....tests.env_scope import scoped_cwd
 from ....tests.golden_comparison import canonicalise, differing_field_names, differing_paths, mask_document
@@ -106,7 +108,7 @@ def _idempotent_command() -> ManualLedgerTransactionCommand:
     )
 
 
-def _emit_ledger_add(profile: TestRuntimeProfile) -> dict[str, object]:
+def _emit_ledger_add(profile: TestRuntimeProfile, *, operation: PinnedAuthorityOperation) -> dict[str, object]:
     """Drive one real ``ledger add`` and capture its emitted envelope document.
 
     Builds the ``LedgerAddResult`` exactly as the CLI leaf does (same application
@@ -122,9 +124,7 @@ def _emit_ledger_add(profile: TestRuntimeProfile) -> dict[str, object]:
         bucket_event_repository=events,
     ) as ports:
         result = create_manual_transaction(
-            _idempotent_command(),
-            ports=ports,
-            occurred_at=_INSTANT,
+            _idempotent_command(), ports=ports, occurred_at=_INSTANT, operation=operation
         )
     payload = LedgerAddResult.model_validate(
         {
@@ -132,7 +132,7 @@ def _emit_ledger_add(profile: TestRuntimeProfile) -> dict[str, object]:
             "transaction_id": result.ref.transaction_id,
             "bucket_event_ids": list(result.bucket_event_ids),
             "review_status": ledger_transaction_review_status(result.transaction),
-            "transaction": ledger_transaction_payload(result.transaction).model_dump(mode="json"),
+            "transaction": ledger_transaction_payload(result.transaction, authority=operation).model_dump(mode="json"),
         },
     )
     notices: list[Notice] = []
@@ -182,9 +182,11 @@ def _emit_evidence_add(storage_root: Path, pdf: Path) -> dict[str, object]:
 class TestEnrolledCommandDeterminism:
     def test_ledger_add_retried_noop_envelope_replays_byte_identical(self, tmp_path: Path) -> None:
         with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile, frozen_clock(_INSTANT):
-            _emit_ledger_add(profile)  # first add: creates the row
-            first_noop = _emit_ledger_add(profile)  # guarded no-op retry
-            second_noop = _emit_ledger_add(profile)  # a second guarded no-op retry
+            _emit_ledger_add(profile, operation=pinned_operation_for_tests())  # first add: creates the row
+            first_noop = _emit_ledger_add(profile, operation=pinned_operation_for_tests())  # guarded no-op retry
+            second_noop = _emit_ledger_add(
+                profile, operation=pinned_operation_for_tests()
+            )  # a second guarded no-op retry
 
         # Two no-op retries of the same clock-free-keyed add emit an identical
         # envelope (same content-addressed transaction_id, empty bucket_event_ids,
@@ -204,9 +206,7 @@ class TestEnrolledCommandDeterminism:
                 bucket_event_repository=events,
             ) as ports:
                 create_manual_transaction(
-                    command,
-                    ports=ports,
-                    occurred_at=_INSTANT,
+                    command, ports=ports, occurred_at=_INSTANT, operation=pinned_operation_for_tests()
                 )
             db_after_create = _committed_db_fingerprint(profile, tmp_path / "db-snap-create")
 
@@ -217,9 +217,7 @@ class TestEnrolledCommandDeterminism:
                 bucket_event_repository=events,
             ) as ports:
                 second = create_manual_transaction(
-                    command,
-                    ports=ports,
-                    occurred_at=_INSTANT,
+                    command, ports=ports, occurred_at=_INSTANT, operation=pinned_operation_for_tests()
                 )
             assert second.bucket_event_ids == ()  # the guarded-idempotent no-op signal
             db_after_retry = _committed_db_fingerprint(profile, tmp_path / "db-snap-retry")

@@ -227,7 +227,7 @@ async def test_a_session_whose_identity_is_not_the_active_profile_publishes_noth
             async with AeatAuthenticator(
                 settings, credentials=unnamed_certificate_credentials(settings), browser_session_factory=factory
             ) as authenticator:
-                await authenticator.authenticate()
+                await authenticator.authenticate(authority=operation)
             stored = session_store.load(session_path())
             assert stored is not None
             baseline = ViewSessionBaseline(

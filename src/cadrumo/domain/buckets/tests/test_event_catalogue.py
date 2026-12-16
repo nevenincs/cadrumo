@@ -70,7 +70,7 @@ def _build_event(
 def test_empty_catalogue_is_constructible_and_iterates_to_nothing() -> None:
     catalogue = BucketEventHistoryCatalogue()
     assert len(catalogue) == 0
-    assert tuple(catalogue) == ()
+    assert tuple(catalogue.values()) == ()
     assert catalogue.for_bucket(_BUCKET_A) == ()
     assert catalogue.for_object(object_type=BucketEventObjectType.WORK_UNIT, object_id="anything") == ()
 

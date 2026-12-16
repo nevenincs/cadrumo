@@ -28,7 +28,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.config import override_settings
 from ...core.i18n.render import tr
@@ -62,8 +62,14 @@ if TYPE_CHECKING:
     from ...domain.user_profile.schema import ProfileSchemaDefinition
     from ..prevision_social_contribution.ports import PrevisionSocialPortsFactory
 
-type LedgerRowsLoader = Callable[[str], Iterable[Transaction]]
-"""Read every ledger row of one profile, in any lifecycle state, without writing it."""
+
+class LedgerRowsLoader(Protocol):
+    """Read every ledger row of one profile, in any lifecycle state, without writing it."""
+
+    def __call__(self, profile_id: str, /, *, operation: PinnedAuthorityOperation) -> Iterable[Transaction]:
+        """Return the rows of ``profile_id`` decoded under ``operation``."""
+        ...
+
 
 type WorkUnitsLoader = Callable[[str], Iterable[WorkUnit]]
 """Read every Modelo work unit of one profile, without writing any."""
@@ -359,7 +365,7 @@ def _stream(
         path_values,
         schema=schema,
         kind=request.group_kind,
-        ledger_rows=ledger_rows(profile_id),
+        ledger_rows=ledger_rows(profile_id, operation=authority_operation),
         language=language,
         reductions=LeaseReductionServer(
             reduction_works(work_units(profile_id)), operation=authority_operation, schema=schema, language=language
@@ -381,7 +387,6 @@ def read_profile_record_groups(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=authority_operation,
     ).load(profile_id)
     with override_settings(cadrumo_output_language=request.output_language.value):
         stream = _stream(

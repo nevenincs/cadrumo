@@ -31,6 +31,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.acceleration_receipt import profile_session_path
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -94,6 +95,7 @@ def _register_with_a_live_process_secret(storage_root: Path) -> tuple[UUID, Buck
         passphrase=_CREDENTIAL_INPUT,
         profile_create_context=_profile_create_context_for_test,
         profile_decode_context=_profile_decode_context_for_test,
+        authority=pinned_operation_for_tests(),
     )
     profile_id = UUID(outcome.profile_id)
     session = BucketSession.open_resumed(
@@ -154,6 +156,7 @@ def test_destroying_a_profile_clears_its_durable_failed_login_backoff(tmp_path: 
                 passphrase=_CREDENTIAL_INPUT,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
             profile_id = UUID(outcome.profile_id)
             _authorise_clear_hold(storage_root, profile_id)

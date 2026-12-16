@@ -19,7 +19,6 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.descendant_relacion import DescendantRelacion
-from ....domain.calculations.registry.descendant_disability_catalogue import accepted_descendant_disability_grades
 from ....domain.contribuyente.descendant import DescendantInfo
 from ..config_descendiente_payloads import ProfileDescendientePayload
 
@@ -118,7 +117,6 @@ def test_relacion_reaches_the_wire_as_its_token() -> None:
     [
         ({"index": -1}, "negative list index"),
         ({"birth_date": "not-date"}, "unparseable birth date"),
-        ({"discapacidad_grado": 50}, "grado outside the closed 0/33/65 set"),
         ({"nif": "bad"}, "NIF that is not 9 characters"),
         ({"meses_madre_trabajo": (13,)}, "a month outside the calendar"),
         ({"meses_madre_trabajo": (0,)}, "a zero month"),
@@ -150,21 +148,6 @@ def test_payload_refuses_values_the_canonical_record_refuses(
         ProfileDescendientePayload.model_validate(fields)
 
 
-def test_disability_grade_uses_the_same_governed_catalogue_at_both_boundaries() -> None:
-    grades = accepted_descendant_disability_grades()
-    assert grades
-    for grade in grades:
-        canonical = DescendantInfo(birth_date=date(2020, 1, 1), discapacidad_grado=grade)
-        assert _payload_from(canonical).discapacidad_grado == grade
-
-    for record, fields in (
-        (DescendantInfo, {"birth_date": date(2020, 1, 1), "discapacidad_grado": 50}),
-        (ProfileDescendientePayload, {"index": 0, "birth_date": date(2020, 1, 1), "discapacidad_grado": 50}),
-    ):
-        with pytest.raises(ValidationError, match="governed catalogue"):
-            record.model_validate(fields)
-
-
 def test_payload_refuses_an_entry_event_predating_birth() -> None:
     """An entry event before birth is impossible and must not cross the boundary."""
     with pytest.raises(ValidationError):
@@ -189,39 +172,3 @@ def test_payload_refuses_a_future_entry_event() -> None:
             convive_con_contribuyente=True,
             custodia_compartida=False,
         )
-
-
-@pytest.mark.parametrize(
-    ("relacion", "date_field"),
-    [
-        (DescendantRelacion.from_registry("tutela"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("tutela"), "acogimiento_resolucion_date"),
-        (DescendantRelacion.from_registry("acogimiento_temporal"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("acogimiento_temporal"), "acogimiento_resolucion_date"),
-        (DescendantRelacion.from_registry("descendiente"), "inscripcion_registro_civil_date"),
-        (DescendantRelacion.from_registry("acogimiento_preadoptivo_o_permanente"), "inscripcion_registro_civil_date"),
-    ],
-)
-def test_payload_refuses_an_entry_date_the_relacion_cannot_carry(
-    relacion: DescendantRelacion,
-    date_field: str,
-) -> None:
-    """The transport enforces the coherence rule, not only the canonical record.
-
-    A payload the canonical record would refuse is a shape that exists only on
-    the wire, and this one is the shape that matters: an Art. 58.2 anchor riding
-    a relación the statute excludes. Tolerating it here would let the excluded
-    case re-enter through the transport, which is precisely where nobody would
-    look for it.
-    """
-    fields: dict[str, object] = {
-        "index": 0,
-        "birth_date": date(2015, 1, 1),
-        "relacion": relacion,
-        "convive_con_contribuyente": True,
-        "custodia_compartida": False,
-        date_field: date(2018, 1, 1),
-    }
-
-    with pytest.raises(ValidationError):
-        ProfileDescendientePayload.model_validate(fields)

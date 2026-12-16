@@ -31,11 +31,11 @@ def test_preflight_skips_iva_facts_on_trabajo_income_rows(operation: PinnedAutho
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((nomina,)),
+        transactions=TransactionCatalogue.from_transactions((nomina,), authority=operation),
         operation=operation,
     )
 
@@ -60,11 +60,11 @@ def test_preflight_still_flags_iva_facts_on_non_trabajo_income_rows(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((income_no_irpf,)),
+        transactions=TransactionCatalogue.from_transactions((income_no_irpf,), authority=operation),
         operation=operation,
     )
 
@@ -104,15 +104,15 @@ def test_preflight_reads_the_same_normalized_trabajo_token_as_the_domain(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((nomina,)),
+        transactions=TransactionCatalogue.from_transactions((nomina,), authority=operation),
         operation=operation,
     )
 
-    assert has_employment_irpf_category(spelling, direction=TransactionDirection.INCOMING) is True
+    assert has_employment_irpf_category(spelling, direction=TransactionDirection.INCOMING, authority=operation) is True
     assert report.ready is True, [issue.reason for issue in report.issues]
     assert report.issues == ()
 
@@ -134,14 +134,16 @@ def test_preflight_does_not_treat_a_near_miss_token_as_employment(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((not_nomina,)),
+        transactions=TransactionCatalogue.from_transactions((not_nomina,), authority=operation),
         operation=operation,
     )
 
-    assert has_employment_irpf_category("trabajos", direction=TransactionDirection.INCOMING) is False
+    assert (
+        has_employment_irpf_category("trabajos", direction=TransactionDirection.INCOMING, authority=operation) is False
+    )
     assert report.ready is False
     assert LedgerPreflightIssueReason.MISSING_TAXABLE_BASE in {issue.reason for issue in report.issues}

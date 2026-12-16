@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -86,14 +87,17 @@ def test_secure_profile_composition_derives_the_closed_m303_scope(
     expected_scope: M303RegimenSimplificadoScope = m303_regime_composition_simplified_scope(
         composition_token, authority=published_authority_operation()
     )
-    assert m303_regimen_simplificado_scope_for_composition(composition).scope == expected_scope
+    assert (
+        m303_regimen_simplificado_scope_for_composition(composition, authority=pinned_operation_for_tests()).scope
+        == expected_scope
+    )
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         _store_profile(composition=composition)
 
         with bundled_indexed_authority().operation() as operation:
             decision = m303_regimen_simplificado_scope_for_profile(
-                active_taxpayer_profile(_work_unit(), operation=operation)
+                active_taxpayer_profile(_work_unit(), operation=operation), authority=operation
             )
 
     assert decision.scope == expected_scope

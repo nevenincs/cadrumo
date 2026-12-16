@@ -510,7 +510,7 @@ def test_cross_period_clean_state_blocks_superseded_upstream_filing(
         observation_repository = CalculationObservationRepository()
         seed_official_303_source_filings(observation_repository=observation_repository)
         filing_repository = ModeloRecordCatalogueRepository()
-        catalogue = filing_repository.load()
+        catalogue = filing_repository.load(operation=published_authority_operation())
         source_record = catalogue.current_for(
             bucket_id=BUCKET_ID,
             modelo="303",
@@ -532,6 +532,7 @@ def test_cross_period_clean_state_blocks_superseded_upstream_filing(
                     source_record.filing_record_id: superseded_record,
                 },
             ),
+            operation=published_authority_operation(),
         )
 
         verdict = evaluate_clean_state(

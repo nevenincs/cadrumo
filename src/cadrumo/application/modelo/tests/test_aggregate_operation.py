@@ -38,6 +38,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationFrontendProjection
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.foreign_assets.valuation import M720ValuationEvent
 from ...aggregation.counterpart import CounterpartObservation
@@ -83,6 +84,7 @@ from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...tests.operation_host_fakes import IrreversibleSectionGrant, RecordingEvents
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..aggregate_contracts import (
+    MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE,
     MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
     MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
 )
@@ -107,10 +109,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _PROFILE = UUID("21212121-2121-4121-8121-212121212121")
@@ -182,7 +184,9 @@ class _TransactionRepository:
     def load_revision(self) -> str | None:
         return self.revisions.pop(0) if self.revisions else "b" * 64
 
-    def load_by_ids(self, transaction_ids: tuple[str, ...]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return self.catalogue
 
 
@@ -257,6 +261,7 @@ def _ports(
     transaction_repository: _TransactionRepository | None = None,
     percepciones: _PercepcionRepository | None = None,
     invoice_catalogue: InvoiceCatalogueReadPorts | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloAggregateOperationPorts:
     return ModeloAggregateOperationPorts(
         profile_id=str(_PROFILE),
@@ -264,12 +269,14 @@ def _ports(
         retencion_observation_repository=_RetencionRepository(observations),
         percepcion_observation_repository=percepciones or _PercepcionRepository(),
         withholding_observation_service=window_service or _WindowService(observations=observations),
-        invoice_catalogue=invoice_catalogue or _no_invoices(),
+        invoice_catalogue=invoice_catalogue or _no_invoices(authority=authority),
     )
 
 
-def _no_invoices() -> InvoiceCatalogueReadPorts:
-    return invoice_catalogue_ports(build_invoice_catalogue(()), TransactionCatalogue.from_transactions(()))
+def _no_invoices(*, authority: GovernedFactSource) -> InvoiceCatalogueReadPorts:
+    return invoice_catalogue_ports(
+        build_invoice_catalogue(()), TransactionCatalogue.from_transactions((), authority=authority)
+    )
 
 
 def _executor_context(
@@ -375,7 +382,9 @@ def test_definition_and_access_are_profile_and_period_scoped() -> None:
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution() -> None:
+def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     observation = RetencionObservation(
         source_kind=BindingSourceKind.LEDGER_TRANSACTION,
         source_object_id="transaction-1",
@@ -390,13 +399,6 @@ def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution()
         ModeloAggregateOperationRequest.from_inputs(
             profile_id=_PROFILE,
             command=_command().model_copy(update={"retencion_observations": (observation,)}),
-        )
-
-    with pytest.raises(ValidationError, match="not supported for this modelo"):
-        ModeloAggregateOperationRequest.from_inputs(
-            profile_id=_PROFILE,
-            command=_command(modelo="115"),
-            ledger_payment=_capital_capture_request(),
         )
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
@@ -469,7 +471,7 @@ def test_regular_aggregate_reads_profile_rows_and_publishes_no_evidence(
         retencion_observation_repository=retenciones,
         percepcion_observation_repository=_PercepcionRepository(),
         withholding_observation_service=window_service,
-        invoice_catalogue=_no_invoices(),
+        invoice_catalogue=_no_invoices(authority=authority_operation),
     )
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     request = _request()
@@ -526,7 +528,7 @@ def _run_annual_190(
     events = RecordingEvents()
     operands = _Operands()
     window_service = _WindowService()
-    ports = _ports(window_service=window_service, percepciones=percepciones)
+    ports = _ports(window_service=window_service, percepciones=percepciones, authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     context = _executor_context(events, operands, authority_operation=authority_operation)
     monkeypatch.setattr(
@@ -613,7 +615,7 @@ def test_read_aggregate_retains_rows_and_generation_from_prepared_snapshot(
     events = RecordingEvents()
     operands = _Operands()
     service = _WindowService(generation=1, observations=(_snapshot_observation(),))
-    ports = _ports(window_service=service)
+    ports = _ports(window_service=service, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -658,7 +660,7 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
     events = RecordingEvents()
     operands = _Operands()
     window_service = _WindowService(generation=2, observations=(_snapshot_observation(),))
-    ports = _ports(window_service=window_service)
+    ports = _ports(window_service=window_service, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -687,7 +689,7 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             assert cadence is prepared.cadence
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             return SimpleNamespace(scope=_SCOPE, mutation=SimpleNamespace(replayed=replayed))
@@ -721,16 +723,17 @@ def test_ledger_capture_reports_updated_or_replay_without_releasing_rows(
 )
 def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
     refusal_code: str,
 ) -> None:
     events = RecordingEvents()
     operands = _Operands()
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
     request = _request(command=_command(), ledger_payment=_capital_capture_request())
-    context = _executor_context(events, operands)
+    context = _executor_context(events, operands, authority_operation=authority_operation)
     prepared = SimpleNamespace(
         ports=ports,
         aggregate_command=_command(),
@@ -745,7 +748,7 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             del cadence
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             raise WithholdingObservationMutationError(refusal_code)
@@ -777,17 +780,18 @@ def test_ledger_source_conflict_refuses_and_ambiguous_write_keeps_effect_unknown
 
 def test_catalogue_revision_change_before_commit_refuses_without_producer_write(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     events = RecordingEvents()
     operands = _Operands()
     transaction_repository = _TransactionRepository()
     transaction_repository.revisions = ["f" * 64]
-    ports = _ports(transaction_repository=transaction_repository)
+    ports = _ports(transaction_repository=transaction_repository, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
     request = _request(command=_command(), ledger_payment=_capital_capture_request())
-    context = _executor_context(events, operands)
+    context = _executor_context(events, operands, authority_operation=authority_operation)
     prepared = SimpleNamespace(
         ports=ports,
         aggregate_command=_command(),
@@ -822,7 +826,7 @@ def test_canonically_invalid_public_ledger_operands_refuse_before_capture(
     operands = _Operands()
     repository = _TransactionRepository()
     repository.revisions = ["b" * 64]
-    ports = _ports(transaction_repository=repository)
+    ports = _ports(transaction_repository=repository, authority=authority_operation)
     executor = ModeloAggregateExecutor(
         cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kwargs: ports))
     )
@@ -860,7 +864,11 @@ def _row_17_report_and_calculation(
 ) -> tuple[ModeloAggregateProjection, RetencionesAggregation, CalculationSourceResolution]:
     """Run the aggregate report and the calculation's resolver over one APP-QA row 17 quarter."""
     invoices, movements = professional_fee_quarter(
-        _PERIOD.filing_year, tax_id=professional_nif, irpf_category="actividad_economica", bucket_id=str(_PROFILE)
+        _PERIOD.filing_year,
+        tax_id=professional_nif,
+        irpf_category="actividad_economica",
+        bucket_id=str(_PROFILE),
+        authority=authority_operation,
     )
     catalogue = invoice_catalogue_ports(invoices, movements)
     reported: list[PerModeloAggregationResult] = []
@@ -877,7 +885,7 @@ def _row_17_report_and_calculation(
         "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id", lambda: str(_PROFILE)
     )
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
-    ports = _ports(invoice_catalogue=catalogue)
+    ports = _ports(invoice_catalogue=catalogue, authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     operands = _Operands()
     context = _executor_context(RecordingEvents(), operands, authority_operation=authority_operation)
@@ -925,7 +933,10 @@ def test_the_modelo_111_report_counts_a_professionals_invoice_retencion_as_its_c
     ]
     assert calculation.diagnostics == ()
     assert calculation.binding_values
-    assert resolve_retenciones_aggregation_binding_values(snapshot.revision, aggregation) == calculation.binding_values
+    assert (
+        resolve_retenciones_aggregation_binding_values(snapshot.revision, aggregation, authority=authority_operation)
+        == calculation.binding_values
+    )
 
 
 def test_the_modelo_111_report_holds_an_slps_fee_back_as_its_calculation_does(
@@ -954,7 +965,7 @@ def test_a_provider_that_changes_between_preflight_and_selection_is_a_terminal_i
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     monkeypatch.setattr(
         "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id", lambda: str(_PROFILE)
@@ -988,6 +999,36 @@ class _ReadOnlyLease:
         yield
 
 
+def test_a_ledger_payment_for_a_modelo_it_cannot_evidence_is_refused_before_reading_the_profile(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """Whether a modelo takes ledger-payment capture is a registry fact the operation resolves."""
+    events = RecordingEvents()
+    operands = _Operands()
+    executor = ModeloAggregateExecutor(
+        cast(
+            ModeloAggregateOperationPortsFactory,
+            cast(object, lambda **_kw: pytest.fail("a refused route opened profile ports")),
+        )
+    )
+    context = _executor_context(events, operands, authority_operation=authority_operation)
+    context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+
+    refused = asyncio.run(
+        executor.execute(_request(command=_command(modelo="115"), ledger_payment=_capital_capture_request()), context)
+    )
+
+    assert isinstance(refused, OperationRefusalEvidence)
+    assert refused.refusal_code == MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
+
+
 def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_only_lease(
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
@@ -995,7 +1036,7 @@ def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_o
     """The refusal writes nothing, so it asks for no commit and keeps its own reason."""
     events = RecordingEvents()
     operands = _Operands()
-    ports = _ports()
+    ports = _ports(authority=authority_operation)
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     context = _executor_context(events, operands, authority_operation=authority_operation)
     context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))

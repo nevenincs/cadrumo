@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -31,7 +32,7 @@ def test_workbook_operator_labels_resolve_through_output_language() -> None:
     snapshot = published_snapshot("130", filing_year=2025, period="1T", on=date(2025, 4, 1))
 
     with override_settings(cadrumo_output_language="en"):
-        plan = build_export_plan(snapshot)
+        plan = build_export_plan(snapshot, authority=pinned_operation_for_tests())
 
     label_values = {cell.value for cell in plan.value_cells if cell.role == "label"}
     protected_descriptions = {protected.description for protected in plan.protected_ranges}
@@ -47,7 +48,7 @@ def test_guide_paragraphs_resolve_through_output_language() -> None:
     snapshot = published_snapshot("130", filing_year=2025, period="1T", on=date(2025, 4, 1))
 
     with override_settings(cadrumo_output_language="en"):
-        plan = build_export_plan(snapshot)
+        plan = build_export_plan(snapshot, authority=pinned_operation_for_tests())
 
     assert plan.guide.title == f"{snapshot.modelo.title} - 1T/2025"
     assert plan.guide.paragraphs[0] == f"{snapshot.modelo.title} - period 1T / 2025."
@@ -64,7 +65,7 @@ def test_localized_guides_and_anchors_name_the_actual_worksheet_identifiers() ->
     try:
         for locale in ("en", "es", "ca", "hu"):
             with override_settings(cadrumo_output_language=locale):
-                plan = build_export_plan(snapshot)
+                plan = build_export_plan(snapshot, authority=pinned_operation_for_tests())
                 communication = tr(
                     "application.storage.calc_sheets.form.communication_guide", inputs_tab=TabName.ENTRADAS.value
                 )
@@ -90,7 +91,7 @@ def test_blank_relation_values_carry_registry_grounding() -> None:
         grade=RegistryAuthorityGrade.CALCULATION,
     )
 
-    plan = build_export_plan(snapshot, relation_values=RelationValues())
+    plan = build_export_plan(snapshot, relation_values=RelationValues(), authority=pinned_operation_for_tests())
 
     assert plan.relation_provenance is not None
     relations_by_id = {
@@ -149,7 +150,7 @@ def test_missing_scalar_value_error_uses_translated_message_and_structured_conte
     snapshot = _m130_snapshot_with_scalar_tariff_values(values=())
 
     with pytest.raises(CalcSheetsEngineError) as raised:
-        build_export_plan(snapshot)
+        build_export_plan(snapshot, authority=pinned_operation_for_tests())
 
     error = raised.value
     assert str(error) == "application.storage.calc_sheets.engine.errors.parameter_no_dated_value"
@@ -170,7 +171,7 @@ def test_overlapping_scalar_parameter_windows_refuse_export_through_engine_bound
     snapshot = _m130_snapshot_with_scalar_tariff_values(values=(parameter.values[0], conflicting))
 
     with pytest.raises(CalcSheetsEngineError) as raised:
-        build_export_plan(snapshot)
+        build_export_plan(snapshot, authority=pinned_operation_for_tests())
 
     error = raised.value
     assert error.translated_message == "application.storage.calc_sheets.engine.errors.parameter_no_dated_value"

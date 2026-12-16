@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.handoffs import relation_consumption_channels, relation_consumption_index
 from ...domain.calculations.registry.ids import ModeloId, RelationId, RevisionId
 from ...domain.calculations.registry.iva_wallet_carry_targets import is_iva_wallet_owned_carry_target
@@ -163,6 +164,7 @@ def unresolved_relation_ids(
     relation_values: RelationValues,
     requirements_by_relation: Mapping[RelationId, RegistryFoldRequirement],
     modelo_id: str,
+    authority: GovernedFactSource,
 ) -> _UnresolvedRelationIds:
     """Partition the unresolved relations by what their silence actually reaches.
 
@@ -204,6 +206,7 @@ def unresolved_relation_ids(
             taxpayer_filed_source_modelos=taxpayer_filed_source_modelos,
             modelo_id=modelo_id,
             revision_id=snapshot.revision.id,
+            authority=authority,
         ),
     )
 
@@ -253,6 +256,7 @@ def _unresolved_bound_relation_ids(
     taxpayer_filed_source_modelos: frozenset[ModeloId],
     modelo_id: str,
     revision_id: RevisionId,
+    authority: GovernedFactSource,
 ) -> frozenset[RelationId]:
     """Keep only actionable, non-wallet unresolved bound carries."""
     return frozenset(
@@ -265,6 +269,7 @@ def _unresolved_bound_relation_ids(
             taxpayer_filed_source_modelos=taxpayer_filed_source_modelos,
             modelo_id=modelo_id,
             revision_id=revision_id,
+            authority=authority,
         )
     )
 
@@ -277,6 +282,7 @@ def _is_actionable_unresolved_bound_relation(
     taxpayer_filed_source_modelos: frozenset[ModeloId],
     modelo_id: str,
     revision_id: RevisionId,
+    authority: GovernedFactSource,
 ) -> bool:
     if relation_id in consumption.formula_fed or relation_id not in requirements_by_relation:
         return False
@@ -289,6 +295,7 @@ def _is_actionable_unresolved_bound_relation(
         modelo_id=modelo_id,
         revision_id=revision_id,
         binding_id=relation_id,
+        authority=authority,
     )
 
 

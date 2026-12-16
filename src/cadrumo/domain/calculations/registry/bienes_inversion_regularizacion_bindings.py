@@ -18,6 +18,7 @@ from .binding_selector_utils import computed_money_binding_failures
 from .form_codes import form_role_validator
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -58,7 +59,9 @@ class BienesInversionRegularizacionProvider(BaseModel):
     regularizacion_output: BienesInversionRegularizacionOutputValue
 
 
-def validate_bienes_inversion_regularizacion_binding(binding: BindingDefinition) -> list[str]:
+def validate_bienes_inversion_regularizacion_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Return the build-time diagnostics for one capital-goods regularisation binding.
 
     The provider model pins the source modelo and the landing output; what

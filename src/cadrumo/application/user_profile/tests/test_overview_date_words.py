@@ -46,7 +46,9 @@ def _rows(language: OutputLanguage, *, alta: date | None) -> dict[str, ProfileFi
                 *(() if alta is None else (UserProfileFact(path=_ALTA, value=alta),)),
             ),
         )
-        overview = build_profile_overview(record, label="Perfil", schema=operation.profile_schema())
+        overview = build_profile_overview(
+            record, label="Perfil", schema=operation.profile_schema(), authority=operation
+        )
     return {field.path: field for section in overview.sections for field in section.fields}
 
 

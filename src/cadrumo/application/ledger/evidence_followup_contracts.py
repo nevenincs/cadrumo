@@ -139,7 +139,9 @@ class OffHostReadAskable(Protocol):
 class LedgerHeldReferencesReader(Protocol):
     """Which evidence a ledger movement of one active profile holds, found by key."""
 
-    def __call__(self, bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+    def __call__(
+        self, bucket_id: str, references: Collection[str], /, *, operation: PinnedAuthorityOperation
+    ) -> frozenset[str]:
         """Return the ids among ``references`` a stored movement holds as its evidence or one of its attachments."""
         ...
 
@@ -159,7 +161,7 @@ class EvidenceRecordsReader(Protocol):
 class InvoiceCatalogueFactory(Protocol):
     """Read the invoice catalogue of one active profile, for the parties it already names."""
 
-    def __call__(self, bucket_id: str, /) -> InvoiceCatalogue:
+    def __call__(self, bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the invoice catalogue kept for ``bucket_id``."""
         ...
 

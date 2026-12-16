@@ -325,7 +325,7 @@ class CapitalMobiliarioPositionSourceResolver:
         if not revision_declares_capital_mobiliario_position(context.revision):
             return empty_source_resolution(self.resolver_id, self.owned_sources)
         try:
-            transactions = self._transactions.load().transactions
+            transactions = self._transactions.load(operation=context.operation).transactions
             read = self._payer_evidence(context.period.filing_year)
             positions = profile_positions(context)
         except (RetencionSoportadaPersistenceError, ProfileAnswerTypeError, *STORAGE_DEGRADATION_ERRORS) as exc:

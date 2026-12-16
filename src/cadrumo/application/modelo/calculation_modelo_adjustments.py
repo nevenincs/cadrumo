@@ -44,6 +44,7 @@ from ...domain.calculations.registry.binding_selector_utils import manual_input_
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, casillas_by_binding
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.casilla_membership import row_field_template_records_by_casilla
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -83,7 +84,7 @@ type ReconciliationSourceNeedsReader = Callable[[tuple[RelationId, ...]], tuple[
 """Read where each source declaration of the given unproven reconciliation relations stands."""
 
 
-def detail_row_declaration_modelos(*, effective_date: date) -> frozenset[str]:
+def detail_row_declaration_modelos(*, effective_date: date, authority: GovernedFactSource) -> frozenset[str]:
     """Return registry-declared detail-row declaration modelos.
 
     Detail-row ownership is authored by the selected registry revision.  This
@@ -91,13 +92,11 @@ def detail_row_declaration_modelos(*, effective_date: date) -> frozenset[str]:
     owner catalogue; callers that need the declaration surface query the
     revision instead.
     """
-    return resolve_detail_bearing_modelos(effective_date=effective_date)
+    return resolve_detail_bearing_modelos(effective_date=effective_date, authority=authority)
 
 
 def require_detail_rows_declared_for_their_owning_modelo(
-    *,
-    work_unit: WorkUnit,
-    detail_rows: tuple[ModeloDetailRow, ...],
+    *, work_unit: WorkUnit, detail_rows: tuple[ModeloDetailRow, ...], authority: GovernedFactSource
 ) -> None:
     """Refuse any detail row whose typed kind belongs to a different modelo.
 
@@ -117,7 +116,7 @@ def require_detail_rows_declared_for_their_owning_modelo(
     if not detail_rows:
         return
     ownership = resolve_detail_row_owning_modelos(
-        effective_date=date(work_unit.filing_year, 12, 31),
+        effective_date=date(work_unit.filing_year, 12, 31), authority=authority
     )
     work_unit_modelo = str(work_unit.modelo)
     for row in detail_rows:

@@ -13,7 +13,8 @@ from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
 from ..aggregation.service import (
@@ -151,13 +152,15 @@ class ModeloAggregateProjection(BaseModel):
         return self
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate periodic withholding window and annual-detail exclusivity against ``authority``."""
+        """Validate that exactly a periodic withholding aggregate carries a window, and no annual detail."""
         selected = require_explicit_authority(authority, subject="ModeloAggregateProjection")
         if self.outcome != "aggregated":
             return self
         periodic_modelos = periodic_withholding_modelos(authority=selected)
         if self.modelo in periodic_modelos and self.withholding_window is None:
             raise ValueError("withholding aggregate requires its exact window readback")
+        if self.modelo not in periodic_modelos and self.withholding_window is not None:
+            raise ValueError("only a periodic withholding aggregate carries a withholding window")
         has_rows = bool(self.clave_breakdown) or bool(self.absent_source_families)
         if self.modelo in periodic_modelos and (has_rows or self.calculation_revision_id is not None):
             raise ValueError("periodic withholding aggregate cannot carry annual detail metadata")
@@ -215,14 +218,18 @@ def project_refused_aggregate(
     profile_id: UUID,
     command: PublicModeloAggregateCommand,
     reason: str,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloAggregateProjection:
     """Build a bounded refusal summary for the original profile and command."""
-    return ModeloAggregateProjection(
-        outcome="refused",
-        profile_id=profile_id,
-        modelo=command.modelo,
-        period=command.period,
-        refusal_reason=reason,
+    return validate_governed_model(
+        ModeloAggregateProjection(
+            outcome="refused",
+            profile_id=profile_id,
+            modelo=command.modelo,
+            period=command.period,
+            refusal_reason=reason,
+        ),
+        authority=authority,
     )
 
 

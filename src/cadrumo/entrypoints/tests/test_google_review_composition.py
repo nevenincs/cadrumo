@@ -104,7 +104,8 @@ def _repositories(
     class Filings:
         bucket_id = str(_PROFILE)
 
-        def load(self) -> ModeloRecordCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
+            assert operation is pinned
             return ModeloRecordCatalogue()
 
     class CreditResolutions:

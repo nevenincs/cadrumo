@@ -14,25 +14,26 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 
 from .....adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from .....adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from .....application.user_profile.ascendant_rows import (
-    ASCENDANT_OBJECT_PATH,
     ProfileAscendantFact,
     ProfileAscendantRow,
     ascendant_rows_from_facts,
     replace_profile_ascendants,
 )
 from .....application.user_profile.capsule_record import ProfileRecordConflictError
-from .....application.user_profile.descendant_rows import DESCENDANT_OBJECT_PATH, replace_profile_descendants
+from .....application.user_profile.descendant_rows import replace_profile_descendants
 from .....application.user_profile.family_rows import (
     ProfileFamilyGroupState,
     ProfileViewFamilyGroupItem,
     family_row_items,
 )
+from .....application.user_profile.governed_profile_rows import ASCENDANT_OBJECT_PATH, DESCENDANT_OBJECT_PATH
 from .....application.user_profile.login_session import authenticate_profile_for_invocation
 from .....application.user_profile.profile_record_repository import ProfileRecordRepository
 from .....application.user_profile.registration import register_profile_with_credentials
@@ -106,6 +107,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

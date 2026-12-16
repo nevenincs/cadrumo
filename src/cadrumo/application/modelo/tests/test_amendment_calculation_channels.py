@@ -31,6 +31,7 @@ def test_an_override_contradicting_a_confirmed_prior_payment_is_refused(
         baseline_revision=source,
         snapshot=snapshot,
         amendment_kind=FilingDeclarationKind.COMPLEMENTARIA,
+        authority=operation,
     )
     assert prior_paid
     key, paid = next(iter(prior_paid.items()))

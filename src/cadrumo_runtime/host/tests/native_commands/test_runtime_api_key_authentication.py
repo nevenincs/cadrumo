@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import (
     PROFILE_INPUT,
@@ -162,6 +163,7 @@ def test_enrolled_api_key_and_reference_read_only_their_profile_and_cannot_becom
             passphrase=PROFILE_INPUT,
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         foreign_id = UUID(foreign.profile_id)
         close_active_bucket_session()

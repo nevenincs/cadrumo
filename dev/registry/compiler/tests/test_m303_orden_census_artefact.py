@@ -29,6 +29,7 @@ import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import SourceRefId
 from cadrumo.domain.calculations.registry.schema_references import SourceReference
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
@@ -50,6 +51,13 @@ from ..m303_orden_raw_models import M303AnnualOrdenSourceCensus
 pytestmark = [pytest.mark.integration, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
 CensusArtefactPayload = dict[str, object]
+
+
+@pytest.fixture(scope="module")
+def candidate_authority() -> CandidateFactAuthority:
+    """The candidate authority of the same catalogues the pinned sources come from."""
+    _modelos, catalogues = bundled_registry_tree()
+    return CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
 
 
 @pytest.fixture(scope="module")
@@ -89,6 +97,7 @@ def _root_carrying_runtime_artefacts(tmp_path: Path, census_text: str) -> Path:
 
 def test_the_shipped_censuses_equal_a_fresh_extraction(
     registry_sources: dict[SourceRefId, SourceReference],
+    candidate_authority: CandidateFactAuthority,
 ) -> None:
     """The artefact is the corpus, not merely a plausible file shaped like it.
 
@@ -102,6 +111,7 @@ def test_the_shipped_censuses_equal_a_fresh_extraction(
     _manifest, extracted = generate_manifest_with_censuses(
         source_root=bundled_path(),
         sources=registry_sources,
+        authority=candidate_authority,
     )
 
     assert shipped == extracted
@@ -134,6 +144,7 @@ def test_the_artefact_is_fingerprinted_so_an_edit_re_keys_the_cache(tmp_path: Pa
 def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_identity_mismatch(
     monkeypatch: pytest.MonkeyPatch,
     registry_sources: dict[SourceRefId, SourceReference],
+    candidate_authority: CandidateFactAuthority,
     shipped_artefact_text: str,
     tmp_path: Path,
 ) -> None:
@@ -156,9 +167,10 @@ def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_ident
         ejercicio: int,
         source: SourceReference,
         source_root: Path,
+        authority: GovernedFactSource,
     ) -> M303AnnualOrdenSourceCensus:
         observed_extractions.append((ejercicio, source.id))
-        return extract(ejercicio=ejercicio, source=source, source_root=source_root)
+        return extract(ejercicio=ejercicio, source=source, source_root=source_root, authority=authority)
 
     monkeypatch.setattr(m303_orden_manifest, "extract_m303_annual_orden_source", observe_extraction)
 
@@ -168,6 +180,7 @@ def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_ident
         source_root=bundled_path(),
         modelos=modelos,
         sources=registry_sources,
+        authority=candidate_authority,
         supported_filing_years=supported_filing_years.years,
     )
     second = load_m303_annual_orden_authority(
@@ -175,6 +188,7 @@ def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_ident
         source_root=bundled_path(),
         modelos=modelos,
         sources=registry_sources,
+        authority=candidate_authority,
         supported_filing_years=supported_filing_years.years,
     )
 
@@ -189,6 +203,7 @@ def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_ident
         source_root=bundled_path(),
         modelos=modelos,
         sources=registry_sources,
+        authority=candidate_authority,
         supported_filing_years=supported_filing_years.years,
     )
 
@@ -321,6 +336,7 @@ def test_an_absent_artefact_falls_back_instead_of_raising(
 def test_the_build_gate_refuses_a_stale_artefact(
     tmp_path: Path,
     registry_sources: dict[SourceRefId, SourceReference],
+    candidate_authority: CandidateFactAuthority,
     shipped_artefact_text: str,
 ) -> None:
     """The build-side half: a committed artefact that no longer matches the corpus.
@@ -345,12 +361,14 @@ def test_the_build_gate_refuses_a_stale_artefact(
             artefact_path=artefact_path,
             source_root=bundled_path(),
             sources=registry_sources,
+            authority=candidate_authority,
         )
 
 
 def test_the_build_gate_refuses_an_absent_artefact(
     tmp_path: Path,
     registry_sources: dict[SourceRefId, SourceReference],
+    candidate_authority: CandidateFactAuthority,
 ) -> None:
     """A deleted artefact is a build failure, not a silent regeneration."""
     with pytest.raises(RegistryLoadError, match="census artefact is missing"):
@@ -358,15 +376,18 @@ def test_the_build_gate_refuses_an_absent_artefact(
             artefact_path=tmp_path / M303_ORDEN_CENSUS_ARTEFACT_FILENAME,
             source_root=bundled_path(),
             sources=registry_sources,
+            authority=candidate_authority,
         )
 
 
 def test_the_build_gate_passes_on_the_committed_artefact(
     registry_sources: dict[SourceRefId, SourceReference],
+    candidate_authority: CandidateFactAuthority,
 ) -> None:
     """The anti-vacuity control for both build-gate refusals above."""
     check_m303_annual_orden_census_artefact(
         artefact_path=m303_orden_census_artefact_path(bundled_path("registry", "aeat")),
         source_root=bundled_path(),
         sources=registry_sources,
+        authority=candidate_authority,
     )

@@ -27,6 +27,7 @@ from .ledger_binding_selector_support import LedgerIvaFact
 from .ledger_iva_bindings import LedgerIvaProvider
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -62,13 +63,15 @@ _INVOICE_LEDGER_SCREEN_FACTS = frozenset(
 _INVOICE_LEDGER_SCREEN_ROLE = "invoice_ledger_screen.modelos"
 
 
-def _invoice_ledger_screen_rate_slots(effective_date: date) -> tuple[_InvoiceLedgerScreenShape, ...]:
+def _invoice_ledger_screen_rate_slots(
+    effective_date: date, *, authority: GovernedFactSource
+) -> tuple[_InvoiceLedgerScreenShape, ...]:
     """Project the screen's rate tiers from the governed rate-kind catalogue."""
-    category_catalogue = resolve_iva_category_catalogue(effective_date=effective_date)
+    category_catalogue = resolve_iva_category_catalogue(effective_date=effective_date, authority=authority)
     general_category = category_catalogue.require("domestic_general")
     reduced_category = category_catalogue.require("domestic_reduced")
     super_reduced_category = category_catalogue.require("domestic_super_reduced")
-    catalogue = resolve_iva_rate_kind_catalogue(effective_date=effective_date)
+    catalogue = resolve_iva_rate_kind_catalogue(effective_date=effective_date, authority=authority)
     general = catalogue.for_category(general_category)
     reduced = catalogue.for_category(reduced_category)
     super_reduced = catalogue.for_category(super_reduced_category)
@@ -76,19 +79,19 @@ def _invoice_ledger_screen_rate_slots(effective_date: date) -> tuple[_InvoiceLed
         _InvoiceLedgerScreenShape(
             (general_category,),
             (general,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.IVA_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
             (reduced_category,),
             (reduced,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.IVA_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
             (super_reduced_category,),
             (super_reduced,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.IVA_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
@@ -98,25 +101,25 @@ def _invoice_ledger_screen_rate_slots(effective_date: date) -> tuple[_InvoiceLed
                 super_reduced_category,
             ),
             (general, reduced, super_reduced),
-            received_flow_direction(effective_date=effective_date),
+            received_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.IVA_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
             (general_category,),
             (general,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.RECARGO_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
             (reduced_category,),
             (reduced,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.RECARGO_AMOUNT_SUM,
         ),
         _InvoiceLedgerScreenShape(
             (super_reduced_category,),
             (super_reduced,),
-            issued_flow_direction(effective_date=effective_date),
+            issued_flow_direction(effective_date=effective_date, authority=authority),
             LedgerIvaFact.RECARGO_AMOUNT_SUM,
         ),
     )
@@ -130,6 +133,7 @@ def _is_invoice_ledger_screen_candidate(
     modelo: str,
     effective_date: date,
     cash_accounting_treatments: tuple[str, ...] | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a binding has the screen's typed candidate envelope.
 
@@ -142,12 +146,16 @@ def _is_invoice_ledger_screen_candidate(
     not the conceptual screen slot.  This keeps the distinction in authored
     registry target identity rather than copying a rate fact into Python.
     """
-    if not _is_conceptual_invoice_screen_rung(revision, binding, selector, modelo=modelo):
+    if not _is_conceptual_invoice_screen_rung(revision, binding, selector, modelo=modelo, authority=authority):
         return False
-    rate_kinds = frozenset(resolve_iva_rate_kind_catalogue(effective_date=effective_date).positive_kinds)
-    if not _has_invoice_screen_selector_axes(selector, cash_accounting_treatments, effective_date):
+    rate_kinds = frozenset(
+        resolve_iva_rate_kind_catalogue(effective_date=effective_date, authority=authority).positive_kinds
+    )
+    if not _has_invoice_screen_selector_axes(selector, cash_accounting_treatments, effective_date, authority=authority):
         return False
-    return _invoice_screen_categories_match(selector, effective_date) and set(selector.rate_kinds).issubset(rate_kinds)
+    return _invoice_screen_categories_match(selector, effective_date, authority=authority) and set(
+        selector.rate_kinds
+    ).issubset(rate_kinds)
 
 
 def _is_conceptual_invoice_screen_rung(
@@ -156,9 +164,10 @@ def _is_conceptual_invoice_screen_rung(
     selector: LedgerIvaProvider,
     *,
     modelo: str,
+    authority: GovernedFactSource,
 ) -> bool:
     if selector.applied_rates is not None:
-        if modelo != form_for_role("iva.periodic"):
+        if modelo != form_for_role("iva.periodic", authority=authority):
             return False
         target_ids = casillas_by_binding(revision).get(binding.id, ())
         if not target_ids:
@@ -172,22 +181,34 @@ def _has_invoice_screen_selector_axes(
     selector: LedgerIvaProvider,
     cash_accounting_treatments: tuple[str, ...] | None,
     effective_date: date,
+    *,
+    authority: GovernedFactSource,
 ) -> bool:
     return (
         selector.exemption_articles is None
         and selector.observation_roles == _INVOICE_LEDGER_SCREEN_OBSERVATION_ROLES
         and (cash_accounting_treatments is None or selector.cash_accounting_treatments == cash_accounting_treatments)
-        and is_standard_issued_or_received_flow(selector.flow_direction, effective_date=effective_date)
+        and is_standard_issued_or_received_flow(
+            selector.flow_direction, effective_date=effective_date, authority=authority
+        )
         and selector.fact in _INVOICE_LEDGER_SCREEN_FACTS
     )
 
 
-def _invoice_screen_categories_match(selector: LedgerIvaProvider, effective_date: date) -> bool:
+def _invoice_screen_categories_match(
+    selector: LedgerIvaProvider, effective_date: date, *, authority: GovernedFactSource
+) -> bool:
     return set(selector.categories).issubset(
         {
-            resolve_iva_category_catalogue(effective_date=effective_date).require("domestic_general"),
-            resolve_iva_category_catalogue(effective_date=effective_date).require("domestic_reduced"),
-            resolve_iva_category_catalogue(effective_date=effective_date).require("domestic_super_reduced"),
+            resolve_iva_category_catalogue(effective_date=effective_date, authority=authority).require(
+                "domestic_general"
+            ),
+            resolve_iva_category_catalogue(effective_date=effective_date, authority=authority).require(
+                "domestic_reduced"
+            ),
+            resolve_iva_category_catalogue(effective_date=effective_date, authority=authority).require(
+                "domestic_super_reduced"
+            ),
         },
     )
 
@@ -218,6 +239,7 @@ def invoice_ledger_screen_bindings(
     revision: ModeloRevision,
     *,
     modelo: str,
+    authority: GovernedFactSource,
 ) -> tuple[IvaLedgerScreenBinding, ...]:
     """Resolve the invoice screen's typed bindings for its seven slots.
 
@@ -244,11 +266,11 @@ def invoice_ledger_screen_bindings(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    if modelo not in forms_for_role(_INVOICE_LEDGER_SCREEN_ROLE):
+    if modelo not in forms_for_role(_INVOICE_LEDGER_SCREEN_ROLE, authority=authority):
         return ()
 
-    rate_slots = _invoice_ledger_screen_rate_slots(revision.valid_from)
-    expected_by_shape = _invoice_ledger_screen_candidates(revision, modelo, rate_slots)
+    rate_slots = _invoice_ledger_screen_rate_slots(revision.valid_from, authority=authority)
+    expected_by_shape = _invoice_ledger_screen_candidates(revision, modelo, rate_slots, authority=authority)
     selected = _select_invoice_ledger_screen_bindings(revision, modelo, rate_slots, expected_by_shape)
     selected_ids = tuple(item.binding_id for item in selected)
     if len(set(selected_ids)) != len(selected_ids):
@@ -262,6 +284,8 @@ def _invoice_ledger_screen_candidates(
     revision: ModeloRevision,
     modelo: str,
     rate_slots: tuple[_InvoiceLedgerScreenShape, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[_InvoiceLedgerScreenShape, list[IvaLedgerScreenBinding]]:
     shape_set = frozenset(rate_slots)
     expected_by_shape: dict[_InvoiceLedgerScreenShape, list[IvaLedgerScreenBinding]] = {
@@ -284,6 +308,7 @@ def _invoice_ledger_screen_candidates(
             modelo=modelo,
             effective_date=revision.valid_from,
             cash_accounting_treatments=screen_cash_accounting_treatments,
+            authority=authority,
         ):
             continue
         if screen_cash_accounting_treatments is None:
@@ -326,13 +351,16 @@ def invoice_ledger_screen_binding_ids(
     revision: ModeloRevision,
     *,
     modelo: str,
+    authority: GovernedFactSource,
 ) -> tuple[BindingId, ...]:
     """Return the selected revision's stable invoice-screen binding IDs.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    return tuple(item.binding_id for item in invoice_ledger_screen_bindings(revision, modelo=modelo))
+    return tuple(
+        item.binding_id for item in invoice_ledger_screen_bindings(revision, modelo=modelo, authority=authority)
+    )
 
 
 class DeductionKindClaimOverlap(NamedTuple):

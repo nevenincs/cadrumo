@@ -128,6 +128,7 @@ def _serve_profile_create(request: ProfileCreateRequest, exchange: InstallationA
                     passphrase=passphrase,
                     profile_create_context=operation.profile_create_context(),
                     profile_decode_context=operation.profile_decode_context(),
+                    authority=operation,
                 )
         finally:
             del secrets

@@ -45,6 +45,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.money.rounding import round_to_cents
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation
 from ..formula_runtime import calculate_registry_snapshot
 from .authored_editions import filing_year_envelope
 from .modelo_131_modulos_engine_support import (
@@ -69,10 +70,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 #: Fase 1ª (rendimiento neto previo) clone-collapsed dataset: each entry was a

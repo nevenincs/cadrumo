@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
@@ -14,11 +15,13 @@ from cadrumo.application.invoices.source_resolver import InvoiceCatalogueSourceR
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
 from .source_resolver_test_support import (
     BUCKET_ID,
@@ -33,6 +36,14 @@ from .source_resolver_test_support import (
     generation_pinned_authority as generation_pinned_authority,
 )
 from .source_resolver_test_support import secure_profile as secure_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -135,6 +146,7 @@ def _same_facts_invoice(*, with_category: bool):
         ),
         bucket_id=BUCKET_ID,
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=issued,
         counterparty_name="Cliente Paridad SL",
@@ -173,8 +185,8 @@ def test_the_only_decomposition_divergence_across_the_fold_is_the_iva_category()
     """
     from cadrumo.domain.invoices.decomposition import InvoiceDecompositionDefect, decompose_invoice
 
-    grounded = decompose_invoice(_same_facts_invoice(with_category=True))
-    ungrounded = decompose_invoice(_same_facts_invoice(with_category=False))
+    grounded = decompose_invoice(_same_facts_invoice(with_category=True), authority=_pinned_operation())
+    ungrounded = decompose_invoice(_same_facts_invoice(with_category=False), authority=_pinned_operation())
 
     assert grounded.is_grounded
     assert not ungrounded.is_grounded
@@ -197,7 +209,9 @@ def test_the_informativas_are_unaffected_by_that_divergence(
     uncategorised record would fail rather than pass.
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((_same_facts_invoice(with_category=False),)))
+    repository.save(
+        build_invoice_catalogue((_same_facts_invoice(with_category=False),)), operation=pinned_operation_for_tests()
+    )
     with bundled_indexed_authority().operation() as operation:
         context = CalculationSourceContext(
             bucket_id=BUCKET_ID,
@@ -227,7 +241,7 @@ def test_the_renta_lane_is_where_the_divergence_actually_bites() -> None:
     """
     from cadrumo.domain.invoices.decomposition import InvoiceDecompositionDefect, decompose_invoice
 
-    verdict = decompose_invoice(_same_facts_invoice(with_category=False))
+    verdict = decompose_invoice(_same_facts_invoice(with_category=False), authority=_pinned_operation())
 
     assert not verdict.is_grounded
     assert not verdict.components
@@ -371,6 +385,7 @@ def test_m347_declarable_facts_are_reachable_on_the_canonical_path(
         ),
         bucket_id=secure_profile.bucket_id,
         kind=InvoiceKind.ISSUED,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number="M347-C-2025-001",
         issued_at=date(2025, 2, 10),
         counterparty_name="Cliente M347 SL",
@@ -439,7 +454,7 @@ def test_an_unattributed_invoice_in_the_bucket_store_is_still_declared(
         base_total=Decimal("1000.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((unattributed,)))
+    repository.save(build_invoice_catalogue((unattributed,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
@@ -466,7 +481,7 @@ def test_an_invoice_naming_another_bucket_is_still_excluded(
         base_total=Decimal("500.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((foreign,)))
+    repository.save(build_invoice_catalogue((foreign,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("0")

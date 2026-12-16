@@ -80,7 +80,9 @@ def _suggest(profile: TestRuntimeProfile) -> LLMClassificationSuggestion:
     with bundled_indexed_authority().operation() as operation:
         transaction = _transaction()
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((transaction,)))
+        repository.save(
+            TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
+        )
         return suggest_llm_classification(
             bucket_id=_BUCKET_ID,
             transaction_id=transaction.transaction_id,

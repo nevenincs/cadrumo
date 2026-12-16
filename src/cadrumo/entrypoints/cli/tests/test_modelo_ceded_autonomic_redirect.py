@@ -17,8 +17,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 
 from ..modelo_discovery_commands import guard_ceded_autonomic_modelo
 from .cli_runner import invoke_cached_cli

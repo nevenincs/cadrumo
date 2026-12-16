@@ -23,6 +23,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import MODELO_FILING_RECORD_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.core.classification.policies import SensitivityClass
@@ -128,8 +129,8 @@ def test_filing_record_catalogue_survives_encrypted_storage_roundtrip(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         repo = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID)
         original = _populated_catalogue()
-        repo.save(original)
-        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+        repo.save(original, operation=published_authority_operation())
+        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert loaded == original
     assert len(loaded.records) == 2
@@ -499,7 +500,7 @@ def test_filing_record_catalogue_supersession_chain_drift_surfaces_at_load(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         repo = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID)
         original = _populated_catalogue()
-        repo.save(original)
+        repo.save(original, operation=published_authority_operation())
 
         record = profile.repository.load(
             _FILING_NAMESPACE,
@@ -527,7 +528,7 @@ def test_filing_record_catalogue_supersession_chain_drift_surfaces_at_load(
         )
 
         with pytest.raises(ValidationError):
-            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
 
 def test_filing_record_catalogue_wrong_inner_classification_is_localized(
@@ -554,7 +555,7 @@ def test_filing_record_catalogue_wrong_inner_classification_is_localized(
         )
 
         with pytest.raises(ModeloRecordPersistenceError) as raised:
-            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert raised.value.translated_message == "errors.fail.fail_modelo_filing_record_persistence"
     assert raised.value.context == {
@@ -589,7 +590,7 @@ def test_filing_record_catalogue_unsupported_inner_version_is_localized(
         )
 
         with pytest.raises(ModeloRecordPersistenceError) as raised:
-            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert raised.value.translated_message == "errors.fail.fail_modelo_filing_record_persistence"
     assert raised.value.context == {
@@ -632,8 +633,8 @@ def test_filing_record_source_transaction_ids_survive_roundtrip(tmp_path: Path) 
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         repo = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID)
-        repo.save(original)
-        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+        repo.save(original, operation=published_authority_operation())
+        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert loaded == original
     (loaded_record,) = loaded.records.values()
@@ -703,7 +704,7 @@ def test_filing_record_absent_source_transaction_ids_defaults_to_empty(tmp_path:
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         repo = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID)
-        repo.save(original)
+        repo.save(original, operation=published_authority_operation())
 
         stored = profile.repository.load(
             _FILING_NAMESPACE,
@@ -727,7 +728,7 @@ def test_filing_record_absent_source_transaction_ids_defaults_to_empty(tmp_path:
             payload=_json.dumps(envelope).encode("utf-8"),
         )
 
-        mutated = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+        mutated = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     (mutated_record,) = mutated.records.values()
     assert mutated_record.source_transaction_ids == ()
@@ -877,8 +878,8 @@ def test_canonical_source_transaction_footprint_survives_encrypted_storage(tmp_p
     original = ModeloRecordCatalogue(records={record.filing_record_id: record})
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
-        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(original)
-        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(original, operation=published_authority_operation())
+        loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert loaded == original
     loaded_record = loaded.get(record.filing_record_id)
@@ -918,7 +919,9 @@ def test_foreign_bucket_filing_record_is_refused_at_save(tmp_path: Path) -> None
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID),
         pytest.raises(ModeloRecordPersistenceError) as raised,
     ):
-        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(_foreign_bucket_catalogue())
+        ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).save(
+            _foreign_bucket_catalogue(), operation=published_authority_operation()
+        )
 
     assert raised.value.context == {
         "reason": "foreign_bucket_record",
@@ -956,7 +959,7 @@ def test_foreign_bucket_filing_record_is_refused_at_load(tmp_path: Path) -> None
         )
 
         with pytest.raises(ModeloRecordPersistenceError) as raised:
-            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load()
+            ModeloRecordCatalogueRepository(bucket_id=BUCKET_ID).load(operation=published_authority_operation())
 
     assert raised.value.context == {
         "reason": "foreign_bucket_record",

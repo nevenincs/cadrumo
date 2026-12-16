@@ -99,11 +99,11 @@ def _reasons(
 ) -> list[LedgerPreflightIssueReason]:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=period,
-        transactions=TransactionCatalogue.from_transactions(transactions),
+        transactions=TransactionCatalogue.from_transactions(transactions, authority=operation),
         operation=operation,
     )
     return [issue.reason for issue in report.issues]

@@ -26,6 +26,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
 from .....application.modelo.calculation_diagnostics import collect_bucket_aggregation_advisory_diagnostics
@@ -34,6 +35,7 @@ from .....application.modelo.tests.advisory_diagnostic_repositories import advis
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.calculations.registry.schema_input_kind import InputKind
 from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
@@ -77,8 +79,11 @@ def _write(
     marital_status: str | None = None,
     declaration_type: str | None = None,
     descendientes_count: str | None = None,
+    authority: GovernedFactSource,
 ) -> None:
-    facts = [UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants))]
+    facts = [
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants), authority=authority)
+    ]
     if marital_status is not None:
         facts.append(UserProfileFact(path="renta_taxpayer.marital_status", value=marital_status))
     if declaration_type is not None:
@@ -125,7 +130,7 @@ def test_the_rentas_undeclared_advisory_reaches_the_coordinator() -> None:
     aggregate: exactly the state the collector fires on. If its call line were
     removed from the coordinator this set would not contain the kind.
     """
-    _write(DescendantInfo(birth_date=date(_newest_authored_year() - 10, 5, 1)))
+    _write(DescendantInfo(birth_date=date(_newest_authored_year() - 10, 5, 1)), authority=pinned_operation_for_tests())
     assert _RENTAS_UNDECLARED in _source_kinds({_ESTATAL_CASILLA: Decimal("2400")})
 
 
@@ -139,8 +144,9 @@ def test_the_prorrata_inferred_advisory_reaches_the_coordinator() -> None:
     """
     _write(
         DescendantInfo(birth_date=date(_newest_authored_year() - 10, 5, 1)),
-        marital_status=RentaMaritalStatus.CASADO.code,
+        marital_status=RentaMaritalStatus.CASADO.code_for(authority=pinned_operation_for_tests()),
         declaration_type="1",
+        authority=pinned_operation_for_tests(),
     )
     assert _PRORRATA_INFERRED in _source_kinds({_ESTATAL_CASILLA: Decimal("1200")})
 
@@ -250,8 +256,9 @@ def test_the_coordinator_stays_quiet_when_no_collector_has_anything_to_say() -> 
             rentas_anuales_euros=Decimal("0"),
             prorrata_minimo=False,
         ),
-        marital_status=RentaMaritalStatus.SOLTERO.code,
+        marital_status=RentaMaritalStatus.SOLTERO.code_for(authority=pinned_operation_for_tests()),
         declaration_type="1",
+        authority=pinned_operation_for_tests(),
     )
     kinds = _source_kinds({_ESTATAL_CASILLA: Decimal("2400")})
     assert _RENTAS_UNDECLARED not in kinds

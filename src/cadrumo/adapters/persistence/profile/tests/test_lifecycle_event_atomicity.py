@@ -177,14 +177,14 @@ def test_split_import_write_shape_commits_between_catalogues(
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
     revisions = fixture.calculations.load(operation=operation)
-    filings = fixture.filings.load()
+    filings = fixture.filings.load(operation=operation)
     work_units = fixture.work_units.load()
     events = fixture.events.load()
     recorder = WriteUnitRecorder(fixture.engine)
 
     with recorder.recording():
-        fixture.calculations.save(revisions)
-        fixture.filings.save(filings)
+        fixture.calculations.save(revisions, operation=operation)
+        fixture.filings.save(filings, operation=operation)
         fixture.work_units.save(work_units)
         fixture.events.save(events)
 
@@ -241,7 +241,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
     baseline_revisions = fixture.calculations.load(operation=operation)
-    baseline_filings = fixture.filings.load()
+    baseline_filings = fixture.filings.load(operation=operation)
     baseline_work_units = fixture.work_units.load()
     baseline_events = fixture.events.load()
 
@@ -250,7 +250,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
         expected_revision_id=_STALE_REVISION_ID,
     )
 
-    revisions_unit = fixture.calculations.to_secure_object_write_unit(baseline_revisions)
+    revisions_unit = fixture.calculations.to_secure_object_write_unit(baseline_revisions, operation=operation)
     with pytest.raises(SecureObjectRevisionConflictError):
         fixture.filings.save_with_secure_object_writes(
             baseline_filings,
@@ -260,10 +260,11 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
                 conflicting_event_write,
             ),
             assertions=revisions_unit.assertions,
+            operation=operation,
         )
 
     assert fixture.calculations.load(operation=operation) == baseline_revisions
-    assert fixture.filings.load() == baseline_filings
+    assert fixture.filings.load(operation=operation) == baseline_filings
     assert fixture.work_units.load() == baseline_work_units
     assert fixture.events.load() == baseline_events
 
@@ -334,7 +335,7 @@ def test_work_unit_creation_persists_its_created_event(
     events = fixture.events.load()
     created = [
         event
-        for event in events
+        for event in events.values()
         if event.event_type is BucketEventType.MODELO_WORK_UNIT_CREATED and event.object_id == work_unit.work_unit_id
     ]
 
@@ -381,6 +382,6 @@ def test_work_unit_rename_and_discard_commit_their_events_in_one_transaction(
     assert discard_recorder.commits_between_writes() == 0
 
     events = fixture.events.load()
-    emitted = {event.event_type for event in events if event.object_id == work_unit.work_unit_id}
+    emitted = {event.event_type for event in events.values() if event.object_id == work_unit.work_unit_id}
     assert BucketEventType.MODELO_WORK_UNIT_RENAMED in emitted
     assert BucketEventType.MODELO_WORK_UNIT_DISCARDED in emitted

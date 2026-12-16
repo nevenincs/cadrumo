@@ -40,7 +40,9 @@ def _record(operation: PinnedAuthorityOperation, *facts: UserProfileFact) -> Use
 
 
 def _edit(operation: PinnedAuthorityOperation, record: UserProfileRecord) -> UserProfileRecord:
-    judged = _judge_bounded_field_change(_PROFILE, record, _PATH, "true", _WINDOW, schema=operation.profile_schema())
+    judged = _judge_bounded_field_change(
+        _PROFILE, record, _PATH, "true", _WINDOW, schema=operation.profile_schema(), authority=operation
+    )
     return _record(operation, *judged.facts)
 
 
@@ -118,6 +120,7 @@ def test_bounded_edit_refuses_a_nondated_field(authority_operation: PinnedAuthor
             "00000000T",
             _WINDOW,
             schema=authority_operation.profile_schema(),
+            authority=authority_operation,
         )
 
 

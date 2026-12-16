@@ -25,7 +25,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import IvaRate
+from ....domain.invoices.enums import InvoiceClass, IvaRate
 from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.flow import IvaFlowDirection
@@ -53,6 +53,7 @@ def _pinned_operation() -> PinnedAuthorityOperation:
 def _received_invoice() -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": "29292929-2929-4929-8929-292929292929",
             "kind": InvoiceKind.RECEIVED.value,
             "invoice_number": "F-2026-0101",

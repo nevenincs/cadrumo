@@ -10,6 +10,7 @@ variants. The structured readers must extract real content and fail *loudly*
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -28,6 +29,8 @@ from cadrumo.tests.fixtures.provenance import (
     SYNTHETIC_FIXTURE_PRODUCER,
     producer_field,
 )
+
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
 
@@ -147,7 +150,7 @@ def test_every_declared_producer_matches_the_documents_own_docinfo() -> None:
         )
 
 
-def test_zugferd_structured_record_parses_to_its_exact_printed_values() -> None:
+def test_zugferd_structured_record_parses_to_its_exact_printed_values(operation: PinnedAuthorityOperation) -> None:
     """The ZUGFeRD fixture is asserted FIELD BY FIELD against its own record.
 
     Supersedes the neighbouring text-layer check as the fixture's real gate.
@@ -164,7 +167,7 @@ def test_zugferd_structured_record_parses_to_its_exact_printed_values() -> None:
     every field and choosing the wrong one, which is a selection bug this
     assertion catches and a coverage gap it would not.
     """
-    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"))
+    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"), authority=operation)
 
     assert parsed.shape is DocumentShape.XML_CII
     assert parsed.invoice_number == "471102"
@@ -175,7 +178,7 @@ def test_zugferd_structured_record_parses_to_its_exact_printed_values() -> None:
     assert parsed.grand_total == Decimal("529.87")
 
 
-def test_zugferd_two_rate_document_does_not_collapse_to_one_pair() -> None:
+def test_zugferd_two_rate_document_does_not_collapse_to_one_pair(operation: PinnedAuthorityOperation) -> None:
     """Both declared rates survive the read, each with its own base and cuota.
 
     The multi-rate silent collapse is the defect this reading path exists to
@@ -184,7 +187,7 @@ def test_zugferd_two_rate_document_does_not_collapse_to_one_pair() -> None:
     no longer reconciles with its declared cuota. A parser returning a single
     pair here would pass every other assertion in this module.
     """
-    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"))
+    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"), authority=operation)
 
     rates = sorted(rate for rate, _base, _cuota in parsed.iva_breakdown if rate is not None)
     assert rates == [Decimal("7.00"), Decimal("19.00")], "both declared rates must survive"
@@ -203,7 +206,7 @@ def test_zugferd_two_rate_document_does_not_collapse_to_one_pair() -> None:
     assert parsed.taxable_base + parsed.iva_amount == parsed.grand_total
 
 
-def test_zugferd_states_each_partys_country_and_the_reader_recovers_it() -> None:
+def test_zugferd_states_each_partys_country_and_the_reader_recovers_it(operation: PinnedAuthorityOperation) -> None:
     """The country the bundled CII already printed is read rather than passed over.
 
     Not a new capability's fixture but its oldest evidence: this document has
@@ -216,13 +219,13 @@ def test_zugferd_states_each_partys_country_and_the_reader_recovers_it() -> None
     predates the read entirely, so agreeing with it is a fact about the format
     rather than about the author.
     """
-    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"))
+    parsed = parse_einvoice_document(_read("zugferd_en16931_invoice.pdf"), authority=operation)
 
     assert parsed.supplier_country_code == "DE"
     assert parsed.customer_country_code == "DE"
 
 
-def test_a_standalone_cii_document_is_classified_without_a_pdf_around_it() -> None:
+def test_a_standalone_cii_document_is_classified_without_a_pdf_around_it(operation: PinnedAuthorityOperation) -> None:
     """A bare ``.xml`` CII reaches the CII reader, not the unrecognised-XML refusal.
 
     The shape probe had two routes to :attr:`DocumentShape.XML_CII` and only one
@@ -232,12 +235,12 @@ def test_a_standalone_cii_document_is_classified_without_a_pdf_around_it() -> No
     specimen -- had no CII document to classify and would have refused one as
     unrecognised XML without anything noticing.
     """
-    parsed = parse_einvoice_document(_read("en16931_cii_export_third_country_invoice.xml"))
+    parsed = parse_einvoice_document(_read("en16931_cii_export_third_country_invoice.xml"), authority=operation)
 
     assert parsed.shape is DocumentShape.XML_CII
 
 
-def test_the_cii_specimen_reads_to_its_own_printed_values() -> None:
+def test_the_cii_specimen_reads_to_its_own_printed_values(operation: PinnedAuthorityOperation) -> None:
     """Field by field against the document's own figures, both parties kept apart.
 
     The parties are asserted individually rather than as a pair. A CII party
@@ -247,7 +250,7 @@ def test_the_cii_specimen_reads_to_its_own_printed_values() -> None:
     ``CHE116281277`` and ``CH`` agree, which is exactly why the postal code is
     pinned beside the country: an IVA-prefix read recovers no postal code.
     """
-    parsed = parse_einvoice_document(_read("en16931_cii_export_third_country_invoice.xml"))
+    parsed = parse_einvoice_document(_read("en16931_cii_export_third_country_invoice.xml"), authority=operation)
 
     assert parsed.invoice_number == "CII-2024-0042"
     assert parsed.currency == "EUR"
@@ -267,11 +270,16 @@ def test_the_cii_specimen_reads_to_its_own_printed_values() -> None:
 
     # The UNTDID 5305 code, and only the code, distinguishes an export from an
     # exempt or a reverse-charge supply: all three print a base and no cuota.
-    assert parsed.iva_category == "export_third_country_zero_rated"
+    # The reader carries the code the record states; the category it names is
+    # the application's registry resolution, on the issue date read beside it.
+    assert parsed.iva_category_code == "G"
+    assert parsed.issued_on == date(2024, 12, 3)
     assert parsed.regime_legend == "Exportacion exenta - art. 21 LIVA"
 
 
-def test_malformed_structured_document_refuses_rather_than_partially_reading() -> None:
+def test_malformed_structured_document_refuses_rather_than_partially_reading(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A truncated record raises and yields NO record, not a partial one.
 
     This is the property the structured path is chosen for. A model handed the
@@ -280,10 +288,18 @@ def test_malformed_structured_document_refuses_rather_than_partially_reading() -
     model, because it would look exact while being wrong.
     """
     with pytest.raises(EInvoiceXmlParseError):
-        parse_einvoice_document(b"<rsm:CrossIndustryInvoice><rsm:ExchangedDocument>")
+        parse_einvoice_document(b"<rsm:CrossIndustryInvoice><rsm:ExchangedDocument>", authority=operation)
 
 
-def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier() -> None:
+def test_the_ubl_reader_carries_the_stated_category_code_and_issue_date(operation: PinnedAuthorityOperation) -> None:
+    """The subtotal's ``cac:TaxCategory/cbc:ID`` is carried as the record's own code, not a category."""
+    parsed = parse_einvoice_document(_read("en16931_ubl_reverse_charge_invoice.xml"), authority=operation)
+
+    assert parsed.iva_category_code == "AE"
+    assert parsed.issued_on == date(2024, 11, 18)
+
+
+def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier(operation: PinnedAuthorityOperation) -> None:
     """EN16931 UBL, the half of the standard a CII-only reader returns nothing for.
 
     Nothing in the bundled corpus exercised UBL before this fixture, so the UBL
@@ -291,7 +307,7 @@ def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier() -> N
     single-rate document cannot detect the multi-rate collapse, which is the
     defect the per-rate breakdown exists to prevent.
     """
-    parsed = parse_einvoice_document(_read("en16931_ubl_two_rate_invoice.xml"))
+    parsed = parse_einvoice_document(_read("en16931_ubl_two_rate_invoice.xml"), authority=operation)
 
     assert parsed.shape is DocumentShape.XML_UBL
     assert parsed.invoice_number == "UBL-2024-0042", "the document's own ID, not a guideline identifier"
@@ -315,7 +331,9 @@ def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier() -> N
     assert parsed.taxable_base + parsed.iva_amount == parsed.grand_total
 
 
-def test_the_facturae_fixture_reads_recargo_and_does_not_double_count_its_taxes() -> None:
+def test_the_facturae_fixture_reads_recargo_and_does_not_double_count_its_taxes(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Facturae 3.2.x, plus the double-count this fixture caught on arrival.
 
     Facturae states taxes TWICE -- once at invoice level and again per line --
@@ -330,7 +348,7 @@ def test_the_facturae_fixture_reads_recargo_and_does_not_double_count_its_taxes(
     for the operator to resolve it. A slot with no document that states one
     would have shipped untested against real structure.
     """
-    parsed = parse_einvoice_document(_read("facturae_32_recargo_invoice.xml"))
+    parsed = parse_einvoice_document(_read("facturae_32_recargo_invoice.xml"), authority=operation)
 
     assert parsed.shape is DocumentShape.XML_FACTURAE
     assert parsed.invoice_number == "FAC-2024-0007"
@@ -353,7 +371,7 @@ def test_the_facturae_fixture_reads_recargo_and_does_not_double_count_its_taxes(
     assert parsed.taxable_base + parsed.iva_amount + parsed.recargo_amount == parsed.grand_total
 
 
-def test_the_facturae_reader_keeps_the_invoice_series_beside_the_number() -> None:
+def test_the_facturae_reader_keeps_the_invoice_series_beside_the_number(operation: PinnedAuthorityOperation) -> None:
     """Facturae states the invoice's identity in TWO header elements, not one.
 
     ``InvoiceSeriesCode`` is the other half of the reference a Facturae document
@@ -372,14 +390,16 @@ def test_the_facturae_reader_keeps_the_invoice_series_beside_the_number() -> Non
     a mutation reverting it changes nothing observable, so asserting it would
     pass vacuously.
     """
-    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"))
+    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"), authority=operation)
 
     assert parsed.shape is DocumentShape.XML_FACTURAE
     assert parsed.invoice_number == "0031"
     assert parsed.invoice_series == "R-2026", "the series half of the identity, dropped entirely before this"
 
 
-def test_the_facturae_reader_names_both_parties_and_not_their_administrative_contact() -> None:
+def test_the_facturae_reader_names_both_parties_and_not_their_administrative_contact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A party's stated name is read for both sides, from either naming block.
 
     Facturae names a party in one of two mutually exclusive blocks:
@@ -394,7 +414,7 @@ def test_the_facturae_reader_names_both_parties_and_not_their_administrative_con
     contact -- a real Facturae document in the wild is shaped exactly this way --
     so the assertion is that the administrative contact is NOT what comes back.
     """
-    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"))
+    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"), authority=operation)
 
     assert parsed.supplier_name == "Marta Iglesias Ferrer", "the Individual block, joined across both surnames"
     assert parsed.supplier_name is not None
@@ -403,7 +423,9 @@ def test_the_facturae_reader_names_both_parties_and_not_their_administrative_con
     assert parsed.customer_name == "Talleres Berrocal, S.A.", "the LegalEntity CorporateName block"
 
 
-def test_the_facturae_reader_carries_both_parties_tax_ids_not_only_the_supplier() -> None:
+def test_the_facturae_reader_carries_both_parties_tax_ids_not_only_the_supplier(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Both sides of the invoice are read, so a caller can pick the counterparty.
 
     Which party is the counterparty depends on the direction of the invoice: on
@@ -413,7 +435,7 @@ def test_the_facturae_reader_carries_both_parties_tax_ids_not_only_the_supplier(
     counterparty belongs, and that value reaches the counterparty totals AEAT
     reconciles against the other party's own filing.
     """
-    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"))
+    parsed = parse_einvoice_document(_read("facturae_32_series_and_parties_invoice.xml"), authority=operation)
 
     assert parsed.supplier_tax_id == "00001004S"
     assert parsed.customer_tax_id == "A00010017"

@@ -62,6 +62,7 @@ from ...domain.calculations.registry.errors import (
     RegistryValidationError,
 )
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     FormulaId,
     LegalRefId,
@@ -600,7 +601,10 @@ def _schema_provider_for_authority(
             context={"filing_year": str(filing_year), "period": str(period)},
         )
     return RegistrySchemaAccessor(
-        collections={modelo_id: collection_from_snapshot(snapshot) for modelo_id, snapshot in snapshots.items()},
+        collections={
+            modelo_id: collection_from_snapshot(snapshot, authority=authority)
+            for modelo_id, snapshot in snapshots.items()
+        },
         subviews={modelo_id: subview_from_snapshot(snapshot) for modelo_id, snapshot in snapshots.items()},
         snapshots=snapshots,
         sources=dict(authority.catalogues.sources),
@@ -693,7 +697,10 @@ def _schema_provider_from_snapshots(
     source_evidence = tuple(operation.source_evidence(source_id) for source_id in sorted(embedded_source_ids(sources)))
     evidence = AuthorityEvidenceProjection(sources=source_evidence)
     return RegistrySchemaAccessor(
-        collections={modelo_id: collection_from_snapshot(snapshot) for modelo_id, snapshot in snapshots.items()},
+        collections={
+            modelo_id: collection_from_snapshot(snapshot, authority=operation)
+            for modelo_id, snapshot in snapshots.items()
+        },
         subviews={modelo_id: subview_from_snapshot(snapshot) for modelo_id, snapshot in snapshots.items()},
         snapshots=snapshots,
         sources=sources,
@@ -777,7 +784,7 @@ def snapshot_for_provider(
     return authority.snapshot(modelo.id, filing_year=filing_year, period=period.registry_token)
 
 
-def collection_from_snapshot(snapshot: RegistrySnapshot) -> RegistryCasillaCollection:
+def collection_from_snapshot(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> RegistryCasillaCollection:
     """Project a validated registry snapshot into a runtime casilla collection.
 
     Args:
@@ -785,6 +792,7 @@ def collection_from_snapshot(snapshot: RegistrySnapshot) -> RegistryCasillaColle
             :class:`~domain.calculations.registry.schema.RegistrySnapshot` whose
             :class:`~domain.calculations.registry.schema.ModeloRevision` is
             projected into filing-runtime casilla schemas.
+        authority: Generation-pinned authority the modelo roles are resolved through.
 
     Returns:
         A :class:`RegistryCasillaCollection` with the snapshot revision's
@@ -821,7 +829,7 @@ def collection_from_snapshot(snapshot: RegistrySnapshot) -> RegistryCasillaColle
     # rows exist.
     row_owned: frozenset[CasillaId] = (
         frozenset[CasillaId]()
-        if modelo.id == form_for_role("iva.intracommunity_summary")
+        if modelo.id == form_for_role("iva.intracommunity_summary", authority=authority)
         else frozenset(row_field_template_records_by_casilla(revision))
     )
     casillas = tuple(

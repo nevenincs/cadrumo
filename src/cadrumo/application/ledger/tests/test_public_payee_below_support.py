@@ -64,12 +64,16 @@ def test_a_movement_below_the_floor_reads_its_offer_without_refusing(operation: 
     # The domain read alone refuses a date below the floor; the offer reads it
     # as the backward projection.
     with pytest.raises(RegistryValidationError):
-        recognised_public_payee(_PAYEE, below.direction, effective_date=transaction_operation_date(below))
-    public_payee_classification(below)
+        recognised_public_payee(
+            _PAYEE, below.direction, effective_date=transaction_operation_date(below), authority=operation
+        )
+    public_payee_classification(below, authority=operation)
 
 
 def test_a_supported_year_still_offers_the_payee(operation: PinnedAuthorityOperation) -> None:
-    offer = public_payee_classification(_pending(date(operation.supported_filing_years().horizon, 6, 30)))
+    offer = public_payee_classification(
+        _pending(date(operation.supported_filing_years().horizon, 6, 30)), authority=operation
+    )
 
     assert offer is not None
     assert offer.offered in BusinessClassification

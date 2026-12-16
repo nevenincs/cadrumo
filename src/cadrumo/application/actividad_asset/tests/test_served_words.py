@@ -69,9 +69,9 @@ _TOKEN = re.compile(r"\b[a-z]+_[a-z_]+\b")
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _no_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ActivityAssetOperationPorts:

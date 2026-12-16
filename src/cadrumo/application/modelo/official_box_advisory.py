@@ -34,6 +34,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import ModeloRevision
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
 
@@ -41,8 +42,7 @@ __all__ = ["collect_official_box_unpopulated_diagnostics"]
 
 
 def collect_official_box_unpopulated_diagnostics(
-    revision: ModeloRevision,
-    casilla_values: Mapping[CasillaId, Decimal],
+    revision: ModeloRevision, casilla_values: Mapping[CasillaId, Decimal], *, authority: GovernedFactSource
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for ADVISORY ``implies_any_nonzero`` predicates that fire.
 
@@ -65,6 +65,7 @@ def collect_official_box_unpopulated_diagnostics(
             and used to test the predicates, so both the semantic antecedent
             (e.g. ``iva.cuota-devengada-total``) and the official box ids
             (e.g. ``09``) resolve.
+        authority: Governed-fact authority the caller holds.
 
     Raises:
         ModeloError: An ADVISORY predicate is malformed (unparseable, wrong
@@ -93,7 +94,7 @@ def collect_official_box_unpopulated_diagnostics(
         # for the same casilla values, and a second copy of the antecedent /
         # consequent test is how they would stop doing so. The regex and the id
         # parser above are still needed here to name the boxes in the message.
-        if not evaluate_advisory_predicate_fires(predicate.expression, casilla_values):
+        if not evaluate_advisory_predicate_fires(predicate.expression, casilla_values, authority=authority):
             continue
         antecedent_id = ids[0]
         consequent_ids = ids[1:]

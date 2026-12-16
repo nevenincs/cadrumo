@@ -15,6 +15,7 @@ from ...core.aggregation import (
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_bindings import (
     m347_declarable_set,
 )
@@ -282,11 +283,15 @@ def _m347_rectificativa_netting_advisory(
     so every rectificativa nets as a reduction of the amount it states, and one
     that raises the price or replaces the original in full nets the wrong way.
     """
-    rectificativas = [invoice for invoice, _observation in m347_items if is_rectificativa(invoice)]
+    rectificativas = [
+        invoice for invoice, _observation in m347_items if is_rectificativa(invoice, authority=context.operation)
+    ]
     if not rectificativas:
         return None
     undated = sorted(
-        invoice.invoice_number for invoice in rectificativas if len(rectified_invoices(invoice, catalogue)) != 1
+        invoice.invoice_number
+        for invoice in rectificativas
+        if len(rectified_invoices(invoice, catalogue.values(), authority=context.operation)) != 1
     )
     message = (
         f"Modelo 347 nets the rectificativas {', '.join(sorted(item.invoice_number for item in rectificativas))} "
@@ -357,6 +362,7 @@ def m347_declaration_advisories(
     declarable = m347_declarable_set(
         tuple(observation for _, observation in m347_items),
         effective_date=filing_period_date(context),
+        authority=context.operation,
     )
     diagnostics = list(
         _m347_unsettled_bucket_advisories(
@@ -636,11 +642,14 @@ def _m347_inmueble_missing_fields(leases: Sequence[Invoice]) -> tuple[list[str],
     return without_situacion, without_referencia
 
 
-def _m347_unsettled_exclusion_invoice_numbers(declared: Sequence[Invoice], *, effective_date: date) -> list[str]:
+def _m347_unsettled_exclusion_invoice_numbers(
+    declared: Sequence[Invoice], *, effective_date: date, authority: GovernedFactSource
+) -> list[str]:
     return sorted(
         invoice.invoice_number
         for invoice in declared
-        if m347_category_exclusion(invoice, effective_date=effective_date) is IvaCategoryExclusion.UNSETTLED
+        if m347_category_exclusion(invoice, effective_date=effective_date, authority=authority)
+        is IvaCategoryExclusion.UNSETTLED
     )
 
 
@@ -662,7 +671,9 @@ def m347_exclusion_reading_advisories(
     if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return ()
     declared = tuple(invoice for invoice, observation in observed_items if observation.operation_clave is not None)
-    unsettled = _m347_unsettled_exclusion_invoice_numbers(declared, effective_date=filing_period_date(context))
+    unsettled = _m347_unsettled_exclusion_invoice_numbers(
+        declared, effective_date=filing_period_date(context), authority=context.operation
+    )
     diagnostics: list[CalculationSourceDiagnostic] = []
     if unsettled:
         diagnostics.append(

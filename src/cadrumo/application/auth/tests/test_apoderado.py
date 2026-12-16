@@ -14,13 +14,16 @@ from ....core.config import Settings, override_settings
 from ....core.flows import FlowMode
 from ....core.identity.bucket import canonical_bucket_id
 from ....domain.auth.apoderamientos.catalogue import UnknownScopeError
-from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ...flows.definition import FlowPage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ...flows.definition import FlowPage, iter_flow_pages
 from ...flows.errors import FlowRunAbandonedError
 from ...flows.scripted import run_scripted_flow
+from ...flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from ..apoderado_flow import (
     REPRESENTED_NIF_PAGE_ID,
     SCOPES_PAGE_ID,
+    apoderado_answers_from_state,
     build_apoderado_flow_definition,
     collect_apoderado_flow_answers,
 )
@@ -66,17 +69,12 @@ def _service(
 
 
 def _run_door(
-    service: ApoderadoService,
-    *,
-    input: Input,
-    output: Output,
+    service: ApoderadoService, *, input: Input, output: Output, authority: GovernedFactSource
 ) -> ApoderadoConfiguration:
     """Drive the production door as the CLI does: collect the answers, then configure."""
     represented_nif, scope_tokens = collect_apoderado_flow_answers(service.catalogue, input=input, output=output)
     return service.configure(
-        bucket_id=_APODERADO_BUCKET_ID,
-        represented_nif=represented_nif,
-        scope_tokens=scope_tokens,
+        bucket_id=_APODERADO_BUCKET_ID, represented_nif=represented_nif, scope_tokens=scope_tokens, authority=authority
     )
 
 
@@ -93,36 +91,44 @@ class TestStatus:
 
 
 class TestConfigure:
-    def test_configure_persists_canonical_scopes(self, isolated_settings: Settings) -> None:
+    def test_configure_persists_canonical_scopes(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         config = svc.configure(
             bucket_id=_APODERADO_BUCKET_ID,
             represented_nif="12345678Z",
             scope_tokens=("IVA", "RENT"),
+            authority=operation,
         )
         assert config.represented_nif == "12345678Z"
         assert config.granted_scopes == ("IVA", "RENT")
         assert config.catalogue_version.startswith("2026")
 
-    def test_configure_dedupes_repeated_scopes(self, isolated_settings: Settings) -> None:
+    def test_configure_dedupes_repeated_scopes(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         config = svc.configure(
             bucket_id=_APODERADO_BUCKET_ID,
             represented_nif="12345678Z",
             scope_tokens=("IVA", "RENT", "IVA"),
+            authority=operation,
         )
         assert config.granted_scopes == ("IVA", "RENT")
 
-    def test_configure_expands_all_token(self, isolated_settings: Settings) -> None:
+    def test_configure_expands_all_token(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         config = svc.configure(
-            bucket_id=_APODERADO_BUCKET_ID,
-            represented_nif="12345678Z",
-            scope_tokens=("ALL",),
+            bucket_id=_APODERADO_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("ALL",), authority=operation
         )
         assert set(config.granted_scopes) == svc.catalogue.code_set()
 
-    def test_configure_rejects_invalid_represented_nif(self, isolated_settings: Settings) -> None:
+    def test_configure_rejects_invalid_represented_nif(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         """A malformed represented-party tax id refuses through the single identity authority.
 
         The refusal must not leak the raw identifier: the typed error carries
@@ -142,9 +148,7 @@ class TestConfigure:
         svc = _service(isolated_settings)
         with pytest.raises(ApoderadoRepresentedNifInvalidError) as excinfo:
             svc.configure(
-                bucket_id=_APODERADO_BUCKET_ID,
-                represented_nif="NOTANIF",
-                scope_tokens=("RENT",),
+                bucket_id=_APODERADO_BUCKET_ID, represented_nif="NOTANIF", scope_tokens=("RENT",), authority=operation
             )
         error = excinfo.value
         assert "NOTANIF" not in str(error)
@@ -156,16 +160,21 @@ class TestConfigure:
         assert resolved and resolved != error.translated_message
         assert "NOTANIF" not in resolved
 
-    def test_configure_rejects_unknown_scope(self, isolated_settings: Settings) -> None:
+    def test_configure_rejects_unknown_scope(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         with pytest.raises(UnknownScopeError):
             svc.configure(
                 bucket_id=_APODERADO_BUCKET_ID,
                 represented_nif="12345678Z",
                 scope_tokens=("BOGUS",),
+                authority=operation,
             )
 
-    def test_configure_rejects_comma_separated_scope(self, isolated_settings: Settings) -> None:
+    def test_configure_rejects_comma_separated_scope(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         """A comma-joined scope token refuses, and names the rule it broke as a fact.
 
         The refusal used to be told apart from the other unknown-scope
@@ -180,6 +189,7 @@ class TestConfigure:
                 bucket_id=_APODERADO_BUCKET_ID,
                 represented_nif="12345678Z",
                 scope_tokens=("IVA,RENT",),
+                authority=operation,
             )
         error = excinfo.value
         assert error.context == {
@@ -189,17 +199,15 @@ class TestConfigure:
         assert error.translated_message == "errors.refused.refused_apoderado_unknown_scope"
         assert str(error) == error.translated_message, f"the raise site carries an authored sentence: {str(error)!r}"
 
-    def test_configure_overwrites_existing_record(self, isolated_settings: Settings) -> None:
+    def test_configure_overwrites_existing_record(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         svc.configure(
-            bucket_id=_APODERADO_BUCKET_ID,
-            represented_nif="12345678Z",
-            scope_tokens=("IVA",),
+            bucket_id=_APODERADO_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
         )
         new_config = svc.configure(
-            bucket_id=_APODERADO_BUCKET_ID,
-            represented_nif="X0001502F",
-            scope_tokens=("RENT",),
+            bucket_id=_APODERADO_BUCKET_ID, represented_nif="X0001502F", scope_tokens=("RENT",), authority=operation
         )
         assert new_config.represented_nif == "X0001502F"
         assert new_config.granted_scopes == ("RENT",)
@@ -208,12 +216,15 @@ class TestConfigure:
 
 
 class TestStatusAfterConfigure:
-    def test_status_reads_configured_record(self, isolated_settings: Settings) -> None:
+    def test_status_reads_configured_record(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         svc.configure(
             bucket_id=_APODERADO_BUCKET_ID,
             represented_nif="12345678Z",
             scope_tokens=("IVA", "CENSO"),
+            authority=operation,
         )
         status = svc.status(bucket_id=_APODERADO_BUCKET_ID)
         assert status.configured is True
@@ -222,12 +233,12 @@ class TestStatusAfterConfigure:
 
 
 class TestClear:
-    def test_clear_retires_configuration(self, isolated_settings: Settings) -> None:
+    def test_clear_retires_configuration(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         svc = _service(isolated_settings)
         svc.configure(
-            bucket_id=_APODERADO_BUCKET_ID,
-            represented_nif="12345678Z",
-            scope_tokens=("IVA",),
+            bucket_id=_APODERADO_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
         )
         cleared = svc.clear(bucket_id=_APODERADO_BUCKET_ID)
         assert cleared is True
@@ -241,8 +252,7 @@ class TestClear:
 
 class TestCheck:
     def test_check_refuses_because_live_path_is_unwired(
-        self,
-        isolated_settings: Settings,
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
     ) -> None:
         """``check`` is live verification; the path is sealed, so it refuses.
 
@@ -252,9 +262,7 @@ class TestCheck:
         """
         svc = _service(isolated_settings)
         svc.configure(
-            bucket_id=_APODERADO_BUCKET_ID,
-            represented_nif="12345678Z",
-            scope_tokens=("IVA",),
+            bucket_id=_APODERADO_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
         )
         with pytest.raises(ApoderadoLiveCheckUnavailableError):
             svc.check(bucket_id=_APODERADO_BUCKET_ID)
@@ -273,15 +281,19 @@ class TestBucketIsolation:
         self,
         isolated_settings: Settings,
         repository_factory: InMemoryApoderadoConfigurationRepositoryFactory,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         primary_svc = _service(isolated_settings, repository_factory=repository_factory)
-        primary_svc.configure(bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",))
+        primary_svc.configure(
+            bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
+        )
 
         secondary_svc = _service(isolated_settings, repository_factory=repository_factory)
         secondary_svc.configure(
             bucket_id=_SECONDARY_PROFILE_BUCKET_ID,
             represented_nif="X0001502F",
             scope_tokens=("RENT",),
+            authority=operation,
         )
         b = secondary_svc.status(bucket_id=_SECONDARY_PROFILE_BUCKET_ID)
         a = primary_svc.status(bucket_id=_PROFILE_BUCKET_ID)
@@ -295,7 +307,9 @@ class TestBucketIsolation:
 class TestApoderadoFlowDoor:
     """The paged apoderado flow walks its pages and commits through the real service."""
 
-    def test_headless_walk_commits_through_the_production_door(self, isolated_settings: Settings) -> None:
+    def test_headless_walk_commits_through_the_production_door(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         """Real line prompts reach the production service writer and read back durably.
 
         The input bytes drive the same ``LineFlowFrontend`` instance the CLI
@@ -317,7 +331,7 @@ class TestApoderadoFlowDoor:
         keys = f"X0001502F\r{moves}\r\r"
         with create_pipe_input() as pipe:
             pipe.send_text(keys)
-            result = _run_door(svc, input=pipe, output=PlainTextOutput(output))
+            result = _run_door(svc, input=pipe, output=PlainTextOutput(output), authority=operation)
 
         assert result.represented_nif == "X0001502F"
         assert result.granted_scopes == ("IVA", "RENT")
@@ -327,14 +341,16 @@ class TestApoderadoFlowDoor:
         assert status.granted_scopes == ("IVA", "RENT")
         assert output.getvalue(), "the production line door must render its prompts and review"
 
-    def test_ctrl_c_refuses_before_the_production_door_writes(self, isolated_settings: Settings) -> None:
+    def test_ctrl_c_refuses_before_the_production_door_writes(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         """Cancellation is typed and cannot manufacture an apoderado record."""
         svc = _service(isolated_settings)
         output = StringIO()
         with create_pipe_input() as pipe:
             pipe.send_text("\x03")
             with pytest.raises(FlowRunAbandonedError) as excinfo:
-                _run_door(svc, input=pipe, output=PlainTextOutput(output))
+                _run_door(svc, input=pipe, output=PlainTextOutput(output), authority=operation)
 
         assert excinfo.value.translated_message == "errors.refused.refused_flow_run_abandoned"
         assert svc.status(bucket_id=_APODERADO_BUCKET_ID).configured is False
@@ -351,18 +367,34 @@ class TestApoderadoFlowDoor:
         assert represented_page.domain_key is None
         assert scopes_page.domain_key is None
 
-    def test_malformed_represented_nif_is_rejected_before_commit(self, isolated_settings: Settings) -> None:
-        """A bad represented-party tax id fails the identity validator, so the scripted walk refuses."""
-        from ...flows.errors import FlowAnswerError
+    def test_the_flow_names_no_registered_validator(self, isolated_settings: Settings) -> None:
+        """The CLI runs this flow with NO_FLOW_VALIDATOR_CHECKS, so its definition must name no validator of any kind."""
+        definition = build_apoderado_flow_definition(_service(isolated_settings).catalogue)
+        assert definition.flow_validator_ids == ()
+        assert all(section.exit_validator_ids == () for section in definition.sections)
+        assert all(page.answer_validator_ids == () for page in iter_flow_pages(definition))
 
+    def test_malformed_represented_nif_is_refused_by_the_service_gate(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
+        """The walk collects the represented-party tax id as typed; configure refuses a malformed one."""
         svc = _service(isolated_settings)
         definition = build_apoderado_flow_definition(svc.catalogue)
-        with pytest.raises(FlowAnswerError):
-            run_scripted_flow(
-                definition,
-                tokens=["NOT-A-NIF", "RENT"],
-                mode=FlowMode.MODIFY,
+        state, _projection = run_scripted_flow(
+            definition,
+            tokens=["NOT-A-NIF", "RENT"],
+            mode=FlowMode.MODIFY,
+            checks=NO_FLOW_VALIDATOR_CHECKS,
+        )
+        represented_nif, scope_tokens = apoderado_answers_from_state(state)
+        with pytest.raises(ApoderadoRepresentedNifInvalidError):
+            svc.configure(
+                bucket_id=_APODERADO_BUCKET_ID,
+                represented_nif=represented_nif,
+                scope_tokens=scope_tokens,
+                authority=operation,
             )
+        assert svc.status(bucket_id=_APODERADO_BUCKET_ID).configured is False
 
 
 class TestSettingsRouting:
@@ -371,15 +403,14 @@ class TestSettingsRouting:
         isolated_settings: Settings,
         repository_factory: InMemoryApoderadoConfigurationRepositoryFactory,
         tmp_path: Path,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         svc = _service(isolated_settings, repository_factory=repository_factory)
         wrong_root = tmp_path / "wrong-storage-root"
 
         with override_settings(cadrumo_storage_root=wrong_root, cadrumo_active_profile=_PROFILE_BUCKET_ID):
             config = svc.configure(
-                bucket_id=_PROFILE_BUCKET_ID,
-                represented_nif="12345678Z",
-                scope_tokens=("IVA",),
+                bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
             )
 
         assert config.bucket_id == _PROFILE_BUCKET_ID
@@ -400,19 +431,22 @@ class TestCanonicalBucketEquivalence:
     _WRAPPED = f"  {_PROFILE_BUCKET_ID}  "
 
     def test_status_resolves_a_configuration_written_under_a_wrapped_id(
-        self,
-        isolated_settings: Settings,
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
     ) -> None:
         svc = _service(isolated_settings)
-        svc.configure(bucket_id=self._WRAPPED, represented_nif="12345678Z", scope_tokens=("IVA",))
+        svc.configure(bucket_id=self._WRAPPED, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation)
 
         assert svc.status(bucket_id=_PROFILE_BUCKET_ID).configured is True
         assert svc.status(bucket_id=self._WRAPPED).configured is True
 
-    def test_status_projects_the_canonical_identity(self, isolated_settings: Settings) -> None:
+    def test_status_projects_the_canonical_identity(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
         """The returned status names the stored bucket, not the caller's spelling."""
         svc = _service(isolated_settings)
-        svc.configure(bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",))
+        svc.configure(
+            bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
+        )
 
         assert svc.status(bucket_id=self._WRAPPED).bucket_id == _PROFILE_BUCKET_ID
         assert svc.status(bucket_id=self._WRAPPED).represented_nif == "12345678Z"
@@ -427,11 +461,12 @@ class TestCanonicalBucketEquivalence:
         assert status.bucket_id == _PROFILE_BUCKET_ID
 
     def test_clear_removes_a_record_addressed_by_either_spelling(
-        self,
-        isolated_settings: Settings,
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
     ) -> None:
         svc = _service(isolated_settings)
-        svc.configure(bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",))
+        svc.configure(
+            bucket_id=_PROFILE_BUCKET_ID, represented_nif="12345678Z", scope_tokens=("IVA",), authority=operation
+        )
 
         assert svc.clear(bucket_id=self._WRAPPED) is True
         assert svc.status(bucket_id=_PROFILE_BUCKET_ID).configured is False

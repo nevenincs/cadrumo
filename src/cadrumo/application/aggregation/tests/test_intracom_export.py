@@ -36,6 +36,7 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -131,7 +132,7 @@ def _inbound_tx(
     )
 
 
-def test_intracom_goods_supply_populates_casilla_59() -> None:
+def test_intracom_goods_supply_populates_casilla_59(operation: PinnedAuthorityOperation) -> None:
     """An INTRA_COMMUNITY_SUPPLY row with a non-ES member state feeds casilla 59."""
     tx = _inbound_tx(
         "goods-de-01",
@@ -141,7 +142,7 @@ def test_intracom_goods_supply_populates_casilla_59() -> None:
         counterparty_country="DE",
         counterparty_identification_state=_DE,
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"
@@ -152,7 +153,7 @@ def test_intracom_goods_supply_populates_casilla_59() -> None:
     assert _casilla_base(aggregation, "60") == Decimal("0")
 
 
-def test_northern_ireland_xi_goods_supply_populates_casilla_59() -> None:
+def test_northern_ireland_xi_goods_supply_populates_casilla_59(operation: PinnedAuthorityOperation) -> None:
     """Post-Brexit XI goods stay on the intra-community supply base path."""
     tx = _inbound_tx(
         "goods-xi-01",
@@ -162,7 +163,7 @@ def test_northern_ireland_xi_goods_supply_populates_casilla_59() -> None:
         counterparty_country="XI",
         counterparty_identification_state=_XI,
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"
@@ -171,7 +172,7 @@ def test_northern_ireland_xi_goods_supply_populates_casilla_59() -> None:
     assert _casilla_base(aggregation, "60") == Decimal("0")
 
 
-def test_domestic_not_subject_services_do_not_populate_casilla_59() -> None:
+def test_domestic_not_subject_services_do_not_populate_casilla_59(operation: PinnedAuthorityOperation) -> None:
     """A DOMESTIC_NOT_SUBJECT services row does NOT feed casilla 59.
 
     Casilla 59 carries intra-community supplies only; a service that is merely
@@ -184,7 +185,7 @@ def test_domestic_not_subject_services_do_not_populate_casilla_59() -> None:
         taxable_base=Decimal("2000.00"),
         iva_category=IvaCategory("domestic_not_subject"),
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"
@@ -194,7 +195,7 @@ def test_domestic_not_subject_services_do_not_populate_casilla_59() -> None:
     assert _casilla_base(aggregation, "59") == Decimal("0")
 
 
-def test_export_third_country_populates_casilla_60() -> None:
+def test_export_third_country_populates_casilla_60(operation: PinnedAuthorityOperation) -> None:
     """An EXPORT_THIRD_COUNTRY_ZERO_RATED row to a placed third country feeds casilla 60.
 
     The counterparty is positively established in the US. It used to carry no
@@ -209,7 +210,7 @@ def test_export_third_country_populates_casilla_60() -> None:
         iva_category=IvaCategory("export_third_country_zero_rated"),
         counterparty_country="US",
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"
@@ -217,7 +218,7 @@ def test_export_third_country_populates_casilla_60() -> None:
     assert _casilla_base(aggregation, "59") == Decimal("0")
 
 
-def test_export_assimilated_operation_populates_casilla_60() -> None:
+def test_export_assimilated_operation_populates_casilla_60(operation: PinnedAuthorityOperation) -> None:
     """An EXPORT_ASSIMILATED_ZERO_RATED art.22 row feeds the same casilla 60 base."""
     tx = _inbound_tx(
         "export-assimilated-ship-01",
@@ -226,7 +227,7 @@ def test_export_assimilated_operation_populates_casilla_60() -> None:
         iva_category=IvaCategory("export_assimilated_zero_rated"),
         counterparty_country="US",
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"
@@ -234,7 +235,7 @@ def test_export_assimilated_operation_populates_casilla_60() -> None:
     assert _casilla_base(aggregation, "59") == Decimal("0")
 
 
-def test_d5_intracom_with_es_identified_counterparty_is_rejected() -> None:
+def test_d5_intracom_with_es_identified_counterparty_is_rejected(operation: PinnedAuthorityOperation) -> None:
     """INTRA_COMMUNITY_SUPPLY to a Spanish-IDENTIFIED counterparty is a gate failure.
 
     The establishment is German here and deliberately so: the refusal must come
@@ -249,7 +250,7 @@ def test_d5_intracom_with_es_identified_counterparty_is_rejected() -> None:
         counterparty_country="DE",
         counterparty_identification_state=_ES,
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.observations) == 0
@@ -258,7 +259,7 @@ def test_d5_intracom_with_es_identified_counterparty_is_rejected() -> None:
     assert issue.reason is IvaLedgerAggregationIssueReason.DOMESTIC_IDENTIFICATION_ON_INTRA_COMMUNITY_TRANSACTION
 
 
-def test_d5_intracom_without_identification_is_rejected() -> None:
+def test_d5_intracom_without_identification_is_rejected(operation: PinnedAuthorityOperation) -> None:
     """INTRA_COMMUNITY_SUPPLY with no identification state is a gate failure."""
     tx = _inbound_tx(
         "intracom-no-state-01",
@@ -268,7 +269,7 @@ def test_d5_intracom_without_identification_is_rejected() -> None:
         counterparty_country=None,
         counterparty_identification_state=None,
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.observations) == 0
@@ -276,7 +277,7 @@ def test_d5_intracom_without_identification_is_rejected() -> None:
     assert aggregation.issues[0].reason is IvaLedgerAggregationIssueReason.MISSING_COUNTERPARTY_IDENTIFICATION_STATE
 
 
-def test_d5_export_with_eu_member_state_is_rejected() -> None:
+def test_d5_export_with_eu_member_state_is_rejected(operation: PinnedAuthorityOperation) -> None:
     """EXPORT_THIRD_COUNTRY_ZERO_RATED with a non-None eu_member_state is rejected (contract D5)."""
     tx = _inbound_tx(
         "export-with-eu-01",
@@ -285,7 +286,7 @@ def test_d5_export_with_eu_member_state_is_rejected() -> None:
         iva_category=IvaCategory("export_third_country_zero_rated"),
         counterparty_country="DE",
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.observations) == 0
@@ -293,7 +294,7 @@ def test_d5_export_with_eu_member_state_is_rejected() -> None:
     assert aggregation.issues[0].reason is IvaLedgerAggregationIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION
 
 
-def test_d5_export_assimilated_with_eu_member_state_is_rejected() -> None:
+def test_d5_export_assimilated_with_eu_member_state_is_rejected(operation: PinnedAuthorityOperation) -> None:
     """EXPORT_ASSIMILATED_ZERO_RATED with a non-None eu_member_state is rejected."""
     tx = _inbound_tx(
         "export-assimilated-with-eu-01",
@@ -302,7 +303,7 @@ def test_d5_export_assimilated_with_eu_member_state_is_rejected() -> None:
         iva_category=IvaCategory("export_assimilated_zero_rated"),
         counterparty_country="DE",
     )
-    catalogue = TransactionCatalogue.from_transactions([tx])
+    catalogue = TransactionCatalogue.from_transactions([tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.observations) == 0
@@ -310,7 +311,7 @@ def test_d5_export_assimilated_with_eu_member_state_is_rejected() -> None:
     assert aggregation.issues[0].reason is IvaLedgerAggregationIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION
 
 
-def test_marc_combined_scenario() -> None:
+def test_marc_combined_scenario(operation: PinnedAuthorityOperation) -> None:
     """Full Marc scenario: goods and R12 services both feed casilla 59."""
     goods_tx = _inbound_tx(
         "marc-goods-de",
@@ -328,7 +329,7 @@ def test_marc_combined_scenario() -> None:
         counterparty_country="DE",
         counterparty_identification_state=_DE,
     )
-    catalogue = TransactionCatalogue.from_transactions([goods_tx, services_tx])
+    catalogue = TransactionCatalogue.from_transactions([goods_tx, services_tx], authority=operation)
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
     assert len(aggregation.issues) == 0, f"unexpected issues: {aggregation.issues}"

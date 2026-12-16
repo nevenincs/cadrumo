@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
     published_profile_schema,
@@ -32,14 +34,14 @@ _SOCIMI = "taxpayer_type.regimen_socimi"
 _ATTRIBUTION_SOCIOS = "attribution_entity_socios"
 
 
-def _overview(*facts: UserProfileFact) -> ProfileOverview:
+def _overview(*facts: UserProfileFact, authority: GovernedFactSource) -> ProfileOverview:
     record: UserProfileRecord = create_user_profile_record(
         profile_id=_PROFILE_ID,
         setup_state=ProfileSetupState.INCOMPLETE,
         facts=facts,
         context=leased_profile_create_context(),
     )
-    return build_profile_overview(record, schema=published_profile_schema())
+    return build_profile_overview(record, schema=published_profile_schema(), authority=authority)
 
 
 def _sections(overview: ProfileOverview) -> set[str]:
@@ -63,8 +65,8 @@ def test_the_schema_restricts_the_entity_declarations_this_relies_on() -> None:
     assert schema.entity_types_of("identity", "tax_id") == frozenset()
 
 
-def test_a_natural_person_is_offered_no_entity_declaration() -> None:
-    overview = _overview(UserProfileFact(path=_ENTITY_TYPE, value="natural_person"))
+def test_a_natural_person_is_offered_no_entity_declaration(authority_operation: PinnedAuthorityOperation) -> None:
+    overview = _overview(UserProfileFact(path=_ENTITY_TYPE, value="natural_person"), authority=authority_operation)
 
     assert _BOARD_SECRETARY not in _sections(overview)
     assert _ATTRIBUTION_SOCIOS not in _sections(overview)
@@ -76,8 +78,10 @@ def test_a_natural_person_is_offered_no_entity_declaration() -> None:
     assert not [path for path in overview.missing_required if section_field_key(path).startswith("m200_")]
 
 
-def test_a_legal_entity_is_offered_its_declarations_and_not_an_attribution_entitys() -> None:
-    overview = _overview(UserProfileFact(path=_ENTITY_TYPE, value="legal_entity"))
+def test_a_legal_entity_is_offered_its_declarations_and_not_an_attribution_entitys(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    overview = _overview(UserProfileFact(path=_ENTITY_TYPE, value="legal_entity"), authority=authority_operation)
 
     assert _BOARD_SECRETARY in _sections(overview)
     assert _SOCIMI in _fields(overview)
@@ -85,8 +89,10 @@ def test_a_legal_entity_is_offered_its_declarations_and_not_an_attribution_entit
     assert ENTITY_TYPE_UNSTATED_NOTICE_CODE not in _notice_codes(overview)
 
 
-def test_an_unstated_type_offers_no_restricted_declaration_and_asks_for_the_type() -> None:
-    overview = _overview()
+def test_an_unstated_type_offers_no_restricted_declaration_and_asks_for_the_type(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    overview = _overview(authority=authority_operation)
 
     assert _BOARD_SECRETARY not in _sections(overview)
     assert _SOCIMI not in _fields(overview)
@@ -94,10 +100,11 @@ def test_an_unstated_type_offers_no_restricted_declaration_and_asks_for_the_type
     assert ENTITY_TYPE_UNSTATED_NOTICE_CODE in _notice_codes(overview)
 
 
-def test_a_stored_value_stays_shown_whatever_it_is_declared_for() -> None:
+def test_a_stored_value_stays_shown_whatever_it_is_declared_for(authority_operation: PinnedAuthorityOperation) -> None:
     overview = _overview(
         UserProfileFact(path=_ENTITY_TYPE, value="natural_person"),
         UserProfileFact(path=_SOCIMI, value=True),
+        authority=authority_operation,
     )
 
     assert _SOCIMI in _fields(overview)

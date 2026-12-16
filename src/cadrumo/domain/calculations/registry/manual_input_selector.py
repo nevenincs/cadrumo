@@ -25,6 +25,7 @@ from .errors import RegistryValidationError
 from .schema_base import CasillaDataType, coerce_enum_member
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = [
@@ -190,7 +191,7 @@ class ManualInputProvider(BaseModel):
         return self
 
 
-def validate_manual_input_binding(binding: BindingDefinition) -> list[str]:
+def validate_manual_input_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Return the build-time diagnostics for one manual_input binding.
 
     The wire ``data_type`` describes how the typed value is encoded, and the

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .evidence_test_support import (
     make_svc,
@@ -41,6 +42,7 @@ from cadrumo.application.ledger.models import (
     ManualLedgerTransactionPatch,
     ManualLedgerTransactionResult,
 )
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
@@ -124,6 +126,7 @@ def _create_outgoing_business_transaction(
     *,
     idempotency_key: str,
     purchase_invoice_evidence_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     result = _create_manual_transaction(
         profile,
@@ -139,16 +142,18 @@ def _create_outgoing_business_transaction(
         transaction_repository=_transaction_repository(profile),
         bucket_event_repository=_event_repository(profile),
         occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+        operation=operation,
     )
     return result.ref.transaction_id
 
 
 def test_evidence_add_id_is_accepted_by_attach_and_persisted(
-    profile: TestRuntimeProfile,
-    pdf_file: Path,
+    profile: TestRuntimeProfile, pdf_file: Path, operation: PinnedAuthorityOperation
 ) -> None:
     evidence_id = _mint_evidence_id(profile, pdf_file)
-    transaction_id = _create_outgoing_business_transaction(profile, idempotency_key="attach-evidence-add")
+    transaction_id = _create_outgoing_business_transaction(
+        profile, idempotency_key="attach-evidence-add", operation=operation
+    )
 
     attached = _attach_manual_transaction_evidence(
         profile,
@@ -159,36 +164,41 @@ def test_evidence_add_id_is_accepted_by_attach_and_persisted(
         transaction_repository=_transaction_repository(profile),
         bucket_event_repository=_event_repository(profile),
         occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert attached.transaction.purchase_invoice_evidence_id == evidence_id
     # Real save->load assertion: reload the persisted catalogue from storage.
-    persisted = _transaction_repository(profile).load().get(transaction_id)
+    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == evidence_id
 
 
-def test_evidence_add_id_is_accepted_by_create(profile: TestRuntimeProfile, pdf_file: Path) -> None:
+def test_evidence_add_id_is_accepted_by_create(
+    profile: TestRuntimeProfile, pdf_file: Path, operation: PinnedAuthorityOperation
+) -> None:
     evidence_id = _mint_evidence_id(profile, pdf_file)
 
     transaction_id = _create_outgoing_business_transaction(
-        profile,
-        idempotency_key="create-evidence-add",
-        purchase_invoice_evidence_id=evidence_id,
+        profile, idempotency_key="create-evidence-add", purchase_invoice_evidence_id=evidence_id, operation=operation
     )
 
-    persisted = _transaction_repository(profile).load().get(transaction_id)
+    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == evidence_id
 
 
-def test_generic_update_patch_refuses_evidence_field(profile: TestRuntimeProfile, pdf_file: Path) -> None:
+def test_generic_update_patch_refuses_evidence_field(
+    profile: TestRuntimeProfile, pdf_file: Path, operation: PinnedAuthorityOperation
+) -> None:
     # The generic manual-field update door no longer accepts evidence: evidence
     # catalogue and provenance mutation are reserved for `aeat app ledger attach`.
     # A patch that sets purchase_invoice_evidence_id is refused, and the on-disk
     # transaction stays evidence-free.
     evidence_id = _mint_evidence_id(profile, pdf_file)
-    transaction_id = _create_outgoing_business_transaction(profile, idempotency_key="update-evidence-add")
+    transaction_id = _create_outgoing_business_transaction(
+        profile, idempotency_key="update-evidence-add", operation=operation
+    )
 
     with pytest.raises(TransactionValidationError) as exc_info:
         _update_manual_transaction_fields(
@@ -204,13 +214,17 @@ def test_generic_update_patch_refuses_evidence_field(profile: TestRuntimeProfile
         )
 
     assert "aeat app ledger attach" in str(exc_info.value)
-    persisted = _transaction_repository(profile).load().get(transaction_id)
+    persisted = _transaction_repository(profile).load(operation=pinned_operation_for_tests()).get(transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
 
-def test_nonexistent_evidence_id_is_refused_with_instructive_message(profile: TestRuntimeProfile) -> None:
-    transaction_id = _create_outgoing_business_transaction(profile, idempotency_key="attach-unknown")
+def test_nonexistent_evidence_id_is_refused_with_instructive_message(
+    profile: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    transaction_id = _create_outgoing_business_transaction(
+        profile, idempotency_key="attach-unknown", operation=operation
+    )
 
     with pytest.raises(TransactionValidationError) as exc_info:
         _attach_manual_transaction_evidence(
@@ -222,6 +236,7 @@ def test_nonexistent_evidence_id_is_refused_with_instructive_message(profile: Te
             transaction_repository=_transaction_repository(profile),
             bucket_event_repository=_event_repository(profile),
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=operation,
         )
 
     # The acceptance is store-backed, not unconditional: an absent record still refuses,
@@ -229,7 +244,7 @@ def test_nonexistent_evidence_id_is_refused_with_instructive_message(profile: Te
     assert "aeat app ledger evidence add" in str(exc_info.value)
 
 
-def test_invoice_id_is_refused_by_attach(profile: TestRuntimeProfile) -> None:
+def test_invoice_id_is_refused_by_attach(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation) -> None:
     # An invoice id (minted by `aeat app ledger invoice add`) is NOT a valid
     # evidence reference under the evidence/invoice store split; attach must
     # refuse it. The two id spaces stay distinct even though both are
@@ -246,7 +261,9 @@ def test_invoice_id_is_refused_by_attach(profile: TestRuntimeProfile) -> None:
         currency="EUR",
         grand_total=Decimal("121.00"),
     )
-    transaction_id = _create_outgoing_business_transaction(profile, idempotency_key="attach-slim-invoice")
+    transaction_id = _create_outgoing_business_transaction(
+        profile, idempotency_key="attach-slim-invoice", operation=operation
+    )
 
     with pytest.raises(TransactionValidationError) as exc_info:
         _attach_manual_transaction_evidence(
@@ -258,6 +275,7 @@ def test_invoice_id_is_refused_by_attach(profile: TestRuntimeProfile) -> None:
             transaction_repository=_transaction_repository(profile),
             bucket_event_repository=_event_repository(profile),
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=operation,
         )
 
     assert "aeat app ledger invoice add" in str(exc_info.value)

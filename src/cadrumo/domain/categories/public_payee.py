@@ -96,9 +96,7 @@ def _payee(
     )
 
 
-def resolve_public_payees(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> tuple[PublicPayee, ...]:
+def resolve_public_payees(*, effective_date: date, authority: GovernedFactSource) -> tuple[PublicPayee, ...]:
     """Resolve the dated public payees through the facts authority, in their declared order."""
     selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
     entries = _ENTRIES_FACT.resolve_entries(selected, effective_date=effective_date)
@@ -113,7 +111,7 @@ def recognised_public_payee(
     direction: TransactionDirection,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PublicPayee | None:
     """The first public payee ``counterparty`` names for a movement flowing in ``direction``; else ``None``."""
     if counterparty is None:

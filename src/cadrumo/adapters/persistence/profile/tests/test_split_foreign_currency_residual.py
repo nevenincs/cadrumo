@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -31,6 +32,7 @@ from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....application.ledger.tests.transaction_row_support import outgoing_manual_row
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .split_test_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -58,6 +60,7 @@ def _split_usd_parent(
     parent_amount: str,
     rate: str,
     child_amounts: tuple[str, ...],
+    operation: PinnedAuthorityOperation,
 ):
     transaction_repository, event_repository = repositories(secure_objects)
     command = ManualLedgerTransactionCommand(
@@ -81,6 +84,7 @@ def _split_usd_parent(
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
             currency_normalizer=CurrencyNormalizationService(rate_provider=_Rate(rate)),
+            operation=operation,
         )
         return (
             transaction_repository,
@@ -99,27 +103,43 @@ def _split_usd_parent(
 
 
 def test_a_split_leaving_a_negative_last_child_is_refused_and_persists_nothing(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(TransactionValidationError, match="negative EUR value"):
-        _split_usd_parent(secure_objects, parent_amount="0.04", rate="0.5", child_amounts=("0.01",) * 4)
+        _split_usd_parent(
+            secure_objects,
+            parent_amount="0.04",
+            rate="0.5",
+            child_amounts=("0.01",) * 4,
+            operation=pinned_operation_for_tests(),
+        )
 
     transaction_repository, _ = repositories(secure_objects)
-    states = {t.lifecycle_state.name for t in transaction_repository.load().transactions.values()}
+    states = {t.lifecycle_state.name for t in transaction_repository.load(operation=operation).transactions.values()}
     assert states == {"ACTIVE"}, "the parent must stay ACTIVE and no child may be stored"
-    assert len(transaction_repository.load().transactions) == 1
+    assert len(transaction_repository.load(operation=operation).transactions) == 1
 
 
 def test_a_split_whose_last_child_is_far_from_its_own_conversion_is_refused(
     secure_objects: SecureObjectRepository,
 ) -> None:
     with pytest.raises(TransactionValidationError, match="value_in_eur must equal amount"):
-        _split_usd_parent(secure_objects, parent_amount="20.20", rate="0.925", child_amounts=("1.01",) * 20)
+        _split_usd_parent(
+            secure_objects,
+            parent_amount="20.20",
+            rate="0.925",
+            child_amounts=("1.01",) * 20,
+            operation=pinned_operation_for_tests(),
+        )
 
 
 def test_a_valid_split_keeps_its_rounding_and_its_total(secure_objects: SecureObjectRepository) -> None:
     _, result, parent = _split_usd_parent(
-        secure_objects, parent_amount="100.00", rate="0.9", child_amounts=("33.33", "33.33", "33.34")
+        secure_objects,
+        parent_amount="100.00",
+        rate="0.9",
+        child_amounts=("33.33", "33.33", "33.34"),
+        operation=pinned_operation_for_tests(),
     )
 
     assert parent.transaction.value_in_eur == Decimal("90.00")

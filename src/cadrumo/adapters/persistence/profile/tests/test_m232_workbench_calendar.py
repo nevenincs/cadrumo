@@ -215,7 +215,7 @@ def test_the_workbench_decides_232_as_the_cli_overview_does_and_a_new_statement_
         )
         workbench_range = _door(operation, record, None).read_declaration_list_inputs().calendar.query_range
         cli = build_overview_calendar(
-            projection_for_taxpayer(record, schema=schema),
+            projection_for_taxpayer(record, schema=schema, authority=operation),
             workbench_range,
             operation=operation,
             today=_NOW.date(),

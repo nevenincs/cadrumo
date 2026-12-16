@@ -49,6 +49,7 @@ from ..schema_surfaces import (
 from ..schema_verification import VerificationExpectationDefinition, WorkbookParityReference
 from ..snapshot import build_validated_snapshot
 from .authored_editions import filing_year_envelope
+from .snapshot_support import fixture_authority
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -104,6 +105,7 @@ def _snapshot_for_revision(
         catalogues,
         filing_year=filing_year,
         period=period,
+        authority=fixture_authority(modelo, catalogues),
         revision_id=revision.id,
         grade=RegistryAuthorityGrade.APPLICABILITY,
     )

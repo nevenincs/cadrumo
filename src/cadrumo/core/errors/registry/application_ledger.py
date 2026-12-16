@@ -759,6 +759,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.ledger.persistence_ports.LedgerWriteRefusedBeforeWriteError",
+        ErrorCode(
+            code="REFUSED_LEDGER_WRITE_INVALID",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_ledger_write_invalid",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.ledger.workspace.LedgerWorkspaceProjectionError",
         ErrorCode(
             code="INTEGRITY_LEDGER_WORKSPACE_PROJECTION",

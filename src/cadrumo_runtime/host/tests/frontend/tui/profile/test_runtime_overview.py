@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.modelo.export_m202_profile import PRINCIPAL_CNAE_CLASSIFICATION_PATH
@@ -51,6 +52,7 @@ def _register(*facts: UserProfileFact) -> UUID:
             facts=facts,
             profile_create_context=authority.profile_create_context(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=created.profile_id,
@@ -157,6 +159,7 @@ def test_real_encrypted_overview_pages_round_trip_every_field(tmp_path: Path) ->
                             for identifier, name in cnae_classification_names(authority=authority).items()
                         ),
                     },
+                    authority=authority,
                 )
                 floor = profile_kdf_floor_notice(profile_id)
             # The isolated storage declines KDF measurement, so the envelope sits at the fixed fallback and the

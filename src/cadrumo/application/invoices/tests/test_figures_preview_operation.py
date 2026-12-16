@@ -19,6 +19,7 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
@@ -264,7 +265,7 @@ _TABLE = (
         "recargo-on-exempt",
         {"recargo_amount": public_decimal("1"), **_lines(preview_line(iva_rate="EXEMPT"))},
         "would_refuse",
-        FigureFindingCode.NONNUMERIC_RECARGO_NOT_ZERO,
+        FigureFindingCode.RECARGO_ABOVE_IVA_TOTAL,
     ),
     # 100.00 x 0.15 = 15.00, outside the total.
     _Case(
@@ -607,6 +608,16 @@ def test_every_verdict_is_the_builders_own(case: _Case, operation: PinnedAuthori
         assert case.rule in _rule_codes(answer)
 
 
+def test_an_exempt_recargo_still_names_its_specific_cause_among_the_findings(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    case = next(case for case in _TABLE if case.name == "recargo-on-exempt")
+    answer = _preview(preview_draft(**case.draft), operation=operation, rate_provider=_Answering(case.rates))
+
+    assert answer.refusal_code == FigureFindingCode.RECARGO_ABOVE_IVA_TOTAL
+    assert FigureFindingCode.NONNUMERIC_RECARGO_NOT_ZERO in {finding.code for finding in answer.findings}
+
+
 @pytest.mark.parametrize("case", _RULE_TABLE, ids=lambda case: case.name)
 def test_every_rule_names_itself_and_its_verdict_is_adds_own(case: _Case, operation: PinnedAuthorityOperation) -> None:
     draft = preview_draft(**case.draft)
@@ -852,7 +863,7 @@ def test_an_accepted_draft_runs_the_add_path_to_the_same_id_and_persists_nothing
     )
 
     _ports, invoice, _advisory = prepare_invoice_add(
-        factory=lambda *, bucket_id: ports,
+        factory=lambda *, bucket_id, operation: ports,
         payload=payload,
         profile=str(PROFILE),
         authority_operation=operation,
@@ -1063,7 +1074,8 @@ def test_a_registry_failure_inside_its_support_stays_a_failure(
     operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def corrupt(_on_date: date) -> tuple[()]:
+    def corrupt(_on_date: date, *, authority: GovernedFactSource) -> tuple[()]:
+        del authority
         raise RegistryValidationError("corrupt authority")
 
     monkeypatch.setattr(preview_operation, "dated_rate_slots", corrupt)

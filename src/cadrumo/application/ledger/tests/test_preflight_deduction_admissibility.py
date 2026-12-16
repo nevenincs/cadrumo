@@ -72,11 +72,11 @@ def _reasons(
 ) -> list[LedgerPreflightIssueReason]:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=period,
-        transactions=TransactionCatalogue.from_transactions(transactions),
+        transactions=TransactionCatalogue.from_transactions(transactions, authority=operation),
         operation=operation,
     )
     return [issue.reason for issue in report.issues]
@@ -114,11 +114,11 @@ def test_readiness_reports_an_investment_deduction_without_its_asset_identity(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((investment,)),
+        transactions=TransactionCatalogue.from_transactions((investment,), authority=operation),
         operation=operation,
     )
 

@@ -169,7 +169,7 @@ def aggregate_irnr_income_ledger_from_repositories(
         )
     if not period.has_date_span():
         return aggregate_irnr_income_ledger(
-            repository.load(),
+            repository.load(operation=operation),
             bucket_id=bucket_id,
             period=period,
             revision=revision,
@@ -179,7 +179,7 @@ def aggregate_irnr_income_ledger_from_repositories(
             operation=operation,
         )
 
-    partition = repository.partition_by_date_range(period.start_date, period.end_date)
+    partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)
     result = aggregate_irnr_income_ledger(
         partition.in_window,
         bucket_id=bucket_id,

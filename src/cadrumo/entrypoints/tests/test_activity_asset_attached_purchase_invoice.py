@@ -49,7 +49,7 @@ from ...core.operations import profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.irpf_regimes import irpf_estimation_regime_directa_normal_token
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.renta.actividad_asset.lifecycle import (
@@ -116,6 +116,7 @@ def _payment(operation: PinnedAuthorityOperation, description: str) -> str:
             actor=_ACTOR,
         ),
         ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation),
+        operation=operation,
     )
     return created.ref.transaction_id
 
@@ -128,13 +129,14 @@ def _attach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_i
         actor=_ACTOR,
         purchase_invoice_evidence_id=evidence_id,
         ports=compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation),
+        operation=operation,
     )
 
 
 def _detach(operation: PinnedAuthorityOperation, transaction_id: str, evidence_id: str) -> None:
     """Release the payment's purchase invoice, as the ledger's evidence release does before another is attached."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
-    current = ports.transaction_repository.load().get(transaction_id)
+    current = ports.transaction_repository.load(operation=operation).get(transaction_id)
     assert current is not None
     release_manual_transaction_purchase_evidence(
         bucket_id=_BUCKET,
@@ -170,6 +172,7 @@ def _added_evidence(tmp_path: Path) -> PurchaseInvoiceEvidence:
 def _received_invoice() -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": _BUCKET,
             "invoice_number": "F-255-B",
@@ -297,7 +300,9 @@ def test_a_received_catalogue_invoice_attached_to_the_payment_is_fingerprinted_b
 ) -> None:
     del profile
     invoice = _received_invoice()
-    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=authority_operation
+    )
     payment = _payment(authority_operation, "Compra con factura recibida")
     _attach(authority_operation, payment, invoice.invoice_id)
 

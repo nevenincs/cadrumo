@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.user_profile.login_session_port import (
     profile_current_bucket_session,
@@ -80,6 +81,7 @@ def test_registration_leaves_a_live_session_serving_the_created_profile(tmp_path
             passphrase=_CREDENTIAL,
             profile_create_context=create_context,
             profile_decode_context=decode_context,
+            authority=pinned_operation_for_tests(),
         )
 
         live = profile_current_bucket_session()
@@ -106,6 +108,7 @@ def test_the_created_profile_s_record_reads_under_a_later_operation(tmp_path: Pa
                 passphrase=_CREDENTIAL,
                 profile_create_context=create_context,
                 profile_decode_context=decode_context,
+                authority=pinned_operation_for_tests(),
             )
 
         # A second, genuinely separate lease: the workbench composes its own
@@ -139,6 +142,7 @@ def test_registration_mints_no_acceleration_receipt(tmp_path: Path) -> None:
             passphrase=_CREDENTIAL,
             profile_create_context=create_context,
             profile_decode_context=decode_context,
+            authority=pinned_operation_for_tests(),
         )
 
         receipt = profile_session_path(

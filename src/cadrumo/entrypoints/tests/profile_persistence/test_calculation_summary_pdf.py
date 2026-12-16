@@ -418,7 +418,7 @@ def test_a_filing_record_the_store_no_longer_holds_is_refused(
         repos, work_unit, calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id], output
     )
     assert _verify(output.read_bytes(), repos, work_unit).outcome is Outcome.VERIFIED
-    filing_repo.save(ModeloRecordCatalogue())
+    filing_repo.save(ModeloRecordCatalogue(), operation=operation)
 
     verification = _verify(output.read_bytes(), repos, work_unit)
 
@@ -489,7 +489,7 @@ def test_a_revision_the_store_no_longer_holds_is_refused(
     calculation_repo = repos[1]
     catalogue = calculation_repo.load(operation=operation)
     remaining = {key: value for key, value in catalogue.revisions.items() if key != revision.calculation_revision_id}
-    calculation_repo.save(catalogue.model_copy(update={"revisions": remaining}))
+    calculation_repo.save(catalogue.model_copy(update={"revisions": remaining}), operation=operation)
 
     verification = _verify(payload, repos, work_unit)
 

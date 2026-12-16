@@ -22,6 +22,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.app import App
 from textual.widget import Widget
 from textual.widgets import Button, DataTable, Input, Select
@@ -100,6 +101,7 @@ def _registered_profile(tmp_path: Path) -> Generator[tuple[Path, PinnedAuthority
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=authority_operation.profile_create_context(),
             profile_decode_context=authority_operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=_LABEL,
@@ -115,7 +117,9 @@ async def test_the_profile_surface_fits_every_terminal_width(tmp_path: Path, siz
     """The profile manager keeps its whole field table inside the terminal."""
     with _registered_profile(tmp_path) as (_root, _authority_operation):
         record = load_test_profile_record(require_active_bucket_id())
-        overview = build_profile_overview(record, label=_LABEL, schema=_authority_operation.profile_schema())
+        overview = build_profile_overview(
+            record, label=_LABEL, schema=_authority_operation.profile_schema(), authority=pinned_operation_for_tests()
+        )
 
         def _refuse_write(
             path: str, value: str, expected_revision: int, expected_content_digest: str

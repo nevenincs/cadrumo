@@ -31,6 +31,8 @@ import pytest
 
 from ....core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -46,6 +48,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 
@@ -95,7 +105,7 @@ def test_exempt_professional_invoice_recovers_its_retencion() -> None:
         iva_category=IvaCategory("domestic_exempt"),
     )
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("300.00")
     assert inference.derivation is LedgerWithholdingDerivation.INFERRED_FROM_CATEGORY_ZERO_CUOTA
@@ -115,7 +125,7 @@ def test_declared_cuota_row_still_derives_and_says_so() -> None:
         iva_category=IvaCategory("domestic_general"),
     )
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("300.00")
     assert inference.derivation is LedgerWithholdingDerivation.INFERRED_FROM_DECLARED_CUOTA
@@ -131,7 +141,7 @@ def test_absent_cuota_without_a_declared_category_stays_unknown() -> None:
     """
     row = _income_row("untagged", cash="1700.00", taxable_base="2000.00")
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
@@ -146,7 +156,7 @@ def test_row_without_a_base_derives_nothing_rather_than_inverting_a_rate() -> No
     """
     row = _income_row("cash-only", cash="1700.00", iva_category=IvaCategory("domestic_exempt"))
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
@@ -170,15 +180,15 @@ def test_inference_above_the_supported_rate_is_refused_not_capped() -> None:
         iva_category=IvaCategory("domestic_exempt"),
     )
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.REFUSED_ABOVE_SUPPORTED_RATE
 
 
-def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal() -> None:
+def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal(operation: PinnedAuthorityOperation) -> None:
     """A withholding exactly at the registry maximum is accepted, a cent more is not."""
-    rate = maximum_supported_activity_retencion_rate(effective_date=date(_YEAR, 3, 15))
+    rate = maximum_supported_activity_retencion_rate(effective_date=date(_YEAR, 3, 15), authority=operation)
     base = Decimal("2000.00")
     at_bound = base * rate
 
@@ -189,6 +199,7 @@ def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal() -> None
             taxable_base=str(base),
             iva_category=IvaCategory("domestic_exempt"),
         ),
+        authority=_pinned_operation(),
     )
     refused = income_withheld_amount(
         _income_row(
@@ -197,6 +208,7 @@ def test_the_refusal_boundary_is_the_registry_rate_not_a_local_literal() -> None
             taxable_base=str(base),
             iva_category=IvaCategory("domestic_exempt"),
         ),
+        authority=_pinned_operation(),
     )
 
     assert accepted.amount == at_bound
@@ -214,7 +226,7 @@ def test_cash_covering_the_invoice_withheld_nothing() -> None:
         iva_category=IvaCategory("domestic_exempt"),
     )
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NONE_WITHHELD
@@ -224,13 +236,13 @@ def test_non_actividad_row_reports_not_applicable() -> None:
     """A row outside actividades económicas has no retención to derive."""
     row = _income_row("no-category", cash="1700.00", taxable_base="2000.00", irpf_category=None)
 
-    inference = income_withheld_amount(row)
+    inference = income_withheld_amount(row, authority=_pinned_operation())
 
     assert inference.amount == Decimal("0")
     assert inference.derivation is LedgerWithholdingDerivation.NOT_APPLICABLE
 
 
-def test_the_exempt_recovery_reaches_the_aggregated_observation() -> None:
+def test_the_exempt_recovery_reaches_the_aggregated_observation(operation: PinnedAuthorityOperation) -> None:
     """The derivation is carried on the observation, not only inside the helper."""
     catalogue = TransactionCatalogue.from_transactions(
         (
@@ -241,6 +253,7 @@ def test_the_exempt_recovery_reaches_the_aggregated_observation() -> None:
                 iva_category=IvaCategory("domestic_exempt"),
             ),
         ),
+        authority=operation,
     )
 
     aggregation = aggregate_renta_income_ledger(
@@ -251,6 +264,7 @@ def test_the_exempt_recovery_reaches_the_aggregated_observation() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(aggregation.observations) == 1
@@ -293,7 +307,7 @@ def test_a_refusal_carrying_the_figure_it_refused_is_rejected() -> None:
         )
 
 
-def test_the_builder_never_emits_an_unmarked_withholding() -> None:
+def test_the_builder_never_emits_an_unmarked_withholding(operation: PinnedAuthorityOperation) -> None:
     """Every figure the production path produces states how it was derived.
 
     The model default is permissive so an observation built without reference
@@ -317,7 +331,7 @@ def test_the_builder_never_emits_an_unmarked_withholding() -> None:
             iva_category=IvaCategory("domestic_general"),
         ),
     )
-    catalogue = TransactionCatalogue.from_transactions(rows)
+    catalogue = TransactionCatalogue.from_transactions(rows, authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         catalogue,
@@ -327,6 +341,7 @@ def test_the_builder_never_emits_an_unmarked_withholding() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert len(aggregation.observations) == len(rows)

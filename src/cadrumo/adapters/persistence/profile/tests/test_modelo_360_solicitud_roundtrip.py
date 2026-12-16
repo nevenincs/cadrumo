@@ -37,6 +37,7 @@ from .....application.filing.producer_snapshot_m360 import (
     Modelo360SolicitudRegister,
 )
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.deadlines.models import RefundAccount
 from ...storage.secure_object_namespaces import PROFILE_MODELO_360_SOLICITUD_NAMESPACE
 from ...storage.sql.engine import get_engine
@@ -115,21 +116,25 @@ def _register_row():
     )
 
 
-def test_an_absent_register_loads_empty_and_names_no_period(tmp_path: Path) -> None:
+def test_an_absent_register_loads_empty_and_names_no_period(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="1a2b3c4d-5e6f-4a70-8b81-360000000001"):
-        register = Modelo360SolicitudRepository().load()
+        register = Modelo360SolicitudRepository().load(authority=operation)
 
     assert register == Modelo360SolicitudRegister()
     assert register.entry_for(_PERIOD_2025) is None
 
 
-def test_the_register_survives_encrypted_storage_field_for_field(tmp_path: Path) -> None:
+def test_the_register_survives_encrypted_storage_field_for_field(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="1a2b3c4d-5e6f-4a70-8b81-360000000002"):
         repository = Modelo360SolicitudRepository()
-        repository.declare(_entry(_PERIOD_2025))
-        written = repository.declare(_entry(_PERIOD_2024))
+        repository.declare(_entry(_PERIOD_2025), authority=operation)
+        written = repository.declare(_entry(_PERIOD_2024), authority=operation)
 
-        loaded = Modelo360SolicitudRepository().load()
+        loaded = Modelo360SolicitudRepository().load(authority=operation)
 
     assert loaded == written
     assert loaded.entries == (_entry(_PERIOD_2024), _entry(_PERIOD_2025))
@@ -140,30 +145,34 @@ def test_the_register_survives_encrypted_storage_field_for_field(tmp_path: Path)
     assert entry.facts.representante.full_name == "ASESORES PRUEBA SL"
 
 
-def test_an_entry_without_an_account_stays_undeclared_rather_than_empty(tmp_path: Path) -> None:
+def test_an_entry_without_an_account_stays_undeclared_rather_than_empty(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="1a2b3c4d-5e6f-4a70-8b81-360000000003"):
         repository = Modelo360SolicitudRepository()
-        repository.declare(Modelo360SolicitudEntry(period=_PERIOD_2025, facts=_facts()))
+        repository.declare(Modelo360SolicitudEntry(period=_PERIOD_2025, facts=_facts()), authority=operation)
 
-        entry = Modelo360SolicitudRepository().load().entry_for(_PERIOD_2025)
+        entry = Modelo360SolicitudRepository().load(authority=operation).entry_for(_PERIOD_2025)
 
     assert entry is not None
     assert entry.account is None
 
 
-def test_redeclaring_a_period_replaces_its_entry_and_keeps_the_others(tmp_path: Path) -> None:
+def test_redeclaring_a_period_replaces_its_entry_and_keeps_the_others(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="1a2b3c4d-5e6f-4a70-8b81-360000000004"):
         repository = Modelo360SolicitudRepository()
-        repository.declare(_entry(_PERIOD_2024))
-        repository.declare(_entry(_PERIOD_2025))
+        repository.declare(_entry(_PERIOD_2024), authority=operation)
+        repository.declare(_entry(_PERIOD_2025), authority=operation)
         corrected = Modelo360SolicitudEntry(
             period=_PERIOD_2025,
             facts=_facts(pais_destino="IT"),
             account=Modelo360RepresentanteAccountChoice(account=_account()),
         )
-        repository.declare(corrected)
+        repository.declare(corrected, authority=operation)
 
-        loaded = repository.load()
+        loaded = repository.load(authority=operation)
 
     assert loaded.entries == (_entry(_PERIOD_2024), corrected)
 
@@ -173,11 +182,11 @@ def test_a_register_with_two_entries_for_one_period_is_refused() -> None:
         Modelo360SolicitudRegister(entries=(_entry(_PERIOD_2025), _entry(_PERIOD_2025)))
 
 
-def test_a_rewritten_iban_surfaces_on_reload(tmp_path: Path) -> None:
+def test_a_rewritten_iban_surfaces_on_reload(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     bucket_id = "1a2b3c4d-5e6f-4a70-8b81-360000000005"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id) as profile:
         repository = Modelo360SolicitudRepository()
-        written = repository.declare(_entry())
+        written = repository.declare(_entry(), authority=operation)
 
         def mutate(document):
             assert document["entries"][0]["account"]["account"]["iban"] == _IBAN
@@ -185,7 +194,7 @@ def test_a_rewritten_iban_surfaces_on_reload(tmp_path: Path) -> None:
 
         mutate_encrypted_secure_object_json(get_engine(profile.settings), row_statement=_register_row(), mutate=mutate)
 
-        reloaded = repository.load()
+        reloaded = repository.load(authority=operation)
 
     assert reloaded != written
     entry = reloaded.entry_for(_PERIOD_2025)
@@ -194,11 +203,13 @@ def test_a_rewritten_iban_surfaces_on_reload(tmp_path: Path) -> None:
     assert entry.account.account.iban == _OTHER_VALID_IBAN
 
 
-def test_a_persisted_iban_with_broken_check_digits_refuses_the_load(tmp_path: Path) -> None:
+def test_a_persisted_iban_with_broken_check_digits_refuses_the_load(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     bucket_id = "1a2b3c4d-5e6f-4a70-8b81-360000000006"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id) as profile:
         repository = Modelo360SolicitudRepository()
-        repository.declare(_entry())
+        repository.declare(_entry(), authority=operation)
 
         def mutate(document):
             document["entries"][0]["account"]["account"]["iban"] = "ES0021000418450200051332"
@@ -206,10 +217,12 @@ def test_a_persisted_iban_with_broken_check_digits_refuses_the_load(tmp_path: Pa
         mutate_encrypted_secure_object_json(get_engine(profile.settings), row_statement=_register_row(), mutate=mutate)
 
         with pytest.raises(pydantic.ValidationError):
-            repository.load()
+            repository.load(authority=operation)
 
 
-def test_an_own_account_reference_survives_as_its_opaque_id_only(tmp_path: Path) -> None:
+def test_an_own_account_reference_survives_as_its_opaque_id_only(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A solicitante's own account is stored by reference: no account material enters the register."""
     solicitante_facts = _facts().model_copy(
         update={
@@ -226,8 +239,8 @@ def test_an_own_account_reference_survives_as_its_opaque_id_only(tmp_path: Path)
         account=Modelo360OwnAccountChoice(own_account_id="acc-03"),
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="1a2b3c4d-5e6f-4a70-8b81-360000000007"):
-        Modelo360SolicitudRepository().declare(entry)
-        loaded = Modelo360SolicitudRepository().load().entry_for(_PERIOD_2025)
+        Modelo360SolicitudRepository().declare(entry, authority=operation)
+        loaded = Modelo360SolicitudRepository().load(authority=operation).entry_for(_PERIOD_2025)
 
     assert loaded == entry
     assert loaded is not None
@@ -239,13 +252,18 @@ def test_a_representante_account_without_its_bic_is_refused() -> None:
         Modelo360RepresentanteAccountChoice(account=RefundAccount(iban=_IBAN))
 
 
-def test_one_profile_never_reads_another_profiles_solicitud(tmp_path: Path) -> None:
+def test_one_profile_never_reads_another_profiles_solicitud(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_two_bucket_runtime(tmp_path=tmp_path) as runtime:
-        Modelo360SolicitudRepository(objects=runtime.primary.repository).declare(_entry())
+        Modelo360SolicitudRepository(objects=runtime.primary.repository).declare(_entry(), authority=operation)
         with runtime.switch_to_secondary():
             secondary = Modelo360SolicitudRepository(objects=runtime.secondary.repository)
-            assert secondary.load() == Modelo360SolicitudRegister()
-            secondary.declare(_entry(refund_account=RefundAccount(iban=_OTHER_VALID_IBAN, swift_bic="DEUTDEFFXXX")))
-        primary = Modelo360SolicitudRepository(objects=runtime.primary.repository).load()
+            assert secondary.load(authority=operation) == Modelo360SolicitudRegister()
+            secondary.declare(
+                _entry(refund_account=RefundAccount(iban=_OTHER_VALID_IBAN, swift_bic="DEUTDEFFXXX")),
+                authority=operation,
+            )
+        primary = Modelo360SolicitudRepository(objects=runtime.primary.repository).load(authority=operation)
 
     assert primary.entry_for(_PERIOD_2025) == _entry()

@@ -32,6 +32,7 @@ from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.iva.flow import IvaFlowDirection
 from cadrumo.domain.iva.schema import IvaCategory, IvaLedgerObservationRole, IvaRateKind
+from dev.registry.compiler.authority import compiled_bundled_authority
 
 from ..compiler.loader import load_shared_catalogues
 from .authored_edition_support import reachable_grade_snapshot
@@ -194,7 +195,7 @@ def test_a_tiered_row_is_reported_unrouted_rather_than_declared(
     resolved = resolve_ledger_iva_aggregation_binding_values(revision, _intra_community_rows(on) + tiered)
     unrouted = {
         quantity.fact: {row.ledger_id for row in quantity.observations}
-        for quantity in unrouted_ledger_iva_quantities(revision, tiered)
+        for quantity in unrouted_ledger_iva_quantities(revision, tiered, authority=compiled_bundled_authority())
     }
 
     assert resolved[binding_id] == _expected_goods_and_services(), (modelo_id, year, period)

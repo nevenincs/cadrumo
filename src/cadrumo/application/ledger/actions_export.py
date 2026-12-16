@@ -55,7 +55,7 @@ def export_ledger_transactions(
     occurred_at: datetime | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     invoices: Mapping[str, Invoice] | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerExportResult:
     """Export rows for a :class:`~cadrumo.application.ledger.models.LedgerExportCommand`.
 
@@ -63,7 +63,7 @@ def export_ledger_transactions(
     linked invoice from it, and without it names none. A movement that pays
     invoices states their IVA, the source a 303 declares from, in its tax
     columns; ``operation`` is the authority that partition and the invoices'
-    rates are read under, and is required with ``invoices``.
+    rates are read under.
 
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
@@ -73,7 +73,7 @@ def export_ledger_transactions(
         bucket_id=command.bucket_id, repository=transaction_repository
     )
     event_repository = resolve_bucket_event_repository(bucket_id=command.bucket_id, repository=bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue, catalogue_revision = repository.load_revisioned(operation=operation)
     rows = _ledger_export_rows(
         catalogue,
         bucket_id=command.bucket_id,
@@ -87,6 +87,7 @@ def export_ledger_transactions(
         language=command.language,
         include_inactive=command.include_inactive,
         typed=command.export_format is ExportSerializationFormat.XLSX,
+        authority=operation,
     )
     serialized = serialize_tabular_rows(
         cells,
@@ -137,6 +138,7 @@ def export_ledger_transactions(
         catalogue=catalogue,
         events=(event,),
         expected_catalogue_revision=catalogue_revision,
+        operation=operation,
     )
     return LedgerExportResult(
         bucket_id=command.bucket_id,
@@ -159,7 +161,7 @@ def _paid_invoices(
     *,
     bucket_id: str,
     invoices: Mapping[str, Invoice] | None,
-    operation: PinnedAuthorityOperation | None,
+    operation: PinnedAuthorityOperation,
 ) -> dict[str, tuple[Invoice, ...]]:
     """Each movement that pays invoices, with the invoices it pays, as the IVA source partition reads them.
 
@@ -169,8 +171,6 @@ def _paid_invoices(
     """
     if invoices is None or len(invoices) == 0:
         return {}
-    if operation is None:
-        raise ValueError("a ledger export that reads invoices needs the authority they are read under")
     partition = partition_invoice_payments(
         with_movement_side_links(tuple(invoices.values()), window=catalogue),
         bucket_id=bucket_id,

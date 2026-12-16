@@ -24,10 +24,16 @@ from cadrumo.domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from cadrumo.domain.calculations.registry.applicability_payer_facts import PayerFactProjection, resolve_payer_fact
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
+from cadrumo.domain.calculations.registry.irpf_regimes import irpf_estimation_regime_directa_simplificada_token
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
+from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
+    require_m303_regime_composition,
+    require_m303_tax_territory,
+)
 from cadrumo.domain.calculations.registry.queries import RegistryQueryService
 from cadrumo.domain.calculations.registry.renta_codes_catalogue import require_fiscal_residency
 from cadrumo.domain.calculations.registry.schema_revision_members import (
@@ -79,8 +85,8 @@ def _iva(**facts: bool) -> ModeloIVAProfile:
     """
     return ModeloIVAProfile.model_validate(
         {
-            "tax_territory": "common_regime",
-            "regime_composition": "general",
+            "tax_territory": require_m303_tax_territory("common_regime", authority=compiled_bundled_authority()),
+            "regime_composition": require_m303_regime_composition("general", authority=compiled_bundled_authority()),
             "roi_enrolled": False,
             "oss_enrolled": False,
             "group_member_enrolled": False,
@@ -104,26 +110,30 @@ never states it leaves that exclusion undetermined whatever its IVA block says.
 """
 
 
-def _sociedad(**facts: object) -> TaxpayerProfile:
+def _sociedad(*, authority: GovernedFactSource, **facts: object) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "B00015016",
-            "entity_type": require_entity_type("legal_entity"),
-            "legal_entity_form": require_legal_entity_form("sl"),
-            "iva_regime": require_iva_regime("GENERAL"),
+            "entity_type": require_entity_type("legal_entity", authority=compiled_bundled_authority()),
+            "legal_entity_form": require_legal_entity_form("sl", authority=compiled_bundled_authority()),
+            "iva_regime": require_iva_regime("GENERAL", authority=authority),
             "enrollment": _NOT_A_LARGE_COMPANY,
             **facts,
         },
     )
 
 
-def _persona(categories: tuple[str, ...], iva_regime: str, **facts: object) -> TaxpayerProfile:
+def _persona(
+    categories: tuple[str, ...], iva_regime: str, *, authority: GovernedFactSource, **facts: object
+) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
-            "irpf_income_categories": frozenset(require_irpf_income_category(token) for token in categories),
-            "iva_regime": require_iva_regime(iva_regime),
+            "entity_type": require_entity_type("natural_person", authority=compiled_bundled_authority()),
+            "irpf_income_categories": frozenset(
+                require_irpf_income_category(token, authority=authority) for token in categories
+            ),
+            "iva_regime": require_iva_regime(iva_regime, authority=authority),
             "enrollment": _NOT_A_LARGE_COMPANY,
             **facts,
         },
@@ -150,11 +160,13 @@ def _m347_exclusion_reason(exclusion_id: str) -> str:
 # ---------------------------------------------------------------------
 
 
-def test_an_exclusion_naming_an_undeclared_payer_fact_is_refused() -> None:
+def test_an_exclusion_naming_an_undeclared_payer_fact_is_refused(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     fragment = _fragment(_exclusion(payer_fact="not_a_declared_payer_fact"))
 
     with pytest.raises(RegistryValidationError, match="not_a_declared_payer_fact"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
 _CODED_FACTS = ("oss_enrolled", "iva_group_member", "iva_group_dominant_entity")
@@ -164,8 +176,7 @@ _CODED_FACTS = ("oss_enrolled", "iva_group_member", "iva_group_dominant_entity")
 @pytest.mark.parametrize("payer_fact", (*_CODED_FACTS, "pays_capital_income_with_retencion"))
 @pytest.mark.parametrize("declared", (True, False), ids=("yes", "no"))
 def test_an_exclusion_reading_either_answer_of_a_three_state_fact_is_accepted(
-    payer_fact: str,
-    declared: bool,
+    payer_fact: str, declared: bool, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     """Every coded fact and every projection over an optional field reads both answers.
 
@@ -174,23 +185,25 @@ def test_an_exclusion_reading_either_answer_of_a_three_state_fact_is_accepted(
     """
     fragment = _fragment(_exclusion(payer_fact=payer_fact, payer_fact_declared=declared))
 
-    rule = hydrate_applicability_rule(Modelo("347"), fragment)
+    rule = hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
     assert [exclusion.id for exclusion in rule.exclusions] == ["m999-excluded"]
 
 
-def test_an_exclusion_naming_an_unknown_role_selection_is_refused() -> None:
+def test_an_exclusion_naming_an_unknown_role_selection_is_refused(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     fragment = _fragment(_exclusion(declaration_role_selection="Z"))
 
     with pytest.raises(RegistryValidationError, match="'Z'"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
-def test_an_exclusion_naming_an_unknown_axis_token_is_refused() -> None:
+def test_an_exclusion_naming_an_unknown_axis_token_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     fragment = _fragment(_exclusion(iva_regimes=("NOT_A_REGIME",)))
 
     with pytest.raises(RegistryValidationError, match="NOT_A_REGIME"):
-        hydrate_applicability_rule(Modelo("347"), fragment)
+        hydrate_applicability_rule(Modelo("347"), fragment, authority=governed_fact_scope)
 
 
 @pytest.mark.parametrize(
@@ -212,7 +225,9 @@ def test_exclusion_ids_are_unique_within_a_rule() -> None:
         _fragment(_exclusion(entity_types=("legal_entity",)), _exclusion(iva_regimes=("GENERAL",)))
 
 
-def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_resolve() -> None:
+def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_resolve(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     exclusion = _exclusion(entity_types=("legal_entity",), legal_refs=("ley-does-not-exist:art-9",))
     revision = minimal_revision().model_copy(update={"applicability": (_fragment(exclusion),)})
 
@@ -221,26 +236,36 @@ def test_the_section_validator_reports_an_exclusion_legal_ref_that_does_not_reso
         modelo="347",
         revision=revision,
         legal_refs={REFERENCE_LEGAL_ID: minimal_legal_ref()},
+        authority=governed_fact_scope,
     )
 
     assert any("exclusion m999-excluded" in failure and "ley-does-not-exist:art-9" in failure for failure in failures)
 
 
-def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_never_reads_applicable() -> None:
+def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_never_reads_applicable(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     rule = hydrate_applicability_rule(
         Modelo("347"),
         _fragment(_exclusion(payer_fact="bienes_extranjero_above_threshold")),
+        authority=governed_fact_scope,
     )
     base = {"third_party_transactions_above_347_threshold": True}
 
     with bundled_indexed_authority().operation() as operation:
-        excluded = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=True), operation=operation)
+        excluded = rule.evaluate(
+            _sociedad(authority=operation, **base, bienes_extranjero_above_threshold=True), operation=operation
+        )
     with bundled_indexed_authority().operation() as operation:
-        undetermined = rule.evaluate(_sociedad(**base), operation=operation)
+        undetermined = rule.evaluate(_sociedad(authority=operation, **base), operation=operation)
     with bundled_indexed_authority().operation() as operation:
-        declared_no = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=False), operation=operation)
+        declared_no = rule.evaluate(
+            _sociedad(authority=operation, **base, bienes_extranjero_above_threshold=False), operation=operation
+        )
     with bundled_indexed_authority().operation() as operation:
-        ruled_out = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=False), operation=operation)
+        ruled_out = rule.evaluate(
+            _sociedad(third_party_transactions_above_347_threshold=False, authority=operation), operation=operation
+        )
 
     assert (excluded.verdict, excluded.reason) == (ApplicabilityVerdict.NOT_APPLICABLE, "excluded")
     assert undetermined.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -249,18 +274,24 @@ def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_neve
     assert (ruled_out.verdict, ruled_out.reason) == (ApplicabilityVerdict.NOT_APPLICABLE, "does not apply")
 
 
-def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined() -> None:
+def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     rule = hydrate_applicability_rule(
         Modelo("347"),
         _fragment(_exclusion(entity_types=("natural_person",), lacking_income_categories=("actividad_economica",))),
+        authority=governed_fact_scope,
     )
 
     with bundled_indexed_authority().operation() as operation:
         undeclared = rule.evaluate(
-            _persona((), "GENERAL", third_party_transactions_above_347_threshold=True), operation=operation
+            _persona((), "GENERAL", third_party_transactions_above_347_threshold=True, authority=operation),
+            operation=operation,
         )
     with bundled_indexed_authority().operation() as operation:
-        legal_entity = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=True), operation=operation)
+        legal_entity = rule.evaluate(
+            _sociedad(third_party_transactions_above_347_threshold=True, authority=operation), operation=operation
+        )
 
     assert undeclared.verdict is ApplicabilityVerdict.INCOMPLETE
     assert legal_entity.verdict is ApplicabilityVerdict.APPLICABLE
@@ -281,11 +312,14 @@ def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined() -> 
         pytest.param({}, True, id="large-company"),
     ),
 )
-def test_a_sii_filer_is_not_obliged_to_file_modelo_347(iva_facts: dict[str, bool], large_company: bool) -> None:
+def test_a_sii_filer_is_not_obliged_to_file_modelo_347(
+    iva_facts: dict[str, bool], large_company: bool, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     profile = _sociedad(
         third_party_transactions_above_347_threshold=True,
         iva=_iva(**iva_facts),
         enrollment=ModeloEnrollment(large_company=large_company),
+        authority=governed_fact_scope,
     )
 
     result = _m347(profile)
@@ -295,16 +329,18 @@ def test_a_sii_filer_is_not_obliged_to_file_modelo_347(iva_facts: dict[str, bool
     assert {_ART_32, _RIVA_62} <= set(result.legal_refs)
 
 
-def test_an_unanswered_sii_status_keeps_modelo_347_incomplete() -> None:
-    result = _m347(_sociedad(third_party_transactions_above_347_threshold=True))
+def test_an_unanswered_sii_status_keeps_modelo_347_incomplete(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    result = _m347(_sociedad(third_party_transactions_above_347_threshold=True, authority=governed_fact_scope))
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "Suministro Inmediato de Información" in result.reason
     assert _ART_32 in result.legal_refs
 
 
-def test_an_unanswered_sii_status_does_not_mask_a_declared_below_threshold() -> None:
-    result = _m347(_sociedad(third_party_transactions_above_347_threshold=False))
+def test_an_unanswered_sii_status_does_not_mask_a_declared_below_threshold(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    result = _m347(_sociedad(third_party_transactions_above_347_threshold=False, authority=governed_fact_scope))
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == _m347_rule().not_applicable_reason
@@ -315,25 +351,41 @@ def test_an_unanswered_sii_status_does_not_mask_a_declared_below_threshold() -> 
 # ---------------------------------------------------------------------
 
 
-def test_a_general_regime_autonomo_above_the_threshold_files_modelo_347() -> None:
+def test_a_general_regime_autonomo_above_the_threshold_files_modelo_347(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     profile = _persona(
-        ("actividad_economica",), "GENERAL", third_party_transactions_above_347_threshold=True, iva=_iva()
+        ("actividad_economica",),
+        "GENERAL",
+        third_party_transactions_above_347_threshold=True,
+        iva=_iva(),
+        authority=governed_fact_scope,
     )
 
     assert _m347(profile).verdict is ApplicabilityVerdict.APPLICABLE
 
 
-def test_a_salaried_person_without_activity_is_not_obliged_to_file_modelo_347() -> None:
-    result = _m347(_persona(("trabajo",), "NO_APLICA", third_party_transactions_above_347_threshold=True))
+def test_a_salaried_person_without_activity_is_not_obliged_to_file_modelo_347(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    result = _m347(
+        _persona(
+            ("trabajo",), "NO_APLICA", third_party_transactions_above_347_threshold=True, authority=governed_fact_scope
+        )
+    )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == _m347_exclusion_reason("m347-sin-actividad")
     assert result.legal_refs == (_ART_31,)
 
 
-def test_a_landlord_with_an_iva_subject_lease_stays_in_scope() -> None:
+def test_a_landlord_with_an_iva_subject_lease_stays_in_scope(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     profile = _persona(
-        ("capital_inmobiliario",), "GENERAL", third_party_transactions_above_347_threshold=True, iva=_iva()
+        ("capital_inmobiliario",),
+        "GENERAL",
+        third_party_transactions_above_347_threshold=True,
+        iva=_iva(),
+        authority=governed_fact_scope,
     )
 
     assert _m347(profile).verdict is ApplicabilityVerdict.APPLICABLE
@@ -344,28 +396,40 @@ def test_a_landlord_with_an_iva_subject_lease_stays_in_scope() -> None:
 # ---------------------------------------------------------------------
 
 
-def _collector(*, above_threshold: bool) -> TaxpayerProfile:
+def _collector(*, above_threshold: bool, authority: GovernedFactSource) -> TaxpayerProfile:
     return _sociedad(
-        declaration_roles=frozenset({require_third_party_declaration_role("third_party_fee_collector")}),
+        declaration_roles=frozenset(
+            {require_third_party_declaration_role("third_party_fee_collector", authority=compiled_bundled_authority())}
+        ),
         third_party_transactions_above_347_threshold=above_threshold,
         iva=_iva(),
+        authority=authority,
     )
 
 
-def test_a_collector_answering_no_to_the_general_threshold_stays_incomplete() -> None:
-    result = _m347(_collector(above_threshold=False))
+def test_a_collector_answering_no_to_the_general_threshold_stays_incomplete(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    result = _m347(_collector(above_threshold=False, authority=governed_fact_scope))
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "300,51" in result.reason
     assert _ART_32 in result.legal_refs
 
 
-def test_a_collector_above_the_threshold_files_modelo_347() -> None:
-    assert _m347(_collector(above_threshold=True)).verdict is ApplicabilityVerdict.APPLICABLE
+def test_a_collector_above_the_threshold_files_modelo_347(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    assert (
+        _m347(_collector(above_threshold=True, authority=governed_fact_scope)).verdict
+        is ApplicabilityVerdict.APPLICABLE
+    )
 
 
-def test_a_filer_without_the_collector_role_answering_no_is_not_obliged() -> None:
-    result = _m347(_sociedad(third_party_transactions_above_347_threshold=False, iva=_iva()))
+def test_a_filer_without_the_collector_role_answering_no_is_not_obliged(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    result = _m347(
+        _sociedad(third_party_transactions_above_347_threshold=False, iva=_iva(), authority=governed_fact_scope)
+    )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == _m347_rule().not_applicable_reason
@@ -398,7 +462,7 @@ def _m130(profile: TaxpayerProfile) -> ModeloApplicability:
         )
 
 
-def _autonomo(**facts: object) -> TaxpayerProfile:
+def _autonomo(*, authority: GovernedFactSource, **facts: object) -> TaxpayerProfile:
     """A resident autónomo en estimación directa simplificada.
 
     Modelo 130 is the IRPF pago fraccionado, so its rule applies to the
@@ -409,31 +473,43 @@ def _autonomo(**facts: object) -> TaxpayerProfile:
     return _persona(
         ("actividad_economica",),
         "GENERAL",
-        irpf_estimation_regime="directa_simplificada",
-        fiscal_residency=require_fiscal_residency("resident_irpf"),
+        irpf_estimation_regime=irpf_estimation_regime_directa_simplificada_token(
+            authority=compiled_bundled_authority()
+        ),
+        fiscal_residency=require_fiscal_residency("resident_irpf", authority=authority),
+        authority=authority,
         **facts,
     )
 
 
-def test_a_professional_with_seventy_percent_withholding_does_not_file_modelo_130() -> None:
-    result = _m130(_autonomo(art109_activity_income_withholding_ge_70pct=True))
+def test_a_professional_with_seventy_percent_withholding_does_not_file_modelo_130(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    result = _m130(_autonomo(art109_activity_income_withholding_ge_70pct=True, authority=governed_fact_scope))
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert _ART_109 in result.legal_refs
     assert "apartados 2 a 4 del artículo 109" in result.reason
 
 
-def test_an_activity_below_the_art109_coverage_files_modelo_130() -> None:
-    assert _m130(_autonomo(**{_ART109_FACT: False})).verdict is ApplicabilityVerdict.APPLICABLE
+def test_an_activity_below_the_art109_coverage_files_modelo_130(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    assert (
+        _m130(_autonomo(authority=governed_fact_scope, **{_ART109_FACT: False})).verdict
+        is ApplicabilityVerdict.APPLICABLE
+    )
 
 
-def test_an_unanswered_art109_coverage_leaves_modelo_130_incomplete() -> None:
+def test_an_unanswered_art109_coverage_leaves_modelo_130_incomplete(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A defaulted negative would assert an answer nobody gave, so the verdict stays open.
 
     The legal ref is asserted because it separates this cause from the
     undeclared-taxpayer one: only the exclusion's own verdict carries art. 109.
     """
-    result = _m130(_autonomo())
+    result = _m130(_autonomo(authority=governed_fact_scope))
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert _ART_109 in result.legal_refs
@@ -477,8 +553,12 @@ _RETENEDOR_PAYER_FACTS: dict[str, dict[str, object]] = {
 
 
 @pytest.mark.parametrize("modelo", sorted(_RETENEDOR_PAYER_FACTS))
-def test_a_natural_person_without_activity_is_not_a_retenedor(modelo: str) -> None:
-    profile = _persona(("capital_inmobiliario",), "NO_APLICA", **_RETENEDOR_PAYER_FACTS[modelo])
+def test_a_natural_person_without_activity_is_not_a_retenedor(
+    modelo: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    profile = _persona(
+        ("capital_inmobiliario",), "NO_APLICA", authority=governed_fact_scope, **_RETENEDOR_PAYER_FACTS[modelo]
+    )
 
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
@@ -491,8 +571,12 @@ def test_a_natural_person_without_activity_is_not_a_retenedor(modelo: str) -> No
 
 
 @pytest.mark.parametrize("modelo", sorted(_RETENEDOR_PAYER_FACTS))
-def test_a_natural_person_with_activity_that_pays_withheld_income_is_a_retenedor(modelo: str) -> None:
-    profile = _persona(("actividad_economica",), "GENERAL", iva=_iva(), **_RETENEDOR_PAYER_FACTS[modelo])
+def test_a_natural_person_with_activity_that_pays_withheld_income_is_a_retenedor(
+    modelo: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
+    profile = _persona(
+        ("actividad_economica",), "GENERAL", iva=_iva(), authority=governed_fact_scope, **_RETENEDOR_PAYER_FACTS[modelo]
+    )
 
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
@@ -506,7 +590,7 @@ def test_a_natural_person_with_activity_that_pays_withheld_income_is_a_retenedor
 def test_a_legal_entity_that_pays_withheld_income_stays_a_retenedor(modelo: str) -> None:
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
-            _sociedad(**_RETENEDOR_PAYER_FACTS[modelo]),
+            _sociedad(authority=operation, **_RETENEDOR_PAYER_FACTS[modelo]),
             modelo,
             reference_date=_TODAY,
             authority=compiled_bundled_authority(),

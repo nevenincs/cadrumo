@@ -14,6 +14,7 @@ from collections.abc import Callable
 from functools import partial
 
 from ....core.period import Period
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ....domain.calculations.registry.schema_form_layouts import (
     FormContextFieldBlock,
@@ -84,6 +85,7 @@ def add_form_workbook[M: (SheetExportMetadata, SheetReviewMetadata)](
     *,
     revision: CalculationRevision | None = None,
     producer_snapshot: FilingProducerSnapshot | None = None,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[M]:
     """Add a complete registry-declared form, retaining original cell addresses.
 
@@ -101,7 +103,9 @@ def add_form_workbook[M: (SheetExportMetadata, SheetReviewMetadata)](
     layout = _admit_scenario_form(plan.metadata, plan.tabs, snapshot, revision)
 
     def context(block: FormContextFieldBlock) -> ModeloFormScalar:
-        return form_context_value(snapshot, block, producer_snapshot=producer_snapshot, revision=revision)
+        return form_context_value(
+            snapshot, block, producer_snapshot=producer_snapshot, revision=revision, authority=authority
+        )
 
     def records(block: FormRepeatingGroupBlock) -> tuple[bool, tuple[ModeloFormRepeatingRow, ...]]:
         return saved_form_records(
@@ -109,6 +113,7 @@ def add_form_workbook[M: (SheetExportMetadata, SheetReviewMetadata)](
             revision=revision,
             block=block,
             column_casillas=tuple(column.casilla_id for column in block.columns),
+            authority=authority,
         )
 
     bindings = form_binding_addresses(plan, snapshot.revision)
@@ -121,6 +126,7 @@ def add_form_workbook[M: (SheetExportMetadata, SheetReviewMetadata)](
         bindings,
         context,
         records,
+        authority=authority,
     )
 
 
@@ -129,6 +135,7 @@ def add_template_preview_form(
     source: WorkbookTemplateSource,
     *,
     illustrative_producer: FilingProducerSnapshot | None = None,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[SheetTemplatePreviewMetadata]:
     """Render a fictional template without acquiring filing or saved-revision authority."""
     if illustrative_producer is not None and str(illustrative_producer.modelo) != source.modelo_id:
@@ -142,7 +149,9 @@ def add_template_preview_form(
     bindings = form_binding_addresses(plan, source.revision)
     # This entry validates the full preview coordinate and digest before rendering.
     plan = human_template_preview(plan, source)
-    illustrative_values = filing_producer_values(illustrative_producer) if illustrative_producer is not None else {}
+    illustrative_values = (
+        filing_producer_values(illustrative_producer, authority=authority) if illustrative_producer is not None else {}
+    )
     context = partial(preview_context, source, illustrative_values)
 
     return _project_form(
@@ -154,12 +163,15 @@ def add_template_preview_form(
         bindings,
         context,
         lambda block: (False, ()),
+        authority=authority,
     )
 
 
 def add_saved_review_form(
     plan: SheetExportPlan[SheetReviewMetadata],
     saved: ReviewSavedForm,
+    *,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Render original declared geometry with literal saved values and no recomputation."""
     if plan.metadata.kind != "calculation" or TabName.FORM in plan.tabs:
@@ -181,6 +193,7 @@ def add_saved_review_form(
         lambda block: contexts.get(block.id),
         lambda block: records.get(block.id, (False, ())),
         saved_form=saved,
+        authority=authority,
     )
 
 
@@ -195,8 +208,11 @@ def _project_form[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplatePre
     records: Callable[[FormRepeatingGroupBlock], tuple[bool, tuple[ModeloFormRepeatingRow, ...]]],
     *,
     saved_form: ReviewSavedForm | None = None,
+    authority: GovernedFactSource,
 ) -> SheetExportPlan[M]:
-    builder = FormBuilder(plan, registry_revision, modelo_id, frame, layout, context, records, saved_form=saved_form)
+    builder = FormBuilder(
+        plan, registry_revision, modelo_id, frame, layout, context, records, saved_form=saved_form, authority=authority
+    )
     builder.binding_addresses = bindings
     builder.render()
     roles = {

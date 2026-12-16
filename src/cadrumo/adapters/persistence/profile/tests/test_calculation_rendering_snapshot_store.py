@@ -31,6 +31,7 @@ from .....core.logging import LOG_FILE_FORMAT
 from .....core.period import Period, PeriodError
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.errors import NoRevisionForPeriodError
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from .....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
@@ -129,7 +130,7 @@ def _converted_fixture(tmp_path: Path) -> Generator[tuple[TestRuntimeProfile, Pi
         install_embedded_rendering_fixture(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         catalogue = repository.load(operation=operation)
-        repository.save(catalogue)
+        repository.save(catalogue, operation=operation)
         digests = _digests(catalogue)
         assert len(digests) == 2
         yield profile, operation, digests
@@ -143,12 +144,18 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         legacy, _revision_id = repository.load_revisioned(operation=operation)
         assert _stored_renderings(profile) == embedded, "a read never rewrites the stored form"
-        forms_before = {revision.calculation_revision_id: capture_review_form(revision) for revision in legacy}
+        forms_before = {
+            revision.calculation_revision_id: capture_review_form(revision, authority=operation)
+            for revision in legacy.values()
+        }
 
-        repository.save(legacy)
+        repository.save(legacy, operation=operation)
 
         converted = _fresh_load(profile, operation)
-        forms_after = {revision.calculation_revision_id: capture_review_form(revision) for revision in converted}
+        forms_after = {
+            revision.calculation_revision_id: capture_review_form(revision, authority=operation)
+            for revision in converted.values()
+        }
         stored = _stored_renderings(profile)
         record = _stored_catalogue_record(profile)
         snapshot_keys = profile.repository.list_keys(_SNAPSHOTS.namespace)
@@ -156,10 +163,10 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
     assert sum(value is None for value in embedded) == 1
     assert all("form" not in value and "registry_snapshot" in value for value in embedded if value is not None)
     assert converted == legacy
-    assert [revision.calculation_revision_id for revision in converted] == [
-        revision.calculation_revision_id for revision in legacy
+    assert [revision.calculation_revision_id for revision in converted.values()] == [
+        revision.calculation_revision_id for revision in legacy.values()
     ]
-    for revision in converted:
+    for revision in converted.values():
         before = legacy.get(revision.calculation_revision_id)
         assert before is not None
         if before.rendering_snapshot is None:
@@ -259,7 +266,7 @@ def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_
         snapshot, authority_generation=authority_operation.pin().logical_generation
     )
     repository_type = CalculationRevisionCatalogueRepository
-    write = repository_type._rendering_body_write(original.rendering_digest, original)
+    write = repository_type._rendering_body_write(original.rendering_digest, original, authority=authority_operation)
     envelope = json.loads(write.payload)
     body = envelope["payload"]
     registry = body["registry_snapshot"]
@@ -296,7 +303,7 @@ def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_
         profile.repository.apply_batch(
             (write.model_copy(update={"object_key": digest, "payload": json.dumps(envelope).encode()}),)
         )
-        stored = reader._verified_rendering_bodies((digest,))[digest]
+        stored = reader._verified_rendering_bodies((digest,), authority=authority_operation)[digest]
         loaded = CalculationRenderingSnapshot.from_saved_body(reference, stored)
         assert loaded.registry_snapshot == typed_body.registry_snapshot
         assert loaded.rendering_digest == digest
@@ -316,7 +323,7 @@ def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_
             payload=json.dumps(envelope).encode(),
         )
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader._verified_rendering_bodies((digest,))
+            reader._verified_rendering_bodies((digest,), authority=authority_operation)
         assert refused.value.context == {"reason": "rendering_snapshot_digest_mismatch"}
 
 
@@ -341,7 +348,8 @@ def test_a_referenced_row_removed_before_commit_refuses_the_whole_write(tmp_path
         sharing = next(revision for revision in current.values() if revision.rendering_snapshot is not None)
         added = _revision_like(sharing, amount="500.00", minutes=10)
         unit = repository.to_secure_object_write_unit(
-            CalculationRevisionCatalogue(revisions={**current.revisions, added.calculation_revision_id: added})
+            CalculationRevisionCatalogue(revisions={**current.revisions, added.calculation_revision_id: added}),
+            operation=operation,
         )
         assert sharing.rendering_snapshot is not None
         asserted = {assertion.object_key for assertion in unit.assertions}
@@ -360,7 +368,9 @@ def test_two_writers_of_one_new_rendering_lose_no_revision(tmp_path: Path) -> No
     operation = published_authority_operation()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_FIXTURE_BUCKET_ID) as profile:
         install_embedded_rendering_fixture(profile, with_calculations=False)
-        units = {unit.period.code: unit for unit in WorkUnitCatalogueRepository(objects=profile.repository).load()}
+        units = {
+            unit.period.code: unit for unit in WorkUnitCatalogueRepository(objects=profile.repository).load().values()
+        }
         snapshot = operation.snapshot("303", filing_year=2026, period="1T")
         rendering = CalculationRenderingSnapshot.capture(
             snapshot, authority_generation=operation.pin().logical_generation
@@ -370,10 +380,10 @@ def test_two_writers_of_one_new_rendering_lose_no_revision(tmp_path: Path) -> No
         writer_a = CalculationRevisionCatalogueRepository(objects=profile.repository)
         writer_b = CalculationRevisionCatalogueRepository(objects=profile.repository)
         unit_a = writer_a.to_secure_object_write_unit(
-            CalculationRevisionCatalogue(revisions={first.calculation_revision_id: first})
+            CalculationRevisionCatalogue(revisions={first.calculation_revision_id: first}), operation=operation
         )
         unit_b = writer_b.to_secure_object_write_unit(
-            CalculationRevisionCatalogue(revisions={second.calculation_revision_id: second})
+            CalculationRevisionCatalogue(revisions={second.calculation_revision_id: second}), operation=operation
         )
         assert [write.namespace for write in unit_a.writes] == [_CATALOGUE.namespace, _SNAPSHOTS.namespace]
         assert [write.namespace for write in unit_b.writes] == [_CATALOGUE.namespace, _SNAPSHOTS.namespace]
@@ -385,14 +395,14 @@ def test_two_writers_of_one_new_rendering_lose_no_revision(tmp_path: Path) -> No
 
         current, revision_id = writer_b.load_revisioned(operation=operation)
         merged = CalculationRevisionCatalogue(revisions={**current.revisions, second.calculation_revision_id: second})
-        retry = writer_b.to_secure_object_write_unit(merged, expected_revision_id=revision_id)
+        retry = writer_b.to_secure_object_write_unit(merged, expected_revision_id=revision_id, operation=operation)
         profile.repository.apply_batch(retry.writes, assertions=retry.assertions)
         final = _fresh_load(profile, operation)
         snapshot_keys = profile.repository.list_keys(_SNAPSHOTS.namespace)
 
-    assert [revision.calculation_revision_id for revision in after_conflict] == [first.calculation_revision_id]
+    assert [revision.calculation_revision_id for revision in after_conflict.values()] == [first.calculation_revision_id]
     assert [write.namespace for write in retry.writes] == [_CATALOGUE.namespace]
-    assert {revision.calculation_revision_id for revision in final} == {
+    assert {revision.calculation_revision_id for revision in final.values()} == {
         first.calculation_revision_id,
         second.calculation_revision_id,
     }
@@ -523,7 +533,7 @@ def test_every_supported_year_round_trips_each_saved_rendering_through_its_refer
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id) as profile:
         WorkUnitCatalogueRepository(objects=profile.repository).save(build_work_unit_catalogue(tuple(units)))
-        CalculationRevisionCatalogueRepository(objects=profile.repository).save(catalogue)
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(catalogue, operation=operation)
         loaded = _fresh_load(profile, operation)
         stored = _stored_renderings(profile)
         snapshot_keys = profile.repository.list_keys(_SNAPSHOTS.namespace)
@@ -539,9 +549,9 @@ def _decoded_bodies(monkeypatch: pytest.MonkeyPatch) -> Generator[list[bytes]]:
     decoded: list[bytes] = []
     decode = CalculationRevisionCatalogueRepository._decoded_rendering_body
 
-    def recording(payload: bytes) -> Any:
+    def recording(payload: bytes, *, object_key: str, authority: GovernedFactSource) -> Any:
         decoded.append(payload)
-        return decode(payload)
+        return decode(payload, object_key=object_key, authority=authority)
 
     with monkeypatch.context() as patch:
         patch.setattr(CalculationRevisionCatalogueRepository, "_decoded_rendering_body", staticmethod(recording))
@@ -613,10 +623,10 @@ def test_a_work_unit_written_between_reads_leaves_the_unchanged_revisions_valida
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
         warm, _revision_id = reader.load_revisioned(operation=operation)
-        assert all(revision.amendment_identity is None for revision in warm)
+        assert all(revision.amendment_identity is None for revision in warm.values())
         # Every calculation and every edit writes its work unit, which the validation's authorities include.
         work_units = WorkUnitCatalogueRepository(objects=profile.repository)
-        renamed = tuple(unit.model_copy(update={"name": f"{unit.name} again"}) for unit in work_units.load())
+        renamed = tuple(unit.model_copy(update={"name": f"{unit.name} again"}) for unit in work_units.load().values())
         work_units.save(build_work_unit_catalogue(renamed))
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         caplog.clear()

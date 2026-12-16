@@ -69,7 +69,10 @@ def _years_computing_the_settled_box(operation: PinnedAuthorityOperation) -> lis
     return [
         year
         for year in supported_authored_exercises("100")
-        if declaration_settlement_casilla_id("100", _provider(operation, year).get_snapshot("100").revision) == _SETTLED
+        if declaration_settlement_casilla_id(
+            "100", _provider(operation, year).get_snapshot("100").revision, authority=operation
+        )
+        == _SETTLED
     ]
 
 
@@ -106,11 +109,13 @@ def _compose(
     instalment: PaymentInstalmentElection = PaymentInstalmentElection.SINGLE,
 ) -> dict[str, object]:
     period = Period.from_year_and_code(year, "0A")
-    disposition = derive_result_disposition("100", {_RESULT: _money(draft, _RESULT)}, period=period)
+    disposition = derive_result_disposition(
+        "100", {_RESULT: _money(draft, _RESULT)}, period=period, authority=operation
+    )
     return settlement_dictionary_values(
         disposition=disposition,
         settlement=declared_settlement(
-            "100", provider.get_snapshot("100").revision, _values(draft), disposition=disposition
+            "100", provider.get_snapshot("100").revision, _values(draft), disposition=disposition, authority=operation
         ),
         instalment=instalment,
         first_instalment_share=first_instalment_share("100", period_day=period.end_date, authority=operation),
@@ -216,7 +221,9 @@ def test_a_waived_refund_leaves_the_settled_box_without_a_value_and_refuses_the_
         draft = _draft(provider, year, {_WITHHELD: Decimal("20000.00"), _WAIVED: Decimal("100.00")})
         assert _money(draft, _RESULT) < 0 and _values(draft).get(_SETTLED) is None, year
 
-        settled = declared_settlement("100", provider.get_snapshot("100").revision, _values(draft), disposition=None)
+        settled = declared_settlement(
+            "100", provider.get_snapshot("100").revision, _values(draft), disposition=None, authority=operation
+        )
         with pytest.raises(ModeloExportError) as refused:
             _compose(operation, provider, year, draft)
 

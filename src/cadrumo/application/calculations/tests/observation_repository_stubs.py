@@ -48,8 +48,9 @@ class ObservationRepositoryStubs:
         source_kind: ObservationSourceKind,
         source_metadata: Mapping[str, str],
         captured_at: datetime,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[SecureObjectWrite, ...]:
-        del modelo, period, member_nif, source_kind, source_metadata, captured_at
+        del modelo, period, member_nif, source_kind, source_metadata, captured_at, operation
         return ()
 
     def clear_pending_local(

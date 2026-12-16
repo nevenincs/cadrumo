@@ -36,6 +36,8 @@ from pydantic import SecretStr, ValidationError
 
 from ....core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from ....core.config import override_settings
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .. import sessions as sessions
 from ..session_types import AeatSession, CertificateSessionDetail, ClaveMovilSessionDetail
 from ..sessions import (
@@ -80,7 +82,7 @@ def _certificate_session(identity_nif: str) -> AeatSession:
     )
 
 
-def _expectation_for(kind: AuthProviderKind) -> str | None:
+def _expectation_for(kind: AuthProviderKind, *, authority: GovernedFactSource) -> str | None:
     """Resolve the profile-side expectation the session is then compared against.
 
     Cl@ve credentials and the Cl@ve Movil route are both supplied so the Cl@ve
@@ -100,11 +102,11 @@ def _expectation_for(kind: AuthProviderKind) -> str | None:
     if credentials is None:
         return facts.tax_id or None
     return sessions.assert_active_profile_identity_matches_provider(
-        credentials, profile_decode_context=leased_profile_decode_context()
+        credentials, profile_decode_context=leased_profile_decode_context(), authority=authority
     )
 
 
-def test_a_session_bound_to_another_taxpayer_is_refused() -> None:
+def test_a_session_bound_to_another_taxpayer_is_refused(operation: PinnedAuthorityOperation) -> None:
     """The comparison must refuse, not merely hold an expectation.
 
     The expectation comes from the real resolver rather than a literal,
@@ -112,14 +114,14 @@ def test_a_session_bound_to_another_taxpayer_is_refused() -> None:
     handed down, and compared against what the session actually carries.
     """
 
-    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL)
+    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL, authority=operation)
     assert expected_identity == _TAX_ID
 
     with pytest.raises(AuthProfileIdentityMismatchError):
         assert_session_identity_matches_expected(_clave_session(_OTHER_TAX_ID).identity_nif, expected_identity)
 
 
-def test_a_certificate_session_bound_to_another_taxpayer_is_refused() -> None:
+def test_a_certificate_session_bound_to_another_taxpayer_is_refused(operation: PinnedAuthorityOperation) -> None:
     """This comparison is the certificate provider's only identity check.
 
     A certificate has no operator-configured credential for the up-front
@@ -128,7 +130,7 @@ def test_a_certificate_session_bound_to_another_taxpayer_is_refused() -> None:
     taxpayer would authenticate against this profile unremarked.
     """
 
-    expected_identity = _expectation_for(AuthProviderKind.CERTIFICATE)
+    expected_identity = _expectation_for(AuthProviderKind.CERTIFICATE, authority=operation)
     assert expected_identity == _TAX_ID
 
     with pytest.raises(AuthProfileIdentityMismatchError):
@@ -138,7 +140,7 @@ def test_a_certificate_session_bound_to_another_taxpayer_is_refused() -> None:
         )
 
 
-def test_the_taxpayers_own_session_is_accepted() -> None:
+def test_the_taxpayers_own_session_is_accepted(operation: PinnedAuthorityOperation) -> None:
     """The control the refusals need to mean anything.
 
     A comparison that refused every session would satisfy both tests
@@ -146,13 +148,13 @@ def test_the_taxpayers_own_session_is_accepted() -> None:
     pass through untouched.
     """
 
-    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL)
+    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL, authority=operation)
 
     assert_session_identity_matches_expected(_clave_session(_TAX_ID).identity_nif, expected_identity)
     assert_session_identity_matches_expected(_certificate_session(_TAX_ID).identity_nif, expected_identity)
 
 
-def test_the_comparison_normalises_before_it_refuses() -> None:
+def test_the_comparison_normalises_before_it_refuses(operation: PinnedAuthorityOperation) -> None:
     """Presentation differences are not identity differences.
 
     AEAT surfaces echo a NIF with varying case and padding. Comparing
@@ -161,7 +163,7 @@ def test_the_comparison_normalises_before_it_refuses() -> None:
     the formatting artefact it is.
     """
 
-    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL)
+    expected_identity = _expectation_for(AuthProviderKind.CLAVE_MOVIL, authority=operation)
 
     assert_session_identity_matches_expected(
         _clave_session(f"  {_TAX_ID.lower()}  ").identity_nif,
@@ -296,60 +298,64 @@ class TestClaveIdentityIsComparedCanonically:
             profile_tax_id=profile_tax_id,
         )
 
-    def _assert_guard(self, *, profile_tax_id: str, dni_nie: str):
+    def _assert_guard(self, *, profile_tax_id: str, dni_nie: str, authority: GovernedFactSource):
         from ..sessions import assert_active_profile_identity_matches_provider
 
         return assert_active_profile_identity_matches_provider(
             self._credentials(profile_tax_id=profile_tax_id, dni_nie=dni_nie),
             profile_decode_context=leased_profile_decode_context(),
+            authority=authority,
         )
 
     @pytest.mark.parametrize(
         "spelling",
         ["12345678-Z", "12345678 Z", "12345678z", " 12345678Z ", "12345678.Z", "ES12345678Z"],
     )
-    def test_punctuation_variants_of_one_identity_are_accepted(self, spelling: str) -> None:
+    def test_punctuation_variants_of_one_identity_are_accepted(
+        self, spelling: str, operation: PinnedAuthorityOperation
+    ) -> None:
         """The false-REFUSE direction: one taxpayer written two ways is one taxpayer."""
-        assert self._assert_guard(profile_tax_id=self._CANONICAL, dni_nie=spelling) == spelling
-        assert self._assert_guard(profile_tax_id=spelling, dni_nie=self._CANONICAL) == self._CANONICAL
+        assert self._assert_guard(profile_tax_id=self._CANONICAL, dni_nie=spelling, authority=operation) == spelling
+        assert (
+            self._assert_guard(profile_tax_id=spelling, dni_nie=self._CANONICAL, authority=operation) == self._CANONICAL
+        )
 
     @pytest.mark.parametrize("malformed", ["not-a-nif", "12345678A", "99999999", "AAAAAAAAA"])
-    def test_equal_but_malformed_values_are_refused(self, malformed: str) -> None:
+    def test_equal_but_malformed_values_are_refused(self, malformed: str, operation: PinnedAuthorityOperation) -> None:
         """The false-CONFIRM direction, and the one that matters for safety.
 
         A value that is not a valid identifier cannot be shown to belong to
         the profile at all.
         """
         with pytest.raises(AuthProfileIdentityMismatchError):
-            self._assert_guard(profile_tax_id=malformed, dni_nie=malformed)
+            self._assert_guard(profile_tax_id=malformed, dni_nie=malformed, authority=operation)
 
-    def test_a_genuine_mismatch_is_still_refused(self) -> None:
+    def test_a_genuine_mismatch_is_still_refused(self, operation: PinnedAuthorityOperation) -> None:
         """Anti-tautology: normalisation must not make the guard permissive."""
         with pytest.raises(AuthProfileIdentityMismatchError):
-            self._assert_guard(profile_tax_id=self._CANONICAL, dni_nie="00001005Q")
+            self._assert_guard(profile_tax_id=self._CANONICAL, dni_nie="00001005Q", authority=operation)
 
-    def test_a_matching_canonical_pair_is_accepted(self) -> None:
+    def test_a_matching_canonical_pair_is_accepted(self, operation: PinnedAuthorityOperation) -> None:
         """Anti-tautology: the guard must not simply refuse everything."""
         assert (
-            self._assert_guard(
-                profile_tax_id=self._CANONICAL,
-                dni_nie=self._CANONICAL,
-            )
+            self._assert_guard(profile_tax_id=self._CANONICAL, dni_nie=self._CANONICAL, authority=operation)
             == self._CANONICAL
         )
 
-    def test_absent_credentials_and_blank_profile_identity_keep_their_behaviour(self) -> None:
+    def test_absent_credentials_and_blank_profile_identity_keep_their_behaviour(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """An absent credential admits; a blank profile identity is refused."""
         from ..sessions import assert_active_profile_identity_matches_provider
 
         assert (
             assert_active_profile_identity_matches_provider(
-                None, profile_decode_context=leased_profile_decode_context()
+                None, profile_decode_context=leased_profile_decode_context(), authority=operation
             )
             is None
         )
         with pytest.raises(AuthProfileIdentityMismatchError):
-            self._assert_guard(profile_tax_id="", dni_nie=self._CANONICAL)
+            self._assert_guard(profile_tax_id="", dni_nie=self._CANONICAL, authority=operation)
 
     def test_the_guard_reaches_the_canonical_authority(self) -> None:
         """One authority for this question, not a second local normaliser.

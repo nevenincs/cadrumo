@@ -23,11 +23,12 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
+from typing import Protocol
 from xml.etree import ElementTree
 
 from defusedxml import ElementTree as DefusedElementTree
@@ -112,11 +113,11 @@ def _modelo100_render_exclusions(
 ) -> tuple[Mapping[str, str] | None, frozenset[str]]:
     declarations: Mapping[str, str] | None = (
         registry_modelo_100_xml_declarations(authority=authority)
-        if draft.modelo == form_for_role("renta.annual")
+        if draft.modelo == form_for_role("renta.annual", authority=authority)
         else None
     )
     unfiled_paths = frozenset[str]()
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         if declarations is None:
             raise FilingExportDesignIntegrityError(
                 "Modelo 100 XML declarations were not resolved",
@@ -142,6 +143,7 @@ def _write_xml_dictionary_entries(
     declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
     element_order: dict[str, tuple[str, ...]],
+    authority: GovernedFactSource,
     repeated_rows: tuple[XmlDictionaryRepeatedRows, ...] = (),
 ) -> None:
     boxes: dict[str, dict[str, str]] = {}
@@ -156,6 +158,7 @@ def _write_xml_dictionary_entries(
             dictionary_values=dictionary_values,
             declarations=declarations,
             value_schema=value_schema,
+            authority=authority,
         )
         if rendered is None or rendered == "":
             continue
@@ -189,10 +192,11 @@ def _finish_xml_dictionary_root(
     *,
     optional_element_paths: frozenset[str],
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> None:
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         _stamp_toma_datos_nif(root, draft)
-        _stamp_individual_return_titular(root)
+        _stamp_individual_return_titular(root, authority=authority)
         prune_zero_only_xml_subtrees(root, optional_element_paths=optional_element_paths)
         prune_childless_negative_blocks(root, schema=value_schema)
 
@@ -256,10 +260,10 @@ def render_xml_dictionary_layout(
     )
     append_declaration_aux(root, layout, aux_version=aux_version)
     casilla_values: dict[CasillaId, object] = {value.casilla_id: value.value for value in draft.values}
-    declarations, unfiled_paths = _modelo100_render_exclusions(
-        draft, entries, casilla_values, authority=authority
+    declarations, unfiled_paths = _modelo100_render_exclusions(draft, entries, casilla_values, authority=authority)
+    repeated_rows = xml_dictionary_repeated_rows(
+        layout, draft=draft, entries=entries, schema_provider=schema_provider, authority=authority
     )
-    repeated_rows = xml_dictionary_repeated_rows(layout, draft=draft, entries=entries, schema_provider=schema_provider)
     require_row_totals_stated(
         revision,
         draft,
@@ -281,9 +285,16 @@ def render_xml_dictionary_layout(
         declarations=declarations,
         value_schema=value_schema,
         element_order=element_order,
+        authority=authority,
         repeated_rows=repeated_rows,
     )
-    _finish_xml_dictionary_root(root, draft, optional_element_paths=optional_element_paths, value_schema=value_schema)
+    _finish_xml_dictionary_root(
+        root,
+        draft,
+        optional_element_paths=optional_element_paths,
+        value_schema=value_schema,
+        authority=authority,
+    )
     _refuse_values_outside_xsd(root, layout, entries=entries, schema_provider=schema_provider)
     return _serialize_xml_dictionary(root)
 
@@ -366,6 +377,7 @@ def refuse_incomplete_xml_dictionary_payload(
     draft: ModeloDraft,
     payload: bytes,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a filer's rendered declaration that omits what its official XSD requires.
 
@@ -374,6 +386,7 @@ def refuse_incomplete_xml_dictionary_payload(
         draft: The approved draft the file states.
         payload: The rendered bytes.
         schema_provider: Resolves the layout's dictionary and XSD sources.
+        authority: Generation-pinned authority the modelo role is resolved through.
 
     Raises:
         ModeloApplicationError: Required content is absent, or a family minimum the
@@ -391,7 +404,7 @@ def refuse_incomplete_xml_dictionary_payload(
             layout, revision=schema_provider.get_snapshot(draft.modelo).revision, schema_provider=schema_provider
         ),
     )
-    if draft.modelo == form_for_role("renta.annual"):
+    if draft.modelo == form_for_role("renta.annual", authority=authority):
         refuse_family_minimum_without_its_rows(document)
 
 
@@ -543,7 +556,7 @@ def _stamp_toma_datos_nif(root: ElementTree.Element[str], draft: ModeloDraft) ->
         block.set("nif", draft.profile_tax_id)
 
 
-def _stamp_individual_return_titular(root: ElementTree.Element[str]) -> None:
+def _stamp_individual_return_titular(root: ElementTree.Element[str], *, authority: GovernedFactSource) -> None:
     """Name the declarante as ``titular`` of an individual return's unstated block.
 
     The attribute is required and comes from whichever titular box the return fills.
@@ -556,15 +569,21 @@ def _stamp_individual_return_titular(root: ElementTree.Element[str]) -> None:
         return
     for block in economic.iter(_TOMA_DATOS_TAG):
         if block.get(_TITULAR_ATTRIBUTE) is None:
-            block.set(_TITULAR_ATTRIBUTE, format_xml_dictionary_value(_HOLDER_DICTIONARY_TYPE, _DECLARANTE_HOLDER))
+            block.set(
+                _TITULAR_ATTRIBUTE,
+                format_xml_dictionary_value(_HOLDER_DICTIONARY_TYPE, _DECLARANTE_HOLDER, authority=authority),
+            )
 
 
-def stamped_individual_return_titular(entry: XmlDictionaryEntry, payload: bytes) -> str | None:
+def stamped_individual_return_titular(
+    entry: XmlDictionaryEntry, payload: bytes, *, authority: GovernedFactSource
+) -> str | None:
     """Return the token the export stamps at ``entry``, when it has no box to be compared with.
 
     Args:
         entry: The dictionary row being verified.
         payload: The file's bytes, already known to parse.
+        authority: Governed-fact source the holder codes resolve from.
 
     Returns:
         The declarante token for a ``titular`` row of an individual return; otherwise ``None``.
@@ -574,13 +593,17 @@ def stamped_individual_return_titular(entry: XmlDictionaryEntry, payload: bytes)
     economic = DefusedElementTree.fromstring(payload).find(_DATOS_ECONOMICOS_TAG)
     if economic is None or economic.get(_TAXATION_OPTION_ATTRIBUTE) != _INDIVIDUAL_TAXATION:
         return None
-    return format_xml_dictionary_value(_HOLDER_DICTIONARY_TYPE, _DECLARANTE_HOLDER)
+    return format_xml_dictionary_value(_HOLDER_DICTIONARY_TYPE, _DECLARANTE_HOLDER, authority=authority)
 
 
 #: The value converters a registry XML declaration may name, by that name. An
 #: explicit table rather than a module-namespace lookup, so an import tidy-up
 #: cannot silently make a declared converter unavailable.
-_XML_VALUE_CONVERTERS: Mapping[str, Callable[[str], str]] = MappingProxyType(
+class _XmlValueConverter(Protocol):
+    def __call__(self, value: str, /, *, authority: GovernedFactSource) -> str: ...
+
+
+_XML_VALUE_CONVERTERS: Mapping[str, _XmlValueConverter] = MappingProxyType(
     {
         "modelo100_ccaa_codigo": modelo100_ccaa_codigo,
         "modelo100_ecivil_export_code": modelo100_ecivil_export_code,
@@ -607,8 +630,9 @@ def _modelo100_sign_routed_value(
     *,
     draft: ModeloDraft,
     declarations: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> object | None:
-    if draft.modelo != form_for_role("renta.annual"):
+    if draft.modelo != form_for_role("renta.annual", authority=authority):
         return raw
     if declarations is None:
         raise FilingExportDesignIntegrityError(
@@ -622,6 +646,8 @@ def _apply_xml_dictionary_value_converter(
     entry: XmlDictionaryEntry,
     rendered: str,
     declarations: Mapping[str, str] | None,
+    *,
+    authority: GovernedFactSource,
 ) -> str:
     converter_name = declarations.get(f"xml.converter.{entry.field_id}") if declarations is not None else None
     if converter_name is None:
@@ -634,7 +660,7 @@ def _apply_xml_dictionary_value_converter(
             context={"converter": converter_name},
         )
     try:
-        converted = converter(rendered)
+        converted = converter(rendered, authority=authority)
         if not isinstance(converted, str):
             raise FilingExportDesignIntegrityError(
                 f"registry-selected XML converter {converter_name!r} returned a non-string value",
@@ -660,17 +686,18 @@ def _xml_dictionary_rendered_value(
     dictionary_values: Mapping[str, object],
     declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> str | None:
     raw = _xml_dictionary_raw_value(
         entry, casilla_values=casilla_values, headers=headers, dictionary_values=dictionary_values
     )
     if raw is None:
         return None
-    routed = _modelo100_sign_routed_value(entry, raw, draft=draft, declarations=declarations)
+    routed = _modelo100_sign_routed_value(entry, raw, draft=draft, declarations=declarations, authority=authority)
     if routed is None:
         return None
-    rendered = format_xml_dictionary_value(entry.data_type, routed)
-    converted = _apply_xml_dictionary_value_converter(entry, rendered, declarations)
+    rendered = format_xml_dictionary_value(entry.data_type, routed, authority=authority)
+    converted = _apply_xml_dictionary_value_converter(entry, rendered, declarations, authority=authority)
     return canonical_xml_text(value_schema, entry.path, converted)
 
 
@@ -786,6 +813,7 @@ def xml_dictionary_repeated_rows(
     draft: ModeloDraft,
     entries: tuple[XmlDictionaryEntry, ...],
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> tuple[XmlDictionaryRepeatedRows, ...]:
     """Read the draft's row values as occurrences of the repeating elements the XSD declares.
 
@@ -794,6 +822,7 @@ def xml_dictionary_repeated_rows(
         draft: The :class:`~cadrumo.domain.filing.schema.ModeloDraft` holding the row values.
         entries: Every dictionary row of the layout.
         schema_provider: Resolves the revision's bindings and the layout's XSD.
+        authority: Governed-fact source the row values' dictionary codes resolve from.
 
     Returns:
         One row set per repeating element the draft fills; empty when it holds no rows.
@@ -820,7 +849,7 @@ def xml_dictionary_repeated_rows(
         grains.setdefault(element, set()).add(selector_as_dict(binding).get("projection_grain"))
         row = occurrences.setdefault(element, {}).setdefault(value.row_index or 0, {})
         row[entry.path] = canonical_xml_text(
-            value_schema, entry.path, _render_bound_row_value(binding, entry, value.value)
+            value_schema, entry.path, _render_bound_row_value(binding, entry, value.value, authority=authority)
         )
         if entry.casilla_id is not None:
             casillas.setdefault(element, {})[entry.path] = entry.casilla_id
@@ -836,7 +865,9 @@ def xml_dictionary_repeated_rows(
     )
 
 
-def _render_bound_row_value(binding: BindingDefinition, entry: XmlDictionaryEntry, value: object) -> str:
+def _render_bound_row_value(
+    binding: BindingDefinition, entry: XmlDictionaryEntry, value: object, *, authority: GovernedFactSource
+) -> str:
     """Restore dates transported as ISO strings using the binding's declared scalar type."""
     if binding.value.data_type is BindingDataType.DATE and isinstance(value, str):
         try:
@@ -848,7 +879,7 @@ def _render_bound_row_value(binding: BindingDefinition, entry: XmlDictionaryEntr
                 context={"binding": binding.id},
                 precondition_verdict=export_input_decision(ExportRefusalReason.ROW_VALUE_INVALID),
             ) from error
-    return format_xml_dictionary_value(entry.data_type, value)
+    return format_xml_dictionary_value(entry.data_type, value, authority=authority)
 
 
 def _bounded_repeated_rows(

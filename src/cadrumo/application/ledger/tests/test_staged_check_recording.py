@@ -12,6 +12,7 @@ import json
 import pytest
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .staged_check_recording_support import (
     absent_answer,
     committed_questions,
@@ -31,14 +32,18 @@ def test_questions_of_both_kinds_are_committed() -> None:
     assert questions.drafts, "no draft question is committed"
 
 
-def test_every_committed_row_question_is_answered_as_found_or_refused_with_a_blocker_list() -> None:
+def test_every_committed_row_question_is_answered_as_found_or_refused_with_a_blocker_list(
+    operation: PinnedAuthorityOperation,
+) -> None:
     for question in committed_questions().rows:
-        answer = row_answer(question)
+        answer = row_answer(question, operation=operation)
         assert answer["found"] is True, question
         assert isinstance(answer["blockers"], list), question
 
 
-def test_a_personal_active_row_is_classified_and_skips_the_tax_set_as_personal() -> None:
+def test_a_personal_active_row_is_classified_and_skips_the_tax_set_as_personal(
+    operation: PinnedAuthorityOperation,
+) -> None:
     personal = next(
         question
         for question in committed_questions().rows
@@ -46,7 +51,7 @@ def test_a_personal_active_row_is_classified_and_skips_the_tax_set_as_personal()
         and json.loads(question)["lifecycle"] == "ACTIVE"
     )
 
-    answer = row_answer(personal)
+    answer = row_answer(personal, operation=operation)
 
     assert (answer["classified"], answer["tax_set_skip"], answer["blockers"]) == (True, "personal", [])
 

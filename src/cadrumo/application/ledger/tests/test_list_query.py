@@ -21,7 +21,8 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.date_partition import (
@@ -114,11 +115,13 @@ def _query(**overrides: Unpack[_QueryOverrides]) -> LedgerTransactionListQuery:
 
 
 @contextmanager
-def _stored(*transactions: Transaction) -> Generator[TransactionCatalogueRepositoryProtocol]:
+def _stored(
+    *transactions: Transaction, authority: GovernedFactSource
+) -> Generator[TransactionCatalogueRepositoryProtocol]:
     """Build a deterministic transaction catalogue through the read protocol."""
     yield CatalogueTransactionRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=authority),
     )
 
 
@@ -144,14 +147,17 @@ def _page(repository: TransactionCatalogueRepositoryProtocol, query: LedgerTrans
             calculation_repository=cast(Any, None),
             purchase_invoice_evidence_records=(),
         )
-        return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports)
+        return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports, operation=operation)
 
 
-def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_names_no_page_after() -> None:
+def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_names_no_page_after(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The baseline every other case is measured against."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00")),
         _transaction(provider_id="b", amount=Decimal("20.00")),
+        authority=operation,
     ) as repository:
         page = _page(repository, _query())
 
@@ -161,14 +167,16 @@ def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_n
     assert page.bucket_id == _BUCKET
 
 
-def test_total_counts_the_filtered_set_not_the_returned_window() -> None:
+def test_total_counts_the_filtered_set_not_the_returned_window(operation: PinnedAuthorityOperation) -> None:
     """A window that hides rows must still say how many there were.
 
     Reporting the window length as the total is the failure this guards: an
     operator paging through work would be told the queue is as short as the
     page they can see.
     """
-    with _stored(*(_transaction(provider_id=str(index), amount=Decimal("10.00")) for index in range(5))) as repository:
+    with _stored(
+        *(_transaction(provider_id=str(index), amount=Decimal("10.00")) for index in range(5)), authority=operation
+    ) as repository:
         page = _page(repository, _query(limit=2))
 
     assert page.total == 5
@@ -187,7 +195,9 @@ def test_total_counts_the_filtered_set_not_the_returned_window() -> None:
         _QueryOverrides(by_group=True, sort_by=LedgerSortField.AMOUNT),
     ],
 )
-def test_following_each_page_position_serves_every_row_once_in_the_listing_order(order: _QueryOverrides) -> None:
+def test_following_each_page_position_serves_every_row_once_in_the_listing_order(
+    order: _QueryOverrides, operation: PinnedAuthorityOperation
+) -> None:
     """Pages of two cover the seven rows exactly as one page of them all does, whatever the order."""
     rows = tuple(
         _transaction(
@@ -198,7 +208,7 @@ def test_following_each_page_position_serves_every_row_once_in_the_listing_order
         )
         for index in range(7)
     )
-    with _stored(*rows) as repository:
+    with _stored(*rows, authority=operation) as repository:
         whole = [item.transaction.transaction_id for item in _page(repository, _query(**order)).results]
         served: list[str] = []
         page = _page(repository, _query(**(order | _QueryOverrides(limit=2))))
@@ -212,16 +222,18 @@ def test_following_each_page_position_serves_every_row_once_in_the_listing_order
     assert served == whole
 
 
-def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before() -> None:
+def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The position is a date and an id, not a row that must still exist."""
     rows = [
         _transaction(provider_id=str(index), amount=Decimal("10.00"), filing_date=date(_anchor_year(), 4, 10 + index))
         for index in range(4)
     ]
-    with _stored(*rows) as repository:
+    with _stored(*rows, authority=operation) as repository:
         first = _page(repository, _query(limit=2))
     assert first.next_after is not None
-    with _stored(rows[0], *rows[2:]) as repository:
+    with _stored(rows[0], *rows[2:], authority=operation) as repository:
         second = _page(repository, _query(limit=2, after=first.next_after))
 
     assert [item.transaction.transaction_id for item in second.results] == [row.transaction_id for row in rows[2:]]
@@ -239,20 +251,21 @@ def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before(
     ],
 )
 def test_a_position_that_does_not_fit_the_listing_is_refused(
-    order: _QueryOverrides, after: Callable[[], PageSortKey]
+    order: _QueryOverrides, after: Callable[[], PageSortKey], operation: PinnedAuthorityOperation
 ) -> None:
     with (
-        _stored(_transaction(provider_id="a", amount=Decimal("10.00"))) as repository,
+        _stored(_transaction(provider_id="a", amount=Decimal("10.00")), authority=operation) as repository,
         pytest.raises(PageCursorRefusedError),
     ):
         _page(repository, _query(**(order | _QueryOverrides(after=after()))))
 
 
-def test_a_group_selection_keeps_only_that_group() -> None:
+def test_a_group_selection_keeps_only_that_group(operation: PinnedAuthorityOperation) -> None:
     """Group is a filter over stored labels, applied before paging."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00"), group_label="travel"),
         _transaction(provider_id="b", amount=Decimal("20.00"), group_label="office"),
+        authority=operation,
     ) as repository:
         page = _page(repository, _query(group="travel"))
 
@@ -260,12 +273,13 @@ def test_a_group_selection_keeps_only_that_group() -> None:
     assert page.results[0].transaction.group_label == "travel"
 
 
-def test_an_account_filter_keeps_only_rows_bound_to_that_own_account() -> None:
+def test_an_account_filter_keeps_only_rows_bound_to_that_own_account(operation: PinnedAuthorityOperation) -> None:
     """``account=`` selects one own account; unbound rows and other accounts drop out."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"),
         _transaction(provider_id="b", amount=Decimal("20.00"), own_account_id="acc-02"),
         _transaction(provider_id="c", amount=Decimal("30.00")),
+        authority=operation,
     ) as repository:
         page = _page(
             repository,
@@ -276,12 +290,13 @@ def test_an_account_filter_keeps_only_rows_bound_to_that_own_account() -> None:
     assert page.total == 1
 
 
-def test_descending_amount_reverses_the_ascending_order() -> None:
+def test_descending_amount_reverses_the_ascending_order(operation: PinnedAuthorityOperation) -> None:
     """Sort direction is honoured on the axis, not just the tie-break."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00")),
         _transaction(provider_id="b", amount=Decimal("30.00")),
         _transaction(provider_id="c", amount=Decimal("20.00")),
+        authority=operation,
     ) as repository:
         ascending = _page(repository, _query(sort_by=LedgerSortField.AMOUNT))
         descending = _page(
@@ -294,7 +309,7 @@ def test_descending_amount_reverses_the_ascending_order() -> None:
     assert [result.transaction.raw.amount for result in descending.results] == list(reversed(amounts))
 
 
-def test_sorting_happens_before_paging() -> None:
+def test_sorting_happens_before_paging(operation: PinnedAuthorityOperation) -> None:
     """A page must be the top of the sorted set, not the top of the stored one.
 
     Paging first and sorting the page would still return sorted rows, so the
@@ -305,37 +320,40 @@ def test_sorting_happens_before_paging() -> None:
         _transaction(provider_id="a", amount=Decimal("30.00")),
         _transaction(provider_id="b", amount=Decimal("10.00")),
         _transaction(provider_id="c", amount=Decimal("20.00")),
+        authority=operation,
     ) as repository:
         page = _page(repository, _query(sort_by=LedgerSortField.AMOUNT, limit=1))
 
     assert [result.transaction.raw.amount for result in page.results] == [Decimal("10.00")]
 
 
-def test_ungrouped_rows_trail_named_groups_when_partitioning() -> None:
+def test_ungrouped_rows_trail_named_groups_when_partitioning(operation: PinnedAuthorityOperation) -> None:
     """Rows with no group are last, so a named block is never split by them."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00")),
         _transaction(provider_id="b", amount=Decimal("20.00"), group_label="office"),
+        authority=operation,
     ) as repository:
         page = _page(repository, _query(by_group=True))
 
     assert [result.transaction.group_label for result in page.results] == ["office", None]
 
 
-def test_excluding_model_rejected_rows_without_an_event_repository_refuses() -> None:
+def test_excluding_model_rejected_rows_without_an_event_repository_refuses(operation: PinnedAuthorityOperation) -> None:
     """A missing dependency must refuse, never silently return unfiltered rows."""
     with (
-        _stored(_transaction(provider_id="a", amount=Decimal("10.00"))) as repository,
+        _stored(_transaction(provider_id="a", amount=Decimal("10.00")), authority=operation) as repository,
         pytest.raises(ValueError, match="event history"),
     ):
         _page(repository, _query(exclude_llm_rejected=True))
 
 
-def test_the_sort_is_stable_and_tie_broken_by_transaction_id() -> None:
+def test_the_sort_is_stable_and_tie_broken_by_transaction_id(operation: PinnedAuthorityOperation) -> None:
     """Equal keys must order deterministically, or paging drifts between calls."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00")),
         _transaction(provider_id="b", amount=Decimal("10.00")),
+        authority=operation,
     ) as repository:
         page = _page(repository, _query(sort_by=LedgerSortField.AMOUNT))
 
@@ -384,18 +402,22 @@ class _PartitionOnlyRepository(CatalogueTransactionRepository):
         self.windows: list[tuple[date, date]] = []
 
     @override
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("a period listing read the whole catalogue")
 
     @override
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         self.windows.append((start, end))
         in_window: list[Transaction] = []
-        for transaction in self._catalogue:
-            earliest, latest = transaction_eligible_date_span(transaction)
+        for transaction in self._catalogue.values():
+            earliest, latest = transaction_eligible_date_span(transaction, authority=operation)
             if earliest <= end and latest >= start:
                 in_window.append(transaction)
-        return LedgerDatePartition(in_window=TransactionCatalogue.from_transactions(in_window), index_complete=True)
+        return LedgerDatePartition(
+            in_window=TransactionCatalogue.from_transactions(in_window, authority=operation), index_complete=True
+        )
 
 
 def _period_query(period: str, year: int, **overrides: Unpack[_QueryOverrides]) -> LedgerTransactionListQuery:
@@ -404,7 +426,7 @@ def _period_query(period: str, year: int, **overrides: Unpack[_QueryOverrides]) 
     )
 
 
-def test_a_period_listing_reads_only_that_periods_date_partition() -> None:
+def test_a_period_listing_reads_only_that_periods_date_partition(operation: PinnedAuthorityOperation) -> None:
     """A period filter asks for its own window and never decrypts the whole bucket."""
     repository = _PartitionOnlyRepository(
         bucket_id=_BUCKET,
@@ -414,7 +436,8 @@ def test_a_period_listing_reads_only_that_periods_date_partition() -> None:
                 _transaction(provider_id="first", amount=Decimal("2.00"), filing_date=date(2024, 4, 1)),
                 _transaction(provider_id="last", amount=Decimal("3.00"), filing_date=date(2024, 6, 30)),
                 _transaction(provider_id="after", amount=Decimal("4.00"), filing_date=date(2024, 7, 1)),
-            )
+            ),
+            authority=operation,
         ),
     )
 
@@ -426,7 +449,9 @@ def test_a_period_listing_reads_only_that_periods_date_partition() -> None:
     assert page.next_after is None
 
 
-def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() -> None:
+def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A row the partition offers only for its devengo date stays off the period page.
 
     The partition selects candidates by eligible date span, so a criterio-de-caja
@@ -447,10 +472,11 @@ def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() ->
                 accrued_in_window,
                 filed_in_window,
                 _transaction(provider_id="plain", amount=Decimal("5.00"), filing_date=date(2024, 6, 1)),
-            )
+            ),
+            authority=operation,
         ),
     )
-    offered = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 6, 30)).in_window
+    offered = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 6, 30), operation=operation).in_window
     assert accrued_in_window.transaction_id in offered.transactions, (
         "fixture must place the devengo-only row inside the partition superset for this proof to mean anything"
     )
@@ -461,11 +487,13 @@ def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() ->
     assert page.total == 2
 
 
-def test_a_listing_without_a_period_reads_the_whole_catalogue() -> None:
+def test_a_listing_without_a_period_reads_the_whole_catalogue(operation: PinnedAuthorityOperation) -> None:
     """Only a period filter can bound the read; other clauses still see every row."""
     repository = _PartitionOnlyRepository(
         bucket_id=_BUCKET,
-        catalogue=TransactionCatalogue.from_transactions((_transaction(provider_id="a", amount=Decimal("1.00")),)),
+        catalogue=TransactionCatalogue.from_transactions(
+            (_transaction(provider_id="a", amount=Decimal("1.00")),), authority=operation
+        ),
     )
 
     with pytest.raises(AssertionError, match="whole catalogue"):
@@ -473,9 +501,13 @@ def test_a_listing_without_a_period_reads_the_whole_catalogue() -> None:
     assert repository.windows == []
 
 
-def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number() -> None:
-    bound = ledger_list_row(_transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"))
-    unbound = ledger_list_row(_transaction(provider_id="b", amount=Decimal("20.00")))
+def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    bound = ledger_list_row(
+        _transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"), operation=operation
+    )
+    unbound = ledger_list_row(_transaction(provider_id="b", amount=Decimal("20.00")), operation=operation)
 
     assert bound.own_account_id == "acc-01"
     assert unbound.own_account_id is None

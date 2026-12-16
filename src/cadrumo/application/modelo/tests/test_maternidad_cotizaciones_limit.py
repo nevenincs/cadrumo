@@ -23,6 +23,7 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.profile_bindings import ProfileProvider
 from ....domain.calculations.registry.runtime_graph import expression_binding_refs
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -64,11 +65,11 @@ def _child(filing_year: int, *, meses: tuple[int, ...], cotizaciones: Decimal | 
     )
 
 
-def _record(*children: DescendantInfo) -> UserProfileRecord:
+def _record(*children: DescendantInfo, authority: GovernedFactSource) -> UserProfileRecord:
     facts = (
         UserProfileFact(path="identity.tax_id", value="12345678Z"),
         UserProfileFact(path="tax_residence.ccaa", value="madrid"),
-        *(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(children)),
+        *(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(children, authority=authority)),
     )
     return create_user_profile_record(
         setup_state=ProfileSetupState.COMPLETE,
@@ -129,12 +130,16 @@ def test_a_whole_year_of_activity_is_capped_at_1200_or_by_the_cotizaciones(
     """Twelve months at 100 euros reach the 1.200 cap; a smaller figure binds only where the edition limits."""
     months = tuple(range(1, 13))
     ample = _casilla_0611(
-        filing_year, _record(_child(filing_year, meses=months, cotizaciones=Decimal("5000"))), operation=operation
+        filing_year,
+        _record(_child(filing_year, meses=months, cotizaciones=Decimal("5000")), authority=operation),
+        operation=operation,
     )
     assert ample == Decimal("1200"), filing_year
 
     scant = _casilla_0611(
-        filing_year, _record(_child(filing_year, meses=months, cotizaciones=Decimal("500.50"))), operation=operation
+        filing_year,
+        _record(_child(filing_year, meses=months, cotizaciones=Decimal("500.50")), authority=operation),
+        operation=operation,
     )
     assert scant == (Decimal("500.50") if _limited(filing_year) else Decimal("1200")), filing_year
 
@@ -147,6 +152,7 @@ def test_each_child_is_limited_by_its_own_cotizaciones(
     record = _record(
         _child(filing_year, meses=tuple(range(1, 7)), cotizaciones=Decimal("400")),
         _child(filing_year, meses=tuple(range(1, 10)), cotizaciones=Decimal("5000")),
+        authority=operation,
     )
     assert _casilla_0611(filing_year, record, operation=operation) == (
         Decimal("1300") if _limited(filing_year) else Decimal("1500")
@@ -159,7 +165,7 @@ def test_a_missing_cotizaciones_figure_leaves_the_box_unresolved_only_where_the_
 ) -> None:
     value = _casilla_0611(
         filing_year,
-        _record(_child(filing_year, meses=tuple(range(1, 5)), cotizaciones=None)),
+        _record(_child(filing_year, meses=tuple(range(1, 5)), cotizaciones=None), authority=operation),
         operation=operation,
     )
     assert value == (None if _limited(filing_year) else Decimal("400")), filing_year
@@ -172,7 +178,7 @@ def test_no_months_is_a_resolved_zero_not_an_unresolved_box(
     """A child contributing no months needs no figure, so the sum is a genuine zero."""
     value = _casilla_0611(
         filing_year,
-        _record(_child(filing_year, meses=(), cotizaciones=None)),
+        _record(_child(filing_year, meses=(), cotizaciones=None), authority=operation),
         operation=operation,
     )
     assert value == Decimal("0"), filing_year

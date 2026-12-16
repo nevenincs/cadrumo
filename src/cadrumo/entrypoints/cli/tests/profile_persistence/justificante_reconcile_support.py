@@ -196,7 +196,10 @@ def seed_unverified_filing(
         filed_by="operator",
     )
     calculations = CalculationRevisionCatalogueRepository()
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), revision))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,
         calculation_revision_id=revision_id,
@@ -238,5 +241,5 @@ def seed_unverified_filing(
         external_evidence=external_evidence,
     )
     repo = ModeloRecordCatalogueRepository()
-    repo.save(upsert_filing_record(repo.load(), filing))
+    repo.save(upsert_filing_record(repo.load(operation=operation), filing), operation=operation)
     return filing

@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.classification.policies import SensitivityClass
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.ccaa_catalogue import ccaa_choices
 from ...calculations.registry.tests.published_authority import (
     published_legal_evidence_text,
@@ -91,7 +92,7 @@ def test_committed_user_profile_schema_exposes_profile_lookup_metadata() -> None
 
 
 @pytest.mark.usefixtures("operation")
-def test_the_residence_field_admits_every_territory_the_catalogue_declares() -> None:
+def test_the_residence_field_admits_every_territory_the_catalogue_declares(operation: PinnedAuthorityOperation) -> None:
     """The write door accepts a ciudad autónoma, as LIRPF DA 32 requires.
 
     Before this, a resident of Ceuta or Melilla could not record their residence:
@@ -101,7 +102,7 @@ def test_the_residence_field_admits_every_territory_the_catalogue_declares() -> 
     """
     field = published_profile_schema().field("tax_residence.ccaa")
 
-    assert field.enum_values == tuple(str(token) for token in ccaa_choices())
+    assert field.enum_values == tuple(str(token) for token in ccaa_choices(authority=operation))
     for token in ("ceuta", "melilla"):
         assert enum_value_refusal(field, token) is None
     assert enum_value_refusal(field, "navarra") is not None

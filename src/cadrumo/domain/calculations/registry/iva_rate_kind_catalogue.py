@@ -126,7 +126,7 @@ def _scoped_catalogue(authority: GovernedFactSource, effective_date: date) -> Iv
 def resolve_iva_rate_kind_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRateKindCatalogue:
     """Resolve the complete IVA rate-kind vocabulary through fact 0094."""
     selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
@@ -137,7 +137,7 @@ def require_iva_rate_kind(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRateKind:
     """Return one rate-kind token only when fact 0094 declares it."""
     return resolve_iva_rate_kind_catalogue(

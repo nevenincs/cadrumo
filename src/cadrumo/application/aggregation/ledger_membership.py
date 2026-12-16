@@ -24,6 +24,7 @@ from ...core.aggregation import LEDGER_BINDING_SOURCE_KINDS, BindingSourceKind
 from ...core.errors.hierarchy import CadrumoError
 from ...core.logging import get_logger
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -163,17 +164,20 @@ def _query_ledger_membership(
     selected = frozenset(binding.source for binding in revision.bindings) & _MEMBERSHIP_SOURCE_KINDS
     if not selected:
         return LedgerSourceMembership()
-    context = CalculationSourceContext(
-        bucket_id=work_unit.bucket_id,
-        work_unit_id=work_unit.work_unit_id,
-        modelo=work_unit.modelo,
-        filing_year=work_unit.filing_year,
-        period=work_unit.period,
-        revision=revision,
-        profile=profile,
-        operation=operation,
-        m210_official_tipo_renta_code=target.m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=target.m210_gross_income_source_mode,
+    context = validate_governed_model(
+        CalculationSourceContext(
+            bucket_id=work_unit.bucket_id,
+            work_unit_id=work_unit.work_unit_id,
+            modelo=work_unit.modelo,
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            revision=revision,
+            profile=profile,
+            operation=operation,
+            m210_official_tipo_renta_code=target.m210_official_tipo_renta_code,
+            m210_gross_income_source_mode=target.m210_gross_income_source_mode,
+        ),
+        authority=operation,
     )
     try:
         membership = collect_ledger_membership(context=context, work_unit=work_unit, ports=ports, selected=selected)
@@ -334,17 +338,20 @@ def observe_renta_inmueble_rows(
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`),
     ``revision`` (:class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`).
     """
-    context = CalculationSourceContext(
-        bucket_id=work_unit.bucket_id,
-        work_unit_id=work_unit.work_unit_id,
-        modelo=work_unit.modelo,
-        filing_year=work_unit.filing_year,
-        period=work_unit.period,
-        revision=revision,
-        profile=profile,
-        operation=operation,
-        m210_official_tipo_renta_code=target.m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=target.m210_gross_income_source_mode,
+    context = validate_governed_model(
+        CalculationSourceContext(
+            bucket_id=work_unit.bucket_id,
+            work_unit_id=work_unit.work_unit_id,
+            modelo=work_unit.modelo,
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            revision=revision,
+            profile=profile,
+            operation=operation,
+            m210_official_tipo_renta_code=target.m210_official_tipo_renta_code,
+            m210_gross_income_source_mode=target.m210_gross_income_source_mode,
+        ),
+        authority=operation,
     )
     try:
         with validating_governed_facts(operation):

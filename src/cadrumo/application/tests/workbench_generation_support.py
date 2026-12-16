@@ -284,7 +284,7 @@ class ChangingLedgerStore:
         self._reads = [first, second]
         self.bucket_id = PROFILE_ID
 
-    def load(self) -> object:
+    def load(self, **_scope: object) -> object:
         return self._reads.pop(0) if len(self._reads) > 1 else self._reads[0]
 
 
@@ -295,7 +295,7 @@ class StableStore:
         self._value = value
         self.bucket_id = PROFILE_ID
 
-    def load(self) -> object:
+    def load(self, **_scope: object) -> object:
         return self._value
 
 

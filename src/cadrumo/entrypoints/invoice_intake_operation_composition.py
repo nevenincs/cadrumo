@@ -55,7 +55,7 @@ def build_invoice_intake_ports(
     # completes before constructing the canonical provider or contacting it.
     def creation() -> CatalogueCreationPorts:
         admit_provider()
-        ports = build_catalogue_creation_ports(bucket_id=str(profile_id), commit=commit)
+        ports = build_catalogue_creation_ports(bucket_id=str(profile_id), commit=commit, operation=operation)
         return replace(ports, rate_provider=_AdmittedRateProvider(ports.rate_provider, admit_provider))
 
     reasons: list[str] = []

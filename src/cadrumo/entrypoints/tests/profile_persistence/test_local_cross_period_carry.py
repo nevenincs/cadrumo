@@ -183,7 +183,7 @@ def _seed_130(
     )
 
 
-def _seed_2t_130_income(repos_: FileFlowRepos) -> str:
+def _seed_2t_130_income(repos_: FileFlowRepos, *, operation: PinnedAuthorityOperation) -> str:
     """Fund positive 2T through the real manual ledger writer and isolated store."""
     wu_repo, cr_repo, _fr_repo, _vr_repo, bv_repo = repos_
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bv_repo.secure_object_repository)
@@ -212,8 +212,9 @@ def _seed_2t_130_income(repos_: FileFlowRepos) -> str:
             ),
             ports=ports,
             occurred_at=_T4,
+            operation=operation,
         )
-    persisted = transactions.load().get(created.ref.transaction_id)
+    persisted = transactions.load(operation=operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.raw.value_date == date(2026, 5, 15)
     assert persisted.raw.amount == _2T_INCOME
@@ -368,7 +369,7 @@ def test_local_file_then_next_period_calculate_carries_previous_filing_value(
     _seed_first_year_activity_profile(repos)
     carried_seed = _file_1t_with_negative_result(repos, operation=operation)
 
-    income_id = _seed_2t_130_income(repos)
+    income_id = _seed_2t_130_income(repos, operation=operation)
     work_unit_2t = _seed_130(repos, period="2T", clock=_T4, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,
@@ -404,7 +405,7 @@ def test_first_year_activity_start_calculate_scopes_prior_year_m100_binding(
     _seed_first_year_activity_profile(repos)
     carried_seed = _file_1t_with_negative_result(repos, operation=operation)
 
-    _seed_2t_130_income(repos)
+    _seed_2t_130_income(repos, operation=operation)
     work_unit_2t = _seed_130(repos, period="2T", clock=_T4, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,
@@ -464,7 +465,7 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
     wu_repo, cr_repo, fr_repo, _vr_repo, bv_repo = repos
     _seed_first_year_activity_profile(repos)
     _file_1t_with_negative_result(repos, operation=operation)
-    local_filing = fr_repo.load().current_for(
+    local_filing = fr_repo.load(operation=operation).current_for(
         bucket_id=_BUCKET_ID,
         modelo="130",
         filing_year=2026,
@@ -478,7 +479,7 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
     assert stored is not None
     assert stored.source_kind == APP_FILING_SOURCE_KIND
 
-    _seed_2t_130_income(repos)
+    _seed_2t_130_income(repos, operation=operation)
     work_unit_2t = _seed_130(repos, period="2T", clock=_T4, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,
@@ -508,7 +509,10 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
             "updated_at": _T4,
         },
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verificado_2t))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), verificado_2t, authority=operation),
+        operation=operation,
+    )
     revision_2t = verificado_2t
 
     # Same-year scope: the same-year 1T (M130/2026) previous_filing
@@ -558,7 +562,7 @@ def test_caller_binding_override_beats_auto_carried_previous_filing(
     assert carried_seed > Decimal("0")
 
     override_value = carried_seed + Decimal("250")
-    _seed_2t_130_income(repos)
+    _seed_2t_130_income(repos, operation=operation)
     work_unit_2t = _seed_130(repos, period="2T", clock=_T4, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,
@@ -731,6 +735,7 @@ def test_carry_resolver_excludes_303_iva_compensation_binding(
         excluded_binding_ids=iva_wallet_owned_binding_ids_for_revision(
             modelo_id=str(snapshot.modelo.id),
             revision_id=str(snapshot.revision.id),
+            authority=operation,
         ),
         repository=CalculationObservationRepository(),
         iva_history_repository=IvaCompensationHistoryRepository(),
@@ -798,18 +803,21 @@ def test_source_mesh_excludes_303_iva_compensation_relation_binding(
 def test_source_resolution_keeps_reused_wallet_binding_outside_m303_coordinate() -> None:
     """The wallet carve-out is scoped to the exact M303 revision coordinate."""
 
-    snapshot = published_authority_operation().snapshot("100", filing_year=2025, period="0A")
+    operation = published_authority_operation()
+    snapshot = operation.snapshot("100", filing_year=2025, period="0A")
     reused_binding_id = MODELO_303_IVA_COMPENSATION_BINDING_ID
     assert (
         iva_wallet_owned_binding_ids_for_revision(
             modelo_id=snapshot.modelo.id,
             revision_id=snapshot.revision.id,
+            authority=operation,
         )
         == frozenset()
     )
     assert reused_binding_id not in iva_wallet_owned_binding_ids_for_revision(
         modelo_id=snapshot.modelo.id,
         revision_id=snapshot.revision.id,
+        authority=operation,
     )
 
 
@@ -1049,7 +1057,7 @@ def test_first_filer_same_year_chain_is_fully_reachable(
     wu_repo, cr_repo, _fr_repo, _vr_repo, bv_repo = repos
     _seed_first_year_activity_profile(repos)
     _file_1t_with_negative_result(repos, operation=operation)
-    _seed_2t_130_income(repos)
+    _seed_2t_130_income(repos, operation=operation)
     work_unit_2t = _seed_130(repos, period="2T", clock=_T4, operation=operation)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,

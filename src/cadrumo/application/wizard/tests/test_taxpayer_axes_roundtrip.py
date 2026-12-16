@@ -15,7 +15,7 @@ import pytest
 
 from cadrumo.application.wizard.models import WizardFlow
 from cadrumo.application.wizard.tests.registry_setup_flow_support import registry_setup_flow as registry_setup_flow
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ....domain.contribuyente.entity_type import EntityType, LegalEntityForm
 from ....domain.deadlines.models import IrpfEstimationRegime, IrpfIncomeCategory, IVARegime
@@ -124,7 +124,9 @@ class TestWizardPersistenceRoundTrip:
 class TestTaxpayerProfileProjection:
     """taxpayer_profile_from_mapping carries the new axes onto TaxpayerProfile."""
 
-    def test_mapping_projection_carries_every_taxpayer_axis(self) -> None:
+    def test_mapping_projection_carries_every_taxpayer_axis(
+        self, authority_operation: PinnedAuthorityOperation
+    ) -> None:
         profile = taxpayer_profile_from_mapping(
             {
                 "identity.tax_id": "12345678Z",
@@ -145,6 +147,7 @@ class TestTaxpayerProfileProjection:
                 "iva.redeme_enrolled": "true",
             },
             tax_id_default="00000000T",
+            authority=authority_operation,
         )
         assert profile.entity_type == EntityType.from_registry("natural_person")
         assert profile.irpf_income_categories == frozenset(
@@ -165,7 +168,9 @@ class TestTaxpayerProfileProjection:
         assert iva.sii_enrolled is True
         assert iva.redeme_enrolled is True
 
-    def test_mapping_projection_carries_cross_period_group_roster(self) -> None:
+    def test_mapping_projection_carries_cross_period_group_roster(
+        self, authority_operation: PinnedAuthorityOperation
+    ) -> None:
         profile = taxpayer_profile_from_mapping(
             {
                 "identity.tax_id": "12345678Z",
@@ -174,6 +179,7 @@ class TestTaxpayerProfileProjection:
                 "iva_grupo.member_roster.2026.11": "C00010231;D00010249",
             },
             tax_id_default="00000000T",
+            authority=authority_operation,
         )
 
         assert [item.source_modelo for item in profile.cross_period_group_member_rosters] == ["322", "322"]
@@ -182,7 +188,7 @@ class TestTaxpayerProfileProjection:
         assert profile.cross_period_group_member_rosters[0].member_nifs == ("C00010231", "D00010249")
         assert profile.cross_period_group_member_rosters[1].member_nifs == ("A00010009", "B00010082")
 
-    def test_objetiva_regime_projects_structured_axis(self) -> None:
+    def test_objetiva_regime_projects_structured_axis(self, authority_operation: PinnedAuthorityOperation) -> None:
         """The wizard projects objective estimation through the enum axis."""
 
         profile = taxpayer_profile_from_mapping(
@@ -192,10 +198,13 @@ class TestTaxpayerProfileProjection:
                 "irpf.estimation_regime": "objetiva",
             },
             tax_id_default="00000000T",
+            authority=authority_operation,
         )
         assert profile.irpf_estimation_regime == IrpfEstimationRegime.from_registry("objetiva")
 
-    def test_undeclared_axes_project_to_safe_empty_defaults(self) -> None:
+    def test_undeclared_axes_project_to_safe_empty_defaults(
+        self, authority_operation: PinnedAuthorityOperation
+    ) -> None:
         """A profile with no taxpayer-axis facts projects to undeclared.
 
         The taxpayer-axis schema is data-only — the engine still behaves as
@@ -206,6 +215,7 @@ class TestTaxpayerProfileProjection:
         profile = taxpayer_profile_from_mapping(
             {"identity.tax_id": "12345678Z", "activities.description": "x"},
             tax_id_default="00000000T",
+            authority=authority_operation,
         )
         assert profile.entity_type is None
         assert profile.legal_entity_form is None
@@ -328,5 +338,6 @@ class TestNewEntityFirstTwoProfitPeriodsRoundTrip:
             profile = taxpayer_profile_from_mapping(
                 persisted,
                 tax_id_default="00000000T",
+                authority=_authority_operation_for_test,
             )
             assert profile.iva is None

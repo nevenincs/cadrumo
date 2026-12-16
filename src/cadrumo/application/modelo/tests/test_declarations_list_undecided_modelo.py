@@ -70,7 +70,7 @@ def _record(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> Us
 
 
 def _taxpayer(operation: PinnedAuthorityOperation, facts: dict[str, object]) -> TaxpayerProfile:
-    return projection_for_taxpayer(_record(operation, facts), schema=operation.profile_schema())
+    return projection_for_taxpayer(_record(operation, facts), schema=operation.profile_schema(), authority=operation)
 
 
 def _list(

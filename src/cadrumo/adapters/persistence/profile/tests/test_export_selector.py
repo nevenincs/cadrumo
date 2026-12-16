@@ -119,8 +119,8 @@ def test_exportable_selector_refuses_verified_fallback_when_current_draft_confli
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    catalogue = upsert_calculation_revision(calc_repo.load(operation=operation), verified)
-    calc_repo.save(upsert_calculation_revision(catalogue, draft))
+    catalogue = upsert_calculation_revision(calc_repo.load(operation=operation), verified, authority=operation)
+    calc_repo.save(upsert_calculation_revision(catalogue, draft, authority=operation), operation=operation)
     work_unit = work_unit.model_copy(update={"current_calculation_revision_id": draft.calculation_revision_id})
     work_repo.save(upsert_work_unit(work_repo.load(), work_unit))
 

@@ -12,12 +12,13 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
-from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
@@ -36,7 +37,19 @@ from ..catalogue_lifecycle import (
 from ..catalogue_lifecycle_ports import CatalogueLifecyclePorts
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
-from .catalogue_creation_fakes import in_memory_catalogue_creation_ports, in_memory_invoice_correction_commit
+from .catalogue_creation_fakes import (
+    in_memory_catalogue_creation_ports,
+    in_memory_invoice_correction_commit,
+    in_memory_invoice_reader,
+)
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -46,10 +59,12 @@ _ISSUED_AT = date(filing_year_envelope().horizon, 3, 10)
 
 
 class _FailOnUseTransactionCatalogueReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         raise AssertionError("this invoice-only correction must not read transactions")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         del start, end
         raise AssertionError("this invoice-only correction must not partition transactions")
 
@@ -178,12 +193,15 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
             rate_provider=exchange_rate_provider(),
             operation=operation,
         )
-    original = Invoice.model_validate({**built.model_dump(), "linked_transaction_ids": ("a" * 64,)})
+    original = Invoice.model_validate(
+        {**built.model_dump(), "linked_transaction_ids": ("a" * 64,)},
+        context=authority_context(_pinned_operation()),
+    )
     creation_ports = in_memory_catalogue_creation_ports()
     create_catalogue_invoice(invoice=original, ports=creation_ports)
     lifecycle_ports = CatalogueLifecyclePorts(
         read_ports=InvoiceCatalogueReadPorts(
-            invoice_reader=creation_ports.invoice_repository,
+            invoice_reader=in_memory_invoice_reader(creation_ports),
             transaction_reader=_FailOnUseTransactionCatalogueReader(),
         ),
         invoice_repository=creation_ports.invoice_repository,
@@ -199,6 +217,7 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
         patch=CatalogueInvoicePatch(notes="accounting note"),
         ports=lifecycle_ports,
         expected_invoice=original,
+        authority=_pinned_operation(),
     ).invoice
 
     assert updated.invoice_id == original.invoice_id
@@ -224,6 +243,7 @@ def test_stale_invoice_baseline_refuses_before_catalogue_and_audit_mutation() ->
         patch=CatalogueInvoicePatch(notes="first editor"),
         ports=lifecycle_ports,
         expected_invoice=original,
+        authority=_pinned_operation(),
     )
     event_count = len(creation_ports.event_repository.load().events)
 
@@ -234,6 +254,7 @@ def test_stale_invoice_baseline_refuses_before_catalogue_and_audit_mutation() ->
             patch=CatalogueInvoicePatch(notes="stale editor"),
             ports=lifecycle_ports,
             expected_invoice=original,
+            authority=_pinned_operation(),
         )
 
     assert creation_ports.invoice_repository.load().get(original.invoice_id) == first.invoice
@@ -264,6 +285,7 @@ def test_an_operation_date_added_without_its_role_is_refused_in_served_words_and
             invoice_id=original.invoice_id,
             patch=CatalogueInvoicePatch(operation_date=original.issued_at - timedelta(days=1)),
             ports=_lifecycle_ports(creation_ports),
+            authority=_pinned_operation(),
         )
 
     assert refused.value.translated_message == rule_finding_words_key(
@@ -285,6 +307,7 @@ def test_a_corrected_base_recomputes_the_cuota_at_the_line_rate_and_records_the_
         invoice_id=original.invoice_id,
         patch=CatalogueInvoicePatch(taxable_base=Decimal("120.00")),
         ports=_lifecycle_ports(creation_ports),
+        authority=_pinned_operation(),
     )
 
     corrected = result.invoice
@@ -323,6 +346,7 @@ def test_a_base_correction_on_a_one_sided_invoice_link_is_refused() -> None:
             invoice_id=original.invoice_id,
             patch=CatalogueInvoicePatch(taxable_base=Decimal("120.00")),
             ports=_lifecycle_ports(creation_ports),
+            authority=_pinned_operation(),
         )
 
     assert refused.value.context is not None
@@ -374,7 +398,7 @@ def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_ti
 
 
 def test_a_printed_cuota_beyond_a_cent_of_base_times_rate_is_refused_by_its_rule() -> None:
-    with pytest.raises(ValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
+    with pytest.raises(InvoiceValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
         _build_printed("F-0403", stated_iva_amount=Decimal("2.31"))
 
 
@@ -398,6 +422,7 @@ def test_a_corrected_cuota_and_total_keep_the_printed_figures_and_record_the_rep
         invoice_id=original.invoice_id,
         patch=CatalogueInvoicePatch(iva_amount=Decimal("2.33"), total=Decimal("13.45")),
         ports=_lifecycle_ports(creation_ports),
+        authority=_pinned_operation(),
     )
 
     corrected = result.invoice
@@ -433,7 +458,11 @@ def test_a_corrected_figure_that_does_not_hold_is_refused_and_writes_nothing(
 
     with pytest.raises(InvoiceValidationError) as refused:
         update_catalogue_invoice(
-            bucket_id=_BUCKET_ID, invoice_id=original.invoice_id, patch=patch, ports=_lifecycle_ports(creation_ports)
+            bucket_id=_BUCKET_ID,
+            invoice_id=original.invoice_id,
+            patch=patch,
+            ports=_lifecycle_ports(creation_ports),
+            authority=_pinned_operation(),
         )
 
     context = refused.value.context or {}

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....tests.terminal_sizes import (
     SUPPORTED_TERMINAL_SIZE_IDS,
     SUPPORTED_TERMINAL_SIZES,
@@ -72,7 +74,9 @@ async def test_home_keeps_a_gutter_between_its_two_columns(scenario: str, size: 
     "surface",
     ["aeat-sync-overview--ready", "aeat-sync-filed-declarations--ready", "declarations-calendar--ready"],
 )
-async def test_no_table_header_is_clipped_while_the_row_has_width_to_spare(surface: str) -> None:
+async def test_no_table_header_is_clipped_while_the_row_has_width_to_spare(
+    surface: str, operation: PinnedAuthorityOperation
+) -> None:
     """A clipped header stops the operator knowing what a column is.
 
     NO OTHER GATE CAN SEE THIS. The overflow check asserts nothing crosses the
@@ -89,7 +93,7 @@ async def test_no_table_header_is_clipped_while_the_row_has_width_to_spare(surfa
     from .workbench_fixtures import resolve_workbench_fixture
 
     width, height = TERMINAL_ORDINARY
-    app = resolve_workbench_fixture(surface).build()
+    app = resolve_workbench_fixture(surface).build(operation)
     async with app.run_test(size=(width, height)) as pilot:
         await settle(pilot)
         declared: list[str] = []
@@ -114,7 +118,9 @@ async def test_no_table_header_is_clipped_while_the_row_has_width_to_spare(surfa
         "ledger-reconciliation--ready",
     ],
 )
-async def test_every_section_heading_is_separated_from_the_content_it_owns(surface: str, size: tuple[int, int]) -> None:
+async def test_every_section_heading_is_separated_from_the_content_it_owns(
+    surface: str, size: tuple[int, int], operation: PinnedAuthorityOperation
+) -> None:
     """A heading fused to its rows makes the operator parse structure line by line.
 
     Read from the PAINTED frame, not the stylesheet. A margin declaration
@@ -147,7 +153,7 @@ async def test_every_section_heading_is_separated_from_the_content_it_owns(surfa
     from .workbench_fixtures import resolve_workbench_fixture
 
     width, height = size
-    app = resolve_workbench_fixture(surface).build()
+    app = resolve_workbench_fixture(surface).build(operation)
     async with app.run_test(size=(width, height)) as pilot:
         await settle(pilot)
         headings = [
@@ -238,7 +244,9 @@ async def test_every_section_heading_is_separated_from_the_content_it_owns(surfa
     "surface",
     ["aeat-sync-overview--ready", "declarations-calendar--ready", "ledger-entries--ready"],
 )
-async def test_no_cell_is_truncated_while_its_row_still_has_room(surface: str) -> None:
+async def test_no_cell_is_truncated_while_its_row_still_has_room(
+    surface: str, operation: PinnedAuthorityOperation
+) -> None:
     """Spare width beside a shortened value means the width was misallocated.
 
     Read from the painted frame and keyed on the ellipsis Textual writes when
@@ -260,7 +268,7 @@ async def test_no_cell_is_truncated_while_its_row_still_has_room(surface: str) -
     from .workbench_fixtures import resolve_workbench_fixture
 
     width, height = TERMINAL_ORDINARY
-    app = resolve_workbench_fixture(surface).build()
+    app = resolve_workbench_fixture(surface).build(operation)
     async with app.run_test(size=(width, height)) as pilot:
         await settle(pilot)
         painted = screen_text(app, width, height).splitlines()
@@ -280,7 +288,9 @@ async def test_no_cell_is_truncated_while_its_row_still_has_room(surface: str) -
         "declarations-overview--ready",
     ],
 )
-async def test_a_heading_shares_its_left_edge_with_the_rows_it_owns(surface: str) -> None:
+async def test_a_heading_shares_its_left_edge_with_the_rows_it_owns(
+    surface: str, operation: PinnedAuthorityOperation
+) -> None:
     """A group with two left edges reads as ragged, whatever the gaps are.
 
     A table insets its first column by the cell padding, so a heading placed
@@ -300,7 +310,7 @@ async def test_a_heading_shares_its_left_edge_with_the_rows_it_owns(surface: str
     from .workbench_fixtures import resolve_workbench_fixture
 
     width, height = TERMINAL_ORDINARY
-    app = resolve_workbench_fixture(surface).build()
+    app = resolve_workbench_fixture(surface).build(operation)
     async with app.run_test(size=(width, height)) as pilot:
         await settle(pilot)
         headings = [
@@ -338,7 +348,7 @@ async def test_a_heading_shares_its_left_edge_with_the_rows_it_owns(surface: str
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("surface", ["aeat-sync-overview--ready"])
-async def test_every_control_can_be_brought_into_view(surface: str) -> None:
+async def test_every_control_can_be_brought_into_view(surface: str, operation: PinnedAuthorityOperation) -> None:
     """A control the operator cannot reach is not a control.
 
     Vertical rhythm buys separation with rows, and rows are what a short
@@ -367,7 +377,7 @@ async def test_every_control_can_be_brought_into_view(surface: str) -> None:
     from .workbench_fixtures import resolve_workbench_fixture
 
     width, height = 80, 10
-    app = resolve_workbench_fixture(surface).build()
+    app = resolve_workbench_fixture(surface).build(operation)
     unreachable: list[str] = []
     below_the_fold = 0
     async with app.run_test(size=(width, height)) as pilot:

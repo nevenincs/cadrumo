@@ -17,6 +17,7 @@ from cadrumo.domain.calculations.registry.errors import (
     RegistryLoadError,
     RegistryValidationError,
 )
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.lorca_reduction import resolve_lorca_reduction
 from cadrumo.domain.calculations.registry.m303_orden_constants import EXTRACTOR_VERSION
 from cadrumo.domain.calculations.registry.schema_base import PublishingAuthority, RegistrySourceKind
@@ -94,10 +95,7 @@ def annual_orden_raw_activity_identity(raw_activity: M303AnnualOrdenRawActivity)
 
 
 def extract_m303_annual_orden_source(
-    *,
-    ejercicio: int,
-    source: SourceReference,
-    source_root: Path,
+    *, ejercicio: int, source: SourceReference, source_root: Path, authority: GovernedFactSource
 ) -> M303AnnualOrdenSourceCensus:
     """Parse one pinned BOE annual Orden directly and reject any incomplete source."""
     validate_pinned_boe_orden_source(source, ejercicio=ejercicio)
@@ -146,7 +144,7 @@ def extract_m303_annual_orden_source(
             difficult_justification=_registry_raw_difficult_justification(parsed_authority.difficult_justification),
             lorca_reduction=_registry_raw_lorca_reduction(parsed_authority.lorca_reduction),
         )
-        validate_m303_annual_orden_lorca_projection(census, source=source)
+        validate_m303_annual_orden_lorca_projection(census, source=source, authority=authority)
         return census
     except (OrdenAnualHtmlParseError, TypeError, ValueError) as exc:
         raise RegistryLoadError(f"annual Orden source {source.id!r} is incomplete or malformed: {exc}") from exc
@@ -248,9 +246,7 @@ def _registry_raw_lorca_reduction(
 
 
 def validate_m303_annual_orden_lorca_projection(
-    census: M303AnnualOrdenSourceCensus,
-    *,
-    source: SourceReference,
+    census: M303AnnualOrdenSourceCensus, *, source: SourceReference, authority: GovernedFactSource
 ) -> None:
     """Compare observed municipal-reduction data with authored fact 0136.
 
@@ -268,7 +264,7 @@ def validate_m303_annual_orden_lorca_projection(
     """
     reduction = census.lorca_reduction
     try:
-        declared = resolve_lorca_reduction(effective_date=date(int(census.ejercicio), 12, 31))
+        declared = resolve_lorca_reduction(effective_date=date(int(census.ejercicio), 12, 31), authority=authority)
     except GovernedFactNotApplicableError as absent:
         if reduction is None:
             return

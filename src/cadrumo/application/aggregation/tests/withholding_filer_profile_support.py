@@ -73,7 +73,9 @@ def withholding_filer_cadence(
 ) -> WithholdingFilerCadence:
     """Resolve the cadence of a synthetic filer through the canonical schedule resolver."""
     profile = withholding_work_profile(operation, facts=facts)
-    taxpayer_profile = projection_for_taxpayer(profile.record, schema=profile.profile_decode_context.schema)
+    taxpayer_profile = projection_for_taxpayer(
+        profile.record, schema=profile.profile_decode_context.schema, authority=operation
+    )
     return resolve_withholding_filer_cadence(taxpayer_profile, filing_year=filing_year, operation=operation)
 
 

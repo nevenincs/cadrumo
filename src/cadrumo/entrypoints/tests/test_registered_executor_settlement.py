@@ -11,6 +11,7 @@ from typing import cast
 
 import pytest
 
+from cadrumo.core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
@@ -81,6 +82,7 @@ def test_ledger_track_uses_null_when_no_finalized_revision_participates(
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         )
         request = LedgerTrackRequest(profile_id=profile_id, transaction_prefix=created.ref.transaction_id[:12])
         submitted, observed = asyncio.run(
@@ -196,22 +198,36 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
         ports = build_amendment_action_ports(bucket_id=bucket_id, operation=operation, mutation_writer=mutation_writer)
         if raced_catalogue == "filing":
             filing_repository = cast(ModeloRecordCatalogueRepository, ports.filing_repository)
-            original_filing_load = filing_repository.load_revisioned
+            original_filing_commit = filing_repository.save_with_secure_object_writes
 
-            def load_revisioned() -> tuple[ModeloRecordCatalogue, str]:
-                catalogue, revision_id = original_filing_load()
+            def save_with_secure_object_writes(
+                catalogue: ModeloRecordCatalogue,
+                extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                expected_revision_id: str | None = None,
+                assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+                operation: PinnedAuthorityOperation,
+            ) -> None:
                 if not raced:
                     assert filing_record_id is not None
-                    record = catalogue.get(filing_record_id)
+                    current = filing_repository.load(operation=operation)
+                    record = current.get(filing_record_id)
                     assert record is not None
                     concurrent_record = record.model_copy(update={"notes": concurrent_filing_note})
                     filing_repository.save(
-                        ModeloRecordCatalogue(records={**catalogue.records, filing_record_id: concurrent_record})
+                        ModeloRecordCatalogue(records={**current.records, filing_record_id: concurrent_record}),
+                        operation=operation,
                     )
                     raced.append(raced_catalogue)
-                return catalogue, revision_id
+                original_filing_commit(
+                    catalogue,
+                    extra_writes,
+                    expected_revision_id=expected_revision_id,
+                    assertions=assertions,
+                    operation=operation,
+                )
 
-            monkeypatch.setattr(filing_repository, "load_revisioned", load_revisioned)
+            monkeypatch.setattr(filing_repository, "save_with_secure_object_writes", save_with_secure_object_writes)
         elif raced_catalogue == "work_unit":
             work_unit_repository = cast(WorkUnitCatalogueRepository, ports.work_unit_repository)
             original_work_unit_load = work_unit_repository.load_revisioned
@@ -266,7 +282,8 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
                                 **catalogue.revisions,
                                 calculation_revision_id: concurrent_revision,
                             }
-                        )
+                        ),
+                        operation=operation,
                     )
                     raced_calculation_instants.append(updated_at)
                     raced.append(raced_catalogue)
@@ -293,7 +310,7 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
         assert isinstance(payload, ModeloWorkAmendRequest)
         filing_record_id = payload.baseline.from_filing_record_id
 
-        records_before = ModeloRecordCatalogueRepository().load()
+        records_before = ModeloRecordCatalogueRepository().load(operation=operation)
         baseline = records_before.get(filing_record_id)
         assert baseline is not None
         work_unit_id = baseline.work_unit_id
@@ -311,7 +328,7 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
         _assert_amendment_failed_with_unknown_effect(observed)
         assert raced == [raced_catalogue]
 
-        records_after = ModeloRecordCatalogueRepository().load()
+        records_after = ModeloRecordCatalogueRepository().load(operation=operation)
         work_units_after = WorkUnitCatalogueRepository().load()
         calculations_after = CalculationRevisionCatalogueRepository().load(operation=operation)
         events_after = BucketEventHistoryRepository().load()

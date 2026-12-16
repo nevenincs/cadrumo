@@ -13,14 +13,12 @@ Expected values are grounded in:
 from __future__ import annotations
 
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.bindings import CasillaObservation
 from ...calculations.registry.errors import RegistryValidationError
@@ -47,10 +45,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _ART_7P_LEGAL_REFS = ("ley-35-2006:art-7",)
@@ -245,9 +243,11 @@ class TestArt7pEligible:
 class TestRebecaEligible:
     """rebeca_eligible predicate: vessel_registry in {REBECA, rebeca_eu_eea, scheduled_canary_route}."""
 
-    def test_selector_cases(self) -> None:
+    def test_selector_cases(self, authority_operation: PinnedAuthorityOperation) -> None:
         for label, facts, expected in _REBECA_SELECTOR_CASES:
-            assert rebeca_eligible(facts, effective_date=_DEVENGO_DATE) is expected, label
+            assert rebeca_eligible(facts, effective_date=_DEVENGO_DATE, authority=authority_operation) is expected, (
+                label
+            )
 
     def test_an_explicit_source_controls_both_selector_and_calculation(self) -> None:
         with bundled_indexed_authority().operation() as operation:
@@ -261,15 +261,6 @@ class TestRebecaEligible:
             )
             assert result.value == Decimal("500")
             assert source.queries[-2:] == ["rebeca-eligible-vessel-registries", "rebeca-maritime-exemption-fraction"]
-
-    def test_selector_without_an_authority_scope_refuses(self) -> None:
-        facts = MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_registry="REBECA")
-        # A fresh thread does not inherit this module's operation fixture.
-        with (
-            ThreadPoolExecutor(max_workers=1) as pool,
-            pytest.raises(InternalInvariantError, match="generation-pinned"),
-        ):
-            pool.submit(rebeca_eligible, facts, effective_date=_DEVENGO_DATE).result()
 
 
 class TestDa41Eligible:
@@ -377,7 +368,9 @@ class TestCalculateArt7pExemption:
             (2024, "36600", "10000"),
         ],
     )
-    def test_the_reparto_runs_over_every_day_of_the_year(self, year: int, salary: str, expected: str) -> None:
+    def test_the_reparto_runs_over_every_day_of_the_year(
+        self, year: int, salary: str, expected: str, authority_operation: PinnedAuthorityOperation
+    ) -> None:
         # RIRPF art. 6.2: "un criterio de reparto proporcional teniendo en cuenta el
         # numero total de dias del ano". 100 days of a salary that earns 100 EUR a day.
         obs = calculate_art_7p_exemption(
@@ -385,10 +378,13 @@ class TestCalculateArt7pExemption:
             qualifying_days=100,
             facts=self._BASE_FACTS,
             filing_period=date(year, 12, 31),
+            authority=authority_operation,
         )
         assert obs.value == Decimal(expected)
 
-    def test_a_leap_year_divides_the_same_salary_by_one_day_more(self) -> None:
+    def test_a_leap_year_divides_the_same_salary_by_one_day_more(
+        self, authority_operation: PinnedAuthorityOperation
+    ) -> None:
         # By hand: 36,500 x 100 / 365 = 10,000.00, and 36,500 x 100 / 366 = 9,972.677... = 9,972.68.
         in_a_common_year, in_a_leap_year = (
             calculate_art_7p_exemption(
@@ -396,6 +392,7 @@ class TestCalculateArt7pExemption:
                 qualifying_days=100,
                 facts=self._BASE_FACTS,
                 filing_period=date(year, 12, 31),
+                authority=authority_operation,
             ).value
             for year in (2023, 2024)
         )
@@ -404,12 +401,13 @@ class TestCalculateArt7pExemption:
         assert in_a_common_year.quantize(Decimal("0.01")) == Decimal("10000.00")
         assert in_a_leap_year.quantize(Decimal("0.01")) == Decimal("9972.68")
 
-    def test_only_a_leap_year_admits_a_366th_day(self) -> None:
+    def test_only_a_leap_year_admits_a_366th_day(self, authority_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_art_7p_exemption(
             annual_salary=Decimal("36600"),
             qualifying_days=366,
             facts=self._BASE_FACTS,
             filing_period=date(2024, 12, 31),
+            authority=authority_operation,
         )
         assert obs.value == Decimal("36600")
         with pytest.raises(RentaValidationError):
@@ -418,9 +416,10 @@ class TestCalculateArt7pExemption:
                 qualifying_days=366,
                 facts=self._BASE_FACTS,
                 filing_period=date(2023, 12, 31),
+                authority=authority_operation,
             )
 
-    def test_standard_case_below_cap(self) -> None:
+    def test_standard_case_below_cap(self, authority_operation: PinnedAuthorityOperation) -> None:
         # No published AEAT worked example covers this prorate input set;
         # the numeric value assertion would re-apply the formula under
         # test (tautology). Structural invariants only: a CasillaObservation
@@ -430,13 +429,14 @@ class TestCalculateArt7pExemption:
             qualifying_days=100,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert isinstance(obs, CasillaObservation)
         assert isinstance(obs.value, Decimal)
         assert obs.value < Decimal("60100")
         assert obs.value > Decimal("0")
 
-    def test_cap_applied_when_formula_exceeds_60100(self) -> None:
+    def test_cap_applied_when_formula_exceeds_60100(self, authority_operation: PinnedAuthorityOperation) -> None:
         # 73,000 EUR annual salary, 365 qualifying days:
         #   73000 / 365 * 365 = 73,000 EUR → capped at 60,100 EUR
         obs = calculate_art_7p_exemption(
@@ -444,20 +444,22 @@ class TestCalculateArt7pExemption:
             qualifying_days=365,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert obs.value == Decimal("60100")
 
-    def test_exactly_at_cap_is_not_reduced(self) -> None:
+    def test_exactly_at_cap_is_not_reduced(self, authority_operation: PinnedAuthorityOperation) -> None:
         # annual_salary = 60100, qualifying_days = 365: formula = 60100 EUR
         obs = calculate_art_7p_exemption(
             annual_salary=Decimal("60100"),
             qualifying_days=365,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert obs.value == Decimal("60100")
 
-    def test_single_qualifying_day(self) -> None:
+    def test_single_qualifying_day(self, authority_operation: PinnedAuthorityOperation) -> None:
         # Edge-of-range prorate (1 qualifying day). No published worked
         # example exists at this boundary; numeric value assertion would
         # re-apply the formula. Structural invariant only: the value is
@@ -467,12 +469,13 @@ class TestCalculateArt7pExemption:
             qualifying_days=1,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert isinstance(obs.value, Decimal)
         assert obs.value > Decimal("0")
         assert obs.value < Decimal("60100")
 
-    def test_observation_carries_art7p_legal_refs(self) -> None:
+    def test_observation_carries_art7p_legal_refs(self, authority_operation: PinnedAuthorityOperation) -> None:
         # Close gate: CasillaObservation.legal_refs must carry the canonical
         # legal registry id, not display prose copied from BOE notes.
         obs = calculate_art_7p_exemption(
@@ -480,19 +483,21 @@ class TestCalculateArt7pExemption:
             qualifying_days=100,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert obs.legal_refs == _ART_7P_LEGAL_REFS
 
-    def test_observation_carries_source_refs(self) -> None:
+    def test_observation_carries_source_refs(self, authority_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_art_7p_exemption(
             annual_salary=Decimal("36500"),
             qualifying_days=100,
             facts=self._BASE_FACTS,
             filing_period=_FILING_PERIOD,
+            authority=authority_operation,
         )
         assert obs.source_refs == _ART_7P_SOURCE_REFS
 
-    def test_raises_when_not_eligible(self) -> None:
+    def test_raises_when_not_eligible(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         facts = MaritimeWorkerFacts(
@@ -506,9 +511,10 @@ class TestCalculateArt7pExemption:
                 qualifying_days=100,
                 facts=facts,
                 filing_period=_FILING_PERIOD,
+                authority=authority_operation,
             )
 
-    def test_raises_on_zero_salary(self) -> None:
+    def test_raises_on_zero_salary(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         with pytest.raises(RentaValidationError):
@@ -517,9 +523,10 @@ class TestCalculateArt7pExemption:
                 qualifying_days=100,
                 facts=self._BASE_FACTS,
                 filing_period=_FILING_PERIOD,
+                authority=authority_operation,
             )
 
-    def test_raises_on_zero_qualifying_days(self) -> None:
+    def test_raises_on_zero_qualifying_days(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         with pytest.raises(RentaValidationError):
@@ -528,9 +535,10 @@ class TestCalculateArt7pExemption:
                 qualifying_days=0,
                 facts=self._BASE_FACTS,
                 filing_period=_FILING_PERIOD,
+                authority=authority_operation,
             )
 
-    def test_raises_on_qualifying_days_exceeding_year(self) -> None:
+    def test_raises_on_qualifying_days_exceeding_year(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         with pytest.raises(RentaValidationError):
@@ -539,6 +547,7 @@ class TestCalculateArt7pExemption:
                 qualifying_days=366,
                 facts=self._BASE_FACTS,
                 filing_period=_FILING_PERIOD,
+                authority=authority_operation,
             )
 
 
@@ -559,7 +568,7 @@ class TestCalculateRebecaExemption:
         vessel_registry="REBECA",
     )
 
-    def test_standard_case(self) -> None:
+    def test_standard_case(self, authority_operation: PinnedAuthorityOperation) -> None:
         # No published worked example covers this gross_income input;
         # asserting the exact half-rate value would re-apply the formula
         # under test. Structural invariants only.
@@ -567,13 +576,14 @@ class TestCalculateRebecaExemption:
             gross_navigation_income=Decimal("30000"),
             facts=self._REBECA_FACTS,
             devengo_date=_DEVENGO_DATE,
+            authority=authority_operation,
         )
         assert isinstance(obs, CasillaObservation)
         assert isinstance(obs.value, Decimal)
         assert obs.value > Decimal("0")
         assert obs.value < Decimal("30000")
 
-    def test_eu_eea_registry_variant(self) -> None:
+    def test_eu_eea_registry_variant(self, authority_operation: PinnedAuthorityOperation) -> None:
         # Registry-variant dispatch reaches the REBECA path. No external
         # oracle for this input; structural invariants only.
         facts = MaritimeWorkerFacts(
@@ -584,13 +594,14 @@ class TestCalculateRebecaExemption:
             gross_navigation_income=Decimal("40000"),
             facts=facts,
             devengo_date=_DEVENGO_DATE,
+            authority=authority_operation,
         )
         assert isinstance(obs, CasillaObservation)
         assert isinstance(obs.value, Decimal)
         assert obs.value > Decimal("0")
         assert obs.value < Decimal("40000")
 
-    def test_scheduled_canary_route_variant(self) -> None:
+    def test_scheduled_canary_route_variant(self, authority_operation: PinnedAuthorityOperation) -> None:
         # Registry-variant dispatch reaches the REBECA path. No external
         # oracle for this input; structural invariants only.
         facts = MaritimeWorkerFacts(
@@ -601,29 +612,32 @@ class TestCalculateRebecaExemption:
             gross_navigation_income=Decimal("50000"),
             facts=facts,
             devengo_date=_DEVENGO_DATE,
+            authority=authority_operation,
         )
         assert isinstance(obs, CasillaObservation)
         assert isinstance(obs.value, Decimal)
         assert obs.value > Decimal("0")
         assert obs.value < Decimal("50000")
 
-    def test_observation_carries_rebeca_legal_refs(self) -> None:
+    def test_observation_carries_rebeca_legal_refs(self, authority_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_rebeca_exemption(
             gross_navigation_income=Decimal("30000"),
             facts=self._REBECA_FACTS,
             devengo_date=_DEVENGO_DATE,
+            authority=authority_operation,
         )
         assert obs.legal_refs == _REBECA_LEGAL_REFS
 
-    def test_observation_carries_source_refs(self) -> None:
+    def test_observation_carries_source_refs(self, authority_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_rebeca_exemption(
             gross_navigation_income=Decimal("30000"),
             facts=self._REBECA_FACTS,
             devengo_date=_DEVENGO_DATE,
+            authority=authority_operation,
         )
         assert obs.source_refs == _REBECA_SOURCE_REFS
 
-    def test_raises_when_not_eligible(self) -> None:
+    def test_raises_when_not_eligible(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         facts = MaritimeWorkerFacts(
@@ -635,9 +649,10 @@ class TestCalculateRebecaExemption:
                 gross_navigation_income=Decimal("30000"),
                 facts=facts,
                 devengo_date=_DEVENGO_DATE,
+                authority=authority_operation,
             )
 
-    def test_raises_on_zero_income(self) -> None:
+    def test_raises_on_zero_income(self, authority_operation: PinnedAuthorityOperation) -> None:
         from ..errors import RentaValidationError
 
         with pytest.raises(RentaValidationError):
@@ -645,6 +660,7 @@ class TestCalculateRebecaExemption:
                 gross_navigation_income=Decimal("0"),
                 facts=self._REBECA_FACTS,
                 devengo_date=_DEVENGO_DATE,
+                authority=authority_operation,
             )
 
 
@@ -653,7 +669,7 @@ class TestCalculateRebecaExemption:
 # ---------------------------------------------------------------------------
 
 
-def test_art7p_legal_refs_contain_no_wrong_provision() -> None:
+def test_art7p_legal_refs_contain_no_wrong_provision(authority_operation: PinnedAuthorityOperation) -> None:
     """The Art. 7.p) observation must cite only the correct LIRPF provision.
 
     The January 2015 transitional withholding rule has no maritime content.
@@ -669,11 +685,12 @@ def test_art7p_legal_refs_contain_no_wrong_provision() -> None:
         qualifying_days=100,
         facts=facts,
         filing_period=_FILING_PERIOD,
+        authority=authority_operation,
     )
     assert obs.legal_refs == _ART_7P_LEGAL_REFS
 
 
-def test_rebeca_legal_refs_contain_no_wrong_provision() -> None:
+def test_rebeca_legal_refs_contain_no_wrong_provision(authority_operation: PinnedAuthorityOperation) -> None:
     """The REBECA observation must cite only Ley 19/1994 provisions.
 
     The Art. 7.p) BOE citation must not appear in REBECA legal_refs.
@@ -686,6 +703,7 @@ def test_rebeca_legal_refs_contain_no_wrong_provision() -> None:
         gross_navigation_income=Decimal("30000"),
         facts=facts,
         devengo_date=_DEVENGO_DATE,
+        authority=authority_operation,
     )
     assert obs.legal_refs == _REBECA_LEGAL_REFS
 
@@ -722,7 +740,9 @@ def test_art7p_resolution_fails_closed_outside_fact_temporal_coverage() -> None:
         )
 
 
-def test_runtime_legal_and_source_refs_resolve_to_bundled_catalogues() -> None:
+def test_runtime_legal_and_source_refs_resolve_to_bundled_catalogues(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Runtime maritime provenance must resolve through typed registry catalogues."""
     art7p_obs = calculate_art_7p_exemption(
         annual_salary=Decimal("36500"),
@@ -733,6 +753,7 @@ def test_runtime_legal_and_source_refs_resolve_to_bundled_catalogues() -> None:
             waters_type="international",
         ),
         filing_period=_FILING_PERIOD,
+        authority=authority_operation,
     )
     rebeca_obs = calculate_rebeca_exemption(
         gross_navigation_income=Decimal("30000"),
@@ -741,6 +762,7 @@ def test_runtime_legal_and_source_refs_resolve_to_bundled_catalogues() -> None:
             vessel_registry="REBECA",
         ),
         devengo_date=_DEVENGO_DATE,
+        authority=authority_operation,
     )
 
     legal_refs = set(art7p_obs.legal_refs) | set(rebeca_obs.legal_refs)

@@ -111,9 +111,11 @@ def _saved(
     return selection, revision, unit
 
 
-def test_saved_decimal_is_preserved_without_inventing_attribution() -> None:
+def test_saved_decimal_is_preserved_without_inventing_attribution(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert str(snapshot.amounts[0].value) == "123.4500"
     assert snapshot.amounts[0].currency is None
     assert snapshot.amounts[0].legal_refs == ("test-law",)
@@ -130,7 +132,9 @@ def test_legacy_revision_wire_has_no_rendering_capsule_and_retains_identity() ->
     assert restored.calculation_revision_id == revision.calculation_revision_id
 
 
-def test_legacy_text_observation_is_in_digest_bound_review_without_current_template() -> None:
+def test_legacy_text_observation_is_in_digest_bound_review_without_current_template(
+    operation: PinnedAuthorityOperation,
+) -> None:
     selection, revision, unit = _saved()
     text = CasillaObservation(
         casilla_id="decl.periodo",
@@ -140,33 +144,45 @@ def test_legacy_text_observation_is_in_digest_bound_review_without_current_templ
         source_refs=("test-source",),
     )
     revision = revision.model_copy(update={"observations": (*revision.observations, text)})
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert snapshot.saved_form is None
     assert snapshot.text_values[0].value == "1T"
     assert snapshot.text_values[0].casilla_id == "decl.periodo"
 
 
-def test_exact_manual_input_is_distinguished_from_unknown_provenance() -> None:
+def test_exact_manual_input_is_distinguished_from_unknown_provenance(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved(
         manual=True, operator_layer=CalculationOperatorLayer(decimal_casilla_inputs={"01": "123.45"})
     )
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert snapshot.contributions[0].kind is ReviewSourceKind.MANUAL_INPUT
 
 
 @pytest.mark.parametrize("operator_layer", [None, CalculationOperatorLayer()])
-def test_equal_merged_input_does_not_imply_manual_authorship(operator_layer: CalculationOperatorLayer | None) -> None:
+def test_equal_merged_input_does_not_imply_manual_authorship(
+    operator_layer: CalculationOperatorLayer | None, operation: PinnedAuthorityOperation
+) -> None:
     selection, revision, unit = _saved(manual=True, operator_layer=operator_layer)
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert revision.input_values_by_casilla_id["01"] == "123.4500"
     assert snapshot.contributions[0].kind is ReviewSourceKind.UNAVAILABLE
 
 
-def test_computed_output_does_not_become_manual_when_equal_to_operator_input() -> None:
+def test_computed_output_does_not_become_manual_when_equal_to_operator_input(
+    operation: PinnedAuthorityOperation,
+) -> None:
     selection, revision, unit = _saved(
         manual=True, operator_layer=CalculationOperatorLayer(decimal_casilla_inputs={"01": "123.45"}), computed=True
     )
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert snapshot.contributions[0].kind is ReviewSourceKind.UNAVAILABLE
     assert snapshot.amounts[0].formula_reference == "test-formula"
 
@@ -179,17 +195,21 @@ def test_computed_output_does_not_become_manual_when_equal_to_operator_input() -
         {"calculation_revision_id": "b" * 64},
     ],
 )
-def test_cross_profile_or_revision_selection_is_refused(change: dict[str, object]) -> None:
+def test_cross_profile_or_revision_selection_is_refused(
+    change: dict[str, object], operation: PinnedAuthorityOperation
+) -> None:
     selection, revision, unit = _saved()
     changed = selection.model_copy(update=change)
     with pytest.raises(ValueError, match="does not match"):
-        build_calculation_review_snapshot(selection=changed, revision=revision, work_unit=unit)
+        build_calculation_review_snapshot(selection=changed, revision=revision, work_unit=unit, operation=operation)
 
 
-def test_new_current_pointer_does_not_replace_selected_revision() -> None:
+def test_new_current_pointer_does_not_replace_selected_revision(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
     newer_unit = unit.model_copy(update={"current_calculation_revision_id": "d" * 64})
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=newer_unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=newer_unit, operation=operation
+    )
     assert isinstance(snapshot.selection, CalculationReviewSelection)
     assert snapshot.selection.calculation_revision_id == revision.calculation_revision_id
     assert str(snapshot.amounts[0].value) == "123.4500"
@@ -200,10 +220,12 @@ def test_new_current_pointer_does_not_replace_selected_revision() -> None:
     assert snapshot.calculation_lifecycle.aeat_confirmation is None
 
 
-def test_draft_review_captures_current_selection_without_claiming_filing() -> None:
+def test_draft_review_captures_current_selection_without_claiming_filing(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
     unit = unit.model_copy(update={"current_calculation_revision_id": revision.calculation_revision_id})
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert snapshot.schema_version == 2
     assert snapshot.calculation_lifecycle is not None
     assert snapshot.calculation_lifecycle.is_current_calculation
@@ -240,10 +262,12 @@ def _with_captured_ledger(revision: CalculationRevision) -> CalculationRevision:
     )
 
 
-def test_captured_rows_and_excluded_attachment_inventory_are_retained() -> None:
+def test_captured_rows_and_excluded_attachment_inventory_are_retained(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
     revision = _with_captured_ledger(revision)
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
     assert snapshot.ledger_rows[0].amount == Decimal("999.00")
     assert snapshot.amounts[0].value == Decimal("123.4500")
     assert snapshot.evidence[0].evidence_id == "original-invoice"
@@ -251,7 +275,7 @@ def test_captured_rows_and_excluded_attachment_inventory_are_retained() -> None:
     assert snapshot.contributions[0].kind is ReviewSourceKind.UNAVAILABLE
 
 
-def test_captured_row_fingerprint_mismatch_is_refused() -> None:
+def test_captured_row_fingerprint_mismatch_is_refused(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
     revision = _with_captured_ledger(revision)
     assert revision.ledger_filing_evidence is not None
@@ -259,7 +283,7 @@ def test_captured_row_fingerprint_mismatch_is_refused() -> None:
     altered = evidence.rows[0].model_copy(update={"fingerprint": "4" * 64})
     revision = revision.model_copy(update={"ledger_filing_evidence": evidence.model_copy(update={"rows": (altered,)})})
     with pytest.raises(ValueError, match="fingerprints"):
-        build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+        build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit, operation=operation)
 
 
 def _unrouted_note() -> CalculationSourceIssue:
@@ -272,34 +296,43 @@ def _unrouted_note() -> CalculationSourceIssue:
     )
 
 
-def _workbook_texts(snapshot: ReviewSnapshot) -> list[str]:
+def _workbook_texts(snapshot: ReviewSnapshot, *, authority: PinnedAuthorityOperation) -> list[str]:
     plan = build_review_workbook(
         snapshot,
         publication_id=UUID(int=7),
         exported_at=datetime(2026, 3, 10, 12, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.EN),
         language=OutputLanguage.EN,
+        authority=authority,
     )
     return [str(value) for block in plan_value_blocks(plan) for _address, value in block.addressed_values()]
 
 
-def test_a_blocking_note_naming_no_box_is_a_revision_level_finding_in_the_workbook() -> None:
+def test_a_blocking_note_naming_no_box_is_a_revision_level_finding_in_the_workbook(
+    operation: PinnedAuthorityOperation,
+) -> None:
     selection, revision, unit = _saved()
     revision = revision.model_copy(update={"source_issues": (_unrouted_note(),)})
 
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=revision, work_unit=unit, operation=operation
+    )
 
     (finding,) = [item for item in snapshot.findings if item.code == "calculation_note.unrouted_observation"]
     assert finding.related_ids == ()
-    texts = _workbook_texts(snapshot)
+    texts = _workbook_texts(snapshot, authority=operation)
     assert ReviewWorkbookLabels(OutputLanguage.EN)("note_unrouted_observation") in texts
     assert not any("calculation_note." in text for text in texts)
 
 
-def test_a_revision_without_a_blocking_note_adds_no_note_finding() -> None:
+def test_a_revision_without_a_blocking_note_adds_no_note_finding(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
+    stamp = calculation_screen_stamp(operation.snapshot("303", filing_year=2026, period="1T"), operation=operation)
+    stamped = revision.model_copy(update={"screen_stamp": stamp})
 
-    snapshot = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
+    snapshot = build_calculation_review_snapshot(
+        selection=selection, revision=stamped, work_unit=unit, operation=operation
+    )
 
     assert not [item for item in snapshot.findings if item.code.startswith(CALCULATION_NOTE_FINDING_PREFIX)]
 
@@ -313,15 +346,13 @@ def test_an_unstamped_revision_is_a_stale_screen_finding_under_the_pinned_author
     snapshot = build_calculation_review_snapshot(
         selection=selection, revision=revision, work_unit=unit, operation=operation
     )
-    unstated = build_calculation_review_snapshot(selection=selection, revision=revision, work_unit=unit)
 
     assert revision.screen_stamp is None
     (finding,) = [item for item in snapshot.findings if item.code == stale_code]
     assert finding.related_ids == ()
-    texts = _workbook_texts(snapshot)
+    texts = _workbook_texts(snapshot, authority=operation)
     assert ReviewWorkbookLabels(OutputLanguage.EN)("note_" + CALCULATION_SCREEN_OUTDATED_REASON) in texts
     assert not any(stale_code in text for text in texts)
-    assert not [item for item in unstated.findings if item.code == stale_code]
 
 
 def test_a_revision_stamped_under_the_pinned_authority_has_no_stale_screen_finding(

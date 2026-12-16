@@ -730,6 +730,7 @@ def _persona_profile(
                 door=ProfileFactWriteDoor.MANAGER_FIELD,
                 expected_record=load_profile_record(world),
                 profile_decode_context=world.operation.profile_decode_context(),
+                authority=world.operation,
             )
         yield persona
 
@@ -1728,10 +1729,10 @@ def _household(name: str) -> tuple[tuple[str, object], ...]:
     from cadrumo.domain.contribuyente.renta_codes import RentaDeclaracionType, RentaMaritalStatus
 
     # The form codes the profile stores are the registry's own, read under a pinned authority.
-    with bundled_indexed_authority().operation():
-        married_code = RentaMaritalStatus.CASADO.code
-        single_code = RentaMaritalStatus.SOLTERO.code
-        individual_code = RentaDeclaracionType.INDIVIDUAL.code
+    with bundled_indexed_authority().operation() as operation:
+        married_code = RentaMaritalStatus.CASADO.code_for(operation)
+        single_code = RentaMaritalStatus.SOLTERO.code_for(operation)
+        individual_code = RentaDeclaracionType.INDIVIDUAL.code_for(operation)
     situation, children, apart = (
         "renta_family.situacion_familiar",
         "renta_family.minor_children_in_unit",
@@ -2189,7 +2190,10 @@ def _write_individual_comparison(directory: Path, work: Any, filer: RentaFiler) 
     for language in LANGUAGES:
         with override_settings(cadrumo_output_language=language):
             projection = ModeloTaxationComparisonProjection.from_comparison(
-                built, profile_id=UUID(work.work_unit.bucket_id), work_unit_id=work.work_unit_id
+                built,
+                profile_id=UUID(work.work_unit.bucket_id),
+                work_unit_id=work.work_unit_id,
+                authority=work.operation,
             )
         _write(directory, f"compare-100-{RENTA_PERIOD}-{filer.envelope}-individual-{language}.json", projection)
 
@@ -2400,6 +2404,7 @@ def _store_refused_borrador(work: Any) -> None:
     build_borrador_100_snapshot_repository(bucket_id=bucket).save(
         Borrador100Snapshot(
             snapshot_id=derive_borrador_100_snapshot_id(
+                modelo="100",
                 filing_year=RENTA_YEAR,
                 period=period,
                 registry_snapshot_ref=reference,
@@ -2509,7 +2514,7 @@ def _write_settlement_states(
     blank = built_form(operation, "100", year, RENTA_PERIOD, entered=frozenset())
     if blank.result is None:
         raise SystemExit(f"the {year} Modelo 100 names no result box")
-    settling = declaration_settlement_casilla_id("100", snapshot.revision)
+    settling = declaration_settlement_casilla_id("100", snapshot.revision, authority=operation)
     for name, result, settled, days, amended in states:
         held: dict[str, Decimal | str] = {str(blank.result.casilla_id): Decimal(result)}
         if settling is not None and settling != blank.result.casilla_id:
@@ -2530,7 +2535,14 @@ def _write_settlement_states(
         )
         for language in LANGUAGES:
             offer = form_export_offer(
-                "100", snapshot, OutputLanguage(language), form=form, verified=False, filed=False, amended=amended
+                "100",
+                snapshot,
+                OutputLanguage(language),
+                form=form,
+                verified=False,
+                filed=False,
+                amended=amended,
+                authority=operation,
             )
             _write(directory, f"settlement-100-{RENTA_PERIOD}-{prefix}{name}-{language}.json", offer)
 
@@ -2655,6 +2667,7 @@ def _edit(work: Any, definition_id: str, document: dict[str, Any], *, operation_
         profile_id=UUID(work.work_unit.bucket_id),
         subject_ref=work.work_unit_id,
         input_json=json.dumps(document),
+        authority=work.operation,
     )
     identity = OperationIdentity(operation_id=operation_id, definition_id=definition_id, subject_ref=work.work_unit_id)
     executor = _registry().lookup(definition_id).executor_factory.create()
@@ -3312,7 +3325,7 @@ def _confirm_correction_receipt(work: Any, filing_record_id: str) -> None:
 
     unit = work.work_unit
     ports = build_filing_action_ports(bucket_id=unit.bucket_id, operation=work.operation)
-    record = ports.filing_repository.load().get(filing_record_id)
+    record = ports.filing_repository.load(operation=work.operation).get(filing_record_id)
     if record is None:
         raise SystemExit("the pending correction has no saved filing")
     revision = ports.calculation_repository.load(operation=work.operation).get(record.calculation_revision_id)

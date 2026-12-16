@@ -50,7 +50,7 @@ from cadrumo.application.modelo.verification_predicates import (
     evaluate_verification_predicates,
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 
 from .m131_incompatibility_advisory_support import (
@@ -97,7 +97,9 @@ def test_incompatibility_predicates_ship_on_the_modulos_orden_revision() -> None
     assert_incompatibility_predicates_ship(_ALL_PREDICATE_IDS)
 
 
-def test_advisory_fires_when_epigrafe_matches_and_indice_exceso_activated() -> None:
+def test_advisory_fires_when_epigrafe_matches_and_indice_exceso_activated(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Índice-exceso adjustment on a tabled especial-índice epígrafe fires the advisory."""
     values: dict[CasillaId, Decimal] = {
         _CASILLA_MINORADO: Decimal("40000.00"),
@@ -106,10 +108,14 @@ def test_advisory_fires_when_epigrafe_matches_and_indice_exceso_activated() -> N
 
     for expression, epigrafe in _INDICE_EXCESO_CASES:
         text_values: dict[CasillaId, str] = {_CASILLA_EPIGRAFE: epigrafe}
-        assert evaluate_advisory_predicate_fires(expression, values, text_values) is True, epigrafe
+        assert (
+            evaluate_advisory_predicate_fires(expression, values, text_values, authority=governed_fact_scope) is True
+        ), epigrafe
 
 
-def test_advisory_does_not_fire_when_indice_exceso_not_activated() -> None:
+def test_advisory_does_not_fire_when_indice_exceso_not_activated(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """No divergence (minorado below the cuantía threshold) never fires, even on the flagged epígrafes."""
     values: dict[CasillaId, Decimal] = {
         _CASILLA_MINORADO: Decimal("10000.00"),
@@ -118,10 +124,12 @@ def test_advisory_does_not_fire_when_indice_exceso_not_activated() -> None:
 
     for expression, epigrafe in _INDICE_EXCESO_CASES:
         text_values: dict[CasillaId, str] = {_CASILLA_EPIGRAFE: epigrafe}
-        assert evaluate_advisory_predicate_fires(expression, values, text_values) is False, epigrafe
+        assert (
+            evaluate_advisory_predicate_fires(expression, values, text_values, authority=governed_fact_scope) is False
+        ), epigrafe
 
 
-def test_advisory_does_not_fire_for_non_especial_epigrafe() -> None:
+def test_advisory_does_not_fire_for_non_especial_epigrafe(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A tabled epígrafe with no documented índice especial (e.g. cafetería 672.1) never fires."""
     values: dict[CasillaId, Decimal] = {
         _CASILLA_MINORADO: Decimal("40000.00"),
@@ -130,10 +138,12 @@ def test_advisory_does_not_fire_for_non_especial_epigrafe() -> None:
     text_values: dict[CasillaId, str] = {_CASILLA_EPIGRAFE: "672.1"}
 
     for expression, epigrafe in _INDICE_EXCESO_CASES:
-        assert evaluate_advisory_predicate_fires(expression, values, text_values) is False, epigrafe
+        assert (
+            evaluate_advisory_predicate_fires(expression, values, text_values, authority=governed_fact_scope) is False
+        ), epigrafe
 
 
-def test_advisory_does_not_fire_when_epigrafe_absent() -> None:
+def test_advisory_does_not_fire_when_epigrafe_absent(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """An absent epígrafe text value never fires (no antecedent match)."""
     values: dict[CasillaId, Decimal] = {
         _CASILLA_MINORADO: Decimal("40000.00"),
@@ -141,17 +151,29 @@ def test_advisory_does_not_fire_when_epigrafe_absent() -> None:
     }
 
     for expression, epigrafe in _INDICE_EXCESO_CASES:
-        assert evaluate_advisory_predicate_fires(expression, values) is False, epigrafe
+        assert evaluate_advisory_predicate_fires(expression, values, authority=governed_fact_scope) is False, epigrafe
 
 
-def test_autotaxi_and_mercancias_predicates_are_mutually_scoped() -> None:
+def test_autotaxi_and_mercancias_predicates_are_mutually_scoped(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The autotaxi predicate does not fire for the mercancías epígrafe and vice versa."""
     values: dict[CasillaId, Decimal] = {
         _CASILLA_MINORADO: Decimal("40000.00"),
         _CASILLA_MODULOS: Decimal("40858.12"),
     }
-    assert evaluate_advisory_predicate_fires(_AUTOTAXI_EXPRESSION, values, {_CASILLA_EPIGRAFE: "722"}) is False
-    assert evaluate_advisory_predicate_fires(_MERCANCIAS_EXPRESSION, values, {_CASILLA_EPIGRAFE: "721.2"}) is False
+    assert (
+        evaluate_advisory_predicate_fires(
+            _AUTOTAXI_EXPRESSION, values, {_CASILLA_EPIGRAFE: "722"}, authority=governed_fact_scope
+        )
+        is False
+    )
+    assert (
+        evaluate_advisory_predicate_fires(
+            _MERCANCIAS_EXPRESSION, values, {_CASILLA_EPIGRAFE: "721.2"}, authority=governed_fact_scope
+        )
+        is False
+    )
 
 
 def test_emits_single_advisory_warning_finding_when_violated() -> None:

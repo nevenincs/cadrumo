@@ -47,7 +47,7 @@ def build_dependency_read_ports(*, bucket_id: str, operation: PinnedAuthorityOpe
     )
     return DependencyReadPorts(
         bucket_id=profile_id,
-        profile=taxpayer_profile_from_record(record, schema=operation.profile_schema()),
+        profile=taxpayer_profile_from_record(record, schema=operation.profile_schema(), authority=operation),
         m111_no_retenciones_periods=m111_no_retenciones_periods_from_profile_values(record_to_path_values(record)),
         repositories=DependencyReadRepositories(
             work_unit=WorkUnitCatalogueRepository(bucket_id=profile_id, objects=objects),

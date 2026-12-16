@@ -27,6 +27,9 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.domain.transactions.repository import transaction_object_key
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _BUCKET_ID = "33333333-3333-4333-8333-333333333333"
@@ -76,28 +79,28 @@ def _transaction(provider_id: str, *, description: str = "ledger row") -> Transa
     )
 
 
-def _catalogue(*transactions: Transaction) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions(transactions)
+def _catalogue(*transactions: Transaction, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
 @pytest.mark.usefixtures("operation")
-def test_the_revision_follows_every_stored_change(tmp_path: Path) -> None:
+def test_the_revision_follows_every_stored_change(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         reader = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         writer = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         first, second = _transaction("row-1"), _transaction("row-2")
 
         empty = reader.load_revision()
-        writer.save(_catalogue(first))
+        writer.save(_catalogue(first, authority=operation), operation=operation)
         one_row = reader.load_revision()
-        writer.save(_catalogue(first))
+        writer.save(_catalogue(first, authority=operation), operation=operation)
         unchanged = reader.load_revision()
-        writer.save(_catalogue(first, second))
+        writer.save(_catalogue(first, second, authority=operation), operation=operation)
         added = reader.load_revision()
         edited_first = first.model_copy(update={"group_label": "edited", "modified_at": datetime.now(UTC)})
-        writer.save(_catalogue(edited_first, second))
+        writer.save(_catalogue(edited_first, second, authority=operation), operation=operation)
         edited = reader.load_revision()
-        writer.save(_catalogue(edited_first))
+        writer.save(_catalogue(edited_first, authority=operation), operation=operation)
         deleted = reader.load_revision()
 
     states = [empty, one_row, added, edited, deleted]
@@ -107,11 +110,13 @@ def test_the_revision_follows_every_stored_change(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_row_removed_under_its_index_entry_moves_the_revision(tmp_path: Path) -> None:
+def test_a_row_removed_under_its_index_entry_moves_the_revision(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         first, second = _transaction("row-a"), _transaction("row-b")
-        repository.save(_catalogue(first, second))
+        repository.save(_catalogue(first, second, authority=operation), operation=operation)
         before = repository.load_revision()
         objects = profile.repository
         assert objects.delete(
@@ -126,26 +131,25 @@ def test_a_row_removed_under_its_index_entry_moves_the_revision(tmp_path: Path) 
 
 @pytest.mark.usefixtures("operation")
 def test_full_snapshot_cas_assertions_catch_a_row_change_at_batch_commit(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=objects)
         parent, other = _transaction("split-parent"), _transaction("unrelated-row")
-        repository.save(_catalogue(parent, other))
-        snapshot, expected_revision = repository.load_revisioned()
+        repository.save(_catalogue(parent, other, authority=operation), operation=operation)
+        snapshot, expected_revision = repository.load_revisioned(operation=operation)
         current_parent = snapshot.get(parent.transaction_id)
         current_other = snapshot.get(other.transaction_id)
         assert current_parent is not None and current_other is not None
         operation_parent = current_parent.model_copy(
             update={"notes": "stale full-catalogue operation", "modified_at": datetime.now(UTC)},
         )
-        operation_catalogue = _catalogue(operation_parent, current_other)
+        operation_catalogue = _catalogue(operation_parent, current_other, authority=operation)
         concurrent_other = current_other.model_copy(
             update={"notes": "concurrent unrelated writer", "modified_at": datetime.now(UTC)},
         )
-        concurrent_catalogue = _catalogue(current_parent, concurrent_other)
+        concurrent_catalogue = _catalogue(current_parent, concurrent_other, authority=operation)
 
         original_apply_batch = objects.apply_batch
         race_triggered = False
@@ -160,18 +164,16 @@ def test_full_snapshot_cas_assertions_catch_a_row_change_at_batch_commit(
             nonlocal race_triggered
             if assertions and not race_triggered:
                 race_triggered = True
-                repository.save(concurrent_catalogue)
+                repository.save(concurrent_catalogue, operation=operation)
             original_apply_batch(writes, deletions, assertions=assertions, update_routing=update_routing)
 
         monkeypatch.setattr(objects, "apply_batch", race_before_asserted_batch)
         with pytest.raises(LedgerPersistenceConflictError):
             repository.save_if_revision_with_secure_object_writes(
-                operation_catalogue,
-                expected_revision_id=expected_revision,
-                extra_writes=(),
+                operation_catalogue, expected_revision_id=expected_revision, extra_writes=(), operation=operation
             )
 
-        saved = repository.load()
+        saved = repository.load(operation=operation)
         saved_parent = saved.get(parent.transaction_id)
         saved_other = saved.get(other.transaction_id)
 

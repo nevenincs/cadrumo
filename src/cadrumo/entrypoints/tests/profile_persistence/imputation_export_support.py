@@ -32,6 +32,7 @@ from cadrumo.domain.transactions.own_accounts import (
 )
 from cadrumo.tests.env_scope import ready_clave_settings
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .m130_m100_annual_support import (
     BUCKET_ID,
     OPERATOR_SCOPE_PORTS,
@@ -83,7 +84,7 @@ def _expense(row_id: str, banked: date, accrues: date, category: str, amount: st
     return row.model_copy(update={"accrual_date": accrues})
 
 
-def persist_ledger(objects: SecureObjectRepository) -> None:
+def persist_ledger(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> None:
     rows = (
         _income("income-c", date(YEAR, 2, 15), date(YEAR, 2, 15), "4000.00"),
         _income("income-b", date(YEAR, 5, 20), date(YEAR, 2, 15), "3500.00"),
@@ -92,9 +93,9 @@ def persist_ledger(objects: SecureObjectRepository) -> None:
         _expense("expense-e2", date(NEXT_YEAR, 2, 1), date(YEAR, 12, 1), "asesoria_fiscal", "900.00"),
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows)
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(InvoiceCatalogue(), operation=operation)
     InventoryLedgerRepository(objects=objects).save(InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),)))
 
 

@@ -159,7 +159,7 @@ def _validate_unique_territory_definitions(definitions: list[CalendarCcaaDefinit
 def resolve_calendar_ccaa_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CalendarCcaaCatalogue:
     """Resolve the selected dated deadline-calendar territory catalogue."""
     return catalogue(ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))

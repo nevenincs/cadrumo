@@ -20,7 +20,6 @@ which no single rate over the 3.000,00 combined base reproduces.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -28,11 +27,14 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -40,7 +42,7 @@ from ....domain.calculations.registry.ledger_renta_income_bindings import (
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -56,6 +58,14 @@ from .test_renta_income_actividad_contract import (
     m130_2026_q1_revision,
     m130_revision_without_the_retenciones_binding,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 
@@ -128,7 +138,8 @@ def _issued_invoice(
     linked_transaction_ids: tuple[str, ...],
     retention_amount: Decimal | None,
     retention_rate: Decimal | None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
@@ -142,6 +153,7 @@ def _issued_invoice(
     return Invoice.model_validate(
         {
             "kind": InvoiceKind.ISSUED,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "invoice_number": number,
             "issued_at": date(_YEAR, 2, 10),
             "counterparty_name": "Cliente SL",
@@ -166,7 +178,7 @@ def declared_pair(authority: GovernedFactSource) -> tuple[TransactionCatalogue, 
     """Two issued invoices whose retención each invoice states, at 15 % and 7 %."""
     profesional = _transaction(provider_id="cobro-15", cash=_PROFESIONAL_CASH)
     reduced = _transaction(provider_id="cobro-07", cash=_REDUCED_CASH)
-    catalogue = TransactionCatalogue.from_transactions((profesional, reduced))
+    catalogue = TransactionCatalogue.from_transactions((profesional, reduced), authority=authority)
     invoices = (
         _issued_invoice(
             number="F-2026-001",
@@ -174,14 +186,16 @@ def declared_pair(authority: GovernedFactSource) -> tuple[TransactionCatalogue, 
             linked_transaction_ids=(profesional.transaction_id,),
             retention_amount=_PROFESIONAL_RETENCION,
             retention_rate=Decimal("0.15"),
-        , authority=authority),
+            authority=authority,
+        ),
         _issued_invoice(
             number="F-2026-002",
             base=_REDUCED_BASE,
             linked_transaction_ids=(reduced.transaction_id,),
             retention_amount=_REDUCED_RETENCION,
             retention_rate=Decimal("0.07"),
-        , authority=authority),
+            authority=authority,
+        ),
     )
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
         catalogue = link_invoice(catalogue, transaction.transaction_id, invoice.invoice_id)
@@ -203,6 +217,7 @@ def _aggregate(
         target_casilla_id=_M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
 
@@ -256,7 +271,7 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged(ope
     """
     transactions, invoices = declared_pair(authority=operation)
     inferred = _transaction(provider_id="cobro-sin-factura", cash=Decimal("850.00"))
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred))
+    transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -283,7 +298,7 @@ def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero(operation:
     """
     transactions, invoices = declared_pair(authority=operation)
     substrate_less = _transaction(provider_id="cobro-sin-base", cash=Decimal("400.00"))
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less))
+    transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -322,7 +337,9 @@ def test_employment_and_non_activity_rows_never_reach_the_credit(operation: Gove
         irpf_category="rendimientos_trabajo",
     )
     uncategorised = _transaction(provider_id="sin-categoria", cash=Decimal("500.00"), irpf_category=None)
-    transactions = TransactionCatalogue.from_transactions((*transactions.values(), employment, uncategorised))
+    transactions = TransactionCatalogue.from_transactions(
+        (*transactions.values(), employment, uncategorised), authority=operation
+    )
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -341,7 +358,9 @@ def test_employment_and_non_activity_rows_never_reach_the_credit(operation: Gove
     assert reported == set()
 
 
-def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion(operation: GovernedFactSource) -> None:
+def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion(
+    operation: GovernedFactSource,
+) -> None:
     """The screen reports only a retención no binding draws.
 
     Silence here is not a property of the rows: strip the retención binding from

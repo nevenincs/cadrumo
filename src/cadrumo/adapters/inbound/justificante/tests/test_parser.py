@@ -22,6 +22,7 @@ from pydantic import AnyHttpUrl, TypeAdapter, ValidationError
 from .....core.aeat_csv import is_aeat_csv
 from .....core.directory_scan import scan_directory
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.justificante.errors import (
     JustificanteCsvNotFoundError,
@@ -82,8 +83,8 @@ def modelo_100_pdf() -> Path:
 class TestParseJustificante:
     """End-to-end parsing on the fixture corpus."""
 
-    def test_modelo_130(self, modelo_130_pdf: Path) -> None:
-        record = parse_justificante(modelo_130_pdf)
+    def test_modelo_130(self, modelo_130_pdf: Path, operation: PinnedAuthorityOperation) -> None:
+        record = parse_justificante(modelo_130_pdf, authority=operation)
         assert isinstance(record, Justificante)
         assert record.modelo == "130"
         year = _printed_ejercicio(modelo_130_pdf)
@@ -99,8 +100,8 @@ class TestParseJustificante:
         assert record.source_pdf_path == source_pdf_reference_path(record.source_pdf_sha256)
         assert modelo_130_pdf.name not in str(record.source_pdf_path)
 
-    def test_modelo_303_devolver(self, modelo_303_pdf: Path) -> None:
-        record = parse_justificante(modelo_303_pdf)
+    def test_modelo_303_devolver(self, modelo_303_pdf: Path, operation: PinnedAuthorityOperation) -> None:
+        record = parse_justificante(modelo_303_pdf, authority=operation)
         assert record.modelo == "303"
         year = _printed_ejercicio(modelo_303_pdf)
         assert record.period == Period.from_year_and_code(year, "1T")
@@ -110,8 +111,8 @@ class TestParseJustificante:
         assert record.total_a_devolver == Decimal("450.00")
         assert record.presented_at == datetime(year, 4, 11, 9, 5, 0)
 
-    def test_modelo_100_annual(self, modelo_100_pdf: Path) -> None:
-        record = parse_justificante(modelo_100_pdf)
+    def test_modelo_100_annual(self, modelo_100_pdf: Path, operation: PinnedAuthorityOperation) -> None:
+        record = parse_justificante(modelo_100_pdf, authority=operation)
         assert record.modelo == "100"
         year = _printed_ejercicio(modelo_100_pdf)
         assert record.period == Period.from_year_and_code(year, "0A")
@@ -125,42 +126,46 @@ class TestParseJustificante:
         modelo_130_pdf: Path,
         modelo_303_pdf: Path,
         modelo_100_pdf: Path,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Every record must carry the sha-256 of its source PDF bytes."""
         for pdf in (modelo_130_pdf, modelo_303_pdf, modelo_100_pdf):
             expected = hashlib.sha256(pdf.read_bytes()).hexdigest()
-            record = parse_justificante(pdf)
+            record = parse_justificante(pdf, authority=operation)
             assert record.source_pdf_sha256 == expected
             assert record.source_pdf_path == source_pdf_reference_path(expected)
             assert pdf.name not in str(record.source_pdf_path)
             assert len(record.source_pdf_sha256) == 64
 
-    def test_parser_is_deterministic(self, modelo_130_pdf: Path) -> None:
+    def test_parser_is_deterministic(self, modelo_130_pdf: Path, operation: PinnedAuthorityOperation) -> None:
         """Two parses of the same file must produce identical records
         (modulo the volatile ``parsed_at`` timestamp)."""
-        a = parse_justificante(modelo_130_pdf)
-        b = parse_justificante(modelo_130_pdf)
+        a = parse_justificante(modelo_130_pdf, authority=operation)
+        b = parse_justificante(modelo_130_pdf, authority=operation)
         a_dict = a.model_dump(exclude={"parsed_at"})
         b_dict = b.model_dump(exclude={"parsed_at"})
         assert a_dict == b_dict
 
-    def test_parse_bytes_matches_path_parser_without_plaintext_materialisation(self, modelo_130_pdf: Path) -> None:
-        path_record = parse_justificante(modelo_130_pdf)
-        bytes_record = parse_justificante_bytes(modelo_130_pdf.read_bytes())
+    def test_parse_bytes_matches_path_parser_without_plaintext_materialisation(
+        self, modelo_130_pdf: Path, operation: PinnedAuthorityOperation
+    ) -> None:
+        path_record = parse_justificante(modelo_130_pdf, authority=operation)
+        bytes_record = parse_justificante_bytes(modelo_130_pdf.read_bytes(), authority=operation)
 
         assert bytes_record.model_dump(exclude={"parsed_at"}) == path_record.model_dump(exclude={"parsed_at"})
 
-    def test_explicit_backend_pdfplumber(self, modelo_130_pdf: Path) -> None:
+    def test_explicit_backend_pdfplumber(self, modelo_130_pdf: Path, operation: PinnedAuthorityOperation) -> None:
         record = parse_justificante(
             modelo_130_pdf,
             backend=JustificanteParserBackend.PDFPLUMBER,
+            authority=operation,
         )
         assert record.modelo == "130"
 
-    def test_missing_file_raises_redacted_error(self, tmp_path: Path) -> None:
+    def test_missing_file_raises_redacted_error(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         source = tmp_path / "12345678Z-private-justificante.pdf"
         with pytest.raises(JustificanteParseError, match="not found") as exc_info:
-            parse_justificante(source)
+            parse_justificante(source, authority=operation)
 
         rendered = str(exc_info.value)
         assert source.name not in rendered
@@ -174,9 +179,10 @@ class TestParseJustificante:
         self,
         modelo_130_pdf: Path,
         caplog: pytest.LogCaptureFixture,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         with caplog.at_level(logging.DEBUG, logger="cadrumo.adapters.inbound.justificante.parser"):
-            parse_justificante(modelo_130_pdf)
+            parse_justificante(modelo_130_pdf, authority=operation)
 
         rendered_logs = "\n".join(record.getMessage() for record in delivered_records(caplog))
         assert modelo_130_pdf.name not in rendered_logs
@@ -245,8 +251,8 @@ class TestRealCorpusParses:
         _real_corpus_pdfs(),
         ids=lambda p: f"{p.parent.name}/{p.stem}",
     )
-    def test_corpus_pdf_parses(self, fixture: Path) -> None:
-        record = parse_committed_justificante_fixture(fixture)
+    def test_corpus_pdf_parses(self, fixture: Path, operation: PinnedAuthorityOperation) -> None:
+        record = parse_committed_justificante_fixture(fixture, authority=operation)
         assert isinstance(record, Justificante)
         # Filesystem layout identifies the fixture. Annual receipt PDFs in this
         # corpus name the filing period as 0A, but several bodies print only
@@ -338,11 +344,12 @@ class TestCsvDetection:
         self,
         tmp_path: Path,
         non_justificante_pdf_bytes: bytes,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         target = tmp_path / "not_a_justificante.pdf"
         target.write_bytes(non_justificante_pdf_bytes)
         with pytest.raises(JustificanteCsvNotFoundError) as exc_info:
-            parse_justificante(target)
+            parse_justificante(target, authority=operation)
         rendered = str(exc_info.value)
         assert target.name not in rendered
         assert str(target) not in rendered
@@ -422,14 +429,14 @@ class TestJustificanteParseErrorStructuredAttributes:
             require(None, "modelo")
         assert exc_info.value.missing == ("modelo",)
 
-    def test_empty_text_raises_missing_text(self, tmp_path: Path) -> None:
+    def test_empty_text_raises_missing_text(self, tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
         """Empty text raises with missing=('text',)."""
         from ..extract import extract_justificante
 
         pdf = tmp_path / "empty.pdf"
         pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
         with pytest.raises(JustificanteParseError) as exc_info:
-            extract_justificante("", pdf)
+            extract_justificante("", pdf, authority=operation)
         assert exc_info.value.missing == ("text",)
 
 

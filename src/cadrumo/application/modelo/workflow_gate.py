@@ -470,6 +470,7 @@ def run_revision_workflow_gate(
             today=today,
             resumed_from=resumed_from,
             purpose=purpose,
+            authority=operation,
         ),
     )
     run_repository.save(result, runs_dir=runs_dir)

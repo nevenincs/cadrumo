@@ -86,14 +86,21 @@ def annual_saved(operation: PinnedAuthorityOperation):
     return snapshot, _revision(snapshot, envelope)
 
 
-def test_annual_context_reads_exact_slots_and_preserves_explicit_false(annual_saved):
+def test_annual_context_reads_exact_slots_and_preserves_explicit_false(
+    annual_saved, operation: PinnedAuthorityOperation
+):
     snapshot, revision = annual_saved
-    values = [form_context_value(snapshot, _annual_block(snapshot, n), revision=revision) for n in range(6, 19)]
+    values = [
+        form_context_value(snapshot, _annual_block(snapshot, n), revision=revision, authority=operation)
+        for n in range(6, 19)
+    ]
     assert values == ["A03", "6732", *([None] * 10), False]
-    assert form_context_value(snapshot, _annual_block(snapshot, 6)) is None
+    assert form_context_value(snapshot, _annual_block(snapshot, 6), authority=operation) is None
 
 
-def test_annual_context_missing_and_nonapplicable_evidence_stay_unknown(annual_saved):
+def test_annual_context_missing_and_nonapplicable_evidence_stay_unknown(
+    annual_saved, operation: PinnedAuthorityOperation
+):
     snapshot, revision = annual_saved
     envelope = revision.filing_instance_evidence
     assert envelope is not None
@@ -112,16 +119,16 @@ def test_annual_context_missing_and_nonapplicable_evidence_stay_unknown(annual_s
         saved = _revision(
             snapshot, envelope.model_copy(update={"m303": envelope.m303.model_copy(update={"exonerado_390": annual})})
         )
-        assert form_context_value(snapshot, _annual_block(snapshot, 18), revision=saved) is None
+        assert form_context_value(snapshot, _annual_block(snapshot, 18), revision=saved, authority=operation) is None
 
 
-def test_annual_context_rejects_foreign_saved_coordinate_and_period(annual_saved):
+def test_annual_context_rejects_foreign_saved_coordinate_and_period(annual_saved, operation: PinnedAuthorityOperation):
     snapshot, revision = annual_saved
     foreign = revision.model_copy(
         update={"registry_snapshot_ref": revision.registry_snapshot_ref.model_copy(update={"period": "3T"})}
     )
     with pytest.raises(RegistryValidationError, match="another registry coordinate"):
-        form_context_value(snapshot, _annual_block(snapshot, 6), revision=foreign)
+        form_context_value(snapshot, _annual_block(snapshot, 6), revision=foreign, authority=operation)
     envelope = revision.filing_instance_evidence
     corrupt = revision.model_copy(
         update={
@@ -131,10 +138,10 @@ def test_annual_context_rejects_foreign_saved_coordinate_and_period(annual_saved
         }
     )
     with pytest.raises(RegistryValidationError, match="another filing period"):
-        form_context_value(snapshot, _annual_block(snapshot, 6), revision=corrupt)
+        form_context_value(snapshot, _annual_block(snapshot, 6), revision=corrupt, authority=operation)
 
 
-def test_annual_context_rejects_incomplete_projection_population(annual_saved):
+def test_annual_context_rejects_incomplete_projection_population(annual_saved, operation: PinnedAuthorityOperation):
     snapshot, revision = annual_saved
     export = snapshot.revision.export_layouts[0]
     record = next(record for record in export.records if record.id == "m303-exonerado-390")
@@ -148,7 +155,7 @@ def test_annual_context_rejects_incomplete_projection_population(annual_saved):
         update={"revision": snapshot.revision.model_copy(update={"export_layouts": (export,)})}
     )
     with pytest.raises(RegistryValidationError, match="every declared activity-code/IAE pair"):
-        form_context_value(broken, _annual_block(broken, 6), revision=revision)
+        form_context_value(broken, _annual_block(broken, 6), revision=revision, authority=operation)
 
 
 def _block(*field_numbers: int) -> FormRepeatingGroupBlock:
@@ -207,8 +214,12 @@ def _saved(
 ) -> CalculationRevision:
     year = snapshot.filing_year
     period = Period.from_year_and_code(year, "2T")
-    scope = M303RegimenSimplificadoScopeDecision(scope=m303_regime_composition_simplified_scope("simplified"))
-    regimen = resolve_m303_regimen_simplificado_snapshot(registry_snapshot=snapshot, scope_decision=scope)
+    scope = M303RegimenSimplificadoScopeDecision(
+        scope=m303_regime_composition_simplified_scope("simplified", authority=operation)
+    )
+    regimen = resolve_m303_regimen_simplificado_snapshot(
+        registry_snapshot=snapshot, scope_decision=scope, authority=operation
+    )
     annual = tuple(activity for activity in regimen.orden.activities if activity.kind == "no_agricola")[:activity_count]
     assert len(annual) == activity_count
     reference = FilingEvidenceReference(reference=regimen.orden.source_ref)
@@ -265,10 +276,12 @@ def _saved(
     )
 
 
-def test_saved_modules_preserve_page_occurrence_and_zero(snapshot, saved):
+def test_saved_modules_preserve_page_occurrence_and_zero(snapshot, saved, operation: PinnedAuthorityOperation):
     # First and second activity, module-one quantity and calculated amount.
     block = _block(24, 25, 52, 53)
-    known, rows = saved_form_records(snapshot=snapshot, revision=saved, block=block, column_casillas=(None,) * 4)
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=saved, block=block, column_casillas=(None,) * 4, authority=operation
+    )
     assert known and [row.index for row in rows] == [1, 2]
     assert [row.values[0] for row in rows] == [Decimal("0"), Decimal("2")]
     assert rows[0].values[2] == Decimal("1")
@@ -315,6 +328,7 @@ def test_repeating_record_reads_occurrences_up_to_the_declared_bound_and_refuses
         revision=_saved(snapshot, operation, activity_count=1),
         block=block,
         column_casillas=(None,) * 2,
+        authority=operation,
     )
     assert known and [row.index for row in rows] == [1]
     assert rows[0].values[0] == Decimal("0")
@@ -326,6 +340,7 @@ def test_repeating_record_reads_occurrences_up_to_the_declared_bound_and_refuses
         revision=_saved(snapshot, operation, activity_count=2 * bound),
         block=block,
         column_casillas=(None,) * 2,
+        authority=operation,
     )
     assert known and [row.index for row in rows] == list(range(1, bound + 1))
     with pytest.raises(ValidationError, match="permits fewer activities of each kind"):
@@ -337,6 +352,7 @@ def test_repeating_record_reads_occurrences_up_to_the_declared_bound_and_refuses
             revision=_saved(snapshot, operation, activity_count=2 * bound),
             block=block.model_copy(update={"max_rows": bound - 1}),
             column_casillas=(None,) * 2,
+            authority=operation,
         )
 
 
@@ -364,34 +380,42 @@ def test_single_export_record_refuses_a_block_not_bounded_to_one_row(snapshot, c
 def test_missing_evidence_is_unknown_but_not_claimed_scope_is_known_empty(snapshot, operation):
     block = _block(24)
     assert saved_form_records(
-        snapshot=snapshot, revision=_revision(snapshot, None), block=block, column_casillas=(None,)
+        snapshot=snapshot, revision=_revision(snapshot, None), block=block, column_casillas=(None,), authority=operation
     ) == (False, ())
     evidence = general_m303_filing_evidence(
         Period.from_year_and_code(2026, "2T"), reference="test:form", operation=operation
     )
     assert saved_form_records(
-        snapshot=snapshot, revision=_revision(snapshot, evidence), block=block, column_casillas=(None,)
+        snapshot=snapshot,
+        revision=_revision(snapshot, evidence),
+        block=block,
+        column_casillas=(None,),
+        authority=operation,
     ) == (True, ())
 
 
-def test_foreign_saved_coordinate_is_rejected(snapshot, saved):
+def test_foreign_saved_coordinate_is_rejected(snapshot, saved, operation: PinnedAuthorityOperation):
     other = saved.model_copy(
         update={"registry_snapshot_ref": saved.registry_snapshot_ref.model_copy(update={"period": "3T"})}
     )
     with pytest.raises(RegistryValidationError, match="another registry coordinate"):
-        saved_form_records(snapshot=snapshot, revision=other, block=_block(24), column_casillas=(None,))
+        saved_form_records(
+            snapshot=snapshot, revision=other, block=_block(24), column_casillas=(None,), authority=operation
+        )
 
 
-def test_foreign_evidence_period_is_rejected(snapshot, saved):
+def test_foreign_evidence_period_is_rejected(snapshot, saved, operation: PinnedAuthorityOperation):
     facts = saved.filing_instance_evidence.m303.model_copy(update={"period": Period.from_year_and_code(2026, "3T")})
     corrupt = saved.model_copy(
         update={"filing_instance_evidence": saved.filing_instance_evidence.model_copy(update={"m303": facts})}
     )
     with pytest.raises(RegistryValidationError, match="another filing period"):
-        saved_form_records(snapshot=snapshot, revision=corrupt, block=_block(24), column_casillas=(None,))
+        saved_form_records(
+            snapshot=snapshot, revision=corrupt, block=_block(24), column_casillas=(None,), authority=operation
+        )
 
 
-def test_changed_record_design_pin_is_rejected(snapshot, saved):
+def test_changed_record_design_pin_is_rejected(snapshot, saved, operation: PinnedAuthorityOperation):
     facts = saved.filing_instance_evidence.m303
     evidence = facts.regimen_simplificado
     regimen = evidence.regimen_snapshot
@@ -403,7 +427,9 @@ def test_changed_record_design_pin_is_rejected(snapshot, saved):
         update={"filing_instance_evidence": saved.filing_instance_evidence.model_copy(update={"m303": facts})}
     )
     with pytest.raises(RegistryValidationError, match="record-design source"):
-        saved_form_records(snapshot=snapshot, revision=corrupt, block=_block(24), column_casillas=(None,))
+        saved_form_records(
+            snapshot=snapshot, revision=corrupt, block=_block(24), column_casillas=(None,), authority=operation
+        )
 
 
 @pytest.mark.parametrize("number", [1, 80, 999])
@@ -451,7 +477,9 @@ def test_each_sale_shows_as_its_own_row_beside_the_boxes_that_hold_the_totals(
         }
     )
 
-    known, rows = saved_form_records(snapshot=snapshot, revision=revision, block=block, column_casillas=columns)
+    known, rows = saved_form_records(
+        snapshot=snapshot, revision=revision, block=block, column_casillas=columns, authority=operation
+    )
 
     assert known is True
     assert [row.index for row in rows] == [1, 2]
@@ -471,5 +499,9 @@ def test_a_revision_without_rows_or_a_source_trace_leaves_the_sales_unknown(
     empty = _revision(snapshot, None)
     older = empty.model_copy(update={"casilla_values": {"1654": Decimal("297.53")}})
 
-    assert saved_form_records(snapshot=snapshot, revision=older, block=block, column_casillas=columns) == (False, ())
-    assert saved_form_records(snapshot=snapshot, revision=empty, block=block, column_casillas=columns) == (False, ())
+    assert saved_form_records(
+        snapshot=snapshot, revision=older, block=block, column_casillas=columns, authority=operation
+    ) == (False, ())
+    assert saved_form_records(
+        snapshot=snapshot, revision=empty, block=block, column_casillas=columns, authority=operation
+    ) == (False, ())

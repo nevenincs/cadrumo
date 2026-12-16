@@ -51,6 +51,7 @@ from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.reconciliation_parser import InboundReconciliationEvidenceParser
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
@@ -103,6 +104,7 @@ from ....adapters.persistence.profile.tests.published_authority_support import p
 from ....adapters.persistence.profile.tests.retencion_soportada_seed import seed_payer_certificate
 from ....application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
 from ....core.retencion_soportada import RetencionSoportadaClase
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from .general_iva_profile_facts_support import renta_single_taxpayer_facts
 from .m130_m100_annual_support import (
@@ -227,7 +229,9 @@ _M130_MANUAL_INPUTS: dict[CasillaId, Decimal] = {
 # without any synthetic M131 filings.
 
 
-def persist_autonoma_style_ledger(secure_objects: SecureObjectRepository, *, inventory_book: bool = True) -> None:
+def persist_autonoma_style_ledger(
+    secure_objects: SecureObjectRepository, *, inventory_book: bool = True, operation: PinnedAuthorityOperation
+) -> None:
     """Persist Autonoma-shaped annual activity income, deductible expenses and the activity's inventory book.
 
     The activity sells services and held no existencias, which it states as a book opened with no stock and
@@ -239,10 +243,10 @@ def persist_autonoma_style_ledger(secure_objects: SecureObjectRepository, *, inv
         expense_transaction(transaction_id, value_date=value_date, category=category, taxable_base=taxable_base)
         for transaction_id, value_date, category, taxable_base in _EXPENSE_ROWS
     )
-    tx_repo.save(
-        TransactionCatalogue.from_transactions(transactions),
+    tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
     if inventory_book:
         InventoryLedgerRepository(objects=secure_objects).save(
             InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),))
@@ -383,7 +387,7 @@ def test_ledger_drives_m130_quarters_and_folds_into_m100_annual(
 ) -> None:
     """The full yearly cadence: persisted ledger → 4×M130 → M100 0604 fold-in."""
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
 
     computed_c19: dict[str, Decimal] = {}
@@ -432,7 +436,7 @@ def test_filed_m130_ficheros_imported_over_the_quarters_fold_into_m100(
     Modelo 100 credits the four filed casilla 19 figures in 0604.
     """
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     _import_prior_year_m100_as_filed(secure_objects)
 
     outcomes: list[FilingReconciliationOutcome] = []
@@ -541,7 +545,7 @@ def test_without_an_inventory_book_the_activity_expenses_and_net_income_stay_unr
     book leaves 0218 unknown rather than reading as zero, and 0224 with it.
     """
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects, inventory_book=False)
+    persist_autonoma_style_ledger(secure_objects, inventory_book=False, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
 
     annual = calculate_m100_annual(secure_objects)
@@ -559,7 +563,7 @@ def test_a_locally_filed_quarter_records_the_kind_its_revision_states(
 ) -> None:
     """A revision with no amendment identity is an original, stated by the local filing itself."""
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     revision = calculate_and_file_m130_quarter(secure_objects, period="1T")
     assert revision.amendment_identity is None
@@ -588,7 +592,7 @@ def test_verify_accepts_autonoma_m100_with_official_m130_observations(
     treating them as manual casillas.
     """
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
 
     for period, c19_value in _AUTONOMA_M130_C19_BY_PERIOD.items():
@@ -632,7 +636,7 @@ def test_autonoma_m100_salary_certificate_retenciones_export_replays_verified_to
 ) -> None:
     """Verified salary withholding from the payer's certificate replays through verify and XML export."""
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     seed_payer_certificate(
         operation=published_authority_operation(),
@@ -717,9 +721,12 @@ def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
         ).model_copy(update={"taxable_base": None}),
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(), operation=pinned_operation_for_tests()
+    )
 
     with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info:
         calculate_m100_annual(secure_objects)
@@ -749,7 +756,7 @@ def test_verify_gate_blocks_chain_carrying_non_official_prior_year(
     real ledger-derived multi-period chain.
     """
     _seed_taxpayer_profile()
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
     seed_prior_year_m100(secure_objects)
     for period in _QUARTER_ORDER:
         calculate_and_file_m130_quarter(secure_objects, period=period)

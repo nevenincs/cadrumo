@@ -105,7 +105,7 @@ from ....domain.categories.registry import resolve_category_profiles
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -218,6 +218,7 @@ def test_renta_ledger_m100_expense_reads_converted_eur_amount(operation: PinnedA
         region_overrides={},
         context=RentaDeductibilityContext(profile_year=_YEAR),
         activity_key="activity-1",
+        authority=operation,
     )
     assert isinstance(result, RentaDeductibleExpenseObservation), result
     assert result.gross_amount == _CONVERTED_EUR
@@ -251,6 +252,7 @@ def test_renta_ledger_m100_expense_taxable_base_fallback_is_converted(
         region_overrides={},
         context=RentaDeductibilityContext(profile_year=_YEAR),
         activity_key="activity-1",
+        authority=operation,
     )
     assert isinstance(result, RentaDeductibleExpenseObservation), result
     # CUOTAS_AUTONOMOS_SS is FULL_DEDUCTIBLE, so deductible_amount == the basis exactly.
@@ -313,6 +315,7 @@ def test_renta_ledger_m100_expense_linked_invoice_evidence_is_converted(
             "fx_rate_source": "ecb_reference",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=operation),
             "linked_transaction_ids": (tx_id,),
         },
     )
@@ -330,6 +333,7 @@ def test_renta_ledger_m100_expense_linked_invoice_evidence_is_converted(
         region_overrides={},
         context=RentaDeductibilityContext(profile_year=_YEAR),
         activity_key="activity-1",
+        authority=operation,
     )
     assert not isinstance(result, RentaLedgerAggregationIssue), result
     assert isinstance(result, RentaDeductibleExpenseObservation), result
@@ -373,6 +377,7 @@ def test_renta_income_ledger_reads_converted_eur_amount() -> None:
         target_casilla_id=validated_casilla_id("01", surface="currency parity income target"),
         activity_category_matcher=lambda _transaction: True,
         employment_category_matcher=lambda _transaction: False,
+        authority=_pinned_operation(),
     )
     assert not isinstance(result, RentaIncomeLedgerAggregationIssue), result
     assert result is not None
@@ -402,6 +407,7 @@ def test_renta_gasto_ledger_reads_converted_eur_substrate(operation: PinnedAutho
             region_overrides={},
             context=RentaDeductibilityContext(profile_year=_YEAR),
         ),
+        operation=operation,
     )
     assert not isinstance(result, RentaGastoLedgerAggregationIssue), result
     assert result is not None
@@ -469,6 +475,7 @@ def _converted_usd_invoice(
             "fx_rate_source": "ecb_reference",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
             "oss_ioss_regime": oss_ioss_regime,
             "oss_transaction_kind": oss_transaction_kind,
         },
@@ -554,7 +561,12 @@ def test_oss_ioss_candidate_converts_invoice_line_amounts() -> None:
     close = date(_YEAR, 3, 31)
     with bind_exchange_rate_provider_factory(lambda: _OneQuote(close, Decimal("0.8"))):
         candidate = candidate_for_invoice_line(
-            invoice, line, line_index=1, devengo_date=date(_YEAR, 2, 10), period_last_day=close
+            invoice,
+            line,
+            line_index=1,
+            devengo_date=date(_YEAR, 2, 10),
+            period_last_day=close,
+            operation=_pinned_operation(),
         )
     assert candidate is not None
     assert candidate.base_amount == Decimal("800.00")

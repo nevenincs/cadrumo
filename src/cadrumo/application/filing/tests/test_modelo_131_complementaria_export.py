@@ -49,6 +49,7 @@ def _exported_file(tmp_path: Path, *, filing_year: int, period: str, complementa
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
     provider = export_schema_provider(filing_year=filing_year, period=period, modelos=("131",))
     draft = build_draft(
@@ -73,7 +74,7 @@ def _exported_file(tmp_path: Path, *, filing_year: int, period: str, complementa
             draft,
             output_path=output_path,
             producer_snapshot=snapshot,
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

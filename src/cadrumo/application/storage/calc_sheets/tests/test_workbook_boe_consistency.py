@@ -32,6 +32,7 @@ from .....core.export_layout_format import ExportLayoutFormat
 from .....core.period import Period
 from .....domain.calculations.export_field_kind import CasillaFieldKind
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ....filing.runtime import build_runtime_schema_provider
@@ -63,8 +64,8 @@ _COVERED = [
 ]
 
 
-def _workbook_emitted_ids(snapshot: RegistrySnapshot) -> set[str]:
-    plan = build_export_plan(snapshot)
+def _workbook_emitted_ids(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> set[str]:
+    plan = build_export_plan(snapshot, authority=authority)
     emitted = {cell.casilla_id for cell in plan.value_cells if cell.casilla_id is not None}
     emitted.update(cell.casilla_id for cell in plan.formula_cells if cell.casilla_id is not None)
     return emitted
@@ -97,7 +98,7 @@ def test_fichero_boe_and_workbook_share_computed_export_surface(
     snapshot = operation.snapshot(modelo, filing_year=year, period=period, on=on)
     revision = snapshot.revision
     by_id = {casilla.id: casilla for casilla in revision.casillas}
-    workbook = _workbook_emitted_ids(snapshot)
+    workbook = _workbook_emitted_ids(snapshot, authority=operation)
     boe = _boe_representable_ids(modelo, year, period, operation=operation)
 
     assert boe, f"modelo {modelo} has an empty fichero-BOE representable set"

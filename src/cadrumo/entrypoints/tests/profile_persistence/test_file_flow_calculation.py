@@ -448,7 +448,7 @@ def test_split_draft_write_shape_commits_between_catalogues(
     recorder = WriteUnitRecorder(file_flow_runtime.engine)
 
     with recorder.recording():
-        cr_repo.save(revisions)
+        cr_repo.save(revisions, operation=operation)
         wu_repo.save(work_units)
         bv_repo.save(events)
 
@@ -587,14 +587,14 @@ def test_local_filing_commits_state_pointer_and_filed_event_together(
     # the `>= 4` bound could be a threshold every shape happens to clear.
     split_recorder = WriteUnitRecorder(file_flow_runtime.engine)
     filings, revisions, work_units, events = (
-        fr_repo.load(),
+        fr_repo.load(operation=operation),
         cr_repo.load(operation=operation),
         wu_repo.load(),
         bv_repo.load(),
     )
     with split_recorder.recording():
-        fr_repo.save(filings)
-        cr_repo.save(revisions)
+        fr_repo.save(filings, operation=operation)
+        cr_repo.save(revisions, operation=operation)
         wu_repo.save(work_units)
         bv_repo.save(events)
 

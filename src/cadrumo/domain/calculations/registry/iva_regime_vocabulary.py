@@ -82,7 +82,7 @@ class IvaRegimeCatalogue:
 def resolve_iva_regime_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRegimeCatalogue:
     """Resolve the dated IVA-regime vocabulary from governed facts."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
@@ -148,7 +148,7 @@ def resolve_iva_regime_catalogue(
 def default_iva_regime(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared default IVA regime."""
     return resolve_iva_regime_catalogue(
@@ -161,7 +161,7 @@ def require_iva_regime(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Validate one value against the dated IVA-regime vocabulary."""
     return resolve_iva_regime_catalogue(
@@ -173,7 +173,7 @@ def require_iva_regime(
 def iva_regime_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IVARegime, ...]:
     """Return selectable IVA regimes in registry order."""
     return resolve_iva_regime_catalogue(
@@ -185,7 +185,7 @@ def iva_regime_choices(
 def iva_regime_no_aplica_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared ``NO_APLICA`` IVA regime token."""
     return resolve_iva_regime_catalogue(
@@ -198,7 +198,7 @@ def _iva_regime_semantic_token(
     key: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
     return require_iva_regime(
@@ -211,7 +211,7 @@ def _iva_regime_semantic_token(
 def iva_regime_simplificado_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared simplified IVA regime token."""
     return _iva_regime_semantic_token(
@@ -224,7 +224,7 @@ def iva_regime_simplificado_token(
 def iva_regime_recargo_equivalencia_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the recargo de equivalencia regime token, refusing a vocabulary that lacks it."""
     return _iva_regime_semantic_token(
@@ -237,7 +237,7 @@ def iva_regime_recargo_equivalencia_token(
 def iva_regime_reagp_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared REAGP IVA regime token."""
     return _iva_regime_semantic_token(
@@ -250,7 +250,7 @@ def iva_regime_reagp_token(
 def iva_regime_exento_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     """Return the registry-declared exempt IVA regime token."""
     return _iva_regime_semantic_token(

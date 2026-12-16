@@ -22,7 +22,8 @@ import pytest
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -95,28 +96,34 @@ class _Catalogue:
     def bucket_id(self) -> str:
         return str(_PROFILE)
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {list(transaction_ids)}")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError(f"own-account removal reads the whole catalogue, not {start}..{end}")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"own-account actions never write the catalogue ({len(catalogue.transactions)} rows)")
 
 
 @contextmanager
-def _transactions(*transactions: Transaction) -> Generator[None]:
-    catalogue = TransactionCatalogue.from_transactions(transactions)
+def _transactions(*transactions: Transaction, authority: GovernedFactSource) -> Generator[None]:
+    catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
 
     def factory(*, bucket_id: str) -> TransactionCatalogueRepositoryProtocol:
         assert bucket_id == str(_PROFILE)
@@ -130,27 +137,33 @@ def _request(action: str, **fields: object) -> LedgerOwnAccountRequest:
     return LedgerOwnAccountRequest.model_validate({"profile_id": _PROFILE, "action": action, **fields})
 
 
-def _apply(register: _Register, action: str, **fields: object) -> LedgerOwnAccountResult:
-    with _transactions():
-        return apply_own_account_request(_request(action, **fields), bucket_id=str(_PROFILE), repository=register)
+def _apply(
+    register: _Register, action: str, *, authority: PinnedAuthorityOperation, **fields: object
+) -> LedgerOwnAccountResult:
+    with _transactions(authority=authority):
+        return apply_own_account_request(
+            _request(action, **fields), bucket_id=str(_PROFILE), repository=register, authority=authority
+        )
 
 
-def _add(register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account") -> LedgerOwnAccountResult:
-    return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban)
+def _add(
+    register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: PinnedAuthorityOperation
+) -> LedgerOwnAccountResult:
+    return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban, authority=authority)
 
 
 def _unused_repository(*, bucket_id: str) -> OwnAccountRepositoryProtocol:
     raise AssertionError(f"unexpected repository access for {bucket_id}")
 
 
-def test_the_public_schemas_bind_and_round_trip() -> None:
+def test_the_public_schemas_bind_and_round_trip(operation: PinnedAuthorityOperation) -> None:
     definition = build_ledger_own_account_definition(_unused_repository)
     registration = build_ledger_own_account_registration(definition)
     assert registration.contract.definition_id == definition.definition_id == "ledger.own_account"
 
     request = _request("add", label="synthetic", holding=OwnAccountHolding.TITULAR, iban=_ES_IBAN)
     assert LedgerOwnAccountRequest.model_validate_json(request.model_dump_json()) == request
-    result = _add(_Register())
+    result = _add(_Register(), authority=operation)
     assert LedgerOwnAccountResult.model_validate_json(result.model_dump_json()) == result
 
 
@@ -174,10 +187,10 @@ def test_each_action_admits_only_its_own_fields(action: str, fields: dict[str, o
     assert _ES_IBAN not in str(caught.value)
 
 
-def test_add_assigns_the_next_id_and_publishes_only_the_mask() -> None:
+def test_add_assigns_the_next_id_and_publishes_only_the_mask(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
 
-    result = _add(register)
+    result = _add(register, authority=operation)
 
     assert result.changed is True
     assert result.own_account_id == "acc-01"
@@ -190,24 +203,26 @@ def test_add_assigns_the_next_id_and_publishes_only_the_mask() -> None:
     assert register.document.account("acc-01").iban == _ES_IBAN
 
 
-def test_invalid_details_refuse_with_the_registered_error_and_no_account_material() -> None:
+def test_invalid_details_refuse_with_the_registered_error_and_no_account_material(
+    operation: PinnedAuthorityOperation,
+) -> None:
     register = _Register()
 
     with pytest.raises(OwnAccountRegisterValidationError, match="mod-97") as caught:
-        _add(register, iban="ES9121000418450200051333")
+        _add(register, iban="ES9121000418450200051333", authority=operation)
 
     assert "0418450200051333" not in str(caught.value)
     assert register.document == OwnAccountRegister()
 
 
-def test_list_and_show_read_without_changing_anything() -> None:
+def test_list_and_show_read_without_changing_anything(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
-    _add(register)
-    _add(register, iban=_ES_IBAN_2, label="second")
+    _add(register, authority=operation)
+    _add(register, iban=_ES_IBAN_2, label="second", authority=operation)
     before = register.document
 
-    listed = _apply(register, "list")
-    shown = _apply(register, "show", own_account_id="acc-02")
+    listed = _apply(register, "list", authority=operation)
+    shown = _apply(register, "show", own_account_id="acc-02", authority=operation)
 
     assert [account.own_account_id for account in listed.accounts] == ["acc-01", "acc-02"]
     assert [account.label for account in shown.accounts] == ["second"]
@@ -215,59 +230,63 @@ def test_list_and_show_read_without_changing_anything() -> None:
     assert register.document is before
 
 
-def test_update_replaces_only_the_named_details() -> None:
+def test_update_replaces_only_the_named_details(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
-    _add(register)
+    _add(register, authority=operation)
 
-    result = _apply(register, "update", own_account_id="acc-01", label="renamed", opened_on=date(2020, 2, 1))
+    result = _apply(
+        register, "update", own_account_id="acc-01", label="renamed", opened_on=date(2020, 2, 1), authority=operation
+    )
 
     stored = register.document.account("acc-01")
     assert result.changed is True
     assert (stored.label, stored.iban, stored.opened_on) == ("renamed", _ES_IBAN, date(2020, 2, 1))
 
 
-def test_an_unchanged_update_reports_no_change() -> None:
+def test_an_unchanged_update_reports_no_change(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
-    _add(register)
+    _add(register, authority=operation)
 
-    result = _apply(register, "update", own_account_id="acc-01", label="synthetic account")
+    result = _apply(register, "update", own_account_id="acc-01", label="synthetic account", authority=operation)
 
     assert result.changed is False
 
 
-def test_close_then_designations_and_their_removal() -> None:
+def test_close_then_designations_and_their_removal(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
-    _add(register)
-    _add(register, iban=_ES_IBAN_2, label="second")
+    _add(register, authority=operation)
+    _add(register, iban=_ES_IBAN_2, label="second", authority=operation)
 
-    _apply(register, "designate", own_account_id="acc-01", role=OwnAccountRole.CHARGE)
-    scoped = _apply(register, "designate", own_account_id="acc-02", role=OwnAccountRole.REFUND, modelo="303")
-    closed = _apply(register, "close", own_account_id="acc-02", closed_on=date(2026, 6, 30))
+    _apply(register, "designate", own_account_id="acc-01", role=OwnAccountRole.CHARGE, authority=operation)
+    scoped = _apply(
+        register, "designate", own_account_id="acc-02", role=OwnAccountRole.REFUND, modelo="303", authority=operation
+    )
+    closed = _apply(register, "close", own_account_id="acc-02", closed_on=date(2026, 6, 30), authority=operation)
 
     assert [(item.role, item.modelo) for item in scoped.designations] == [(OwnAccountRole.REFUND, "303")]
     assert closed.accounts[0].closed_on == date(2026, 6, 30)
     assert len(register.document.designations) == 2
 
     with pytest.raises(OwnAccountRegisterValidationError, match="redesignate before removing"):
-        _apply(register, "remove", own_account_id="acc-01")
-    _apply(register, "undesignate", role=OwnAccountRole.CHARGE)
-    removed = _apply(register, "remove", own_account_id="acc-01")
+        _apply(register, "remove", own_account_id="acc-01", authority=operation)
+    _apply(register, "undesignate", role=OwnAccountRole.CHARGE, authority=operation)
+    removed = _apply(register, "remove", own_account_id="acc-01", authority=operation)
 
     assert removed.changed is True
     assert removed.accounts == ()
     assert [account.own_account_id for account in register.document.accounts] == ["acc-02"]
 
 
-def test_an_unknown_account_is_refused() -> None:
+def test_an_unknown_account_is_refused(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(OwnAccountRegisterValidationError, match="acc-04"):
-        _apply(_Register(), "show", own_account_id="acc-04")
+        _apply(_Register(), "show", own_account_id="acc-04", authority=operation)
 
 
-def test_an_account_referenced_by_transactions_is_refused_removal() -> None:
+def test_an_account_referenced_by_transactions_is_refused_removal(operation: PinnedAuthorityOperation) -> None:
     register = _Register()
-    _add(register)
+    _add(register, authority=operation)
     booked = date(2026, 1, 5)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         referencing = Transaction.model_validate(
             {
                 "raw": RawTransaction(
@@ -295,11 +314,15 @@ def test_an_account_referenced_by_transactions_is_refused_removal() -> None:
                 "own_account_id": "acc-01",
             },
         )
-        with _transactions(referencing), pytest.raises(OwnAccountRegisterValidationError, match="close it instead"):
+        with (
+            _transactions(referencing, authority=operation),
+            pytest.raises(OwnAccountRegisterValidationError, match="close it instead"),
+        ):
             apply_own_account_request(
                 _request("remove", own_account_id="acc-01"),
                 bucket_id=str(_PROFILE),
                 repository=register,
+                authority=operation,
             )
 
     assert [account.own_account_id for account in register.document.accounts] == ["acc-01"]

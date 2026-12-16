@@ -206,7 +206,7 @@ def _load_exact_baseline(
     baseline: CensalProfileBaseline,
     *,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Load the full encrypted record and reject a stale or mis-scoped baseline."""
     profile_id = require_active_bucket_id()
@@ -215,7 +215,6 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal preview baseline does not identify the active profile")
@@ -229,19 +228,14 @@ def _load_exact_baseline(
 
 
 def _build_preview_result(
-    *,
-    profile_id: UUID,
-    record: UserProfileRecord,
-    observation: CensalObservation,
+    *, profile_id: UUID, record: UserProfileRecord, observation: CensalObservation, authority: GovernedFactSource
 ) -> CensalPreviewOperationResult:
     """Reconcile one observation against full fact history without writing."""
     if record.profile_id != str(profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     projected = censal_facts_from_read(observation)
     reconciliation = reconcile_censal_read(
-        record,
-        projected,
-        incoming_identity=observation.identity.nif,
+        record, projected, incoming_identity=observation.identity.nif, authority=authority
     )
     adopted = _preview_facts(reconciliation.adopted)
     unchanged = unchanged_preview_facts(projected, reconciliation)
@@ -371,7 +365,9 @@ class CensalPreviewOperationExecutor:
             # The read wrote nothing to the profile; only a recorded sign-in session is an effect.
             await context.events.effect(session_receipt.combine(OperationEffect.NONE))
             raise
-        result = _build_preview_result(profile_id=UUID(profile_id), record=current, observation=observation)
+        result = _build_preview_result(
+            profile_id=UUID(profile_id), record=current, observation=observation, authority=context.authority_operation
+        )
         if len(canonical_json_bytes(result.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 

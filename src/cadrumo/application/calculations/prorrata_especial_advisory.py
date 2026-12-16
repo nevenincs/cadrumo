@@ -96,7 +96,7 @@ def build_prorrata_especial_mandatory_advisory(
         message=message,
         context={
             "ejercicio": str(ejercicio),
-            "regime": especial_prorrata_register_regime().value,
+            "regime": especial_prorrata_register_regime(authority=operation).value,
             "deduction_under_general": str(deduction_under_general),
             "deduction_under_especial": str(deduction_under_especial),
             # The art. 103.Dos.2.º margin actually applied, and whether reaching

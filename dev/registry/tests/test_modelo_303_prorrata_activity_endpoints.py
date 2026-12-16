@@ -16,6 +16,7 @@ from cadrumo.core.filing_projection_ref import (
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.prorrata_register import ProrrataActivityRowType, ProrrataRegisterRegime
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export import clasificar_casillas_oficiales
 from cadrumo.domain.calculations.registry.formula_initial_values import initial_value_casilla_ids, initial_values
@@ -395,7 +396,9 @@ def test_real_layoutless_revision_without_projection_only_casillas_needs_no_decl
     committed_registry_validator(catalogues).validate_modelo(modelo)
 
 
-def test_typed_register_rows_project_to_only_their_deterministic_fixed_slots() -> None:
+def test_typed_register_rows_project_to_only_their_deterministic_fixed_slots(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """The canonical child collection is the sole value authority for 500-524."""
     rows = tuple(
         ProrrataActivityRow(
@@ -427,6 +430,7 @@ def test_typed_register_rows_project_to_only_their_deterministic_fixed_slots() -
         projection_refs=_projection_refs(),
         register=register,
         ejercicio=_EXERCISE,
+        authority=registry_authority,
     )
 
     assert tuple(item.slot for item in projection) == (1, 2, 3, 4, 5)
@@ -475,7 +479,9 @@ def _general_register(ejercicio: int, *, slots: tuple[int, ...]) -> ProrrataRegi
     )
 
 
-def test_incomplete_ejercicio_refuses_with_the_typed_localised_operator_facing_refusal() -> None:
+def test_incomplete_ejercicio_refuses_with_the_typed_localised_operator_facing_refusal(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """A partial DP30305 activity-row collection must fail before it can mask an under-declaration.
 
     Only 3 of the 5 official slots are recorded for an applicable ejercicio,
@@ -489,6 +495,7 @@ def test_incomplete_ejercicio_refuses_with_the_typed_localised_operator_facing_r
             projection_refs=_projection_refs(),
             register=register,
             ejercicio=_EXERCISE,
+            authority=registry_authority,
         )
 
     error = excinfo.value
@@ -507,7 +514,9 @@ def test_incomplete_ejercicio_refuses_with_the_typed_localised_operator_facing_r
         assert rendered
 
 
-def test_complete_ejercicio_is_not_refused_by_the_activity_rows_completeness_gate() -> None:
+def test_complete_ejercicio_is_not_refused_by_the_activity_rows_completeness_gate(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Five recorded slots project cleanly -- a guard that refuses everything is broken too."""
     register = _general_register(_EXERCISE, slots=(1, 2, 3, 4, 5))
 
@@ -515,6 +524,7 @@ def test_complete_ejercicio_is_not_refused_by_the_activity_rows_completeness_gat
         projection_refs=_projection_refs(),
         register=register,
         ejercicio=_EXERCISE,
+        authority=registry_authority,
     )
 
     assert tuple(item.slot for item in projection) == (1, 2, 3, 4, 5)

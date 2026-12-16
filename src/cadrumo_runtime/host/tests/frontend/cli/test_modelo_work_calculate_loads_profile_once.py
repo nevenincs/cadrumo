@@ -150,6 +150,7 @@ def _operator_session(
                 profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
 

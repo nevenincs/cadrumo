@@ -17,19 +17,18 @@ is never another Member State. Neither fact is guessed from the other.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
 from datetime import date
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
 
 from ....core.aggregation import IntracomOperationType
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.errors import InvoiceValidationError
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine, derive_invoice_id
+from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id, validate_invoice
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ....domain.iva.schema import InvoiceKind
 
@@ -38,13 +37,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _YEAR = filing_year_envelope().horizon
 _ISSUED_AT = date(_YEAR, 3, 10)
 _BASE = Decimal("1000.00")
-
-
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
 
 
 def _payload(*, country: str, tax_id: str | None, clave: IntracomOperationType | None) -> dict[str, object]:
@@ -84,80 +76,91 @@ def _payload(*, country: str, tax_id: str | None, clave: IntracomOperationType |
     }
 
 
-def _written(*, country: str, tax_id: str | None, clave: IntracomOperationType | None) -> Invoice:
-    return Invoice.model_validate(
-        _payload(country=country, tax_id=tax_id, clave=clave), context=INVOICE_WRITE_ADMISSION
-    )
+def _stored(payload: dict[str, object], operation: PinnedAuthorityOperation) -> Invoice:
+    """Hydrate the payload as a stored read does: built under the authority, no write rule asked."""
+    return Invoice.model_validate(payload, context=authority_context(operation))
 
 
-def _finding(refusal: ValidationError) -> InvoiceValidationError:
-    findings = [
-        raised.__cause__
-        for error in refusal.errors()
-        if isinstance(ctx := error.get("ctx"), Mapping) and isinstance(raised := ctx.get("error"), BaseException)
-        if isinstance(raised.__cause__, InvoiceValidationError)
-    ]
-    assert findings, f"the refusal carried no registered invoice rule failure: {refusal}"
-    return findings[0]
+def _admitted(payload: dict[str, object], operation: PinnedAuthorityOperation) -> Invoice:
+    """Admit the payload as a write does: the governed write rules run under the authority."""
+    return validate_invoice(_stored(payload, operation), authority=operation, write_admission=True)
+
+
+def _written(
+    operation: PinnedAuthorityOperation,
+    *,
+    country: str,
+    tax_id: str | None,
+    clave: IntracomOperationType | None,
+) -> Invoice:
+    return _admitted(_payload(country=country, tax_id=tax_id, clave=clave), operation)
 
 
 @pytest.mark.parametrize("clave", tuple(IntracomOperationType))
-def test_every_clave_is_refused_for_a_third_country_counterparty(clave: IntracomOperationType) -> None:
+def test_every_clave_is_refused_for_a_third_country_counterparty(
+    clave: IntracomOperationType, operation: PinnedAuthorityOperation
+) -> None:
     """A British company with a British IVA number is neither identified nor established in the Union."""
-    with pytest.raises(ValidationError) as refusal:
-        _written(country="GB", tax_id="GB123456789", clave=clave)
+    with pytest.raises(InvoiceValidationError) as refusal:
+        _written(operation, country="GB", tax_id="GB123456789", clave=clave)
 
-    context = _finding(refusal.value).context
+    context = refusal.value.context
     assert context is not None
     assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
     assert context["fields"] == ("operation_type", "counterparty_tax_id", "counterparty_country")
 
 
-def test_a_third_country_number_establishes_no_identification_so_the_clave_is_refused_not_assumed() -> None:
+def test_a_third_country_number_establishes_no_identification_so_the_clave_is_refused_not_assumed(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A British number identifies the party in no Member State, and that unknown never admits the clave."""
-    stored = Invoice.model_validate(_payload(country="GB", tax_id="GB123456789", clave=None))
+    stored = _stored(_payload(country="GB", tax_id="GB123456789", clave=None), operation)
     assert stored.counterparty_identification_state is None
 
-    with pytest.raises(ValidationError, match="clave"):
-        _written(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S)
+    with pytest.raises(InvoiceValidationError, match="clave"):
+        _written(operation, country="GB", tax_id="GB123456789", clave=IntracomOperationType.S)
 
 
 @pytest.mark.parametrize("state", ("fr", "xi"))
-def test_an_identification_in_a_member_state_admits_the_clave_whatever_the_address(state: str) -> None:
+def test_an_identification_in_a_member_state_admits_the_clave_whatever_the_address(
+    state: str, operation: PinnedAuthorityOperation
+) -> None:
     """LIVA art. 25 keys on the identification, so a British address does not refuse an EU-identified acquirer."""
     payload = _payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.E)
     payload["counterparty_identification_state"] = state
 
-    invoice = Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    invoice = _admitted(payload, operation)
 
     assert invoice.counterparty_identification_state == state
     assert invoice.operation_type is IntracomOperationType.E
 
 
-def test_a_spanish_identification_does_not_place_a_third_country_party_in_the_union() -> None:
+def test_a_spanish_identification_does_not_place_a_third_country_party_in_the_union(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Spain is a Member State, but not another one: a Spanish number cannot make the operation intra-community."""
     payload = _payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S)
     payload["counterparty_identification_state"] = "es"
 
-    with pytest.raises(ValidationError, match="clave"):
-        Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with pytest.raises(InvoiceValidationError, match="clave"):
+        _admitted(payload, operation)
 
 
-def test_an_establishment_in_a_member_state_admits_the_clave() -> None:
+def test_an_establishment_in_a_member_state_admits_the_clave(operation: PinnedAuthorityOperation) -> None:
     """Positive control: an ordinary German operator stays recordable with its clave."""
-    invoice = _written(country="DE", tax_id="DE123456789", clave=IntracomOperationType.S)
+    invoice = _written(operation, country="DE", tax_id="DE123456789", clave=IntracomOperationType.S)
 
     assert invoice.operation_type is IntracomOperationType.S
 
 
-def test_no_clave_is_never_refused_by_this_rule() -> None:
+def test_no_clave_is_never_refused_by_this_rule(operation: PinnedAuthorityOperation) -> None:
     """An export to a third country carries no clave and is not the recapitulativa's concern."""
-    assert _written(country="GB", tax_id="GB123456789", clave=None).operation_type is None
+    assert _written(operation, country="GB", tax_id="GB123456789", clave=None).operation_type is None
 
 
-def test_a_stored_third_country_record_with_a_clave_still_hydrates() -> None:
+def test_a_stored_third_country_record_with_a_clave_still_hydrates(operation: PinnedAuthorityOperation) -> None:
     """A record stored before the rule stays readable so it can be corrected."""
-    invoice = Invoice.model_validate(_payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S))
+    invoice = _stored(_payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S), operation)
 
     assert invoice.operation_type is IntracomOperationType.S
 
@@ -165,62 +168,71 @@ def test_a_stored_third_country_record_with_a_clave_still_hydrates() -> None:
 @pytest.mark.parametrize("clave", (IntracomOperationType.E, IntracomOperationType.S, IntracomOperationType.A))
 def test_a_spanish_counterparty_is_refused_because_the_349_lists_operators_of_another_member_state(
     clave: IntracomOperationType,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """RIVA art. 79: a Spanish-established party with a Spanish NIF is a domestic operator."""
-    with pytest.raises(ValidationError) as refusal:
-        _written(country="ES", tax_id="B00010157", clave=clave)
+    with pytest.raises(InvoiceValidationError) as refusal:
+        _written(operation, country="ES", tax_id="B00010157", clave=clave)
 
-    context = _finding(refusal.value).context
+    context = refusal.value.context
     assert context is not None
     assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
 
 
-def test_a_spanish_identification_is_refused_even_at_an_address_in_another_member_state() -> None:
+def test_a_spanish_identification_is_refused_even_at_an_address_in_another_member_state(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A party purchasing under a Spanish IVA number is not the other-Member-State operator the row names."""
     payload = _payload(country="FR", tax_id="FR40303265045", clave=IntracomOperationType.E)
     payload["counterparty_identification_state"] = "es"
 
-    with pytest.raises(ValidationError, match="clave"):
-        Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with pytest.raises(InvoiceValidationError, match="clave"):
+        _admitted(payload, operation)
 
 
-def test_another_member_states_identification_admits_a_spanish_established_party() -> None:
+def test_another_member_states_identification_admits_a_spanish_established_party(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """LIVA art. 25 keys on identification: a Spanish address with a French number is an intra-community acquirer."""
     payload = _payload(country="ES", tax_id="B00010157", clave=IntracomOperationType.E)
     payload["counterparty_identification_state"] = "fr"
 
-    invoice = Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    invoice = _admitted(payload, operation)
 
     assert invoice.operation_type is IntracomOperationType.E
 
 
 @pytest.mark.parametrize("clave", (IntracomOperationType.S, IntracomOperationType.ADQUISICION_SERVICIOS))
-def test_a_northern_ireland_identification_is_refused_for_a_service_clave(clave: IntracomOperationType) -> None:
+def test_a_northern_ireland_identification_is_refused_for_a_service_clave(
+    clave: IntracomOperationType, operation: PinnedAuthorityOperation
+) -> None:
     """Protocolo sobre Irlanda/Irlanda del Norte art. 8 reaches goods only, so ``XI`` reports no service."""
     payload = _payload(country="GB", tax_id="GB123456789", clave=clave)
     payload["counterparty_identification_state"] = "xi"
 
-    with pytest.raises(ValidationError) as refusal:
-        Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with pytest.raises(InvoiceValidationError) as refusal:
+        _admitted(payload, operation)
 
-    context = _finding(refusal.value).context
+    context = refusal.value.context
     assert context is not None
     assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION.value
     assert context["fields"] == ("operation_type", "counterparty_tax_id")
 
 
 @pytest.mark.parametrize("clave", (IntracomOperationType.E, IntracomOperationType.A, IntracomOperationType.T))
-def test_a_northern_ireland_identification_admits_a_goods_clave(clave: IntracomOperationType) -> None:
+def test_a_northern_ireland_identification_admits_a_goods_clave(
+    clave: IntracomOperationType, operation: PinnedAuthorityOperation
+) -> None:
     """The protocol keeps goods to and from Northern Ireland intra-community, so the goods claves report them."""
     payload = _payload(country="GB", tax_id="GB123456789", clave=clave)
     payload["counterparty_identification_state"] = "xi"
 
-    assert Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION).operation_type is clave
+    assert _admitted(payload, operation).operation_type is clave
 
 
-def test_another_member_states_identification_admits_a_service_clave() -> None:
+def test_another_member_states_identification_admits_a_service_clave(operation: PinnedAuthorityOperation) -> None:
     """Only the goods-only identification is narrowed: a French number still reports a service."""
     payload = _payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S)
     payload["counterparty_identification_state"] = "fr"
 
-    assert Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION).operation_type is IntracomOperationType.S
+    assert _admitted(payload, operation).operation_type is IntracomOperationType.S

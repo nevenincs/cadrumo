@@ -22,6 +22,7 @@ from .models import WizardFlow, WizardQuestion
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import ProfileSchemaDefinition
 
 CRITERION_QUESTION_ID: Final[str] = "irpf-activity-income-imputation-criterion"
@@ -43,7 +44,9 @@ _QUESTION_PATHS: Final[Mapping[str, str]] = {
 }
 
 
-def election_changes(flow: WizardFlow, supplied: Mapping[str, str]) -> tuple[UserProfileFact, ...]:
+def election_changes(
+    flow: WizardFlow, supplied: Mapping[str, str], *, authority: GovernedFactSource
+) -> tuple[UserProfileFact, ...]:
     """Return the dated fact changes the election answers in ``supplied`` state.
 
     An answer becomes a fact dated 1 January to 31 December of the stated
@@ -61,7 +64,7 @@ def election_changes(flow: WizardFlow, supplied: Mapping[str, str]) -> tuple[Use
 
     questions = _election_questions(flow)
     year_raw = supplied.get(YEAR_QUESTION_ID, "")
-    year = validate_widget_answer(questions[YEAR_QUESTION_ID], year_raw)
+    year = validate_widget_answer(questions[YEAR_QUESTION_ID], year_raw, authority=authority)
     stated = tuple(question_id for question_id in _STATED_QUESTION_IDS if question_id in supplied)
     if not stated:
         return ()
@@ -71,7 +74,7 @@ def election_changes(flow: WizardFlow, supplied: Mapping[str, str]) -> tuple[Use
     changes: list[UserProfileFact] = []
     for question_id in stated:
         question = questions[question_id]
-        answer = validate_widget_answer(question, supplied[question_id])
+        answer = validate_widget_answer(question, supplied[question_id], authority=authority)
         if question.profile_key is None:
             raise ValueError(f"election question {question_id!r} must be bound to a profile path")
         stated_fact = {"path": question.profile_key, "value": answer or None, **window}

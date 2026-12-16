@@ -15,6 +15,7 @@ import pytest
 
 from ....core.aggregation import BindingSourceKind
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision_sources import CalculationSourceIssue
 from ....domain.modelos.verification_report import ModeloVerificationFinding
@@ -49,10 +50,11 @@ def _issue(transaction_id: str) -> CalculationSourceIssue:
 
 def _verify(
     rows: tuple[Transaction, ...],
+    operation: PinnedAuthorityOperation,
 ) -> tuple[list[ModeloVerificationFinding], dict[int, ModeloPreconditionFailure]]:
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(rows),
+        catalogue=TransactionCatalogue.from_transactions(rows, authority=operation),
     )
     work, target = work_and_target(repository.bucket_id, tuple(_issue(row.transaction_id) for row in rows))
     findings: list[ModeloVerificationFinding] = []
@@ -64,6 +66,7 @@ def _verify(
         rectification_evidence_recordable=False,
         findings=findings,
         failures_by_finding_id=failures,
+        operation=operation,
     )
     return findings, failures
 
@@ -79,9 +82,10 @@ _SENTENCES = {
 @pytest.mark.parametrize("language", list(OutputLanguage))
 def test_the_finding_carries_base_rate_expected_and_recorded_cuota_in_the_requested_language(
     language: OutputLanguage,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     bad = _row("bad", base="100.00", rate="0.21", cuota="25.00")
-    findings, failures = _verify((bad,))
+    findings, failures = _verify((bad,), operation=operation)
 
     (finding,) = findings
     assert finding.message_locale_key == _KEY
@@ -93,11 +97,13 @@ def test_the_finding_carries_base_rate_expected_and_recorded_cuota_in_the_reques
     assert bad.transaction_id not in text
 
 
-def test_only_the_disagreeing_rows_get_a_figure_finding_and_the_rest_keep_the_general_one() -> None:
+def test_only_the_disagreeing_rows_get_a_figure_finding_and_the_rest_keep_the_general_one(
+    operation: PinnedAuthorityOperation,
+) -> None:
     bad = _row("bad", base="100.00", rate="0.21", cuota="25.00")
     within_a_cent = _row("cent", base="200.00", rate="0.10", cuota="20.01")
     other_bad = _row("other", base="200.00", rate="0.10", cuota="30.00")
-    findings, _failures = _verify((bad, within_a_cent, other_bad))
+    findings, _failures = _verify((bad, within_a_cent, other_bad), operation=operation)
 
     figured = {
         finding.message_facts["transaction_ids"]: finding for finding in findings if finding.message_locale_key == _KEY
@@ -110,9 +116,9 @@ def test_only_the_disagreeing_rows_get_a_figure_finding_and_the_rest_keep_the_ge
     assert general.message_facts["source_ref_ids"] == f"transaction:{within_a_cent.transaction_id}"
 
 
-def test_a_row_whose_cuota_agrees_leaves_only_the_general_finding() -> None:
+def test_a_row_whose_cuota_agrees_leaves_only_the_general_finding(operation: PinnedAuthorityOperation) -> None:
     fine = _row("fine", base="100.00", rate="0.21", cuota="21.00")
-    findings, _failures = _verify((fine,))
+    findings, _failures = _verify((fine,), operation=operation)
 
     assert [finding.message_locale_key for finding in findings] != [_KEY]
     assert all(finding.message_locale_key != _KEY for finding in findings)

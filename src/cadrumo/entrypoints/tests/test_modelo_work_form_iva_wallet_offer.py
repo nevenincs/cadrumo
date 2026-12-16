@@ -69,7 +69,7 @@ def test_an_uncalculated_form_offers_the_wallet_exactly_where_its_revision_decla
 def test_the_offer_follows_the_revisions_own_bindings_and_not_the_modelo_number() -> None:
     with bundled_indexed_authority().operation() as operation:
         offering = operation.revision_for_context("303", filing_year=2025, period="1T")
-        assert revision_offers_iva_wallet(modelo_id="303", revision=offering) is True
+        assert revision_offers_iva_wallet(modelo_id="303", revision=offering, authority=operation) is True
         without_wallet_binding = offering.model_copy(
             update={
                 "bindings": tuple(
@@ -77,6 +77,8 @@ def test_the_offer_follows_the_revisions_own_bindings_and_not_the_modelo_number(
                 )
             }
         )
-        assert revision_offers_iva_wallet(modelo_id="303", revision=without_wallet_binding) is False
+        assert (
+            revision_offers_iva_wallet(modelo_id="303", revision=without_wallet_binding, authority=operation) is False
+        )
         silent = operation.revision_for_context("130", filing_year=2025, period="1T")
-        assert revision_offers_iva_wallet(modelo_id="130", revision=silent) is False
+        assert revision_offers_iva_wallet(modelo_id="130", revision=silent, authority=operation) is False

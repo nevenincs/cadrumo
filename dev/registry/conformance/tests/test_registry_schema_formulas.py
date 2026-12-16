@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -207,7 +208,7 @@ def test_revision_without_casillas_is_registry_validation_failure() -> None:
         RegistryValidationError,
         match="revision must declare at least one casilla",
     ):
-        validate_revision(modelo, catalogues, empty_revision)
+        validate_revision(modelo, catalogues, empty_revision, authority=pinned_operation_for_tests())
 
 
 def test_model_law_coverage_ledger_does_not_count_layout_source_as_guidance() -> None:
@@ -337,7 +338,9 @@ def test_validation_requires_source_integrity(tmp_path: Path) -> None:
     modelo, catalogues = committed_registry()
 
     with pytest.raises(RegistryValidationError, match=r"missing (extracted )?corpus"):
-        RegistryValidator(catalogues, source_root=tmp_path).validate_modelo(modelo)
+        RegistryValidator(catalogues, source_root=tmp_path).validate_modelo(
+            modelo, authority=pinned_operation_for_tests()
+        )
 
 
 def test_validator_rejects_duplicate_formula_targets() -> None:
@@ -347,7 +350,7 @@ def test_validator_rejects_duplicate_formula_targets() -> None:
     mutated = revision.model_copy(update={"formulas": (*revision.formulas, duplicate)})
 
     with pytest.raises(RegistryValidationError, match="duplicate formula target"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_formula_id_matching_casilla_id() -> None:
@@ -365,7 +368,7 @@ def test_validator_rejects_formula_id_matching_casilla_id() -> None:
     mutated = revision.model_copy(update={"casillas": casillas, "formulas": formulas})
 
     with pytest.raises(RegistryValidationError, match=f"duplicate registry id '{formula.target_casilla_id}'"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_reports_casilla_binding_id_collision_owners() -> None:
@@ -379,7 +382,7 @@ def test_validator_reports_casilla_binding_id_collision_owners() -> None:
         RegistryValidationError,
         match=rf"duplicate registry id '{re.escape(collision_id)}' shared by casilla, binding",
     ):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_formula_target_mismatch() -> None:
@@ -390,7 +393,7 @@ def test_validator_rejects_formula_target_mismatch() -> None:
     mutated = revision.model_copy(update={"formulas": (mismatched_formula, *revision.formulas[1:])})
 
     with pytest.raises(RegistryValidationError, match=f"targeting '{NUMERIC_CASILLA_01}'"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.parametrize("authority_grade", [RegistryAuthorityGrade.FILING, RegistryAuthorityGrade.APPLICABILITY])
@@ -404,7 +407,7 @@ def test_validator_requires_workbook_parity_for_filing_or_declared_layout(
     )
 
     with pytest.raises(RegistryValidationError, match="must declare official workbook parity coverage"):
-        validate_revision(modelo, catalogues, revision)
+        validate_revision(modelo, catalogues, revision, authority=pinned_operation_for_tests())
 
 
 def test_modelo_file_rejects_formula_workbook_without_runner(tmp_path: Path) -> None:
@@ -431,7 +434,7 @@ def test_validator_rejects_formula_workbook_without_executable_parity_source() -
     mutated = revision.model_copy(update={"workbook_parity_refs": (workbook,)})
 
     with pytest.raises(RegistryValidationError, match="requires executable parity evidence source"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_layout_workbook_without_layout_authority_source() -> None:
@@ -449,7 +452,7 @@ def test_validator_rejects_layout_workbook_without_layout_authority_source() -> 
     )
 
     with pytest.raises(RegistryValidationError, match="requires layout_authority source evidence"):
-        validate_revision(modelo, mutated_catalogues, revision)
+        validate_revision(modelo, mutated_catalogues, revision, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_formula_without_official_source_guidance() -> None:
@@ -464,7 +467,7 @@ def test_validator_rejects_formula_without_official_source_guidance() -> None:
     mutated = revision.model_copy(update={"formulas": formulas})
 
     with pytest.raises(RegistryValidationError, match="requires official_source_guidance source evidence"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_formula_citation_missing_from_official_source() -> None:
@@ -482,7 +485,7 @@ def test_validator_rejects_formula_citation_missing_from_official_source() -> No
     mutated = revision.model_copy(update={"formulas": formulas})
 
     with pytest.raises(RegistryValidationError, match=r"source citation .* missing text"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_binding_citation_missing_from_official_source() -> None:
@@ -496,4 +499,4 @@ def test_validator_rejects_binding_citation_missing_from_official_source() -> No
     mutated = with_binding(revision, binding.model_copy(update={"source_citations": bad_citations}))
 
     with pytest.raises(RegistryValidationError, match=r"source citation .* missing text"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())

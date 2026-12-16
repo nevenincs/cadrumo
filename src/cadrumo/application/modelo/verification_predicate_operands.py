@@ -11,6 +11,7 @@ from ...core.casilla_id import CasillaId
 from ...core.casilla_value_absence import AbsentCasillaReading
 from ...core.money.rounding import CENT
 from ...core.parsing.dates import parse_date
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_verification import ParsedVerificationPredicate
 from ...domain.deadlines.models import TaxpayerProfile
 from .action_errors import ModeloPredicateDateRequiredError
@@ -90,7 +91,9 @@ def roll_forward_balance_reconciles(
     return abs(closing - expected) <= CENT
 
 
-def profile_flag(profile: TaxpayerProfile, field: str, fact_date: _date | None) -> bool:
+def profile_flag(
+    profile: TaxpayerProfile, field: str, fact_date: _date | None, *, authority: GovernedFactSource
+) -> bool:
     """Read one named profile flag; the EU/EEA status is a fact of ``fact_date``.
 
     Parameter types: ``profile`` (:class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`).
@@ -103,7 +106,7 @@ def profile_flag(profile: TaxpayerProfile, field: str, fact_date: _date | None) 
                 context={"fact": field},
                 precondition_verdict=caller_defect_verdict("predicate_date"),
             )
-        return profile.ue_eee_status_on(fact_date)
+        return profile.ue_eee_status_on(fact_date, authority=authority)
     return bool(getattr(profile, field, False))
 
 

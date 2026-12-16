@@ -44,7 +44,7 @@ def test_catalogue_covers_every_iva_category(
 
 
 def test_catalogue_has_at_least_33_citations(catalogue: IvaCatalogue) -> None:
-    total = sum(len(regulation.citations) for regulation in catalogue)
+    total = sum(len(regulation.citations) for regulation in catalogue.values())
     assert total >= 33
 
 
@@ -59,7 +59,7 @@ def test_every_citation_states_its_grounding_and_carries_the_evidence_for_it(cat
 
     Both branches below can fail, which is the point.
     """
-    for regulation in catalogue:
+    for regulation in catalogue.values():
         for citation in regulation.citations:
             if citation.grounding is CitationGrounding.VERIFIED:
                 assert citation.quoted_text.strip(), (
@@ -93,7 +93,7 @@ def test_every_committed_regulation_has_citations_unless_legal_basis_exempt(cata
     """
     assert len(catalogue) > 0, "IVA regulation catalogue must be non-empty for citation check to mean anything"
     checked = 0
-    for regulation in catalogue:
+    for regulation in catalogue.values():
         if regulation.legal_basis_exempt:
             assert not regulation.citations, regulation.category.value
         else:
@@ -103,5 +103,5 @@ def test_every_committed_regulation_has_citations_unless_legal_basis_exempt(cata
 
 
 def test_unknown_category_is_the_sole_legal_basis_exempt_regulation(catalogue: IvaCatalogue) -> None:
-    exempt = [regulation.category for regulation in catalogue if regulation.legal_basis_exempt]
+    exempt = [regulation.category for regulation in catalogue.values() if regulation.legal_basis_exempt]
     assert exempt == [IvaCategory("unknown")]

@@ -495,7 +495,6 @@
 "errors.integrity.filing_export_modelo100_comunidad_prefix_missing": "Falta el prefijo del bloque de comunidad elegido por el registro. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
 "errors.integrity.filing_export_modelo100_comunidad_total_missing": "Falta la casilla de total de comunidad elegida por el registro. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
 "errors.integrity.filing_export_modelo100_declarations_not_mapping": "Las declaraciones XML del modelo 100 seleccionadas no son un hecho de tipo mapa. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
-"errors.integrity.filing_export_modelo100_declarations_unpinned": "Las declaraciones de exportación XML del modelo 100 necesitan una operación fijada a una generación de la autoridad. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
 "errors.integrity.filing_export_modelo100_declarations_unresolved": "No se resolvieron las declaraciones XML del modelo 100. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
 "errors.integrity.filing_export_modelo100_sign_declarations_incomplete": "Las declaraciones de signo XML elegidas por el registro están incompletas. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
 "errors.integrity.filing_export_payload_consumer_unavailable": "El consumidor del contenido de la exportación no está disponible. La aplicación lo deriva de su propio diseño de exportación, así que ningún cambio en tus datos lo corrige.",
@@ -928,6 +927,7 @@
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "El lector de documentos respondió en un formato que este comando no ha podido leer, así que no se ha tomado nada del documento. No se ha guardado nada; vuelve a ejecutar el comando y, si sigue ocurriendo, lo que hay que cambiar es el modelo lector.",
 "errors.refused.refused_ledger_import_rows_invalid": "El extracto tiene filas que no son movimientos válidos, así que no se ha importado.",
 "errors.refused.refused_ledger_own_account_register_validation": "Una cuenta bancaria propia o su designación no superó la validación.",
+"errors.refused.refused_ledger_write_invalid": "Este movimiento incumple una regla del libro, así que no se ha guardado nada. Corrígelo y vuelve a intentarlo.",
 "errors.refused.refused_live_borrador_snapshot_not_found": "No existe ningún snapshot del borrador de Modelo 100 con el identificador indicado.",
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No existe ningún snapshot de expedientes con el identificador indicado.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No existe ninguna captura de justificante",
@@ -1128,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6ae21efd0a646840e313dfc5cd7e9072f969c41029e92057c41b2d3fc69c7622"
+"source_sha256": "d77f07e87cebe90d664af96e1527d80a86ba157c428e536234e5f8c5dc17467b"
 }

@@ -21,6 +21,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -39,6 +40,7 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.tests.write_unit_recorder import WriteUnitRecorder
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .issued_invoice_support import paid_servicios_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -51,7 +53,7 @@ def test_link_invoice_transaction_repositories_binds_both_catalogues_to_requeste
     tmp_path: Path,
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
 
         result = link_invoice_transaction_repositories(
             bucket_id=profile.bucket_id,
@@ -59,12 +61,17 @@ def test_link_invoice_transaction_repositories_binds_both_catalogues_to_requeste
             transaction_id=transaction.transaction_id.upper(),
             invoice_repository=InvoiceCatalogueRepository(bucket_id=profile.bucket_id),
             transaction_repository=TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+            operation=pinned_operation_for_tests(),
         )
 
-        reloaded_invoice = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load().get(invoice.invoice_id)
+        reloaded_invoice = (
+            InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
+            .load(operation=pinned_operation_for_tests())
+            .get(invoice.invoice_id)
+        )
         reloaded_transaction = (
             TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            .load()
+            .load(operation=pinned_operation_for_tests())
             .get(
                 transaction.transaction_id,
             )
@@ -83,7 +90,7 @@ def test_link_commits_both_catalogues_in_one_write_transaction(tmp_path: Path) -
     catalogue committed first would keep its half of the link.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         recorder = WriteUnitRecorder(profile.repository.engine)
 
         with recorder.recording():
@@ -93,12 +100,15 @@ def test_link_commits_both_catalogues_in_one_write_transaction(tmp_path: Path) -
                 transaction_id=transaction.transaction_id,
                 invoice_repository=InvoiceCatalogueRepository(bucket_id=profile.bucket_id),
                 transaction_repository=TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+                operation=pinned_operation_for_tests(),
             )
 
         assert recorder.commits_between_writes() == 0
 
-        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load()
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
+        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
+            operation=pinned_operation_for_tests()
+        )
         assert verify_link_consistency(invoices, transactions) == ()
 
 
@@ -111,20 +121,20 @@ def test_split_write_shape_commits_between_the_two_catalogues(tmp_path: Path) ->
     make the assertion above vacuous.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         invoices_repo = InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
         transactions_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         result = link_invoice_transaction_catalogues(
-            invoices_repo.load(),
-            transactions_repo.load(),
+            invoices_repo.load(operation=pinned_operation_for_tests()),
+            transactions_repo.load(operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
         recorder = WriteUnitRecorder(profile.repository.engine)
 
         with recorder.recording():
-            invoices_repo.save(result.invoices)
-            transactions_repo.save(result.transactions)
+            invoices_repo.save(result.invoices, operation=pinned_operation_for_tests())
+            transactions_repo.save(result.transactions, operation=pinned_operation_for_tests())
 
         assert recorder.commits_between_writes() >= 1
 
@@ -138,18 +148,20 @@ def test_mid_batch_failure_rolls_back_both_catalogues(tmp_path: Path) -> None:
     transaction rows. Both sides must roll back together.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         invoices_repo = InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
         transactions_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        opened = invoices_repo.load()
+        opened = invoices_repo.load(operation=pinned_operation_for_tests())
         result = link_invoice_transaction_catalogues(
             opened,
-            transactions_repo.load(),
+            transactions_repo.load(operation=pinned_operation_for_tests()),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
         (invoice_write,) = invoices_repo.guarded_row_writes(
-            tuple(opened.invoices.values()), tuple(result.invoices.invoices.values())
+            tuple(opened.invoices.values()),
+            tuple(result.invoices.invoices.values()),
+            operation=pinned_operation_for_tests(),
         )
         conflicting_invoice_write = invoice_write.model_copy(
             update={"expected_revision_id": _STALE_REVISION_ID},
@@ -157,12 +169,13 @@ def test_mid_batch_failure_rolls_back_both_catalogues(tmp_path: Path) -> None:
 
         with pytest.raises(SecureObjectRevisionConflictError):
             transactions_repo.save_with_secure_object_writes(
-                result.transactions,
-                (conflicting_invoice_write,),
+                result.transactions, (conflicting_invoice_write,), operation=pinned_operation_for_tests()
             )
 
-        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load()
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
+        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
+            operation=pinned_operation_for_tests()
+        )
         stored_invoice = invoices.get(invoice.invoice_id)
         stored_transaction = transactions.get(transaction.transaction_id)
         assert stored_invoice is not None
@@ -180,7 +193,7 @@ def test_link_roundtrips_every_populated_field_through_both_catalogues(tmp_path:
     surfaces as inequality rather than hiding behind a default.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
 
         result = link_invoice_transaction_repositories(
             bucket_id=profile.bucket_id,
@@ -188,10 +201,13 @@ def test_link_roundtrips_every_populated_field_through_both_catalogues(tmp_path:
             transaction_id=transaction.transaction_id,
             invoice_repository=InvoiceCatalogueRepository(bucket_id=profile.bucket_id),
             transaction_repository=TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+            operation=pinned_operation_for_tests(),
         )
 
-        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load()
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
+        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
+            operation=pinned_operation_for_tests()
+        )
         assert invoices.get(invoice.invoice_id) == result.invoices.get(invoice.invoice_id)
         assert transactions.get(transaction.transaction_id) == result.transactions.get(transaction.transaction_id)
 
@@ -205,23 +221,27 @@ def test_one_sided_link_on_disk_is_reported_as_inconsistent(tmp_path: Path) -> N
     exposes must name it.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        invoice, transaction = _seed(profile.bucket_id)
+        invoice, transaction = _seed(profile.bucket_id, operation=pinned_operation_for_tests())
         result = link_invoice_transaction_repositories(
             bucket_id=profile.bucket_id,
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
             invoice_repository=InvoiceCatalogueRepository(bucket_id=profile.bucket_id),
             transaction_repository=TransactionCatalogueRepository(bucket_id=profile.bucket_id),
+            operation=pinned_operation_for_tests(),
         )
 
         # Roll the transaction side back to its unlinked form, leaving the
         # invoice side citing it: the exact one-sided state a torn write leaves.
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-            TransactionCatalogue.from_transactions([transaction]),
+            TransactionCatalogue.from_transactions([transaction], authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
         )
 
-        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load()
-        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
+        invoices = InvoiceCatalogueRepository(bucket_id=profile.bucket_id).load(operation=pinned_operation_for_tests())
+        transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load(
+            operation=pinned_operation_for_tests()
+        )
         assert transactions.get(transaction.transaction_id) != result.transactions.get(transaction.transaction_id)
         inconsistencies = verify_link_consistency(invoices, transactions)
         assert len(inconsistencies) == 1
@@ -230,12 +250,14 @@ def test_one_sided_link_on_disk_is_reported_as_inconsistent(tmp_path: Path) -> N
         assert inconsistencies[0].direction is LinkInconsistencyDirection.INVOICE_ONLY
 
 
-def _seed(bucket_id: str) -> tuple[Invoice, Transaction]:
+def _seed(bucket_id: str, *, operation: PinnedAuthorityOperation) -> tuple[Invoice, Transaction]:
     """Persist one unlinked invoice and one unlinked transaction."""
     invoice = _invoice()
     transaction = _transaction()
-    InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]))
-    TransactionCatalogueRepository(bucket_id=bucket_id).save(TransactionCatalogue.from_transactions([transaction]))
+    InvoiceCatalogueRepository(bucket_id=bucket_id).save(build_invoice_catalogue([invoice]), operation=operation)
+    TransactionCatalogueRepository(bucket_id=bucket_id).save(
+        TransactionCatalogue.from_transactions([transaction], authority=operation), operation=operation
+    )
     return invoice, transaction
 
 

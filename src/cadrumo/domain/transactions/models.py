@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping, ValuesView
 from datetime import date, datetime
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Annotated, Self, override
+from typing import Annotated, Self
 from weakref import WeakValueDictionary
 
 from pydantic import (
@@ -164,7 +164,7 @@ class _StoredRow:
 
     It names the admission checks such a row may skip. Validators recognise the
     context by identity of this private class, so no dictionary, flag or
-    ambient state reaches it: the instances below are passed only by
+    ambient state reaches it: it is built only by
     :func:`validate_authenticated_stored_transaction_json` and
     :func:`validate_stored_transaction_json`.
     """
@@ -175,7 +175,7 @@ class _StoredRow:
         self,
         skipped_checks: frozenset[str],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> None:
         self.skipped_checks = skipped_checks
         self.authority = authority
@@ -196,15 +196,15 @@ _IVA_RATE_FRACTION_CHECK = "iva_rate_fraction"
 #: such as ``21``. Reading it never refuses either: the row loads as stored, the
 #: IVA aggregation gate refuses that rate as unsupported and names the row, and
 #: the operator corrects it through the ledger edit, whose patch states a fraction.
-_STORED_ROW = _StoredRow(frozenset({_FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK}))
+_STORED_ROW_SKIPPED_CHECKS = frozenset({_FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK})
 
 #: The derived-id re-hash re-proves what the store's binding already proves:
 #: the transaction id is the object key the AEAD authenticates, and the
 #: repository asserts the decoded id equals the addressed key. Every dated
 #: registry rule stays, because a stored row does not record the authority
 #: generation it was admitted under.
-_AUTHENTICATED_STORED_ROW = _StoredRow(
-    frozenset({_DERIVED_TRANSACTION_ID_CHECK, _FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK})
+_AUTHENTICATED_STORED_ROW_SKIPPED_CHECKS = frozenset(
+    {_DERIVED_TRANSACTION_ID_CHECK, _FIGURES_WITHOUT_BUSINESS_CHECK, _IVA_RATE_FRACTION_CHECK}
 )
 
 
@@ -248,7 +248,7 @@ def validate_authenticated_stored_transaction_json[ModelT: BaseModel](
     selected = require_explicit_authority(authority, subject="validate_authenticated_stored_transaction_json")
     loaded = model.model_validate_json(
         payload,
-        context=_StoredRow(_AUTHENTICATED_STORED_ROW.skipped_checks, authority=selected),
+        context=_StoredRow(_AUTHENTICATED_STORED_ROW_SKIPPED_CHECKS, authority=selected),
     )
     return validate_governed_model(loaded, authority=selected)
 
@@ -278,7 +278,7 @@ def validate_stored_transaction_json[ModelT: BaseModel](
     selected = require_explicit_authority(authority, subject="validate_stored_transaction_json")
     loaded = model.model_validate_json(
         payload,
-        context=_StoredRow(_STORED_ROW.skipped_checks, authority=selected),
+        context=_StoredRow(_STORED_ROW_SKIPPED_CHECKS, authority=selected),
     )
     return validate_governed_model(loaded, authority=selected)
 
@@ -1226,31 +1226,16 @@ class BucketTransactionRef(BaseModel):
         return trimmed
 
 
-def _json_catalogue_member(
-    value: object,
-    *,
-    authority: GovernedFactSource | None = None,
-) -> Transaction:
-    """Validate one catalogue member decoded from JSON text as that text."""
-    if authority is not None:
-        return load_transaction_json(json.dumps(value), authority=authority)
-    return Transaction.model_validate_json(json.dumps(value))
-
-
 def _mapping_catalogue_input(
     data: Mapping[object, object],
     *,
-    json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    member: Callable[[object], Transaction],
 ) -> dict[str, object]:
     payload = string_keyed_mapping(data)
     wrapped = "transactions" in payload
     members = payload["transactions"] if wrapped else payload
     if is_object_mapping(members):
-        members = {
-            key: _catalogue_transaction(value, json_mode=json_mode, authority=authority)
-            for key, value in string_keyed_mapping(members).items()
-        }
+        members = {key: member(value) for key, value in string_keyed_mapping(members).items()}
     return {**payload, "transactions": members} if wrapped else {"transactions": members}
 
 
@@ -1258,28 +1243,49 @@ def _catalogue_transaction(
     item: object,
     *,
     json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Transaction:
-    if isinstance(item, Transaction):
-        if authority is None:
-            return item
-        return item if _VALIDATED_ROWS.get(id(item)) is item else validate_transaction(item, authority=authority)
+    """Load one raw catalogue member; one decoded from JSON text is validated as that text."""
     if json_mode:
-        return _json_catalogue_member(item, authority=authority)
-    if authority is not None:
-        return load_transaction(item, authority=authority)
-    return Transaction.model_validate(item)
+        return load_transaction_json(json.dumps(item), authority=authority)
+    return load_transaction(item, authority=authority)
+
+
+def _catalogue_member_loader(
+    *,
+    json_mode: bool,
+    authority: GovernedFactSource | None,
+) -> Callable[[object], Transaction]:
+    """Admit catalogue members: an instance as it stands, a raw payload only with the decode authority.
+
+    A validated instance needs no authority to join a catalogue; under a decode
+    authority an instance not admitted by this process is validated against it.
+    A raw payload is loaded only against the authority its decode context
+    carries, and refused without one.
+    """
+
+    def member(item: object) -> Transaction:
+        if isinstance(item, Transaction):
+            if authority is None or _VALIDATED_ROWS.get(id(item)) is item:
+                return item
+            return validate_transaction(item, authority=authority)
+        if authority is None:
+            raise TransactionValidationError(
+                "a transaction catalogue payload member requires the authority of its decode context"
+            )
+        return _catalogue_transaction(item, json_mode=json_mode, authority=authority)
+
+    return member
 
 
 def _iterable_catalogue_input(
     data: object,
     *,
-    json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    member: Callable[[object], Transaction],
 ) -> dict[str, object]:
     transactions: dict[str, Transaction] = {}
     for item in OBJECT_TUPLE_ADAPTER.validate_python(data):
-        transaction = _catalogue_transaction(item, json_mode=json_mode, authority=authority)
+        transaction = member(item)
         if transaction.transaction_id in transactions:
             raise TransactionValidationError(f"duplicate transaction_id: {transaction.transaction_id}")
         transactions[transaction.transaction_id] = transaction
@@ -1320,11 +1326,11 @@ class TransactionCatalogue(BaseModel):
         """
         if isinstance(data, cls):
             return data
-        authority = authority_from_context(info.context)
+        member = _catalogue_member_loader(json_mode=info.mode == "json", authority=authority_from_context(info.context))
         if is_object_mapping(data):
-            return _mapping_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
+            return _mapping_catalogue_input(data, member=member)
         if _is_catalogue_iterable(data):
-            return _iterable_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
+            return _iterable_catalogue_input(data, member=member)
         return data
 
     @model_validator(mode="after")
@@ -1357,22 +1363,20 @@ class TransactionCatalogue(BaseModel):
         cls,
         transactions: Iterable[Transaction | Mapping[str, object]],
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Build a catalogue from an iterable of transactions.
 
         Args:
             transactions: Transactions or transaction payloads to load.
-            authority: Optional explicit governed-fact source.
+            authority: Governed-fact source the rows are validated against.
 
         Returns:
             A validated immutable transaction catalogue.
         """
-        if authority is not None:
-            selected = require_explicit_authority(authority, subject="TransactionCatalogue.from_transactions")
-            catalogue = cls.model_validate(tuple(transactions), context=authority_context(selected))
-            return validate_governed_model(catalogue, authority=selected, recursive=False)
-        return cls.model_validate(tuple(transactions))
+        selected = require_explicit_authority(authority, subject="TransactionCatalogue.from_transactions")
+        catalogue = cls.model_validate(tuple(transactions), context=authority_context(selected))
+        return validate_governed_model(catalogue, authority=selected, recursive=False)
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
         """Validate every catalogue transaction against ``authority``."""
@@ -1388,11 +1392,6 @@ class TransactionCatalogue(BaseModel):
         if all(validated[key] is transaction for key, transaction in self.transactions.items()):
             return self
         return self.model_copy(update={"transactions": MappingProxyType(validated)})
-
-    @override
-    def __iter__(self) -> Iterator[Transaction]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Transaction records, not BaseModel field-value tuples
-        """Iterate over catalogue transactions."""
-        return iter(self.transactions.values())
 
     def __len__(self) -> int:
         """Return the number of transactions in the catalogue."""
@@ -1417,9 +1416,9 @@ class TransactionCatalogue(BaseModel):
         """
         return self.transactions.get(transaction_id)
 
-    def values(self) -> Iterator[Transaction]:
-        """Iterate over catalogue :class:`Transaction` records."""
-        return iter(self.transactions.values())
+    def values(self) -> ValuesView[Transaction]:
+        """Return a live view over every catalogue :class:`Transaction` record."""
+        return self.transactions.values()
 
 
 def _fill_governed_defaults_for_mapping(data: object, *, authority: GovernedFactSource) -> object:

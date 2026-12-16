@@ -38,7 +38,12 @@ def test_preflight_repository_path_loads_bucket_catalogue(secure_objects: Secure
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         objects = secure_objects
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        repository.save(TransactionCatalogue.from_transactions((preflight_transaction("row-ready"),)))
+        repository.save(
+            TransactionCatalogue.from_transactions(
+                (preflight_transaction("row-ready"),), authority=_authority_operation_for_test
+            ),
+            operation=_authority_operation_for_test,
+        )
 
         report = preflight_ledger_tax_readiness(
             bucket_id=_BUCKET_ID,
@@ -58,7 +63,10 @@ def test_preflight_default_repository_loads_active_runtime_bucket(tmp_path: Path
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
             TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
-                TransactionCatalogue.from_transactions((preflight_transaction("row-ready"),)),
+                TransactionCatalogue.from_transactions(
+                    (preflight_transaction("row-ready"),), authority=_authority_operation_for_test
+                ),
+                operation=_authority_operation_for_test,
             )
 
             report = preflight_ledger_tax_readiness(

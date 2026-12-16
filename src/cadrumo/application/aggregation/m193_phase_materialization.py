@@ -31,7 +31,7 @@ from ...domain.calculations.registry.governed_fact_boundary import (
     create_governed_model,
     require_explicit_authority,
 )
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.calculations.registry.withholding_party_rows import PENDING_PERCEPTOR_NAME, PENDING_PERCEPTOR_NIF
 from .retenciones import Modelo193CapitalDetail, RetencionObservation
@@ -234,7 +234,7 @@ def materialize_modelo_193_disclosure_phases(
     *,
     filing_year: int,
     pending_disclosure_years: frozenset[int],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Modelo193PhaseRow, ...]:
     """Derive active pending and later-settlement disclosure rows.
 
@@ -246,7 +246,6 @@ def materialize_modelo_193_disclosure_phases(
     a second row to Modelo 123; a later settlement is a disclosure phase of the
     same allocation.
     """
-    selected = require_governed_fact_authority(authority, subject="materialize_modelo_193_disclosure_phases")
     rows: list[Modelo193PhaseRow] = []
     seen_allocations: set[tuple[str, str, str]] = set()
     for observation in observations:
@@ -264,7 +263,7 @@ def materialize_modelo_193_disclosure_phases(
             capital,
             filing_year=filing_year,
             recognized_on=recognized_on,
-            authority=selected,
+            authority=authority,
         )
         if row is not None:
             rows.append(row)

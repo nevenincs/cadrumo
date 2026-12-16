@@ -91,6 +91,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...core.percentage import Percentage
 from ...core.registry_token import StrictRegistryToken
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import ProrrataInputError
 from .prorrata_especial_parameters import ProrrataEspecialMandatoryParameters
 
@@ -132,27 +133,27 @@ class ProrrataRegime(str):
 
 
 def _require_registry_prorrata_regime(
-    value: object,
-    *,
-    effective_date: date | None = None,
+    value: object, *, effective_date: date | None = None, authority: GovernedFactSource
 ) -> ProrrataRegime:
     """Resolve one regime token through the dated facts authority."""
     from ..calculations.registry.errors import RegistryValidationError
     from ..calculations.registry.prorrata_regime import require_prorrata_regime
 
     try:
-        return require_prorrata_regime(value, effective_date=effective_date)
+        return require_prorrata_regime(value, effective_date=effective_date, authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
 
 
-def _default_registry_prorrata_regime(*, effective_date: date | None = None) -> ProrrataRegime:
+def _default_registry_prorrata_regime(
+    *, effective_date: date | None = None, authority: GovernedFactSource
+) -> ProrrataRegime:
     """Resolve the policy fact's declared default regime without a fallback."""
     from ..calculations.registry.errors import RegistryValidationError
     from ..calculations.registry.prorrata_regime import resolve_prorrata_regime_catalogue
 
     try:
-        return resolve_prorrata_regime_catalogue(effective_date=effective_date).default_regime
+        return resolve_prorrata_regime_catalogue(effective_date=effective_date, authority=authority).default_regime
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
 
@@ -172,16 +173,14 @@ class InputClassification(_ProrrataRegistryToken):
 
 
 def _require_registry_prorrata_kind(
-    value: object,
-    *,
-    effective_date: date | None = None,
+    value: object, *, effective_date: date | None = None, authority: GovernedFactSource
 ) -> ProrrataKind:
     """Resolve one lifecycle token through the dated 0116 facts authority."""
     from ..calculations.registry.errors import RegistryValidationError
     from ..calculations.registry.prorrata_vocabulary import require_prorrata_kind
 
     try:
-        return require_prorrata_kind(value, effective_date=effective_date)
+        return require_prorrata_kind(value, effective_date=effective_date, authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
 
@@ -247,10 +246,15 @@ class ProrrataResult(_ProrrataStrictFrozen):
         # sub-period or is annual-only.  The period grammar itself remains a
         # structural contract of this result model.
         from ..calculations.registry.errors import RegistryValidationError
+        from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
         from ..calculations.registry.prorrata_vocabulary import resolve_prorrata_kind_definition
 
         try:
-            definition = resolve_prorrata_kind_definition(self.kind, effective_date=date(self.year, 1, 1))
+            definition = resolve_prorrata_kind_definition(
+                self.kind,
+                effective_date=date(self.year, 1, 1),
+                authority=require_governed_fact_authority(None, subject="prorrata result kind"),
+            )
         except RegistryValidationError as exc:
             raise ProrrataInputError(str(exc)) from exc
         if definition.period_required and self.period is None:
@@ -359,7 +363,7 @@ def _canonical_prorrata_reference_id(
     return f"{base}:{sector_id}" if sector_id is not None else base
 
 
-def validate_prorrata_reference(reference_id: str) -> ProrrataReference:
+def validate_prorrata_reference(reference_id: str, *, authority: GovernedFactSource) -> ProrrataReference:
     """Parse and validate a legal IVA prorrata reference id and return a :class:`ProrrataReference`.
 
     The accepted id shape is ``prorrata:{year}:{kind}:{regime}``, plus
@@ -387,11 +391,11 @@ def validate_prorrata_reference(reference_id: str) -> ProrrataReference:
         raise ProrrataInputError(f"prorrata_reference year must be an integer: {parts[1]!r}") from exc
     _validate_year(year)
     try:
-        kind = _require_registry_prorrata_kind(parts[2], effective_date=date(year, 1, 1))
+        kind = _require_registry_prorrata_kind(parts[2], effective_date=date(year, 1, 1), authority=authority)
     except (ProrrataInputError, ValueError) as exc:
         raise ProrrataInputError(f"unknown prorrata_reference kind: {parts[2]!r}") from exc
     try:
-        regime = _require_registry_prorrata_regime(parts[3], effective_date=date(year, 1, 1))
+        regime = _require_registry_prorrata_regime(parts[3], effective_date=date(year, 1, 1), authority=authority)
     except ValueError as exc:
         raise ProrrataInputError(f"unknown prorrata_reference regime: {parts[3]!r}") from exc
     try:
@@ -416,7 +420,11 @@ def _require_canonical_prorrata_reference_text(value: str) -> str:
     """
     if not value.strip():
         return value
-    return validate_prorrata_reference(value).reference_id
+    from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+    return validate_prorrata_reference(
+        value, authority=require_governed_fact_authority(None, subject="prorrata reference text")
+    ).reference_id
 
 
 ProrrataReferenceText = Annotated[
@@ -431,11 +439,7 @@ Stored rows keep the plain text, so a row saved before this check still loads.
 
 
 def register_entry_prorrata_reference(
-    *,
-    ejercicio: int,
-    regime: str,
-    sector_id: str | None,
-    settled: bool,
+    *, ejercicio: int, regime: str, sector_id: str | None, settled: bool, authority: GovernedFactSource
 ) -> ProrrataReference | None:
     """Name the percentage one register entry holds in force, or ``None`` where no reference can name it.
 
@@ -447,9 +451,11 @@ def register_entry_prorrata_reference(
     from ..calculations.registry.prorrata_vocabulary import definitive_prorrata_kind, provisional_prorrata_kind
 
     effective_date = date(ejercicio, 1, 1)
-    kind = (definitive_prorrata_kind if settled else provisional_prorrata_kind)(effective_date=effective_date)
+    kind = (definitive_prorrata_kind if settled else provisional_prorrata_kind)(
+        effective_date=effective_date, authority=authority
+    )
     try:
-        reference_regime = _require_registry_prorrata_regime(regime, effective_date=effective_date)
+        reference_regime = _require_registry_prorrata_regime(regime, effective_date=effective_date, authority=authority)
         return ProrrataReference(
             reference_id=_canonical_prorrata_reference_id(
                 year=ejercicio, kind=kind, regime=reference_regime, sector_id=sector_id
@@ -492,6 +498,7 @@ def compute_prorrata_general(
     kind: ProrrataKind,
     period: str | None = None,
     sector_id: SectorId | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataResult:
     """Compute the general prorrata percentage for one window.
 
@@ -507,11 +514,11 @@ def compute_prorrata_general(
         A :class:`ProrrataResult` with the computed percentage and inputs.
     """
     _validate_year(year)
-    kind = _require_registry_prorrata_kind(kind, effective_date=date(year, 1, 1))
+    kind = _require_registry_prorrata_kind(kind, effective_date=date(year, 1, 1), authority=authority)
     percentage = _compute_percentage_general(inputs)
     try:
         return ProrrataResult(
-            regime=_default_registry_prorrata_regime(effective_date=date(year, 1, 1)),
+            regime=_default_registry_prorrata_regime(effective_date=date(year, 1, 1), authority=authority),
             kind=kind,
             percentage=percentage,
             inputs=inputs,
@@ -524,8 +531,7 @@ def compute_prorrata_general(
 
 
 def deductible_percentage_for(
-    classification: InputClassification,
-    general_percentage: Decimal,
+    classification: InputClassification, general_percentage: Decimal, *, authority: GovernedFactSource
 ) -> Decimal:
     """Map an input classification to its deductible percentage under LIVA art. 106.Uno.
 
@@ -538,7 +544,7 @@ def deductible_percentage_for(
     from ..calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 
     try:
-        definition = resolve_input_classification_definition(classification)
+        definition = resolve_input_classification_definition(classification, authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
     if definition.uses_general_percentage:
@@ -743,10 +749,7 @@ def _regularizacion_direccion(importe: Decimal) -> RegularizacionProrrataDirecci
 
 
 def compute_prorrata_definitiva_anual(
-    inputs: ProrrataInputs,
-    *,
-    year: int,
-    sector_id: SectorId | None = None,
+    inputs: ProrrataInputs, *, year: int, sector_id: SectorId | None = None, authority: GovernedFactSource
 ) -> ProrrataResult:
     """Compute the year-end DEFINITIVA general prorrata percentage (LIVA arts. 104-105).
 
@@ -768,15 +771,11 @@ def compute_prorrata_definitiva_anual(
     from ..calculations.registry.prorrata_vocabulary import definitive_prorrata_kind
 
     try:
-        definitive_kind = definitive_prorrata_kind(effective_date=date(year, 1, 1))
+        definitive_kind = definitive_prorrata_kind(effective_date=date(year, 1, 1), authority=authority)
     except RegistryValidationError as exc:
         raise ProrrataInputError(str(exc)) from exc
     return compute_prorrata_general(
-        inputs,
-        year=year,
-        kind=definitive_kind,
-        period="annual",
-        sector_id=sector_id,
+        inputs, year=year, kind=definitive_kind, period="annual", sector_id=sector_id, authority=authority
     )
 
 

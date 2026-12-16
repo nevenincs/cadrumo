@@ -214,6 +214,7 @@ def revision_selection_operation_filed_external_without_report(
     bundle: VerificationRepositoryBundle,
     *,
     profile_id: UUID,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Recognize a co-committed AEAT import by its exact filing receipt.
 
@@ -231,7 +232,7 @@ def revision_selection_operation_filed_external_without_report(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     matching = tuple(
         record
-        for record in bundle.filing.load().values()
+        for record in bundle.filing.load(operation=operation).values()
         if _confirmed_external_revision_record(record, revision, unit, profile_id)
     )
     return len(matching) == 1
@@ -257,6 +258,8 @@ def _require_selected_revision_grant_evidence(
     bundle: VerificationRepositoryBundle,
     profile_id: UUID,
     granting: tuple[VerificationReport, ...],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     # The amendment transaction verifies and files its own new revision without
     # creating a standalone VerificationReport. Its recorded amendment identity
@@ -265,7 +268,9 @@ def _require_selected_revision_grant_evidence(
     filed_external_without_report = (
         not granting
         and not filed_amendment_without_report
-        and revision_selection_operation_filed_external_without_report(revision, unit, bundle, profile_id=profile_id)
+        and revision_selection_operation_filed_external_without_report(
+            revision, unit, bundle, profile_id=profile_id, operation=operation
+        )
     )
     if len(granting) > 1 or (
         (revision.verified_at is not None) != bool(granting)
@@ -359,7 +364,9 @@ def _capture(
                 precondition_verdict=unit_verify_verdict("verification_outcome", unit.work_unit_id),
             )
         granting = ()
-    _require_selected_revision_grant_evidence(revision, unit, bundle, payload.profile_id, granting)
+    _require_selected_revision_grant_evidence(
+        revision, unit, bundle, payload.profile_id, granting, operation=authority_operation
+    )
     return ModeloWorkRevisionProjection(
         profile_id=payload.profile_id,
         unit=ModeloWorkMetadataSnapshot.from_work_unit(unit),

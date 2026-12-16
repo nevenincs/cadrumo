@@ -38,6 +38,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.casilla_membership import text_family_casilla_ids
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.profile_bindings import ProfileProvider
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
@@ -486,7 +487,9 @@ def resolve_export_identity(
     if record is None:
         return None
     resolved_schema = operation.profile_schema() if schema is None else schema
-    return identity_from_profile_facts(profile_fact_index(record, resolved_schema), schema=resolved_schema)
+    return identity_from_profile_facts(
+        profile_fact_index(record, resolved_schema), schema=resolved_schema, authority=operation
+    )
 
 
 def load_export_profile_record(
@@ -584,7 +587,7 @@ def resolve_profile_identity_producer_values(
     facts = profile_fact_index(record, resolved_schema)
     return identity_contact_producer_values(
         taxpayer_tax_id=str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip() or None,
-        identity=_taxpayer_identity_from_profile_facts(facts, schema=resolved_schema),
+        identity=_taxpayer_identity_from_profile_facts(facts, schema=resolved_schema, authority=operation),
         contact=_declaration_contact_from_profile_facts(facts, schema=resolved_schema),
     )
 
@@ -608,10 +611,10 @@ def resolve_m303_profile_lexicals(
         return M303ProfileLexicals()
     resolved_schema = operation.profile_schema() if schema is None else schema
     try:
-        profile = projection_for_taxpayer(record, schema=resolved_schema)
+        profile = projection_for_taxpayer(record, schema=resolved_schema, authority=operation)
     except (ProfileError, UserProfileError):
         return M303ProfileLexicals()
-    return m303_profile_lexicals(profile.iva, period)
+    return m303_profile_lexicals(profile.iva, period, authority=operation)
 
 
 def _declaration_contact_from_profile_facts(
@@ -631,13 +634,14 @@ def identity_from_profile_facts(
     facts: Mapping[str, UserProfileFactValue],
     *,
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource,
 ) -> tuple[PresenterIdentity, TaxpayerIdentityFacts] | None:
     """Build the explicit presenter/taxpayer pair from indexed profile facts.
 
     ``None`` exactly when :func:`export_identity_missing_paths` names a fact.
     """
-    identity = _taxpayer_identity_from_profile_facts(facts, schema=schema)
-    if export_identity_missing_paths(facts, schema=schema) or identity.full_name is None:
+    identity = _taxpayer_identity_from_profile_facts(facts, schema=schema, authority=authority)
+    if export_identity_missing_paths(facts, schema=schema, authority=authority) or identity.full_name is None:
         return None
     tax_id = str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip()
     return PresenterIdentity(tax_id=tax_id, full_name=identity.full_name), identity
@@ -647,6 +651,7 @@ def export_identity_missing_paths(
     facts: Mapping[str, UserProfileFactValue],
     *,
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Name the profile facts whose absence leaves the export without the filer's identity.
 
@@ -661,11 +666,11 @@ def export_identity_missing_paths(
     missing: list[str] = []
     if not str(facts.get(IDENTITY_TAX_ID_PATH) or "").strip():
         missing.append(IDENTITY_TAX_ID_PATH)
-    if _taxpayer_identity_from_profile_facts(facts, schema=schema).full_name is None:
+    if _taxpayer_identity_from_profile_facts(facts, schema=schema, authority=authority).full_name is None:
         entity_type = str(facts.get(_ENTITY_TYPE_KEY) or "").strip().casefold()
         if not entity_type:
             missing.append(_ENTITY_TYPE_KEY)
-        elif entity_type == entity_type_natural_person_token().value:
+        elif entity_type == entity_type_natural_person_token(authority=authority).value:
             missing.extend((IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH))
         else:
             missing.append(IDENTITY_LEGAL_NAME_PATH)
@@ -683,13 +688,13 @@ def resolve_export_identity_missing_paths(
     record = load_export_profile_record(bucket_id=bucket_id, operation=operation, profile_record=profile_record)
     resolved_schema = operation.profile_schema() if schema is None else schema
     if record is None:
-        return export_identity_missing_paths({}, schema=resolved_schema)
+        return export_identity_missing_paths({}, schema=resolved_schema, authority=operation)
     facts = profile_fact_index(record, resolved_schema)
-    return export_identity_missing_paths(facts, schema=resolved_schema)
+    return export_identity_missing_paths(facts, schema=resolved_schema, authority=operation)
 
 
 def _taxpayer_identity_from_profile_facts(
-    facts: Mapping[str, UserProfileFactValue], *, schema: ProfileSchemaDefinition
+    facts: Mapping[str, UserProfileFactValue], *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
 ) -> TaxpayerIdentityFacts:
     """Shape each declared name component using the export identity rules."""
     return _taxpayer_identity_facts(
@@ -698,6 +703,7 @@ def _taxpayer_identity_from_profile_facts(
         legal_name=str(facts.get(IDENTITY_LEGAL_NAME_PATH) or "").strip(),
         entity_type=str(facts.get(_ENTITY_TYPE_KEY) or "").strip().casefold(),
         schema=schema,
+        authority=authority,
     )
 
 
@@ -708,11 +714,12 @@ def _taxpayer_identity_facts(
     legal_name: str,
     entity_type: str,
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource,
 ) -> TaxpayerIdentityFacts:
     """Shape natural-person and entity names into the producer's four facts."""
 
     def shape() -> TaxpayerIdentityFacts:
-        if entity_type == entity_type_natural_person_token().value:
+        if entity_type == entity_type_natural_person_token(authority=authority).value:
             full_name = compose_legal_full_name(surnames=surnames, name=name)
             return TaxpayerIdentityFacts(
                 legal_name=None,

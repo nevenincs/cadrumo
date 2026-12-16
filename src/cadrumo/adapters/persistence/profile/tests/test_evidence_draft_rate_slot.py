@@ -29,7 +29,6 @@ taxonomy does not know.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -37,18 +36,21 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmation_gate import FindingResolution, confirmation_blockers
 from cadrumo.application.ledger.invoice_draft_extraction import extract_invoice_draft_from_evidence
 from cadrumo.core.config import Settings
 from cadrumo.core.confirmation_gate import ConfirmationBlockReason, FindingResolutionAction
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.domain.invoices.enums import IvaRate, iva_rate_percentage, iva_rate_slots_on
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.iva.errors import IvaRateNotFoundError
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -201,6 +203,7 @@ def _confirm(
     tmp_path: Path,
     filename: str,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     pdf_path = tmp_path / filename
     pdf_path.write_bytes(text_pdf_bytes(lines))
@@ -218,7 +221,7 @@ def _confirm(
             isolated_settings=isolated_settings,
             authority=authority,
         ),
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -274,6 +277,7 @@ def test_an_unrepresentable_rate_refuses_and_names_the_accepted_rates(
             tmp_path=tmp_path,
             filename="factura_luz_unrepresentable.pdf",
             authority=invoice_authority,
+            operation=pinned_operation_for_tests(),
         )
 
     error = excinfo.value
@@ -326,6 +330,7 @@ def test_the_refusal_is_the_same_one_whether_or_not_a_cuota_was_printed(
                 tmp_path=tmp_path,
                 filename=f"factura_luz_fork_{index}.pdf",
                 authority=invoice_authority,
+                operation=pinned_operation_for_tests(),
             )
         raised.append(excinfo.value)
 
@@ -357,6 +362,7 @@ def test_the_same_document_at_a_known_rate_confirms(
         tmp_path=tmp_path,
         filename="factura_luz_21.pdf",
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert [line.iva_rate for line in result.invoice.lines] == [IvaRate.from_registry("RATE_21")]

@@ -16,6 +16,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.pattern_search import PatternSearchOverrunError, PatternSearchUnreadableError, first_matching_patterns
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_rule import RULE_PATTERN_ENTRY_MAX_LENGTH, description_pattern_error
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction
@@ -102,13 +103,15 @@ def try_rule_pattern(
     return _matched_result(profile_id, active, winners)
 
 
-def rule_pattern_overruns_ledger(bucket_id: str, description_pattern: str) -> bool:
+def rule_pattern_overruns_ledger(
+    bucket_id: str, description_pattern: str, *, operation: PinnedAuthorityOperation
+) -> bool:
     """Return whether the bounded matcher gives up on the pattern over this profile's active descriptions.
 
     Those are the texts a later apply would search, so a pattern that outruns the
     matcher here would keep every apply refused for as long as the rule stayed stored.
     """
-    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load()
+    catalogue = transaction_catalogue_repository(bucket_id=bucket_id).load(operation=operation)
     answer = try_rule_pattern(UUID(bucket_id), description_pattern, catalogue.transactions)
     return answer.outcome == "overrun"
 
@@ -158,7 +161,7 @@ class LedgerRuleTrialExecutor:
         def answer() -> LedgerRuleTrialResult:
             repository = transaction_catalogue_repository(bucket_id=bucket_id)
             transactions = (
-                repository.load_by_ids(payload.transaction_ids).transactions
+                repository.load_by_ids(payload.transaction_ids, operation=context.authority_operation).transactions
                 if payload.transaction_ids
                 else dict[str, Transaction]()
             )

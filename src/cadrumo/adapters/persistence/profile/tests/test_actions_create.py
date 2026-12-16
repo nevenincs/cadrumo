@@ -26,6 +26,7 @@ from cadrumo.domain.transactions.raw_transaction import SourceFormat
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import (
     PROVENANCE_RAW_FIELD_EXPECTATIONS,
     TAXABLE_IVA_EXPECTATIONS,
@@ -49,54 +50,64 @@ def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
         yield profile.repository
 
 
-def test_create_manual_transaction_returns_bucket_ref(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_returns_bucket_ref(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.result.ref.bucket_id == BUCKET_ID
 
 
-def test_create_manual_transaction_persists_source_provenance(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_persists_source_provenance(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.persisted.raw.provenance.source_format is SourceFormat.MANUAL
     assert outcome.persisted.raw.provenance.provider_name == "manual-ledger"
 
 
 def test_create_manual_transaction_persists_raw_field(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     for field, expected in PROVENANCE_RAW_FIELD_EXPECTATIONS:
         assert outcome.persisted.raw.raw_fields[field] == expected, field
 
 
 def test_create_manual_transaction_persists_purchase_invoice_evidence_in_raw_fields(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.persisted.raw.raw_fields["purchase_invoice_evidence_id"] == outcome.purchase_invoice_evidence_id
 
 
 def test_create_manual_transaction_persists_taxable_iva(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     for attribute, expected in TAXABLE_IVA_EXPECTATIONS:
         assert getattr(outcome.persisted, attribute) == expected, attribute
 
 
-def test_create_manual_transaction_links_purchase_invoice_evidence(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_links_purchase_invoice_evidence(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.persisted.purchase_invoice_evidence_id == outcome.purchase_invoice_evidence_id
 
 
-def test_create_manual_transaction_records_audit_actor_and_command(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_records_audit_actor_and_command(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.persisted.created_by == "operator-A"
     assert outcome.persisted.source_command == "aeat app ledger add"
     assert outcome.persisted.created_event_id == outcome.result.bucket_event_ids[0]
 
 
-def test_create_manual_transaction_persists_evidence_provenance(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_persists_evidence_provenance(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     provenance = outcome.persisted.evidence_provenance[0]
     assert provenance.evidence_id == outcome.purchase_invoice_evidence_id
     assert provenance.evidence_kind == "purchase_invoice_evidence"
@@ -104,14 +115,18 @@ def test_create_manual_transaction_persists_evidence_provenance(secure_objects: 
     assert provenance.bucket_event_id == outcome.result.bucket_event_ids[0]
 
 
-def test_create_manual_transaction_classifies_as_business(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_classifies_as_business(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert outcome.persisted.business_classification is BusinessClassification.BUSINESS
     assert outcome.persisted.classified_by == "manual"
 
 
-def test_create_manual_transaction_emits_bucket_event_chain(secure_objects: SecureObjectRepository) -> None:
-    outcome = drive_create_manual_transaction(secure_objects)
+def test_create_manual_transaction_emits_bucket_event_chain(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    outcome = drive_create_manual_transaction(secure_objects, operation=authority_operation)
     assert [event.event_id for event in outcome.events] == list(outcome.result.bucket_event_ids)
     first = outcome.events[0]
     assert first.event_type is BucketEventType.LEDGER_TRANSACTION_CREATED
@@ -120,7 +135,9 @@ def test_create_manual_transaction_emits_bucket_event_chain(secure_objects: Secu
     assert first.payload["source_command"] == "aeat app ledger add"
 
 
-def test_create_manual_transaction_rejects_repository_bucket_mismatch(secure_objects: SecureObjectRepository) -> None:
+def test_create_manual_transaction_rejects_repository_bucket_mismatch(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transaction_repository, event_repository = repositories(secure_objects, bucket_id=OTHER_BUCKET_ID)
 
     with (
@@ -142,11 +159,12 @@ def test_create_manual_transaction_rejects_repository_bucket_mismatch(secure_obj
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
 
 def test_create_manual_transaction_default_event_repository_fails_closed_for_inactive_bucket(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository = TransactionCatalogueRepository(bucket_id=OTHER_BUCKET_ID, objects=secure_objects)
 
@@ -175,11 +193,12 @@ def test_create_manual_transaction_default_event_repository_fails_closed_for_ina
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
 
 def test_manual_foreign_currency_row_converts_at_entry(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """A manually entered GBP row carries fx_rate and value_in_eur.
 
@@ -214,6 +233,7 @@ def test_manual_foreign_currency_row_converts_at_entry(
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
             currency_normalizer=normalizer,
+            operation=authority_operation,
         )
 
     expected_eur = (Decimal("1000.00") * (Decimal("1") / quote)).quantize(Decimal("0.01"))
@@ -225,7 +245,7 @@ def test_manual_foreign_currency_row_converts_at_entry(
 
 
 def test_manual_eur_row_carries_no_conversion_stamp(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """A euro row is already euro: stamping it would imply a conversion that never happened."""
     transaction_repository, event_repository = repositories(secure_objects)
@@ -246,6 +266,7 @@ def test_manual_eur_row_carries_no_conversion_stamp(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
         )
 
     assert result.transaction.raw.currency == "EUR"

@@ -26,6 +26,7 @@ from ...core.field_origin import FieldOrigin
 from ...core.hex import Hex16Str, Hex64Str
 from ...core.iva_category_resolution import IvaCategoryOutcome
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.classification import IvaInvoiceClassificationCriteria
 from ...domain.iva.schema import InvoiceKind
 from ...domain.iva.supply_nature import SupplyNature
@@ -733,10 +734,12 @@ class InvoiceConfirmationProjectionV1(BaseModel):
     label_reading_fallback: LabelReadingFallbackProjectionV1 | None = None
 
     @classmethod
-    def from_result(cls, result: InvoiceConfirmationResult, *, documents: InvoiceDocumentIndex) -> Self:
+    def from_result(
+        cls, result: InvoiceConfirmationResult, *, documents: InvoiceDocumentIndex, authority: GovernedFactSource
+    ) -> Self:
         """Copy the canonical invoice with its stored documents, actual re-run draft and resolution facts."""
         return cls(
-            invoice=CatalogueInvoiceSnapshot.from_invoice(result.invoice, documents=documents),
+            invoice=CatalogueInvoiceSnapshot.from_invoice(result.invoice, documents=documents, authority=authority),
             draft=InvoiceDraftProjectionV1.from_draft(result.draft),
             created=result.created,
             total_discrepancy=(

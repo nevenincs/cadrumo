@@ -14,6 +14,7 @@ from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -361,4 +362,6 @@ def test_registry_validator_rejects_a_conflicting_record_design_manifest_identit
     )
 
     with pytest.raises(RegistryValidationError, match="conflicting_identity"):
-        RegistryValidator(catalogues, source_root=tmp_path).validate_registry(())
+        RegistryValidator(catalogues, source_root=tmp_path).validate_registry(
+            (), authority=pinned_operation_for_tests()
+        )

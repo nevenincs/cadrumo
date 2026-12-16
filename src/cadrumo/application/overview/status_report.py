@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.logging import get_logger
 from ...core.modelo import Modelo
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.renta_codes_catalogue import fiscal_residency_requires_country
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
 from ...domain.deadlines.models import evaluate_multiple_pagadores_obligation
@@ -123,18 +124,19 @@ def build_filing_obligation_advisories(
     return ()
 
 
-def build_unsupported_work_create_modelos(
+def sede_only_irnr_modelo(
     raw_values: Mapping[str, object] | None,
-) -> tuple[str, ...]:
-    """Return modelos whose local work-create path is unsupported.
+    *,
+    authority: PinnedAuthorityOperation,
+) -> str | None:
+    """Return the IRNR income modelo when the profile is non-resident, else ``None``.
 
-    The result feeds :class:`OverviewStatusReport` and uses canonical
-    :class:`core.modelo.Modelo` identifiers. Non-resident IRNR profile state
-    currently advertises Modelo 210 because the local work-create path is not
-    available for that filing.
+    A non-resident profile files its IRNR income return through the Sede only:
+    the local work-create path does not exist for it. The modelo is the one the
+    caller's pinned registry routes the ``irnr.income`` role to.
     """
     if raw_values is None:
-        return ()
+        return None
     fiscal_residency = (
         str(
             raw_values.get("taxpayer.fiscal_residency") or raw_values.get("taxpayer_type.fiscal_residency") or "",
@@ -142,14 +144,29 @@ def build_unsupported_work_create_modelos(
         .strip()
         .lower()
     )
-    if fiscal_residency_requires_country(fiscal_residency):
-        return (Modelo("210").value,)
-    return ()
+    if fiscal_residency_requires_country(fiscal_residency, authority=authority):
+        return Modelo(form_for_role("irnr.income", authority=authority)).value
+    return None
+
+
+def build_unsupported_work_create_modelos(
+    raw_values: Mapping[str, object] | None,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """Return modelos whose local work-create path is unsupported.
+
+    The result feeds :class:`OverviewStatusReport` and uses canonical
+    :class:`core.modelo.Modelo` identifiers resolved from ``authority``.
+    """
+    modelo = sede_only_irnr_modelo(raw_values, authority=authority)
+    return () if modelo is None else (modelo,)
 
 
 def overview_status_report_from_projection(
     projection: OperatorStateProjection,
     *,
+    operation: PinnedAuthorityOperation,
     raw_values: Mapping[str, object] | None = None,
 ) -> OverviewStatusReport:
     """Project the canonical state projection into the ``overview status`` emit shape.
@@ -166,6 +183,8 @@ def overview_status_report_from_projection(
         raw_values: Optional profile raw values mapping. When supplied,
             used to evaluate filing-obligation advisories (e.g., the
             Art. 96.3 LIRPF multiple-pagadores rule).
+        operation: The caller's retained authority pin; it names the
+            modelos the profile cannot create local work for.
 
     Returns:
         An :class:`OverviewStatusReport` derived from the projection.
@@ -180,7 +199,8 @@ def overview_status_report_from_projection(
         calculation_revisions=projection.workspace.calculation_revisions,
         unreadable_rows=projection.workspace.unreadable_rows,
         filing_obligation_advisories=(),
-        unsupported_work_create_modelos=build_unsupported_work_create_modelos(raw_values),
+        unsupported_work_create_modelos=build_unsupported_work_create_modelos(raw_values, authority=operation),
+        sede_only_irnr_modelo=sede_only_irnr_modelo(raw_values, authority=operation),
     )
 
 
@@ -217,4 +237,4 @@ def build_overview_status_report(
         # coverage comes from the calendar's own evidence-backed schedule.
         include_pending_obligations=False,
     )
-    return overview_status_report_from_projection(projection, raw_values=raw_values)
+    return overview_status_report_from_projection(projection, operation=operation, raw_values=raw_values)

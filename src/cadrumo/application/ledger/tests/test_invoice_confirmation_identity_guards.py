@@ -217,7 +217,7 @@ def test_same_document_with_a_different_invoice_number_refuses_before_any_write(
             evidence_ports=cast(confirmation.LedgerEvidencePorts, object()),
         )
 
-    assert tuple(repository.catalogue) == (stored,)
+    assert tuple(repository.catalogue.values()) == (stored,)
     assert writes == []
 
 
@@ -228,7 +228,7 @@ def test_confirmation_boundary_refuses_a_reader_or_operator_self_counterparty(
     supplied_tax_id: str | None,
 ) -> None:
     with validating_governed_facts(operation):
-        profile = TaxpayerProfile(tax_id=_COUNTERPARTY, iva_regime=require_iva_regime("GENERAL"))
+        profile = TaxpayerProfile(tax_id=_COUNTERPARTY, iva_regime=require_iva_regime("GENERAL", authority=operation))
 
     @contextmanager
     def authority_operation() -> Generator[object]:
@@ -244,11 +244,18 @@ def test_confirmation_boundary_refuses_a_reader_or_operator_self_counterparty(
         "workflow_state_repository",
         lambda: SimpleNamespace(load=lambda: object()),
     )
-    monkeypatch.setattr(
-        wizard_status,
-        "load_active_taxpayer_profile",
-        lambda _state, *, schema: profile,
-    )
+    pinned_operation = operation
+
+    def load_active_taxpayer_profile(
+        _state: object,
+        *,
+        operation: PinnedAuthorityOperation,
+        schema: object = None,
+    ) -> TaxpayerProfile:
+        assert operation is pinned_operation
+        return profile
+
+    monkeypatch.setattr(wizard_status, "load_active_taxpayer_profile", load_active_taxpayer_profile)
     draft = InvoiceDraft(
         supplier_tax_id=_COUNTERPARTY,
         supplier_name="El propio contribuyente",

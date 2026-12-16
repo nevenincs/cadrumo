@@ -20,6 +20,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
 )
@@ -120,6 +122,7 @@ def ensure_profile() -> str:
             facts=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value="es"),),
             profile_create_context=profile_create_context,
             profile_decode_context=profile_decode_context,
+            authority=pinned_operation_for_tests(),
         )
     reset_test_profile_session()
     return outcome.bucket_id

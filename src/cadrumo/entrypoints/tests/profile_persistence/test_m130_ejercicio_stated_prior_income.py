@@ -22,6 +22,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -143,7 +144,7 @@ def _hold_previous_renta(work: SeededOperatorWork, filing_year: int) -> None:
         operation=work.operation,
     )
     filings = work.ports.filing_repository
-    catalogue = filings.load()
+    catalogue = filings.load(operation=published_authority_operation())
     for record in presented_locally(unit).records.values():
         catalogue = upsert_filing_record(catalogue, record)
-    filings.save(catalogue)
+    filings.save(catalogue, operation=published_authority_operation())

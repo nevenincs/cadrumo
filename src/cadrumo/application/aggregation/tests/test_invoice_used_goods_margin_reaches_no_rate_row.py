@@ -18,12 +18,13 @@ skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.operator_action_enums import OperatorActionAxis
 from ....core.period import Period
@@ -31,7 +32,7 @@ from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.models import TransactionCatalogue
@@ -95,6 +96,7 @@ def _invoice(
 ) -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": kind,
             "invoice_number": number,
@@ -136,8 +138,10 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
     return {str(key): value for key, value in resolved.items() if value}
 
 
-def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[tuple[InvoiceIvaFinding, ...], int]:
-    window = TransactionCatalogue.from_transactions(())
+def _findings(
+    invoices: tuple[Invoice, ...], year: int, *, authority: GovernedFactSource
+) -> tuple[tuple[InvoiceIvaFinding, ...], int]:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             invoices,
@@ -151,7 +155,9 @@ def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[tuple[InvoiceIv
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(year: int, operation: GovernedFactSource) -> None:
+def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(
+    year: int, operation: GovernedFactSource
+) -> None:
     invoice = _rebu_invoice(year, kind=InvoiceKind.ISSUED, authority=operation)
 
     screened = _screen((invoice,), year)
@@ -159,7 +165,7 @@ def test_an_issued_rebu_sale_reaches_no_rate_row_and_blocks_the_period(year: int
     assert screened.observations == (), f"a REBU sale reached the rate rows: {_declared_values(screened, year)!r}"
     assert screened.invoice_ids == ()
     assert screened.used_goods_margin_unmodelled == (invoice,)
-    findings, observations = _findings((invoice,), year)
+    findings, observations = _findings((invoice,), year, authority=operation)
     assert observations == 0
     assert findings == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.USED_GOODS_MARGIN_UNMODELLED, invoice_id=invoice.invoice_id),
@@ -175,12 +181,14 @@ def test_a_received_rebu_purchase_deducts_nothing_and_finds_nothing(year: int, o
     assert screened.observations == ()
     assert screened.used_goods_margin_unmodelled == ()
     assert screened.deduction_authority_missing == ()
-    assert _findings((invoice,), year) == ((), 0)
+    assert _findings((invoice,), year, authority=operation) == ((), 0)
 
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_an_ordinary_invoice_beside_a_rebu_one_still_declares_its_base_and_cuota(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+def test_an_ordinary_invoice_beside_a_rebu_one_still_declares_its_base_and_cuota(
+    year: int, kind: InvoiceKind, operation: GovernedFactSource
+) -> None:
     """The control: an ordinaria in the same period keeps reaching its rate rows unchanged."""
     ordinary = _ordinary_invoice(year, kind=kind, authority=operation)
     rebu = _rebu_invoice(year, kind=kind, authority=operation)

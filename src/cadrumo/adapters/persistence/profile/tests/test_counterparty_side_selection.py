@@ -39,6 +39,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -209,7 +210,9 @@ def test_an_issued_document_records_the_billed_party_not_the_issuer(
         evidence_id=evidence_id,
         counterparty_name="Cliente Ejemplo SL",
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     )
 
     assert confirmation.invoice.counterparty_tax_id == _BILLED_NIF
@@ -240,7 +243,9 @@ def test_a_received_document_records_the_issuing_party(
         evidence_id=evidence_id,
         counterparty_name="Acme Suministros SL",
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     )
 
     assert confirmation.invoice.counterparty_tax_id == _ISSUER_CIF
@@ -280,7 +285,9 @@ def test_an_issued_document_with_no_billed_party_read_refuses_rather_than_substi
             evidence_id=evidence_id,
             counterparty_name="Cliente Ejemplo SL",
             settings=isolated_settings,
-            **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+            **invoice_confirmation_kwargs(
+                bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+            ),
         )
 
     verdict = raised.value.terminal_precondition_verdict
@@ -289,7 +296,7 @@ def test_an_issued_document_with_no_billed_party_read_refuses_rather_than_substi
     assert any(evidence.values.get("required_field_available") is False for evidence in verdict.evidence)
     # Nothing was written: a refused confirm must not leave a record naming the
     # filer, which is the outcome the fallback produced.
-    assert len(InvoiceCatalogueRepository(objects=secure_objects).load()) == 0
+    assert len(InvoiceCatalogueRepository(objects=secure_objects).load(operation=pinned_operation_for_tests())) == 0
 
 
 def test_an_operator_override_supplies_the_counterparty_the_reader_could_not(
@@ -315,7 +322,9 @@ def test_an_operator_override_supplies_the_counterparty_the_reader_could_not(
         counterparty_name="Cliente Ejemplo SL",
         counterparty_tax_id=_BILLED_NIF,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=invoice_authority),
+        **invoice_confirmation_kwargs(
+            bucket_id=BUCKET_ID, authority=invoice_authority, operation=pinned_operation_for_tests()
+        ),
     )
 
     assert confirmation.invoice.counterparty_tax_id == _BILLED_NIF

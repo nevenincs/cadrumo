@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.errors import StoredTransactionDriftError
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_object_key
@@ -36,9 +36,9 @@ _BUCKET_ID = "17171717-1717-4171-8171-171717171717"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _shape(transaction: Transaction) -> tuple[str, str, frozenset[str]]:
@@ -96,20 +96,28 @@ def _rehome_raw(envelope: dict[str, object]) -> None:
 
 
 @contextmanager
-def _seeded(tmp_path: Path, count: int = 96) -> Generator[tuple[SecureObjectRepository, TransactionCatalogue]]:
+def _seeded(
+    tmp_path: Path, count: int = 96, *, operation: PinnedAuthorityOperation
+) -> Generator[tuple[SecureObjectRepository, TransactionCatalogue]]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        saved = TransactionCatalogue.from_transactions(varied_transactions(count))
-        TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository).save(saved)
+        saved = TransactionCatalogue.from_transactions(varied_transactions(count), authority=operation)
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository).save(
+            saved, operation=operation
+        )
         yield profile.repository, saved
 
 
-def test_an_authenticated_load_equals_a_fully_validated_load(tmp_path: Path) -> None:
-    with _seeded(tmp_path) as (objects, saved):
+def test_an_authenticated_load_equals_a_fully_validated_load(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
+    with _seeded(tmp_path, operation=_authority_operation) as (objects, saved):
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-        authenticated = repository.load()
-        full = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_fully_validated()
+        authenticated = repository.load(operation=_authority_operation)
+        full = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_fully_validated(
+            operation=_authority_operation
+        )
         by_ids = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_by_ids(
-            saved.transactions,
+            saved.transactions, operation=_authority_operation
         )
 
         assert list(authenticated.transactions) == list(full.transactions)
@@ -120,27 +128,35 @@ def test_an_authenticated_load_equals_a_fully_validated_load(tmp_path: Path) -> 
             assert _shape(by_ids.transactions[transaction_id]) == _shape(full.transactions[transaction_id])
 
 
-def test_a_row_that_no_longer_derives_its_id_is_refused_off_the_authenticated_read(tmp_path: Path) -> None:
+def test_a_row_that_no_longer_derives_its_id_is_refused_off_the_authenticated_read(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
     """The authenticated read skips the re-hash; re-validation, the write path and imports do not."""
-    with _seeded(tmp_path, count=4) as (objects, saved):
+    with _seeded(tmp_path, count=4, operation=_authority_operation) as (objects, saved):
         target = next(iter(saved.values()))
         _rewrite_row(objects, _BUCKET_ID, target.transaction_id, _rehome_raw)
         stored = _stored_payload(objects, _BUCKET_ID, target.transaction_id)
 
-        loaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load()
+        loaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(
+            operation=_authority_operation
+        )
         targeted = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_by_ids(
-            [target.transaction_id],
+            [target.transaction_id], operation=_authority_operation
         )
         opened = loaded.transactions[target.transaction_id]
         assert opened.raw.description == "rewritten after the id was derived"
         assert targeted.transactions[target.transaction_id] == opened
 
         with pytest.raises(StoredTransactionDriftError):
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_fully_validated()
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_fully_validated(
+                operation=_authority_operation
+            )
         with pytest.raises(ValidationError):
             TransactionCatalogueRepository(
                 bucket_id=_BUCKET_ID, objects=objects
-            ).replace_if_current_with_secure_object_writes(opened, opened.model_copy(update={"notes": "edited"}), ())
+            ).replace_if_current_with_secure_object_writes(
+                opened, opened.model_copy(update={"notes": "edited"}), (), operation=_authority_operation
+            )
         with pytest.raises(ValidationError):
             Envelope[Transaction].model_validate_json(stored)
         with pytest.raises(ValidationError):
@@ -172,17 +188,19 @@ def _mutate_payload(field: str, value: object) -> Callable[[dict[str, object]], 
         ("unexpected", "value"),
     ],
 )
-def test_a_stored_row_still_meets_every_kept_refusal(tmp_path: Path, field: str, value: object) -> None:
+def test_a_stored_row_still_meets_every_kept_refusal(
+    tmp_path: Path, field: str, value: object, _authority_operation: PinnedAuthorityOperation
+) -> None:
     """Amount direction, enum membership, UTC typing, registry vocabulary and shape refuse a stored row."""
-    with _seeded(tmp_path, count=4) as (objects, saved):
+    with _seeded(tmp_path, count=4, operation=_authority_operation) as (objects, saved):
         target = next(row for row in saved.values() if row.cash_accounting_treatment == "none")
         _rewrite_row(objects, _BUCKET_ID, target.transaction_id, _mutate_payload(field, value))
 
         with pytest.raises(StoredTransactionDriftError):
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load()
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(operation=_authority_operation)
         with pytest.raises(StoredTransactionDriftError):
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_by_ids(
-                [target.transaction_id],
+                [target.transaction_id], operation=_authority_operation
             )
 
 
@@ -194,14 +212,16 @@ def _current_inner_version(envelope: dict[str, object]) -> None:
     envelope["schema_version"] = TRANSACTION_CATALOGUE_NAMESPACE.schema_version
 
 
-def test_a_row_of_another_inner_schema_version_is_validated_in_full(tmp_path: Path) -> None:
+def test_a_row_of_another_inner_schema_version_is_validated_in_full(
+    tmp_path: Path, _authority_operation: PinnedAuthorityOperation
+) -> None:
     """The authenticated-row exemption covers only the current schema version."""
-    with _seeded(tmp_path, count=4) as (objects, saved):
+    with _seeded(tmp_path, count=4, operation=_authority_operation) as (objects, saved):
         intact, rehomed = list(saved.values())[:2]
         _rewrite_row(objects, _BUCKET_ID, intact.transaction_id, _older_inner_version)
 
         with pytest.raises(EnvelopeVersionError):
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load()
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(operation=_authority_operation)
 
         def older_and_rehomed(envelope: dict[str, object]) -> None:
             _older_inner_version(envelope)
@@ -210,8 +230,8 @@ def test_a_row_of_another_inner_schema_version_is_validated_in_full(tmp_path: Pa
         _rewrite_row(objects, _BUCKET_ID, intact.transaction_id, _current_inner_version)
         _rewrite_row(objects, _BUCKET_ID, rehomed.transaction_id, older_and_rehomed)
         with pytest.raises(StoredTransactionDriftError):
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load()
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load(operation=_authority_operation)
         with pytest.raises(StoredTransactionDriftError):
             TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).load_by_ids(
-                [rehomed.transaction_id],
+                [rehomed.transaction_id], operation=_authority_operation
             )

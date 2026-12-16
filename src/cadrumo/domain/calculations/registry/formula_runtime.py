@@ -63,6 +63,7 @@ from .formula_runtime_ops import (
     validated_decimal_input_casilla_ids,
 )
 from .formula_text_inputs import validate_text_input_targets, validated_text_input_casilla_ids
+from .governed_fact_scope import GovernedFactSource
 from .ids import (
     BindingId,
     FormulaId,
@@ -438,6 +439,7 @@ def _resolve_calculation_inputs[InputKey, InputValue, TextInputKey, TextInputVal
     boolean_binding_values: Mapping[BindingId, bool] | None,
     text_inputs: Mapping[TextInputKey, TextInputValue] | None,
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...],
+    authority: GovernedFactSource,
 ) -> _ResolvedCalculationInputs:
     """Validate and normalize all external channels before formula traversal."""
     revision = snapshot.revision
@@ -448,7 +450,7 @@ def _resolve_calculation_inputs[InputKey, InputValue, TextInputKey, TextInputVal
     resolved_text_inputs = validated_text_input_casilla_ids(text_inputs or {})
     resolved_date_context = dict(date_context)
     default_filing_date = (
-        calculation_filing_date(snapshot.filing_period)
+        calculation_filing_date(snapshot.filing_period, authority=authority)
         if snapshot.filing_period is not None
         else date(snapshot.filing_year, 12, 31)
     )
@@ -577,6 +579,7 @@ def _prepare_calculation_state(
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
     redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
     deferred_binding_ids: frozenset[BindingId] = frozenset(),
+    authority: GovernedFactSource,
 ) -> _CalculationState:
     """Build registry maps and mutable accumulators after channel validation."""
     _validate_external_value_ids(
@@ -604,8 +607,7 @@ def _prepare_calculation_state(
     parameters = {parameter.id: parameter for parameter in resolved.revision.parameters}
     casillas_by_id = casilla_membership_casillas_by_id(resolved.revision)
     resolved_text_inputs = validate_text_input_targets(
-        resolved.resolved_text_inputs,
-        casillas_by_id=casillas_by_id,
+        resolved.resolved_text_inputs, casillas_by_id=casillas_by_id, authority=authority
     )
     return _CalculationState(
         values=seeded.values,
@@ -767,6 +769,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         boolean_binding_values=boolean_binding_values,
         text_inputs=text_inputs,
         closed_record_row_sets=closed_record_row_sets,
+        authority=operation,
     )
     state = _prepare_calculation_state(
         snapshot,
@@ -774,6 +777,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
         redirected_binding_casillas=redirected_binding_casillas,
         deferred_binding_ids=deferred_binding_ids,
+        authority=operation,
     )
     retained, overrides = retained_formula_observations or {}, formula_overrides or {}
     _install_saved_formula_observations(resolved.revision, state, retained=retained, overrides=overrides)

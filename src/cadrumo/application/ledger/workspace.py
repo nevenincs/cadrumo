@@ -27,6 +27,7 @@ from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.service import (
     LinkInconsistency,
@@ -264,6 +265,8 @@ class LedgerInvoiceReconciliationReaderProtocol(Protocol):
         invoices: InvoiceCatalogue,
         transactions: TransactionCatalogue,
         /,
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[ReconciliationSuggestion, ...]:
         """Return deterministic local match suggestions."""
         ...
@@ -347,13 +350,11 @@ def _assert_workspace_bucket_alignment(
 
 
 def _project_entries_and_review_ids(
-    *,
-    review: LedgerReviewQueryResult,
-    transactions: TransactionCatalogue,
+    *, review: LedgerReviewQueryResult, transactions: TransactionCatalogue, authority: GovernedFactSource
 ) -> tuple[tuple[LedgerWorkspaceEntryRefV1, ...], tuple[TransactionId, ...]]:
     """Project the ordered entry facts and the review queue's original order."""
     entries = tuple(
-        _entry_ref(ledger_transaction_review_payload(transaction))
+        _entry_ref(ledger_transaction_review_payload(transaction, authority=authority))
         for transaction in sorted(transactions.values(), key=lambda item: item.transaction_id)
     )
     return entries, tuple(row.id for row in review.rows)
@@ -369,6 +370,7 @@ def _project_reconciliation_facts(
     invoice_reconciliation_reader: LedgerInvoiceReconciliationReaderProtocol,
     link_consistency_reader: LedgerLinkConsistencyReaderProtocol,
     filing_staleness_reader: LedgerFilingStalenessReaderProtocol,
+    authority: GovernedFactSource,
 ) -> tuple[
     tuple[LedgerInvoiceReconciliationRefV1, ...],
     tuple[LedgerLinkInconsistencyRefV1, ...],
@@ -387,7 +389,7 @@ def _project_reconciliation_facts(
             invoice_counterparty=invoices.invoices[row.invoice_id].counterparty_name or "",
             transaction_counterparty=transactions.transactions[row.transaction_id].raw.counterparty or "",
         )
-        for row in invoice_reconciliation_reader(invoices, transactions)
+        for row in invoice_reconciliation_reader(invoices, transactions, authority=authority)
     )
     inconsistencies = tuple(
         LedgerLinkInconsistencyRefV1(
@@ -526,6 +528,7 @@ def project_ledger_workspace(
     filing_staleness_reader: LedgerFilingStalenessReaderProtocol,
     invoice_reconciliation_reader: LedgerInvoiceReconciliationReaderProtocol = suggest_reconciliations,
     link_consistency_reader: LedgerLinkConsistencyReaderProtocol = verify_link_consistency,
+    authority: GovernedFactSource,
 ) -> LedgerWorkspaceProjectionV1:
     """Build one deterministic, frontend-neutral snapshot from canonical facts.
 
@@ -543,8 +546,9 @@ def project_ledger_workspace(
         review=review,
         transactions=transactions,
         invoices=invoices,
+        authority=authority,
     )
-    entries, review_ids = _project_entries_and_review_ids(review=review, transactions=transactions)
+    entries, review_ids = _project_entries_and_review_ids(review=review, transactions=transactions, authority=authority)
     suggestions, inconsistencies, affected = _project_reconciliation_facts(
         bucket_id=bucket_id,
         invoices=invoices,
@@ -554,6 +558,7 @@ def project_ledger_workspace(
         invoice_reconciliation_reader=invoice_reconciliation_reader,
         link_consistency_reader=link_consistency_reader,
         filing_staleness_reader=filing_staleness_reader,
+        authority=authority,
     )
     areas = project_workspace_areas(
         entries=entries,
@@ -597,11 +602,13 @@ def _assert_local_invoice_catalogue(*, bucket_id: str, invoices: InvoiceCatalogu
         raise LedgerWorkspaceProjectionError("invoice catalogue contains a foreign Ledger bucket")
 
 
-def _expected_transaction_summary_counts(transaction_rows: tuple[Transaction, ...]) -> dict[str, int]:
+def _expected_transaction_summary_counts(
+    transaction_rows: tuple[Transaction, ...], *, authority: GovernedFactSource
+) -> dict[str, int]:
     """Derive every transaction and active-review count from canonical rows."""
     lifecycle_counts = Counter(transaction.lifecycle_state for transaction in transaction_rows)
     active_statuses = tuple(
-        ledger_transaction_review_payload(transaction).review_status
+        ledger_transaction_review_payload(transaction, authority=authority).review_status
         for transaction in transaction_rows
         if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
     )
@@ -618,12 +625,10 @@ def _expected_transaction_summary_counts(transaction_rows: tuple[Transaction, ..
 
 
 def _assert_summary_matches_transactions(
-    *,
-    summary: LedgerStatusReport,
-    transaction_rows: tuple[Transaction, ...],
+    *, summary: LedgerStatusReport, transaction_rows: tuple[Transaction, ...], authority: GovernedFactSource
 ) -> None:
     """Refuse aggregate counts that disagree with the transaction catalogue."""
-    expected_counts = _expected_transaction_summary_counts(transaction_rows)
+    expected_counts = _expected_transaction_summary_counts(transaction_rows, authority=authority)
     if any(getattr(summary, field_name) != expected for field_name, expected in expected_counts.items()):
         raise LedgerWorkspaceProjectionError("Ledger summary counts contradict the supplied transaction catalogue")
 
@@ -657,13 +662,14 @@ def _assert_review_matches_transactions(
     review: LedgerReviewQueryResult,
     preflight: LedgerPreflightReport | None,
     transaction_rows: tuple[Transaction, ...],
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse review and preflight coordinates absent from the transaction rows."""
     transaction_by_id = {transaction.transaction_id: transaction for transaction in transaction_rows}
     review_ids = tuple(row.id for row in review.rows)
     _assert_review_ids_are_unique(review_ids)
     _assert_review_ids_are_known(review_ids, transaction_by_id)
-    _assert_review_statuses_match(review, transaction_by_id)
+    _assert_review_statuses_match(review, transaction_by_id, authority=authority)
     _assert_preflight_issue_ids_are_known(preflight, transaction_by_id)
 
 
@@ -683,12 +689,12 @@ def _assert_review_ids_are_known(
 
 
 def _assert_review_statuses_match(
-    review: LedgerReviewQueryResult,
-    transaction_by_id: Mapping[str, Transaction],
+    review: LedgerReviewQueryResult, transaction_by_id: Mapping[str, Transaction], *, authority: GovernedFactSource
 ) -> None:
     """Refuse review statuses that disagree with canonical transaction facts."""
     if any(
-        row.status != ledger_transaction_review_payload(transaction_by_id[row.id]).review_status for row in review.rows
+        row.status != ledger_transaction_review_payload(transaction_by_id[row.id], authority=authority).review_status
+        for row in review.rows
     ):
         raise LedgerWorkspaceProjectionError("Ledger review status contradicts the supplied transaction catalogue")
 
@@ -713,16 +719,15 @@ def _validate_workspace_facts(
     review: LedgerReviewQueryResult,
     transactions: TransactionCatalogue,
     invoices: InvoiceCatalogue,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse cross-source contradictions before any downstream reader runs."""
     _assert_local_invoice_catalogue(bucket_id=bucket_id, invoices=invoices)
     transaction_rows = tuple(transactions.values())
-    _assert_summary_matches_transactions(summary=summary, transaction_rows=transaction_rows)
+    _assert_summary_matches_transactions(summary=summary, transaction_rows=transaction_rows, authority=authority)
     _assert_summary_matches_preflight(summary=summary, preflight=preflight)
     _assert_review_matches_transactions(
-        review=review,
-        preflight=preflight,
-        transaction_rows=transaction_rows,
+        review=review, preflight=preflight, transaction_rows=transaction_rows, authority=authority
     )
 
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from functools import partial
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -19,6 +18,7 @@ from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.modelo_rendering import modelo_rendering_value
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -50,7 +50,7 @@ class ModeloM210PlazoAdvisoryV1(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     version: Literal[1] = 1
-    modelo: ModeloCodeText = Field(default_factory=partial(form_for_role, "irnr.income"))
+    modelo: ModeloCodeText
     filing_year: FilingYear
     period: str = Field(min_length=1, max_length=16)
     resultado: str = Field(min_length=1, max_length=16)
@@ -82,14 +82,14 @@ class ModeloM210PlazoAdvisoryV1(BaseModel):
         return self
 
     @classmethod
-    def from_resolution(cls, resolution: M210PlazoResolution) -> Self:
+    def from_resolution(cls, resolution: M210PlazoResolution, *, authority: GovernedFactSource) -> Self:
         """Copy only the declared context keys without losing future facts."""
         context = dict(resolution.context)
         if not _M210_CONTEXT_KEYS.issubset(context) or set(context) - (
             _M210_CONTEXT_KEYS | _M210_OPTIONAL_CONTEXT_KEYS
         ):
             raise ValueError("M210 plazo resolution has an unsupported context shape")
-        if context["modelo"] != form_for_role("irnr.income"):
+        if context["modelo"] != form_for_role("irnr.income", authority=authority):
             raise ValueError("M210 plazo resolution has an unsupported modelo")
         if context["closes_on"] != resolution.closes_on:
             raise ValueError("M210 plazo resolution disagrees with its context")
@@ -100,6 +100,7 @@ class ModeloM210PlazoAdvisoryV1(BaseModel):
         if str(filing_year) != context["filing_year"]:
             raise ValueError("M210 plazo resolution has a noncanonical filing year")
         return cls(
+            modelo=context["modelo"],
             filing_year=filing_year,
             period=context["period"],
             resultado=context["resultado"],
@@ -228,7 +229,7 @@ def build_modelo_lifecycle_advisories(
             operation=operation,
         )
         if resolution is not None:
-            m210_plazo = ModeloM210PlazoAdvisoryV1.from_resolution(resolution)
+            m210_plazo = ModeloM210PlazoAdvisoryV1.from_resolution(resolution, authority=operation)
 
     handoffs: tuple[Modelo184SocioHandoffV1, ...] = ()
     if str(work_unit.modelo) == form_for_role("attribution.annual_informative", authority=operation):

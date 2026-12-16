@@ -190,7 +190,7 @@ async def _read_back_protected_credentials[Result](pilot: Pilot[Result], screen:
     await _until(pilot, lambda: pilot.app.screen is screen, "return to wizard after credential readback")
 
 
-async def _answer_row_form(pilot: Pilot[object], dialog: RepeatableRowAddScreen) -> None:
+async def _answer_row_form[Result](pilot: Pilot[Result], dialog: RepeatableRowAddScreen) -> None:
     """A required fact of an empty repeatable section is asked on that section's new-row form."""
     owed = [(index, field) for index, field in enumerate(dialog._fields) if field.required]
     assert owed, "A row form opened by the setup walk must owe at least one answer"

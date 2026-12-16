@@ -31,6 +31,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.calculations.registry.tests.authored_editions import manual_editions_printing
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
@@ -64,8 +65,10 @@ def _snapshot(year: int) -> RegistrySnapshot:
     return published_snapshot("100", filing_year=year, period="0A")
 
 
-def _record(*descendientes: DescendantInfo) -> UserProfileRecord:
-    facts = tuple(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(descendientes))
+def _record(*descendientes: DescendantInfo, authority: GovernedFactSource) -> UserProfileRecord:
+    facts = tuple(
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(descendientes, authority=authority)
+    )
     return create_user_profile_record(
         setup_state=ProfileSetupState.COMPLETE,
         profile_id=_BUCKET,
@@ -87,7 +90,7 @@ def _mellizo(meses: tuple[int, ...], *, alta_mes: int | None) -> DescendantInfo:
 def test_a_declared_completion_month_is_carried_for_the_manual_exercise() -> None:
     """The resolved ``alta_posterior_hijos`` set names the declared child in the manual exercise."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        record = _record(_mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5))
+        record = _record(_mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5), authority=_authority_operation_for_test)
 
         resolution = resolve_maternidad_meses(
             record, _snapshot(_MANUAL_EXERCISE), operation=_authority_operation_for_test
@@ -101,7 +104,9 @@ def test_the_manual_worked_example_reproduces_through_the_real_resolver() -> Non
     """Two mellizos, oracle-anchored: 950 each, 1.900 together, through the real path."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         record = _record(
-            _mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5), _mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5)
+            _mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5),
+            _mellizo((5, 6, 7, 8, 9, 10, 11, 12), alta_mes=5),
+            authority=_authority_operation_for_test,
         )
 
         resolution = resolve_maternidad_meses(
@@ -111,6 +116,7 @@ def test_the_manual_worked_example_reproduces_through_the_real_resolver() -> Non
             list(resolution.pairs),
             filing_year=_MANUAL_EXERCISE,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=_authority_operation_for_test,
         )
 
         assert deduccion == 1900
@@ -124,7 +130,7 @@ def test_the_older_hijo_mayor_figure_reproduces_through_the_real_resolver() -> N
             meses_madre_trabajo=(5, 6, 7, 8),
             alta_posterior_nacimiento_mes=5,
         )
-        record = _record(older_hijo)
+        record = _record(older_hijo, authority=_authority_operation_for_test)
 
         resolution = resolve_maternidad_meses(
             record, _snapshot(_MANUAL_EXERCISE), operation=_authority_operation_for_test
@@ -133,6 +139,7 @@ def test_the_older_hijo_mayor_figure_reproduces_through_the_real_resolver() -> N
             list(resolution.pairs),
             filing_year=_MANUAL_EXERCISE,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=_authority_operation_for_test,
         )
 
         assert deduccion == 550
@@ -158,7 +165,7 @@ def test_the_same_declared_profile_carries_no_increment_one_filing_year_earlier(
             meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12),
             alta_posterior_nacimiento_mes=5,
         )
-        record = _record(child)
+        record = _record(child, authority=_authority_operation_for_test)
 
         resolution = resolve_maternidad_meses(
             record, _snapshot(_MANUAL_EXERCISE - 1), operation=_authority_operation_for_test
@@ -174,6 +181,7 @@ def test_the_same_declared_profile_carries_no_increment_one_filing_year_earlier(
                 list(resolution.pairs),
                 filing_year=_MANUAL_EXERCISE - 1,
                 alta_posterior_hijos=resolution.alta_posterior_hijos,
+                authority=_authority_operation_for_test,
             )
             == 800
         )
@@ -182,7 +190,7 @@ def test_the_same_declared_profile_carries_no_increment_one_filing_year_earlier(
 def test_a_child_with_no_declared_completion_month_is_never_in_the_increment_set() -> None:
     """The ordinary case: no month declared, no increment, regardless of filing year."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        record = _record(_mellizo((1, 2, 3, 4, 5, 6, 7, 8), alta_mes=None))
+        record = _record(_mellizo((1, 2, 3, 4, 5, 6, 7, 8), alta_mes=None), authority=_authority_operation_for_test)
 
         resolution = resolve_maternidad_meses(
             record, _snapshot(_MANUAL_EXERCISE), operation=_authority_operation_for_test
@@ -205,7 +213,7 @@ def test_an_ineligible_child_is_never_in_the_increment_set_even_with_a_declared_
             meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12),
             alta_posterior_nacimiento_mes=5,
         )
-        record = _record(non_cohabiting)
+        record = _record(non_cohabiting, authority=_authority_operation_for_test)
 
         resolution = resolve_maternidad_meses(
             record, _snapshot(_MANUAL_EXERCISE), operation=_authority_operation_for_test

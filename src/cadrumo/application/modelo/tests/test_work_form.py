@@ -196,6 +196,7 @@ def work_form(
         entered_casilla_ids=entered,
         overridden_binding_ids=None,
         language=language,
+        authority=operation,
     )
 
 

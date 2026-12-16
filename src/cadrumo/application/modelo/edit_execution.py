@@ -616,7 +616,9 @@ def _income_family_entry_digests(
     sections = irpf_income_family_casilla_sections(effective_date=window.end_date, authority=operation)
 
     def current(families: frozenset[str]) -> dict[str, str]:
-        rows = transactions.partition_by_date_range(window.start_date, window.end_date).in_window.values()
+        rows = transactions.partition_by_date_range(
+            window.start_date, window.end_date, operation=operation
+        ).in_window.values()
         return income_family_row_digests(rows, families, effective_date=window.end_date, authority=operation)
 
     return income_family_entry_digests_after_edit(
@@ -1128,7 +1130,7 @@ def _prepare_edit(
     refusal = _apply_scalar_intents(state, submission, head=head, tax_id_format=tax_id_format)
     if refusal is not None:
         return refusal
-    filing_catalogue = ports.filing_repository.load()
+    filing_catalogue = ports.filing_repository.load(operation=operation)
     # Read after the scalar intents: a mark the same submission sets decides which held returns are set aside.
     attestable_sources = attestable_carry_sources(
         snapshot,

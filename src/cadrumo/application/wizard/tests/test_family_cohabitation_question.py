@@ -9,6 +9,7 @@ unanswered question leaves the profile fact absent rather than false.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.wizard.models import (
     WizardCondition,
@@ -110,21 +111,27 @@ def test_the_prompts_address_the_filer_informally_in_the_singular() -> None:
 
 
 @pytest.mark.parametrize(("raw", "stored"), [("true", "true"), ("false", "false")])
-def test_a_supplied_answer_becomes_the_fact(registry_setup_flow: WizardFlow, raw: str, stored: str) -> None:
-    assert profile_values_from_patch(registry_setup_flow, {_QUESTION_ID: raw}) == {_PATH: stored}
+def test_a_supplied_answer_becomes_the_fact(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation, raw: str, stored: str
+) -> None:
+    assert profile_values_from_patch(registry_setup_flow, {_QUESTION_ID: raw}, authority=operation) == {_PATH: stored}
 
 
-def test_an_omitted_answer_is_not_a_patch_and_a_blank_one_clears_the_fact(registry_setup_flow: WizardFlow) -> None:
-    assert profile_values_from_patch(registry_setup_flow, {_SITUATION_ID: "soltero"}) == {
+def test_an_omitted_answer_is_not_a_patch_and_a_blank_one_clears_the_fact(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation
+) -> None:
+    assert profile_values_from_patch(registry_setup_flow, {_SITUATION_ID: "soltero"}, authority=operation) == {
         "renta_family.situacion_familiar": "soltero"
     }
     assert cleared_profile_paths(registry_setup_flow, {_SITUATION_ID: "soltero"}) == ()
     assert cleared_profile_paths(registry_setup_flow, {_QUESTION_ID: ""}) == (_PATH,)
 
 
-def test_an_answer_that_is_neither_yes_nor_no_is_refused(registry_setup_flow: WizardFlow) -> None:
+def test_an_answer_that_is_neither_yes_nor_no_is_refused(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation
+) -> None:
     with pytest.raises(WizardValidationError):
-        validate_widget_answer(_question(registry_setup_flow, _QUESTION_ID), "maybe")
+        validate_widget_answer(_question(registry_setup_flow, _QUESTION_ID), "maybe", authority=operation)
 
 
 def test_unanswered_stays_unstated_and_is_never_false(registry_setup_flow: WizardFlow) -> None:
@@ -133,11 +140,15 @@ def test_unanswered_stays_unstated_and_is_never_false(registry_setup_flow: Wizar
     # Blank, which no writer stores: never the "false" a default would have said.
     assert serialise_answers(registry_setup_flow, answers)[_PATH] == ""
 
-    projected = project_setup_answers({"identity.tax_id": "12345678Z"})
+    projected = project_setup_answers({"identity.tax_id": "12345678Z"}, authority=pinned_operation_for_tests())
     assert projected.family_convive_con_otro_progenitor == ""
-    stated = project_setup_answers({"identity.tax_id": "12345678Z", _PATH: "false"})
+    stated = project_setup_answers(
+        {"identity.tax_id": "12345678Z", _PATH: "false"}, authority=pinned_operation_for_tests()
+    )
     assert stated.family_convive_con_otro_progenitor is False
-    stated = project_setup_answers({"identity.tax_id": "12345678Z", _PATH: "true"})
+    stated = project_setup_answers(
+        {"identity.tax_id": "12345678Z", _PATH: "true"}, authority=pinned_operation_for_tests()
+    )
     assert stated.family_convive_con_otro_progenitor is True
 
 

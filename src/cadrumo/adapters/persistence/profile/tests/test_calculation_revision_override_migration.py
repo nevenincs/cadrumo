@@ -230,7 +230,7 @@ def test_migration_rekeys_a_catalogue_through_encrypted_storage(tmp_path: Path) 
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         stored = revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})
-        repository.save(override_migration_catalogue(stored))
+        repository.save(override_migration_catalogue(stored), operation=_authority_operation_for_test)
 
         result = migrate_stored_relation_overrides_to_binding_ids(repository, operation=_authority_operation_for_test)
 
@@ -260,7 +260,8 @@ def test_one_operation_reads_the_catalogue_for_migration_once(tmp_path: Path) ->
         seed_parent_work_unit(profile)
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
         repository.save(
-            override_migration_catalogue(revision(relation_overrides={ABSORBING_BINDING_ID: OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={ABSORBING_BINDING_ID: OVERRIDE_VALUE})),
+            operation=operation,
         )
 
         first = migrate_stored_relation_overrides_to_binding_ids(repository, operation=operation)
@@ -277,11 +278,15 @@ def test_the_next_operation_still_refuses_an_unknown_stored_override_key(tmp_pat
     ):
         seed_parent_work_unit(profile)
         settled = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        settled.save(override_migration_catalogue(revision(relation_overrides={ABSORBING_BINDING_ID: OVERRIDE_VALUE})))
+        settled.save(
+            override_migration_catalogue(revision(relation_overrides={ABSORBING_BINDING_ID: OVERRIDE_VALUE})),
+            operation=operation,
+        )
         migrate_stored_relation_overrides_to_binding_ids(settled, operation=operation)
         next_operation = CalculationRevisionCatalogueRepository(objects=profile.repository)
         next_operation.save(
-            override_migration_catalogue(revision(relation_overrides={"not-a-known-key": OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={"not-a-known-key": OVERRIDE_VALUE})),
+            operation=operation,
         )
 
         for _attempt in range(2):
@@ -303,7 +308,9 @@ def test_a_new_repository_reads_no_payload_for_a_catalogue_published_without_ove
     ):
         seed_parent_work_unit(profile)
         publisher = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        publisher.save_with_secure_object_writes(override_migration_catalogue(revision(relation_overrides={})), ())
+        publisher.save_with_secure_object_writes(
+            override_migration_catalogue(revision(relation_overrides={})), (), operation=operation
+        )
 
         next_calculation = CalculationRevisionCatalogueRepository(objects=profile.repository)
         with secure_object_select_log(profile.repository.engine) as selects:
@@ -319,10 +326,13 @@ def _catalogue_bytes_written_by_another_process(tmp_path: Path) -> bytes:
     The same envelope with different JSON spacing stands in for another
     process's writer: the meaning is equal while the exact bytes are new here.
     """
-    with isolated_runtime_profile(tmp_path=tmp_path / "writer", bucket_id=BUCKET_ID) as writer:
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path / "writer", bucket_id=BUCKET_ID) as writer,
+    ):
         seed_parent_work_unit(writer)
         CalculationRevisionCatalogueRepository(objects=writer.repository).save(
-            override_migration_catalogue(revision(relation_overrides={}))
+            override_migration_catalogue(revision(relation_overrides={})), operation=operation
         )
         record = writer.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
@@ -371,11 +381,14 @@ def test_a_retired_key_landing_after_an_override_free_proof_is_still_migrated(tm
     ):
         seed_parent_work_unit(profile)
         proven = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        proven.save_with_secure_object_writes(override_migration_catalogue(revision(relation_overrides={})), ())
+        proven.save_with_secure_object_writes(
+            override_migration_catalogue(revision(relation_overrides={})), (), operation=operation
+        )
         assert migrate_stored_relation_overrides_to_binding_ids(proven, operation=operation) is None
 
         CalculationRevisionCatalogueRepository(objects=profile.repository).save(
-            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})),
+            operation=operation,
         )
 
         next_calculation = CalculationRevisionCatalogueRepository(objects=profile.repository)
@@ -398,6 +411,7 @@ def test_a_published_catalogue_holding_a_retired_key_earns_no_proof(tmp_path: Pa
         CalculationRevisionCatalogueRepository(objects=profile.repository).save_with_secure_object_writes(
             override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})),
             (),
+            operation=operation,
         )
 
         repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
@@ -416,7 +430,7 @@ def test_a_proof_for_one_store_does_not_skip_another_store_of_the_same_bucket(tm
     ):
         seed_parent_work_unit(profile)
         CalculationRevisionCatalogueRepository(objects=profile.repository).save_with_secure_object_writes(
-            override_migration_catalogue(revision(relation_overrides={})), ()
+            override_migration_catalogue(revision(relation_overrides={})), (), operation=operation
         )
         assert CalculationRevisionCatalogueRepository(
             objects=profile.repository
@@ -427,7 +441,8 @@ def test_a_proof_for_one_store_does_not_skip_another_store_of_the_same_bucket(tm
     ):
         seed_parent_work_unit(other)
         CalculationRevisionCatalogueRepository(objects=other.repository).save(
-            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE}))
+            override_migration_catalogue(revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE})),
+            operation=operation,
         )
 
         result = migrate_stored_relation_overrides_to_binding_ids(

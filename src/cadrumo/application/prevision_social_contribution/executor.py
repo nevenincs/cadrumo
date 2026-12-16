@@ -21,7 +21,7 @@ from ...core.operations import OperationEffect
 from ...core.prevision_social import is_defined_clave_pair
 from ...core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from ...core.time.clock import now
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from ...domain.renta.prevision_social_contribution import (
     PrevisionSocialContribution,
@@ -121,7 +121,9 @@ def _read_certificate(request: PrevisionSocialRecordRequest) -> _CertificateFile
     return _CertificateFile(path=resolved, data=data, fingerprint=fingerprint)
 
 
-def _canonical_tax_ids(request: PrevisionSocialRecordRequest) -> tuple[str, str | None] | _Refusal:
+def _canonical_tax_ids(
+    request: PrevisionSocialRecordRequest, *, authority: GovernedFactSource
+) -> tuple[str, str | None] | _Refusal:
     """Return the checksum-validated canonical issuer and plan identifiers, which key the row.
 
     A mistyped identifier would file the certificate under an issuer or plan that
@@ -129,20 +131,28 @@ def _canonical_tax_ids(request: PrevisionSocialRecordRequest) -> tuple[str, str 
     two rows; the canonical form fixes both.
     """
     try:
-        issuer = validate_runtime_spanish_tax_id(request.issuer_tax_id)
-        plan = None if request.plan_tax_id is None else validate_runtime_spanish_tax_id(request.plan_tax_id)
+        issuer = validate_runtime_spanish_tax_id(request.issuer_tax_id, authority=authority)
+        plan = (
+            None
+            if request.plan_tax_id is None
+            else validate_runtime_spanish_tax_id(request.plan_tax_id, authority=authority)
+        )
     except IdentityError:
         return _Refusal("validation")
     return issuer, plan
 
 
 def _build_record(
-    request: PrevisionSocialRecordRequest, ports: PrevisionSocialPorts, *, fingerprint: str
+    request: PrevisionSocialRecordRequest,
+    ports: PrevisionSocialPorts,
+    *,
+    fingerprint: str,
+    authority: GovernedFactSource,
 ) -> PrevisionSocialContribution | _Refusal:
     """Build the record the write path will judge, or name why its shape cannot be represented."""
     if not is_defined_clave_pair(request.clave, request.subclave):
         return _Refusal("clave_pair_undefined")
-    tax_ids = _canonical_tax_ids(request)
+    tax_ids = _canonical_tax_ids(request, authority=authority)
     if isinstance(tax_ids, _Refusal):
         return tax_ids
     issuer_tax_id, plan_tax_id = tax_ids
@@ -179,7 +189,7 @@ def _build_record(
 
 
 def _prepare_record(
-    request: PrevisionSocialRecordRequest, ports: PrevisionSocialPorts
+    request: PrevisionSocialRecordRequest, ports: PrevisionSocialPorts, *, authority: GovernedFactSource
 ) -> tuple[_CertificateFile | None, PrevisionSocialContribution] | _Refusal:
     """Settle the certificate file and the record to write, or name why none can be."""
     certificate = _read_certificate(request)
@@ -188,7 +198,7 @@ def _prepare_record(
     fingerprint = request.evidence_fingerprint if certificate is None else certificate.fingerprint
     if fingerprint is None:
         return _Refusal("certificate_fingerprint_required")
-    record = _build_record(request, ports, fingerprint=fingerprint)
+    record = _build_record(request, ports, fingerprint=fingerprint, authority=authority)
     if isinstance(record, _Refusal):
         return record
     return certificate, record
@@ -214,9 +224,12 @@ def _keep_certificate(certificate: _CertificateFile, ports: PrevisionSocialPorts
 
 
 def _record_contribution(
-    request: PrevisionSocialRecordRequest, ports: PrevisionSocialPorts
+    request: PrevisionSocialRecordRequest,
+    ports: PrevisionSocialPorts,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[PrevisionSocialRowProjection, int] | _Refusal:
-    prepared = _prepare_record(request, ports)
+    prepared = _prepare_record(request, ports, authority=authority)
     if isinstance(prepared, _Refusal):
         return prepared
     certificate, record = prepared
@@ -339,7 +352,7 @@ class PrevisionSocialContributionExecutor:
         ports = self._ports(context, request.profile_id)
         if isinstance(request, PrevisionSocialRecordRequest):
             with validating_governed_facts(context.authority_operation):
-                return _record_contribution(request, ports)
+                return _record_contribution(request, ports, authority=context.authority_operation)
         removed = _remove_contribution(request, ports)
         if isinstance(removed, _Refusal):
             return removed

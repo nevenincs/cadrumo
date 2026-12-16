@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.transactions.classification_effects import fields_cleared_by_classification, takes_changes
 from ...domain.transactions.classification_origin import (
@@ -103,6 +104,7 @@ def attach_manual_transaction_evidence(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Attach purchase evidence or supplementary attachments to one ledger transaction.
 
@@ -114,7 +116,7 @@ def attach_manual_transaction_evidence(
     trimmed_actor = require_actor(actor, operation="ledger evidence attachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence attachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     current = require_transaction(catalogue, transaction_id)
     normalized_purchase_evidence_id = (purchase_invoice_evidence_id or "").strip() or None
     normalized_attachment_ids = normalise_attachment_patch_ids(attachment_ids)
@@ -161,6 +163,7 @@ def detach_manual_transaction_attachments(
     source_command: str = "aeat app ledger detach",
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Detach named supplementary attachments from one ledger transaction.
 
@@ -192,7 +195,7 @@ def detach_manual_transaction_attachments(
     trimmed_actor = require_actor(actor, operation="ledger evidence detachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence detachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load_by_ids((transaction_id,))
+    catalogue = repository.load_by_ids((transaction_id,), operation=operation)
     current = require_transaction(catalogue, transaction_id)
     requested = normalise_attachment_patch_ids(attachment_ids)
     if not requested:
@@ -271,7 +274,7 @@ def update_manual_transaction(
         bucket_id=command.bucket_id, repository=ports.bucket_event_repository
     )
     if catalogue is None:
-        catalogue = repository.load_by_ids((transaction_id,))
+        catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     blockers, evidence_only = _manual_update_preconditions(
@@ -306,6 +309,7 @@ def update_manual_transaction(
         current=current,
         replacement=replacement,
         events=events,
+        operation=ports.operation,
     )
     new_attachment_ids = tuple(
         attachment_id for attachment_id in replacement.attachment_ids if attachment_id not in current.attachment_ids
@@ -404,6 +408,7 @@ def _verify_update_references(
         invoice_repository=ports.invoice_repository,
         attachment_store=ports.attachment_store,
         evidence_records=ports.purchase_invoice_evidence_records,
+        operation=ports.operation,
     )
     verify_usage_ratio_reference(command, usage_ratio_profile=ports.usage_ratio_profile, operation=ports.operation)
     verify_rental_link_references(
@@ -506,6 +511,7 @@ def prepare_manual_transaction_update(
         modified_at=now,
         evidence_records=ports.purchase_invoice_evidence_records,
         predecessor=current,
+        operation=ports.operation,
         classification_decided=decides_classification,
     )
     replacement = carry_forward_invoice_link(current, carry_forward_fx(current, replacement))
@@ -554,6 +560,7 @@ def prepare_manual_transaction_update(
         modified_at=now,
         evidence_records=ports.purchase_invoice_evidence_records,
         predecessor=current,
+        operation=ports.operation,
         classification_decided=decides_classification,
     )
     replacement = carry_forward_invoice_link(current, carry_forward_fx(current, replacement))
@@ -672,7 +679,7 @@ def update_manual_transaction_fields(
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     if catalogue is None:
-        catalogue = repository.load_by_ids((transaction_id,))
+        catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     command = command_from_patch(
@@ -766,13 +773,13 @@ def command_from_patch(
     actor: str,
     source_command: str,
     classified_by_override: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionCommand:
     """Merge explicit patch fields with the stored transaction.
 
-    ``operation`` is the pinned authority a derivation of the euro figures
-    reads the published recargo rate from; only a patch asking for that
-    derivation on a recargo row needs it.
+    ``operation`` is the pinned authority the merged command's governed facts
+    are validated against, and the one a derivation of the euro figures reads
+    the published recargo rate from.
     """
     raw = current.raw
     patch_fields = patch.model_fields_set
@@ -868,7 +875,7 @@ def command_from_patch(
         ),
         operation=operation,
     )
-    return ManualLedgerTransactionCommand(
+    command = ManualLedgerTransactionCommand(
         bucket_id=bucket_id,
         booked_date=booked_date,
         value_date=value_date,
@@ -924,6 +931,7 @@ def command_from_patch(
         source_command=source_command,
         classified_by_override=classified_by_override,
     )
+    return validate_governed_model(command, authority=operation)
 
 
 def _update_event_specs(

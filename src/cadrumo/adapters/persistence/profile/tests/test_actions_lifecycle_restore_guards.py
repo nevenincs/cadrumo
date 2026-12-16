@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -34,6 +35,7 @@ def test_restore_refuses_an_already_active_transaction(secure_objects: SecureObj
         amount=Decimal("50.00"),
         booked_date=date(2026, 5, 1),
         occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+        operation=pinned_operation_for_tests(),
     )
 
     with (
@@ -51,9 +53,10 @@ def test_restore_refuses_an_already_active_transaction(secure_objects: SecureObj
             actor="operator-A",
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ACTIVE
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
@@ -82,6 +85,7 @@ def test_restore_roundtrip_survives_storage_reload_and_breaks_on_corruption(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -110,21 +114,23 @@ def test_restore_roundtrip_survives_storage_reload_and_breaks_on_corruption(
             reason="restored",
             ports=ports,
             occurred_at=datetime(2026, 5, 3, 9, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     fresh_repository, _ = repositories(secure_objects)
-    reloaded = fresh_repository.load().get(created.ref.transaction_id)
+    reloaded = fresh_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert reloaded is not None
     assert reloaded.lifecycle_state is TransactionLifecycleState.ACTIVE
 
     corrupted = reloaded.model_copy(update={"lifecycle_state": TransactionLifecycleState.STASHED})
-    catalogue = fresh_repository.load()
+    catalogue = fresh_repository.load(operation=pinned_operation_for_tests())
     fresh_repository.save(
         TransactionCatalogue.model_validate(
             {"transactions": {**dict(catalogue.transactions), corrupted.transaction_id: corrupted}},
         ),
+        operation=pinned_operation_for_tests(),
     )
     poisoned_repository, _ = repositories(secure_objects)
-    poisoned = poisoned_repository.load().get(created.ref.transaction_id)
+    poisoned = poisoned_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert poisoned is not None
     assert poisoned.lifecycle_state is TransactionLifecycleState.STASHED

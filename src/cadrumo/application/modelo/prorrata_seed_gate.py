@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Final
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     operator_stated_prior_definitiva_prorrata_provenance,
@@ -112,9 +113,11 @@ def prorrata_seed_verification_findings(
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    if target.state is not CalculationRevisionState.BORRADOR or not _gate_applies(work_unit):
+    if target.state is not CalculationRevisionState.BORRADOR or not _gate_applies(work_unit, authority=operation):
         return ()
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     settlement = _settlement_coverage_finding(work_unit, register, target, operation=operation)
     if register.sector_definitions:
         return settlement
@@ -216,7 +219,10 @@ def _whole_entity_findings(
     if unseeded is not None:
         return (unseeded,)
     entry = _apportioning_whole_entity_entry(register, ejercicio, operation=operation)
-    if entry is not None and register.resolve_provisional(ejercicio, sector_id=None).percentage is None:
+    if (
+        entry is not None
+        and register.resolve_provisional(ejercicio, sector_id=None, authority=operation).percentage is None
+    ):
         return (_unsourced_finding(work_unit, target),)
     findings: list[ProrrataSeedVerificationFinding] = []
     if entry is not None:
@@ -240,9 +246,11 @@ def require_filed_prorrata_seed_current(
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    if target.state is not CalculationRevisionState.PRESENTADO or not _gate_applies(work_unit):
+    if target.state is not CalculationRevisionState.PRESENTADO or not _gate_applies(work_unit, authority=operation):
         return
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     if register.sector_definitions:
         return
     recorded, current = _recorded_and_current(target, register, work_unit.filing_year, operation=operation)
@@ -269,8 +277,8 @@ def require_filed_prorrata_seed_current(
     )
 
 
-def _gate_applies(work_unit: WorkUnit) -> bool:
-    return work_unit.modelo == form_for_role("iva.periodic")
+def _gate_applies(work_unit: WorkUnit, *, authority: GovernedFactSource) -> bool:
+    return work_unit.modelo == form_for_role("iva.periodic", authority=authority)
 
 
 def _apportioning_whole_entity_entry(
@@ -286,11 +294,10 @@ def _apportioning_whole_entity_entry(
 
 
 def _prior_source_observations(
-    observation_repository: CalculationObservationRepositoryProtocol,
-    ejercicio: int,
+    observation_repository: CalculationObservationRepositoryProtocol, ejercicio: int, *, authority: GovernedFactSource
 ) -> tuple[ObservationEnvelopePayload, ...]:
     observations: list[ObservationEnvelopePayload] = []
-    for modelo, token in prior_definitiva_source_coordinates():
+    for modelo, token in prior_definitiva_source_coordinates(authority=authority):
         payload = observation_repository.load_observation(modelo, Period.from_year_and_code(ejercicio - 1, token))
         if payload is not None:
             observations.append(payload)
@@ -306,12 +313,12 @@ def _source_findings(
     operation: PinnedAuthorityOperation,
 ) -> tuple[ProrrataSeedVerificationFinding, ...]:
     """Check a carried or stated figure against the held prior returns."""
-    stated = operator_stated_prior_definitiva_prorrata_provenance()
-    if entry.provisional_provenance not in (carried_prior_definitiva_prorrata_provenance(), stated):
+    stated = operator_stated_prior_definitiva_prorrata_provenance(authority=operation)
+    if entry.provisional_provenance not in (carried_prior_definitiva_prorrata_provenance(authority=operation), stated):
         return ()
     cross_findings = cross_check_prorrata_entry_against_observations(
         entry,
-        observations=_prior_source_observations(observation_repository, work_unit.filing_year),
+        observations=_prior_source_observations(observation_repository, work_unit.filing_year, authority=operation),
         operation=operation,
     )
     contradiction = next((item for item in cross_findings if item.blocking), None)

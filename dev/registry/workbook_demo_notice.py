@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
+
 from .workbook_demo_cases import demonstrates_sector_deductions, edition_id, newest_edition_id
 
 if TYPE_CHECKING:
@@ -17,21 +19,29 @@ DEMO_NOTICE = (
 )
 
 
-def _notice_base(case: DemoCase) -> str:
-    notice = DEMO_NOTICE + (
+def _authority_free_notice(case: DemoCase) -> str:
+    """The disclosure every scenario starts from; it reads no registry authority."""
+    return DEMO_NOTICE + (
         " Los resultados por actividad del modelo 131 son datos introducidos; todavía no se calculan "
         "automáticamente a partir del rendimiento y el porcentaje."
         if case.modelo == "131"
         else ""
     )
-    if case.modelo == "303":
-        notice += (
-            " Las bases y cuotas son entradas ficticias del ejemplo; los totales y el resultado usan las fórmulas "
-            "del modelo. Los datos de identificación y, cuando corresponde, actividad anual proceden "
-            "de hechos guardados del ejemplo "
-            "y no se recalculan al editar las cifras. Este documento no está listo para presentar."
-        )
-    if case.modelo == "390" and demonstrates_sector_deductions(case):
+
+
+def m303_demonstration_notice(case: DemoCase) -> str:
+    """Describe the fictional Modelo 303 scenario."""
+    return _authority_free_notice(case) + (
+        " Las bases y cuotas son entradas ficticias del ejemplo; los totales y el resultado usan las fórmulas "
+        "del modelo. Los datos de identificación y, cuando corresponde, actividad anual proceden "
+        "de hechos guardados del ejemplo "
+        "y no se recalculan al editar las cifras. Este documento no está listo para presentar."
+    )
+
+
+def _notice_base(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> str:
+    notice = _authority_free_notice(case)
+    if case.modelo == "390" and demonstrates_sector_deductions(case, authority=authority):
         notice += (
             " Ejemplo ficticio de actividades con regímenes de deducción diferenciados: "
             "las nueve cuotas de cada grupo se han fijado en 100, 200 y 300 euros respectivamente. "
@@ -152,7 +162,7 @@ def _notice_part_1(case: DemoCase, notice: str) -> str:
     return notice
 
 
-def _notice_part_2(case: DemoCase, notice: str) -> str:
+def _notice_part_2(case: DemoCase, notice: str, *, authority: ValidatedRegistryAuthority) -> str:
     if case.modelo == "194":
         notice = (
             "EJEMPLO FICTICIO. Cinco operaciones de una misma perceptora. "
@@ -166,7 +176,7 @@ def _notice_part_2(case: DemoCase, notice: str) -> str:
     if case.modelo == "193":
         source_notice = (
             "Los totales proceden de los importes anuales del modelo 123. "
-            if case.revision == edition_id("193", 2)
+            if case.revision == edition_id("193", 2, authority=authority)
             else "Los totales proceden de los importes agregados de los perceptores. "
         )
         notice = (
@@ -183,7 +193,7 @@ def _notice_part_2(case: DemoCase, notice: str) -> str:
     if case.modelo == "190":
         source_notice = (
             "El resumen usa los totales anuales de origen del modelo 111: 42.000 y 4.200 euros. "
-            if case.revision == newest_edition_id("190")
+            if case.revision == newest_edition_id("190", authority=authority)
             else "El resumen suma los importes agregados por concepto del detalle: 42.000 y 4.200 euros. "
         )
         notice = (
@@ -238,14 +248,14 @@ def _notice_part_2(case: DemoCase, notice: str) -> str:
     return notice
 
 
-def _notice_part_3(case: DemoCase, notice: str) -> str:
+def _notice_part_3(case: DemoCase, notice: str, *, authority: ValidatedRegistryAuthority) -> str:
     if case.modelo in {"202", "222"}:
-        rate_count = "cuatro" if case.revision == newest_edition_id(case.modelo) else "dos"
+        rate_count = "cuatro" if case.revision == newest_edition_id(case.modelo, authority=authority) else "dos"
         notice += (
             f" Los {rate_count} porcentajes son ficticios para comprobar las filas de la tabla; "
             "no determinan el tipo que corresponde a una empresa. "
         )
-        if case.modelo == "222" and case.revision != newest_edition_id(case.modelo):
+        if case.modelo == "222" and case.revision != newest_edition_id(case.modelo, authority=authority):
             notice += (
                 "La base total de la casilla 19 y la segunda base de la casilla 23 se calculan desde las entradas. "
             )
@@ -267,9 +277,9 @@ def _notice_part_3(case: DemoCase, notice: str) -> str:
     return notice
 
 
-def demonstration_notice(case: DemoCase) -> str:
+def demonstration_notice(case: DemoCase, *, authority: ValidatedRegistryAuthority) -> str:
     """Describe the assumptions and remaining unknowns of a fictional case."""
-    notice = _notice_base(case)
+    notice = _notice_base(case, authority=authority)
     notice = _notice_part_1(case, notice)
-    notice = _notice_part_2(case, notice)
-    return _notice_part_3(case, notice)
+    notice = _notice_part_2(case, notice, authority=authority)
+    return _notice_part_3(case, notice, authority=authority)

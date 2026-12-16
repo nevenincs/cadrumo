@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import pytest
 
+from ..authority import PinnedAuthorityOperation
 from . import prorrata_porcentaje_zero_volume_grounding_scenarios as scenarios
 from .published_authority import published_snapshot
 
@@ -59,8 +60,12 @@ def test_both_live_revisions_agree_on_the_no_volume_branch() -> None:
 
 
 @pytest.mark.parametrize("filing_year", scenarios.LIVE_FILING_YEARS)
-def test_registry_and_domain_agree_on_the_no_volume_branch(filing_year: int) -> None:
-    scenarios.check_registry_and_domain_agree_on_the_no_volume_branch(published_snapshot, filing_year)
+def test_registry_and_domain_agree_on_the_no_volume_branch(
+    filing_year: int, operation: PinnedAuthorityOperation
+) -> None:
+    scenarios.check_registry_and_domain_agree_on_the_no_volume_branch(
+        published_snapshot, filing_year, authority=operation
+    )
 
 
 @pytest.mark.parametrize("filing_year", scenarios.LIVE_FILING_YEARS)

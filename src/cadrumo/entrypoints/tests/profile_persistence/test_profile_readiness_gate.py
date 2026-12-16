@@ -79,7 +79,7 @@ _OPERATOR_PROFILE_ID = "30300000-0000-4000-8000-000000000001"
 _NONRESIDENT_PROFILE_ID = "20000000-0000-4000-8000-000000000002"
 
 
-def test_modelo_baseline_accepts_canonical_repeatable_activity_row() -> None:
+def test_modelo_baseline_accepts_canonical_repeatable_activity_row(*, operation: PinnedAuthorityOperation) -> None:
     """The TUI's indexed activity row satisfies the shared filing baseline."""
     record = create_user_profile_record(
         setup_state=ProfileSetupState.COMPLETE,
@@ -93,7 +93,7 @@ def test_modelo_baseline_accepts_canonical_repeatable_activity_row() -> None:
         context=profile_creation_context_for_test(),
     )
 
-    assert modelo_work_profile_baseline_missing_paths(record, modelo="130") == ()
+    assert modelo_work_profile_baseline_missing_paths(record, modelo="130", authority=operation) == ()
 
 
 def _seed_profile_record(record: UserProfileRecord) -> None:
@@ -308,7 +308,10 @@ def _store_draft_revision(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
+    repository.save(
+        upsert_calculation_revision(repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision_id
 
 
@@ -1159,7 +1162,9 @@ def test_activity_start_reader_agrees_with_the_canonical_effective_projection() 
     assert resolved.isoformat() == canonical
 
 
-def test_pre_activity_refusal_uses_the_effective_window_not_declaration_order() -> None:
+def test_pre_activity_refusal_uses_the_effective_window_not_declaration_order(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     """A period before the effective activity start is refused, not admitted.
 
     The reader decides whether a target period is pre-activity, so resolving the
@@ -1174,6 +1179,7 @@ def test_pre_activity_refusal_uses_the_effective_window_not_declaration_order() 
         modelo=Modelo("303").value,
         filing_year=2021,
         period=Period.from_year_and_code(2021, "1T"),
+        authority=operation,
     )
 
     assert refusal is not None

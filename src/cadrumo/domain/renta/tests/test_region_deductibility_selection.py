@@ -32,7 +32,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 
 from ....core.i18n.translatable import Translatable as tr
 from ....tests.aeat_literal_fixtures import RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...categories.profile import CategoryProfile
 from ...categories.proportionality import (
     CategoryCitation,
@@ -42,7 +42,7 @@ from ...categories.proportionality import (
     parse_http_url,
 )
 from ...categories.proportionality_catalogue import require_proportionality_kind
-from ...contribuyente.ccaa import CCAA
+from ...contribuyente.ccaa import CCAA, ccaa_member
 from ..ledger_expenses import RentaDeductibilityContext, resolve_region_category_profiles, select_deductibility_profile
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -81,20 +81,22 @@ _PROFILE_DATE = date(2025, 12, 31)
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _governed_fact_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _governed_fact_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 @pytest.fixture(scope="module")
-def state_profile() -> CategoryProfile:
-    return _profile(require_proportionality_kind("full_deductible", effective_date=_PROFILE_DATE))
-
-
-@pytest.fixture(scope="module")
-def override_profile() -> CategoryProfile:
+def state_profile(_governed_fact_scope: PinnedAuthorityOperation) -> CategoryProfile:
     return _profile(
-        require_proportionality_kind("fixed_percentage", effective_date=_PROFILE_DATE),
+        require_proportionality_kind("full_deductible", effective_date=_PROFILE_DATE, authority=_governed_fact_scope)
+    )
+
+
+@pytest.fixture(scope="module")
+def override_profile(_governed_fact_scope: PinnedAuthorityOperation) -> CategoryProfile:
+    return _profile(
+        require_proportionality_kind("fixed_percentage", effective_date=_PROFILE_DATE, authority=_governed_fact_scope),
         fixed_pct="0.50",
     )
 
@@ -103,21 +105,28 @@ def _context(residence_ccaa: CCAA | None) -> RentaDeductibilityContext:
     return RentaDeductibilityContext(profile_year=2025, residence_ccaa=residence_ccaa)
 
 
-def test_residence_ccaa_defaults_to_none_and_accepts_a_member() -> None:
+def test_residence_ccaa_defaults_to_none_and_accepts_a_member(_governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The D1 axis is optional (default ``None``) and accepts a CCAA member."""
     assert RentaDeductibilityContext(profile_year=2025).residence_ccaa is None
-    assert _context(CCAA.CANARIAS).residence_ccaa == CCAA.CANARIAS
+    canarias = ccaa_member("CANARIAS", authority=_governed_fact_scope)
+    assert _context(canarias).residence_ccaa == canarias
 
 
-def test_override_layer_is_provisioned_but_empty() -> None:
+def test_override_layer_is_provisioned_but_empty(_governed_fact_scope: PinnedAuthorityOperation) -> None:
     """No SpendingCategory warrants a per-comunidad expense override today (D2-C)."""
-    assert dict(resolve_region_category_profiles(2024)) == {}
-    assert dict(resolve_region_category_profiles(2025)) == {}
+    assert dict(resolve_region_category_profiles(2024, authority=_governed_fact_scope)) == {}
+    assert dict(resolve_region_category_profiles(2025, authority=_governed_fact_scope)) == {}
 
 
-def test_no_override_returns_state_profile_regardless_of_region(state_profile: CategoryProfile) -> None:
+def test_no_override_returns_state_profile_regardless_of_region(
+    state_profile: CategoryProfile, _governed_fact_scope: PinnedAuthorityOperation
+) -> None:
     """General expense deductibility is state law: no override -> state profile."""
-    for residence in (None, CCAA.MADRID, CCAA.CANARIAS):
+    for residence in (
+        None,
+        ccaa_member("MADRID", authority=_governed_fact_scope),
+        ccaa_member("CANARIAS", authority=_governed_fact_scope),
+    ):
         selected = select_deductibility_profile(
             state_profile=state_profile,
             region_override_profiles={},
@@ -129,11 +138,12 @@ def test_no_override_returns_state_profile_regardless_of_region(state_profile: C
 def test_override_with_undeclared_region_fails_closed(
     state_profile: CategoryProfile,
     override_profile: CategoryProfile,
+    _governed_fact_scope: PinnedAuthorityOperation,
 ) -> None:
     """D4: an override exists for the category but ``residence_ccaa`` is None -> None."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={CCAA.CANARIAS: override_profile},
+        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
         context=_context(None),
     )
     assert selected is None
@@ -142,12 +152,13 @@ def test_override_with_undeclared_region_fails_closed(
 def test_override_selected_when_residence_matches(
     state_profile: CategoryProfile,
     override_profile: CategoryProfile,
+    _governed_fact_scope: PinnedAuthorityOperation,
 ) -> None:
     """A declared residence with an override for that comunidad selects the override."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={CCAA.CANARIAS: override_profile},
-        context=_context(CCAA.CANARIAS),
+        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
+        context=_context(ccaa_member("CANARIAS", authority=_governed_fact_scope)),
     )
     assert selected is override_profile
 
@@ -155,11 +166,12 @@ def test_override_selected_when_residence_matches(
 def test_override_for_other_region_falls_through_to_state(
     state_profile: CategoryProfile,
     override_profile: CategoryProfile,
+    _governed_fact_scope: PinnedAuthorityOperation,
 ) -> None:
     """A residence outside the overridden comunidad gets state law, not the override."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={CCAA.CANARIAS: override_profile},
-        context=_context(CCAA.MADRID),
+        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
+        context=_context(ccaa_member("MADRID", authority=_governed_fact_scope)),
     )
     assert selected is state_profile

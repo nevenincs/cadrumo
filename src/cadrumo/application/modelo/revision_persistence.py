@@ -297,6 +297,7 @@ def _persist_duplicate_calculation_revision(
     revisions: CalculationRevisionCatalogue,
     revisions_revision_id: str,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
     invoice_fingerprint: InvoiceFingerprintSnapshot | None,
     profile_read_fingerprint: ProfileReadFingerprint | None,
     ledger_filing_snapshot: LedgerFilingSnapshot | None,
@@ -335,7 +336,7 @@ def _persist_duplicate_calculation_revision(
         )
         _check_before_commit(before_commit, publication)
         calculation_repository.save_with_secure_object_writes(
-            upsert_calculation_revision(revisions, refreshed),
+            upsert_calculation_revision(revisions, refreshed, authority=operation),
             (
                 work_unit_repository.to_secure_object_write(
                     duplicate_work_units,
@@ -344,6 +345,7 @@ def _persist_duplicate_calculation_revision(
                 *duplicate_writes,
             ),
             expected_revision_id=revisions_revision_id,
+            operation=operation,
         )
         return publication
     if duplicate_work_units is work_units and not duplicate_writes:
@@ -469,11 +471,12 @@ def _persist_new_calculation_revision(
     bucket_event_repository: BucketEventHistoryRepositoryProtocol,
     created_event: BucketEvent,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
     additional_secure_object_writes_for_revision: (Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None),
 ) -> None:
     """Atomically persist the draft, current pointer, event, and side effects."""
     calculation_repository.save_with_secure_object_writes(
-        upsert_calculation_revision(revisions, revision),
+        upsert_calculation_revision(revisions, revision, authority=operation),
         (
             work_unit_repository.to_secure_object_write(
                 advanced_work_units,
@@ -487,6 +490,7 @@ def _persist_new_calculation_revision(
             ),
         ),
         expected_revision_id=revisions_revision_id,
+        operation=operation,
     )
 
 
@@ -554,6 +558,7 @@ def _publish_new_calculation_revision(
     work_units_revision_id: str,
     bucket_event_repository: BucketEventHistoryRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
     before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> CalculationRevisionPublication:
@@ -598,6 +603,7 @@ def _publish_new_calculation_revision(
         bucket_event_repository=bucket_event_repository,
         created_event=created_event,
         calculation_repository=calculation_repository,
+        operation=operation,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
     )
     return publication
@@ -703,6 +709,7 @@ def _load_calculation_publication_target(
         revisions=revisions,
         revisions_revision_id=revisions_revision_id,
         calculation_repository=calculation_repository,
+        operation=operation,
         invoice_fingerprint=invoice_fingerprint,
         profile_read_fingerprint=profile_read_fingerprint,
         ledger_filing_snapshot=ledger_filing_snapshot,
@@ -762,6 +769,7 @@ def _build_and_publish_calculation_revision(
     work_units_revision_id: str,
     bucket_event_repository: BucketEventHistoryRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
     before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> CalculationRevisionPublication:
@@ -822,6 +830,7 @@ def _build_and_publish_calculation_revision(
         work_units_revision_id=work_units_revision_id,
         bucket_event_repository=bucket_event_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
         before_commit=before_commit,
     )
@@ -971,6 +980,7 @@ def persist_calculation_revision(
         work_units_revision_id=work_units_revision_id,
         bucket_event_repository=bucket_event_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
         before_commit=before_commit,
     )

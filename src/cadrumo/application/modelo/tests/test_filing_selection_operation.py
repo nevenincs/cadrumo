@@ -69,7 +69,8 @@ class _Repository:
         self.bucket_id = bucket_id
         self._catalogue = catalogue
 
-    def load(self) -> BaseModel:
+    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> BaseModel:
+        del operation
         return self._catalogue
 
 

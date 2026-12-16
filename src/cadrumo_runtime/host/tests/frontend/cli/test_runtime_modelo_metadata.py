@@ -12,6 +12,7 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.custody.tests.automation_support import MemoryNativePort
@@ -182,6 +183,7 @@ def test_installed_cli_rename_and_discard_use_exact_worker_snapshot(tmp_path: Pa
             passphrase=PROFILE_INPUT,
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         assert hot_profile.profile_id != str(profile_id)
         close_active_bucket_session()

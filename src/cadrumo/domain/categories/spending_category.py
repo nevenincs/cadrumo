@@ -152,7 +152,7 @@ def family_for(
     category: SpendingCategory,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategoryFamily:
     """Return the registry-declared coarse family for one category."""
     from .spending_category_catalogue import resolve_spending_category_catalogue
@@ -167,7 +167,7 @@ def categories_for_family(
     family: SpendingCategoryFamily,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, ...]:
     """Return registry-declared category tokens for one mechanical family."""
     from .spending_category_catalogue import resolve_spending_category_catalogue
@@ -181,7 +181,7 @@ def categories_for_family(
 def home_office_categories(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[SpendingCategory]:
     """Return registry categories in the retained home-office buckets."""
     return frozenset(

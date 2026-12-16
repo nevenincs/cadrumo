@@ -63,6 +63,7 @@ from ...adapters.persistence.operations.tests.test_censal_operation_executor imp
     subject,
     wait_for_phase,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...tests.aeat_literal_fixtures import (
     CENSO_CONSULTATION_URL_FIXTURE,
 )
@@ -203,7 +204,9 @@ def _apply_response(operation_id: str, pending):
     )
 
 
-def test_reviewed_preserve_of_equal_effective_value_does_not_record_a_divergence(tmp_path: Path) -> None:
+def test_reviewed_preserve_of_equal_effective_value_does_not_record_a_divergence(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, decode_context = profile_authority_contexts()
     with subject(tmp_path) as (profile_id, _objects, _session):
         apply_cotejo(
@@ -211,6 +214,7 @@ def test_reviewed_preserve_of_equal_effective_value_does_not_record_a_divergence
             adopted=(UserProfileFact(path="contact.postcode", value="28001"),),
             divergences=(),
             profile_decode_context=decode_context,
+            authority=operation,
         )
         record = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode_context).load(
             profile_id
@@ -226,7 +230,7 @@ def test_reviewed_preserve_of_equal_effective_value_does_not_record_a_divergence
             field_intents=censal_field_intents(),
         )
 
-        apply_cotejo(None, reviewed_proposal=proposal, profile_decode_context=decode_context)
+        apply_cotejo(None, reviewed_proposal=proposal, profile_decode_context=decode_context, authority=operation)
         updated = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode_context).load(
             profile_id
         )
@@ -404,7 +408,9 @@ def test_censal_operation_exact_apply_matrix_detaches_resumes_and_cleans_up(
         assert all(resource.closed for resource in acquisition.resources)
 
 
-def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(tmp_path: Path) -> None:
+def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     acquisition = _LocalHttpCensalAcquisition()
     with subject(tmp_path) as (profile_id, objects, session):
@@ -474,11 +480,13 @@ def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(tm
                 adopted=(),
                 divergences=(),
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
             apply_cotejo(
                 None,
                 reviewed_proposal=operand,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         async def stale_run() -> None:
@@ -519,7 +527,9 @@ def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(tm
         assert all(resource.closed for resource in acquisition.resources)
 
 
-def test_a_profile_edited_during_review_refuses_the_apply_naming_the_current_revision(tmp_path: Path) -> None:
+def test_a_profile_edited_during_review_refuses_the_apply_naming_the_current_revision(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, decode_context = profile_authority_contexts()
     acquisition = _LocalHttpCensalAcquisition()
     with subject(tmp_path) as (profile_id, objects, session):
@@ -545,7 +555,7 @@ def test_a_profile_edited_during_review_refuses_the_apply_naming_the_current_rev
             pending = waiting.pending_interaction
             assert pending is not None
             # Another edit lands while the operator is still reading the proposal.
-            apply_cotejo(None, adopted=(), divergences=(), profile_decode_context=decode_context)
+            apply_cotejo(None, adopted=(), divergences=(), profile_decode_context=decode_context, authority=operation)
             await supervisor.respond(_apply_response(operation_id, pending))
             return await supervisor.await_terminal(operation_id)
 
@@ -563,7 +573,9 @@ def test_a_profile_edited_during_review_refuses_the_apply_naming_the_current_rev
         assert moved_history[-1].payload["adopted_count"] == "0"
 
 
-def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_nothing_saved(tmp_path: Path) -> None:
+def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_nothing_saved(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The post-commit revision invariant settles as an ambiguous failure, never the stale-revision refusal.
 
     The cotejo write has already landed when the invariant trips, so answering
@@ -573,7 +585,7 @@ def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_no
     acquisition = _LocalHttpCensalAcquisition()
 
     def commit_then_break_invariant(operand: CensalReviewedOperand) -> None:
-        apply_cotejo(None, reviewed_proposal=operand, profile_decode_context=decode_context)
+        apply_cotejo(None, reviewed_proposal=operand, profile_decode_context=decode_context, authority=operation)
         # The error cotejo apply raises when its committed revision did not advance by exactly one.
         raise CotejoRevisionNotAdvancedError(expected_revision=2, published_revision=3)
 

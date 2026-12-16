@@ -23,14 +23,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -39,6 +42,14 @@ from ..invoice_iva_source import (
     invoices_missing_source_document,
     rectification_evidence_grounding_invoices,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -51,14 +62,14 @@ _RATE_21 = IvaRate.from_registry("RATE_21")
 _BASE = Decimal("100.00")
 _CUOTA = Decimal("21.00")
 _NO_DOCUMENTS = frozenset[str]()
-_NO_MOVEMENTS = TransactionCatalogue.from_transactions(())
+_NO_MOVEMENTS = TransactionCatalogue.from_transactions((), authority=pinned_operation_for_tests())
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Read invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _invoice(**overrides: Any) -> Invoice:
@@ -88,11 +99,13 @@ def _invoice(**overrides: Any) -> Invoice:
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(overrides)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _rectificativa(**overrides: Any) -> Invoice:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _rectificativa(*, authority: GovernedFactSource, **overrides: Any) -> Invoice:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     payload: dict[str, Any] = {
         "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
         "series": "R",
@@ -136,40 +149,48 @@ def _paying_movement(*, invoice_id: str, evidence_id: str | None) -> Transaction
     )
 
 
-def test_a_received_rectificativa_holding_its_document_and_its_reception_date_grounds_the_authority() -> None:
+def test_a_received_rectificativa_holding_its_document_and_its_reception_date_grounds_the_authority(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The stored document plus the art. 114.Dos reception date is the whole test."""
-    rectificativa = _rectificativa()
+    rectificativa = _rectificativa(authority=_authority_operation)
 
     grounding = rectification_evidence_grounding_invoices(
         (rectificativa,),
         documented=frozenset({rectificativa.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == (rectificativa,)
 
 
-def test_a_paying_movement_carrying_registered_purchase_invoice_evidence_grounds_it_too() -> None:
+def test_a_paying_movement_carrying_registered_purchase_invoice_evidence_grounds_it_too(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The second half of the LIVA art. 97 test the ordinary received invoice already passes."""
-    rectificativa = _rectificativa()
+    rectificativa = _rectificativa(authority=_authority_operation)
     window = TransactionCatalogue.from_transactions(
-        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id="a" * 64),)
+        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id="a" * 64),), authority=_authority_operation
     )
 
     grounding = rectification_evidence_grounding_invoices(
         (rectificativa,),
         documented=_NO_DOCUMENTS,
         window=window,
+        authority=_pinned_operation(),
     )
 
     assert tuple(invoice.invoice_id for invoice in grounding) == (rectificativa.invoice_id,)
 
 
-def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_and_is_named_to_attach() -> None:
+def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_and_is_named_to_attach(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The row is the Libro entry, and the art. 97 gate names the invoice to attach the document to."""
-    rectificativa = _rectificativa()
+    rectificativa = _rectificativa(authority=_authority_operation)
     window = TransactionCatalogue.from_transactions(
-        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id=None),)
+        (_paying_movement(invoice_id=rectificativa.invoice_id, evidence_id=None),), authority=_authority_operation
     )
 
     assert (
@@ -177,6 +198,7 @@ def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_
             (rectificativa,),
             documented=_NO_DOCUMENTS,
             window=window,
+            authority=_pinned_operation(),
         )
         == ()
     )
@@ -184,28 +206,34 @@ def test_a_rectificativa_whose_document_the_records_do_not_hold_grounds_nothing_
     assert tuple(invoice.invoice_id for invoice in missing) == (rectificativa.invoice_id,)
 
 
-def test_a_received_rectificativa_with_no_reception_date_grounds_nothing() -> None:
+def test_a_received_rectificativa_with_no_reception_date_grounds_nothing(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Art. 114.Dos places the recipient's modification by the date the document arrived."""
-    rectificativa = _rectificativa(document_received_on=None)
+    rectificativa = _rectificativa(document_received_on=None, authority=_authority_operation)
 
     grounding = rectification_evidence_grounding_invoices(
         (rectificativa,),
         documented=frozenset({rectificativa.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == ()
 
 
-def test_an_issued_rectificativa_and_an_ordinary_received_invoice_ground_nothing() -> None:
+def test_an_issued_rectificativa_and_an_ordinary_received_invoice_ground_nothing(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The authority is the recipient's deduction evidence; neither of these establishes one."""
-    issued = _rectificativa(kind=InvoiceKind.ISSUED, document_received_on=None)
+    issued = _rectificativa(kind=InvoiceKind.ISSUED, document_received_on=None, authority=_authority_operation)
     ordinary = _invoice()
 
     grounding = rectification_evidence_grounding_invoices(
         (issued, ordinary),
         documented=frozenset({issued.invoice_id, ordinary.invoice_id}),
         window=_NO_MOVEMENTS,
+        authority=_pinned_operation(),
     )
 
     assert grounding == ()

@@ -208,11 +208,12 @@ class ReduccionLorcaOrdenAnual(BaseModel):
         legal_ref: str,
         source_ref: str,
         source_content_digest: str,
+        authority: GovernedFactSource,
     ) -> Self:
         """Build the projection only after matching the selected facts authority."""
         from ..calculations.registry.lorca_reduction import resolve_lorca_reduction
 
-        declared = resolve_lorca_reduction(effective_date=date(ejercicio, 12, 31))
+        declared = resolve_lorca_reduction(effective_date=date(ejercicio, 12, 31), authority=authority)
         if (
             municipality != declared.municipality
             or percentage != declared.percentage
@@ -237,7 +238,10 @@ class ReduccionLorcaOrdenAnual(BaseModel):
     def _matches_registry_reduction(self) -> Self:
         from ..calculations.registry.lorca_reduction import resolve_lorca_reduction
 
-        declared = resolve_lorca_reduction(effective_date=date(self.ejercicio, 12, 31))
+        declared = resolve_lorca_reduction(
+            effective_date=date(self.ejercicio, 12, 31),
+            authority=require_governed_fact_authority(None, subject="Lorca annual Orden reduction"),
+        )
         if (
             self.ejercicio != declared.ejercicio
             or self.municipality != declared.municipality
@@ -296,7 +300,9 @@ class M303RegimenSimplificadoScopeDecision(BaseModel):
             require_m303_regimen_simplificado_scope,
         )
 
-        return require_m303_regimen_simplificado_scope(value)
+        return require_m303_regimen_simplificado_scope(
+            value, authority=require_governed_fact_authority(None, subject="regimen simplificado scope")
+        )
 
     @property
     def is_not_claimed(self) -> bool:
@@ -455,7 +461,7 @@ class RegimenSimplificadoFilingRows(BaseModel):
     def records(
         self,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[tuple[RegimenSimplificadoActivity, ...], ...]:
         """Pack each kind's activities into the page the record design declares for them."""
         agricultural, non_agricultural = _activities_by_kind(self.activities)
@@ -526,11 +532,10 @@ def validate_regimen_simplificado_rows(
     applicable: bool,
     censo_iae_epigraphs: frozenset[str],
     orden_ejercicio: int | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Fail closed on applicability, annual taxonomy, order, and censo conflicts."""
-    if authority is not None:
-        validate_regimen_simplificado_filing_rows(rows, authority=authority)
+    validate_regimen_simplificado_filing_rows(rows, authority=authority)
     if not applicable:
         if rows.activities:
             raise IvaValidationError("non-applicable regimen simplificado cannot carry activity rows")

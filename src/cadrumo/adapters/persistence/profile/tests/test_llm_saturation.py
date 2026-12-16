@@ -62,7 +62,7 @@ def test_suggest_derives_substrate_from_selected_category(
         # asserting base + iva against this seeded input (not a recomputed literal) is
         # the real invariant, not a hand-summed expectation.
         gross = Decimal("121.00")
-        tx_id = seed_unclassified(repository, amount=gross)
+        tx_id = seed_unclassified(repository, amount=gross, operation=_authority_operation_for_test)
 
         suggestion = saturate_llm_classification(
             bucket_id=BUCKET,
@@ -95,7 +95,7 @@ def test_suggest_zero_rated_category_derives_zero_iva(
 ) -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, _events = repositories
-        tx_id = seed_unclassified(repository)
+        tx_id = seed_unclassified(repository, operation=_authority_operation_for_test)
 
         suggestion = saturate_llm_classification(
             bucket_id=BUCKET,
@@ -120,7 +120,7 @@ def test_suggest_non_derivable_category_surfaces_reason_not_a_guess(
 ) -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         repository, _events = repositories
-        tx_id = seed_unclassified(repository)
+        tx_id = seed_unclassified(repository, operation=_authority_operation_for_test)
 
         suggestion = saturate_llm_classification(
             bucket_id=BUCKET,

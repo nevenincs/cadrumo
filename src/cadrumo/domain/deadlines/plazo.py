@@ -20,7 +20,7 @@ from ...core.period import Period, PeriodKind
 from ...core.result_disposition import ResultDisposition
 from ..calculations.registry.errors import RegistrySnapshotError
 from ..calculations.registry.form_codes import form_for_role
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .errors import DeadlineValidationError
 from .filing_window_projection import AuthoredFilingWindow
@@ -153,6 +153,7 @@ def _resolve_filing_window_with_operation(
         period=period,
         resultado=resultado,
         tipo_renta_code=tipo_renta_code,
+        authority=operation,
     )
     if window is None:
         return None
@@ -168,7 +169,7 @@ def resolve_projected_filing_window(
     period: Period,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DeadlineWindowDefinition | None:
     """Resolve one already-validated authority projection by semantic coordinate."""
     # Registry applicability imports this defining module, so defer the
@@ -195,6 +196,7 @@ def resolve_projected_filing_window(
         resultado=resultado,
         tipo_renta_code=tipo_renta_code,
         qualified_m210_event=qualified_m210_event,
+        authority=authority,
     )
     return _select_unique_projected_window(matches, requested=requested)
 
@@ -205,13 +207,12 @@ def _is_qualified_m210_event(
     period: Period,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     from ..calculations.registry.period_selector_match import selector_period_matches_request
 
-    resolved_authority = require_governed_fact_authority(authority, subject="resolve projected filing window")
     return (
-        modelo == form_for_role("irnr.income", authority=resolved_authority)
+        modelo == form_for_role("irnr.income", authority=authority)
         and selector_period_matches_request("EVENT-N", period.registry_token)
         and (resultado is not None or tipo_renta_code is not None)
     )
@@ -226,6 +227,7 @@ def _matching_projected_windows(
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
     qualified_m210_event: bool,
+    authority: GovernedFactSource,
 ) -> tuple[DeadlineWindowDefinition, ...]:
     if qualified_m210_event:
         return _matching_qualified_m210_event_windows(
@@ -234,8 +236,9 @@ def _matching_projected_windows(
             filing_year=filing_year,
             resultado=resultado,
             tipo_renta_code=tipo_renta_code,
+            authority=authority,
         )
-    return _matching_general_projected_windows(windows, modelo=modelo, requested=requested)
+    return _matching_general_projected_windows(windows, modelo=modelo, requested=requested, authority=authority)
 
 
 def _matching_qualified_m210_event_windows(
@@ -245,6 +248,7 @@ def _matching_qualified_m210_event_windows(
     filing_year: int,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
+    authority: GovernedFactSource,
 ) -> tuple[DeadlineWindowDefinition, ...]:
     return tuple(
         window
@@ -256,6 +260,7 @@ def _matching_qualified_m210_event_windows(
             filing_year=filing_year,
             resultado=resultado,
             tipo_renta_code=tipo_renta_code,
+            authority=authority,
         )
     )
 
@@ -268,6 +273,7 @@ def _matches_qualified_m210_event_window(
     filing_year: int,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
+    authority: GovernedFactSource,
 ) -> bool:
     if projected_modelo != modelo:
         return False
@@ -276,7 +282,7 @@ def _matches_qualified_m210_event_window(
     return any(
         (coordinate.filing_year, coordinate.resultado_scope, coordinate.tipo_renta_code)
         == (filing_year, resultado, tipo_renta_code)
-        for coordinate in _window_semantic_coordinates(projected_modelo, window)
+        for coordinate in _window_semantic_coordinates(projected_modelo, window, authority=authority)
     )
 
 
@@ -285,11 +291,18 @@ def _matching_general_projected_windows(
     *,
     modelo: str,
     requested: DeadlineSemanticCoordinate,
+    authority: GovernedFactSource,
 ) -> tuple[DeadlineWindowDefinition, ...]:
     return tuple(
         window
         for projected_modelo, _revision, window in windows
-        if _matches_general_projected_window(projected_modelo, window, modelo=modelo, requested=requested)
+        if _matches_general_projected_window(
+            projected_modelo,
+            window,
+            modelo=modelo,
+            requested=requested,
+            authority=authority,
+        )
     )
 
 
@@ -299,19 +312,22 @@ def _matches_general_projected_window(
     *,
     modelo: str,
     requested: DeadlineSemanticCoordinate,
+    authority: GovernedFactSource,
 ) -> bool:
     if projected_modelo != modelo:
         return False
-    return requested in _window_semantic_coordinates(projected_modelo, window)
+    return requested in _window_semantic_coordinates(projected_modelo, window, authority=authority)
 
 
 def _window_semantic_coordinates(
     modelo: str,
     window: DeadlineWindowDefinition,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[DeadlineSemanticCoordinate, ...]:
     from ..calculations.registry.deadline_coordinate import deadline_window_semantic_coordinates
 
-    return deadline_window_semantic_coordinates(modelo, window)
+    return deadline_window_semantic_coordinates(modelo, window, authority=authority)
 
 
 def _select_unique_projected_window(

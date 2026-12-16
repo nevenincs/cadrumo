@@ -11,6 +11,7 @@ from cadrumo.application.filing.export_envelope import render_declared_prefix
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_exports import ExportFieldDefinition
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -109,7 +110,9 @@ def test_the_envelope_lists_the_tokens_the_design_period_row_prints(revision: st
 
 @pytest.mark.usefixtures("operation")
 @pytest.mark.parametrize("token", ["0A", "1P"])
-def test_a_declarant_envelope_refuses_a_period_its_design_does_not_list(token: str) -> None:
+def test_a_declarant_envelope_refuses_a_period_its_design_does_not_list(
+    token: str, operation: PinnedAuthorityOperation
+) -> None:
     envelope = _layout("esquema-union", "1T").filing_envelope
     assert envelope is not None
     with pytest.raises(FilingExportValidationError, match="range its design lists"):
@@ -121,4 +124,5 @@ def test_a_declarant_envelope_refuses_a_period_its_design_does_not_list(token: s
             product_software_identity=None,
             declarant_tax_id="Y0001006P",
             envelope=envelope,
+            authority=operation,
         )

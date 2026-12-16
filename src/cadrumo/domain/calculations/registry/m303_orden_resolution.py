@@ -10,6 +10,7 @@ from ...iva.regimen_simplificado_rows import M303RegimenSimplificadoScopeDecisio
 from ...period import period_end_date
 from .errors import RegistryValidationError
 from .form_codes import form_for_role
+from .governed_fact_scope import GovernedFactSource
 from .ids import SourceRefId
 from .m303_orden_projection_models import (
     ActividadOrdenAnualRef,
@@ -29,21 +30,23 @@ def resolve_m303_regimen_simplificado_snapshot(
     *,
     registry_snapshot: RegistrySnapshot,
     scope_decision: M303RegimenSimplificadoScopeDecision,
+    authority: GovernedFactSource,
 ) -> M303RegimenSimplificadoSnapshot:
     """Resolve the sole annual-Orden and record-design snapshot for an explicit scope input.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
     """
-    if registry_snapshot.modelo.id != form_for_role("iva.periodic"):
+    if registry_snapshot.modelo.id != form_for_role("iva.periodic", authority=authority):
         raise RegistryValidationError("M303 regimen simplificado resolver requires a Modelo 303 registry snapshot")
     record_design = _unique_active_record_design(
         sources=registry_snapshot.sources,
         revision_source_refs=registry_snapshot.revision.source_refs,
         filing_year=registry_snapshot.filing_year,
         period=registry_snapshot.period,
+        authority=authority,
     )
-    projection = _select_m303_annual_orden_projection(registry_snapshot)
+    projection = _select_m303_annual_orden_projection(registry_snapshot, authority=authority)
     return M303RegimenSimplificadoSnapshot(
         filing_year=registry_snapshot.filing_year,
         support=registry_snapshot.supported_filing_years,
@@ -82,9 +85,11 @@ def m303_annual_orden_snapshot_from_projection(
     )
 
 
-def _select_m303_annual_orden_projection(registry_snapshot: RegistrySnapshot) -> M303AnnualOrdenProjection:
+def _select_m303_annual_orden_projection(
+    registry_snapshot: RegistrySnapshot, *, authority: GovernedFactSource
+) -> M303AnnualOrdenProjection:
     """Select the internal projection consumed only by the canonical resolver."""
-    if registry_snapshot.modelo.id != form_for_role("iva.periodic"):
+    if registry_snapshot.modelo.id != form_for_role("iva.periodic", authority=authority):
         raise RegistryValidationError("annual Orden projection selector requires a Modelo 303 registry snapshot")
     support = registry_snapshot.supported_filing_years
     source_year = (
@@ -108,8 +113,9 @@ def _unique_active_record_design(
     revision_source_refs: Sequence[SourceRefId],
     filing_year: int,
     period: str,
+    authority: GovernedFactSource,
 ) -> SourceReference:
-    filing_date = period_end_date(filing_year, period)
+    filing_date = period_end_date(filing_year, period, authority=authority)
     candidates = tuple(
         source
         for source in sources.values()

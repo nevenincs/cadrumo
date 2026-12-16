@@ -110,7 +110,7 @@ def _oss_quarter(
     return _calculate(
         objects,
         _EXTERIOR,
-        (_invoice(_EXTERIOR, "OSS-SUPPLIED", "FR", "general", "100.00", "20.00"),),
+        (_invoice(_EXTERIOR, "OSS-SUPPLIED", "FR", "general", "100.00", "20.00", authority=operation),),
         operation,
         record_operator_layer=record_operator_layer,
     )

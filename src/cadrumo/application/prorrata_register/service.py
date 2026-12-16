@@ -36,6 +36,7 @@ from ...core.prorrata_register import (
     ProrrataProvisionalProvenance,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     operator_stated_prior_definitiva_prorrata_provenance,
@@ -159,7 +160,7 @@ class ProrrataRegisterService:
             The updated :class:`ProrrataRegister`.
         """
         require_prorrata_entry_coordinates_current(entry, operation=self._operation)
-        return self._repository.upsert_entry(entry)
+        return self._repository.upsert_entry(entry, operation=self._operation)
 
     def declare_especial_transition(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
         """Persist one current-period prorrata-especial option or revocation.
@@ -172,7 +173,7 @@ class ProrrataRegisterService:
         if entry.especial_transition is None:
             raise ProrrataRegisterValidationError("prorrata especial transition declaration requires typed evidence")
         require_prorrata_entry_coordinates_current(entry, operation=self._operation)
-        return self._repository.upsert_entry(entry)
+        return self._repository.upsert_entry(entry, operation=self._operation)
 
     def declare_sector(self, definition: SectorDefinition) -> ProrrataRegister:
         """Atomically add or replace a differentiated-sector definition by ``sector_id``.
@@ -188,7 +189,7 @@ class ProrrataRegisterService:
         Returns:
             The updated :class:`ProrrataRegister`.
         """
-        return self._repository.upsert_sector_definition(definition)
+        return self._repository.upsert_sector_definition(definition, operation=self._operation)
 
     def seed_sector_carried(self, ejercicio: int, sector_id: str) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Commit a sector carry derived from its latest prior definitive entry."""
@@ -196,6 +197,7 @@ class ProrrataRegisterService:
             ejercicio,
             sector_id,
             validate_entry=lambda entry: require_prorrata_entry_coordinates_current(entry, operation=self._operation),
+            operation=self._operation,
         )
 
     def seed_whole_carried(
@@ -215,7 +217,7 @@ class ProrrataRegisterService:
         is resolved.
         """
         for attempt in range(_LAST_SEED_ATTEMPT + 1):
-            current, register_revision = self._repository.load_revisioned()
+            current, register_revision = self._repository.load_revisioned(operation=self._operation)
             if current.sector_definitions:
                 raise ProrrataWholeSeedUnavailableError(
                     "source_blocked",
@@ -223,6 +225,7 @@ class ProrrataRegisterService:
                         differentiated_sector_seed_finding(
                             ejercicio=ejercicio,
                             sector_ids=tuple(item.sector_id for item in current.sector_definitions),
+                            authority=self._operation,
                         ),
                     ),
                 )
@@ -249,6 +252,7 @@ class ProrrataRegisterService:
                 expected_revision_id=register_revision,
                 source=source,
                 attempt=attempt,
+                operation=self._operation,
             ):
                 continue
             return ProrrataWholeSeedCommit(register=next_register, seed=seed, findings=findings)
@@ -271,6 +275,7 @@ class ProrrataRegisterService:
             sin_derecho_volume=sin_derecho_volume,
             producing_snapshot_ref=producing_snapshot_ref,
             validate_entry=lambda entry: require_prorrata_entry_coordinates_current(entry, operation=self._operation),
+            operation=self._operation,
         )
 
     def rewrite_gross_declarations(
@@ -283,7 +288,7 @@ class ProrrataRegisterService:
         questions against each compare-and-swap candidate and may raise to
         refuse; the register's own invariants are re-validated on the rebuild.
         """
-        return self._repository.rewrite_gross_declarations(rewrite)
+        return self._repository.rewrite_gross_declarations(rewrite, operation=self._operation)
 
     def list_all(self) -> ProrrataRegister:
         """Return the full active-profile register.
@@ -292,7 +297,7 @@ class ProrrataRegisterService:
             A :class:`ProrrataRegister`; empty when nothing has been declared.
         """
         return require_prorrata_register_coordinates_current(
-            self._repository.load(),
+            self._repository.load(operation=self._operation),
             operation=self._operation,
         )
 
@@ -314,6 +319,7 @@ class ProrrataRegisterService:
         *,
         sector_id: str | None = None,
         candidate_entries: Iterable[ProrrataRegisterEntry] = (),
+        authority: GovernedFactSource,
     ) -> ProrrataProvisionalResolution:
         """Resolve the in-force provisional percentage through the single declared ladder.
 
@@ -328,6 +334,7 @@ class ProrrataRegisterService:
             sector_id: Sector identifier, or ``None`` for the whole-entity entry.
             candidate_entries: Additional same-key entries from seed/override
                 resolution that have not necessarily been persisted yet.
+            authority: Governed-fact authority the caller holds.
 
         Returns:
             The domain :class:`ProrrataProvisionalResolution`.
@@ -339,7 +346,7 @@ class ProrrataRegisterService:
         transient = tuple(
             entry for entry in candidate_entries if entry.ejercicio == ejercicio and entry.sector_id == sector_id
         )
-        return resolve_provisional_percentage((*persisted, *transient))
+        return resolve_provisional_percentage((*persisted, *transient), authority=authority)
 
 
 def _load_whole_seed_evaluation(
@@ -349,7 +356,7 @@ def _load_whole_seed_evaluation(
     operation: PinnedAuthorityOperation,
     stated_percentage: Decimal | None,
 ) -> tuple[ProrrataPriorSettlementSourceSnapshot, ProrrataPriorDefinitivaSeedEvaluation]:
-    source = observation_repository.load_prior_definitiva_source_snapshot(ejercicio - 1)
+    source = observation_repository.load_prior_definitiva_source_snapshot(ejercicio - 1, authority=operation)
     evaluation = evaluate_carried_prior_definitiva_seed_from_observations(
         ejercicio=ejercicio,
         observations=source.observations,
@@ -386,8 +393,8 @@ def _whole_seed_findings_for_register(
         operation=operation,
     )
     if existing.provisional_provenance is not None and existing.provisional_provenance not in (
-        carried_prior_definitiva_prorrata_provenance(),
-        operator_stated_prior_definitiva_prorrata_provenance(),
+        carried_prior_definitiva_prorrata_provenance(authority=operation),
+        operator_stated_prior_definitiva_prorrata_provenance(authority=operation),
     ):
         if any(finding.blocking for finding in cross_findings):
             raise ProrrataWholeSeedUnavailableError("existing_blocked", findings=cross_findings)
@@ -428,6 +435,7 @@ def _commit_whole_seed_candidate(
     expected_revision_id: str,
     source: ProrrataPriorSettlementSourceSnapshot,
     attempt: int,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     try:
         repository.commit_whole_carried_seed(
@@ -435,6 +443,7 @@ def _commit_whole_seed_candidate(
             ejercicio=ejercicio,
             expected_revision_id=expected_revision_id,
             source_snapshot=source,
+            operation=operation,
         )
     except LedgerPersistenceConflictError:
         if attempt == _LAST_SEED_ATTEMPT:

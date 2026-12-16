@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from ..authority import PinnedAuthorityOperation
 from ..irnr_tipo_renta import (
     m210_tipo_renta_code_projection,
     resolve_tipo_renta_irnr_catalogue,
@@ -68,13 +69,13 @@ _EXPECTED_CONCEPT = {
 _FETCH_GATED_CODES = frozenset({"13", "19", "20", "27", "31"})
 
 
-def test_projection_maps_every_declared_code_to_its_grounded_concept() -> None:
-    projection = m210_tipo_renta_code_projection()
+def test_projection_maps_every_declared_code_to_its_grounded_concept(operation: PinnedAuthorityOperation) -> None:
+    projection = m210_tipo_renta_code_projection(authority=operation)
     assert {code: concept.value for code, concept in projection.items()} == _EXPECTED_CONCEPT
 
 
-def test_declared_code_set_is_exactly_the_grounded_set() -> None:
-    catalogue = resolve_tipo_renta_irnr_catalogue()
+def test_declared_code_set_is_exactly_the_grounded_set(operation: PinnedAuthorityOperation) -> None:
+    catalogue = resolve_tipo_renta_irnr_catalogue(authority=operation)
     grounded = tuple(entry for entry in catalogue.code_definitions if entry.concept is not None)
     declared = {entry.code for entry in grounded}
     assert declared == set(_EXPECTED_CONCEPT)
@@ -82,13 +83,13 @@ def test_declared_code_set_is_exactly_the_grounded_set() -> None:
     assert declared.isdisjoint(_FETCH_GATED_CODES)
 
 
-def test_grounding_tier_matches_the_rate_letter() -> None:
+def test_grounding_tier_matches_the_rate_letter(operation: PinnedAuthorityOperation) -> None:
     # RESIDUAL iff the concept rests on the Art. 25.1.a residual clause — an
     # ordinary rendimiento with no special regime. Two concepts qualify:
     # GENERAL and CANONES. Both MUST cite Art. 25.1.a. Every other concept is
     # grounded on a named Art. 25 letter or the bundled Art. 13.1.h mechanism.
     residual_concepts = {"general", "canones"}
-    catalogue = resolve_tipo_renta_irnr_catalogue()
+    catalogue = resolve_tipo_renta_irnr_catalogue(authority=operation)
     grounded = tuple(entry for entry in catalogue.code_definitions if entry.concept is not None)
     for entry in grounded:
         if entry.concept is not None and entry.concept.value in residual_concepts:
@@ -98,8 +99,8 @@ def test_grounding_tier_matches_the_rate_letter() -> None:
             assert entry.grounding_tier == "rate_verified"
 
 
-def test_every_code_is_two_digit_and_unique() -> None:
-    catalogue = resolve_tipo_renta_irnr_catalogue()
+def test_every_code_is_two_digit_and_unique(operation: PinnedAuthorityOperation) -> None:
+    catalogue = resolve_tipo_renta_irnr_catalogue(authority=operation)
     codes = [entry.code for entry in catalogue.code_definitions if entry.concept is not None]
     assert len(codes) == len(set(codes))
     assert all(len(code) == 2 and code.isdigit() for code in codes)

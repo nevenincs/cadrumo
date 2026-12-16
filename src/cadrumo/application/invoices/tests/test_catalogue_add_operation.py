@@ -158,7 +158,7 @@ def test_undeclared_registry_tokens_are_validation_refusals(overrides: dict[str,
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -201,10 +201,10 @@ def test_an_invoice_older_than_the_filing_years_is_kept_as_a_dated_record(monkey
             subject_ref=profile_operation_subject(str(_PROFILE)),
             payload=_request(taxable_base=None, iva_rate=None, lines=(line,), issued_at=floor - timedelta(days=1)),
         )
-        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id: ports).execute(request, context))
+        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id, operation: ports).execute(request, context))
 
     assert not isinstance(result, OperationRefusalEvidence)
-    assert [invoice.issued_at for invoice in ports.invoice_repository.load()] == [floor - timedelta(days=1)]
+    assert [invoice.issued_at for invoice in ports.invoice_repository.load().values()] == [floor - timedelta(days=1)]
 
 
 def test_an_invoice_older_than_the_filing_years_reads_its_published_rate_and_is_kept(monkeypatch) -> None:
@@ -227,7 +227,7 @@ def test_an_invoice_older_than_the_filing_years_reads_its_published_rate_and_is_
             subject_ref=profile_operation_subject(str(_PROFILE)),
             payload=_request(taxable_base=None, iva_rate=None, lines=(line,), issued_at=date(2020, 12, 31)),
         )
-        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id: ports).execute(request, context))
+        result = asyncio.run(InvoiceAddExecutor(lambda *, bucket_id, operation: ports).execute(request, context))
 
     assert not isinstance(result, OperationRefusalEvidence)
     assert len(ports.invoice_repository.load()) == 1
@@ -254,7 +254,7 @@ def test_executor_refuses_foreign_active_profile_before_phase_or_factory(monkeyp
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(uuid4()))
     factory_calls: list[str] = []
 
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         pytest.fail("foreign active profile reached invoice creation ports")
 
@@ -267,8 +267,10 @@ def test_executor_refuses_foreign_active_profile_before_phase_or_factory(monkeyp
 
 
 @pytest.mark.usefixtures("operation")
-def test_registration_requires_profile_scoped_commit_and_secure_request_storage() -> None:
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         raise AssertionError(f"registration composed profile ports for {bucket_id}")
 
     definition = build_invoice_add_definition(unused_factory)
@@ -288,7 +290,7 @@ def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
     )
     assert isinstance(decoded, InvoiceAddRequest)
     assert decoded.business_premises_lease is not None
-    assert decoded.business_premises_lease.to_domain() == expected_lease
+    assert decoded.business_premises_lease.to_domain(authority=operation) == expected_lease
     invalid_wire = wire_request.model_dump(mode="json")
     invalid_wire["business_premises_lease"] = {
         "situacion_inmueble": SituacionInmueble.ABROAD.value,
@@ -301,7 +303,7 @@ def test_registration_requires_profile_scoped_commit_and_secure_request_storage(
     assert isinstance(invalid_decoded, InvoiceAddRequest)
     assert invalid_decoded.business_premises_lease is not None
     with pytest.raises(ValidationError):
-        invalid_decoded.business_premises_lease.to_domain()
+        invalid_decoded.business_premises_lease.to_domain(authority=operation)
     request = OperationRequest[InvoiceAddRequest](
         definition_id=INVOICE_ADD_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(_PROFILE)),
@@ -448,7 +450,7 @@ def test_executor_uses_canonical_builder_and_writer_with_commit_fenced_publicati
     ports = replace(ports, audit_commit=_ObservedCommit())
     factory_calls: list[str] = []
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         return ports
 
@@ -487,7 +489,7 @@ def test_duplicate_is_a_typed_refusal_with_secure_detail_and_no_second_write(mon
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -548,7 +550,7 @@ def test_invalid_invoice_is_a_typed_refusal_with_no_effect_or_write(monkeypatch)
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -631,7 +633,7 @@ def _execute_add(
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     ports = in_memory_catalogue_creation_ports()
 
-    def factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         assert bucket_id == str(_PROFILE)
         return ports
 
@@ -726,7 +728,7 @@ def test_executor_rechecks_poisoned_lease_before_creating_ports(
     )
     factory_calls: list[str] = []
 
-    def unused_factory(*, bucket_id: str) -> CatalogueCreationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
         factory_calls.append(bucket_id)
         pytest.fail("invalid lease reached creation-port composition")
 
@@ -744,14 +746,14 @@ def test_executor_rechecks_poisoned_lease_before_creating_ports(
 
 
 @pytest.mark.usefixtures("operation")
-def test_the_worker_refuses_a_situacion_outside_the_record_design() -> None:
+def test_the_worker_refuses_a_situacion_outside_the_record_design(operation: PinnedAuthorityOperation) -> None:
     request = _request(
         kind=InvoiceKind.ISSUED,
         business_premises_lease={"situacion_inmueble": "5"},
     )
     assert request.business_premises_lease is not None
     with pytest.raises(ValidationError):
-        request.business_premises_lease.to_domain()
+        request.business_premises_lease.to_domain(authority=operation)
 
 
 def _foreign_request(*, currency: str, declared_fx_rate: str | None) -> InvoiceAddRequest:
@@ -776,7 +778,7 @@ def test_a_declared_rate_reaches_the_stored_invoice_as_the_operators(monkeypatch
     result = context.operands.value.result
     assert result.outcome == "created"
     assert result.euro_value_pending is False
-    (stored,) = tuple(ports.invoice_repository.load())
+    (stored,) = tuple(ports.invoice_repository.load().values())
     assert stored.fx_rate == Decimal("0.9250")
     assert stored.fx_rate_source == OPERATOR_DECLARED_RATE_SOURCE
     assert stored.base_total_eur == Decimal("925.00")
@@ -789,7 +791,7 @@ def test_without_a_declared_rate_an_unpublished_rate_leaves_the_euro_value_pendi
 
     assert context.operands.value is not None
     assert context.operands.value.result.euro_value_pending is True
-    (stored,) = tuple(ports.invoice_repository.load())
+    (stored,) = tuple(ports.invoice_repository.load().values())
     assert (stored.fx_rate, stored.fx_rate_source) == (None, None)
 
 

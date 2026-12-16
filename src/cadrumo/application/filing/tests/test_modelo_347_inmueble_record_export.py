@@ -102,13 +102,13 @@ def _resolved_inputs(
         **{
             str(binding_id): value
             for binding_id, value in resolve_invoice_binding_values(
-                revision, observations, effective_date=effective_date
+                revision, observations, effective_date=effective_date, authority=operation
             ).items()
         },
     }
     rows: dict[str, dict[str, ModeloInputScalar]] = {}
     for (binding_id, row_index), value in resolve_invoice_binding_row_values(
-        revision, observations, effective_date=effective_date
+        revision, observations, effective_date=effective_date, authority=operation
     ).items():
         rows.setdefault(str(binding_id), {})[str(row_index)] = value
     inputs.update(rows)
@@ -137,10 +137,11 @@ def _fichero_lines(
         provider.get_subview("347").export_layouts[0],
         registry_snapshot=provider.get_snapshot("347"),
         draft=draft,
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
     return payload.decode("iso-8859-1").splitlines()
 

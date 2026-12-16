@@ -13,16 +13,17 @@ The screen runs for real here, over the published authority and real invoices.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
@@ -59,6 +60,7 @@ def _invoice(
     cuota = sum((line.iva_amount for line in lines), Decimal("0"))
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": kind,
             "invoice_number": number,
@@ -82,14 +84,19 @@ def _mixed(*, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: G
     """1000.00 at 21% and 500.00 at 10%: art. 161 gives 5.2% and 1.4%, so 52.00 + 7.00."""
     return _invoice(
         f"RECARGO-MIXED-{recargo}",
-        (_line("General", "1000.00", "RATE_21", "210.00", authority=authority), _line("Reducido", "500.00", "RATE_10", "50.00", authority=authority)),
+        (
+            _line("General", "1000.00", "RATE_21", "210.00", authority=authority),
+            _line("Reducido", "500.00", "RATE_10", "50.00", authority=authority),
+        ),
         recargo=recargo,
         kind=kind,
     )
 
 
 def _single(authority: GovernedFactSource) -> Invoice:
-    return _invoice("RECARGO-SINGLE", (_line("General", "1000.00", "RATE_21", "210.00", authority=authority),), recargo="52.00")
+    return _invoice(
+        "RECARGO-SINGLE", (_line("General", "1000.00", "RATE_21", "210.00", authority=authority),), recargo="52.00"
+    )
 
 
 def _screen(*invoices: Invoice) -> ScreenedInvoiceIva:
@@ -119,7 +126,9 @@ def test_a_recargo_whose_rate_parts_add_up_is_declared_under_each_rate(operation
     assert screened.recargo_split_unresolved == ()
 
 
-def test_a_recargo_the_published_rates_do_not_produce_is_declared_nowhere_and_named(operation: GovernedFactSource) -> None:
+def test_a_recargo_the_published_rates_do_not_produce_is_declared_nowhere_and_named(
+    operation: GovernedFactSource,
+) -> None:
     """60.00 is not 52.00 + 7.00, and no recorded figure says which rate holds the extra euro."""
     invoice = _mixed(recargo="60.00", authority=operation)
 
@@ -148,7 +157,7 @@ def test_a_recargo_over_one_rate_is_declared_as_recorded(operation: GovernedFact
 
 def test_the_unresolved_split_blocks_the_period_with_a_door_to_the_invoice(operation: GovernedFactSource) -> None:
     invoice = _mixed(recargo="60.00", authority=operation)
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(

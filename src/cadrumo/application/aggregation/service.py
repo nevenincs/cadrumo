@@ -408,6 +408,7 @@ def load_calculation_withholding_rows(
         modelo=modelo,
         period=period,
         revision=revision,
+        authority=operation,
     )
     detail = WithholdingSourceResolver(
         ports=percepcion_ports,

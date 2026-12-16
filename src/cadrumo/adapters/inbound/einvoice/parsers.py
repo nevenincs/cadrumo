@@ -35,8 +35,8 @@ from xml.etree.ElementTree import Element
 
 from ....core.document_shape import DocumentShape
 from ....domain.calculations.registry.facturae_tax_type_codes import facturae_irpf_tax_type_code
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .element_readers import (
-    category_for,
     cii_country_code,
     cii_postal_code,
     decimal,
@@ -47,6 +47,7 @@ from .element_readers import (
     find_all,
     first_text,
     record_text,
+    stated_category_code,
     ubl_country_code,
     ubl_party_name,
     ubl_postal_code,
@@ -134,7 +135,7 @@ class ParsedEInvoice:
         "invoice_series",
         "iva_amount",
         "iva_breakdown",
-        "iva_category",
+        "iva_category_code",
         "lines",
         "recargo_amount",
         "record_text",
@@ -202,7 +203,10 @@ class ParsedEInvoice:
         self.withheld_taxes: list[ParsedWithheldTax] = []
         self.withheld_total: Decimal | None = None
         self.suplidos_amount: Decimal | None = None
-        self.iva_category: str | None = None
+        # The UNTDID 5305 category code the first IVA tier states, verbatim but
+        # for case and padding. Which IVA category it names is registry data
+        # resolved on the issue date by the application, never here.
+        self.iva_category_code: str | None = None
         # The statutory mention the document itself prints, copied verbatim.
         # Transcriptive evidence, never a classification: the category code
         # already says what the record MEANS, while this says what the issuer
@@ -227,6 +231,14 @@ class ParsedEInvoice:
         self.element_paths: dict[str, str] = {}
         self.lines: list[ParsedEInvoiceLine] = []
         self.iva_breakdown: list[tuple[Decimal | None, Decimal | None, Decimal | None]] = []
+
+    @property
+    def issued_on(self) -> date | None:
+        """Return the issue date the record states, or ``None`` when it states none a date can be read from."""
+        try:
+            return None if self.invoice_date is None else date.fromisoformat(self.invoice_date.strip())
+        except ValueError:
+            return None
 
 
 def _iva_id_candidate_values(party: Element) -> tuple[str | None, tuple[str, ...]]:
@@ -336,8 +348,8 @@ def _apply_cii_trade_tax(tax: Element, parsed: ParsedEInvoice) -> None:
             decimal(first_text(tax, "CalculatedAmount")),
         ),
     )
-    if parsed.iva_category is None:
-        parsed.iva_category = category_for(first_text(tax, "CategoryCode"), issued_on=_stated_issue_date(parsed))
+    if parsed.iva_category_code is None:
+        parsed.iva_category_code = stated_category_code(first_text(tax, "CategoryCode"))
     if parsed.regime_legend is None:
         parsed.regime_legend = first_text(tax, "ExemptionReason")
 
@@ -470,12 +482,12 @@ def _apply_ubl_parties(root: Element, parsed: ParsedEInvoice) -> None:
             setattr(parsed, f"{target}_country_code", ubl_country_code(found[0]))
 
 
-def _ubl_subtotal_category(subtotal: Element, *, issued_on: date | None) -> str | None:
-    """Return the tax category the subtotal's cbc:ID names, if it names one."""
+def _ubl_subtotal_category_code(subtotal: Element) -> str | None:
+    """Return the tax-category code the subtotal's cbc:ID states, if it states one."""
     for category in find_all(subtotal, "TaxCategory"):
         for child in category:
             if local_tag_name(child.tag) == "ID" and (child.text is not None and child.text):
-                return category_for(child.text, issued_on=issued_on)
+                return stated_category_code(child.text)
     return None
 
 
@@ -519,8 +531,8 @@ def _append_ubl_iva_subtotal(subtotal: Element, parsed: ParsedEInvoice) -> None:
             decimal(first_text(subtotal, "TaxAmount")),
         ),
     )
-    if parsed.iva_category is None:
-        parsed.iva_category = _ubl_subtotal_category(subtotal, issued_on=_stated_issue_date(parsed))
+    if parsed.iva_category_code is None:
+        parsed.iva_category_code = _ubl_subtotal_category_code(subtotal)
 
 
 def _ubl_irpf_subtotals(subtotals: list[Element]) -> list[Element]:
@@ -687,18 +699,10 @@ def _facturae_withheld_tax_nodes(invoice: Element) -> list[Element]:
     return rows(invoice) or [tax for line in find_all(invoice, "InvoiceLine") for tax in rows(line)]
 
 
-def _stated_issue_date(parsed: ParsedEInvoice) -> date | None:
-    """Return the issue date the record states, or ``None`` when it states none a date can be read from."""
-    try:
-        return None if parsed.invoice_date is None else date.fromisoformat(parsed.invoice_date.strip())
-    except ValueError:
-        return None
-
-
-def _apply_facturae_withholding(invoice: Element, parsed: ParsedEInvoice) -> None:
+def _apply_facturae_withholding(invoice: Element, parsed: ParsedEInvoice, *, authority: GovernedFactSource) -> None:
     """Read the withheld taxes, of which only the ``TaxTypeCode`` the registry names is IRPF."""
     taxes = _facturae_withheld_tax_nodes(invoice)
-    irpf_code = facturae_irpf_tax_type_code(issued_on=_stated_issue_date(parsed)) if taxes else None
+    irpf_code = facturae_irpf_tax_type_code(issued_on=parsed.issued_on, authority=authority) if taxes else None
     for tax in taxes:
         rate, base, amount, _surcharges = _facturae_tax_band(tax)
         stated_type = direct_child_text(tax, "TaxTypeCode")
@@ -941,7 +945,7 @@ def _facturae_lines(invoice: Element) -> list[ParsedEInvoiceLine]:
     return lines
 
 
-def _parse_facturae(root: Element) -> ParsedEInvoice:
+def _parse_facturae(root: Element, *, authority: GovernedFactSource) -> ParsedEInvoice:
     """Parse a Facturae 3.2.x invoice (the Spanish national format)."""
     parsed = ParsedEInvoice(shape=DocumentShape.XML_FACTURAE)
     _apply_facturae_parties(root, parsed)
@@ -952,7 +956,7 @@ def _parse_facturae(root: Element) -> ParsedEInvoice:
     _apply_facturae_identification(invoice, parsed)
     total_output_tax = _apply_facturae_totals(invoice, parsed)
     _apply_facturae_tax_bands(invoice, parsed, total_output_tax=total_output_tax)
-    _apply_facturae_withholding(invoice, parsed)
+    _apply_facturae_withholding(invoice, parsed, authority=authority)
     parsed.lines.extend(_facturae_lines(invoice))
     return parsed
 
@@ -960,11 +964,17 @@ def _parse_facturae(root: Element) -> ParsedEInvoice:
 _PARSERS = {
     DocumentShape.XML_CII: _parse_cii,
     DocumentShape.XML_UBL: _parse_ubl,
-    DocumentShape.XML_FACTURAE: _parse_facturae,
 }
+_STRUCTURED_SHAPES = frozenset((*_PARSERS, DocumentShape.XML_FACTURAE))
 
 
-def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
+def _parse_structured_root(shape: DocumentShape, root: Element, *, authority: GovernedFactSource) -> ParsedEInvoice:
+    if shape is DocumentShape.XML_FACTURAE:
+        return _parse_facturae(root, authority=authority)
+    return _PARSERS[shape](root)
+
+
+def parse_einvoice_document(data: bytes, *, authority: GovernedFactSource) -> ParsedEInvoice:
     """Read a structured e-invoice exactly, in whichever syntax it arrives.
 
     Handles a standalone XML document and a ZUGFeRD / Factur-X PDF carrying its
@@ -972,6 +982,8 @@ def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
 
     Args:
         data: The document's full in-memory bytes.
+        authority: The governed-fact authority the caller's operation holds,
+            which names the withholding tax-type codes a Facturae record states.
 
     Returns:
         A :class:`ParsedEInvoice` with whatever the document states.
@@ -991,14 +1003,14 @@ def parse_einvoice_document(data: bytes) -> ParsedEInvoice:
             except EInvoiceXmlParseError:
                 continue
             inner_shape = probe_document_shape(candidate)
-            if inner_shape in _PARSERS:
-                embedded = _PARSERS[inner_shape](inner)
+            if inner_shape in _STRUCTURED_SHAPES:
+                embedded = _parse_structured_root(inner_shape, inner, authority=authority)
                 embedded.record_text = record_text(inner)
                 return embedded
         raise EInvoiceXmlParseError("PDF carries an embedded file but no readable e-invoice record")
-    if shape not in _PARSERS:
+    if shape not in _STRUCTURED_SHAPES:
         raise EInvoiceXmlParseError(f"document shape {shape.value!r} carries no structured invoice record")
     root = parse_hardened_xml(payload)
-    parsed = _PARSERS[shape](root)
+    parsed = _parse_structured_root(shape, root, authority=authority)
     parsed.record_text = record_text(root)
     return parsed

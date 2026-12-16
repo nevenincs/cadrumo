@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...calculations.registry.tests.published_authority import published_profile_schema
 from ..setup_answer_projection import setup_answer_fields
@@ -34,7 +35,7 @@ import sys
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.deadlines.profiles import taxpayer_profile_from_mapping
 
-with bundled_indexed_authority().operation():
+with bundled_indexed_authority().operation() as operation:
     profile = taxpayer_profile_from_mapping(
         {
             "identity.tax_id": "12345678Z",
@@ -45,6 +46,7 @@ with bundled_indexed_authority().operation():
             "irpf.art109_activity_income_withholding_ge_70pct": "true",
         },
         tax_id_default="00000000T",
+        authority=operation,
     )
 print("TAX_ID:" + profile.tax_id)
 print("ENTITY:" + str(profile.entity_type))
@@ -108,5 +110,9 @@ def test_every_projected_path_is_declared_in_the_profile_schema() -> None:
     """
     schema = published_profile_schema()
     declared = {f"{section.key}.{field.key}" for section in schema.sections for field in section.fields}
-    undeclared = sorted(spec.path for spec in setup_answer_fields().values() if spec.path not in declared)
+    undeclared = sorted(
+        spec.path
+        for spec in setup_answer_fields(authority=pinned_operation_for_tests()).values()
+        if spec.path not in declared
+    )
     assert not undeclared, f"paths absent from the profile schema: {undeclared}"

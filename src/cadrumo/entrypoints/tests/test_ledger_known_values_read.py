@@ -43,7 +43,7 @@ from ...core.operations import OperationEffect, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.renta.actividad_asset.election import (
@@ -63,7 +63,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
     OpeningHistoryStatus,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from ...domain.transactions.m210_income_classification import M210IncomeClassification
+from ...domain.transactions.m210_income_classification import create_m210_income_classification
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..invoice_inspection_composition import build_invoice_inspection_read_ports
@@ -125,6 +125,7 @@ def _invoice(number: str, *, name: str, tax_id: str | None, issued: date) -> Inv
     return Invoice.model_validate(
         {
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET,
             "invoice_number": number,
             "issued_at": issued,
@@ -245,12 +246,16 @@ def profile(tmp_path: Path) -> Iterator[None]:
         yield
 
 
-def _save_movements(rows: Iterable[Transaction]) -> None:
-    TransactionCatalogueRepository(bucket_id=_BUCKET).save(TransactionCatalogue.from_transactions(rows))
+def _save_movements(rows: Iterable[Transaction], *, operation: PinnedAuthorityOperation) -> None:
+    TransactionCatalogueRepository(bucket_id=_BUCKET).save(
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
+    )
 
 
-def _save_invoices(*rows: Invoice) -> None:
-    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(InvoiceCatalogue(invoices={row.invoice_id: row for row in rows}))
+def _save_invoices(*rows: Invoice, operation: PinnedAuthorityOperation) -> None:
+    InvoiceCatalogueRepository(bucket_id=_BUCKET).save(
+        InvoiceCatalogue(invoices={row.invoice_id: row for row in rows}), operation=operation
+    )
 
 
 @pytest.mark.usefixtures("profile")
@@ -271,7 +276,8 @@ def test_each_kind_counts_its_own_distinct_values_across_the_whole_history(
                 group_label="Grupo del padre",
                 lifecycle_state=TransactionLifecycleState.SPLIT,
             ),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(
@@ -298,12 +304,16 @@ def test_each_kind_counts_its_own_distinct_values_across_the_whole_history(
 @pytest.mark.usefixtures("profile")
 def test_a_movement_name_joins_the_only_tax_id_it_can_mean(authority_operation: PinnedAuthorityOperation) -> None:
     """One folded name under one tax id joins; the movement name stays with that party."""
-    _save_invoices(_invoice("U-1", name="Gestoría Núñez SL", tax_id="B00015016", issued=date(2026, 1, 10)))
+    _save_invoices(
+        _invoice("U-1", name="Gestoría Núñez SL", tax_id="B00015016", issued=date(2026, 1, 10)),
+        operation=authority_operation,
+    )
     _save_movements(
         (
             _movement("named", booked=date(2027, 5, 1), counterparty="GESTORIA NUNEZ SL"),
             _movement("nobody", booked=date(2027, 7, 1), counterparty="Sin Factura SA"),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.COUNTERPARTY)
@@ -320,8 +330,12 @@ def test_a_name_under_two_tax_ids_gives_a_movement_neither(authority_operation: 
     _save_invoices(
         _invoice("A-1", name="Comercial Duero SL", tax_id="B00015016", issued=date(2026, 1, 10)),
         _invoice("A-2", name="comercial duero sl", tax_id="B00010157", issued=date(2026, 2, 10)),
+        operation=authority_operation,
     )
-    _save_movements((_movement("ambiguous", booked=date(2027, 5, 1), counterparty="Comercial Duero SL"),))
+    _save_movements(
+        (_movement("ambiguous", booked=date(2027, 5, 1), counterparty="Comercial Duero SL"),),
+        operation=authority_operation,
+    )
 
     result = _read(authority_operation, LedgerKnownValueKind.COUNTERPARTY)
 
@@ -347,7 +361,8 @@ def test_the_cap_keeps_the_newest_and_says_so_only_when_something_was_cut(
         (
             *rows,
             _movement("no-group", booked=date(2010, 1, 1), description="Una sola"),
-        )
+        ),
+        operation=authority_operation,
     )
     at_the_cap = _read(authority_operation, LedgerKnownValueKind.GROUP_LABEL)
     assert len(at_the_cap.group_labels) == KNOWN_VALUES_PER_KIND
@@ -357,7 +372,8 @@ def test_the_cap_keeps_the_newest_and_says_so_only_when_something_was_cut(
         (
             *rows,
             _movement("past-the-cap", booked=date(2010, 1, 1), group_label="la mas antigua"),
-        )
+        ),
+        operation=authority_operation,
     )
     past_the_cap = _read(authority_operation, LedgerKnownValueKind.GROUP_LABEL, LedgerKnownValueKind.DESCRIPTION)
     assert len(past_the_cap.group_labels) == KNOWN_VALUES_PER_KIND
@@ -375,7 +391,8 @@ def test_a_text_too_long_to_return_is_said_rather_than_silently_dropped(
         (
             _movement("fits", description=at_the_bound),
             _movement("long", description="y" * (KNOWN_VALUE_MAX_LENGTH + 1)),
-        )
+        ),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.DESCRIPTION)
@@ -389,7 +406,8 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The nonresident payer and asset read from the classification; references read from the revisions."""
-    classification = M210IncomeClassification(
+    classification = create_m210_income_classification(
+        authority=authority_operation,
         official_tipo_renta_code="01",
         gross_income_amount=Decimal("100"),
         applicable_rate=Decimal("0.19"),
@@ -400,7 +418,8 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
         (
             _movement("m210", booked=date(2027, 8, 1), m210_income_classification=classification),
             _movement("plain", booked=date(2027, 9, 1), description="ignored here"),
-        )
+        ),
+        operation=authority_operation,
     )
     assets = ActividadAssetHistoryRepository(bucket_id=_BUCKET)
     assets.append_revision(_revision("asset-a", reference="EXP-2024/17", in_service=date(2024, 3, 1)))
@@ -432,11 +451,13 @@ def test_ledger_years_are_those_of_movements_and_of_invoices_alike(
             _movement("late", booked=date(_Y4, 6, 1)),
             _movement("early", booked=date(_Y0, 2, 1)),
             _movement("valued-later", booked=date(_Y2, 12, 30), value_date=date(_Y3, 1, 2)),
-        )
+        ),
+        operation=authority_operation,
     )
     _save_invoices(
         _invoice("Y-1", name="Proveedor Uno SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
         _invoice("Y-2", name="Proveedor Dos SL", tax_id="B00010157", issued=date(_Y4, 1, 2)),
+        operation=authority_operation,
     )
 
     result = _read(authority_operation, LedgerKnownValueKind.LEDGER_YEAR)
@@ -452,14 +473,20 @@ def test_ledger_years_are_those_of_movements_and_of_invoices_alike(
 def test_ledger_years_come_from_invoices_when_no_movement_is_held(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    _save_invoices(_invoice("Y-3", name="Proveedor Tres SL", tax_id="B00015016", issued=date(_Y1, 11, 15)))
+    _save_invoices(
+        _invoice("Y-3", name="Proveedor Tres SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
+        operation=authority_operation,
+    )
 
     assert _read(authority_operation, LedgerKnownValueKind.LEDGER_YEAR).ledger_years == (_Y1,)
 
 
 @pytest.mark.usefixtures("profile")
 def test_ledger_years_are_not_read_unless_asked_for(authority_operation: PinnedAuthorityOperation) -> None:
-    _save_invoices(_invoice("Y-4", name="Proveedor Cuatro SL", tax_id="B00015016", issued=date(_Y1, 11, 15)))
+    _save_invoices(
+        _invoice("Y-4", name="Proveedor Cuatro SL", tax_id="B00015016", issued=date(_Y1, 11, 15)),
+        operation=authority_operation,
+    )
 
     assert _read(authority_operation, LedgerKnownValueKind.DESCRIPTION).ledger_years == ()
 

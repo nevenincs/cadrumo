@@ -939,6 +939,7 @@ def build_profile_registration_attempt(
                     facts=(UserProfileFact(path=PROFILE_OUTPUT_LANGUAGE_PATH, value=output_language),),
                     profile_create_context=operation.profile_create_context(),
                     profile_decode_context=operation.profile_decode_context(),
+                    authority=operation,
                 )
         except ProfileRegistrationError as refusal:
             diagnostic_event(

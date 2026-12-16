@@ -67,6 +67,8 @@ from cadrumo.application.aggregation.tests.renta_income_aggregation_support impo
 from cadrumo.core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -146,7 +148,7 @@ def _invoice_row(*, declares_substrate: bool, cash: Decimal | None = None) -> Tr
     )
 
 
-def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None):
+def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None, authority: GovernedFactSource):
     """Drive one invoice through the production aggregation link of the chain.
 
     Deliberately runs the real classifier rather than hand-building an
@@ -154,15 +156,19 @@ def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None):
     there, so constructing the observation here would skip exactly the link
     this module exists to cover.
     """
-    return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions((_invoice_row(declares_substrate=declares_substrate, cash=cash),)),
-        bucket_id=_BUCKET,
-        period=_PERIOD,
-        modelo=M130_MODELO,
-        target_casilla_id=M130_INGRESOS_CASILLA,
-        activity_category_matcher=m130_activity_category_matcher,
-        employment_category_matcher=m130_employment_category_matcher,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_income_ledger(
+            TransactionCatalogue.from_transactions(
+                (_invoice_row(declares_substrate=declares_substrate, cash=cash),), authority=authority
+            ),
+            bucket_id=_BUCKET,
+            period=_PERIOD,
+            modelo=M130_MODELO,
+            target_casilla_id=M130_INGRESOS_CASILLA,
+            activity_category_matcher=m130_activity_category_matcher,
+            employment_category_matcher=m130_employment_category_matcher,
+            authority=operation,
+        )
 
 
 def test_the_worked_example_figures_satisfy_the_invoice_identity() -> None:
@@ -180,7 +186,9 @@ def test_the_worked_example_figures_satisfy_the_invoice_identity() -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route() -> None:
+def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """150 is 15 % of the base, read from the registry, not gross minus cash.
 
     The engine only ever computes ``gross - cash``. If this module expected
@@ -190,21 +198,24 @@ def test_the_retencion_expectation_is_the_statutory_rate_not_the_engine_route() 
     article names as the base -- and the fact that the two routes meet is what
     the assertions further down are entitled to rely on.
     """
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope).general_rate
+    ).quantize(Decimal("0.01"))
 
     assert statutory == _RETENCION
-    assert statutory != (_TOTAL * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    ), "the retencion base is the base imponible, never the IVA-inclusive total"
+    assert statutory != (
+        _TOTAL
+        * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope).general_rate
+    ).quantize(Decimal("0.01")), "the retencion base is the base imponible, never the IVA-inclusive total"
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None:
+def test_the_declared_invoice_reaches_casilla_01_as_its_published_base(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Casilla 01 receives 1000: the ingresos integros, not the gross, not the cash."""
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=governed_fact_scope)
 
     assert aggregation.issues == ()
     assert len(aggregation.observations) == 1
@@ -220,7 +231,9 @@ def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_figure() -> None:
+def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_figure(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The inferred retención equals the statutory 15 % of the base.
 
     The engine reached 150 by subtracting cash from gross; the expectation
@@ -236,14 +249,14 @@ def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_f
     credit is asserted below.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=governed_fact_scope)
 
     inferred = aggregation.observations[0].withheld_amount
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope).general_rate
+    ).quantize(Decimal("0.01"))
 
-    rate = load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate
+    rate = load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope).general_rate
 
     assert inferred == statutory
     assert inferred == _RETENCION
@@ -263,7 +276,7 @@ def test_the_declared_invoice_reaches_the_retenciones_casilla_at_the_statutory_f
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
+def test_the_declared_invoice_raises_no_ungrounded_advisory(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A fully declared invoice must not fire the advisory.
 
     The advisory only earns operator attention if every fire is a real
@@ -272,7 +285,7 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
     operator to ignore the case below.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=governed_fact_scope)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 
@@ -280,7 +293,9 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() -> None:
+def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """One missing field moves casilla 01 up by 60 and destroys the 150 credit.
 
     This is the rated invoice's error direction, and it is the OPPOSITE of the
@@ -291,7 +306,7 @@ def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() 
     directions nothing would otherwise watch.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=governed_fact_scope)
 
     assert len(aggregation.observations) == 1
     observation = aggregation.observations[0]
@@ -312,7 +327,9 @@ def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit() 
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> None:
+def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The cash-fallback contribution fires the advisory, naming the disturbed fact.
 
     The fallback is deliberately kept -- dropping the row would under-declare
@@ -321,7 +338,7 @@ def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> Non
     base-reading fact M130 declares: cash folded into ``ingresos_integros_sum``.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=governed_fact_scope)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 
@@ -346,30 +363,34 @@ def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded() -> Non
 # invoices.
 
 
-def _inicio_retencion() -> Decimal:
-    return (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).inicio_actividad_rate).quantize(
-        Decimal("0.01")
-    )
+def _inicio_retencion(*, authority: GovernedFactSource) -> Decimal:
+    return (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=authority).inicio_actividad_rate
+    ).quantize(Decimal("0.01"))
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_inicio_de_actividad_rate_is_genuinely_below_the_general_rate() -> None:
+def test_the_inicio_de_actividad_rate_is_genuinely_below_the_general_rate(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The two registry rates differ, so the case below calibrates a second point.
 
     Cheap, and it is what makes the case below more than a duplicate: if the registry ever
     published the same figure for both, this case would silently stop testing a
     sub-cap path while still passing, and the calibration claim would be false.
     """
-    rates = load_retencion_actividades_rates(effective_date=_VALUE_DATE)
+    rates = load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=governed_fact_scope)
 
     assert rates.inicio_actividad_rate < rates.general_rate
-    inicio_retencion = _inicio_retencion()
+    inicio_retencion = _inicio_retencion(authority=governed_fact_scope)
     assert inicio_retencion < _RETENCION
     assert _TOTAL - inicio_retencion > _CASH
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bound() -> None:
+def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bound(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The inference reports what was withheld, not the most it would accept.
 
     This is the calibration the module lacked. The general-rate cases sit
@@ -378,8 +399,8 @@ def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bo
     strictly below the ceiling, and returning the ceiling is wrong by 80 euros
     on a single invoice -- an over-claimed credit against the pago fraccionado.
     """
-    inicio_retencion = _inicio_retencion()
-    aggregation = _aggregated(declares_substrate=True, cash=_TOTAL - inicio_retencion)
+    inicio_retencion = _inicio_retencion(authority=governed_fact_scope)
+    aggregation = _aggregated(declares_substrate=True, cash=_TOTAL - inicio_retencion, authority=governed_fact_scope)
 
     observation = aggregation.observations[0]
 
@@ -389,7 +410,9 @@ def test_a_sub_cap_withholding_is_inferred_at_its_own_rate_not_clamped_to_the_bo
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutory_figure() -> None:
+def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutory_figure(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The inferred retención carries the 7 % figure, and the income is unchanged.
 
     Asserted against the statutory product rather than against the engine's
@@ -402,12 +425,19 @@ def test_the_sub_cap_invoice_reaches_the_retenciones_casilla_at_its_own_statutor
     so the credit excludes it and reports the excluded amount instead.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True, cash=_TOTAL - _inicio_retencion())
+    aggregation = _aggregated(
+        declares_substrate=True,
+        cash=_TOTAL - _inicio_retencion(authority=governed_fact_scope),
+        authority=governed_fact_scope,
+    )
 
     resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).inicio_actividad_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE
+        * load_retencion_actividades_rates(
+            effective_date=_VALUE_DATE, authority=governed_fact_scope
+        ).inicio_actividad_rate
+    ).quantize(Decimal("0.01"))
 
     assert aggregation.observations[0].withheld_amount == statutory
     assert resolved[_RETENCIONES_BINDING] == Decimal("0")

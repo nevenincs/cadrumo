@@ -47,6 +47,7 @@ def generate_manifest_with_censuses(
     *,
     source_root: Path,
     sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
     registry_root: Path | None = None,
     supported_filing_years: tuple[int, ...] | None = None,
 ) -> tuple[M303AnnualOrdenGeneratedManifest, dict[SourceRefId, M303AnnualOrdenSourceCensus]]:
@@ -73,14 +74,14 @@ def generate_manifest_with_censuses(
         census = None if shipped is None else shipped.get(source.id)
         if census is None or census.ejercicio != ejercicio:
             census = extract_m303_annual_orden_source(
-                ejercicio=ejercicio,
-                source=source,
-                source_root=source_root,
+                ejercicio=ejercicio, source=source, source_root=source_root, authority=authority
             )
         else:
-            validate_m303_annual_orden_lorca_projection(census, source=source)
+            validate_m303_annual_orden_lorca_projection(census, source=source, authority=authority)
         censuses[source.id] = census
-        generated_sources.append(_generated_source_from_census(census, ejercicio=ejercicio, source_ref=source.id))
+        generated_sources.append(
+            _generated_source_from_census(census, ejercicio=ejercicio, source_ref=source.id, authority=authority)
+        )
     manifest = M303AnnualOrdenGeneratedManifest(
         extractor_version=EXTRACTOR_VERSION,
         sources=tuple(generated_sources),
@@ -203,6 +204,7 @@ def check_manifest_with_censuses(
     manifest_path: Path,
     source_root: Path,
     sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
     registry_root: Path | None = None,
     supported_filing_years: tuple[int, ...] | None = None,
 ) -> tuple[M303AnnualOrdenGeneratedManifest, dict[SourceRefId, M303AnnualOrdenSourceCensus]]:
@@ -235,6 +237,7 @@ def check_manifest_with_censuses(
     manifest, censuses = generate_manifest_with_censuses(
         source_root=source_root,
         sources=sources,
+        authority=authority,
         registry_root=registry_root,
         supported_filing_years=supported_filing_years,
     )
@@ -254,6 +257,7 @@ def load_m303_annual_orden_authority(
     source_root: Path,
     modelos: Sequence[ModeloDefinition],
     sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
     supported_filing_years: tuple[int, ...] | None = None,
 ) -> M303AnnualOrdenCompilation:
     """Compile source-pinned annual Orden rows and legal provisions into the registry."""
@@ -267,6 +271,7 @@ def load_m303_annual_orden_authority(
         manifest_path=manifest_path,
         source_root=source_root,
         sources=sources,
+        authority=authority,
         registry_root=root.resolve(),
         supported_filing_years=supported_filing_years,
     )
@@ -279,6 +284,7 @@ def load_m303_annual_orden_authority(
             generated_source,
             source_root=source_root,
             sources=sources,
+            authority=authority,
             census=censuses.get(generated_source.source_ref),
         )
         _merge_annual_orden_legal_refs(legal, table_legal_refs.values())
@@ -290,6 +296,7 @@ def load_m303_annual_orden_authority(
                 sources=sources,
                 annual_source_refs=annual_source_refs,
                 table_legal_refs=table_legal_refs,
+                authority=authority,
             )
         )
     _require_projections_match_manifest(projections, manifest)
@@ -301,6 +308,7 @@ def _compile_generated_annual_orden_source(
     *,
     source_root: Path,
     sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
     census: M303AnnualOrdenSourceCensus | None = None,
 ) -> tuple[SourceReference, M303AnnualOrdenSourceCensus, dict[str, LegalReference]]:
     """Compile one pinned annual Orden, extracting it only if not already done.
@@ -315,12 +323,10 @@ def _compile_generated_annual_orden_source(
         raise RegistryLoadError(f"annual Orden manifest names unknown source {generated_source.source_ref!r}")
     if census is None:
         census = extract_m303_annual_orden_source(
-            ejercicio=generated_source.ejercicio,
-            source=source,
-            source_root=source_root,
+            ejercicio=generated_source.ejercicio, source=source, source_root=source_root, authority=authority
         )
-    _validate_generated_source_matches_census(generated_source, census)
-    legal_refs = compile_annual_orden_legal_references(census, source=source)
+    _validate_generated_source_matches_census(generated_source, census, authority=authority)
+    legal_refs = compile_annual_orden_legal_references(census, source=source, authority=authority)
     return source, census, legal_refs
 
 
@@ -332,6 +338,7 @@ def _annual_orden_projections_for_source(
     sources: Mapping[SourceRefId, SourceReference],
     annual_source_refs: frozenset[SourceRefId],
     table_legal_refs: Mapping[str, LegalReference],
+    authority: GovernedFactSource,
 ) -> tuple[M303AnnualOrdenProjection, ...]:
     projections: list[M303AnnualOrdenProjection] = []
     for revision in modelo_303.revisions.values():
@@ -352,6 +359,7 @@ def _annual_orden_projections_for_source(
             source_ref=census.source_ref,
             registry_revision_id=revision.id,
             record_design_epoch=record_design_source.record_design_epoch,
+            authority=authority,
         )
         projections.append(
             compile_m303_annual_orden_projection(
@@ -360,6 +368,7 @@ def _annual_orden_projections_for_source(
                 record_design_source_ref=record_design_source.id,
                 record_design_source_content_digest=record_design_source.sha256,
                 legal_refs={identity: legal_ref.id for identity, legal_ref in table_legal_refs.items()},
+                authority=authority,
             ),
         )
     return tuple(projections)
@@ -479,10 +488,12 @@ def _single_m303_modelo(modelos: Sequence[ModeloDefinition]) -> ModeloDefinition
 def _validate_generated_source_matches_census(
     generated: M303AnnualOrdenGeneratedSource,
     census: M303AnnualOrdenSourceCensus,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     if generated.source_ref != census.source_ref or generated.source_content_digest != census.source_content_digest:
         raise RegistryValidationError("annual Orden generated source no longer matches its pinned source identity")
-    _validate_generated_source_activity_counts(generated, census)
+    _validate_generated_source_activity_counts(generated, census, authority=authority)
     _validate_generated_source_axis_counts(generated, census)
 
 

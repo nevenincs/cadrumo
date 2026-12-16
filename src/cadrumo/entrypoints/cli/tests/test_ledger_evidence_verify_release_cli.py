@@ -56,6 +56,7 @@ from ....core.errors.error_codes import get_registered_error_code, resolve_error
 from ....core.external_constants import OutputLanguage
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.tests.rental_link_rows import rental_row
 from .. import ledger_evidence_commands as commands
@@ -122,9 +123,9 @@ def _bind(
     return submitted, emitted
 
 
-def _released_transaction() -> LedgerTransactionProjection:
+def _released_transaction(*, authority: GovernedFactSource) -> LedgerTransactionProjection:
     return LedgerTransactionProjection.from_payload(
-        ledger_transaction_payload(rental_row(provider_id="released")), language=OutputLanguage.EN
+        ledger_transaction_payload(rental_row(provider_id="released"), authority=authority), language=OutputLanguage.EN
     )
 
 
@@ -218,8 +219,7 @@ def test_a_check_settled_without_its_effect_is_not_presented(monkeypatch: pytest
 def test_a_release_emits_the_released_movement_and_what_became_of_the_evidence(
     monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation, disposition: str
 ) -> None:
-    del authority_operation
-    transaction = _released_transaction()
+    transaction = _released_transaction(authority=authority_operation)
     result = LedgerPurchaseEvidenceReleaseResult(
         outcome="updated",
         profile_id=_PROFILE,

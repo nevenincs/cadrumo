@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.schema_form_layouts import (
 )
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..engine import build_export_plan
 from ..errors import CalcSheetsEngineError
 from ..form_workbook import add_form_workbook
@@ -83,7 +84,9 @@ def _manual(snapshot, data_type, *, casilla_id=None):
 
 
 @pytest.mark.parametrize("block_kind", ("field", "grid", "binding_inputs"))
-def test_declared_scalar_form_inputs_get_sources_without_moving_formula_operands(block_kind):
+def test_declared_scalar_form_inputs_get_sources_without_moving_formula_operands(
+    block_kind, authority_operation: PinnedAuthorityOperation
+):
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
     binding = _manual(snapshot, "text")
     baseline = plan_layout(snapshot.revision, bracket_filter_date=date(2025, 12, 31))
@@ -112,7 +115,7 @@ def test_declared_scalar_form_inputs_get_sources_without_moving_formula_operands
     assert all(layout.binding_cells[key] == address for key, address in baseline.binding_cells.items())
     assert layout.date_binding_cells == baseline.date_binding_cells
     assert len([row for row in layout.binding_rows if row.binding == binding.id]) == 1
-    plan = build_export_plan(changed)
+    plan = build_export_plan(changed, authority=authority_operation)
     cell = next(cell for cell in plan.value_cells if cell.address == layout.binding_cells[binding.id])
     assert cell.role == "operator_input" and cell.value is None
     assert next(fmt for fmt in plan.number_formats if fmt.address == cell.address).pattern == "@"
@@ -129,14 +132,16 @@ def test_declared_scalar_form_inputs_get_sources_without_moving_formula_operands
         ("decimal", "decimal", Decimal("0.125")),
     ),
 )
-def test_binding_value_contract_controls_format_without_value_coercion(data_type, format_type, value):
+def test_binding_value_contract_controls_format_without_value_coercion(
+    data_type, format_type, value, authority_operation: PinnedAuthorityOperation
+):
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
     binding = _manual(snapshot, data_type)
     changed = _with_bindings(snapshot, (binding,), (FormBindingInputsBlock(id="inputs", binding_ids=(binding.id,)),))
     layout = plan_layout(changed.revision)
     addresses = layout.date_binding_cells if data_type == "date" else layout.binding_cells
     address = addresses[binding.id]
-    plan = build_export_plan(changed)
+    plan = build_export_plan(changed, authority=authority_operation)
     cell = next(cell for cell in plan.value_cells if cell.address == address)
     seeded = type(cell).model_validate({**dict(cell), "value": value})
     assert seeded.value == value and type(seeded.value) is type(value)
@@ -144,14 +149,14 @@ def test_binding_value_contract_controls_format_without_value_coercion(data_type
     assert [fmt.data_type for fmt in formats] == ([format_type] if format_type else [])
 
 
-def test_casilla_manual_binding_reuses_existing_input_and_form_reference():
+def test_casilla_manual_binding_reuses_existing_input_and_form_reference(operation: PinnedAuthorityOperation):
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
     binding = _manual(snapshot, "money", casilla_id="01")
     changed = _with_bindings(snapshot, (binding,), (FormFieldBlock(id="input", binding_id=binding.id),))
     layout = plan_layout(changed.revision)
     assert layout.binding_cells[binding.id] == layout.entradas_cells["01"]
     assert not any(row.binding == binding.id for row in layout.binding_rows)
-    rendered = add_form_workbook(build_export_plan(changed), changed)
+    rendered = add_form_workbook(build_export_plan(changed, authority=operation), changed, authority=operation)
     reference = layout.entradas_cells["01"].qualified()
     assert any(
         cell.address.tab is TabName.FORM and cell.casilla_id is None and reference in cell.formula

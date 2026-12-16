@@ -13,6 +13,7 @@ from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, Sp
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
 
 BUCKET_ID = "25252525-2525-4525-8525-252525252525"
@@ -32,6 +33,7 @@ def split_setup(
     *,
     parent_amount: Decimal = Decimal("100.00"),
     direction: TransactionDirection = TransactionDirection.OUTGOING,
+    operation: PinnedAuthorityOperation,
 ):
     parent_command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
@@ -49,9 +51,7 @@ def split_setup(
         bucket_event_repository=event_repository,
     ) as ports:
         parent = create_manual_transaction(
-            parent_command,
-            ports=ports,
-            occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            parent_command, ports=ports, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC), operation=operation
         )
     half = parent_amount / Decimal("2")
     with ledger_ports_for_test(

@@ -18,7 +18,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from ...core.parsing.codes import IsoCurrencyCode
 from ..transactions.classification_effects import takes_changes, takes_invoice
@@ -30,6 +30,9 @@ from .service import (
     invoice_settlement,
     invoice_settling_direction,
 )
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 #: Paid up to this many days before the invoice's date still ranks by the gap; earlier ranks after
 #: every payment made on or after issue.
@@ -55,12 +58,12 @@ def can_take_invoice(transaction: Transaction) -> bool:
     return takes_changes(transaction.lifecycle_state) and takes_invoice(transaction.direction)
 
 
-def settles(transaction: Transaction, invoice: Invoice) -> bool:
+def settles(transaction: Transaction, invoice: Invoice, *, authority: GovernedFactSource) -> bool:
     """Return whether ``transaction`` settles ``invoice`` by flow, currency and amount."""
     return (
         transaction.direction is invoice_settling_direction(invoice.kind)
         and transaction.raw.currency == invoice.currency
-        and abs(transaction.raw.amount - invoice_settlement(invoice)) <= INVOICE_MATCH_TOLERANCE
+        and abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority)) <= INVOICE_MATCH_TOLERANCE
     )
 
 
@@ -104,8 +107,8 @@ class PaymentSuggestion:
     others: tuple[PaymentPair, ...] = field(default=())
 
 
-def _pair(transaction: Transaction, invoice: Invoice) -> PaymentPair | None:
-    if not settles(transaction, invoice):
+def _pair(transaction: Transaction, invoice: Invoice, *, authority: GovernedFactSource) -> PaymentPair | None:
+    if not settles(transaction, invoice, authority=authority):
         return None
     gap = days_after_issue(transaction, invoice)
     number = names_invoice_number(transaction, invoice)
@@ -120,7 +123,7 @@ def _pair(transaction: Transaction, invoice: Invoice) -> PaymentPair | None:
             0 if number else 1,
             abs(gap) if gap >= -EARLY_RANK_GAP_DAYS else _LATE_RANK - gap,
             0 if counterparty else 1,
-            abs(transaction.raw.amount - invoice_settlement(invoice)),
+            abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority)),
         ),
     )
 
@@ -154,6 +157,8 @@ def _candidate_pairs(
     transactions: Iterable[Transaction],
     invoices: Iterable[Invoice],
     taken: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> list[PaymentPair]:
     """Return every settling pair of an open movement and an unmatched invoice, best rank first."""
     open_movements = _open_movements(transactions, taken)
@@ -161,7 +166,7 @@ def _candidate_pairs(
         pair
         for invoice in _unmatched_invoices(invoices, taken)
         for transaction in open_movements
-        if (pair := _pair(transaction, invoice)) is not None
+        if (pair := _pair(transaction, invoice, authority=authority)) is not None
     ]
     pairs.sort(key=lambda pair: (pair.rank, _invoice_id(pair), _movement_id(pair)))
     return pairs
@@ -228,13 +233,14 @@ def suggest_payments(
     invoices: Iterable[Invoice],
     *,
     staged: Mapping[str, str] | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[PaymentSuggestion, ...]:
     """Return one suggestion per movement that has one, newest movement first.
 
     ``staged`` maps a movement id to the invoice id a staged link already gives it: neither is
     offered to anything else.
     """
-    pairs = _candidate_pairs(transactions, invoices, staged or {})
+    pairs = _candidate_pairs(transactions, invoices, staged or {}, authority=authority)
     best = _best_per_movement(pairs)
     _add_tied_movements(best, pairs)
     newest_first = sorted(best.values(), key=lambda found: _movement_id(found.pair))
@@ -259,6 +265,7 @@ def invoice_choices(
     invoices: Iterable[Invoice],
     *,
     staged: Mapping[str, str] | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceChoice, ...]:
     """Return the invoices of the movement's flow, newest first, with whether each settles it.
 
@@ -272,7 +279,7 @@ def invoice_choices(
     return tuple(
         InvoiceChoice(
             invoice=invoice,
-            settles=settles(transaction, invoice),
+            settles=settles(transaction, invoice, authority=authority),
             staged_for=None if holders.get(invoice.invoice_id) in (None, own) else holders[invoice.invoice_id],
             linked=sum(1 for linked in invoice.linked_transaction_ids if linked != own),
         )
@@ -293,13 +300,14 @@ def movement_choices(
     transactions: Iterable[Transaction],
     *,
     staged: Collection[str] = (),
+    authority: GovernedFactSource,
 ) -> tuple[MovementChoice, ...]:
     """Return the open movements of the invoice's flow and currency paid near its issue day.
 
     Those that settle it come first, then by how near the amount is, then by how near the day.
     A movement a staged link already takes is not offered; ``staged`` holds those movement ids.
     """
-    settlement = invoice_settlement(invoice)
+    settlement = invoice_settlement(invoice, authority=authority)
     found = [
         transaction
         for transaction in transactions
@@ -312,14 +320,15 @@ def movement_choices(
     ]
     found.sort(
         key=lambda transaction: (
-            not settles(transaction, invoice),
+            not settles(transaction, invoice, authority=authority),
             abs(transaction.raw.amount - settlement),
             abs(days_after_issue(transaction, invoice)),
             transaction.transaction_id,
         )
     )
     return tuple(
-        MovementChoice(transaction=transaction, settles=settles(transaction, invoice)) for transaction in found
+        MovementChoice(transaction=transaction, settles=settles(transaction, invoice, authority=authority))
+        for transaction in found
     )
 
 
@@ -341,7 +350,9 @@ class LinkDifference:
     count: int | None = None
 
 
-def link_differences(transaction: Transaction, invoice: Invoice) -> tuple[LinkDifference, ...]:
+def link_differences(
+    transaction: Transaction, invoice: Invoice, *, authority: GovernedFactSource
+) -> tuple[LinkDifference, ...]:
     """Return where a movement does not agree with the invoice it is to be linked to.
 
     The amount is read against what the invoice settles for, within the link tolerance, and only
@@ -360,7 +371,7 @@ def link_differences(transaction: Transaction, invoice: Invoice) -> tuple[LinkDi
             )
         )
     else:
-        difference = abs(transaction.raw.amount - invoice_settlement(invoice))
+        difference = abs(transaction.raw.amount - invoice_settlement(invoice, authority=authority))
         if difference > INVOICE_MATCH_TOLERANCE:
             found.append(LinkDifference(kind="amount", difference=difference))
     named = transaction.raw.counterparty

@@ -170,7 +170,7 @@ def test_explicit_settings_second_root_uses_its_own_cached_secret_store(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
                 operation=_certificate_authority_operation_for_test,
-            ).describe()
+            ).describe(authority=_certificate_authority_operation_for_test)
             operator_test_b = run_operator_auth_test(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 settings=settings_b,
@@ -300,7 +300,7 @@ def test_explicit_settings_same_bucket_id_uses_target_root_and_restores_ambient_
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
                 operation=_certificate_authority_operation_for_test,
-            ).describe()
+            ).describe(authority=_certificate_authority_operation_for_test)
 
             assert degraded_credentials.certificate_path is None
             assert degraded_credentials.password is None
@@ -847,7 +847,7 @@ def test_explicit_settings_provider_resolution_uses_target_bucket_and_restores_a
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
                 operation=_certificate_authority_operation_for_test,
-            ).describe()
+            ).describe(authority=_certificate_authority_operation_for_test)
             check_report = check_operator_certificate_sources(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 settings=settings_b,
@@ -909,7 +909,7 @@ def test_unreadable_explicit_settings_target_fails_closed_without_global_fallbac
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
         operation=operation,
-    ).describe()
+    ).describe(authority=operation)
 
     assert credentials.certificate_path is None
     assert credentials.password is None

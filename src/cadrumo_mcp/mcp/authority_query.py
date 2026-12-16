@@ -150,7 +150,7 @@ def _reference_report(
     # These catalogues ship beside the authority; the answer still names the generation it was read under.
     if query == "categories":
         return catalogue.read_pinned_reference(
-            lambda _operation: catalogue.read_ledger_categories(), operation=operation
+            lambda pinned: catalogue.read_ledger_categories(operation=pinned), operation=operation
         )
     if query == "portals":
         category = PortalCategory(args["category"]) if "category" in args else None

@@ -358,6 +358,7 @@ def borrador_100_snapshot_object_key(bucket_id: str, snapshot_id: str) -> str:
 
 def derive_borrador_100_snapshot_id(
     *,
+    modelo: str,
     filing_year: int,
     period: Period,
     registry_snapshot_ref: RegistrySnapshotRef,
@@ -367,6 +368,9 @@ def derive_borrador_100_snapshot_id(
 ) -> str:
     """Return the content-addressed id for one Modelo 100 borrador document.
 
+    ``modelo`` is the form the pinned authority names for the annual income
+    return; the id takes it as given and consults no authority.
+
     The id covers what the document says: its coordinate, the pinned registry
     revision, the source (which names the PDF digest for a file import), the
     projected values and the printed values kept for comparison. The capture
@@ -375,13 +379,13 @@ def derive_borrador_100_snapshot_id(
     the identity it had before printed values were kept.
     """
     if (
-        registry_snapshot_ref.modelo != form_for_role("renta.annual")
+        registry_snapshot_ref.modelo != modelo
         or registry_snapshot_ref.modelo_year != filing_year
         or registry_snapshot_ref.period != period.registry_token
     ):
         raise ValueError("borrador snapshot identity coordinate must match registry_snapshot_ref")
     identity: dict[str, object] = {
-        "modelo": Modelo("100").value,
+        "modelo": modelo,
         "filing_year": filing_year,
         "period": period.registry_token,
         "registry_snapshot_ref": registry_snapshot_ref.model_dump(mode="json"),
@@ -412,6 +416,7 @@ class Borrador100SnapshotRepository(SnapshotRepository[Borrador100Snapshot], Pro
 class _Borrador100CaptureRequest(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
+    modelo: str
     filing_year: int
     period: Period
     registry_snapshot_ref: RegistrySnapshotRef
@@ -524,12 +529,14 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
                 when a printed observation names a box the revision does not
                 identify or a box an admitted binding owns.
         """
+        modelo = form_for_role("renta.annual", authority=operation)
         selected = operation.reading_snapshot(
-            Modelo("100").value,
+            modelo,
             filing_year=filing_year,
             period=period.registry_token,
         )
         request = _Borrador100CaptureRequest(
+            modelo=modelo,
             filing_year=filing_year,
             period=period,
             registry_snapshot_ref=selected.snapshot_ref,
@@ -650,6 +657,7 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
     @override
     def _derive_snapshot_id(self, capture: _Borrador100CaptureRequest) -> str:
         return derive_borrador_100_snapshot_id(
+            modelo=capture.modelo,
             filing_year=capture.filing_year,
             period=capture.period,
             registry_snapshot_ref=capture.registry_snapshot_ref,

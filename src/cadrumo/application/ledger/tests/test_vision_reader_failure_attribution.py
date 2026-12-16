@@ -18,6 +18,7 @@ from ....core.config import Settings
 from ....core.document_shape import DocumentShape
 from ....core.model_roles import ModelRole
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.iva.regime_legend import resolve_regime_legends
 from ....tests.llm_vision_evidence_support import png_image
 from ...operator_actions.models import PreconditionVerdict
@@ -72,7 +73,8 @@ def _ports_whose_vision_read_fails(verdict: PreconditionVerdict | None) -> Invoi
     def text_reader_was_not_expected(*_args: object) -> InvoiceDraft:
         raise AssertionError("an image carries no text layer to read")
 
-    def structured_reader_was_not_expected(data: bytes) -> StructuredInvoiceRecord:
+    def structured_reader_was_not_expected(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+        del authority
         del data
         raise AssertionError("an image carries no structured record")
 

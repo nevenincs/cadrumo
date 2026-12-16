@@ -13,6 +13,7 @@ import pytest
 from click.testing import Result
 
 from ....core.redaction.rules import CLI_BUCKET_ID_PLACEHOLDER
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....tests.cli_envelope import unwrap_cli_result
 from ....tests.cli_json_support import require_json_object
@@ -77,12 +78,14 @@ class _LedgerLifecycleOutcome:
     reset_payload: dict[str, object]
 
 
-def _drive_ledger_lifecycle_round_trip(tmp_path: Path) -> _LedgerLifecycleOutcome:
+def _drive_ledger_lifecycle_round_trip(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> _LedgerLifecycleOutcome:
     """Drive the lifecycle round-trip: attach -> archive -> stash -> remove -> export -> reset."""
     create_cli_surface_profile(log_in=False)
     bucket_id = active_bucket_id()
 
-    purchase_evidence_id = _seed_purchase_invoice_evidence(bucket_id)
+    purchase_evidence_id = _seed_purchase_invoice_evidence(bucket_id, operation=operation)
 
     attached = _ledger_lifecycle_attach(purchase_invoice_evidence_id=purchase_evidence_id)
     archived = _ledger_lifecycle_lifecycle_transition("archive", reason="wrong account", key="cli-archive-row")
@@ -109,10 +112,10 @@ def _drive_ledger_lifecycle_round_trip(tmp_path: Path) -> _LedgerLifecycleOutcom
     )
 
 
-def _seed_purchase_invoice_evidence(bucket_id: str) -> str:
+def _seed_purchase_invoice_evidence(bucket_id: str, *, operation: PinnedAuthorityOperation) -> str:
     """Persist one RECEIVED purchase invoice and return its id."""
     from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-    from ....domain.invoices.enums import IvaRate, PaymentStatus
+    from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
     from ....domain.invoices.models import Invoice, InvoiceLine
     from ....domain.iva.schema import InvoiceKind
 
@@ -126,6 +129,7 @@ def _seed_purchase_invoice_evidence(bucket_id: str) -> str:
     )
     purchase_evidence = Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": bucket_id,
             "invoice_number": "P-2026-CLI-001",
@@ -141,7 +145,7 @@ def _seed_purchase_invoice_evidence(bucket_id: str) -> str:
             "payment_status": PaymentStatus.PAID,
         },
     )
-    InvoiceCatalogueRepository().save(build_invoice_catalogue((purchase_evidence,)))
+    InvoiceCatalogueRepository().save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     return purchase_evidence.invoice_id
 
 
@@ -239,9 +243,9 @@ def _ledger_lifecycle_reset() -> tuple[dict[str, object], int, dict[str, object]
 
 
 def test_app_ledger_lifecycle_round_trip_exercises_mutating_surfaces(
-    tmp_path: Path,
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    outcome = _drive_ledger_lifecycle_round_trip(tmp_path)
+    outcome = _drive_ledger_lifecycle_round_trip(tmp_path, operation=authority_operation)
 
     transaction = require_json_object(outcome.attached_payload["transaction"])
     assert transaction["purchase_invoice_evidence_id"] == outcome.purchase_invoice_evidence_id

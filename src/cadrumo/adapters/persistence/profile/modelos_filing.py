@@ -34,7 +34,6 @@ See Also:
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 from ....core.bucket_pointer import resolve_repository_bucket_id
@@ -45,8 +44,7 @@ from ....core.secure_object_write import (
     SecureObjectWrite,
 )
 from ....core.time.clock import now
-from ....domain.calculations.registry.authority import bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.errors import raise_catalogue_integrity_error
 from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.filing_repository import ModeloRecordPersistenceError
@@ -96,7 +94,6 @@ class ModeloRecordCatalogueRepository:
         *,
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind to a profile bucket's secure-object store, or an injected one.
 
@@ -104,7 +101,6 @@ class ModeloRecordCatalogueRepository:
             bucket_id: Profile bucket whose encrypted store backs this repository;
                 resolved from the active session when ``None``.
             objects: Optional injected secure-object repository (testing seam).
-            authority: Optional governed-fact authority pinning loads and writes.
         """
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         if objects is not None:
@@ -113,16 +109,6 @@ class ModeloRecordCatalogueRepository:
             self._bucket_id = resolve_repository_bucket_id(bucket_id, error_type=ModeloRecordPersistenceError)
             self._objects = secure_object_repository_for_bucket(self._bucket_id)
         self._definition = MODELO_FILING_RECORD_CATALOGUE_NAMESPACE
-        self._authority = authority
-
-    def _authority_scope(self, authority: GovernedFactSource | None):
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return nullcontext(selected)
-        scoped = governed_facts_in_scope()
-        if scoped is not None:
-            return nullcontext(scoped)
-        return bundled_indexed_authority().operation()
 
     @property
     def bucket_id(self) -> str | None:
@@ -205,7 +191,7 @@ class ModeloRecordCatalogueRepository:
             },
         )
 
-    def load(self, *, authority: GovernedFactSource | None = None) -> ModeloRecordCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
         """Load and decrypt the filing-record catalogue from storage.
 
         A modelo is an AEAT tax form, and each filing record is the durable
@@ -215,6 +201,9 @@ class ModeloRecordCatalogueRepository:
         returned as a :class:`ModeloRecordCatalogue`.
 
         Returns an empty catalogue when nothing has been persisted yet.
+
+        Args:
+            operation: The pinned operation whose authority validates the stored catalogue.
 
         Returns:
             The decrypted :class:`ModeloRecordCatalogue` for this bucket.
@@ -228,7 +217,7 @@ class ModeloRecordCatalogueRepository:
         from ..storage.errors import ClassificationError, EnvelopeVersionError
 
         try:
-            catalogue, _revision_id = self.load_revisioned(authority=authority)
+            catalogue, _revision_id = self.load_revisioned(operation=operation)
             return catalogue
         except ClassificationError as exc:
             error_context = exc.context or {}
@@ -279,7 +268,7 @@ class ModeloRecordCatalogueRepository:
         self,
         catalogue: ModeloRecordCatalogue,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the filing-record catalogue as a single encrypted BLOB.
 
@@ -291,15 +280,15 @@ class ModeloRecordCatalogueRepository:
 
         Args:
             catalogue: The :class:`ModeloRecordCatalogue` to encrypt and store.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
-        self._objects.save_many((self.to_secure_object_write(catalogue, authority=authority),))
+        self._objects.save_many((self.to_secure_object_write(catalogue, operation=operation),))
 
     def mutate(
         self,
         mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
         attempts: int = 4,
     ) -> ModeloRecordCatalogue:
         """Apply ``mutation`` to the stored catalogue as one revision-guarded unit of work.
@@ -322,20 +311,19 @@ class ModeloRecordCatalogueRepository:
             self._assert_records_belong_to_this_bucket(updated, boundary="save")
             return updated
 
-        with self._authority_scope(authority) as active_authority:
-            return mutate_revision_guarded_singleton(
-                _guarded,
-                load_revisioned=lambda: self.load_revisioned(authority=active_authority),
-                write=lambda document, expected_revision_id: self.to_secure_object_write(
-                    document,
-                    expected_revision_id=expected_revision_id,
-                    authority=active_authority,
-                ),
-                save=lambda write: self._objects.save_many((write,)),
-                attempts=attempts,
-            )
+        return mutate_revision_guarded_singleton(
+            _guarded,
+            load_revisioned=lambda: self.load_revisioned(operation=operation),
+            write=lambda document, expected_revision_id: self.to_secure_object_write(
+                document,
+                expected_revision_id=expected_revision_id,
+                operation=operation,
+            ),
+            save=lambda write: self._objects.save_many((write,)),
+            attempts=attempts,
+        )
 
-    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
         """Return the filing catalogue and the revision id it was read at.
 
         The read a guarded co-commit needs: a caller composing this catalogue
@@ -351,16 +339,15 @@ class ModeloRecordCatalogueRepository:
         )
         if record is None:
             return ModeloRecordCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
-        with self._authority_scope(authority) as active_authority:
-            catalogue = decode_governed_envelope_payload(
-                record.payload,
-                namespace=_FILING_NAMESPACE,
-                object_key=_FILING_OBJECT_KEY,
-                expected_classification=_FILING_CATALOGUE_SENSITIVITY,
-                expected_schema_version=_FILING_CATALOGUE_VERSION,
-                model_type=ModeloRecordCatalogue,
-                authority=active_authority,
-            )
+        catalogue = decode_governed_envelope_payload(
+            record.payload,
+            namespace=_FILING_NAMESPACE,
+            object_key=_FILING_OBJECT_KEY,
+            expected_classification=_FILING_CATALOGUE_SENSITIVITY,
+            expected_schema_version=_FILING_CATALOGUE_VERSION,
+            model_type=ModeloRecordCatalogue,
+            authority=operation,
+        )
         self._assert_records_belong_to_this_bucket(catalogue, boundary="load")
         return catalogue, record.revision_id
 
@@ -369,7 +356,7 @@ class ModeloRecordCatalogueRepository:
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Return the secure-object upsert for ``catalogue`` without committing it.
 
@@ -384,15 +371,14 @@ class ModeloRecordCatalogueRepository:
         """
         self._assert_records_belong_to_this_bucket(catalogue, boundary="save")
         written_at = now()
-        with self._authority_scope(authority) as active_authority:
-            payload = encode_governed_envelope_payload(
-                catalogue,
-                classification=_FILING_CATALOGUE_SENSITIVITY,
-                schema_version=_FILING_CATALOGUE_VERSION,
-                authority=active_authority,
-                written_at=written_at,
-                validate_before_encode=True,
-            )
+        payload = encode_governed_envelope_payload(
+            catalogue,
+            classification=_FILING_CATALOGUE_SENSITIVITY,
+            schema_version=_FILING_CATALOGUE_VERSION,
+            authority=operation,
+            written_at=written_at,
+            validate_before_encode=True,
+        )
         return SecureObjectWrite(
             namespace=_FILING_NAMESPACE,
             object_key=_FILING_OBJECT_KEY,
@@ -410,7 +396,7 @@ class ModeloRecordCatalogueRepository:
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -426,14 +412,14 @@ class ModeloRecordCatalogueRepository:
                 read and this call.
             assertions: Source revisions a co-emitted write unit requires,
                 checked inside the same transaction.
-            authority: Optional governed-fact authority pinning validation.
+            operation: The pinned operation whose authority validates the write.
         """
         self._objects.apply_batch(
             (
                 self.to_secure_object_write(
                     catalogue,
                     expected_revision_id=expected_revision_id,
-                    authority=authority,
+                    operation=operation,
                 ),
                 *extra_writes,
             ),

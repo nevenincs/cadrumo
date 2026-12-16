@@ -114,7 +114,7 @@ def ascendiente_add(
 
     from cadrumo_client.commands.profile_binding import require_profile_client
 
-    from ....application.user_profile.ascendant_rows import ASCENDANT_OBJECT_PATH
+    from ....application.user_profile.governed_profile_rows import ASCENDANT_OBJECT_PATH
     from ..config_ascendiente_payloads import ConfigProfileAscendienteAddResult
     from .ascendiente_flag import parse_ascendiente_flag
     from .operation_ascendants import decode_ascendants, replace_ascendants
@@ -164,7 +164,7 @@ def ascendiente_list(
 
     from cadrumo_client.commands.profile_binding import require_profile_client
 
-    from ....application.user_profile.ascendant_rows import ASCENDANT_OBJECT_PATH
+    from ....application.user_profile.governed_profile_rows import ASCENDANT_OBJECT_PATH
     from ..config_ascendiente_payloads import ConfigProfileAscendienteListResult
     from .operation_ascendants import decode_ascendants
     from .operation_household import household_group, read_household_baseline

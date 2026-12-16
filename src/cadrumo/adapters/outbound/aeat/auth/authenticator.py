@@ -62,6 +62,7 @@ from .....core.config_support import AEAT_CERTIFICATE_PROTECTED_URL
 from .....core.errors.hierarchy import AeatLoginAssertionError
 from .....core.logging import get_logger
 from .....core.time.clock import now
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from . import session_store
 from .authenticator_persistence import (
     AEAT_STORAGE_STATE_SCHEMA_VERSION,
@@ -310,7 +311,7 @@ class AeatAuthenticator:
 
     # ── Async lifecycle ─────────────────────────────────────────────────────
 
-    async def authenticate(self) -> AeatSession:
+    async def authenticate(self, *, authority: GovernedFactSource) -> AeatSession:
         """Produce an authenticated :class:`AeatSession`.
 
         The method first attempts to resume a previously captured
@@ -349,7 +350,7 @@ class AeatAuthenticator:
             resume_path = self._resolve_storage_state_path()
             if session_store.exists(resume_path):
                 try:
-                    session, _assertion = await self._resume_from_storage_state_locked(resume_path)
+                    session, _assertion = await self._resume_from_storage_state_locked(resume_path, authority=authority)
                 except PersistedSessionInvalidError as exc:
                     reason = persisted_session_reason_from_error(exc)
                     log.info(
@@ -362,12 +363,13 @@ class AeatAuthenticator:
                 else:
                     return session
 
-            return await self._fresh_login_locked()
+            return await self._fresh_login_locked(authority=authority)
 
     async def probe_persisted_session(
         self,
         *,
         target_url: str | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Resume the stored certificate session and prove it, with no fresh-login fallback.
 
@@ -392,9 +394,11 @@ class AeatAuthenticator:
                     "call close() again before probing",
                     translated_message="errors.auth.auth_auth_provider_cleanup",
                 )
-            return await self._resume_from_storage_state_locked(self._resolve_storage_state_path())
+            return await self._resume_from_storage_state_locked(self._resolve_storage_state_path(), authority=authority)
 
-    async def adopt_view_capture(self, storage_state: Mapping[str, object]) -> AeatSession:
+    async def adopt_view_capture(
+        self, storage_state: Mapping[str, object], *, authority: GovernedFactSource
+    ) -> AeatSession:
         """Record a Sede view's captured state as this certificate's session and prove it.
 
         The person's view presents this certificate, so the capture is written
@@ -421,7 +425,7 @@ class AeatAuthenticator:
                     translated_message="errors.auth.auth_auth_provider_cleanup",
                 )
             cert = self.load_certificate()
-            certificate_nif = extract_nif_from_subject(cert)
+            certificate_nif = extract_nif_from_subject(cert, authority=authority)
             captured_at = now()
             path = self._resolve_storage_state_path()
             metadata = PersistedSessionMetadata(
@@ -433,7 +437,7 @@ class AeatAuthenticator:
                 storage_state_sha256=session_store.storage_state_sha256(storage_state),
             )
             session_store.save(path, storage_state=storage_state, metadata=metadata.model_dump(mode="json"))
-            session, _assertion = await self._resume_from_storage_state_locked(path)
+            session, _assertion = await self._resume_from_storage_state_locked(path, authority=authority)
             context = self._context
             if context is None:
                 raise AeatLoginAssertionError(
@@ -443,7 +447,7 @@ class AeatAuthenticator:
             await require_signed_in_taxpayer(context, expected_nif=certificate_nif)
             return session
 
-    async def _fresh_login_locked(self) -> AeatSession:
+    async def _fresh_login_locked(self, *, authority: GovernedFactSource) -> AeatSession:
         """Run the fresh certificate-backed browser login under the held lock.
 
         Called from :meth:`authenticate` after a persisted-session resume has
@@ -452,7 +456,7 @@ class AeatAuthenticator:
         and owned-resource guards.
         """
         cert = self.load_certificate()
-        nif = extract_nif_from_subject(cert)
+        nif = extract_nif_from_subject(cert, authority=authority)
 
         session_like = await self._resolve_browser_session()
         self._browser_session = session_like
@@ -511,7 +515,7 @@ class AeatAuthenticator:
         )
         return session
 
-    async def verify(self, session: AeatSession) -> AeatLoginAssertion:
+    async def verify(self, session: AeatSession, *, authority: GovernedFactSource) -> AeatLoginAssertion:
         """Navigate the authenticated context to the canonical protected resource.
 
         The assertion is valid only when Playwright reports a successful
@@ -521,6 +525,7 @@ class AeatAuthenticator:
         Args:
             session: The :class:`AeatSession` returned from
                 :meth:`authenticate`.
+            authority: The governed-fact source the sign-in operation holds.
 
         Returns:
             A frozen :class:`AeatLoginAssertion`. Negative results
@@ -569,7 +574,7 @@ class AeatAuthenticator:
                     self._inflight_pages = 0
                     self._inflight_drained.set()
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
         """Return an :class:`AuthProviderDescription` with a safe summary of the configured provider.
 
         Three distinct certificate states surface here, each with its
@@ -654,6 +659,7 @@ class AeatAuthenticator:
                         source_path=bundle.path,
                         friendly_name=bundle.friendly_name,
                     ),
+                    authority=authority,
                 )
             except CertificateNifParseError:
                 identity_nif = None
@@ -810,8 +816,7 @@ class AeatAuthenticator:
         return storage_state_path
 
     async def _resume_from_storage_state_locked(
-        self,
-        path: Path,
+        self, path: Path, *, authority: GovernedFactSource
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Resume encrypted Playwright state under ``self._lock``.
 
@@ -831,6 +836,7 @@ class AeatAuthenticator:
             cert=cert,
             storage_state_sha256=self._validate_storage_state_file(storage_state_path),
             storage_state_path=storage_state_path,
+            authority=authority,
         )
 
         session_like = await self._resolve_browser_session()
@@ -923,6 +929,7 @@ class AeatAuthenticator:
         cert: LoadedCertificate,
         storage_state_sha256: str,
         storage_state_path: Path,
+        authority: GovernedFactSource,
     ) -> None:
         """Run the four ordered persisted-session validation gates.
 
@@ -952,7 +959,7 @@ class AeatAuthenticator:
                 storage_state_path,
                 "persisted AEAT session was captured with a different certificate subject",
             )
-        current_nif = extract_nif_from_subject(cert)
+        current_nif = extract_nif_from_subject(cert, authority=authority)
         if metadata.certificate_nif != current_nif:
             self._raise_invalid_persisted_state(
                 storage_state_path,

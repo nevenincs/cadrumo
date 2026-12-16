@@ -495,7 +495,6 @@
 "errors.integrity.filing_export_modelo100_comunidad_prefix_missing": "A nyilvántartás által kiválasztott közösségi blokk előtagja hiányzik. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_comunidad_total_missing": "A nyilvántartás által kiválasztott közösségi összesítő rovat hiányzik. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_declarations_not_mapping": "A kiválasztott 100-as modell XML-megadások nem leképezés típusú tények. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
-"errors.integrity.filing_export_modelo100_declarations_unpinned": "A 100-as modell XML-exportálási megadásaihoz egy hitelesítő generációhoz rögzített művelet kell. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_declarations_unresolved": "A 100-as modell XML-megadásai nem lettek feloldva. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_modelo100_sign_declarations_incomplete": "A nyilvántartás által kiválasztott XML-előjelmegadások hiányosak. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
 "errors.integrity.filing_export_payload_consumer_unavailable": "Az export tartalmát fogadó fél nem érhető el. Az alkalmazás ezt a saját exportálási tervéből származtatja, ezért az adataid módosítása nem javítja ki.",
@@ -928,6 +927,7 @@
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "A dokumentumolvasó olyan formában válaszolt, amelyet ez a parancs nem tudott értelmezni, ezért semmi sem került átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot, és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.",
 "errors.refused.refused_ledger_import_rows_invalid": "A kivonatban vannak olyan sorok, amelyek nem érvényes pénzmozgások, ezért nem lett importálva.",
 "errors.refused.refused_ledger_own_account_register_validation": "Egy saját bankszámla vagy annak kijelölése nem ment át az ellenőrzésen.",
+"errors.refused.refused_ledger_write_invalid": "Ez a tétel megsért egy főkönyvi szabályt, ezért semmi sem mentődött el. Javítsd ki, és próbáld újra.",
 "errors.refused.refused_live_borrador_snapshot_not_found": "Nem létezik Modelo 100 tervezet-pillanatkép a megadott azonosítóval.",
 "errors.refused.refused_live_expedientes_snapshot_not_found": "Nem létezik expediente-pillanatkép a megadott azonosítóval.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "Nem létezik rögzített igazolás-pillanatkép",
@@ -1128,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "42e62d2df65d8dc9052b47417cacb4a005417d58051aff01a1e0000fb39f28ea"
+"source_sha256": "9451bd1670869de65716ec3185a6173b6ef4eed1e231d4083dde50ce247caef5"
 }

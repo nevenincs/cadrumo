@@ -27,7 +27,14 @@ class DatedMovementPageReader(Protocol):
     """Offer a bounded date-ordered page when the bucket's routing index is complete."""
 
     def load_date_page(
-        self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
+        self,
+        start: date,
+        end: date,
+        *,
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Return up to ``limit`` rows after ``after`` and the window's total, or None for the catalogue fallback."""
         ...
@@ -47,6 +54,7 @@ class FacetMovementPageReader(Protocol):
         after: tuple[date, str] | None,
         limit: int,
         among: frozenset[str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Return up to ``limit`` rows after ``after`` and the selection's total, or None for the catalogue.
 
@@ -58,7 +66,7 @@ class FacetMovementPageReader(Protocol):
 class LinkedInvoiceReader(InvoiceCatalogueReader, Protocol):
     """Read the invoices a page of movements is linked to, by key."""
 
-    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the stored invoices among ``invoice_ids``, reading only those."""
         ...
 
@@ -95,7 +103,7 @@ class FullyValidatedTransactionCatalogueReader(Protocol):
         """Return the profile bucket the reader is bound to."""
         ...
 
-    def load_fully_validated(self) -> TransactionCatalogue:
+    def load_fully_validated(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Return the catalogue after validating every row in full.
 
         Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.

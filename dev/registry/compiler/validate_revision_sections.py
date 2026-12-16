@@ -20,6 +20,7 @@ from pathlib import Path
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.export import derive_export_layouts_from_bindings
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.revision_context import (
     RevisionValidationContext,
     build_revision_validation_context,
@@ -101,6 +102,7 @@ def _validate_revision_surface_sections(
     evidence: EvidenceValidator,
     source_root: Path | None,
     justificante_corpus_root: Path | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Append section-surface failures for one revision.
 
@@ -183,10 +185,7 @@ def _validate_revision_surface_sections(
     )
     failures.extend(
         validate_applicability_section(
-            prefix=prefix,
-            modelo=modelo_id,
-            revision=revision,
-            legal_refs=legal_refs,
+            prefix=prefix, modelo=modelo_id, revision=revision, legal_refs=legal_refs, authority=authority
         ),
     )
     failures.extend(
@@ -236,6 +235,7 @@ def _validate_revision_surface_sections(
         source_refs=source_refs,
         evidence=evidence,
         justificante_corpus_root=justificante_corpus_root,
+        authority=authority,
     )
 
 
@@ -250,6 +250,7 @@ def _validate_revision_tail_sections(
     source_refs: Mapping[str, SourceReference],
     evidence: EvidenceValidator,
     justificante_corpus_root: Path | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Append identity, extraction, and cross-surface validation failures."""
     failures.extend(validate_revision_id_window_agreement(prefix=prefix, revision=revision))
@@ -311,6 +312,7 @@ def _validate_revision_tail_sections(
             legal_refs=legal_refs,
             source_refs=source_refs,
             evidence=evidence,
+            authority=authority,
         ),
     )
 
@@ -325,6 +327,7 @@ def validate_revision_definition(
     source_root: Path | None,
     justificante_corpus_root: Path | None,
     support: SupportedFilingYearsCatalogue | None,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Return all registry validation failures for one modelo revision.
 
@@ -374,6 +377,7 @@ def validate_revision_definition(
         evidence=evidence,
         source_root=source_root,
         justificante_corpus_root=justificante_corpus_root,
+        authority=authority,
     )
     validate_revision_closure_sections(
         failures,

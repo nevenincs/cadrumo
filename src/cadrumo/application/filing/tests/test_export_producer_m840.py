@@ -12,6 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -114,8 +115,9 @@ def _headers(profile: Modelo840ProfileFacts) -> dict[FilingProducerKey, object]:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
-    return filing_producer_values(snapshot)
+    return filing_producer_values(snapshot, authority=pinned_operation_for_tests())
 
 
 def _pages(exercise: int) -> dict[str, ExportRecordDefinition]:

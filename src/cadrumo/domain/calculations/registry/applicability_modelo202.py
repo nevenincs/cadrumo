@@ -187,7 +187,7 @@ def modelo_202_method_section(
     *,
     art_40_3: bool,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the form section that calculates the pago fraccionado under one LIS art. 40 method.
 
@@ -214,7 +214,7 @@ def _modelo_202_legal_refs(
 def resolve_modelo_202_art_40_3_incn_threshold(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ResolvedScalarFact:
     """Resolve the LIS art. 40.3 INCN threshold with complete authority provenance."""
     authority = require_governed_fact_authority(authority, subject="Modelo 202 applicability")
@@ -252,7 +252,7 @@ def modelo_202_modality_from_inputs(
     incn_prior_12_months: Decimal | None,
     effective_date: date,
     regimen_entidades_navieras_tonelaje: bool | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202ModalityVerdict:
     """Derive the Modelo 202 modality from the raw inputs (entity type, INCN, navieras regime).
 
@@ -358,7 +358,7 @@ def derive_modelo_202_modality(
     profile: TaxpayerProfile,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202ModalityVerdict:
     """Derive the Modelo 202 pago-fraccionado modality and return a :class:`Modelo202ModalityVerdict`.
 
@@ -379,12 +379,12 @@ _INCN_PATH = "taxpayer_type.incn_prior_12_months"
 NAVIERAS_TONELAJE_PATH = "taxpayer_type.regimen_entidades_navieras_tonelaje"
 
 
-def _entity_type_from_token(raw: str | None) -> EntityType | None:
+def _entity_type_from_token(raw: str | None, *, authority: GovernedFactSource) -> EntityType | None:
     """Map a raw ``taxpayer_type.entity_type`` token to :class:`EntityType`, or ``None``."""
     if raw is None or not raw:
         return None
     try:
-        return require_entity_type(raw)
+        return require_entity_type(raw, authority=authority)
     except RegistryValidationError:
         return None
 
@@ -403,7 +403,7 @@ def modelo_202_modality_from_path_values(
     """
     incn = values.get(_INCN_PATH)
     return modelo_202_modality_from_inputs(
-        entity_type=_entity_type_from_token(values.get(_ENTITY_TYPE_PATH)),
+        entity_type=_entity_type_from_token(values.get(_ENTITY_TYPE_PATH), authority=authority),
         incn_prior_12_months=None if incn is None or not incn else try_parse_canonical_decimal(incn),
         effective_date=date(filing_year, 12, 31),
         regimen_entidades_navieras_tonelaje=parse_bool(values.get(NAVIERAS_TONELAJE_PATH)),
@@ -461,7 +461,7 @@ def modelo_202_filing_obligation(
     entity_applicability: ModeloApplicability,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicability:
     """Narrow an applicable Modelo 202 entity verdict to whether filing is owed.
 
@@ -526,7 +526,7 @@ def modelo_202_instalment_applicability(
     *,
     basis: Modelo202BaseBasis | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicability:
     """Return one instalment's filing verdict with the catalogue's served reason for ``outcome``.
 
@@ -558,7 +558,7 @@ def modelo_202_instalment_grounds(
     *,
     basis: Modelo202BaseBasis | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Modelo202InstalmentGrounds:
     """Return the served reason and legal references the catalogue gives ``outcome``.
 

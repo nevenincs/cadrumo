@@ -21,12 +21,12 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.export_field_kind import CasillaFieldKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.export_parse import parse_export_payload
 from ...domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry
 from ...domain.calculations.registry.fixed_width_codec import render_empty_block_slot, render_fixed_width_export_field
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_exports import (
     ExportFieldDefinition,
     ExportLayoutDefinition,
@@ -523,12 +523,16 @@ def _mismatched_xml_dictionary_casilla_ids(
     )
     entries = {entry.field_id: entry for entry in (*declared_entries, *admitted_entries)}
     repeated_rows = xml_dictionary_repeated_rows(
-        layout, draft=draft, entries=(*declared_entries, *admitted_entries), schema_provider=schema_provider
+        layout,
+        draft=draft,
+        entries=(*declared_entries, *admitted_entries),
+        schema_provider=schema_provider,
+        authority=authority,
     )
     values = {value.casilla_id: value.value for value in draft.values}
     modelo_100_declarations = (
         registry_modelo_100_xml_declarations(authority=authority)
-        if draft.modelo == form_for_role("renta.annual")
+        if draft.modelo == form_for_role("renta.annual", authority=authority)
         else None
     )
     value_schema = xml_dictionary_value_schema(layout, schema_provider=schema_provider)
@@ -558,6 +562,7 @@ def _mismatched_xml_dictionary_casilla_ids(
             modelo=draft.modelo,
             modelo_100_declarations=modelo_100_declarations,
             value_schema=value_schema,
+            authority=authority,
         )
         if expected_wire != parsed.raw:
             mismatched.append(casilla_id)
@@ -583,15 +588,17 @@ def _verification_wire_value(
     modelo: str,
     modelo_100_declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> str:
     """Return the token the payload should carry: the stamped titular when no value was filed, else the render."""
-    stamped = stamped_individual_return_titular(entry, payload) if expected is None else None
+    stamped = stamped_individual_return_titular(entry, payload, authority=authority) if expected is None else None
     return stamped or _xml_dictionary_checked_wire_value(
         entry,
         expected,
         modelo=modelo,
         modelo_100_declarations=modelo_100_declarations,
         value_schema=value_schema,
+        authority=authority,
     )
 
 
@@ -602,11 +609,12 @@ def _xml_dictionary_checked_wire_value(
     modelo: str,
     modelo_100_declarations: Mapping[str, str] | None,
     value_schema: XmlValueSchema,
+    authority: GovernedFactSource,
 ) -> str:
     """Attach the signed field identity to an expected-value rendering refusal."""
     try:
         expected = xml_dictionary_expected_wire_value(
-            entry, value, modelo=modelo, modelo_100_declarations=modelo_100_declarations
+            entry, value, modelo=modelo, modelo_100_declarations=modelo_100_declarations, authority=authority
         )
         return canonical_xml_text(value_schema, entry.path, expected)
     except FilingExportValidationError as exc:
@@ -623,6 +631,7 @@ def xml_dictionary_expected_wire_value(
     *,
     modelo: str,
     modelo_100_declarations: Mapping[str, str] | None,
+    authority: GovernedFactSource,
 ) -> str:
     """Render one verifier expectation through the same Modelo 100 branch rule.
 
@@ -631,7 +640,7 @@ def xml_dictionary_expected_wire_value(
     verification must project the raw draft value before comparing either wire
     token.  The renderer owns the projection; this reader reuses it.
     """
-    if modelo == form_for_role("renta.annual"):
+    if modelo == form_for_role("renta.annual", authority=authority):
         if modelo_100_declarations is None:
             raise FilingExportDesignIntegrityError(
                 "Modelo 100 XML verification declarations were not resolved",
@@ -644,7 +653,7 @@ def xml_dictionary_expected_wire_value(
         )
         if value is None:
             return ""
-    return format_xml_dictionary_value(entry.data_type, value)
+    return format_xml_dictionary_value(entry.data_type, value, authority=authority)
 
 
 def _mismatched_root_fields(

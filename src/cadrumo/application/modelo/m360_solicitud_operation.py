@@ -25,11 +25,13 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.country_code import CountryCodeAlpha2
-from ...core.errors.hierarchy import InternalInvariantError
+from ...core.errors.hierarchy import CoreValidationError, InternalInvariantError
 from ...core.filing_year import FilingYear
 from ...core.iban import mask_iban
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import RefundAccount
 from ...domain.modelos.errors import ModeloError
 from ...domain.transactions.own_accounts import OwnAccountId, OwnAccountRegister
@@ -88,15 +90,15 @@ def _refusal(
 class Modelo360SolicitudRepositoryProtocol(Protocol):
     """Required bucket-bound operations on the Modelo 360 solicitud register singleton."""
 
-    def load(self) -> Modelo360SolicitudRegister:
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Load the register, or an empty one when none was ever written."""
         ...
 
-    def declare(self, entry: Modelo360SolicitudEntry) -> Modelo360SolicitudRegister:
+    def declare(self, entry: Modelo360SolicitudEntry, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Declare ``entry``, replacing any entry for its period, under the revision guard."""
         ...
 
-    def remove(self, period: Period) -> Modelo360SolicitudRegister:
+    def remove(self, period: Period, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
         """Remove the entry for ``period`` under the revision guard."""
         ...
 
@@ -165,7 +167,9 @@ class Modelo360SolicitudProjection(BaseModel):
     masked_iban: str | None = None
 
     @classmethod
-    def from_entry(cls, entry: Modelo360SolicitudEntry) -> Modelo360SolicitudProjection:
+    def from_entry(
+        cls, entry: Modelo360SolicitudEntry, *, authority: GovernedFactSource
+    ) -> Modelo360SolicitudProjection:
         """Project a solicitud onto its masked, material-free view."""
         account = entry.account
         masked: str | None = None
@@ -177,8 +181,8 @@ class Modelo360SolicitudProjection(BaseModel):
         return cls(
             filing_year=entry.period.filing_year,
             pais_destino=entry.facts.solicitud.pais_destino,
-            causa_presentacion=entry.facts.solicitud.causa_presentacion.code,
-            titular_en_calidad_de=entry.facts.cuenta.titular_en_calidad_de.code,
+            causa_presentacion=entry.facts.solicitud.causa_presentacion.code_for(authority=authority),
+            titular_en_calidad_de=entry.facts.cuenta.titular_en_calidad_de.code_for(authority=authority),
             has_representante=entry.facts.representante is not None,
             account_kind=None if account is None else account.kind,
             own_account_id=own_account_id,
@@ -258,12 +262,15 @@ def _result(
     register: Modelo360SolicitudRegister,
     *,
     changed: bool,
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudResult:
     return Modelo360SolicitudResult(
         profile_id=payload.profile_id,
         action=payload.action,
         filing_year=payload.filing_year,
-        solicitudes=tuple(Modelo360SolicitudProjection.from_entry(entry) for entry in register.entries),
+        solicitudes=tuple(
+            Modelo360SolicitudProjection.from_entry(entry, authority=authority) for entry in register.entries
+        ),
         changed=changed,
     )
 
@@ -273,11 +280,16 @@ def apply_solicitud_request(
     *,
     repository: Modelo360SolicitudRepositoryProtocol,
     own_accounts: Callable[[], OwnAccountRegister],
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudResult:
-    """Read, declare or remove a solicitud and project the masked register."""
-    before = repository.load()
+    """Read, declare or remove a solicitud and project the masked register.
+
+    A declared entry is validated, with every nested fact, against ``authority``
+    before it is written, so a width or code the pinned form refuses never reaches the register.
+    """
+    before = repository.load(authority=authority)
     if payload.action in _READ_ACTIONS:
-        return _result(payload, before, changed=False)
+        return _result(payload, before, changed=False, authority=authority)
     period = solicitud_period(_required(payload.filing_year, "filing_year"))
     if payload.action == "remove":
         if before.entry_for(period) is None:
@@ -286,12 +298,12 @@ def apply_solicitud_request(
                 translated_message="errors.refused.refused_modelo_360_solicitud_undeclared",
                 context={"filing_year": period.filing_year},
             )
-        after = repository.remove(period)
-        return _result(payload, after, changed=after != before)
+        after = repository.remove(period, authority=authority)
+        return _result(payload, after, changed=after != before, authority=authority)
     account = _account_choice(payload)
     _require_admissible_own_account(account, own_accounts())
     try:
-        facts = _required(payload.facts, "facts").to_facts()
+        facts = _required(payload.facts, "facts").to_facts(authority=authority)
     except pydantic.ValidationError:
         raise _refusal(
             DeclarationRefusalCause.SOLICITUD_FACTS, translated_message="errors.refused.refused_modelo_360_solicitud"
@@ -303,8 +315,15 @@ def apply_solicitud_request(
             DeclarationRefusalCause.SOLICITUD_HOLDER,
             translated_message="errors.refused.refused_modelo_360_solicitud_holder_mismatch",
         ) from None
-    after = repository.declare(entry)
-    return _result(payload, after, changed=after != before)
+    try:
+        entry = validate_governed_model(entry, authority=authority)
+    except (CoreValidationError, ValueError):
+        # The refusal names the door, never the refused value.
+        raise _refusal(
+            DeclarationRefusalCause.SOLICITUD_FACTS, translated_message="errors.refused.refused_modelo_360_solicitud"
+        ) from None
+    after = repository.declare(entry, authority=authority)
+    return _result(payload, after, changed=after != before, authority=authority)
 
 
 async def _publish_solicitud_action(
@@ -323,6 +342,7 @@ async def _publish_solicitud_action(
             payload,
             repository=repository_factory(bucket_id=bucket_id),
             own_accounts=lambda: own_account_repository_factory(bucket_id=bucket_id).load(),
+            authority=context.authority_operation,
         )
 
     return await publish_fenced_result(

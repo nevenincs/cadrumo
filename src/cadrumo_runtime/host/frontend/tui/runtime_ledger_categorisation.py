@@ -295,9 +295,13 @@ def allocate_matches(
     condition: OperationTerminalCondition,
     terminal: OperationPublicProjectionV1,
 ) -> bool:
-    """The requested entry carrying the requested business share."""
+    """The requested entry carrying the requested business share, or the declared category refusal."""
+    if result.profile_id != request.profile_id:
+        return False
+    if result.outcome == "validation_error":
+        return _refused_with(condition, terminal, LEDGER_RULE_VALIDATION_REFUSAL_CODE)
     return (
-        result.profile_id == request.profile_id
+        result.transaction is not None
         and _names_entry(result.transaction.transaction_id, request.transaction_id)
         and _succeeded(condition, terminal, _effect_of(bool(result.bucket_event_ids)))
     )
@@ -624,6 +628,7 @@ def compose_runtime_categorisation_doors(client: FrontendClient, profile_label: 
             definition_id=LEDGER_ALLOCATE_OPERATION_DEFINITION_ID,
             result_type=LedgerAllocateOperationResult,
             matches=allocate_matches,
+            allow_refusal_detail=True,
         ),
         participation=RuntimeCategorisationTuiDoorV1(
             session,

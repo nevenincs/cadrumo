@@ -19,7 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal
 import pytest
 from pydantic import ValidationError
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..prorrata import (
     ProrrataInputs,
     ProrrataKind,
@@ -34,9 +34,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _registry_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _registry_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _deduccion(cuotas: Decimal, pct: Decimal) -> Decimal:
@@ -74,7 +74,9 @@ def _regularizar(
     )
 
 
-def test_definitiva_percentage_comes_from_the_full_year_art104_substrate() -> None:
+def test_definitiva_percentage_comes_from_the_full_year_art104_substrate(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """The definitive percentage is the art-104 round-up over full-year volumes.
 
     con-derecho 90.000 / total 100.000 = 90% exactly (no rounding needed); the
@@ -86,13 +88,14 @@ def test_definitiva_percentage_comes_from_the_full_year_art104_substrate() -> No
             operaciones_sin_derecho_deduccion=Decimal("10000"),
         ),
         year=2025,
+        authority=_registry_authority_scope,
     )
     assert result.kind == ProrrataKind.from_registry("definitiva")
     assert result.period == "annual"
     assert result.percentage == Decimal("90")
 
 
-def test_definitiva_percentage_rounds_up_per_art_104_dos() -> None:
+def test_definitiva_percentage_rounds_up_per_art_104_dos(_registry_authority_scope: PinnedAuthorityOperation) -> None:
     """art. 104.Dos: 70.000 / 100.001 = 69.999...% rounds UP to 70%.
 
     A naive per-period truncation would report 69%; the substrate round-up is the
@@ -104,11 +107,14 @@ def test_definitiva_percentage_rounds_up_per_art_104_dos() -> None:
             operaciones_sin_derecho_deduccion=Decimal("30001"),
         ),
         year=2025,
+        authority=_registry_authority_scope,
     )
     assert result.percentage == Decimal("70")
 
 
-def test_regularizacion_is_deduccion_complementaria_when_definitiva_exceeds_provisional() -> None:
+def test_regularizacion_is_deduccion_complementaria_when_definitiva_exceeds_provisional(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """art. 105.Cuatro: definitiva 90% > provisional 80% ⇒ deducción complementaria.
 
     Provisional = prior-year definitive (art. 105.Uno) = 80%. Definitive from the
@@ -123,6 +129,7 @@ def test_regularizacion_is_deduccion_complementaria_when_definitiva_exceeds_prov
             operaciones_sin_derecho_deduccion=Decimal("10000"),
         ),
         year=2025,
+        authority=_registry_authority_scope,
     ).percentage
     provisional = Decimal("80")
 
@@ -140,7 +147,9 @@ def test_regularizacion_is_deduccion_complementaria_when_definitiva_exceeds_prov
     assert result.direccion is RegularizacionProrrataDireccion.DEDUCCION
 
 
-def test_aeat_manual_example_regularises_only_the_earlier_quarters() -> None:
+def test_aeat_manual_example_regularises_only_the_earlier_quarters(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """Manual práctico de IVA 2025, prorrata general regularisation example.
 
     Provisional 73%; the year's volumes 25.000 con derecho over 45.000 total
@@ -156,6 +165,7 @@ def test_aeat_manual_example_regularises_only_the_earlier_quarters() -> None:
             operaciones_sin_derecho_deduccion=Decimal("20000"),
         ),
         year=2025,
+        authority=_registry_authority_scope,
     ).percentage
     provisional = Decimal("73")
     quarters = (Decimal("400.00"), Decimal("420.00"), Decimal("460.00"))
@@ -191,7 +201,9 @@ def test_regularizacion_subtracts_the_deductions_actually_practised() -> None:
     assert result.importe == Decimal("-0.01")
 
 
-def test_regularizacion_is_ingreso_when_definitiva_below_provisional() -> None:
+def test_regularizacion_is_ingreso_when_definitiva_below_provisional(
+    _registry_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """art. 105.Cuatro: definitiva 70% < provisional 85% ⇒ ingreso (repay).
 
     The provisional deductions were excessive; the regularización is negative and
@@ -204,6 +216,7 @@ def test_regularizacion_is_ingreso_when_definitiva_below_provisional() -> None:
             operaciones_sin_derecho_deduccion=Decimal("30000"),
         ),
         year=2025,
+        authority=_registry_authority_scope,
     ).percentage
     provisional = Decimal("85")
 

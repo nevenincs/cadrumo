@@ -401,7 +401,7 @@ def _routable_category_tokens(
 def renta_first_slice_expense_routing(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[SpendingCategory, CasillaId]:
     """Resolve the selected dated first-slice route for production consumers.
 
@@ -409,7 +409,6 @@ def renta_first_slice_expense_routing(
         The governed mapping from spending category to its Modelo 100 first-slice
         destination, for the revision selected at ``effective_date``.
     """
-    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         routing = resolve_first_slice_expense_routing(
             category_type=SpendingCategory,
@@ -418,7 +417,7 @@ def renta_first_slice_expense_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
-            authority=selected,
+            authority=authority,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(
@@ -430,7 +429,7 @@ def renta_first_slice_expense_routing(
 def renta_first_slice_regularization_routing(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[tuple[SpendingCategory, RegularizationFlow], CasillaId]:
     """Resolve where the edition selected at ``effective_date`` places a regularisation paid or refunded.
 
@@ -438,7 +437,6 @@ def renta_first_slice_regularization_routing(
         The governed mapping from (category, flow) to the Modelo 100 box; empty
         when the edition declares no regularisation route.
     """
-    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         return resolve_first_slice_regularization_routing(
             category_type=SpendingCategory,
@@ -447,7 +445,7 @@ def renta_first_slice_regularization_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
-            authority=selected,
+            authority=authority,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(
@@ -607,7 +605,7 @@ def split_regularization_refund(
     observation: RentaDeductibleExpenseObservation,
     *,
     excess: Decimal,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[RentaDeductibleExpenseObservation, ...]:
     """Split a regularisation refund into the part that lowers the year's charges and its ``excess``.
 
@@ -680,7 +678,7 @@ def _validate_expense_invoice_state(observation: RentaDeductibleExpenseObservati
 def normalize_spending_category(
     value: SpendingCategory | str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategory:
     """Normalize persisted category identifiers to closed enum members.
 
@@ -688,17 +686,14 @@ def normalize_spending_category(
         The :class:`SpendingCategory` member for the given value.
     """
     if isinstance(value, SpendingCategory):
-        if authority is not None:
-            return require_spending_category(str(value), authority=authority)
-        return value
-    selected = require_governed_fact_authority(authority, subject="spending category catalogue")
-    return require_spending_category(value, authority=selected)
+        return require_spending_category(str(value), authority=authority)
+    return require_spending_category(value, authority=authority)
 
 
 def resolve_region_category_profiles(
     profile_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]]:
     """Return the territorial-regime category-profile overrides for a filing year.
 
@@ -910,7 +905,7 @@ def evaluate_renta_deductibility(
     profile: CategoryProfile,
     context: RentaDeductibilityContext,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RentaDeductibilityResult:
     """Evaluate one classified ledger fact and return a :class:`RentaDeductibilityResult`.
 
@@ -980,7 +975,7 @@ def build_renta_deductible_expense_observation(
     *,
     tax_year: int,
     imputed_on: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation:
     """Build a first-slice Modelo 100 observation from an eligible result.
 

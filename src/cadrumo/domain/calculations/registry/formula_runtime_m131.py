@@ -44,6 +44,7 @@ from .formula_runtime_ops import (
     resolve_scalar_parameter,
     text_tolerant_casilla_value,
 )
+from .governed_fact_scope import GovernedFactSource
 from .ids import ParameterId
 from .schema_formula import FormulaExpression, ParameterDefinition
 
@@ -379,8 +380,8 @@ def evaluate_m131_resolve_modulos_indice_exceso(expression: FormulaExpression, c
 #: predicates, which flag the a.2/a.4-vs-b.3 half of the same
 #: incompatibilidades clause this frozenset structurally enforces for the
 #: a.2/a.3/a.4/a.5-vs-b.1 half.
-def _m131_epigrafes_indice_especial() -> frozenset[str]:
-    return resolve_form_codes("form-row-codes").codes("m131.special_index_epigrafes")
+def _m131_epigrafes_indice_especial(*, authority: GovernedFactSource) -> frozenset[str]:
+    return resolve_form_codes("form-row-codes", authority=authority).codes("m131.special_index_epigrafes")
 
 
 @dataclass(frozen=True, slots=True)
@@ -455,7 +456,7 @@ def _m131_apply_small_dimension_index(
 ) -> tuple[Decimal, bool]:
     """Apply b.1 and report whether it excludes the remaining cascade."""
     pequena_dimension = text_tolerant_casilla_value(args.pequena_dimension_casilla_id, ctx)
-    aplica = pequena_dimension > ZERO and epigrafe not in _m131_epigrafes_indice_especial()
+    aplica = pequena_dimension > ZERO and epigrafe not in _m131_epigrafes_indice_especial(authority=ctx.operation)
     if not aplica:
         return rendimiento, False
     return rendimiento * pequena_dimension, True
@@ -659,7 +660,7 @@ def evaluate_m131_resolve_modulos_pequena_dimension_ignorado_flag(
     ctx.operand_refs.append(args.epigrafe_casilla_id)
     ctx.operand_casilla_refs.append(args.epigrafe_casilla_id)
     pequena_dimension = numeric_casilla_value(args.pequena_dimension_casilla_id, ctx)
-    if pequena_dimension > ZERO and epigrafe in _m131_epigrafes_indice_especial():
+    if pequena_dimension > ZERO and epigrafe in _m131_epigrafes_indice_especial(authority=ctx.operation):
         return Decimal("1")
     return ZERO
 

@@ -55,6 +55,7 @@ from ...core.parsing.codes import IsoCurrencyCode, normalise_iso_4217_currency
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.period import Period, PeriodError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
     resolve_invoice_legal_classification_catalogue,
@@ -172,14 +173,14 @@ def _collect_wizard_field[T](
         return fallback
 
 
-def _validate_counterparty_nif(raw: str, *, country: str) -> str:
+def _validate_counterparty_nif(raw: str, *, country: str, authority: GovernedFactSource) -> str:
     stripped = raw.strip()
     if not stripped:
         raise WizardFieldError(field="counterparty_nif", reason="must not be blank")
     try:
         if country == "ES":
-            return validate_runtime_spanish_tax_id(stripped)
-        return validate_iva_number(stripped, country)
+            return validate_runtime_spanish_tax_id(stripped, authority=authority)
+        return validate_iva_number(stripped, country, authority=authority)
     except (IdentityError, InvoiceValidationError) as exc:
         raise WizardFieldError(field="counterparty_nif", reason=resolve_error_message(exc)) from exc
 
@@ -258,7 +259,7 @@ def validate_taxable_base(raw: str) -> Decimal:
     return value
 
 
-def validate_iva_rate(raw: str | None, *, on_date: date | None) -> Decimal | None:
+def validate_iva_rate(raw: str | None, *, on_date: date | None, authority: GovernedFactSource) -> Decimal | None:
     """Validate the operator-typed IVA percentage against the canonical grammar.
 
     Uncapped fractional digits: this is a percentage, not a euro amount, and the
@@ -279,7 +280,7 @@ def validate_iva_rate(raw: str | None, *, on_date: date | None) -> Decimal | Non
     if on_date is None:
         raise WizardFieldError(field="iva_rate", reason="requires a valid invoice or operation date")
     try:
-        resolve_iva_rate_slot(value, on_date)
+        resolve_iva_rate_slot(value, on_date, authority=authority)
     except IvaRateNotFoundError as exc:
         accepted = (exc.context or {}).get("accepted", "")
         raise WizardFieldError(
@@ -356,10 +357,12 @@ def _validate_declared_text(raw: str | None, *, field: str) -> str | None:
     return value
 
 
-def _validate_declared_invoice_class(raw: str | None, *, on_date: date | None) -> InvoiceClass | None:
+def _validate_declared_invoice_class(
+    raw: str | None, *, on_date: date | None, authority: GovernedFactSource
+) -> InvoiceClass | None:
     if raw is None:
         return None
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=authority)
     value = next((token for token in catalogue.invoice_class_choices if str(token) == raw.strip()), None)
     if value is None:
         raise WizardFieldError(field="invoice_class", reason="must be a declared invoice class")
@@ -372,6 +375,7 @@ def _validate_declared_rectification_fact[TokenT](
     field: str,
     choices: Callable[[InvoiceLegalClassificationCatalogue], tuple[TokenT, ...]],
     on_date: date | None,
+    authority: GovernedFactSource,
 ) -> TokenT | None:
     """Admit one rectification token the served vocabulary declares for ``on_date``.
 
@@ -382,7 +386,7 @@ def _validate_declared_rectification_fact[TokenT](
     """
     if raw is None:
         return None
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=authority)
     value = next((token for token in choices(catalogue) if str(token) == raw.strip()), None)
     if value is None:
         accepted = ", ".join(str(token) for token in choices(catalogue))
@@ -517,6 +521,7 @@ def _validate_wizard_fields(
     exercised_deduction_period: str | None,
     art_80_tres_obligations_attested: bool | None,
     recargo_amount: str | None,
+    authority: GovernedFactSource,
 ) -> tuple[_ValidatedWizardFields, list[InvoiceWizardFieldError]]:
     field_errors: list[InvoiceWizardFieldError] = []
     # A pre-validation placeholder, never an output. It is read below by the NIF
@@ -528,7 +533,7 @@ def _validate_wizard_fields(
     resolved_country = _collect_wizard_field(field_errors, lambda: _validate_country_code(country_code), fallback="ES")
     resolved_nif = _collect_wizard_field(
         field_errors,
-        lambda: _validate_counterparty_nif(counterparty_nif, country=resolved_country),
+        lambda: _validate_counterparty_nif(counterparty_nif, country=resolved_country, authority=authority),
         fallback="",
     )
     resolved_name = _collect_wizard_field(
@@ -562,7 +567,7 @@ def _validate_wizard_fields(
     )
     resolved_rate = _collect_wizard_field(
         field_errors,
-        lambda: validate_iva_rate(iva_rate, on_date=resolved_operation_date or resolved_date),
+        lambda: validate_iva_rate(iva_rate, on_date=resolved_operation_date or resolved_date, authority=authority),
         fallback=None,
     )
     resolved_currency = _collect_wizard_field(
@@ -582,7 +587,9 @@ def _validate_wizard_fields(
     )
     resolved_class = _collect_wizard_field(
         field_errors,
-        lambda: _validate_declared_invoice_class(invoice_class, on_date=resolved_operation_date or resolved_date),
+        lambda: _validate_declared_invoice_class(
+            invoice_class, on_date=resolved_operation_date or resolved_date, authority=authority
+        ),
         fallback=None,
     )
     resolved_series = _collect_wizard_field(
@@ -601,6 +608,7 @@ def _validate_wizard_fields(
             field="rectification_method",
             choices=lambda catalogue: catalogue.rectification_method_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -611,6 +619,7 @@ def _validate_wizard_fields(
             field="rectification_cause",
             choices=lambda catalogue: catalogue.rectification_cause_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -621,6 +630,7 @@ def _validate_wizard_fields(
             field="rectification_direction",
             choices=lambda catalogue: catalogue.rectification_direction_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -634,6 +644,7 @@ def _validate_wizard_fields(
             field="issuer_increase_election",
             choices=lambda catalogue: catalogue.issuer_increase_election_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -644,6 +655,7 @@ def _validate_wizard_fields(
             field="issuer_minoracion_election",
             choices=lambda catalogue: catalogue.issuer_minoracion_election_choices,
             on_date=rectification_on_date,
+            authority=authority,
         ),
         fallback=None,
     )
@@ -961,6 +973,7 @@ def create_invoice_via_wizard(
         exercised_deduction_period=exercised_deduction_period,
         art_80_tres_obligations_attested=art_80_tres_obligations_attested,
         recargo_amount=recargo_amount,
+        authority=operation,
     )
     _raise_wizard_field_errors(field_errors)
     resolved_date, resolved_base = _require_wizard_core_fields(fields)

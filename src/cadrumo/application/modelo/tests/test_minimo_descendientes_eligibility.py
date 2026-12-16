@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
@@ -34,7 +35,7 @@ from ....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
 )
-from ....domain.contribuyente.descendant import DescendantInfo
+from ....domain.contribuyente.descendant import DescendantInfo, load_descendant_info
 from ....domain.contribuyente.family_fact_context import FamilyFactResolutionContext
 from ....domain.contribuyente.family_profile import RentaFamilyProfile
 from ....domain.contribuyente.family_types import MinimoDescendientesThresholds
@@ -274,7 +275,7 @@ def test_two_entitled_filers_declaring_individually_each_take_half(*, operation:
     snapshot = _snapshot(year)
     facts: dict[str, object] = {
         "renta_family.descendiente.0.birth_date": f"{year - 10}-05-01",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=operation),
         "renta_filing.declaration_type": "1",
     }
     _inject(facts, snapshot, operation=operation)
@@ -292,7 +293,7 @@ def test_conjunta_return_is_not_prorated(*, operation: PinnedAuthorityOperation)
     snapshot = _snapshot(year)
     facts: dict[str, object] = {
         "renta_family.descendiente.0.birth_date": f"{year - 10}-05-01",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=operation),
         "renta_filing.declaration_type": "2",
     }
     _inject(facts, snapshot, operation=operation)
@@ -305,7 +306,7 @@ def test_unpartnered_individual_filer_takes_the_full_minimo(*, operation: Pinned
     snapshot = _snapshot(year)
     facts: dict[str, object] = {
         "renta_family.descendiente.0.birth_date": f"{year - 10}-05-01",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code_for(authority=operation),
         "renta_filing.declaration_type": "1",
     }
     _inject(facts, snapshot, operation=operation)
@@ -323,7 +324,7 @@ def test_explicit_override_beats_the_derivation_in_both_directions(*, operation:
     full = _parameter(snapshot, "primer-hijo")
     base: dict[str, object] = {
         "renta_family.descendiente.0.birth_date": f"{year - 10}-05-01",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=operation),
         "renta_filing.declaration_type": "1",
     }
 
@@ -343,7 +344,7 @@ def test_shared_custody_still_prorates_without_any_partner_signal(*, operation: 
     facts: dict[str, object] = {
         "renta_family.descendiente.0.birth_date": f"{year - 10}-05-01",
         "renta_family.descendiente.0.custodia_compartida": "true",
-        "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code_for(authority=operation),
         "renta_filing.declaration_type": "1",
     }
     _inject(facts, snapshot, operation=operation)
@@ -351,10 +352,12 @@ def test_shared_custody_still_prorates_without_any_partner_signal(*, operation: 
 
 
 @pytest.mark.usefixtures("authority_operation")
-def test_second_filer_derivation_reads_a_spouse_record_when_status_is_absent() -> None:
+def test_second_filer_derivation_reads_a_spouse_record_when_status_is_absent(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """A spouse record alone indicates a second entitled contribuyente."""
-    assert second_entitled_filer_indicated({"renta_spouse.tax_id": "12345678Z"}) is True
-    assert second_entitled_filer_indicated({}) is False
+    assert second_entitled_filer_indicated({"renta_spouse.tax_id": "12345678Z"}, authority=authority_operation) is True
+    assert second_entitled_filer_indicated({}, authority=authority_operation) is False
 
 
 # ---------------------------------------------------------------------------
@@ -416,7 +419,7 @@ def test_anualidades_flag_still_reads_con_derecho_for_an_eligible_shared_custody
 
 
 @pytest.mark.usefixtures("operation")
-def test_new_facts_survive_a_serialisation_round_trip() -> None:
+def test_new_facts_survive_a_serialisation_round_trip(operation: PinnedAuthorityOperation) -> None:
     """The predicate can only see these values if they persist and reload."""
     from ....domain.contribuyente.descendant_facts import descendant_facts_from_list, descendant_list_from_facts
 
@@ -426,9 +429,9 @@ def test_new_facts_survive_a_serialisation_round_trip() -> None:
         presenta_declaracion_propia=True,
         prorrata_minimo=False,
     )
-    facts = dict(descendant_facts_from_list([original]))
-    restored = descendant_list_from_facts(facts)
-    assert restored == (original,)
+    facts = dict(descendant_facts_from_list([original], authority=operation))
+    restored = descendant_list_from_facts(facts, authority=operation)
+    assert restored == (load_descendant_info(original.model_dump(), authority=operation),)
 
 
 def test_an_unreadable_rentas_figure_refuses_rather_than_restoring_the_minimo() -> None:
@@ -446,6 +449,7 @@ def test_an_unreadable_rentas_figure_refuses_rather_than_restoring_the_minimo() 
                 "renta_family.descendiente.0.birth_date": "2010-05-01",
                 "renta_family.descendiente.0.rentas_anuales": "not-a-number",
             },
+            authority=pinned_operation_for_tests(),
         )
 
 

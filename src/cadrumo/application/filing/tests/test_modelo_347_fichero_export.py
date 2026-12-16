@@ -41,6 +41,7 @@ from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.applicability import derive_modelo_applicability
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from ....domain.filing.declared_party_name_filing import DECLARED_PARTY_NAME_DOOR_ACTION_ID
@@ -50,8 +51,9 @@ from ....domain.filing.errors import (
     FilingExportValidationError,
 )
 from ....domain.filing.protocols import ModeloInputScalar, ModeloInputValue
+from ....domain.invoices.business_premises import SituacionInmueble
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.iva.schema import InvoiceKind
 from ....domain.submission.models import ModeloDraftStatus
@@ -95,6 +97,7 @@ def _domestic(
             grand_total=base_total + iva_total,
         ),
         kind=kind,
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_number=number,
         issued_at=date(_YEAR, 5, 12),
         counterparty_name=name,
@@ -116,7 +119,7 @@ def _domestic(
         ),
         payment_status=PaymentStatus.PAID,
         arrendamiento_local_negocio=lease,
-        situacion_inmueble="1" if lease else None,
+        situacion_inmueble=SituacionInmueble.SPAIN_OTHER_THAN_BASQUE_NAVARRE if lease else None,
         referencia_catastral=referencia_catastral,
     )
 
@@ -148,7 +151,7 @@ class _CatalogueReader:
     def __init__(self, invoices: tuple[Invoice, ...]) -> None:
         self._catalogue = build_invoice_catalogue(invoices)
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -320,25 +323,26 @@ def test_a_landlord_files_one_inmueble_record_per_leased_premises_and_the_leases
     tmp_path: Path,
 ) -> None:
     """Two premises let to one tenant each: two inmueble records, two marked declarado records."""
-    invoices = (
-        _domestic(
-            "A-1",
-            InvoiceKind.ISSUED,
-            "B00015016",
-            "INQUILINO UNO SL",
-            "10000.00",
-            referencia_catastral="9872023VH5797S0001WX",
-        ),
-        _domestic(
-            "A-2",
-            InvoiceKind.ISSUED,
-            "B00015057",
-            "INQUILINO DOS SL",
-            "6000.00",
-            referencia_catastral="1234567DF3813S0002QK",
-        ),
-        _domestic("V-1", InvoiceKind.ISSUED, "B00015016", "INQUILINO UNO SL", "5000.00"),
-    )
+    with validating_governed_facts(operation):
+        invoices = (
+            _domestic(
+                "A-1",
+                InvoiceKind.ISSUED,
+                "B00015016",
+                "INQUILINO UNO SL",
+                "10000.00",
+                referencia_catastral="9872023VH5797S0001WX",
+            ),
+            _domestic(
+                "A-2",
+                InvoiceKind.ISSUED,
+                "B00015057",
+                "INQUILINO DOS SL",
+                "6000.00",
+                referencia_catastral="1234567DF3813S0002QK",
+            ),
+            _domestic("V-1", InvoiceKind.ISSUED, "B00015016", "INQUILINO UNO SL", "5000.00"),
+        )
 
     declarante, *type_2 = _exported_lines(operation, tmp_path, invoices)
 
@@ -528,6 +532,7 @@ def test_an_sii_filer_is_not_obliged_to_file_the_ledger_that_obliges_a_filer_out
         work_profile.record,
         schema=work_profile.profile_decode_context.schema,
         as_of=date(_YEAR, 12, 31),
+        authority=operation,
     )
 
     result = derive_modelo_applicability(taxpayer, "347", reference_date=date(_YEAR, 12, 31), operation=operation)

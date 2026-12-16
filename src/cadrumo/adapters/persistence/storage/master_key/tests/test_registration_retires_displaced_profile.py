@@ -13,6 +13,7 @@ from typing import TypedDict
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.acceleration_receipt import profile_session_path
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -64,6 +65,7 @@ def _register_in_separate_process_child(
             passphrase=password,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         result_queue.put({"profile_id": outcome.profile_id, "label": outcome.label})
     finally:
@@ -108,6 +110,7 @@ def _attempt_registration_in_separate_process_child(
                 passphrase=password,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
         except ProfileRegistrationError as exc:
             result_queue.put(

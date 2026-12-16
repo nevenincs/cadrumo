@@ -558,8 +558,8 @@ def test_ledger_import_persists_transactions_as_ciphertext_envelope(encrypted_us
     assert not (storage_path(StorageCategory.FINANCIAL_TRANSACTIONS) / "transactions.envelope.json").exists()
     _assert_secure_database_payload(bucket_id, canary, transaction_ref)
 
-    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation():
-        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
+        catalogue = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
         [stored] = list(catalogue.transactions.values())
         assert stored.raw.counterparty == canary
         assert stored.raw.provider_transaction_id == transaction_ref
@@ -742,7 +742,9 @@ def test_config_profile_create_iva_regime_round_trips_to_deadline_engine(
         state = workflow_state_repository().load()
         record = state.active_profile_record(operation=operation)
         assert record is not None
-        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(
+            record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+        )
     assert profile.iva_regime == IVARegime("GENERAL")
 
 
@@ -806,7 +808,9 @@ def test_config_profile_create_does_intracomunitario_round_trips_to_deadline_eng
         state = workflow_state_repository().load()
         record = state.active_profile_record(operation=operation)
         assert record is not None
-        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(
+            record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+        )
     assert profile.does_intracomunitario is True
 
 

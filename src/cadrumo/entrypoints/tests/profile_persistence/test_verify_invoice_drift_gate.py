@@ -8,7 +8,6 @@ ledger already holds, so the invoice screen passes and the draft calculates.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import asyncio
 import itertools
@@ -94,7 +93,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -188,6 +187,7 @@ def _invoice(
 ) -> Invoice:
     grand_total = base + iva
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=kind,
             invoice_number=number,
@@ -287,7 +287,7 @@ def _supplier_importe(revision: CalculationRevision) -> Decimal:
 
 
 @pytest.fixture
-def m347(tmp_path: Path) -> Iterator[_M347]:
+def m347(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Iterator[_M347]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         seed_test_profile_record(
             create_user_profile_record(
@@ -303,7 +303,7 @@ def m347(tmp_path: Path) -> Iterator[_M347]:
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         first = _invoice("P-001", issued_at=date(_YEAR, 2, 10))
         second = _invoice("P-002", issued_at=date(_YEAR, 8, 10))
-        invoices.save(build_invoice_catalogue((first, second)))
+        invoices.save(build_invoice_catalogue((first, second)), operation=authority_operation)
         with bundled_indexed_authority().operation() as operation:
             work_unit = create_work_unit(
                 bucket_id=_BUCKET,
@@ -345,6 +345,7 @@ def _rekey_invoice(m347: _M347, operation: PinnedAuthorityOperation) -> Invoice:
         patch=CatalogueInvoicePatch(taxable_base=Decimal("2000.00")),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_later(),
+        authority=operation,
     ).invoice
 
 
@@ -387,7 +388,10 @@ def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(
     with pytest.raises(InvoiceValidationError) as refused:
         _rekey_invoice(m347, operation=operation)
     assert refused.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
-    assert m347.invoices.load().invoices == {m347.first.invoice_id: m347.first, m347.second.invoice_id: m347.second}
+    assert m347.invoices.load(operation=operation).invoices == {
+        m347.first.invoice_id: m347.first,
+        m347.second.invoice_id: m347.second,
+    }
     assert _verify_m347(m347, revision) == report
     assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
 
@@ -396,7 +400,7 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(
     m347: _M347, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(m347.work_unit)
-    original_invoices = m347.invoices.load()
+    original_invoices = m347.invoices.load(operation=operation)
     _rekey_invoice(m347, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         repos = build_verification_repository_bundle(_BUCKET, operation=operation)
@@ -409,10 +413,10 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(
             entered_publication = True
             return repos.publication_source_epoch()
 
-        def read_after_seal(*, operation: PinnedAuthorityOperation | None = None):
+        def read_after_seal(*, operation: PinnedAuthorityOperation):
             nonlocal winner
             if entered_publication and winner is None:
-                m347.invoices.save(original_invoices)
+                m347.invoices.save(original_invoices, operation=operation)
                 winner = _verify_m347(m347, revision)
                 assert winner.granted_verificado_completo, winner.findings
             return read_reports(operation=operation)
@@ -539,7 +543,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(
     m347: _M347, *, earlier_draft_write: bool, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(m347.work_unit)
-    original_invoices = m347.invoices.load()
+    original_invoices = m347.invoices.load(operation=operation)
     if not earlier_draft_write:
         _rekey_invoice(m347, operation=operation)
 
@@ -555,7 +559,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(
             if earlier_draft_write:
                 _rekey_invoice(m347, operation=operation)
             else:
-                m347.invoices.save(original_invoices)
+                m347.invoices.save(original_invoices, operation=operation)
             repos.commit_publication(unit, draft_revision_id, epoch)
 
         return replace(repos, commit_publication=mutate_then_commit)
@@ -822,18 +826,26 @@ def test_m347_blocked_draft_cannot_be_exported_or_filed(
     assert not output.exists()
 
 
-def test_m347_addition_is_reported(m347: _M347) -> None:
+def test_m347_addition_is_reported(m347: _M347, authority_operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(m347.work_unit)
 
     added = _invoice("P-003", issued_at=date(_YEAR, 5, 5))
-    m347.invoices.save(build_invoice_catalogue((*m347.invoices.load().values(), added)))
+    m347.invoices.save(
+        build_invoice_catalogue((*m347.invoices.load(operation=authority_operation).values(), added)),
+        operation=authority_operation,
+    )
     assert _drift_counts(_verify_m347(m347, revision)) == (0, 0, 1)
 
 
-def test_m347_invoice_of_another_year_is_out_of_scope(m347: _M347) -> None:
+def test_m347_invoice_of_another_year_is_out_of_scope(
+    m347: _M347, authority_operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     other_year = _invoice("P-OTHER", issued_at=date(_YEAR + 1, 2, 10))
-    m347.invoices.save(build_invoice_catalogue((*m347.invoices.load().values(), other_year)))
+    m347.invoices.save(
+        build_invoice_catalogue((*m347.invoices.load(operation=authority_operation).values(), other_year)),
+        operation=authority_operation,
+    )
     assert _verify_m347(m347, revision).granted_verificado_completo is True
 
 
@@ -856,6 +868,7 @@ def test_m347_material_edit_is_reported(
         patch=patch,
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert _drift_counts(_verify_m347(m347, revision)) == (1, 0, 0)
 
@@ -879,6 +892,7 @@ def test_m347_display_only_edit_is_not_drift(
         patch=patch,
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert not _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
 
@@ -892,6 +906,7 @@ def test_an_edit_that_moves_no_figure_clears_on_recalculation(m347: _M347, opera
         patch=CatalogueInvoicePatch(payment_status=PaymentStatus.PENDING),
         ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
+        authority=operation,
     )
     assert _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
 
@@ -920,7 +935,10 @@ def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(
     del with_key_dropped["invoice_fingerprint"]
     assert with_key_dropped == dumped
 
-    m347.calculations.save(upsert_calculation_revision(m347.calculations.load(operation=operation), old))
+    m347.calculations.save(
+        upsert_calculation_revision(m347.calculations.load(operation=operation), old, authority=operation),
+        operation=operation,
+    )
     stored = _stored(m347, old.calculation_revision_id, operation=operation)
     assert stored.invoice_fingerprint is None
 
@@ -952,7 +970,9 @@ def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347, operat
     assert "2500" not in dumped
 
 
-def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
         invoices = InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects)
@@ -965,8 +985,13 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_p
             bucket_id=IRENE_BUCKET,
             base=Decimal("400.00"),
             iva=Decimal("84.00"),
-        ).model_copy(update={"operation_date": date(2026, 2, 15), "operation_date_role": operation_performed_role(authority=operation)})
-        invoices.save(build_invoice_catalogue((sale_invoice,)))
+        ).model_copy(
+            update={
+                "operation_date": date(2026, 2, 15),
+                "operation_date_role": operation_performed_role(authority=operation),
+            }
+        )
+        invoices.save(build_invoice_catalogue((sale_invoice,)), operation=operation)
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation)
         assert revision.invoice_fingerprint is not None
@@ -984,6 +1009,7 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_p
             patch=CatalogueInvoicePatch(operation_date=date(2026, 4, 2)),
             ports=ports,
             occurred_at=_T1,
+            authority=operation,
         )
         assert _drift_counts(verify()) == (0, 1, 0)
 
@@ -993,11 +1019,14 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_p
             patch=CatalogueInvoicePatch(operation_date=date(2026, 2, 16)),
             ports=ports,
             occurred_at=_T1,
+            authority=operation,
         )
         assert _drift_counts(verify()) == (1, 0, 0)
 
 
-def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path: Path) -> None:
+def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
         with bundled_indexed_authority().operation() as operation:
@@ -1006,7 +1035,8 @@ def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path:
         invoices.save(
             build_invoice_catalogue(
                 (_invoice("V-Q2", kind=InvoiceKind.ISSUED, issued_at=date(2026, 5, 2), bucket_id=IRENE_BUCKET),)
-            )
+            ),
+            operation=authority_operation,
         )
         report = _verify(revision.calculation_revision_id, bucket_id=IRENE_BUCKET, objects=objects)
         assert not _with_key(report, _DRIFT_KEY)
@@ -1014,16 +1044,19 @@ def test_m303_second_quarter_invoice_addition_does_not_touch_the_first(tmp_path:
         invoices.save(
             build_invoice_catalogue(
                 (
-                    *invoices.load().values(),
+                    *invoices.load(operation=authority_operation).values(),
                     _invoice("V-Q1", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 2), bucket_id=IRENE_BUCKET),
                 )
-            )
+            ),
+            operation=authority_operation,
         )
         report = _verify(revision.calculation_revision_id, bucket_id=IRENE_BUCKET, objects=objects)
         assert _drift_counts(report) == (0, 0, 1)
 
 
-def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoice_drift(tmp_path: Path) -> None:
+def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoice_drift(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The invoice is the IVA source and its paying movement only payment evidence, yet the
     movement's recorded deduction classification is what lets the invoice's cuota be
     deducted. The movement is no ledger source, so the invoice anchor must see it move.
@@ -1045,7 +1078,7 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         ).model_copy(update={"linked_transaction_ids": (purchase.transaction_id,)})
         purchase = purchase.model_copy(update={"invoice_id": purchase_invoice.invoice_id})
         InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects).save(
-            build_invoice_catalogue((purchase_invoice,))
+            build_invoice_catalogue((purchase_invoice,)), operation=authority_operation
         )
         with bundled_indexed_authority().operation() as operation:
             revision, *_, tx_repo = calculate_irene_revision(objects, operation=operation, rows=(sale, purchase))
@@ -1069,18 +1102,23 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
             revision=registry_revision,
             work_unit=work_unit,
             criteria=declared_imputation_criteria(None),
+            authority=operation,
         )
         assert not fingerprint_scope_is_narrower(
             revision.invoice_fingerprint,
             revision=registry_revision,
             work_unit=work_unit,
             criteria=declared_imputation_criteria(None),
+            authority=operation,
         )
 
         # Above the art. 108 escaso-valor bound the invoice is no deduction authority of its own:
         # only the movement's recorded classification lets its cuota be deducted.
         reclassified = purchase.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
-        tx_repo.save(TransactionCatalogue.from_transactions((sale, reclassified)))
+        tx_repo.save(
+            TransactionCatalogue.from_transactions((sale, reclassified), authority=authority_operation),
+            operation=authority_operation,
+        )
         assert _drift_counts(verify()) == (1, 0, 0)
 
         # Independent of the anchor: calculating again from the moved movement is refused.
@@ -1090,7 +1128,9 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         assert refused.value.context["reason"] == "invoice_deduction_family_unresolved"
 
 
-def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> None:
+def test_m130_scope_is_the_invoices_linked_to_a_contributor(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Income evidence reads a retention only through the row the invoice is linked to."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         contributor = "a" * 64
@@ -1099,7 +1139,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
         )
         unlinked = _invoice("V-LOOSE", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 3))
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-        invoices.save(build_invoice_catalogue((linked, unlinked)))
+        invoices.save(build_invoice_catalogue((linked, unlinked)), operation=authority_operation)
         ports = build_invoice_catalogue_read_ports(bucket_id=_BUCKET)
         with bundled_indexed_authority().operation() as operation:
             period = Period.from_year_and_code(2026, "1T")
@@ -1114,12 +1154,14 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
                 ports=ports,
                 criteria=declared_imputation_criteria(None),
                 captured_at=_T1,
+                authority=operation,
             )
             assert snapshot is not None
             assert [row.invoice_id for row in snapshot.rows] == [linked.invoice_id]
 
             invoices.save(
-                build_invoice_catalogue((linked.model_copy(update={"retention_amount": Decimal("150.00")}), unlinked))
+                build_invoice_catalogue((linked.model_copy(update={"retention_amount": Decimal("150.00")}), unlinked)),
+                operation=operation,
             )
             verdict = evaluate_invoice_fingerprint(
                 snapshot,
@@ -1128,11 +1170,14 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(tmp_path: Path) -> N
                 contributors=frozenset({contributor}),
                 ports=ports,
                 criteria=declared_imputation_criteria(None),
+                authority=operation,
             )
     assert verdict.changed == (linked.invoice_id,)
 
 
-def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> None:
+def test_m369_exterior_period_scope_has_no_issue_date_span(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """An exterior period scopes by devengo in its quarter, not by a calendar span of its own."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         oss = {
@@ -1143,7 +1188,7 @@ def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> No
         other_quarter = _invoice("OSS-2", kind=InvoiceKind.ISSUED, issued_at=date(2026, 5, 2)).model_copy(update=oss)
         domestic = _invoice("V-1", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 3))
         invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
-        invoices.save(build_invoice_catalogue((inside, other_quarter, domestic)))
+        invoices.save(build_invoice_catalogue((inside, other_quarter, domestic)), operation=authority_operation)
         with bundled_indexed_authority().operation() as operation:
             revision = operation.snapshot("369", filing_year=2026, period="EXT-1T").revision
             work_unit = WorkUnit.model_construct(
@@ -1160,6 +1205,7 @@ def test_m369_exterior_period_scope_has_no_issue_date_span(tmp_path: Path) -> No
                 ports=build_invoice_catalogue_read_ports(bucket_id=_BUCKET),
                 criteria=declared_imputation_criteria(None),
                 captured_at=_T1,
+                authority=operation,
             )
     assert snapshot is not None
     assert [row.invoice_id for row in snapshot.rows] == [inside.invoice_id]
@@ -1208,8 +1254,12 @@ def _edited(update: dict[str, object]) -> Invoice:
     ],
     ids=lambda update: next(iter(update)),
 )
-def test_every_calculation_fact_moves_the_row_digest(update: dict[str, object]) -> None:
-    assert invoice_row_fingerprint(_edited(update)) != invoice_row_fingerprint(_base_invoice())
+def test_every_calculation_fact_moves_the_row_digest(
+    update: dict[str, object], authority_operation: PinnedAuthorityOperation
+) -> None:
+    assert invoice_row_fingerprint(_edited(update), authority=authority_operation) != invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
+    )
 
 
 @pytest.mark.parametrize(
@@ -1229,48 +1279,64 @@ def test_every_calculation_fact_moves_the_row_digest(update: dict[str, object]) 
     ],
     ids=lambda update: next(iter(update)),
 )
-def test_display_facts_do_not_move_the_row_digest(update: dict[str, object]) -> None:
-    assert invoice_row_fingerprint(_edited(update)) == invoice_row_fingerprint(_base_invoice())
+def test_display_facts_do_not_move_the_row_digest(
+    update: dict[str, object], authority_operation: PinnedAuthorityOperation
+) -> None:
+    assert invoice_row_fingerprint(_edited(update), authority=authority_operation) == invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
+    )
 
 
-def test_a_paying_movement_fact_the_iva_screen_reads_moves_the_current_digest_and_no_older_one() -> None:
+def test_a_paying_movement_fact_the_iva_screen_reads_moves_the_current_digest_and_no_older_one(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     movement = iva_transaction("paying", direction=TransactionDirection.OUTGOING, taxable_base=Decimal("2500.00"))
     invoice = _base_invoice().model_copy(update={"linked_transaction_ids": (movement.transaction_id,)})
     unclassified = movement.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
-    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(
-        invoice, paying_movements=(unclassified,)
-    )
-    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(invoice)
-    assert invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(movement,)) == (
-        invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(unclassified,))
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(movement,), authority=authority_operation
+    ) != invoice_row_fingerprint(invoice, paying_movements=(unclassified,), authority=authority_operation)
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(movement,), authority=authority_operation
+    ) != invoice_row_fingerprint(invoice, authority=authority_operation)
+    assert invoice_row_fingerprint(
+        invoice, field_set_version=4, paying_movements=(movement,), authority=authority_operation
+    ) == (
+        invoice_row_fingerprint(
+            invoice, field_set_version=4, paying_movements=(unclassified,), authority=authority_operation
+        )
     )
     relabelled = movement.model_copy(update={"raw": movement.raw.model_copy(update={"description": "otro"})})
-    assert invoice_row_fingerprint(invoice, paying_movements=(relabelled,)) == invoice_row_fingerprint(
-        invoice, paying_movements=(movement,)
-    )
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(relabelled,), authority=authority_operation
+    ) == invoice_row_fingerprint(invoice, paying_movements=(movement,), authority=authority_operation)
 
 
-def test_the_number_a_correction_names_moves_the_current_digest_and_no_older_one() -> None:
+def test_the_number_a_correction_names_moves_the_current_digest_and_no_older_one(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Renumbering decides which invoice a correction reduces, so the current digest holds it."""
     edited = _edited({"invoice_number": "P-999"})
-    assert invoice_row_fingerprint(edited) != invoice_row_fingerprint(_base_invoice())
-    assert invoice_row_fingerprint(edited, field_set_version=3) == invoice_row_fingerprint(
-        _base_invoice(), field_set_version=3
+    assert invoice_row_fingerprint(edited, authority=authority_operation) != invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
     )
+    assert invoice_row_fingerprint(
+        edited, field_set_version=3, authority=authority_operation
+    ) == invoice_row_fingerprint(_base_invoice(), field_set_version=3, authority=authority_operation)
 
 
-def test_a_stored_older_version_keeps_reading_its_own_fields() -> None:
+def test_a_stored_older_version_keeps_reading_its_own_fields(authority_operation: PinnedAuthorityOperation) -> None:
     """A version-1 digest is what a stored draft holds, so what version 2 adds must not move it."""
     edited = _edited({"rectifies_invoice_number": "P-000"})
-    assert invoice_row_fingerprint(edited, field_set_version=1) == invoice_row_fingerprint(
-        _base_invoice(), field_set_version=1
-    )
-    assert invoice_row_fingerprint(edited, field_set_version=2) != invoice_row_fingerprint(
-        _base_invoice(), field_set_version=2
-    )
+    assert invoice_row_fingerprint(
+        edited, field_set_version=1, authority=authority_operation
+    ) == invoice_row_fingerprint(_base_invoice(), field_set_version=1, authority=authority_operation)
+    assert invoice_row_fingerprint(
+        edited, field_set_version=2, authority=authority_operation
+    ) != invoice_row_fingerprint(_base_invoice(), field_set_version=2, authority=authority_operation)
 
 
-def test_digest_is_canonical_over_decimal_scale_and_order() -> None:
+def test_digest_is_canonical_over_decimal_scale_and_order(authority_operation: PinnedAuthorityOperation) -> None:
     base = _base_invoice()
     line = base.lines[0]
     rescaled = base.model_copy(
@@ -1279,18 +1345,22 @@ def test_digest_is_canonical_over_decimal_scale_and_order() -> None:
             "lines": (line.model_copy(update={"iva_amount": Decimal("525.000")}),),
         }
     )
-    assert invoice_row_fingerprint(rescaled) == invoice_row_fingerprint(base)
+    assert invoice_row_fingerprint(rescaled, authority=authority_operation) == invoice_row_fingerprint(
+        base, authority=authority_operation
+    )
 
     other_line = line.model_copy(update={"subtotal": Decimal("1.00"), "iva_amount": Decimal("0.21")})
     forward = base.model_copy(update={"lines": (line, other_line), "linked_transaction_ids": ("a", "b")})
     backward = base.model_copy(update={"lines": (other_line, line), "linked_transaction_ids": ("b", "a")})
-    assert invoice_row_fingerprint(forward) == invoice_row_fingerprint(backward)
+    assert invoice_row_fingerprint(forward, authority=authority_operation) == invoice_row_fingerprint(
+        backward, authority=authority_operation
+    )
 
     first = InvoiceRowFingerprint(invoice_id="a" * 64, fingerprint="c" * 64)
     second = InvoiceRowFingerprint(invoice_id="b" * 64, fingerprint="d" * 64)
     assert invoice_snapshot_fingerprint((first, second)) == invoice_snapshot_fingerprint((second, first))
 
 
-def test_unknown_field_set_version_is_refused() -> None:
+def test_unknown_field_set_version_is_refused(authority_operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ModeloValidationError):
-        invoice_row_fingerprint(_base_invoice(), field_set_version=99)
+        invoice_row_fingerprint(_base_invoice(), field_set_version=99, authority=authority_operation)

@@ -227,7 +227,7 @@ class FilingRetentionAuthority:
         profile_id: UUID,
         *,
         now: datetime,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> RetentionFloorAssessment:
         """Return the FULL retention position for one profile's filed records.
 
@@ -262,7 +262,7 @@ class FilingRetentionAuthority:
         profile_id: UUID,
         *,
         now: datetime,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> ProfileDeletionHoldOwnerProjection:
         """Evaluate persisted filing facts using the domain retention authority."""
         validate_utc_aware(now)

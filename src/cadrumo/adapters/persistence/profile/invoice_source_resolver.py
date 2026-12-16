@@ -49,10 +49,10 @@ class InvoiceCatalogueSourceResolverAdapter(InvoiceSourceCatalogueReader):
         self._repository = repository
 
     @override
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Load the catalogue while translating degradation failures."""
         try:
-            return self._repository.load()
+            return self._repository.load(operation=operation)
         except STORAGE_DEGRADATION_ERRORS as exc:
             raise InvoiceSourcePersistenceError("invoice_catalogue_load") from exc
 
@@ -129,7 +129,7 @@ class M349FiledDeclarationAdapter(M349FiledDeclarationReader):
             catalogue = self._repository.load(operation=self._operation)
         except (CalculationRevisionPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
             raise InvoiceSourcePersistenceError("m349_filed_declarations_load") from exc
-        modelo = form_for_role("iva.intracommunity_summary")
+        modelo = form_for_role("iva.intracommunity_summary", authority=self._operation)
         current: dict[Period, CalculationRevision] = {}
         for revision in catalogue.revisions.values():
             ref = revision.registry_snapshot_ref

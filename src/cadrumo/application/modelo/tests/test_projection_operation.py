@@ -290,7 +290,8 @@ class _Migration:
             raise self.prepare_failure
         return self.plan
 
-    def commit(self, repository: object, plan: ProjectionMigrationPlan) -> None:
+    def commit(self, repository: object, plan: ProjectionMigrationPlan, *, operation: PinnedAuthorityOperation) -> None:
+        del operation
         assert self.fence.active and plan is self.plan
         self.commits += 1
         if self.failure is not None:

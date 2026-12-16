@@ -108,7 +108,12 @@ def _store_legacy_borrador(operation: PinnedAuthorityOperation, bucket_id: str) 
     source = "file-import:sha256:" + "1" * 64
     snapshot = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
-            filing_year=_LEGACY_YEAR, period=period, registry_snapshot_ref=ref, source_url=source, binding_values=values
+            modelo="100",
+            filing_year=_LEGACY_YEAR,
+            period=period,
+            registry_snapshot_ref=ref,
+            source_url=source,
+            binding_values=values,
         ),
         bucket_id=bucket_id,
         modelo="100",
@@ -136,7 +141,12 @@ def _store_borrador_below_support_floor(operation: PinnedAuthorityOperation, buc
     source = "file-import:sha256:" + "3" * 64
     snapshot = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
-            filing_year=filing_year, period=period, registry_snapshot_ref=ref, source_url=source, binding_values=values
+            modelo="100",
+            filing_year=filing_year,
+            period=period,
+            registry_snapshot_ref=ref,
+            source_url=source,
+            binding_values=values,
         ),
         bucket_id=bucket_id,
         modelo="100",

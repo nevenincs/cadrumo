@@ -13,6 +13,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from ...application.user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
@@ -35,7 +36,7 @@ _NIF_NUMBER = 23456789
 
 def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_it(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
-        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER)}"
+        nif = f"{_NIF_NUMBER:08d}{runtime_nif_check_letter(_NIF_NUMBER, authority=operation)}"
     facts = {path: value for path, value in REQUIRED_PROFILE_PLACEHOLDERS.items() if value is not None and value != ""}
     assert facts["taxpayer_type.irpf_income_categories"] == "actividad_economica"
     with registered_profile(tmp_path, {**facts, "identity.tax_id": nif}) as (profile_id, operation):
@@ -45,6 +46,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
                 profile_id,
                 expected_revision=current.record_revision,
                 expected_content_digest=current.content_digest,
+                authority=pinned_operation_for_tests(),
             )
             # The record as it was stored before the method was required.
             stored = repository.apply_fact_changes(
@@ -77,6 +79,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=stored,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         assert renamed.record_revision > stored.record_revision
 
@@ -88,6 +91,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
                 door=ProfileFactWriteDoor.MANAGER_FIELD,
                 expected_record=renamed,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             )
 
         # Stating the method closes the gap.
@@ -97,6 +101,7 @@ def test_a_completed_profile_missing_a_later_requirement_loads_lists_and_names_i
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=renamed,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         missing = [
             item.path for item in overview_items(profile_id, operation) if isinstance(item, ProfileViewMissingItem)

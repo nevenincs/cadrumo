@@ -372,7 +372,7 @@ def resolve_ledger_oss_aggregation_binding_values(
 # domestic-reverse-charge operations.
 
 
-def validate_ledger_oss_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_oss_aggregation_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a ``ledger_oss_aggregation`` binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector shape against

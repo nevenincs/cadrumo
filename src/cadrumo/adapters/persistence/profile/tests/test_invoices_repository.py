@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -67,7 +68,7 @@ class TestInvoiceCatalogueRoundTrip:
     """Save -> fresh repository -> load must yield a value-equal catalogue."""
 
     def test_empty_catalogue_loads_when_nothing_persisted(self) -> None:
-        catalogue = InvoiceCatalogueRepository().load()
+        catalogue = InvoiceCatalogueRepository().load(operation=pinned_operation_for_tests())
         assert len(catalogue) == 0
 
     def test_exists_is_false_when_nothing_persisted(self) -> None:
@@ -77,9 +78,9 @@ class TestInvoiceCatalogueRoundTrip:
         for invoice_numbers in (("INV-001",), ("INV-001", "INV-002", "INV-003")):
             invoices = [_invoice(invoice_number=invoice_number) for invoice_number in invoice_numbers]
             original = build_invoice_catalogue(invoices)
-            InvoiceCatalogueRepository().save(original)
+            InvoiceCatalogueRepository().save(original, operation=pinned_operation_for_tests())
 
-            reloaded = InvoiceCatalogueRepository().load()
+            reloaded = InvoiceCatalogueRepository().load(operation=pinned_operation_for_tests())
             assert reloaded == original
             assert tuple(reloaded.values()) == tuple(original.values())
 
@@ -87,10 +88,10 @@ class TestInvoiceCatalogueRoundTrip:
         first = build_invoice_catalogue([_invoice("INV-A")])
         second = build_invoice_catalogue([_invoice("INV-B")])
         repo = InvoiceCatalogueRepository()
-        repo.save(first)
-        repo.save(second)
+        repo.save(first, operation=pinned_operation_for_tests())
+        repo.save(second, operation=pinned_operation_for_tests())
 
-        reloaded = InvoiceCatalogueRepository().load()
+        reloaded = InvoiceCatalogueRepository().load(operation=pinned_operation_for_tests())
         invoice_numbers = {invoice.invoice_number for invoice in reloaded.values()}
         assert invoice_numbers == {"INV-B"}
 
@@ -99,14 +100,14 @@ class TestTransactionCatalogueRoundTrip:
     """Save -> fresh repository -> load must yield a value-equal catalogue."""
 
     def test_empty_catalogue_loads_when_nothing_persisted(self) -> None:
-        catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())
         assert len(catalogue) == 0
 
     def test_transaction_round_trip_preserves_model(self) -> None:
         for provider_ids in (("row-1",), ("row-0", "row-1", "row-2")):
             transactions = [_transaction(provider_id=provider_id) for provider_id in provider_ids]
-            original = TransactionCatalogue.from_transactions(transactions)
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(original)
+            original = TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests())
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(original, operation=pinned_operation_for_tests())
 
-            reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+            reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())
             assert reloaded == original

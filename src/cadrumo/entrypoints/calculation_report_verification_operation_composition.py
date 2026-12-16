@@ -41,7 +41,7 @@ def build_modelo_calculation_report_verification_ports(
         record = ProfileRecordStore(session=repository.session).load().record
         if repository.profile_id != profile_id or record.profile_id != bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        workflow_profile = taxpayer_profile_from_record(record, schema=operation.profile_schema())
+        workflow_profile = taxpayer_profile_from_record(record, schema=operation.profile_schema(), authority=operation)
         export_ports = build_modelo_export_ports(
             bucket_id=bucket_id,
             m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,

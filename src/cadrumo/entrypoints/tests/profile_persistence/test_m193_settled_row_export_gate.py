@@ -98,7 +98,7 @@ def test_a_settled_prior_accrual_row_refuses_export_and_writes_nothing(
     """The refusal is typed, has no command action, and leaves no fichero, event or state change."""
     export_path = tmp_path / f"modelo-193-{CAPITAL_YEAR + 1}-0A.txt"
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 1
 
@@ -133,7 +133,7 @@ def test_a_pending_row_in_its_accrual_year_is_not_refused_by_the_settled_row_gat
 ) -> None:
     """The same coupon is a pending row in its accrual year, so export proceeds past the gate to its later checks."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 1
 
@@ -205,7 +205,7 @@ def test_a_hand_declared_row_beside_a_derived_one_is_counted_beside_it(
 ) -> None:
     """Each settled row counts once: the derived one through its phase and the declared one through its devengo year."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
-        capture_coupon_collected_next_year(bucket.objects)
+        capture_coupon_collected_next_year(bucket.objects, authority=operation)
         seed_manual_percepcion_window(
             bucket.objects,
             filing_year=CAPITAL_YEAR + 1,

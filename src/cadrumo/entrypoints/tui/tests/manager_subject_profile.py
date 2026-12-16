@@ -12,6 +12,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ....adapters.persistence.profile.tests.sealed_profile_world import (
     SealedProfileWorld,
     copied_profile_world,
@@ -54,6 +56,7 @@ def manager_subject_world(*, label: str, passphrase: str) -> SealedProfileWorld:
                 passphrase=passphrase,
                 profile_create_context=create_context,
                 profile_decode_context=decode_context,
+                authority=pinned_operation_for_tests(),
             ).profile_id
 
     return sealed_profile_world(("tui manager subject", label, passphrase), register)
@@ -91,10 +94,12 @@ def manager_subject_logged_in(*, label: str, passphrase: str) -> None:
 
 def manager_subject_overview(*, label: str, passphrase: str) -> ProfileOverview:
     """Build the subject's overview from the stored record, under a lease taken on the calling thread."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         manager_subject_logged_in(label=label, passphrase=passphrase)
         record = load_test_profile_record(require_active_bucket_id())
-        return build_profile_overview(record, label=label, schema=profile_authority_contexts()[1].schema)
+        return build_profile_overview(
+            record, label=label, schema=profile_authority_contexts()[1].schema, authority=operation
+        )
 
 
 def write_manager_subject_field(
@@ -107,7 +112,7 @@ def write_manager_subject_field(
     expected_content_digest: str | None = None,
 ) -> ProfileOverview:
     """Write one field through the production door, so an edit travels the real path."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         manager_subject_logged_in(label=label, passphrase=passphrase)
         record = apply_manager_profile_field_mutation(
             profile_id=require_active_bucket_id(),
@@ -116,8 +121,11 @@ def write_manager_subject_field(
             expected_revision=expected_revision,
             expected_content_digest=expected_content_digest,
             profile_decode_context=profile_authority_contexts()[1],
+            authority=operation,
         )
-        return build_profile_overview(record, label=label, schema=profile_authority_contexts()[1].schema)
+        return build_profile_overview(
+            record, label=label, schema=profile_authority_contexts()[1].schema, authority=operation
+        )
 
 
 def manager_subject_persist(*, label: str, passphrase: str) -> ProfileFieldPersist:

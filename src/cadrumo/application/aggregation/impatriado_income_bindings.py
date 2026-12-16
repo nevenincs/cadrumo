@@ -201,6 +201,7 @@ class LedgerImpatriadoIncomeAggregationSourceResolver:
                 source_jurisdictions=source_jurisdictions,
                 eligible_income_categories=eligible_income_categories,
                 transaction_repository=self._transaction_repository,
+                operation=context.operation,
             )
         except STORAGE_DEGRADATION_ERRORS as exc:
             return storage_degradation_resolution(

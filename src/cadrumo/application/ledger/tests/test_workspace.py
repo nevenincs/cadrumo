@@ -13,8 +13,10 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.modelos.calculation_revision import CalculationRevision
@@ -35,6 +37,14 @@ from ..workspace import (
     project_affected_declaration_reconciliations,
     project_ledger_workspace,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -80,6 +90,7 @@ def _invoice() -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": _BUCKET_ID,
             "invoice_number": "SENSITIVE-INVOICE-NUMBER-CANARY",
@@ -125,25 +136,26 @@ def _review(transaction: Transaction, *, bucket_id: str = _BUCKET_ID) -> LedgerR
     )
 
 
-def _project(transaction: Transaction):
+def _project(transaction: Transaction, *, authority: GovernedFactSource):
     return project_ledger_workspace(
         summary=_summary(),
         preflight=None,
         review=_review(transaction),
-        transactions=TransactionCatalogue.from_transactions((transaction,)),
+        transactions=TransactionCatalogue.from_transactions((transaction,), authority=authority),
         invoices=build_invoice_catalogue((_invoice(),)),
         revisions={},
         work_units=WorkUnitCatalogue(),
         evidence_pending_review=0,
         last_import_count=0,
         filing_staleness_reader=lambda **_kwargs: (),
+        authority=_pinned_operation(),
     )
 
 
-def test_projection_is_deterministic_total_local_and_intrinsically_safe() -> None:
+def test_projection_is_deterministic_total_local_and_intrinsically_safe(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction()
-    first = _project(transaction)
-    second = _project(transaction)
+    first = _project(transaction, authority=operation)
+    second = _project(transaction, authority=operation)
 
     assert first == second
     assert first.contract_version == LEDGER_WORKSPACE_CONTRACT_VERSION
@@ -240,13 +252,15 @@ def test_projection_is_deterministic_total_local_and_intrinsically_safe() -> Non
     assert entry.amount == "121"
 
 
-def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed() -> None:
+def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction()
     calls: list[str] = []
 
     def suggestions(
         _invoices: InvoiceCatalogue,
         _transactions: TransactionCatalogue,
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[()]:
         calls.append("suggestions")
         return ()
@@ -266,7 +280,7 @@ def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed() -> None
         summary=_summary(),
         preflight=None,
         review=_review(transaction),
-        transactions=TransactionCatalogue.from_transactions((transaction,)),
+        transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
         invoices=InvoiceCatalogue(),
         revisions={},
         work_units=WorkUnitCatalogue(),
@@ -275,6 +289,7 @@ def test_each_injected_reader_runs_once_and_no_hidden_reader_is_needed() -> None
         invoice_reconciliation_reader=suggestions,
         link_consistency_reader=consistency,
         filing_staleness_reader=staleness,
+        authority=_pinned_operation(),
     )
 
     assert calls == ["suggestions", "consistency", "staleness"]
@@ -300,7 +315,7 @@ def test_availability_is_not_inferred_from_empty_or_unmeasured_status() -> None:
         )
 
 
-def test_bucket_sources_cannot_be_mixed() -> None:
+def test_bucket_sources_cannot_be_mixed(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction()
     other_bucket = "41414141-4141-4141-8141-414141414141"
     with pytest.raises(LedgerWorkspaceProjectionError, match="different buckets"):
@@ -308,17 +323,18 @@ def test_bucket_sources_cannot_be_mixed() -> None:
             summary=_summary(),
             preflight=None,
             review=_review(transaction, bucket_id=other_bucket),
-            transactions=TransactionCatalogue.from_transactions((transaction,)),
+            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
             invoices=InvoiceCatalogue(),
             revisions={},
             work_units=WorkUnitCatalogue(),
             evidence_pending_review=0,
             last_import_count=0,
             filing_staleness_reader=lambda **_kwargs: (),
+            authority=_pinned_operation(),
         )
 
 
-def test_foreign_invoice_is_refused_before_any_reconciliation_reader() -> None:
+def test_foreign_invoice_is_refused_before_any_reconciliation_reader(operation: PinnedAuthorityOperation) -> None:
     transaction = _transaction()
     foreign = _invoice().model_copy(update={"bucket_id": "41414141-4141-4141-8141-414141414141"})
     calls: list[str] = []
@@ -332,7 +348,7 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader() -> None:
             summary=_summary(),
             preflight=None,
             review=_review(transaction),
-            transactions=TransactionCatalogue.from_transactions((transaction,)),
+            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
             invoices=build_invoice_catalogue((foreign,)),
             revisions={},
             work_units=WorkUnitCatalogue(),
@@ -341,6 +357,7 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader() -> None:
             invoice_reconciliation_reader=reader,
             link_consistency_reader=reader,
             filing_staleness_reader=reader,
+            authority=_pinned_operation(),
         )
     assert calls == []
 
@@ -353,9 +370,7 @@ def test_foreign_invoice_is_refused_before_any_reconciliation_reader() -> None:
     ],
 )
 def test_contradictory_summary_or_review_facts_are_refused(
-    summary_delta: dict[str, int],
-    review_status: str,
-    message: str,
+    summary_delta: dict[str, int], review_status: str, message: str, operation: PinnedAuthorityOperation
 ) -> None:
     transaction = _transaction()
     resolved_review = _review(transaction).model_copy(
@@ -366,13 +381,14 @@ def test_contradictory_summary_or_review_facts_are_refused(
             summary=_summary().model_copy(update=summary_delta),
             preflight=None,
             review=resolved_review,
-            transactions=TransactionCatalogue.from_transactions((transaction,)),
+            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
             invoices=InvoiceCatalogue(),
             revisions={},
             work_units=WorkUnitCatalogue(),
             evidence_pending_review=0,
             last_import_count=0,
             filing_staleness_reader=lambda **_kwargs: (),
+            authority=_pinned_operation(),
         )
 
 

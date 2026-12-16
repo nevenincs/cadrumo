@@ -14,6 +14,7 @@ from ...domain.calculations.export_field_kind import CasillaFieldKind
 from ...domain.calculations.registry.casilla_membership import text_family_casilla_ids
 from ...domain.calculations.registry.export import row_binding_casilla_ids_by_field
 from ...domain.calculations.registry.export_field_casilla import export_field_casilla_id
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_exports import (
@@ -113,6 +114,8 @@ def _detail_binding_rows(
     snapshot: RegistrySnapshot,
     revision: CalculationRevision,
     record: ExportRecordDefinition,
+    *,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, dict[str, ModeloInputScalar]] | None:
     if record.binding_record is None:
         return None
@@ -120,6 +123,7 @@ def _detail_binding_rows(
         revision=revision,
         modelo=snapshot.modelo.id,
         binding_record=record.binding_record,
+        authority=authority,
     )
 
 
@@ -268,6 +272,7 @@ def saved_form_records(
     revision: CalculationRevision | None,
     block: FormRepeatingGroupBlock,
     column_casillas: tuple[str | None, ...],
+    authority: GovernedFactSource,
 ) -> tuple[bool, tuple[ModeloFormRepeatingRow, ...]]:
     """Read a :class:`CalculationRevision` through a :class:`RegistrySnapshot` record.
 
@@ -282,7 +287,7 @@ def saved_form_records(
     if block.row_source is FormRepeatingRowSource.ROW_SET_BINDING:
         return _saved_row_column_records(snapshot, revision, block)
     if _has_projection_fields(block):
-        return saved_projection_form_records(snapshot=snapshot, revision=revision, block=block)
+        return saved_projection_form_records(snapshot=snapshot, revision=revision, block=block, authority=authority)
     matched = _matching_record(snapshot, block)
     if matched is None:
         return False, ()
@@ -291,7 +296,7 @@ def saved_form_records(
     visible_targets, _ = _target_columns(fields, column_casillas)
     if not visible_targets:
         return False, ()
-    return _project_saved_record_rows(snapshot, revision, record, fields, column_casillas)
+    return _project_saved_record_rows(snapshot, revision, record, fields, column_casillas, authority=authority)
 
 
 def _project_saved_record_rows(
@@ -300,6 +305,8 @@ def _project_saved_record_rows(
     record: ExportRecordDefinition,
     fields: tuple[tuple[ExportFieldDefinition, str | None], ...],
     column_casillas: tuple[str | None, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[bool, tuple[ModeloFormRepeatingRow, ...]]:
     # Sections may show only unknown fields of an otherwise saved record.
     # Discover rows across this exact record before projecting its visible
@@ -308,7 +315,7 @@ def _project_saved_record_rows(
 
     by_row: dict[int, dict[str, ModeloFormScalar]] = {}
     known = _saved_casilla_rows(revision, casilla_targets, by_row)
-    detail = _detail_binding_rows(snapshot, revision, record)
+    detail = _detail_binding_rows(snapshot, revision, record, authority=authority)
     if detail is not None and "detail_rows" in revision.model_fields_set:
         known = True
     text_casillas = text_family_casilla_ids(snapshot.revision.casillas)

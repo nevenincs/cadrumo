@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -50,8 +51,8 @@ def memoized_transaction(
     )
 
 
-def memoized_catalogue(*transactions: Transaction) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions(transactions)
+def memoized_catalogue(*transactions: Transaction, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(transactions, authority=authority)
 
 
 def memoized_transaction_ids(catalogue: TransactionCatalogue) -> set[str]:

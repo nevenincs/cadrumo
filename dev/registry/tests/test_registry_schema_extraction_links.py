@@ -16,6 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.schema_deadlines import DeadlineWindowDefinition
@@ -699,15 +700,15 @@ def test_deadline_window_identity_year_matches_period_despite_following_year_dat
         DeadlineWindowDefinition.model_validate({**payload, "filing_year": SUCCESSOR_EDITION_YEAR})
 
 
-def test_keyed_bracket_table_parses_with_distinct_keys() -> None:
+def test_keyed_bracket_table_parses_with_distinct_keys(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A keyed_bracket_table with two distinct keys parses cleanly."""
     parameter = ParameterDefinition(
         id="test-keyed-rate-table",
         data_type="keyed_bracket_table",
         unit="percent",
         keyed_brackets=(
-            keyed_bracket("general", "0.24"),
-            keyed_bracket("ue_residente", "0.19"),
+            keyed_bracket("general", "0.24", authority=governed_fact_scope),
+            keyed_bracket("ue_residente", "0.19", authority=governed_fact_scope),
         ),
         legal_refs=("trlirnr-rdleg-5-2004:art-25.1.a",),
         source_refs=("aeat-modelo-210-procedure",),
@@ -721,7 +722,9 @@ def test_keyed_bracket_table_parses_with_distinct_keys() -> None:
     assert parameter.keyed_brackets[1].value == Decimal("0.19")
 
 
-def test_keyed_bracket_table_rejects_duplicate_key_within_same_window() -> None:
+def test_keyed_bracket_table_rejects_duplicate_key_within_same_window(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A keyed_bracket_table with two rows sharing (key, valid_from) is rejected.
 
     Anti-tautology: the duplicate fixture deliberately reuses the
@@ -743,8 +746,8 @@ def test_keyed_bracket_table_rejects_duplicate_key_within_same_window() -> None:
             data_type="keyed_bracket_table",
             unit="percent",
             keyed_brackets=(
-                keyed_bracket("general", "0.24"),
-                keyed_bracket("general", "0.30"),
+                keyed_bracket("general", "0.24", authority=governed_fact_scope),
+                keyed_bracket("general", "0.30", authority=governed_fact_scope),
             ),
             legal_refs=("trlirnr-rdleg-5-2004:art-25.1.a",),
             source_refs=("aeat-modelo-210-procedure",),
@@ -832,7 +835,9 @@ def test_keyed_bracket_table_allows_disjoint_windows_for_the_same_key() -> None:
     assert len(parameter.keyed_brackets) == 2
 
 
-def test_keyed_bracket_table_rejects_mixed_brackets_and_keyed_brackets() -> None:
+def test_keyed_bracket_table_rejects_mixed_brackets_and_keyed_brackets(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A keyed_bracket_table parameter cannot also carry numeric brackets.
 
     The two shapes are mutually exclusive by design — a parameter
@@ -857,7 +862,7 @@ def test_keyed_bracket_table_rejects_mixed_brackets_and_keyed_brackets() -> None
             data_type="keyed_bracket_table",
             unit="percent",
             brackets=(numeric_bracket,),
-            keyed_brackets=(keyed_bracket("general", "0.24"),),
+            keyed_brackets=(keyed_bracket("general", "0.24", authority=governed_fact_scope),),
             legal_refs=("trlirnr-rdleg-5-2004:art-25.1.a",),
             source_refs=("aeat-modelo-210-procedure",),
         )

@@ -21,6 +21,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.authored_editions import authored_revisions_where
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -54,8 +55,8 @@ def _snapshot(year: int = _YEAR) -> RegistrySnapshot:
     return published_snapshot("100", filing_year=year, period="0A")
 
 
-def _facts(child: DescendantInfo) -> dict[str, Any]:
-    return dict(descendant_facts_from_list((child,)))
+def _facts(child: DescendantInfo, *, authority: GovernedFactSource) -> dict[str, Any]:
+    return dict(descendant_facts_from_list((child,), authority=authority))
 
 
 def _manual_worked_child() -> DescendantInfo:
@@ -103,7 +104,7 @@ def test_the_cap_resolves_from_the_registry_parameter() -> None:
 def test_the_injector_lands_the_manual_worked_figure() -> None:
     """End of the wiring: a real snapshot in, the manual's 166,67 out."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        index = _facts(_manual_worked_child())
+        index = _facts(_manual_worked_child(), authority=_authority_operation_for_test)
 
         inject_derived_incremento_guarderia_facts(
             index,
@@ -122,7 +123,7 @@ def test_the_injector_is_inert_where_no_consumer_is_declared() -> None:
     ignored the gate entirely would pass every other test here.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        index = _facts(_manual_worked_child())
+        index = _facts(_manual_worked_child(), authority=_authority_operation_for_test)
 
         inject_derived_incremento_guarderia_facts(
             index, _snapshot(), frozenset(), operation=_authority_operation_for_test
@@ -138,7 +139,7 @@ def test_a_stored_value_at_the_derived_key_is_overwritten() -> None:
     same defect the sibling guardería injector documents.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        index = _facts(_manual_worked_child())
+        index = _facts(_manual_worked_child(), authority=_authority_operation_for_test)
         index[_KEY] = Decimal("999999")
 
         inject_derived_incremento_guarderia_facts(

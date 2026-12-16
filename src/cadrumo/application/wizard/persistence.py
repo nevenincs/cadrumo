@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.contribuyente.descendant import DescendantInfo
     from ...domain.contribuyente.family_types import GuarderiaMonthSpend
 
@@ -36,6 +37,7 @@ from ...domain.calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_adoption_token,
     descendant_relacion_default_token,
     descendant_relacion_entitling_tokens,
+    descendant_relacion_tokens,
     require_descendant_relacion,
 )
 from ...domain.calculations.registry.errors import RegistryValidationError
@@ -44,6 +46,11 @@ from .descendant_group import (
     DESCENDANT_PAGE_IDS,
     DESCENDANTS_COUNT_PAGE_ID,
     DESCENDANTS_GROUP_ID,
+    ENTRY_BEFORE_BIRTH_LOCALE_KEY,
+    ENTRY_IN_FUTURE_LOCALE_KEY,
+    ENTRY_RELACION_MISMATCH_LOCALE_KEY,
+    GASTOS_BOTH_DECLARED_LOCALE_KEY,
+    GASTOS_MENSUALES_INVALID_LOCALE_KEY,
 )
 from .imputation_election import ELECTION_QUESTION_IDS
 from .models import WizardFlow, WizardQuestion
@@ -111,7 +118,9 @@ def serialise_answers(
     return result
 
 
-def profile_values_from_patch(flow: WizardFlow, supplied: Mapping[str, str]) -> dict[str, str]:
+def profile_values_from_patch(
+    flow: WizardFlow, supplied: Mapping[str, str], *, authority: GovernedFactSource
+) -> dict[str, str]:
     """Project a non-interactive edit patch to schema-path keyed values."""
     from .widgets import validate_widget_answer
 
@@ -126,7 +135,7 @@ def profile_values_from_patch(flow: WizardFlow, supplied: Mapping[str, str]) -> 
             )
         if question.profile_key is None or question.id in ELECTION_QUESTION_IDS:
             continue
-        validated = validate_widget_answer(question, raw)
+        validated = validate_widget_answer(question, raw, authority=authority)
         if not validated:
             continue
         values[question.profile_key] = validated
@@ -191,12 +200,32 @@ def parse_canonical(question: WizardQuestion, raw: str) -> object:
     return raw
 
 
+_INVALID_INTEGER_LOCALE_KEY = "flows.errors.invalid_integer"
+_INVALID_DATE_LOCALE_KEY = "flows.errors.invalid_date"
+_SELECT_UNKNOWN_LOCALE_KEY = "flows.errors.select_unknown"
+
+
+def _refused_answer(locale_key: str, *, page_id: str, **context: object) -> WorkflowInputMismatchError:
+    """Refuse a descendant answer the canonical record cannot carry, naming its page.
+
+    A persisted descendant answer is never dropped: a dropped grade, relación or
+    entry date is a stated fact lost without a word, and the operator must be told
+    which answer to correct instead.
+    """
+    return WorkflowInputMismatchError(translated_message=locale_key, context={"page_id": page_id, **context})
+
+
 def _instance_count(raw: str) -> int:
-    """Parse the descendant count answer, clamping malformed input to zero."""
-    try:
-        return max(0, int(raw)) if raw else 0
-    except ValueError:
+    """Parse the descendant count answer; a blank count declares none."""
+    if not raw:
         return 0
+    try:
+        count = int(raw)
+    except ValueError:
+        count = -1
+    if count < 0:
+        raise _refused_answer(_INVALID_INTEGER_LOCALE_KEY, page_id=DESCENDANTS_COUNT_PAGE_ID)
+    return count
 
 
 def _discapacidad_grade(
@@ -204,72 +233,82 @@ def _discapacidad_grade(
     *,
     operation: PinnedAuthorityOperation,
 ) -> int | None:
-    """Narrow a discapacidad answer token through the governed grade catalogue."""
+    """Narrow a discapacidad answer token through the governed grade catalogue, refusing an unknown grade."""
     if not raw:
         return None
+    accepted = accepted_descendant_disability_grades(authority=operation)
     try:
         grade = int(raw)
     except ValueError:
-        return None
-    return grade if grade in accepted_descendant_disability_grades(authority=operation) else None
+        grade = None
+    if grade is None or grade not in accepted:
+        raise _refused_answer(
+            _SELECT_UNKNOWN_LOCALE_KEY,
+            page_id="discapacidad",
+            choices=", ".join(str(value) for value in sorted(accepted)),
+        )
+    return grade
 
 
-def _safe_entry_date(birth_raw: str, entry_raw: str | None) -> date | None:
-    """Return the entry-event date only when it is a valid pair with birth.
-
-    The cross-field entry-event invariants (entry >= birth, entry <= today) are
-    surfaced as review verdicts before submit, but a persistence projection can
-    still receive an out-of-order date. Dropping the invalid optional token
-    here keeps the projection from raising a raw ``DescendantInfo`` model error;
-    the review verdict still blocks final submission until the operator corrects
-    it.
-    """
+def _entry_date(birth: date, entry_raw: str | None, *, page_id: str) -> date | None:
+    """Return a stated entry-event date, refusing one that is unreadable, before birth or in the future."""
     if not (entry_raw is not None and entry_raw):
         return None
-    birth = parse_iso8601_date(birth_raw) if birth_raw else None
     entry = parse_iso8601_date(entry_raw)
-    if birth is None or entry is None or entry < birth or entry > today_madrid():
-        return None
+    if entry is None:
+        raise _refused_answer(_INVALID_DATE_LOCALE_KEY, page_id=page_id)
+    if entry > today_madrid():
+        raise _refused_answer(ENTRY_IN_FUTURE_LOCALE_KEY, page_id=page_id)
+    if entry < birth:
+        raise _refused_answer(ENTRY_BEFORE_BIRTH_LOCALE_KEY, page_id=page_id)
     return entry
 
 
-def _safe_relacion_and_entry_dates(
+def _relacion_and_entry_dates(
     row: Mapping[str, str],
     *,
+    birth: date,
     operation: PinnedAuthorityOperation,
 ) -> tuple[DescendantRelacion | None, date | None, date | None]:
-    """Read one instance's relación and the two entry dates it may legitimately carry.
+    """Read one instance's relación and the two entry dates it carries, refusing an incoherent pair.
 
-    Drops an entry date the declared relación cannot carry, for the same reason
-    :func:`_safe_entry_date` drops an out-of-order one: a stale answer left
-    behind when the operator changed the relación must not raise a raw model
-    error during persistence projection.
-
-    Dropping is the safe direction here specifically. The dropped value is an
-    Art. 58.2 window anchor, so losing it can only WITHHOLD the increase, never
-    grant it — while keeping it on an excluded record is exactly the over-grant
-    the relación axis exists to prevent. The review verdict still blocks the
-    final submit, so the operator is told rather than silently trimmed.
+    The flow's entry-event validator judges the dates against birth and today
+    only; the relación each date requires is judged here, at the persistence
+    boundary, against the operation's governed catalogue. A date the declared
+    relación cannot carry is refused rather than dropped: it is an Art. 58.2
+    window anchor the operator stated, and only the operator can say whether the
+    date or the relación is wrong. An unstated relación may carry an inscription
+    (the record reads it as an adoption) but never an acogimiento, whose token
+    is compatible with two members the statute treats oppositely.
     """
     raw_relacion = (row.get("relacion") or "").strip()
     authority = operation
-    try:
-        relacion = require_descendant_relacion(raw_relacion, authority=authority) if raw_relacion else None
-    except (RegistryValidationError, ValueError):
-        relacion = None
-    birth_raw = row["birth-date"]
-    inscripcion = _safe_entry_date(birth_raw, row.get("inscripcion-registro-civil"))
-    acogimiento = _safe_entry_date(birth_raw, row.get("acogimiento-resolucion"))
-    if relacion is not None and relacion != descendant_relacion_adoption_token(authority=authority):
-        inscripcion = None
-    if relacion is not None and relacion not in descendant_relacion_entitling_tokens(authority=authority):
-        acogimiento = None
-    elif relacion is None and acogimiento is not None:
-        # An unstated relación cannot carry an acogimiento date: the canonical
-        # record refuses it because the token is compatible with two members the
-        # statute treats oppositely, and guessing between them is the one thing
-        # this axis must not do.
-        acogimiento = None
+    relacion: DescendantRelacion | None = None
+    if raw_relacion:
+        try:
+            relacion = require_descendant_relacion(raw_relacion, authority=authority)
+        except (RegistryValidationError, ValueError) as exc:
+            raise _refused_answer(
+                _SELECT_UNKNOWN_LOCALE_KEY,
+                page_id="relacion",
+                choices=", ".join(sorted(token.value for token in descendant_relacion_tokens(authority=authority))),
+            ) from exc
+    inscripcion = _entry_date(birth, row.get("inscripcion-registro-civil"), page_id="inscripcion-registro-civil")
+    acogimiento = _entry_date(birth, row.get("acogimiento-resolucion"), page_id="acogimiento-resolucion")
+    adoption = descendant_relacion_adoption_token(authority=authority)
+    if inscripcion is not None and relacion is not None and relacion != adoption:
+        raise _refused_answer(
+            ENTRY_RELACION_MISMATCH_LOCALE_KEY,
+            page_id="inscripcion-registro-civil",
+            accepted=adoption.value,
+        )
+    entitling = descendant_relacion_entitling_tokens(authority=authority)
+    if acogimiento is not None and (relacion is None or relacion not in entitling):
+        raise _refused_answer(
+            ENTRY_RELACION_MISMATCH_LOCALE_KEY,
+            page_id="acogimiento-resolucion",
+            accepted=", ".join(sorted(token.value for token in entitling)),
+        )
     return relacion, inscripcion, acogimiento
 
 
@@ -278,12 +317,14 @@ def _descendant_from_row(row: Mapping[str, str], *, operation: PinnedAuthorityOp
 
     Blank optional answers fall back to the record's own defaults
     (convivencia defaults to cohabiting, custodia to sole custody, the
-    integer supplements to zero); the ISO date strings are coerced by the
-    record's own field validators. An out-of-order or relación-incompatible
-    entry date is dropped (see :func:`_safe_relacion_and_entry_dates`) so
-    persistence projection never raw-raises.
+    integer supplements to zero). A stated answer the record cannot carry --
+    an unknown grade or relación, an out-of-order or relación-incompatible
+    entry date, an unreadable guardería figure -- refuses naming its page
+    (see :func:`_relacion_and_entry_dates`); none is dropped. The record is
+    built through the governed constructor under ``operation``, as the CLI
+    flag door builds it.
     """
-    from ...domain.contribuyente.descendant import DescendantInfo
+    from ...domain.contribuyente.descendant import create_descendant_info
     from ...domain.contribuyente.descendant_facts import relacion_kwarg
 
     meses = row.get("meses-madre-trabajo") or ""
@@ -295,7 +336,7 @@ def _descendant_from_row(row: Mapping[str, str], *, operation: PinnedAuthorityOp
     # because only an explicit yes assimilates and only an unset value may
     # later be answered.
     dependencia = _optional_bool_token(dependencia_raw)
-    relacion, inscripcion_date, acogimiento_date = _safe_relacion_and_entry_dates(row, operation=operation)
+    relacion, inscripcion_date, acogimiento_date = _relacion_and_entry_dates(row, birth=birth_date, operation=operation)
     # Operator-typed euros, so the strict grammar with the money cap: a bare
     # Decimal() admitted '1e3', '+100', 'NaN' and 'Infinity', and read the
     # Spanish thousands shape '1.000' as one euro. The cap refuses that shape
@@ -316,8 +357,9 @@ def _descendant_from_row(row: Mapping[str, str], *, operation: PinnedAuthorityOp
     # carries one (relacion_kwarg, whose whole purpose is to render zero or
     # one keyword), and two unpacks in one constructor leave a checker unable
     # to tell which of them supplies what.
-    guarderia = _safe_guarderia_spend(row)
-    return DescendantInfo(
+    guarderia = _guarderia_spend(row)
+    return create_descendant_info(
+        authority=operation,
         birth_date=birth_date,
         **relacion_kwarg(relacion),
         dependencia_economica=dependencia,
@@ -414,35 +456,27 @@ class _GuarderiaSpend(TypedDict):
     gastos_guarderia_mensuales: tuple[GuarderiaMonthSpend, ...]
 
 
-def _safe_guarderia_spend(row: Mapping[str, str]) -> _GuarderiaSpend:
-    """Read one instance's two guardería answers into a pair the record accepts.
+def _guarderia_spend(row: Mapping[str, str]) -> _GuarderiaSpend:
+    """Read one instance's two guardería answers, refusing a pair the record cannot carry.
 
-    A persistence projection can receive both an annual total and a monthly
-    map, or a monthly map whose grammar broke. The canonical record refuses
-    both states, and a raw error would read as a crash rather than a correction
-    — the same reason :func:`_safe_relacion_and_entry_dates` drops rather than
-    raises. The review verdict still blocks final submission, so the operator
-    is told.
-
-    Both resolutions follow the record's own ranking, not convenience:
-
-    * Both declared -> keep the MONTHLY map, drop the annual. The record
-      documents the monthly breakdown as the authority where it exists, and it
-      is the only shape that can express the period the child turns three.
-    * Monthly map unreadable -> drop it and keep whatever annual figure was
-      given. Dropping an unreadable map can only WITHHOLD spend, never invent
-      it, which is the safe direction while the verdict brings the operator back
-      to fix the text.
+    An annual total and a monthly map stated together, an unreadable monthly
+    map or an annual figure that is not a whole number each refuse naming the
+    page: keeping one and dropping the other would discard a stated spend.
     """
     from ...core.errors.hierarchy import ProfileAnswerTypeError
     from ...domain.contribuyente.guarderia_mensual import parse_guarderia_mensual
 
     annual_raw = row.get("gastos-guarderia") or ""
-    annual = int(annual_raw) if annual_raw else 0
+    try:
+        annual = int(annual_raw) if annual_raw else 0
+    except ValueError as exc:
+        raise _refused_answer(_INVALID_INTEGER_LOCALE_KEY, page_id="gastos-guarderia") from exc
     try:
         mensuales = parse_guarderia_mensual(row.get("gastos-guarderia-mensuales") or "", field="gastos-guarderia")
-    except ProfileAnswerTypeError:
-        return {"gastos_guarderia_euros": annual, "gastos_guarderia_mensuales": ()}
+    except ProfileAnswerTypeError as exc:
+        raise _refused_answer(GASTOS_MENSUALES_INVALID_LOCALE_KEY, page_id="gastos-guarderia-mensuales") from exc
+    if mensuales and annual_raw:
+        raise _refused_answer(GASTOS_BOTH_DECLARED_LOCALE_KEY, page_id="gastos-guarderia")
     if mensuales:
         return {"gastos_guarderia_euros": 0, "gastos_guarderia_mensuales": mensuales}
     return {"gastos_guarderia_euros": annual, "gastos_guarderia_mensuales": ()}
@@ -533,14 +567,15 @@ def _descendant_identity_answers(
     operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[str, object | None], ...]:
     """Return the relation and civil-identity answers in page order."""
+    relacion = descendant.relacion
     return (
         # The ordinary relación emits no answer: it is the record's own default,
         # so re-emitting it would commit an answer on a resume walk that the
         # original walk never gave, and the two legs would stop matching.
         (
             "relacion",
-            descendant.relacion.value
-            if descendant.relacion != descendant_relacion_default_token(authority=operation)
+            relacion.value
+            if relacion is not None and relacion != descendant_relacion_default_token(authority=operation)
             else None,
         ),
         ("inscripcion-registro-civil", _optional_isoformat(descendant.inscripcion_registro_civil_date)),

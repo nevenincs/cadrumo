@@ -30,7 +30,7 @@ from ....domain.calculations.registry.eu_member_state_catalogue import require_e
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import (
     CustomerTaxStatus,
@@ -80,7 +80,7 @@ def _classified_category(on: date, operation: PinnedAuthorityOperation) -> IvaCa
     return result.category
 
 
-def _service_invoice(on: date, category: IvaCategory) -> Invoice:
+def _service_invoice(on: date, category: IvaCategory, operation: PinnedAuthorityOperation) -> Invoice:
     line = InvoiceLine(
         description="Consultoría",
         quantity=Decimal("1"),
@@ -98,7 +98,7 @@ def _service_invoice(on: date, category: IvaCategory) -> Invoice:
             "counterparty_name": "Example Client GmbH",
             "counterparty_country": "DE",
             "counterparty_tax_id": "DE345678901",
-            "counterparty_identification_state": require_eu_member_state("DE"),
+            "counterparty_identification_state": require_eu_member_state("DE", authority=operation),
             "base_total": _BASE,
             "iva_total": Decimal("0"),
             "grand_total": _BASE,
@@ -106,15 +106,16 @@ def _service_invoice(on: date, category: IvaCategory) -> Invoice:
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
             "iva_category": category,
+            "invoice_class": invoice_class_ordinaria(authority=operation),
         }
     )
 
 
-def _resolve(year: int, invoice: Invoice) -> CalculationSourceResolution:
+def _resolve(year: int, invoice: Invoice, *, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()))
+    transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -138,7 +139,7 @@ def test_the_service_is_an_intra_community_supply_declared_in_box_59(
 ) -> None:
     on = date(year, 5, 12)
     category = _classified_category(on, operation)
-    resolution = _resolve(year, _service_invoice(on, category))
+    resolution = _resolve(year, _service_invoice(on, category, operation), operation=operation)
 
     assert category == IvaCategory("intra_community_service_supply")
     assert resolution.binding_values.get(_BOX_59, Decimal("0")) == _BASE, resolution.binding_values

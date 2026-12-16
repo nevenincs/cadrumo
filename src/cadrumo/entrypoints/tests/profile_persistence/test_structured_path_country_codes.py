@@ -43,6 +43,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.einvoice.parsers import parse_einvoice_document
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -997,7 +998,7 @@ class TestTheProvenanceTellsTheTwoApart:
 
         # The haystack itself, so the property is stated where it is enforced
         # rather than inferred from the absence above.
-        parsed = parse_einvoice_document(_corpus(_UBL_INVOICE).encode("utf-8"))
+        parsed = parse_einvoice_document(_corpus(_UBL_INVOICE).encode("utf-8"), authority=operation)
         assert "<" not in parsed.record_text
         grounded = ground_structured_value(
             field="supplier_country_code",
@@ -1017,7 +1018,9 @@ class TestTheProvenanceTellsTheTwoApart:
         anchor as though the document stated it. That refusal was a property of
         the raw-file haystack and is easy to drop silently when narrowing it.
         """
-        parsed = parse_einvoice_document(_corpus(_FACTURAE_WITH_ADDRESSES).encode("utf-8"))
+        parsed = parse_einvoice_document(
+            _corpus(_FACTURAE_WITH_ADDRESSES).encode("utf-8"), authority=pinned_operation_for_tests()
+        )
 
         assert parsed.supplier_name == "Marta Iglesias Ferrer"
         assert parsed.supplier_name not in parsed.record_text

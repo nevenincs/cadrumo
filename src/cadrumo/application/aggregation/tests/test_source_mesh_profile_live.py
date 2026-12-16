@@ -318,7 +318,9 @@ def test_profile_source_resolver_projects_each_registered_modelo_revision(
     }
 
 
-def test_live_iva_wallet_source_resolution_carries_decision_fingerprint() -> None:
+def test_live_iva_wallet_source_resolution_carries_decision_fingerprint(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     snapshot = published_snapshot("303", filing_year=2026, period="2T")
     decision = reconcile_iva_compensation_wallet(
         taxpayer_nif="12345678Z",
@@ -338,6 +340,7 @@ def test_live_iva_wallet_source_resolution_carries_decision_fingerprint() -> Non
             registry_snapshot_refs=(snapshot.snapshot_ref,),
         ),
         decided_at=_CLOCK,
+        authority=authority_operation,
     )
 
     with bundled_indexed_authority().operation() as operation:

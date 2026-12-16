@@ -14,6 +14,7 @@ import pytest
 
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
+from cadrumo.adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import open_test_profile_session
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -74,9 +75,9 @@ def _persist_retained_filing() -> None:
     )
     with open_test_profile_session(_PROFILE_ID):
         repository = ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=published_authority_operation())
         saved = ModeloRecordCatalogue(records={**catalogue.records, record_id: record})
-        repository.save(saved)
+        repository.save(saved, operation=published_authority_operation())
         # Production refreshes the retention snapshot at the moment a filing is
         # persisted (`modelo.revision_persistence`), because the deletion
         # preflight cannot read a bucket it has not unlocked and reads this

@@ -19,7 +19,9 @@ from typing import Any, Final
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.errors import InvoiceValidationError
@@ -68,36 +70,36 @@ def _mutate_stored(profile: TestRuntimeProfile, invoice_id: str, mutate: Callabl
 
 
 def test_an_authenticated_read_returns_what_full_validation_returns(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Values, JSON, set fields and order agree with ``load`` for every stored invoice."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(seed_payloads(), authority=operation, bucket_id=profile.bucket_id))
+        repo.save(_catalogue(seed_payloads(), authority=operation, bucket_id=profile.bucket_id), operation=operation)
 
-        full = repo.load()
-        trusted = repo.load_authenticated()
+        full = repo.load(operation=operation)
+        trusted = repo.load_authenticated(operation=operation)
 
         assert trusted.invoice_ids() == tuple(full.invoices)
         for invoice_id in trusted.invoice_ids():
-            read = trusted.require(invoice_id)
+            read = trusted.require(invoice_id, authority=operation)
             assert read == full.invoices[invoice_id]
             assert read.model_dump_json() == full.invoices[invoice_id].model_dump_json()
             assert fields_set(read) == fields_set(full.invoices[invoice_id])
-        assert trusted.values() == tuple(full.values())
+        assert trusted.values(authority=operation) == tuple(full.values())
 
 
 def test_an_absent_catalogue_reads_empty(tmp_path: Path) -> None:
     """No stored row is an empty catalogue, as ``load`` reports it."""
     with isolated_runtime_profile(tmp_path=tmp_path):
-        trusted = InvoiceCatalogueRepository().load_authenticated()
+        trusted = InvoiceCatalogueRepository().load_authenticated(operation=pinned_operation_for_tests())
 
         assert len(trusted) == 0
         assert trusted.invoice_ids() == ()
 
 
 def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A stored id no longer derived from its fields refuses ``load``, ``load_revisioned`` and ``mutate``.
 
@@ -107,7 +109,7 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
         original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
-        repo.save(original)
+        repo.save(original, operation=operation)
         (invoice_id,) = original.invoices
 
         def renumber(envelope: dict[str, Any]) -> None:
@@ -115,17 +117,20 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
 
         _mutate_stored(profile, invoice_id, renumber)
 
-        assert repo.load_authenticated().require(invoice_id).invoice_number == "PASS-9999"
+        assert (
+            repo.load_authenticated(operation=operation).require(invoice_id, authority=operation).invoice_number
+            == "PASS-9999"
+        )
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
-            repo.load()
+            repo.load(operation=operation)
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
-            repo.load_revisioned()
+            repo.load_revisioned(operation=operation)
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
-            repo.mutate(lambda catalogue: catalogue)
+            repo.mutate(lambda catalogue: catalogue, operation=operation)
 
 
 def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_returns(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Dated registry rules stay on the authenticated read; only the returned invoice is checked."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
@@ -133,34 +138,34 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
         stale = seed_payload(SeedCase(1, date(2024, 11, 15), ("RATE_2",)))
         fine = seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",)))
         catalogue = _catalogue([stale, fine], authority=operation)
-        repo.save(catalogue)
+        repo.save(catalogue, operation=operation)
         stale_id, fine_id = catalogue.invoices
 
         def move_out_of_window(envelope: dict[str, Any]) -> None:
             envelope["payload"]["issued_at"] = "2025-02-03"
 
         _mutate_stored(profile, stale_id, move_out_of_window)
-        trusted = repo.load_authenticated()
+        trusted = repo.load_authenticated(operation=operation)
 
-        assert trusted.require(fine_id).invoice_id == fine_id
+        assert trusted.require(fine_id, authority=operation).invoice_id == fine_id
         with pytest.raises(
             (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
         ):
-            trusted.require(stale_id)
+            trusted.require(stale_id, authority=operation)
         with pytest.raises(
             (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
         ):
-            trusted.values()
+            trusted.values(authority=operation)
 
 
 def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_trusted(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """A catalogue not written under the current schema is never handed to the trusted decode."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
         original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
-        repo.save(original)
+        repo.save(original, operation=operation)
         (invoice_id,) = original.invoices
 
         def restamp_and_renumber(envelope: dict[str, Any]) -> None:
@@ -170,11 +175,11 @@ def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_
         _mutate_stored(profile, invoice_id, restamp_and_renumber)
 
         with pytest.raises(EnvelopeVersionError):
-            repo.load_authenticated()
+            repo.load_authenticated(operation=operation)
 
 
 def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
-    tmp_path: Path, operation: GovernedFactSource
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """The ownership guard reads every stored record's bucket, validated or not."""
     from .....domain.invoices.errors import InvoicePersistenceError
@@ -189,7 +194,7 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
             authority=operation,
             bucket_id=profile.bucket_id,
         )
-        repo.save(catalogue)
+        repo.save(catalogue, operation=operation)
         _first, second = catalogue.invoices
 
         def attribute_elsewhere(envelope: dict[str, Any]) -> None:
@@ -198,7 +203,7 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
         _mutate_stored(profile, second, attribute_elsewhere)
 
         with pytest.raises(InvoicePersistenceError, match="carries invoices attributed to"):
-            repo.load_authenticated()
+            repo.load_authenticated(operation=operation)
 
 
 _ENTRY_POINT: Final = "decode_authenticated_invoice_catalogue"

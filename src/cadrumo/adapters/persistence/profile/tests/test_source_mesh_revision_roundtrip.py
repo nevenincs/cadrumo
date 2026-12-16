@@ -242,7 +242,9 @@ def test_row_casilla_materialization_roundtrips_only_through_encrypted_revision(
     assert "row_casilla_provenance" not in original.model_dump_json()
 
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     assert repository.load(operation=operation).get(original.calculation_revision_id) == original
 
@@ -271,7 +273,9 @@ def test_closed_record_rows_survive_real_encrypted_storage(
 ) -> None:
     original = _revision_with_closed_rows()
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     loaded = repository.load(operation=operation).get(original.calculation_revision_id)
     assert loaded == original
     assert loaded is not None
@@ -292,7 +296,9 @@ def test_changed_closed_rows_are_refused_at_encrypted_load(
 ) -> None:
     original = _revision_with_closed_rows()
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def mutate(document: dict[str, Any]) -> None:
         saved = next(iter(document["payload"]["revisions"].values()))
@@ -345,7 +351,9 @@ def test_row_source_identity_roundtrips_only_through_encrypted_revision(
     repository = _repository_with_parent_work_unit(secure_objects)
 
     assert canary not in original.model_dump_json()
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     database_path = Path(str(secure_objects._engine.url.database))
     wal_path = database_path.with_name(database_path.name + "-wal")
     at_rest = database_path.read_bytes() + (wal_path.read_bytes() if wal_path.exists() else b"")
@@ -421,7 +429,9 @@ def test_row_casilla_secure_contract_refuses_missing_or_duplicate_coordinates(
         with_row_materialization=True,
     )
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     mutate_encrypted_secure_object_json(
         secure_objects._engine,
         row_statement=_calculation_row_statement(),
@@ -449,7 +459,9 @@ def test_row_source_identity_corruption_is_value_free(
         ),
     )
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     mutate_encrypted_secure_object_json(
         secure_objects._engine,
         row_statement=_calculation_row_statement(),
@@ -475,7 +487,9 @@ def test_source_provenance_roundtrips_through_encrypted_revision(
     original = _revision(provenance)
     repository = _repository_with_parent_work_unit(secure_objects)
 
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     loaded = (
         CalculationRevisionCatalogueRepository(objects=secure_objects)
         .load(operation=operation)
@@ -545,7 +559,9 @@ def test_legacy_source_provenance_without_required_identity_is_rejected_at_encry
 
     original = _revision(_source_provenance())
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def tamper(envelope: dict[str, Any]) -> None:
         row = envelope["payload"]["revisions"][original.calculation_revision_id]["source_provenance"][0]
@@ -572,7 +588,9 @@ def test_source_provenance_blank_source_ref_payload_rejected_at_load(
 
     original = _revision(_source_provenance())
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def tamper(envelope: dict[str, Any]) -> None:
         revision_dict = envelope["payload"]["revisions"][original.calculation_revision_id]
@@ -601,7 +619,9 @@ def test_source_provenance_dropped_dependency_treatment_breaks_content_identity(
 
     original = _revision(_source_provenance())
     repository = _repository_with_parent_work_unit(secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def tamper(envelope: dict[str, Any]) -> None:
         revision_dict = envelope["payload"]["revisions"][original.calculation_revision_id]

@@ -25,6 +25,7 @@ from .....core.errors.error_codes import resolve_error_message
 from .....core.errors.hierarchy import CadrumoError
 from .....core.i18n.render import tr
 from .....core.operations import OperationEffect
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...account import AccountSessionExpiredError
 from ...operations.outcome import OperationOutcomeUnknownError
@@ -102,8 +103,8 @@ async def _add(pilot: Pilot[None], screen: LedgerOwnAccountsScreen, label: str, 
 
 
 @pytest.mark.asyncio
-async def test_own_account_setup_adds_edits_designates_and_closes_masked() -> None:
-    door = MemoryOwnAccountDoor()
+async def test_own_account_setup_adds_edits_designates_and_closes_masked(operation: PinnedAuthorityOperation) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -164,8 +165,10 @@ async def test_own_account_setup_adds_edits_designates_and_closes_masked() -> No
 
 
 @pytest.mark.asyncio
-async def test_own_account_review_refuses_an_invalid_iban_before_anything_is_sent() -> None:
-    door = MemoryOwnAccountDoor()
+async def test_own_account_review_refuses_an_invalid_iban_before_anything_is_sent(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -182,8 +185,10 @@ async def test_own_account_review_refuses_an_invalid_iban_before_anything_is_sen
 
 
 @pytest.mark.asyncio
-async def test_own_account_removal_shows_the_typed_refusal_and_keeps_the_account() -> None:
-    door = MemoryOwnAccountDoor()
+async def test_own_account_removal_shows_the_typed_refusal_and_keeps_the_account(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -201,8 +206,10 @@ async def test_own_account_removal_shows_the_typed_refusal_and_keeps_the_account
 
 
 @pytest.mark.asyncio
-async def test_own_account_screen_discards_account_facts_when_the_session_is_lost() -> None:
-    door = MemoryOwnAccountDoor()
+async def test_own_account_screen_discards_account_facts_when_the_session_is_lost(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -222,8 +229,8 @@ async def test_own_account_screen_discards_account_facts_when_the_session_is_los
 class _RereadRefusedDoor(MemoryOwnAccountDoor):
     """Applies every write, then refuses the register reads that follow it."""
 
-    def __init__(self, reread_error: CadrumoError) -> None:
-        super().__init__()
+    def __init__(self, reread_error: CadrumoError, *, authority: PinnedAuthorityOperation) -> None:
+        super().__init__(authority=authority)
         self.reread_error = reread_error
         self.written = False
 
@@ -243,8 +250,10 @@ class _RereadRefusedDoor(MemoryOwnAccountDoor):
     [RefusalError(RefusalCode.DRAINING), AccountSessionExpiredError()],
     ids=["refused", "session-lost"],
 )
-async def test_a_saved_change_whose_register_reread_fails_is_said_to_be_saved(reread_error: CadrumoError) -> None:
-    door = _RereadRefusedDoor(reread_error)
+async def test_a_saved_change_whose_register_reread_fails_is_said_to_be_saved(
+    reread_error: CadrumoError, operation: PinnedAuthorityOperation
+) -> None:
+    door = _RereadRefusedDoor(reread_error, authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -274,8 +283,8 @@ _UNKNOWN = OperationOutcomeUnknownError(operation_id="e" * 64, effect=OperationE
 class _UnknownWriteDoor(MemoryOwnAccountDoor):
     """Applies each write but loses its outcome, then holds the register read that follows until released."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, *, authority: PinnedAuthorityOperation) -> None:
+        super().__init__(authority=authority)
         self.written = False
         self.reread_started = asyncio.Event()
         self.reread_release = asyncio.Event()
@@ -293,8 +302,10 @@ class _UnknownWriteDoor(MemoryOwnAccountDoor):
 
 
 @pytest.mark.asyncio
-async def test_an_own_account_write_with_an_unknown_outcome_drops_its_secrets_and_rereads_the_register() -> None:
-    door = _UnknownWriteDoor()
+async def test_an_own_account_write_with_an_unknown_outcome_drops_its_secrets_and_rereads_the_register(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = _UnknownWriteDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -344,8 +355,10 @@ class _ContractBreakingDoor(MemoryOwnAccountDoor):
 
 
 @pytest.mark.asyncio
-async def test_an_own_account_write_that_fails_unexpectedly_does_not_stay_in_flight() -> None:
-    door = _ContractBreakingDoor()
+async def test_an_own_account_write_that_fails_unexpectedly_does_not_stay_in_flight(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = _ContractBreakingDoor(authority=operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -364,8 +377,10 @@ async def test_an_own_account_write_that_fails_unexpectedly_does_not_stay_in_fli
 
 
 @pytest.mark.asyncio
-async def test_ledger_overview_opens_own_account_setup_when_its_door_is_injected() -> None:
-    door = MemoryOwnAccountDoor()
+async def test_ledger_overview_opens_own_account_setup_when_its_door_is_injected(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),

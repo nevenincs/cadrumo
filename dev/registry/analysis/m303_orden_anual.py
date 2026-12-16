@@ -59,9 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     # here exactly as any other registry validation scopes them. Without it
     # every fact-backed check below refuses for want of an authority rather
     # than for anything the corpus actually says.
-    with validating_governed_facts(
-        CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
-    ):
+    candidate = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
+    with validating_governed_facts(candidate):
         source_root = bundled_path()
         manifest_path = _manifest_path()
         artefact_path = _census_artefact_path()
@@ -70,20 +69,24 @@ def main(argv: list[str] | None = None) -> int:
                 manifest_path=manifest_path,
                 source_root=source_root,
                 sources=catalogues.sources,
+                authority=candidate,
             )
             check_m303_annual_orden_census_artefact(
                 artefact_path=artefact_path,
                 source_root=source_root,
                 sources=catalogues.sources,
+                authority=candidate,
             )
             return 0
         manifest_path.write_text(
-            render_m303_annual_orden_manifest(source_root=source_root, sources=catalogues.sources),
+            render_m303_annual_orden_manifest(source_root=source_root, sources=catalogues.sources, authority=candidate),
             encoding="utf-8",
             newline="\n",
         )
         artefact_path.write_text(
-            render_m303_annual_orden_census_artefact(source_root=source_root, sources=catalogues.sources),
+            render_m303_annual_orden_census_artefact(
+                source_root=source_root, sources=catalogues.sources, authority=candidate
+            ),
             encoding="utf-8",
             newline="\n",
         )

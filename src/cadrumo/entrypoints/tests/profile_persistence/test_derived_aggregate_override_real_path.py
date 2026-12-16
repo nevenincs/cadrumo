@@ -44,6 +44,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -131,11 +132,11 @@ def _active_profile(tmp_path: Path) -> Iterator[None]:
     are stored exactly as ``config profile descendiente add`` would store them.
     """
     with (
-        bundled_indexed_authority().operation(),
+        bundled_indexed_authority().operation() as operation,
         isolated_profile_storage_root(tmp_path=tmp_path),
         open_test_profile_session(_BUCKET),
     ):
-        overrides = dict(descendant_facts_from_list(eligible_descendants()))
+        overrides = dict(descendant_facts_from_list(eligible_descendants(), authority=operation))
         # The surrounding renta facts the M100 annual revision needs to evaluate at
         # all. None of them touches the Art. 58 aggregate; they exist so the
         # calculation reaches casilla 0513 rather than refusing earlier.
@@ -204,6 +205,7 @@ def _store_sentinel_at_derived_path() -> None:
         (UserProfileFact(path=_DERIVED_PATH, value=_SENTINEL),),
         require_complete=False,
         schema=published_profile_schema(),
+        authority=pinned_operation_for_tests(),
     )
 
 

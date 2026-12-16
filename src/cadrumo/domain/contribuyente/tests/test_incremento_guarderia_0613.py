@@ -25,6 +25,7 @@ from datetime import date
 import pytest
 
 from ....core.errors.hierarchy import ProfileAnswerTypeError
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..descendant import DescendantInfo
 from ..descendant_facts import (
@@ -77,7 +78,9 @@ class TestGastosGuarderiaFactPersistence:
     everything the injector needs to recompute the sum.
     """
 
-    def test_aggregate_is_not_emitted_even_when_eligible_hijos_have_gastos(self) -> None:
+    def test_aggregate_is_not_emitted_even_when_eligible_hijos_have_gastos(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The engine-owned aggregate never reaches the write door.
 
         Inverted: this previously asserted the summed aggregate was stored. The
@@ -88,20 +91,20 @@ class TestGastosGuarderiaFactPersistence:
             _hijo_guarderia(2500),
             _hijo_guarderia(4000),
         )
-        facts = dict(descendant_facts_from_list(hijos))
+        facts = dict(descendant_facts_from_list(hijos, authority=operation))
         assert "renta_family.gastos_guarderia_reales_2024" not in facts
 
-    def test_per_child_gastos_survive_for_the_injector_to_sum(self) -> None:
+    def test_per_child_gastos_survive_for_the_injector_to_sum(self, operation: PinnedAuthorityOperation) -> None:
         """Each eligible child's own figure is stored, which is what the injector reads."""
         hijos = (
             _hijo_guarderia(2500),
             _hijo_guarderia(4000),
         )
-        facts = dict(descendant_facts_from_list(hijos))
+        facts = dict(descendant_facts_from_list(hijos, authority=operation))
         assert facts["renta_family.descendiente.0.gastos_guarderia"] == "2500"
         assert facts["renta_family.descendiente.1.gastos_guarderia"] == "4000"
 
-    def test_a_non_eligible_child_still_stores_its_own_gastos(self) -> None:
+    def test_a_non_eligible_child_still_stores_its_own_gastos(self, operation: PinnedAuthorityOperation) -> None:
         """Eligibility filtering is the injector's job, not the projection's.
 
         The projection is a faithful record of what the operator declared. Which
@@ -109,11 +112,11 @@ class TestGastosGuarderiaFactPersistence:
         injector answers at calculate time, against the filing year it is
         computing rather than a year baked into the stored facts.
         """
-        facts = dict(descendant_facts_from_list((_hijo_guarderia(1850), _hijo_no_menor_3(9999))))
+        facts = dict(descendant_facts_from_list((_hijo_guarderia(1850), _hijo_no_menor_3(9999)), authority=operation))
         assert facts["renta_family.descendiente.0.gastos_guarderia"] == "1850"
         assert facts["renta_family.descendiente.1.gastos_guarderia"] == "9999"
 
-    def test_roundtrip_gastos_via_facts(self) -> None:
+    def test_roundtrip_gastos_via_facts(self, operation: PinnedAuthorityOperation) -> None:
         """gastos_guarderia_euros survives descendant_facts_from_list → descendant_list_from_facts roundtrip."""
         original = (
             DescendantInfo(
@@ -121,9 +124,9 @@ class TestGastosGuarderiaFactPersistence:
                 gastos_guarderia_euros=1500,
             ),
         )
-        facts = dict(descendant_facts_from_list(original))
+        facts = dict(descendant_facts_from_list(original, authority=operation))
         assert facts["renta_family.descendiente.0.gastos_guarderia"] == "1500"
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=operation)
         assert len(reloaded) == 1
         assert reloaded[0].gastos_guarderia_euros == 1500
 
@@ -136,18 +139,24 @@ class TestGastosGuarderiaFactPersistence:
 class TestParseDescendienteFlagGastosGuarderia:
     """parse_descendiente_flag must accept GASTOS_GUARDERIA= and validate >= 0."""
 
-    def test_gastos_accepted(self) -> None:
-        d = parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=1500")
+    def test_gastos_accepted(self, operation: PinnedAuthorityOperation) -> None:
+        d = parse_descendiente_flag(
+            f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=1500", authority=operation
+        )
         assert d.gastos_guarderia_euros == 1500
 
-    def test_gastos_zero_accepted(self) -> None:
-        d = parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=0")
+    def test_gastos_zero_accepted(self, operation: PinnedAuthorityOperation) -> None:
+        d = parse_descendiente_flag(
+            f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=0", authority=operation
+        )
         assert d.gastos_guarderia_euros == 0
 
-    def test_gastos_absent_defaults_to_zero(self) -> None:
-        d = parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()}")
+    def test_gastos_absent_defaults_to_zero(self, operation: PinnedAuthorityOperation) -> None:
+        d = parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()}", authority=operation)
         assert d.gastos_guarderia_euros == 0
 
-    def test_gastos_negative_raises(self) -> None:
+    def test_gastos_negative_raises(self, operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(ProfileAnswerTypeError, match="GASTOS_GUARDERIA"):
-            parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=-1")
+            parse_descendiente_flag(
+                f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},GASTOS_GUARDERIA=-1", authority=operation
+            )

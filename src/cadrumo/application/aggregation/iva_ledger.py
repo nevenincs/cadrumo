@@ -60,7 +60,10 @@ from ...domain.bienes_inversion.register import (
     validate_investment_asset_reciprocity,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import (
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_deduction_catalogue import (
     is_iva_deduction_kind,
@@ -674,17 +677,17 @@ def aggregate_iva_ledger_observations_from_repositories(
     # for those rows. A period with no calendar span falls back to the
     # unfiltered load.
     if not period.has_date_span():
-        window = repository.load()
+        window = repository.load(operation=operation)
         out_of_window_summary = None
     else:
-        date_partition = repository.partition_by_date_range(period.start_date, period.end_date)
+        date_partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)
         window = date_partition.in_window
         out_of_window_summary = (
             date_partition.out_of_window_summary
             or OutOfWindowTransactionSummary.from_index_entries(date_partition.out_of_window)
         )
     invoice_side = period_invoice_iva_side(
-        tuple(invoice_reader.load()),
+        tuple(invoice_reader.load(operation=operation).values()),
         bucket_id=bucket_id,
         period=period,
         window=window,
@@ -705,6 +708,7 @@ def aggregate_iva_ledger_observations_from_repositories(
                 filing_year=period.filing_year,
                 investment_asset_register=investment_asset_register,
                 repository=repository,
+                operation=operation,
             )
             if period.has_date_span()
             else None
@@ -731,6 +735,7 @@ def _register_acquisition_rows_outside_window(
     filing_year: int,
     investment_asset_register: BienesInversionIvaRegister | None,
     repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Read the filing year's register-named acquisition rows a period window left out.
 
@@ -740,15 +745,15 @@ def _register_acquisition_rows_outside_window(
     simply absent from the result, and the reciprocity contract refuses it.
     """
     if investment_asset_register is None:
-        return TransactionCatalogue.from_transactions(())
+        return TransactionCatalogue.from_transactions((), authority=operation)
     outside_ids = {
         record.acquisition_ledger_id
         for record in investment_asset_register.records
         if record.acquisition_year == filing_year and catalogue.get(record.acquisition_ledger_id) is None
     }
     if not outside_ids:
-        return TransactionCatalogue.from_transactions(())
-    return repository.load_by_ids(outside_ids)
+        return TransactionCatalogue.from_transactions((), authority=operation)
+    return repository.load_by_ids(outside_ids, operation=operation)
 
 
 def _validate_investment_asset_authority(
@@ -804,6 +809,7 @@ def _validate_investment_asset_authority(
         ledger_profile_id=ledger_profile_id,
         asset_profile_id=investment_asset_profile_id,
         filing_year=period.filing_year,
+        authority=operation,
     )
 
 
@@ -1072,7 +1078,7 @@ def _active_prorrata_apportionment(
     with no whole-entity entry).
     """
     register = require_prorrata_register_coordinates_current(
-        prorrata_register_repository.load(),
+        prorrata_register_repository.load(operation=operation),
         operation=operation,
     )
     base = sector_scoped_apportionment(register, ejercicio, sector_id=None, operation=operation)
@@ -1101,10 +1107,13 @@ def _active_prorrata_apportionment(
                 context=facts,
             )
         sector_apportionments_list.append(
-            IvaLedgerSectorApportionment(
-                sector_id=sector_id,
-                percentage=sector.percentage,
-                regime=sector.regime,
+            validate_governed_model(
+                IvaLedgerSectorApportionment(
+                    sector_id=sector_id,
+                    percentage=sector.percentage,
+                    regime=sector.regime,
+                ),
+                authority=operation,
             )
         )
     sector_apportionments = tuple(sector_apportionments_list)
@@ -1126,15 +1135,18 @@ def sector_scoped_apportionment(
     entry = register.entry_for(ejercicio, sector_id=sector_id)
     if entry is None or not regime_apportions_deduction(entry.regime, authority=operation):
         return None
-    resolution = register.resolve_provisional(ejercicio, sector_id=sector_id)
+    resolution = register.resolve_provisional(ejercicio, sector_id=sector_id, authority=operation)
     if resolution.percentage is None or resolution.provenance is None:
         return None
-    return IvaLedgerProrrataApportionment(
-        percentage=resolution.percentage,
-        provenance=resolution.provenance,
-        regime=entry.regime,
-        source_observation_ref=entry.source_observation_ref,
-        authorisation_reference=entry.authorisation_reference,
+    return validate_governed_model(
+        IvaLedgerProrrataApportionment(
+            percentage=resolution.percentage,
+            provenance=resolution.provenance,
+            regime=entry.regime,
+            source_observation_ref=entry.source_observation_ref,
+            authorisation_reference=entry.authorisation_reference,
+        ),
+        authority=operation,
     )
 
 

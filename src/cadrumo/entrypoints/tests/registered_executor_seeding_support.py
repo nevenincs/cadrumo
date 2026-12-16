@@ -258,6 +258,7 @@ def _seeded_ledger_track_with_finalized_participation(profile_id: UUID, *, opera
         ),
         ports=ledger_ports,
         occurred_at=now(),
+        operation=operation,
     )
     transaction_id = created.ref.transaction_id
     # The wallet decision goes through the production reconciliation: the AEAT
@@ -620,7 +621,7 @@ def registered_executor_seeding_prorrata_case(
     )
 
 
-def seed_conformance_invoice(profile_id: UUID) -> Invoice:
+def seed_conformance_invoice(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> Invoice:
     """Persist one domain-valid invoice for registered catalogue read scenarios."""
     invoice = Invoice.model_validate(
         {
@@ -649,5 +650,7 @@ def seed_conformance_invoice(profile_id: UUID) -> Invoice:
             ),
         }
     )
-    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation
+    )
     return invoice

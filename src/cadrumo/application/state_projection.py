@@ -178,9 +178,11 @@ def _taxpayer_profile_from_state(
 
     record = state.active_profile_record(operation=operation)
     if record is None:
-        return projection_for_taxpayer({})
+        return projection_for_taxpayer({}, authority=operation)
     # A read: an unanswered IVA question leaves the windows it decides undecided, not the projection failed.
-    return projection_for_taxpayer(record, schema=operation.profile_schema(), withhold_unanswered_iva_block=True)
+    return projection_for_taxpayer(
+        record, schema=operation.profile_schema(), withhold_unanswered_iva_block=True, authority=operation
+    )
 
 
 def build_pending_obligations(
@@ -347,6 +349,7 @@ def _modelo_profile_refusal(
         modelo=request.modelo,
         filing_year=request.filing_year,
         period=period,
+        authority=operation,
     )
     if setup_verdict is not None:
         return (
@@ -727,7 +730,9 @@ def _missing_calculation_bindings_for_readiness(
     else:
         profile_resolved = set(profile_resolved_binding_ids(profile_resolution))
 
-    wallet_binding_ids = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo, revision_id=revision.id)
+    wallet_binding_ids = iva_wallet_owned_binding_ids_for_revision(
+        modelo_id=modelo, revision_id=revision.id, authority=operation
+    )
     wallet_ready = (
         any(binding.id in wallet_binding_ids for binding in revision.bindings)
         and (calculation_ports_for := read_ports.calculation_ports_for) is not None

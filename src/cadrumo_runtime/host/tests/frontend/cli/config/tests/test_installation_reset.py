@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from click.testing import Result
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT, administration_subject
@@ -157,6 +158,7 @@ def _installed(
             passphrase=PROFILE_INPUT,
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         close_active_bucket_session()
         with (
@@ -182,6 +184,7 @@ def _profile_under_another_root(tmp_path: Path) -> tuple[Path, UUID]:
             passphrase=PROFILE_INPUT,
             profile_create_context=create,
             profile_decode_context=decode,
+            authority=pinned_operation_for_tests(),
         )
         close_active_bucket_session()
     return root, UUID(registered.profile_id)
@@ -453,6 +456,7 @@ def test_a_resume_of_a_complete_journal_returns_it_and_drains_nobody(tmp_path: P
                 passphrase=PROFILE_INPUT,
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             ).profile_id
         )
         close_active_bucket_session()

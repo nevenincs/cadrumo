@@ -57,7 +57,7 @@ def iae_activity_groups(
     fact_id: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return the IAE groups the named entity-set fact declares on ``effective_date``.
 
@@ -87,7 +87,7 @@ def activity_group_membership(
     *,
     fact_id: str,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ActivityGroupMembership:
     """Return whether the declared activities fall in the named IAE group set.
 

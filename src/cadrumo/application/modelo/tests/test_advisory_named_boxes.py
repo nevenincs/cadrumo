@@ -53,7 +53,7 @@ def test_a_zero_cuota_beside_a_positive_base_names_both_boxes(*, operation: Pinn
             base, cuota = _ids(predicate.expression)
             values = {base: Decimal("21000.00"), cuota: Decimal(0)}
 
-            assert evaluate_advisory_predicate_fires(predicate.expression, values)
+            assert evaluate_advisory_predicate_fires(predicate.expression, values, authority=operation)
             finding = advisory_predicate_finding(predicate, values)
 
             assert finding.message_locale_key == "application.modelo.findings.advisory_box_zero_while_source_positive"

@@ -5619,6 +5619,8 @@ application:
         y se han indicado %{count}.
       descendant_value_invalid: El descendiente %{row} indica un valor que la declaración
         no admite; revisa sus fechas, importes y respuestas de sí o no.
+      field_value_governed_row: El campo %{field} solo se cambia desde el apartado
+        %{door}, que guarda cada fila completa y comprobada. No se ha guardado nada.
       field_value_invalid: El campo %{field} no admite este valor. No se ha guardado
         nada.
       field_value_outside_choices: 'El campo %{field} solo admite estos valores: %{choices}.

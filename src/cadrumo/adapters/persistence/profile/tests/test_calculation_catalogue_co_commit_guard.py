@@ -77,15 +77,16 @@ def test_a_co_commit_carrying_a_stale_revision_is_refused(tmp_path: Path) -> Non
         with bundled_indexed_authority().operation() as operation:
             _, stale_revision_id = repository.load_revisioned(operation=operation)
 
-        # A real intervening write by another holder of the same row.
-        _repository().save(CalculationRevisionCatalogue())
+            # A real intervening write by another holder of the same row.
+            _repository().save(CalculationRevisionCatalogue(), operation=operation)
 
-        with pytest.raises(SecureObjectRevisionConflictError):
-            repository.save_with_secure_object_writes(
-                CalculationRevisionCatalogue(),
-                (),
-                expected_revision_id=stale_revision_id,
-            )
+            with pytest.raises(SecureObjectRevisionConflictError):
+                repository.save_with_secure_object_writes(
+                    CalculationRevisionCatalogue(),
+                    (),
+                    expected_revision_id=stale_revision_id,
+                    operation=operation,
+                )
 
 
 def test_a_co_commit_carrying_the_current_revision_lands(tmp_path: Path) -> None:
@@ -99,11 +100,12 @@ def test_a_co_commit_carrying_the_current_revision_lands(tmp_path: Path) -> None
         with bundled_indexed_authority().operation() as operation:
             _, revision_id = repository.load_revisioned(operation=operation)
 
-        repository.save_with_secure_object_writes(
-            CalculationRevisionCatalogue(),
-            (),
-            expected_revision_id=revision_id,
-        )
+            repository.save_with_secure_object_writes(
+                CalculationRevisionCatalogue(),
+                (),
+                expected_revision_id=revision_id,
+                operation=operation,
+            )
 
         assert repository.exists()
 
@@ -118,8 +120,9 @@ def test_an_omitted_revision_still_writes(tmp_path: Path) -> None:
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
         repository = _repository()
-        _repository().save(CalculationRevisionCatalogue())
+        with bundled_indexed_authority().operation() as operation:
+            _repository().save(CalculationRevisionCatalogue(), operation=operation)
 
-        repository.save_with_secure_object_writes(CalculationRevisionCatalogue(), ())
+            repository.save_with_secure_object_writes(CalculationRevisionCatalogue(), (), operation=operation)
 
         assert repository.exists()

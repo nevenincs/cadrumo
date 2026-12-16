@@ -223,7 +223,7 @@ def _persist_exported_draft(
         _emit_export_event,
         command=command,
         work_unit=work_unit,
-        export_cited_values_digest=export_cited_values_digest(inputs, approved),
+        export_cited_values_digest=export_cited_values_digest(inputs, approved, authority=operation),
         iva_wallet_provenance=iva_wallet_provenance,
         resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
@@ -841,10 +841,9 @@ def _require_modelo_export_clean_state(
         taxpayer_tax_id=workflow_profile.tax_id,
         activity_start_date=workflow_profile.activity_start_date,
         modelo_202_modality=derive_modelo_202_modality(
-            workflow_profile,
-            effective_date=date(work_unit.filing_year, 12, 31),
+            workflow_profile, effective_date=date(work_unit.filing_year, 12, 31), authority=operation
         ).modality,
-        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile),
+        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile, authority=operation),
         workflow_profile=workflow_profile,
         target_revision=revision,
         work_unit_repository=export_ports.work_unit,
@@ -915,6 +914,7 @@ def _prepare_modelo_export(
         work_unit,
         retencion_ports=export_ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.EXPORT,
+        authority=operation,
     )
     require_modelo_193_settled_row_amount_authority(
         work_unit, revision, stage=Modelo193SettledRowStage.EXPORT, operation=operation

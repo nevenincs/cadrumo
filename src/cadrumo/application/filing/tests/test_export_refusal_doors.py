@@ -7,8 +7,10 @@ operation error detail uses.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.operator_action_enums import NoRecoveryOutcome
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_base import CasillaDataType
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition
 from ....domain.filing.errors import (
@@ -34,9 +36,11 @@ def _outcome(error: BaseException) -> NoRecoveryOutcome | None:
     return verdict.no_recovery_outcome
 
 
-def test_a_value_the_filer_stated_in_an_unreadable_form_is_the_filers_decision() -> None:
+def test_a_value_the_filer_stated_in_an_unreadable_form_is_the_filers_decision(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(FilingExportValidationError) as raised:
-        format_xml_dictionary_value("P102", "abc")
+        format_xml_dictionary_value("P102", "abc", authority=operation)
 
     assert _outcome(raised.value) is NoRecoveryOutcome.OPERATOR_DECISION
 
@@ -97,6 +101,6 @@ def test_a_package_version_without_an_aux_wire_form_is_terminal(monkeypatch: pyt
     monkeypatch.setattr(software_identity, "PACKAGE_VERSION", "not-a-release")
 
     with pytest.raises(FilingExportValidationError) as raised:
-        aeat_aux_version()
+        aeat_aux_version(authority=pinned_operation_for_tests())
 
     assert _outcome(raised.value) is NoRecoveryOutcome.TERMINAL

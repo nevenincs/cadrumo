@@ -33,6 +33,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
@@ -78,6 +79,7 @@ def test_bucket_created_through_the_sanctioned_door_can_read_records(tmp_path: P
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         assert outcome.setup_state is ProfileSetupState.INCOMPLETE
 
@@ -120,6 +122,7 @@ def test_the_same_reads_refuse_before_authentication(tmp_path: Path) -> None:
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         close_active_profile_record_session()
         close_active_bucket_session()
@@ -149,6 +152,7 @@ def test_readback_depends_on_the_on_disk_custody_envelope(tmp_path: Path) -> Non
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
         envelope = (

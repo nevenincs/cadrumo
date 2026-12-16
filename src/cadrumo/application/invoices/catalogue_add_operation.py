@@ -20,7 +20,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
     resolve_invoice_legal_classification_catalogue,
@@ -75,6 +75,7 @@ from .catalogue_creation_ports import (
 )
 from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .simplificada_advisory import SimplificadaTaxIdAdvisory, resolve_simplificada_tax_id_advisory
+from .source_observations import iva_category_for_operation_type
 
 _DUPLICATE_INVOICE_TRANSLATION = "application.invoices.creation.errors.duplicate_invoice"
 
@@ -225,7 +226,9 @@ async def _commit_invoice_add(
         # The stored invoice is projected under the same reach that built it: its
         # category is read on its own date, which may precede the filing years.
         with validating_governed_facts(authority_operation), reading_dated_facts_below_support():
-            snapshot = CatalogueInvoiceSnapshot.from_invoice(created.invoice, documents=documents)
+            snapshot = CatalogueInvoiceSnapshot.from_invoice(
+                created.invoice, documents=documents, authority=authority_operation
+            )
         result = InvoiceAddResult.created(
             payload.profile_id,
             invoice=snapshot,
@@ -250,6 +253,29 @@ def _resolve_invoice_add_category_catalogue(
     )
 
 
+def _stated_or_derived_category_input(
+    payload: InvoiceAddRequest,
+    *,
+    authority_operation: PinnedAuthorityOperation,
+) -> str | None:
+    """Return the category the operator stated, else the one a stated 349 clave declares.
+
+    A stated category wins: the derivation only keeps an intracomunitaria from
+    being left ungrounded when the operator states the clave alone.
+    """
+    if payload.iva_category is not None:
+        return payload.iva_category
+    if payload.operation_type is None:
+        return None
+    with validating_governed_facts(authority_operation):
+        derived = iva_category_for_operation_type(
+            payload.operation_type,
+            effective_date=payload.operation_date or payload.issued_at,
+            authority=authority_operation,
+        )
+    return None if derived is None else str(derived)
+
+
 def _invoice_add_category(
     category_input: str | None,
     category_catalogue: IvaCategoryCatalogue | None,
@@ -267,8 +293,10 @@ def _invoice_add_category(
     return category
 
 
-def _resolve_invoice_add_class_catalogue(class_input: str | None) -> InvoiceLegalClassificationCatalogue | None:
-    return resolve_invoice_legal_classification_catalogue() if class_input is not None else None
+def _resolve_invoice_add_class_catalogue(
+    class_input: str | None, *, authority: GovernedFactSource
+) -> InvoiceLegalClassificationCatalogue | None:
+    return resolve_invoice_legal_classification_catalogue(authority=authority) if class_input is not None else None
 
 
 def _invoice_add_class(
@@ -327,9 +355,9 @@ def declared_invoice_category(
     )
 
 
-def declared_invoice_class(class_input: str | None) -> InvoiceClass | None:
+def declared_invoice_class(class_input: str | None, *, authority: GovernedFactSource) -> InvoiceClass | None:
     """Read a stated invoice class as add reads it, under the governed scope the caller holds."""
-    return _invoice_add_class(class_input, _resolve_invoice_add_class_catalogue(class_input))
+    return _invoice_add_class(class_input, _resolve_invoice_add_class_catalogue(class_input, authority=authority))
 
 
 def invoice_date_outside_registry_support(on_date: date, operation: PinnedAuthorityOperation) -> bool:
@@ -344,7 +372,11 @@ def invoice_add_lease(
 ) -> BusinessPremisesLease | None:
     """Re-enter the domain owner for the lease the transport carries as plain text."""
     with validating_governed_facts(authority_operation):
-        return None if payload.business_premises_lease is None else payload.business_premises_lease.to_domain()
+        return (
+            None
+            if payload.business_premises_lease is None
+            else payload.business_premises_lease.to_domain(authority=authority_operation)
+        )
 
 
 def _elected_period(value: str | None) -> Period | None:
@@ -380,22 +412,23 @@ def build_invoice_from_add_request(
     This is the whole of acceptance short of the commit, and it touches no repository.
     """
     effective_date = payload.operation_date or payload.issued_at
+    category_input = _stated_or_derived_category_input(payload, authority_operation=authority_operation)
     with validating_governed_facts(authority_operation):
         # Resolve required vocabularies before validating request membership so
         # corrupt authority remains a registry failure, not input validation.
-        rate_slots = iva_rate_slots_on(effective_date) if payload.lines else ()
+        rate_slots = iva_rate_slots_on(effective_date, authority=authority_operation) if payload.lines else ()
         rate_kind_catalogue = _resolve_invoice_add_rate_kind_catalogue(
             payload.lines,
             effective_date=effective_date,
             authority_operation=authority_operation,
         )
         category_catalogue = _resolve_invoice_add_category_catalogue(
-            payload.iva_category,
+            category_input,
             effective_date=effective_date,
             authority_operation=authority_operation,
         )
-        class_catalogue = _resolve_invoice_add_class_catalogue(payload.invoice_class)
-        iva_category = _invoice_add_category(payload.iva_category, category_catalogue)
+        class_catalogue = _resolve_invoice_add_class_catalogue(payload.invoice_class, authority=authority_operation)
+        iva_category = _invoice_add_category(category_input, category_catalogue)
         invoice_class = _invoice_add_class(payload.invoice_class, class_catalogue)
         lines = _invoice_add_lines(
             payload.lines,
@@ -457,7 +490,8 @@ def prepare_invoice_add(
     authority_operation: PinnedAuthorityOperation,
 ) -> tuple[CatalogueCreationPorts, Invoice, bool]:
     """Build the invoice, ports and advisory flag for an invoice add request."""
-    if payload.iva_category is None:
+    category_input = _stated_or_derived_category_input(payload, authority_operation=authority_operation)
+    if category_input is None:
         # No line fact places the operation in a territory or regime, and an
         # invoice without a category is counted under none, so the add asks for it.
         raise InvoiceValidationError(
@@ -467,7 +501,7 @@ def prepare_invoice_add(
         )
     # The transport carries plain text; re-enter the domain owner before port creation.
     business_premises_lease = invoice_add_lease(payload, authority_operation=authority_operation)
-    ports = factory(bucket_id=profile)
+    ports = factory(bucket_id=profile, operation=authority_operation)
     # An invoice older than the filing years is still a dated record: its facts
     # are read as a projection, and filing never reaches this scope.
     with reading_dated_facts_below_support():
@@ -475,7 +509,7 @@ def prepare_invoice_add(
             with validating_governed_facts(authority_operation):
                 require_stated_iva_rate(
                     iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
-                    iva_category=payload.iva_category,
+                    iva_category=category_input,
                     on_date=payload.operation_date or payload.issued_at,
                     operation=authority_operation,
                 )

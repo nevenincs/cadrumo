@@ -69,8 +69,12 @@ class StateProjectionPersistenceAdapter:
         self._require_bucket(bucket_id)
         try:
             inspect_bucket_storage_runtime(bucket_id).require_ready()
-            transactions = TransactionCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
-            invoices = InvoiceCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
+            transactions = TransactionCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load(
+                operation=self._operation
+            )
+            invoices = InvoiceCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load(
+                operation=self._operation
+            )
             drafts = tuple(ModeloDraftRepository(bucket_id=bucket_id, objects=self._objects).iter_drafts())
             work_units = WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=self._objects).load()
             revisions = CalculationRevisionCatalogueRepository(
@@ -107,7 +111,6 @@ class StateProjectionPersistenceAdapter:
             record = ProfileRecordRepository.for_current_session(
                 pointer.bucket_id,
                 profile_decode_context=self._operation.profile_decode_context(),
-                authority=self._operation,
             ).load(pointer.bucket_id)
             return StateProjectionProfileRead(bucket_id=pointer.bucket_id, record=record)
         except ProfileAccessRefusedError:

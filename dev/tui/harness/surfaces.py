@@ -24,6 +24,7 @@ from typing import Any
 
 from textual.app import App
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tui.tests.fixture import registration_attempt
 
 
@@ -33,7 +34,8 @@ class Surface:
 
     name: str
     summary: str
-    build: Callable[[], App[Any]]
+    build: Callable[[PinnedAuthorityOperation], App[Any]]
+    """Builds the app under the one authority lease the harness holds for the whole run."""
     needs_profile: bool = False
     needs_session: bool = False
     """Whether the surface reads through the ACTIVE-profile pointer.
@@ -54,6 +56,11 @@ class Surface:
     persisted record beyond a bare profile. Entered instead of the shared
     ``needs_profile``/``needs_session`` path; a surface sets one or the
     other, never both."""
+
+
+def _unleased(build: Callable[[], App[Any]]) -> Callable[[PinnedAuthorityOperation], App[Any]]:
+    """Adapt a builder that reads no governed fact to the harness's leased build signature."""
+    return lambda _operation: build()
 
 
 def _registration() -> App[Any]:
@@ -147,6 +154,7 @@ def _manager() -> App[Any]:
             label=label,
             schema=profile_decode_context.schema,
             flow=build_setup_flow(operation),
+            authority=operation,
         )
 
     def _persist(path: str, value: str, expected_revision: int, expected_content_digest: str):
@@ -158,12 +166,14 @@ def _manager() -> App[Any]:
                 expected_revision=expected_revision,
                 expected_content_digest=expected_content_digest,
                 profile_decode_context=operation.profile_decode_context(),
+                authority=operation,
             )
             return build_profile_overview(
                 record,
                 label=label,
                 schema=operation.profile_decode_context().schema,
                 flow=build_setup_flow(operation),
+                authority=operation,
             )
 
     return ScreenHostApp(
@@ -209,25 +219,25 @@ def _declarations_surfaces() -> tuple[Surface, ...]:
         Surface(
             "declarations-portfolio",
             "Synthetic grouped filing portfolio",
-            build_grouped,
+            _unleased(build_grouped),
             interfaces=("cadrumo.entrypoints.tui.declarations.grouped.GroupedDeclarationsScreen",),
         ),
         Surface(
             "declarations-new-modelo",
             "Registry choices in the new-declaration picker",
-            build_picker_modelo,
+            _unleased(build_picker_modelo),
             interfaces=("cadrumo.entrypoints.tui.declarations.picker.NewDeclarationPicker",),
         ),
         Surface(
             "declarations-new-period",
             "Worded supported periods in the new-declaration picker",
-            build_picker_period,
+            _unleased(build_picker_period),
             interfaces=("cadrumo.entrypoints.tui.declarations.picker.NewDeclarationPicker",),
         ),
         Surface(
             "declarations-external-details",
             "Synthetic independent AEAT filing observation",
-            build_external_details,
+            _unleased(build_external_details),
             interfaces=("cadrumo.entrypoints.tui.declarations.external_details.ExternalFilingDetailsScreen",),
         ),
     )
@@ -246,7 +256,7 @@ def _profile_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"profile-{state.value}",
             f"Profile setup or editing: {state.value}",
-            partial(build_profile_fixture, state),
+            _unleased(partial(build_profile_fixture, state)),
             interfaces=profile_fixture_interfaces(state),
             provision=partial(profile_fixture_storage, state),
         )
@@ -262,7 +272,7 @@ def _ledger_own_account_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-own-accounts-{state.value}",
             f"Own bank account setup: {state.value}",
-            partial(build_own_account_fixture, state),
+            lambda operation, state=state: build_own_account_fixture(state, operation=operation),
             interfaces=own_account_fixture_interfaces(state),
         )
         for state in OwnAccountFixtureState
@@ -277,7 +287,7 @@ def _ledger_import_account_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-import-account-{state.value}",
             f"Statement import bound to an own account: {state.value}",
-            partial(build_import_account_fixture, state),
+            lambda operation, state=state: build_import_account_fixture(state, operation=operation),
             interfaces=("cadrumo.entrypoints.tui.ledger.import_flow.LedgerImportScreen",),
         )
         for state in ImportAccountFixtureState
@@ -292,7 +302,7 @@ def _ledger_entries_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-entries-{state.value}",
             f"Ledger entries and export: {state.value}",
-            partial(build_entries_fixture, state),
+            _unleased(partial(build_entries_fixture, state)),
             interfaces=entries_fixture_interfaces(state),
         )
         for state in EntriesFixtureState
@@ -311,7 +321,7 @@ def _ledger_categorisation_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-categorisation-{state.value}",
             f"Ledger categorisation: {state.value}",
-            partial(build_categorisation_fixture, state),
+            _unleased(partial(build_categorisation_fixture, state)),
             interfaces=categorisation_fixture_interfaces(state),
         )
         for state in CategorisationFixtureState
@@ -330,7 +340,7 @@ def _ledger_evidence_files_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-evidence-files-{state.value}",
             f"Ledger evidence and attachments: {state.value}",
-            partial(build_evidence_files_fixture, state),
+            _unleased(partial(build_evidence_files_fixture, state)),
             interfaces=evidence_files_fixture_interfaces(state),
         )
         for state in EvidenceFilesFixtureState
@@ -345,7 +355,7 @@ def _ledger_invoices_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-invoices-{state.value}",
             f"Ledger records, invoices and reconciliation: {state.value}",
-            partial(build_invoices_fixture, state),
+            _unleased(partial(build_invoices_fixture, state)),
             interfaces=invoices_fixture_interfaces(state),
         )
         for state in InvoicesFixtureState
@@ -360,7 +370,7 @@ def _ledger_registers_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"ledger-registers-{state.value}",
             f"Ledger registers: {state.value}",
-            partial(build_register_fixture, state),
+            _unleased(partial(build_register_fixture, state)),
             interfaces=register_fixture_interfaces(state),
         )
         for state in RegisterFixtureState
@@ -379,7 +389,7 @@ def _modelo_export_surfaces() -> tuple[Surface, ...]:
         Surface(
             f"modelo-export-{state.value}",
             f"Modelo export with an own-account choice: {state.value}",
-            partial(build_modelo_export_fixture, state),
+            lambda operation, state=state: build_modelo_export_fixture(state, operation=operation),
             interfaces=modelo_export_fixture_interfaces(state),
         )
         for state in ModeloExportFixtureState
@@ -403,7 +413,7 @@ SURFACES: dict[str, Surface] = {
         Surface(
             "registration",
             "THE REAL setup wizard, step 1: credential-first profile creation",
-            _registration,
+            _unleased(_registration),
             needs_profile=False,
             interfaces=(
                 "cadrumo.entrypoints.tui.secret.registration.RegistrationScreen",
@@ -413,14 +423,14 @@ SURFACES: dict[str, Surface] = {
         Surface(
             "login",
             "The way back into a locked profile",
-            _login,
+            _unleased(_login),
             needs_profile=True,
             interfaces=("cadrumo_runtime.host.frontend.tui.secret.runtime_login.RuntimeLoginScreen",),
         ),
         Surface(
             "manager",
             "Profile manager over the active profile",
-            _manager,
+            _unleased(_manager),
             needs_profile=True,
             needs_session=True,
             interfaces=("cadrumo.entrypoints.tui.profile.overview.ProfileManagerScreen",),

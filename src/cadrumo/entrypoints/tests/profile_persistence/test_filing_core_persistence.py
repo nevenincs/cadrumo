@@ -145,7 +145,9 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                             description="First persisted catalogue row",
                         ),
                     ),
+                    authority=_authority_operation_for_test,
                 ),
+                operation=_authority_operation_for_test,
             )
             first_basis = compute_current_approval_basis(
                 draft,
@@ -164,7 +166,9 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                             description="Second persisted catalogue row",
                         ),
                     ),
+                    authority=_authority_operation_for_test,
                 ),
+                operation=_authority_operation_for_test,
             )
             second_basis = compute_current_approval_basis(
                 draft,

@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from ...core.flows import FlowMode
 from .definition import FlowDefinition, FlowRepeatingGroup
 from .engine import FlowState, VisiblePage, first_unanswered_key, start_flow, visible_sequence
-from .validators import run_answer_validation
+from .validators import FlowValidatorChecks, run_answer_validation
 
 
 def resume_flow(
@@ -29,6 +29,7 @@ def resume_flow(
     persisted: Mapping[str, str],
     *,
     mode: FlowMode,
+    checks: FlowValidatorChecks,
 ) -> FlowState:
     """Project persisted canonical answers into a fresh, re-validated state.
 
@@ -51,7 +52,7 @@ def resume_flow(
         for entry in visible_sequence(definition, state):
             if entry.key in state.answers or entry.key not in remaining:
                 continue
-            state = _commit_persisted_answer(definition, state, entry, raw=remaining.pop(entry.key))
+            state = _commit_persisted_answer(definition, state, entry, raw=remaining.pop(entry.key), checks=checks)
             progressed = True
         if not progressed:
             break
@@ -77,6 +78,7 @@ def _commit_persisted_answer(
     entry: VisiblePage,
     *,
     raw: str,
+    checks: FlowValidatorChecks,
 ) -> FlowState:
     """Re-enter one persisted answer through the current definition's validation.
 
@@ -84,7 +86,7 @@ def _commit_persisted_answer(
     committed: it stays visible on review instead of being dropped, and it
     never lands as a committed answer the operator did not re-confirm.
     """
-    canonical, verdicts = run_answer_validation(entry.page, raw)
+    canonical, verdicts = run_answer_validation(entry.page, raw, checks=checks)
     if any(not verdict.ok for verdict in verdicts):
         return state.model_copy(update={"stale": frozenset(state.stale | {entry.key})})
     new_answers = dict(state.answers)

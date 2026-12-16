@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.document_shape import STRUCTURED_DOCUMENT_SHAPES, DocumentShape
 from .....tests.aeat_literal_fixtures import (
@@ -120,4 +121,4 @@ def test_single_invoice_parser_refuses_aeat_submission(
     """The retired batch reader cannot be reached through invoice parsing."""
     assert probe_document_shape(document) is expected_shape
     with pytest.raises(EInvoiceXmlParseError, match=expected_shape.value):
-        parse_einvoice_document(document)
+        parse_einvoice_document(document, authority=pinned_operation_for_tests())

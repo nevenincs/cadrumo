@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -61,7 +62,7 @@ def test_the_libro_registro_imports_with_no_column_resolution_failure(tmp_path: 
             bucket_id=_BUCKET_ID,
             kind=InvoiceKind.ISSUED,
             declared_country="ES",
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation),
             operation=operation,
         )
 
@@ -84,11 +85,11 @@ def test_the_retencion_amount_reaches_the_catalogue_invoice(tmp_path: Path) -> N
                 bucket_id=_BUCKET_ID,
                 kind=InvoiceKind.ISSUED,
                 declared_country="ES",
-                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation),
                 operation=operation,
             )
         assert result.created == 4
-        catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=pinned_operation_for_tests())
 
     by_number = {invoice.invoice_number: invoice for invoice in catalogue.invoices.values()}
     first = by_number["2025/0142"]

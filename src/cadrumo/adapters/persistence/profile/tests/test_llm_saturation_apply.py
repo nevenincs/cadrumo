@@ -72,7 +72,7 @@ def test_apply_persists_derived_substrate_with_llm_provenance(
 ) -> None:
     repository, events = repositories
     gross = Decimal("121.00")
-    tx_id = seed_unclassified(repository, amount=gross)
+    tx_id = seed_unclassified(repository, amount=gross, operation=operation)
     result = _saturate_and_apply(repository, events, tx_id, IvaCategory("domestic_general"))
 
     persisted = result.transaction
@@ -82,7 +82,7 @@ def test_apply_persists_derived_substrate_with_llm_provenance(
     assert persisted.taxable_base == Decimal("100.00")
     assert persisted.iva_rate == Decimal("0.21")
     assert persisted.iva_amount == Decimal("21.00")
-    reloaded = repository.load().get(tx_id)
+    reloaded = repository.load(operation=operation).get(tx_id)
     assert reloaded is not None
     assert reloaded.taxable_base is not None and reloaded.iva_amount is not None
     assert reloaded.taxable_base + reloaded.iva_amount == gross
@@ -94,7 +94,7 @@ def test_apply_non_derivable_persists_category_without_numbers(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events = repositories
-    tx_id = seed_unclassified(repository)
+    tx_id = seed_unclassified(repository, operation=operation)
     result = _saturate_and_apply(repository, events, tx_id, IvaCategory("intra_community_supply"))
 
     persisted = result.transaction
@@ -110,7 +110,7 @@ def test_apply_mixed_without_business_pct_refuses(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events = repositories
-    tx_id = seed_unclassified(repository)
+    tx_id = seed_unclassified(repository, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         suggestion = saturate_llm_classification(
             bucket_id=BUCKET,
@@ -152,7 +152,7 @@ def test_apply_mixed_uses_proposed_business_pct(
     operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events = repositories
-    tx_id = seed_unclassified(repository)
+    tx_id = seed_unclassified(repository, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         suggestion = saturate_llm_classification(
             bucket_id=BUCKET,

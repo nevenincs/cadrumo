@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
@@ -89,6 +90,7 @@ def _profile() -> UUID:
             passphrase=_PASSWORD,
             profile_create_context=authority.profile_create_context(),
             profile_decode_context=authority.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=created.profile_id,
@@ -547,7 +549,7 @@ def test_no_editable_answer_is_refused_for_a_baseline_gap_it_does_not_open(tmp_p
                 if value is None:
                     continue
                 try:
-                    validate_widget_answer(question, value)
+                    validate_widget_answer(question, value, authority=authority)
                 except WizardValidationError:
                     continue
                 try:

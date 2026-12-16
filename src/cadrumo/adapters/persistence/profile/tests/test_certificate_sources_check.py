@@ -95,7 +95,7 @@ def _describe_and_probe_omitted(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
         operation=operation,
-    ).describe()
+    ).describe(authority=operation)
     omitted_status = inspect_operator_auth(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_probe_ports=OPERATOR_PROBE_PORTS,
@@ -233,7 +233,7 @@ def test_central_provider_and_explicit_or_omitted_probes_fail_closed_without_nam
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
                 operation=_certificate_authority_operation_for_test,
-            ).describe()
+            ).describe(authority=_certificate_authority_operation_for_test)
             explicit_status = inspect_operator_auth(
                 AuthProviderKind.CERTIFICATE.value,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -360,7 +360,7 @@ def test_reregistering_active_source_keeps_resolver_provider_status_and_test_on_
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
                 operation=_certificate_authority_operation_for_test,
-            ).describe()
+            ).describe(authority=_certificate_authority_operation_for_test)
             status = inspect_operator_auth(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_probe_ports=OPERATOR_PROBE_PORTS,
@@ -491,7 +491,7 @@ def test_explicit_global_settings_path_overrides_stale_workflow_mirror_for_statu
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
             operation=operation,
-        ).describe()
+        ).describe(authority=operation)
         status = inspect_operator_auth(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_probe_ports=OPERATOR_PROBE_PORTS,
@@ -546,7 +546,7 @@ def test_central_provider_uses_configured_workflow_path_when_global_path_is_abse
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
             operation=operation,
-        ).describe()
+        ).describe(authority=operation)
 
     assert credentials.certificate_path == configured_path
     assert credentials.password is not None

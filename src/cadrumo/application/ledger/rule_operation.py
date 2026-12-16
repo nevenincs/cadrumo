@@ -63,9 +63,11 @@ from .commit_fence import (
     LedgerCommitAttemptTracker,
     TrackedLedgerTransactionRepository,
     is_guaranteed_prewrite_failure,
+    is_refused_before_any_write,
     run_with_ledger_commit_fence,
 )
 from .models import ApplyRulesAppliedRow, ApplyRulesResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_commit_access, resolve_ledger_read_access
 from .rule_contracts import (
     LedgerRuleAddExecutionResult,
@@ -178,7 +180,9 @@ async def _prepare_rule_add(
     except (ClassificationRuleError, ValidationError, ValueError) as error:
         projection = _add_validation_projection(payload.profile_id, code="invalid_pattern", error=error)
         return await _publish_add_refusal(context, projection)
-    if await asyncio.to_thread(rule_pattern_overruns_ledger, bucket_id, payload.description_pattern):
+    if await asyncio.to_thread(
+        rule_pattern_overruns_ledger, bucket_id, payload.description_pattern, operation=context.authority_operation
+    ):
         projection = _add_validation_projection(
             payload.profile_id,
             code="pattern_overrun",
@@ -360,6 +364,7 @@ class LedgerRuleApplyExecutor:
                 reaffirm=payload.reaffirm,
                 ports=ports,
                 rule_repository=repository,
+                operation=operation,
             )
         except ClassificationRuleSearchRefusedError as error:
             await context.events.effect(OperationEffect.NONE)
@@ -474,8 +479,14 @@ async def _commit_rule_apply_match(
             task_name=f"{LEDGER_RULE_APPLY_OPERATION_DEFINITION_ID}-row-{index + 1}",
             prior_commit=prior_commit,
         )
-    except (TransactionValidationError, RegistryValidationError, ValidationError, ValueError) as error:
-        if not is_guaranteed_prewrite_failure(tracker):
+    except (
+        TransactionValidationError,
+        RegistryValidationError,
+        ValidationError,
+        ValueError,
+        LedgerWriteRefusedBeforeWriteError,
+    ) as error:
+        if not (is_guaranteed_prewrite_failure(tracker) or is_refused_before_any_write(tracker)):
             raise
         effect = OperationEffect.PARTIAL if prior_commit else OperationEffect.NONE
         await context.events.effect(effect)

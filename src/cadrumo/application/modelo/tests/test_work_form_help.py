@@ -138,6 +138,7 @@ def test_a_published_locator_help_reaches_the_form_as_no_help(
         entered_casilla_ids=None,
         overridden_binding_ids=None,
         language=language,
+        authority=operation,
     )
     helps = {
         str(field.address.casilla_id): field.help

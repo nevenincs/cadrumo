@@ -24,6 +24,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.acceptance.installed_cli import InstalledCli, InstalledCliError
 
 from .scenario import QUARTERS, YearScenario, build_year, scenario_assets, scenario_years
@@ -140,8 +142,8 @@ def _check(year: int, name: str, expected: object, observed: object, reason: str
     return GateCheck(year, name, str(expected), str(observed), expected == observed, reason)
 
 
-def _ledger_checks(reader: _StoreReader, year: int) -> list[GateCheck]:
-    scenario = build_year(year)
+def _ledger_checks(reader: _StoreReader, year: int, *, authority: GovernedFactSource) -> list[GateCheck]:
+    scenario = build_year(year, authority=authority)
     prefix = f"{year}-"
     invoices, transactions = _public_year_ledger_rows(reader, prefix)
     issued = [row for row in invoices if row.get("kind") == "issued"]
@@ -151,11 +153,13 @@ def _ledger_checks(reader: _StoreReader, year: int) -> list[GateCheck]:
     return _ledger_total_checks(year, scenario, invoices, issued, received, reta, evidenced)
 
 
-def _asset_checks(reader: _StoreReader, year: int, receipt: dict[str, Any]) -> list[GateCheck]:
+def _asset_checks(
+    reader: _StoreReader, year: int, receipt: dict[str, Any], *, authority: GovernedFactSource
+) -> list[GateCheck]:
     identifiers = receipt.get("identifiers", {})
     blocked = receipt.get("blocked", {})
     checks: list[GateCheck] = []
-    for asset in scenario_assets():
+    for asset in scenario_assets(authority=authority):
         if asset.in_service.year > year:
             continue
         registered = f"done:register-{asset.asset_id}" in identifiers
@@ -182,14 +186,16 @@ def _modelo_checks(year: int, receipt: dict[str, Any]) -> list[GateCheck]:
     return checks
 
 
-def run_gate(cli: InstalledCli, *, run_dir: Path, years: Sequence[int]) -> tuple[GateCheck, ...]:
-    """Compare the store in ``run_dir`` with the scenario for ``years``."""
+def run_gate(
+    cli: InstalledCli, *, run_dir: Path, years: Sequence[int], authority: GovernedFactSource
+) -> tuple[GateCheck, ...]:
+    """Compare the store in ``run_dir`` with the scenario for ``years`` placed by ``authority``."""
     receipt = json.loads((run_dir / "seed-receipt.json").read_text(encoding="utf-8"))
     reader = _StoreReader(cli)
     checks: list[GateCheck] = []
     for year in years:
-        checks.extend(_ledger_checks(reader, year))
-        checks.extend(_asset_checks(reader, year, receipt))
+        checks.extend(_ledger_checks(reader, year, authority=authority))
+        checks.extend(_asset_checks(reader, year, receipt, authority=authority))
         checks.extend(_modelo_checks(year, receipt))
     return tuple(checks)
 
@@ -202,8 +208,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--years", type=int, nargs="+", default=None)
     args = parser.parse_args(argv)
-    if args.years is None:
-        args.years = list(scenario_years())
     run_dir = args.run_dir.resolve()
     passphrase = (run_dir / "passphrase").read_text(encoding="utf-8").strip()
     cli = InstalledCli(
@@ -212,7 +216,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         authority_root=args.authority_root.resolve(),
         passphrase=passphrase,
     )
-    checks = run_gate(cli, run_dir=run_dir, years=args.years)
+    with bundled_indexed_authority().operation() as operation:
+        years = list(scenario_years(authority=operation)) if args.years is None else args.years
+        checks = run_gate(cli, run_dir=run_dir, years=years, authority=operation)
+
     report = {
         "schema": REPORT_SCHEMA,
         "passed": all(check.passed for check in checks),

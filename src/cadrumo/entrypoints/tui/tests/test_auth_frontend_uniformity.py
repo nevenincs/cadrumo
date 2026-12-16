@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.widgets import Input, Static
 
 from ....adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -43,6 +44,7 @@ def profile_operation(tmp_path: Path) -> Iterator[PinnedAuthorityOperation]:
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         yield operation
 
@@ -53,7 +55,9 @@ async def test_sensitive_profile_input_hides_values_while_typing(profile_operati
         require_active_bucket_id(),
         profile_decode_context=profile_operation.profile_decode_context(),
     ).load(require_active_bucket_id())
-    overview = build_profile_overview(record, schema=profile_operation.profile_decode_context().schema)
+    overview = build_profile_overview(
+        record, schema=profile_operation.profile_decode_context().schema, authority=profile_operation
+    )
     field = next(
         field for section in overview.sections for field in section.fields if field.path == "auth.numero_soporte"
     )

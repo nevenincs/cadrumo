@@ -25,7 +25,6 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ..aggregation.invoice_retencion import InvoiceWithholdingEvidenceRequest
 from ..aggregation.retenciones import Modelo180StructuredAddress, Modelo193NonpaymentCause
 from ..aggregation.service import PerModeloAggregationCommand
-from ..aggregation.withholding_modelo_routing import require_invoice_evidence_modelo
 from ..aggregation.withholding_observation_service import WithholdingMutationMode
 from ..aggregation.withholding_recognition import (
     WithholdingIncomeKind,
@@ -259,12 +258,6 @@ class PublicInvoiceWithholdingCommand(BaseModel):
 
     modelo: str
     period: PublicPeriod
-
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate ``modelo`` as an invoice-evidenced withholding modelo against ``authority``."""
-        selected = require_explicit_authority(authority, subject="PublicInvoiceWithholdingCommand")
-        require_invoice_evidence_modelo(self.modelo, authority=selected)
-        return self
 
     @classmethod
     def from_domain(cls, value: PerModeloAggregationCommand) -> Self:

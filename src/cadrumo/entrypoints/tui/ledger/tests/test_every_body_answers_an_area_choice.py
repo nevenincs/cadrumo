@@ -17,11 +17,13 @@ from collections.abc import Callable, Iterator
 from typing import Final, cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.pilot import Pilot
 from textual.widgets import DataTable
 
 from .....application.ledger.workspace import LedgerWorkspaceArea
 from .....core.config import override_settings
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ... import ledger as ledger_package
 from ...tests.settling import settle
 from ..actividad_asset import ActivityAssetScreen
@@ -211,7 +213,7 @@ def _tool_builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
     return builders
 
 
-def _builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
+def _builders(*, authority: PinnedAuthorityOperation) -> dict[type[LedgerWorkspaceScreen], _Build]:
     records = _records()
     builders: dict[type[LedgerWorkspaceScreen], _Build] = {
         LedgerOverviewScreen: lambda: LedgerOverviewScreen(ledger_controller(ledger_projection())),
@@ -258,7 +260,7 @@ def _builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
         LedgerInvoiceImportScreen: lambda: LedgerInvoiceImportScreen(_area_controller(), MemoryInvoiceImportDoor()),
         LedgerInvoiceWizardScreen: lambda: LedgerInvoiceWizardScreen(_area_controller(), MemoryInvoiceWizardDoor()),
         LedgerOwnAccountsScreen: lambda: LedgerOwnAccountsScreen(
-            _area_controller(), cast(LedgerOwnAccountDoorV1, MemoryOwnAccountDoor())
+            _area_controller(), cast(LedgerOwnAccountDoorV1, MemoryOwnAccountDoor(authority=authority))
         ),
         LedgerInvoiceCatalogueScreen: lambda: LedgerInvoiceCatalogueScreen(
             _record_controller(records), cast(LedgerRecordDoorsV1, records)
@@ -293,7 +295,7 @@ def _builders() -> dict[type[LedgerWorkspaceScreen], _Build]:
     return builders
 
 
-_BUILDERS: Final = _builders()
+_BUILDERS: Final = _builders(authority=pinned_operation_for_tests())
 
 
 def test_every_records_body_is_walked() -> None:

@@ -28,8 +28,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.paths import UTF_8
-from dev.sanitizer.residual_identity import ResidualKind, checksum_valid_spans, identity_authority_scope
+from dev.sanitizer.residual_identity import ResidualKind, checksum_valid_spans
 
 from .tree_scan import (
     BLOCKING_KINDS,
@@ -327,10 +328,12 @@ def classify(catalogue: Catalogue, relative: str, value: str) -> tuple[Conventio
     return ConventionViolation.OFF_CONVENTION, None
 
 
-def _file_findings(rules: Catalogue, candidate: CandidateFile, text: str) -> list[ConventionFinding]:
+def _file_findings(
+    rules: Catalogue, candidate: CandidateFile, text: str, authority: GovernedFactSource
+) -> list[ConventionFinding]:
     findings: list[ConventionFinding] = []
     for line_number, line in enumerate(text.splitlines(), start=1):
-        for kind, column, match in checksum_valid_spans(line, BLOCKING_KINDS):
+        for kind, column, match in checksum_valid_spans(line, BLOCKING_KINDS, authority=authority):
             verdict = classify(rules, candidate.relative, _normal(match))
             if verdict is None:
                 continue
@@ -353,6 +356,7 @@ def scan_convention(
     *,
     catalogue: Catalogue | None = None,
     files: Sequence[CandidateFile] | None = None,
+    authority: GovernedFactSource,
 ) -> ConventionScan:
     """Every convention violation in the visible test and fixture files.
 
@@ -360,23 +364,23 @@ def scan_convention(
         repo_root: The working tree to scan.
         catalogue: The convention to enforce, read from the tree when omitted.
         files: A pre-enumerated candidate list, narrowed here to the gate's scope.
+        authority: The authority the caller leased, read by the checksums.
     """
     rules = catalogue if catalogue is not None else read_catalogue(repo_root)
     candidates = files if files is not None else repository_files(repo_root, suffixes=GATE_SUFFIXES)
     findings: list[ConventionFinding] = []
     unreadable: list[str] = []
     scanned = 0
-    with identity_authority_scope():
-        for candidate in candidates:
-            if candidate.tracking is not FileTracking.VISIBLE or not in_scope(candidate.path, GATE_SUFFIXES):
-                continue
-            if not in_gate_scope(candidate.relative):
-                continue
-            text = read_text(candidate.path)
-            if text is None:
-                unreadable.append(candidate.relative)
-                continue
-            scanned += 1
-            findings.extend(_file_findings(rules, candidate, text))
+    for candidate in candidates:
+        if candidate.tracking is not FileTracking.VISIBLE or not in_scope(candidate.path, GATE_SUFFIXES):
+            continue
+        if not in_gate_scope(candidate.relative):
+            continue
+        text = read_text(candidate.path)
+        if text is None:
+            unreadable.append(candidate.relative)
+            continue
+        scanned += 1
+        findings.extend(_file_findings(rules, candidate, text, authority))
     ordered = tuple(sorted(findings, key=lambda finding: (finding.path, finding.line, finding.column)))
     return ConventionScan(findings=ordered, files_scanned=scanned, unreadable=tuple(sorted(unreadable)))

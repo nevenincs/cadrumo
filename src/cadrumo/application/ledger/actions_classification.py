@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from pydantic import ValidationError
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 if TYPE_CHECKING:
     from datetime import datetime
 
@@ -35,6 +37,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import CLASSIFIED_BY_MANUAL
 from ...core.pattern_search import PatternSearchOverrunError, PatternSearchUnreadableError, first_matching_patterns
 from ...domain.buckets.event import BucketEvent
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.enums import BusinessClassification, is_classified
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
@@ -289,6 +292,7 @@ def _apply_one_bulk_classify_row(
             patch=patch,
             actor=actor,
             source_command=source_command,
+            operation=ports.operation,
         )
         prepared = prepare_manual_transaction_update(
             current=current,
@@ -304,6 +308,9 @@ def _apply_one_bulk_classify_row(
             # field-for-field identical â€” classification already applied.
             return _BulkRowOutcome(working, (), applied=False, skipped=True, failure=None)
         replacement, events = prepared
+        # The repository refuses a rule-breaking row for the whole write; checking it
+        # here keeps the refusal on its own row so the batch's other rows still apply.
+        validate_governed_model(replacement, authority=ports.operation)
         updated = replace_transaction(working, old_transaction_id=resolved_transaction_id, replacement=replacement)
         return _BulkRowOutcome(updated, tuple(events), applied=True, skipped=False, failure=None)
     except (CadrumoError, ValidationError, ValueError) as exc:
@@ -343,12 +350,12 @@ def _apply_bulk_classify_rows(
     stored_ids: list[str | TransactionIdPrefixError] = []
     for _idx, row, _columns in parsed_rows:
         try:
-            stored_ids.append(resolve_stored_transaction_id(row.transaction_id, repository))
+            stored_ids.append(resolve_stored_transaction_id(row.transaction_id, repository, operation=ports.operation))
         except TransactionIdPrefixError as unresolved:
             stored_ids.append(unresolved)
     named = {stored_id for stored_id in stored_ids if isinstance(stored_id, str)}
     while True:
-        opened = repository.load_by_ids(named)
+        opened = repository.load_by_ids(named, operation=ports.operation)
         working = opened
         apply_failures = []
         all_event_ids = []
@@ -379,7 +386,7 @@ def _apply_bulk_classify_rows(
         # An edit that gives a row a new identity is judged against whatever is
         # stored under it, so such a row joins the rows the batch is decided against.
         renamed = set(working.transactions) - set(opened.transactions)
-        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
+        taken = set(repository.load_by_ids(renamed, operation=ports.operation).transactions) if renamed else set[str]()
         if not taken:
             break
         named |= taken
@@ -391,6 +398,7 @@ def _apply_bulk_classify_rows(
             opened=tuple(opened.transactions.values()),
             written=tuple(working.transactions.values()),
             events=tuple(all_events),
+            operation=ports.operation,
         )
 
     return applied, skipped, apply_failures, all_event_ids
@@ -604,6 +612,7 @@ def plan_classification_rules(
     reaffirm: bool = False,
     ports: LedgerActionPorts,
     rule_repository: LedgerClassificationRuleRepositoryProtocol | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ClassificationRulePlan:
     """Resolve which stored rule would classify each in-scope transaction.
 
@@ -621,6 +630,7 @@ def plan_classification_rules(
         reaffirm: Whether to re-run over manually classified rows.
         ports: Explicit ledger persistence bundle for the bucket.
         rule_repository: Injected rule store; resolved when omitted.
+        operation: The pinned authority operation the caller holds.
 
     Returns:
         The planned matches and the counters describing the scan.
@@ -632,7 +642,7 @@ def plan_classification_rules(
         rule_repository if rule_repository is not None else ledger_classification_rule_repository(bucket_id=bucket_id)
     )
     rules: tuple[LedgerClassificationRule, ...] = rule_repo.list_rules()
-    catalogue = tx_repo.load()
+    catalogue = tx_repo.load(operation=operation)
     in_scope, skipped_already_classified = _classification_rule_scope(catalogue, reaffirm=reaffirm)
     no_match, matches = _planned_rule_matches(in_scope, rules)
 

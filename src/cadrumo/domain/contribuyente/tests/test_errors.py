@@ -12,6 +12,7 @@ from __future__ import annotations
 import pytest
 
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..errors import ForalRegimeError, ProfileNotConfiguredError, TaxResidenceProfileError
 from ..tax_residence import parse_tax_region
 
@@ -25,14 +26,14 @@ def test_profile_errors_have_registered_codes() -> None:
 
 
 @pytest.mark.parametrize("raw", ("pais-vasco", "país_vasco", "navarra"))
-def test_foral_regime_detection(raw: str) -> None:
+def test_foral_regime_detection(raw: str, governed_fact_scope: PinnedAuthorityOperation) -> None:
     with pytest.raises(ForalRegimeError, match="foral regime outside the scope"):
-        parse_tax_region(raw)
+        parse_tax_region(raw, authority=governed_fact_scope)
 
 
-def test_unknown_tax_region_preserves_the_profile_error_contract() -> None:
+def test_unknown_tax_region_preserves_the_profile_error_contract(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """An unsupported common-regime token remains a typed profile refusal."""
     with pytest.raises(TaxResidenceProfileError, match="unknown tax-region 'not-a-region'") as raised:
-        parse_tax_region("not-a-region")
+        parse_tax_region("not-a-region", authority=governed_fact_scope)
 
     assert raised.value.context == {"tax_region": "not-a-region"}

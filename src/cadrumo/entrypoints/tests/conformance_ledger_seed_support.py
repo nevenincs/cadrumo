@@ -106,6 +106,7 @@ def seed_manual_transaction(
         ),
         ports=ledger_action_ports(context),
         occurred_at=now(),
+        operation=context.operation,
     )
     return created.ref.transaction_id
 
@@ -113,13 +114,13 @@ def seed_manual_transaction(
 def ledger_unchanged_verifier(context: ConformanceFamilyContext) -> Callable[[ConformanceOutcome], None]:
     """Capture the ledger now and return the check that a refused operation left it untouched."""
     before = ledger_action_ports(context)
-    transactions_before = before.transaction_repository.load()
+    transactions_before = before.transaction_repository.load(operation=context.operation)
     events_before = before.bucket_event_repository.load()
 
     def verify(outcome: ConformanceOutcome) -> None:
         del outcome
         after = ledger_action_ports(context)
-        assert after.transaction_repository.load() == transactions_before
+        assert after.transaction_repository.load(operation=context.operation) == transactions_before
         assert after.bucket_event_repository.load() == events_before
 
     return verify
@@ -149,9 +150,10 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 actor="conformance",
             ),
             ports=compose_ledger_action_ports(bucket_id=profile, operation=context.operation),
+            operation=context.operation,
         )
         transaction_id = seeded.ref.transaction_id
-        before = transactions.load()
+        before = transactions.load(operation=context.operation)
         if definition_id == "ledger.classify.iva-derive":
             request = LedgerOperatorIvaRequest(
                 profile_id=context.profile_id,
@@ -210,7 +212,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                     ),
                 )
             )
-            invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+            invoices.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=context.operation)
             request = LedgerLinkRequest(
                 profile_id=context.profile_id,
                 transaction_id=transaction_id,
@@ -220,11 +222,11 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
 
         def verify(outcome: ConformanceOutcome) -> None:
             if definition_id in {"ledger.classify.review", "ledger.split.review"}:
-                assert transactions.load() == before
+                assert transactions.load(operation=context.operation) == before
                 if definition_id == "ledger.split.review":
                     assert outcome.observed.projection.failure_error_code == "ERROR_TRANSACTION_VALIDATION"
                 return
-            actual_row = transactions.load().get(transaction_id)
+            actual_row = transactions.load(operation=context.operation).get(transaction_id)
             assert actual_row is not None
             if definition_id == "ledger.classify.iva-derive":
                 result = outcome.resolve_result(LedgerOperatorIvaResult)
@@ -245,7 +247,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 result = outcome.resolve_result(LedgerLinkOperationResult)
                 assert result.outcome == "linked" and result.projection is not None
                 assert actual_row.invoice_id == result.invoice_id == invoice.invoice_id
-                persisted_invoice = invoices.load().invoices[invoice.invoice_id]
+                persisted_invoice = invoices.load(operation=context.operation).invoices[invoice.invoice_id]
                 assert transaction_id in persisted_invoice.linked_transaction_ids
             else:
                 result = outcome.resolve_result(LedgerExportProjection)
@@ -263,7 +265,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                     "conformance ledger expense"
                 )
                 assert rows[0][ledger_export_heading("desktop.ledger.column.amount")] == "121,00"
-                assert transactions.load() == before
+                assert transactions.load(operation=context.operation) == before
 
         subject = (
             ledger_llm_review_subject(request)
@@ -314,7 +316,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 and result.refused[0].row_number == 3
                 and (result.refused[0].field == "invoice_date")
             )
-            stored = invoices.load().invoices
+            stored = invoices.load(operation=context.operation).invoices
             assert len(stored) == 1 and result.created_invoice_ids == tuple(stored)
             invoice = next(iter(stored.values()))
             assert invoice.invoice_number == "IMPORT-001" and invoice.grand_total == Decimal("121.00")
@@ -349,7 +351,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
             result = outcome.resolve_result(InvoiceWizardOutcome)
             assert result.outcome == "succeeded" and result.result is not None
             assert not result.result.already_existed and (not result.result.euro_value_pending)
-            stored = invoices.load().invoices
+            stored = invoices.load(operation=context.operation).invoices
             assert len(stored) == 1
             invoice = next(iter(stored.values()))
             assert invoice.invoice_number == "WIZARD-001" and invoice.grand_total == Decimal("121.00")

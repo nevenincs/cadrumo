@@ -36,7 +36,7 @@ class InvoiceSourcePersistenceError(CadrumoError):
 class InvoiceSourceCatalogueReader(Protocol):
     """Read the bucket-bound invoice catalogue used by source resolution."""
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the validated invoice catalogue for the composed bucket."""
         ...
 

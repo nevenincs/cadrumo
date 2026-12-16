@@ -37,6 +37,7 @@ from .actions_common import resolve_revision_guarded_transaction_repository
 from .actions_split_merge import merge_transactions
 from .id_resolution import resolve_transaction_id
 from .models import MergeTransactionsResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .pinned_transaction_repository import PinnedRevisionedTransactionRepository
 from .read_access import resolve_ledger_request_commit_access
 
@@ -169,7 +170,7 @@ class LedgerMergeExecutor:
                 bucket_id=bucket_id,
                 repository=ports.transaction_repository,
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned()
+            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
             child_ids = tuple(resolve_transaction_id(prefix, catalogue.transactions) for prefix in payload.child_ids)
             _preflight_result(profile_id=payload.profile_id, child_ids=child_ids)
             pinned_repository = PinnedRevisionedTransactionRepository(
@@ -196,7 +197,12 @@ class LedgerMergeExecutor:
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
-                projection = await asyncio.to_thread(merge)
+                try:
+                    projection = await asyncio.to_thread(merge)
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one co-commit.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
                 execution = LedgerMergeExecutionResult(profile_id=payload.profile_id, result=projection)
                 return await context.operands.put(execution, written_at=now())

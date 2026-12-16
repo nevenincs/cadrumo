@@ -127,7 +127,7 @@ def _sale(number: str, on: date, base: Decimal) -> Invoice:
             currency="EUR",
             retention_amount=None,
             iva_category=None,
-            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET, operation=operation).rate_provider,
             operation=operation,
         )
 
@@ -164,22 +164,26 @@ def _collection(name: str, on: date, amount: Decimal, *, kept_at: datetime) -> T
     )
 
 
-def _keep_the_sales(secure_objects: SecureObjectRepository, year: int, kept_at: datetime) -> None:
+def _keep_the_sales(
+    secure_objects: SecureObjectRepository, year: int, kept_at: datetime, *, operation: PinnedAuthorityOperation
+) -> None:
     april = _sale("V-0401", date(year, 4, 10), Decimal("1000.00"))
     august = _sale("V-0801", date(year, 8, 10), Decimal("2000.00"))
     april_paid = _collection("cobro-v-0401", date(year, 4, 20), Decimal("1210.00"), kept_at=kept_at)
     october_paid = _collection("cobro-v-0801", date(year, 10, 2), Decimal("2420.00"), kept_at=kept_at)
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {april.invoice_id: april, august.invoice_id: august}}),
-        TransactionCatalogue.from_transactions((april_paid, october_paid)),
+        TransactionCatalogue.from_transactions((april_paid, october_paid), authority=operation),
         invoice_id=april.invoice_id,
         transaction_id=april_paid.transaction_id,
     )
     linked = link_invoice_transaction_catalogues(
         linked.invoices, linked.transactions, invoice_id=august.invoice_id, transaction_id=october_paid.transaction_id
     )
-    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(linked.invoices)
-    TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(linked.transactions)
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(linked.invoices, operation=operation)
+    TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(
+        linked.transactions, operation=operation
+    )
 
 
 def _calculate_third_quarter(
@@ -194,7 +198,7 @@ def _calculate_third_quarter(
         {"path": _CRITERION, "value": "devengo", "valid_from": date(year - 1, 1, 1), "valid_to": date(year - 1, 12, 31)}
     )
     seed_persona_profile(_PERSONA, bucket_id=_BUCKET, at=kept_at, facts=(earlier_year_only,))
-    _keep_the_sales(secure_objects, year, kept_at)
+    _keep_the_sales(secure_objects, year, kept_at, operation=operation)
     work_units = WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
     events = BucketEventHistoryRepository(objects=secure_objects)

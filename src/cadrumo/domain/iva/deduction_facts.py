@@ -9,7 +9,10 @@ from typing import Final
 
 from pydantic import BaseModel, Field, field_validator
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
+    require_governed_fact_authority,
+)
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.digest import ContentDigest
@@ -67,9 +70,9 @@ class IvaDeductionClassificationProvenance(BaseModel):
             raise IvaValidationError(str(exc)) from exc
 
 
-def _registry_iva_deduction_declarations(effective_date: date) -> Mapping[str, str]:
+def _registry_iva_deduction_declarations(effective_date: date, *, authority: GovernedFactSource) -> Mapping[str, str]:
     """Resolve the IVA deduction applicability catalogue in force on ``effective_date``."""
-    return resolve_iva_deduction_catalogue(effective_date=effective_date).declarations
+    return resolve_iva_deduction_catalogue(effective_date=effective_date, authority=authority).declarations
 
 
 def _required_declaration(declarations: Mapping[str, str], key: str) -> str:
@@ -83,10 +86,16 @@ def _declared_values(declarations: Mapping[str, str], key: str) -> frozenset[str
     return frozenset(value.strip() for value in _required_declaration(declarations, key).split(",") if value.strip())
 
 
-def _declared_flow_values(declarations: Mapping[str, str], key: str, *, effective_date: date) -> frozenset[str]:
+def _declared_flow_values(
+    declarations: Mapping[str, str],
+    key: str,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource,
+) -> frozenset[str]:
     """Resolve 0085 flow relations against the canonical 0083 vocabulary."""
     return frozenset(
-        require_iva_flow_direction(value, effective_date=effective_date).value
+        require_iva_flow_direction(value, effective_date=effective_date, authority=authority).value
         for value in _declared_values(declarations, key)
     )
 
@@ -95,6 +104,7 @@ def required_deduction_evidence_authority(
     kind: IvaDeductionFactKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> IvaDeductionEvidenceAuthority:
     """Return the one evidence authority that can establish ``kind``.
 
@@ -105,7 +115,9 @@ def required_deduction_evidence_authority(
     rejected, and a duplicate would be free to drift.
     """
     try:
-        return resolve_iva_deduction_catalogue(effective_date=effective_date).required_authority(kind)
+        return resolve_iva_deduction_catalogue(effective_date=effective_date, authority=authority).required_authority(
+            kind
+        )
     except RegistryValidationError as exc:
         raise IvaValidationError(str(exc)) from exc
 
@@ -114,6 +126,7 @@ def purchase_document_deduction_authority(
     kind: IvaDeductionFactKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> IvaDeductionEvidenceAuthority | None:
     """Return the authority ``kind`` requires when the purchase document a row links justifies it, else ``None``.
 
@@ -134,8 +147,8 @@ def purchase_document_deduction_authority(
     rectification on its rectifying document (art. 97.Dos), neither of which is
     the purchase document the row links, so those kinds answer ``None``.
     """
-    required = required_deduction_evidence_authority(kind, effective_date=effective_date)
-    catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date)
+    required = required_deduction_evidence_authority(kind, effective_date=effective_date, authority=authority)
+    catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date, authority=authority)
     try:
         invoice = catalogue.authority_for_role("invoice")
         self_assessed = catalogue.projection("kind.intra_eu")
@@ -153,11 +166,13 @@ def _validate_required_authority(
     declarations: Mapping[str, str],
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     try:
         required_authority = require_iva_deduction_evidence_authority(
             _required_declaration(declarations, f"kind.required_authority.{kind.value}"),
             effective_date=effective_date,
+            authority=authority,
         )
     except RegistryValidationError as exc:
         raise IvaValidationError(str(exc)) from exc
@@ -190,12 +205,13 @@ def _validate_rectification(
     rectifies_ledger_id: str | None,
     declarations: Mapping[str, str],
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     if rectifies_ledger_id is None:
         raise IvaValidationError("rectification requires rectifies_ledger_id")
     if base_amount == Decimal("0") or iva_amount == Decimal("0"):
         raise IvaValidationError("rectification base_amount and iva_amount must both be signed non-zero evidence")
-    required_flow = rectification_settlement_flow(category=category, effective_date=effective_date)
+    required_flow = rectification_settlement_flow(category=category, effective_date=effective_date, authority=authority)
     if required_flow is None:
         raise IvaValidationError(
             f"IVA deduction registry declaration is missing: rectification_flow.{category.value}",
@@ -237,13 +253,15 @@ def _source_families_admitting(
     declarations: Mapping[str, str],
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return every fact-0085 family whose category and flow this row satisfies."""
     return tuple(
         family
         for family in _DEDUCTION_SOURCE_FAMILIES
         if category.value in _declared_values(declarations, f"category.{family}")
-        and flow_direction.value in _declared_flow_values(declarations, f"flow.{family}", effective_date=effective_date)
+        and flow_direction.value
+        in _declared_flow_values(declarations, f"flow.{family}", effective_date=effective_date, authority=authority)
     )
 
 
@@ -252,6 +270,7 @@ def admits_iva_deduction_classification(
     category: IvaCategory,
     flow_direction: IvaFlowDirection,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether fact 0085 grants any deduction on this category and flow.
 
@@ -269,8 +288,12 @@ def admits_iva_deduction_classification(
     zero-cuota purchase -- a received row settles as ``soportado`` whatever it is,
     so no kind satisfied the requirement and every kind failed admissibility.
     """
-    declarations = _registry_iva_deduction_declarations(effective_date)
-    return bool(_source_families_admitting(category, flow_direction, declarations, effective_date=effective_date))
+    declarations = _registry_iva_deduction_declarations(effective_date, authority=authority)
+    return bool(
+        _source_families_admitting(
+            category, flow_direction, declarations, effective_date=effective_date, authority=authority
+        )
+    )
 
 
 def deduction_evidence_authority_for_row(
@@ -278,6 +301,7 @@ def deduction_evidence_authority_for_row(
     kind: IvaDeductionFactKind | None,
     category: IvaCategory | None,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> IvaDeductionEvidenceAuthority | None:
     """Return the registry authority establishing this row's deduction, when unambiguous.
 
@@ -285,7 +309,7 @@ def deduction_evidence_authority_for_row(
     admitted source families agree on one authority answers; an unknown or
     ambiguous category stays unresolved rather than guessing a document.
     """
-    catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date)
+    catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date, authority=authority)
     if kind is not None:
         return catalogue.required_authority(kind) if kind in catalogue.kinds else None
     if category is None:
@@ -299,7 +323,12 @@ def deduction_evidence_authority_for_row(
     return next(iter(authorities)) if len(authorities) == 1 else None
 
 
-def compensation_rate_kind(category: IvaCategory, *, effective_date: date) -> IvaRateKind | None:
+def compensation_rate_kind(
+    category: IvaCategory,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource,
+) -> IvaRateKind | None:
     """Return the rate tier fact 0085 pins for a compensation family holding ``category``, else ``None``.
 
     A family whose cuota is not an IVA tipo -- the REAGP compensation of LIVA
@@ -307,7 +336,7 @@ def compensation_rate_kind(category: IvaCategory, *, effective_date: date) -> Iv
     observations carry (``rate.<family>``). Families charged at an ordinary tipo
     declare none, and their rows keep the tier their tipo resolves to.
     """
-    declarations = _registry_iva_deduction_declarations(effective_date)
+    declarations = _registry_iva_deduction_declarations(effective_date, authority=authority)
     pinned = {
         declarations[f"rate.{family}"]
         for family in _DEDUCTION_SOURCE_FAMILIES
@@ -318,20 +347,27 @@ def compensation_rate_kind(category: IvaCategory, *, effective_date: date) -> Iv
     if len(pinned) > 1:
         raise IvaValidationError(f"fact 0085 pins more than one compensation rate tier for {category.value!r}")
     try:
-        return require_iva_rate_kind(next(iter(pinned)), effective_date=effective_date)
+        return require_iva_rate_kind(next(iter(pinned)), effective_date=effective_date, authority=authority)
     except RegistryValidationError as exc:
         raise IvaValidationError(str(exc)) from exc
 
 
-def is_rectification_deduction_kind(kind: IvaDeductionFactKind, *, effective_date: date) -> bool:
+def is_rectification_deduction_kind(
+    kind: IvaDeductionFactKind,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource,
+) -> bool:
     """Whether fact 0085 counts ``kind`` among its rectification kinds."""
-    return kind.value in _declared_values(_registry_iva_deduction_declarations(effective_date), "kind.rectification")
+    declarations = _registry_iva_deduction_declarations(effective_date, authority=authority)
+    return kind.value in _declared_values(declarations, "kind.rectification")
 
 
 def rectification_settlement_flow(
     *,
     category: IvaCategory,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> IvaFlowDirection | None:
     """Return the side fact 0085 settles a rectification of ``category`` on, or ``None``.
 
@@ -355,10 +391,11 @@ def rectification_settlement_flow(
     still raises, because an absent declaration and a wrong one are different
     answers.
     """
-    declared = _registry_iva_deduction_declarations(effective_date).get(f"rectification_flow.{category.value}")
+    declarations = _registry_iva_deduction_declarations(effective_date, authority=authority)
+    declared = declarations.get(f"rectification_flow.{category.value}")
     if declared is None:
         return None
-    return require_iva_flow_direction(declared, effective_date=effective_date)
+    return require_iva_flow_direction(declared, effective_date=effective_date, authority=authority)
 
 
 def _validate_non_rectification_category(
@@ -369,6 +406,7 @@ def _validate_non_rectification_category(
     flow_direction: IvaFlowDirection,
     declarations: Mapping[str, str],
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     family = _source_family_for_kind(kind, declarations)
     if family is None:
@@ -379,7 +417,10 @@ def _validate_non_rectification_category(
     required_rate = declarations.get(f"rate.{family}")
     if required_rate is not None and rate_kind.value != required_rate:
         raise IvaValidationError("registry-selected compensation rate is not admissible")
-    if family not in _source_families_admitting(category, flow_direction, declarations, effective_date=effective_date):
+    admitting = _source_families_admitting(
+        category, flow_direction, declarations, effective_date=effective_date, authority=authority
+    )
+    if family not in admitting:
         raise IvaValidationError("registry-selected deduction category and flow are not an admissible pair")
 
 
@@ -395,14 +436,15 @@ def validate_iva_deduction_fact(
     investment_asset_id: str | None,
     rectifies_ledger_id: str | None,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse every deduction classification combination lacking legal authority."""
     try:
-        kind = require_iva_deduction_fact_kind(kind, effective_date=effective_date)
+        kind = require_iva_deduction_fact_kind(kind, effective_date=effective_date, authority=authority)
     except RegistryValidationError as exc:
         raise IvaValidationError(str(exc)) from exc
-    declarations = _registry_iva_deduction_declarations(effective_date)
-    _validate_required_authority(kind, provenance, declarations, effective_date=effective_date)
+    declarations = _registry_iva_deduction_declarations(effective_date, authority=authority)
+    _validate_required_authority(kind, provenance, declarations, effective_date=effective_date, authority=authority)
     if kind.value in _declared_values(declarations, "kind.owner_only"):
         raise IvaValidationError("the owner-only deduction kind is emitted only by the bienes-inversion owner")
     _validate_investment_asset_identity(kind, investment_asset_id, declarations)
@@ -416,6 +458,7 @@ def validate_iva_deduction_fact(
             rectifies_ledger_id=rectifies_ledger_id,
             declarations=declarations,
             effective_date=effective_date,
+            authority=authority,
         )
         return
     _validate_non_rectification_identity(
@@ -431,6 +474,7 @@ def validate_iva_deduction_fact(
         flow_direction=flow_direction,
         declarations=declarations,
         effective_date=effective_date,
+        authority=authority,
     )
 
 

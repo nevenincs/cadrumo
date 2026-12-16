@@ -135,7 +135,7 @@ def selected_registry_mapping(
             context={"modelo": raw_modelo, "filing_year": filing_year, "period": raw_period},
         )
     try:
-        effective_date = period_end_date(filing_year, normalized_period)
+        effective_date = period_end_date(filing_year, normalized_period, authority=operation)
         revision = operation.revision_for_context(
             normalized_modelo,
             filing_year=filing_year,

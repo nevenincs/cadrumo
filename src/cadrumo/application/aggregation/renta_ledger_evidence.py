@@ -9,6 +9,7 @@ from typing import NamedTuple
 from pydantic import BaseModel
 
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
@@ -64,7 +65,9 @@ def linked_invoice_cuotas(transaction: Transaction, invoices: InvoiceCatalogue |
     return LinkedInvoiceCuotas(invoice.iva_total_eur, invoice.recargo_amount_eur)
 
 
-def refund_left_to_correction_netting(transaction: Transaction, invoices: InvoiceCatalogue) -> bool:
+def refund_left_to_correction_netting(
+    transaction: Transaction, invoices: InvoiceCatalogue, *, authority: GovernedFactSource
+) -> bool:
     """Return whether the row is a supplier's refund on a correction, which the correction netting answers for.
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
@@ -73,7 +76,7 @@ def refund_left_to_correction_netting(transaction: Transaction, invoices: Invoic
     if not is_supplier_refund(transaction, invoices) or invoice_id is None:
         return False
     invoice = invoices.get(invoice_id)
-    return invoice is not None and is_rectificativa(invoice)
+    return invoice is not None and is_rectificativa(invoice, authority=authority)
 
 
 def purchase_invoice_evidence_payload(
@@ -81,6 +84,7 @@ def purchase_invoice_evidence_payload(
     invoices: InvoiceCatalogue,
     bucket_id: str,
     transaction: Transaction,
+    authority: GovernedFactSource,
 ) -> _PurchaseInvoiceEvidencePayload | RentaLedgerAggregationIssue:
     """Validate a linked purchase invoice and extract its EUR totals.
 
@@ -111,6 +115,7 @@ def purchase_invoice_evidence_payload(
         invoice,
         transaction=transaction,
         purchase_invoice_evidence_id=purchase_invoice_evidence_id,
+        authority=authority,
     )
 
 
@@ -190,6 +195,7 @@ def _purchase_invoice_payload_for_totals(
     *,
     transaction: Transaction,
     purchase_invoice_evidence_id: str,
+    authority: GovernedFactSource,
 ) -> _PurchaseInvoiceEvidencePayload | RentaLedgerAggregationIssue:
     """Reconcile the payment with the invoice and project the invoice's EUR totals.
 
@@ -198,7 +204,7 @@ def _purchase_invoice_payload_for_totals(
     rate or else in EUR. An invoice with no EUR value has no figure to fold in, so it is
     refused however its own-currency figures compare.
     """
-    comparison = settlement_comparison(invoice, (transaction,))
+    comparison = settlement_comparison(invoice, (transaction,), authority=authority)
     base_total_eur = invoice.base_total_eur
     iva_total_eur = invoice.iva_total_eur
     if comparison is None or base_total_eur is None or iva_total_eur is None:
@@ -210,7 +216,7 @@ def _purchase_invoice_payload_for_totals(
             detail="linked invoice or transaction has no EUR value to compare or fold in",
         )
     # A refund on a correction has no reading of its own here: the correction netting owns it.
-    if not comparison.settled and (is_rectificativa(invoice) or not comparison.reversed):
+    if not comparison.settled and (is_rectificativa(invoice, authority=authority) or not comparison.reversed):
         return RentaLedgerAggregationIssue(
             transaction_id=transaction.transaction_id,
             purchase_invoice_evidence_id=purchase_invoice_evidence_id,

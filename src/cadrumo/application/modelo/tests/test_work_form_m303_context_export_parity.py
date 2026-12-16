@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.external_constants import OutputLanguage
 from ....core.modelo import Modelo
@@ -24,6 +25,7 @@ from ....core.prorrata_register import ProrrataEspecialTransitionKind, ProrrataR
 from ....core.result_disposition import ResultDisposition
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ....domain.calculations.registry.schema_form_layouts import FormContextFieldBlock
@@ -157,13 +159,20 @@ class _Register:
     def __init__(self, register: ProrrataRegister) -> None:
         self._register = register
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self._register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
         raise NotImplementedError
 
-    def to_secure_object_write(self, register: ProrrataRegister, *, expected_revision_id: str | None = None):
+    def to_secure_object_write(
+        self,
+        register: ProrrataRegister,
+        *,
+        expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
+    ):
         raise NotImplementedError
 
 
@@ -180,43 +189,52 @@ class _Ledger:
 
     bucket_id = _BUCKET
 
-    def __init__(self, transactions: Iterable[Transaction]) -> None:
-        self._catalogue = TransactionCatalogue.from_transactions(transactions)
+    def __init__(self, transactions: Iterable[Transaction], *, authority: GovernedFactSource) -> None:
+        self._catalogue = TransactionCatalogue.from_transactions(transactions, authority=authority)
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return self._catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         wanted = set(transaction_ids)
         return TransactionCatalogue.from_transactions(
-            transaction for transaction in self._catalogue if transaction.transaction_id in wanted
+            (transaction for transaction in self._catalogue.values() if transaction.transaction_id in wanted),
+            authority=operation,
         )
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=self._catalogue, index_complete=True)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise NotImplementedError
 
 
 class _Invoices:
     bucket_id = _BUCKET
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
-def _ports(register: ProrrataRegister, transactions: Iterable[Transaction] = ()) -> M303ArrivalPorts:
+def _ports(
+    register: ProrrataRegister, transactions: Iterable[Transaction] = (), *, authority: GovernedFactSource
+) -> M303ArrivalPorts:
     return M303ArrivalPorts(
         prorrata_register=_Register(register),
         bienes_inversion=_Bienes(),
-        transaction=_Ledger(transactions),
+        transaction=_Ledger(transactions, authority=authority),
         invoices=_Invoices(),
     )
 
@@ -267,7 +285,9 @@ _SCENARIOS = (
         _Scenario(
             f"non-final-quarter-{quarter}-with-no-supplier-operations",
             quarter,
-            lambda year, period: _ports(ProrrataRegister(entries=(_entry(year, "ninguna"),))),
+            lambda year, period: _ports(
+                ProrrataRegister(entries=(_entry(year, "ninguna"),)), authority=pinned_operation_for_tests()
+            ),
             {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
         )
         for quarter in _NON_FINAL_QUARTERS
@@ -276,14 +296,18 @@ _SCENARIOS = (
         "quarter-with-a-supplier-regime-purchase",
         _FIRST_PERIOD,
         lambda year, period: _ports(
-            ProrrataRegister(entries=(_entry(year, "ninguna"),)), (_cash_supplier_purchase(period),)
+            ProrrataRegister(entries=(_entry(year, "ninguna"),)),
+            (_cash_supplier_purchase(period),),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "1", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
     ),
     _Scenario(
         "last-period-without-a-transition",
         _LAST_PERIOD,
-        lambda year, period: _ports(ProrrataRegister(entries=(_entry(year, "ninguna"),))),
+        lambda year, period: _ports(
+            ProrrataRegister(entries=(_entry(year, "ninguna"),)), authority=pinned_operation_for_tests()
+        ),
         {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "2"},
     ),
     _Scenario(
@@ -292,7 +316,8 @@ _SCENARIOS = (
         lambda year, period: _ports(
             ProrrataRegister(
                 entries=(_entry(year, "especial", ProrrataEspecialTransitionKind.from_registry("opcion")),)
-            )
+            ),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "2", "opcion-prorrata": "1", "revocacion-prorrata": "2"},
     ),
@@ -305,7 +330,8 @@ _SCENARIOS = (
                     _entry(year - 1, "especial"),
                     _entry(year, "general", ProrrataEspecialTransitionKind.from_registry("revocacion")),
                 )
-            )
+            ),
+            authority=pinned_operation_for_tests(),
         ),
         {"destinatario-caja": "2", "opcion-prorrata": "2", "revocacion-prorrata": "1"},
     ),
@@ -521,11 +547,16 @@ def _producer_snapshot(
             work_unit=_work_unit(registry_snapshot, work_id, period, revision),
             operation=operation,
         ),
+        authority=operation,
     )
 
 
 def _decoded_export_fields(
-    snapshot: RegistrySnapshot, producer_snapshot: FilingProducerSnapshot, addressed: frozenset[tuple[str, str]]
+    snapshot: RegistrySnapshot,
+    producer_snapshot: FilingProducerSnapshot,
+    addressed: frozenset[tuple[str, str]],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> dict[tuple[str, str], str]:
     """Render the real envelope for the addressed records and slice each addressed field back out."""
     (layout,) = snapshot.revision.export_layouts
@@ -564,8 +595,8 @@ def _decoded_export_fields(
         updated_at=_NOW,
         schema_version=f"registry:303:{snapshot.revision.id}",
     )
-    rendered = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=narrowed_snapshot,
             layout=narrowed,
             draft=draft,
@@ -577,7 +608,7 @@ def _decoded_export_fields(
                 evidence=(AeatProductSoftwareEvidence(reference="aeat-software-registration:parity", digest="a" * 64),),
             ),
         )
-    )
+    rendered = render_filing_envelope(request, authority=operation)
     payloads = {item.record_id: item.payload for item in rendered.occurrences}
     decoded: dict[tuple[str, str], str] = {}
     for record in narrowed.records:
@@ -616,6 +647,7 @@ def test_form_identification_answers_equal_the_exported_fields(
         snapshot,
         _producer_snapshot(operation, evidence, arrivals),
         frozenset(("m303-declaration", field_id) for field_id in field_ids.values()),
+        operation=operation,
     )
     shown = _shown(form)
 
@@ -644,6 +676,7 @@ def test_every_declared_context_field_equals_its_exported_field(
         snapshot,
         _producer_snapshot(operation, evidence, arrivals),
         frozenset((block.export_record_id, block.export_field_id) for block in declared.values()),
+        operation=operation,
     )
 
     for context_id, block in declared.items():
@@ -704,7 +737,11 @@ def test_a_refused_arrival_fold_leaves_only_its_answers_unknown_and_the_form_ope
     evidence = _evidence(operation, period, joint_return_elected=True)
     # The final period needs the year's register entry; its absence refuses the export's fold.
     form, snapshot = _load_form(
-        operation, year, evidence, period_code=_LAST_PERIOD, arrivals=_ports(ProrrataRegister(entries=()))
+        operation,
+        year,
+        evidence,
+        period_code=_LAST_PERIOD,
+        arrivals=_ports(ProrrataRegister(entries=()), authority=operation),
     )
     shown = _shown(form)
     absent = absent_value_text(OutputLanguage.ES)

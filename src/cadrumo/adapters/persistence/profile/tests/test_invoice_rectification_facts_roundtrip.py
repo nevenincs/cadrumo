@@ -24,7 +24,6 @@ No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json as _json
 from collections.abc import Iterator
@@ -34,15 +33,18 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .....core.classification.policies import SensitivityClass
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_boundary import authority_context
 from .....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
-from .....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from .....domain.invoices.rectification import missing_rectification_facts, required_rectification_facts
 from .....domain.iva.schema import InvoiceKind
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -69,15 +71,15 @@ _RECTIFICATION_KEYS = (
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Build and decode invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
-def _served_tokens() -> tuple[str, str, str]:
+def _served_tokens(*, authority: GovernedFactSource) -> tuple[str, str, str]:
     """A method, cause and direction fact 0141 declares, read rather than spelled."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return (
         str(catalogue.sustitucion_token),
         str(catalogue.art_80_tres_cause_token),
@@ -85,57 +87,59 @@ def _served_tokens() -> tuple[str, str, str]:
     )
 
 
-def _received_rectificativa() -> Invoice:
+def _received_rectificativa(*, authority: GovernedFactSource) -> Invoice:
     """A received rectificativa stating all four facts, each diverging from its default."""
-    method, cause, direction = _served_tokens()
-    return Invoice.model_validate(
-        {
-            "kind": InvoiceKind.RECEIVED,
-            "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
-            "series": "R",
-            "rectifies_invoice_number": "2026/F-0001",
-            "invoice_number": "2026/R-0001",
-            "issued_at": _ISSUED_AT,
-            "counterparty_name": "Proveedor SL",
-            "counterparty_tax_id": "B00015016",
-            "counterparty_country": "ES",
-            "base_total": _BASE,
-            "iva_total": _CUOTA,
-            "grand_total": _BASE + _CUOTA,
-            "currency": "EUR",
-            "lines": (
-                InvoiceLine(
-                    description="Abono por concurso del destinatario",
-                    quantity=Decimal("1"),
-                    unit_price=_BASE,
-                    subtotal=_BASE,
-                    iva_rate=IvaRate.from_registry("RATE_21"),
-                    iva_amount=_CUOTA,
-                ),
+    method, cause, direction = _served_tokens(authority=authority)
+    payload: dict[str, object] = {
+        "kind": InvoiceKind.RECEIVED,
+        "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
+        "series": "R",
+        "rectifies_invoice_number": "2026/F-0001",
+        "invoice_number": "2026/R-0001",
+        "issued_at": _ISSUED_AT,
+        "counterparty_name": "Proveedor SL",
+        "counterparty_tax_id": "B00015016",
+        "counterparty_country": "ES",
+        "base_total": _BASE,
+        "iva_total": _CUOTA,
+        "grand_total": _BASE + _CUOTA,
+        "currency": "EUR",
+        "lines": (
+            InvoiceLine(
+                description="Abono por concurso del destinatario",
+                quantity=Decimal("1"),
+                unit_price=_BASE,
+                subtotal=_BASE,
+                iva_rate=IvaRate.from_registry("RATE_21"),
+                iva_amount=_CUOTA,
             ),
-            "payment_status": PaymentStatus.PENDING,
-            "rectification_method": method,
-            "rectification_cause": cause,
-            "rectification_direction": direction,
-            "document_received_on": _RECEIVED_ON,
-        },
-        context=INVOICE_WRITE_ADMISSION,
-    )
+        ),
+        "payment_status": PaymentStatus.PENDING,
+        "rectification_method": method,
+        "rectification_cause": cause,
+        "rectification_direction": direction,
+        "document_received_on": _RECEIVED_ON,
+    }
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _catalogue() -> InvoiceCatalogue:
-    invoice = _received_rectificativa()
+def _catalogue(*, authority: GovernedFactSource) -> InvoiceCatalogue:
+    invoice = _received_rectificativa(authority=authority)
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
-def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Strict equality across the real encrypted cycle, with all four facts non-default."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="cccccccc-cccc-4ccc-8ccc-cccccccccccc"):
-        original = _catalogue()
-        InvoiceCatalogueRepository().save(original)
-        loaded = InvoiceCatalogueRepository().load()
+        original = _catalogue(authority=operation)
+        InvoiceCatalogueRepository().save(original, operation=operation)
+        loaded = InvoiceCatalogueRepository().load(operation=operation)
 
     assert loaded == original
 
@@ -148,7 +152,9 @@ def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(tmp_pa
     assert missing_rectification_facts(restored, authority=operation) == ()
 
 
-def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_record_stored_without_the_fields_loads_with_them_absent(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A record written before these fields existed stays readable and states nothing.
 
     Deletes all four persisted keys and reloads. The record must still open --
@@ -158,9 +164,9 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Pat
     defaulted a value would invent a modification nobody stated.
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        original = _catalogue()
+        original = _catalogue(authority=operation)
         invoice = next(iter(original.values()))
-        InvoiceCatalogueRepository().save(original)
+        InvoiceCatalogueRepository().save(original, operation=operation)
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
@@ -185,14 +191,16 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Pat
             payload=_json.dumps(envelope).encode("utf-8"),
         )
 
-        reloaded = InvoiceCatalogueRepository().load()
+        reloaded = InvoiceCatalogueRepository().load(operation=operation)
 
     survivor = next(iter(reloaded.values()))
     assert survivor.rectification_method is None
     assert survivor.rectification_cause is None
     assert survivor.rectification_direction is None
     assert survivor.document_received_on is None
-    assert missing_rectification_facts(survivor, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(survivor, authority=operation) == required_rectification_facts(
+        InvoiceKind.RECEIVED
+    )
     # Anti-tautology: the stripped record must NOT compare equal to the one
     # that stated the facts, or this proof would pass on a boundary that
     # silently restored them.

@@ -74,7 +74,7 @@ def _rendered(filing_year: int, draft: ModeloDraft) -> bytes:
     snapshot = _provider(filing_year).get_snapshot(_MODELO)
     producer_snapshot = general_ingreso_producer_snapshot(_MODELO)
     headers = {
-        **filing_producer_values(producer_snapshot),
+        **filing_producer_values(producer_snapshot, authority=pinned_operation_for_tests()),
         FilingProducerKey.IRNR_DECLARACION_TIPO: "N",
         FilingProducerKey.IRNR_DECLARANTE_FULL_NAME: "Ana Prueba",
         FilingProducerKey.IRNR_DECLARANTE_TAX_ID: "12345678Z",
@@ -87,6 +87,7 @@ def _rendered(filing_year: int, draft: ModeloDraft) -> bytes:
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -146,11 +147,15 @@ def test_the_byte_check_reads_the_percentage_back_and_refuses_the_fraction(year:
     provider = _provider(year)
     layout = provider.get_subview(_MODELO).export_layouts[0]
 
-    mismatched, checked = mismatched_casilla_ids(layout, draft=draft, payload=payload, schema_provider=provider)
+    mismatched, checked = mismatched_casilla_ids(
+        layout, draft=draft, payload=payload, schema_provider=provider, authority=pinned_operation_for_tests()
+    )
     assert {_TIPO, _CONVENIO} <= set(checked), year
     assert not {_TIPO, _CONVENIO} & set(mismatched), year
 
     tipo = _field_slice_of(year, _TIPO)
     as_fraction = payload[: tipo.start] + b"00024" + payload[tipo.stop :]
-    mismatched, _checked = mismatched_casilla_ids(layout, draft=draft, payload=as_fraction, schema_provider=provider)
+    mismatched, _checked = mismatched_casilla_ids(
+        layout, draft=draft, payload=as_fraction, schema_provider=provider, authority=pinned_operation_for_tests()
+    )
     assert _TIPO in mismatched, year

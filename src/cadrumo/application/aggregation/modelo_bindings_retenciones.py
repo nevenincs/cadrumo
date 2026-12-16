@@ -11,6 +11,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.retenciones_bindings import (
     resolve_retenciones_aggregation_binding_row_values,
     resolve_retenciones_aggregation_binding_values,
@@ -149,7 +150,10 @@ class RetencionesAggregationSourceResolver:
             InvoiceSourcePersistenceError: The declared filing names cannot be read.
         """
         if self._filing_names is None:
-            return resolve_retenciones_aggregation_binding_row_values(context.revision, aggregation), ()
+            return (
+                resolve_retenciones_aggregation_binding_row_values(context.revision, aggregation, authority=operation),
+                (),
+            )
         perceptors = declare_perceptors(
             (
                 PerceptorReference(
@@ -166,6 +170,7 @@ class RetencionesAggregationSourceResolver:
             aggregation,
             parties=perceptors.parties,
             party_name_refusals=refusals,
+            authority=operation,
         )
         return values, perceptor_name_refusal_diagnostics(
             refusals.refusals, perceptors, context=context, resolver_id=self.resolver_id
@@ -203,6 +208,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         revision: ModeloRevision,
+        authority: GovernedFactSource,
     ) -> tuple[RetencionObservation, ...] | None:
         """Return the stored retención rows the calculation reads for ``modelo`` in ``period``.
 
@@ -223,7 +229,7 @@ class RetencionesAggregationSourceResolver:
             or modelo not in _RETENCIONES_AGGREGATORS
         ):
             return None
-        if (source_modelo := annual_source_observations_modelo(modelo)) is not None:
+        if (source_modelo := annual_source_observations_modelo(modelo, authority=authority)) is not None:
             return self._ports.repository.load_annual_source_observations(source_modelo, period.filing_year)
         return self._ports.repository.load_observations(modelo, period)
 
@@ -234,6 +240,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         stored: tuple[RetencionObservation, ...],
+        authority: PinnedAuthorityOperation,
     ) -> ReceivedInvoiceWithholding:
         """Read the received invoices a periodic modelo declares, beside the ``stored`` rows.
 
@@ -244,17 +251,18 @@ class RetencionesAggregationSourceResolver:
         """
         if (
             self._invoice_catalogue is None
-            or annual_source_observations_modelo(modelo) is not None
-            or modelo not in invoice_evidence_modelos()
+            or annual_source_observations_modelo(modelo, authority=authority) is not None
+            or modelo not in invoice_evidence_modelos(authority=authority)
         ):
             return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(
-            self._invoice_catalogue.invoice_reader.load(),
-            self._invoice_catalogue.transaction_reader.load(),
+            self._invoice_catalogue.invoice_reader.load(operation=authority),
+            self._invoice_catalogue.transaction_reader.load(operation=authority),
             bucket_id=bucket_id,
             modelo=modelo,
             period=period,
             captured_invoice_ids=captured_invoice_ids(stored),
+            authority=authority,
         )
 
     def uncaptured_prize_withholding(
@@ -263,6 +271,7 @@ class RetencionesAggregationSourceResolver:
         modelo: str,
         period: Period,
         stored: tuple[RetencionObservation, ...],
+        authority: PinnedAuthorityOperation,
     ) -> tuple[UncapturedPrizePayment, ...]:
         """Read the window's paid prizes that bear retención and no ``stored`` allocation declares.
 
@@ -272,10 +281,11 @@ class RetencionesAggregationSourceResolver:
         if self._invoice_catalogue is None:
             return ()
         return uncaptured_prize_payments(
-            self._invoice_catalogue.transaction_reader.load(),
+            self._invoice_catalogue.transaction_reader.load(operation=authority),
             modelo=modelo,
             period=period,
             captured_transaction_ids=captured_ledger_transaction_ids(stored),
+            authority=authority,
         )
 
     def empty_window_refusal(self, context: CalculationSourceContext) -> RetencionesWindowEmptyError | None:
@@ -292,15 +302,22 @@ class RetencionesAggregationSourceResolver:
                 modelo=context.modelo,
                 period=context.period,
                 revision=context.revision,
+                authority=context.operation,
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS):
             return None
         if stored is None or stored:
             return None
         invoices = self.invoice_stated_withholding(
-            bucket_id=context.bucket_id, modelo=context.modelo, period=context.period, stored=stored
+            bucket_id=context.bucket_id,
+            modelo=context.modelo,
+            period=context.period,
+            stored=stored,
+            authority=context.operation,
         )
-        prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=stored)
+        prizes = self.uncaptured_prize_withholding(
+            modelo=context.modelo, period=context.period, stored=stored, authority=context.operation
+        )
         if invoices.observations or invoices.findings or prizes or self._m115_attested(context):
             return None
         return _empty_window_refusal(context)
@@ -322,6 +339,7 @@ class RetencionesAggregationSourceResolver:
                 modelo=context.modelo,
                 period=context.period,
                 revision=context.revision,
+                authority=context.operation,
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
             return storage_degradation_resolution(
@@ -333,9 +351,15 @@ class RetencionesAggregationSourceResolver:
         if observations is None:
             return empty_source_resolution(self.resolver_id, self.owned_sources)
         invoices = self.invoice_stated_withholding(
-            bucket_id=context.bucket_id, modelo=context.modelo, period=context.period, stored=observations
+            bucket_id=context.bucket_id,
+            modelo=context.modelo,
+            period=context.period,
+            stored=observations,
+            authority=context.operation,
         )
-        prizes = self.uncaptured_prize_withholding(modelo=context.modelo, period=context.period, stored=observations)
+        prizes = self.uncaptured_prize_withholding(
+            modelo=context.modelo, period=context.period, stored=observations, authority=context.operation
+        )
         observations = (*observations, *invoices.observations)
         findings = (
             *(_finding_diagnostic(self.resolver_id, finding) for finding in invoices.findings),
@@ -361,7 +385,9 @@ class RetencionesAggregationSourceResolver:
                 return CalculationSourceResolution(
                     resolver_id=self.resolver_id,
                     owned_sources=self.owned_sources,
-                    binding_values=resolve_retenciones_aggregation_binding_values(context.revision, aggregation),
+                    binding_values=resolve_retenciones_aggregation_binding_values(
+                        context.revision, aggregation, authority=context.operation
+                    ),
                     row_binding_values=attested_rows,
                     diagnostics=(
                         *attested_name_diagnostics,
@@ -394,12 +420,14 @@ class RetencionesAggregationSourceResolver:
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,
-            binding_values=resolve_retenciones_aggregation_binding_values(context.revision, aggregation),
+            binding_values=resolve_retenciones_aggregation_binding_values(
+                context.revision, aggregation, authority=context.operation
+            ),
             row_binding_values=row_values,
             diagnostics=(
                 *name_diagnostics,
                 *administrador_retencion_rate_advisory_observations(
-                    observations, effective_date=context.period.end_date
+                    observations, effective_date=context.period.end_date, authority=context.operation
                 ),
                 *findings,
             ),

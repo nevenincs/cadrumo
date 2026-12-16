@@ -19,7 +19,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.errors.error_codes import get_registered_error_code
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ....domain.calculations.registry.queries import PinnedRegistryQueryService
@@ -40,10 +40,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    """Hold the generation-pinned operation the runtime holds and hand it to the service."""
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _DEVENGO = latest_period_end()
@@ -107,21 +107,29 @@ def test_rebeca_selector_reads_the_register_list_at_the_supplied_date_not_the_cl
     assert seen == [_DEVENGO]
 
 
-def test_rebeca_profile_without_devengo_date_refuses_instead_of_using_the_run_date() -> None:
+def test_rebeca_profile_without_devengo_date_refuses_instead_of_using_the_run_date(
+    pinned_operation: PinnedAuthorityOperation,
+) -> None:
     facts = MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_registry="REBECA")
     with pytest.raises(RentaDateRequiredError) as refused:
-        resolve_maritime_exemption(facts=facts, gross_navigation_income=Decimal("30000"))
+        resolve_maritime_exemption(facts=facts, gross_navigation_income=Decimal("30000"), authority=pinned_operation)
     code = get_registered_error_code(refused.value)
     assert code.code == "REFUSED_RENTA_DATE_REQUIRED"
     assert code.message_key == "errors.refused.refused_renta_date_required"
     assert refused.value.context == {"door": "aeat app modelo work preview-maritime-exemption --filing-year"}
 
 
-def test_art_7p_profile_without_a_filing_period_refuses_instead_of_using_the_run_date() -> None:
+def test_art_7p_profile_without_a_filing_period_refuses_instead_of_using_the_run_date(
+    pinned_operation: PinnedAuthorityOperation,
+) -> None:
     facts = MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_flag="foreign", waters_type="international")
     with pytest.raises(RentaDateRequiredError):
         resolve_maritime_exemption(
-            facts=facts, annual_salary=Decimal("36500"), qualifying_days=100, devengo_date=_DEVENGO
+            facts=facts,
+            annual_salary=Decimal("36500"),
+            qualifying_days=100,
+            authority=pinned_operation,
+            devengo_date=_DEVENGO,
         )
 
 
@@ -134,9 +142,10 @@ class TestResolveMaritimeExemptionArt7p:
         waters_type="international",
     )
 
-    def test_returns_typed_observation_for_eligible_profile(self) -> None:
+    def test_returns_typed_observation_for_eligible_profile(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -145,10 +154,11 @@ class TestResolveMaritimeExemptionArt7p:
         assert isinstance(result, MaritimeExemptionResult)
         assert len(result.observations) == 1
 
-    def test_observation_carries_art7p_legal_refs(self) -> None:
+    def test_observation_carries_art7p_legal_refs(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Contract close gate: observations carry canonical legal ids."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -157,10 +167,11 @@ class TestResolveMaritimeExemptionArt7p:
         obs = result.observations[0]
         assert obs.legal_refs == _ART_7P_LEGAL_REFS
 
-    def test_observation_carries_source_refs(self) -> None:
+    def test_observation_carries_source_refs(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Contract close gate: source_refs must be exact registry binding ids."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -169,9 +180,10 @@ class TestResolveMaritimeExemptionArt7p:
         obs = result.observations[0]
         assert obs.source_refs == _ART_7P_SOURCE_REFS
 
-    def test_observation_targets_renta_exenta_casilla(self) -> None:
+    def test_observation_targets_renta_exenta_casilla(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -179,10 +191,11 @@ class TestResolveMaritimeExemptionArt7p:
         )
         assert result.observations[0].casilla_id == _registry_target_for(result.observations[0])
 
-    def test_plain_exemption_files_in_no_box(self) -> None:
+    def test_plain_exemption_files_in_no_box(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Art. 7.p) is a plain exemption, never the rate-setting exempt income of casilla 0525."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -190,10 +203,11 @@ class TestResolveMaritimeExemptionArt7p:
         )
         assert _files_in_no_box(result.observations[0].casilla_id)
 
-    def test_cap_applied_at_60100_eur(self) -> None:
+    def test_cap_applied_at_60100_eur(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Registry-authoritative cap: 60,100 EUR per Ley 35/2006 Art. 7.p)."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("120000"),
@@ -201,9 +215,10 @@ class TestResolveMaritimeExemptionArt7p:
         )
         assert result.observations[0].value == Decimal("60100")
 
-    def test_casilla_values_derived_view_matches_observations(self) -> None:
+    def test_casilla_values_derived_view_matches_observations(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             annual_salary=Decimal("36500"),
@@ -211,10 +226,11 @@ class TestResolveMaritimeExemptionArt7p:
         )
         assert result.casilla_values[_registry_target_for(result.observations[0])] == result.observations[0].value
 
-    def test_raises_when_salary_missing_for_eligible_profile(self) -> None:
+    def test_raises_when_salary_missing_for_eligible_profile(self, pinned_operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(RentaValidationError) as excinfo:
             resolve_maritime_exemption(
                 facts=self._FACTS,
+                authority=pinned_operation,
                 devengo_date=_DEVENGO,
                 filing_period=_DEVENGO,
                 qualifying_days=100,
@@ -223,10 +239,13 @@ class TestResolveMaritimeExemptionArt7p:
         assert str(excinfo.value) == "application.calculations.maritime_exemption.errors.art_7p_inputs_required"
         assert excinfo.value.context == {"annual_salary_supplied": False, "qualifying_days_supplied": True}
 
-    def test_raises_when_qualifying_days_missing_for_eligible_profile(self) -> None:
+    def test_raises_when_qualifying_days_missing_for_eligible_profile(
+        self, pinned_operation: PinnedAuthorityOperation
+    ) -> None:
         with pytest.raises(RentaValidationError) as excinfo:
             resolve_maritime_exemption(
                 facts=self._FACTS,
+                authority=pinned_operation,
                 devengo_date=_DEVENGO,
                 filing_period=_DEVENGO,
                 annual_salary=Decimal("36500"),
@@ -244,19 +263,21 @@ class TestResolveMaritimeExemptionRebeca:
         vessel_registry="REBECA",
     )
 
-    def test_returns_typed_observation_for_eligible_profile(self) -> None:
+    def test_returns_typed_observation_for_eligible_profile(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("30000"),
         )
         assert len(result.observations) == 1
 
-    def test_observation_carries_rebeca_legal_refs(self) -> None:
+    def test_observation_carries_rebeca_legal_refs(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Contract close gate: legal_refs must be canonical registry ids."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("30000"),
@@ -264,38 +285,43 @@ class TestResolveMaritimeExemptionRebeca:
         obs = result.observations[0]
         assert obs.legal_refs == _REBECA_LEGAL_REFS
 
-    def test_observation_carries_source_refs(self) -> None:
+    def test_observation_carries_source_refs(self, pinned_operation: PinnedAuthorityOperation) -> None:
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("30000"),
         )
         assert result.observations[0].source_refs == _REBECA_SOURCE_REFS
 
-    def test_plain_exemption_files_in_no_box(self) -> None:
+    def test_plain_exemption_files_in_no_box(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """The REBECA exemption is plain, never the rate-setting exempt income of casilla 0525."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("30000"),
         )
         assert _files_in_no_box(result.observations[0].casilla_id)
 
-    def test_exempt_amount_is_50_percent(self) -> None:
+    def test_exempt_amount_is_50_percent(self, pinned_operation: PinnedAuthorityOperation) -> None:
         """Registry-authoritative fraction: 0.50 per Ley 19/1994 Arts. 73-75."""
         result = resolve_maritime_exemption(
             facts=self._FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("40000"),
         )
         assert result.observations[0].value == Decimal("20000")
 
-    def test_raises_when_navigation_income_missing_for_rebeca_eligible(self) -> None:
+    def test_raises_when_navigation_income_missing_for_rebeca_eligible(
+        self, pinned_operation: PinnedAuthorityOperation
+    ) -> None:
         with pytest.raises(RentaValidationError) as excinfo:
-            resolve_maritime_exemption(facts=self._FACTS, devengo_date=_DEVENGO)
+            resolve_maritime_exemption(facts=self._FACTS, devengo_date=_DEVENGO, authority=pinned_operation)
 
         assert str(excinfo.value) == "application.calculations.maritime_exemption.errors.rebeca_input_required"
         assert excinfo.value.context == {"gross_navigation_income_supplied": False}
@@ -304,16 +330,16 @@ class TestResolveMaritimeExemptionRebeca:
 class TestResolveMaritimeExemptionDa41Guard:
     """DA 41 inactive guard fires before any observation is _produced."""
 
-    def test_raises_maritime_exemption_inactive_error(self) -> None:
+    def test_raises_maritime_exemption_inactive_error(self, pinned_operation: PinnedAuthorityOperation) -> None:
         facts = MaritimeWorkerFacts(
             worker_class="trabajador_del_mar",
             tuna_fleet=True,
             pending_eu_clearance=True,
         )
         with pytest.raises(MaritimeExemptionInactiveError):
-            resolve_maritime_exemption(facts=facts)
+            resolve_maritime_exemption(facts=facts, authority=pinned_operation)
 
-    def test_no_observations_produced_when_da41_guard_fires(self) -> None:
+    def test_no_observations_produced_when_da41_guard_fires(self, pinned_operation: PinnedAuthorityOperation) -> None:
         facts = MaritimeWorkerFacts(
             worker_class="trabajador_del_mar",
             tuna_fleet=True,
@@ -322,6 +348,7 @@ class TestResolveMaritimeExemptionDa41Guard:
         with pytest.raises(MaritimeExemptionInactiveError):
             resolve_maritime_exemption(
                 facts=facts,
+                authority=pinned_operation,
                 annual_salary=Decimal("36500"),
                 qualifying_days=100,
             )
@@ -330,14 +357,16 @@ class TestResolveMaritimeExemptionDa41Guard:
 class TestResolveMaritimeExemptionRetmarGate:
     """RETMAR completeness gate raises ProfileCompletenessError."""
 
-    def test_raises_profile_completeness_warning_for_retmar_registered(self) -> None:
+    def test_raises_profile_completeness_warning_for_retmar_registered(
+        self, pinned_operation: PinnedAuthorityOperation
+    ) -> None:
         facts = MaritimeWorkerFacts(retmar_registered=True)
         with pytest.raises(ProfileCompletenessError) as exc_info:
-            resolve_maritime_exemption(facts=facts)
+            resolve_maritime_exemption(facts=facts, authority=pinned_operation)
         assert "RETMAR" in str(exc_info.value)
         assert "BOE-A-2006-20764" in str(exc_info.value)
 
-    def test_retmar_flag_propagated_to_result(self) -> None:
+    def test_retmar_flag_propagated_to_result(self, pinned_operation: PinnedAuthorityOperation) -> None:
         # When retmar_registered but not RETMAR-gate-triggering (should not happen
         # in production, but the result flag reflects the fact).
         # We test via the result directly: no warning is raised when retmar=False.
@@ -348,13 +377,14 @@ class TestResolveMaritimeExemptionRetmarGate:
         )
         result = resolve_maritime_exemption(
             facts=facts,
+            authority=pinned_operation,
             devengo_date=_DEVENGO,
             filing_period=_DEVENGO,
             gross_navigation_income=Decimal("30000"),
         )
         assert result.retmar_mandatory_filing is False
 
-    def test_no_maritime_worker_class_returns_empty_result(self) -> None:
-        result = resolve_maritime_exemption(facts=MaritimeWorkerFacts())
+    def test_no_maritime_worker_class_returns_empty_result(self, pinned_operation: PinnedAuthorityOperation) -> None:
+        result = resolve_maritime_exemption(facts=MaritimeWorkerFacts(), authority=pinned_operation)
         assert result.observations == ()
         assert result.casilla_values == {}

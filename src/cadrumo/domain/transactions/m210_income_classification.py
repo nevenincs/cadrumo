@@ -124,12 +124,10 @@ def resolve_m210_payer_mode(
     value: object | None = None,
     *,
     effective_date: date | None = None,
-    operation: GovernedFactSource | PinnedAuthorityOperation | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M210PayerMode:
     """Project an operator or stored payer-mode token from the detail fact."""
-    source = authority if authority is not None else operation
-    modes, default_mode, _ = _registry_m210_payer_mode_declarations(effective_date, operation=source)
+    modes, default_mode, _ = _registry_m210_payer_mode_declarations(effective_date, operation=authority)
     if value is None:
         return M210PayerMode.from_registry(default_mode)
     if isinstance(value, M210PayerMode):
@@ -144,12 +142,10 @@ def resolve_m210_payer_mode(
 def m210_payer_modes(
     *,
     effective_date: date | None = None,
-    operation: GovernedFactSource | PinnedAuthorityOperation | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[M210PayerMode, ...]:
     """Return every payer mode the detail fact declares, in its declared order."""
-    source = authority if authority is not None else operation
-    _, _, declarations = _registry_m210_payer_mode_declarations(effective_date, operation=source)
+    _, _, declarations = _registry_m210_payer_mode_declarations(effective_date, operation=authority)
     modes, _ = _payer_mode_membership(declarations)
     return tuple(M210PayerMode.from_registry(mode) for mode in modes)
 
@@ -158,13 +154,11 @@ def required_m210_payer_mode_for_code(
     code: object,
     *,
     effective_date: date | None = None,
-    operation: GovernedFactSource | PinnedAuthorityOperation | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M210PayerMode | None:
     """Return the payer mode required for one registry-declared income code."""
-    source = authority if authority is not None else operation
     normalized_code = code.strip() if isinstance(code, str) else ""
-    modes, _, declarations = _registry_m210_payer_mode_declarations(effective_date, operation=source)
+    modes, _, declarations = _registry_m210_payer_mode_declarations(effective_date, operation=authority)
     required_mode = declarations.get(f"m210.code{normalized_code}.payer_mode")
     if required_mode is None:
         return None
@@ -186,7 +180,7 @@ def _registry_m210_declarations(
     required_mode = required_m210_payer_mode_for_code(
         resolve_form_codes("form-row-codes", authority=pinned).code("m210.payer_mode_reference_code"),
         effective_date=effective_date,
-        operation=pinned,
+        authority=pinned,
     )
     if required_mode is None:
         raise TransactionValidationError("detail M349/M210 catalogue lacks code-35 payer-mode declaration")

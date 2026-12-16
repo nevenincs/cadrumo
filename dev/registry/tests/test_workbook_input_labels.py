@@ -60,7 +60,7 @@ def test_previously_unlabelled_dependencies_compile_real_revision(authority, mod
             grade=RegistryAuthorityGrade.CALCULATION,
         )
         with override_settings(cadrumo_output_language="es"), validating_governed_facts(authority):
-            plan = add_form_workbook(build_export_plan(snapshot), snapshot)
+            plan = add_form_workbook(build_export_plan(snapshot, authority=authority), snapshot, authority=authority)
         casillas = {casilla.id: casilla for casilla in snapshot.revision.casillas}
         assert len(snapshot.revision.form_layouts) == 1
         layout = snapshot.revision.form_layouts[0]

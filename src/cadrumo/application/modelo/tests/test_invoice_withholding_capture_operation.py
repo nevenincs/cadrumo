@@ -23,7 +23,6 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, OperationAccessRequest
 
 from ....core.operations import OperationFrontendProjection
-from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
@@ -108,13 +107,15 @@ def _command(*, modelo: str = "111", retenciones: tuple[RetencionObservation, ..
     )
 
 
-def _request(*, profile_id: UUID = _PROFILE) -> OperationRequest[ModeloInvoiceWithholdingCaptureRequest]:
+def _request(
+    *, profile_id: UUID = _PROFILE, command: PerModeloAggregationCommand | None = None
+) -> OperationRequest[ModeloInvoiceWithholdingCaptureRequest]:
     return OperationRequest[ModeloInvoiceWithholdingCaptureRequest](
         definition_id=MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(profile_id)),
         payload=ModeloInvoiceWithholdingCaptureRequest.from_inputs(
             profile_id=profile_id,
-            command=_command(),
+            command=command or _command(),
             evidence=_evidence(),
         ),
     )
@@ -203,13 +204,56 @@ def test_definition_and_access_are_confidential_exact_profile_and_period_scoped(
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_request_rejects_modelo_123_and_caller_authored_retencion_rows() -> None:
-    with bundled_indexed_authority().operation(), pytest.raises(ValidationError):
-        ModeloInvoiceWithholdingCaptureRequest.from_inputs(
-            profile_id=_PROFILE,
-            command=_command(modelo="123"),
-            evidence=_evidence(),
+@pytest.mark.parametrize(
+    ("modelo", "reason", "names_accepted"),
+    [("123", "m123_ledger_payment_only", False), ("303", "invoice_retencion_wrong_modelo", True)],
+)
+def test_executor_refuses_a_modelo_received_invoices_do_not_evidence_before_reading_the_profile(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+    modelo: str,
+    reason: str,
+    names_accepted: bool,
+) -> None:
+    """The pinned routing refuses the modelo as a typed reason; no profile port is opened."""
+    events = RecordingEvents()
+    operands = _Operands()
+    executor = ModeloInvoiceWithholdingCaptureExecutor(
+        cast(
+            ModeloInvoiceWithholdingCapturePortsFactory,
+            cast(object, lambda **_kwargs: pytest.fail("a refused modelo opened profile ports")),
         )
+    )
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.invoice_withholding_capture_execution.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+
+    result = asyncio.run(
+        executor.execute(
+            _request(command=_command(modelo=modelo)),
+            _executor_context(events, operands, authority_operation=authority_operation),
+        )
+    )
+
+    assert isinstance(result, OperationRefusalEvidence)
+    assert result.refusal_code == MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
+    report = operands.values[0]
+    assert isinstance(report, ModeloInvoiceWithholdingCaptureReport)
+    projection = project_modelo_invoice_withholding_capture_result(
+        report,
+        _terminal_receipt(effect=OperationEffect.NONE, refused=True),
+    )
+    assert isinstance(projection, ModeloInvoiceWithholdingCaptureProjection)
+    assert projection.refusal_reason == reason
+    if names_accepted:
+        assert projection.refusal_accepted_modelos is not None
+        assert "111" in projection.refusal_accepted_modelos
+        assert modelo not in projection.refusal_accepted_modelos
+    else:
+        assert projection.refusal_accepted_modelos is None
 
 
 def test_a_client_with_no_authority_parses_the_request_and_leaves_the_route_to_the_runtime() -> None:
@@ -427,8 +471,9 @@ def test_executor_effect_matches_replay_and_publishes_only_safe_result(
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             del cadence
+            assert authority is authority_operation
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             return SimpleNamespace(scope=_SCOPE, mutation=SimpleNamespace(replayed=replayed))
 
@@ -463,6 +508,7 @@ def test_executor_effect_matches_replay_and_publishes_only_safe_result(
 
 def test_prewrite_refusal_is_bounded_and_stored_as_secure_result_detail(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     events = RecordingEvents()
     operands = _Operands()
@@ -480,7 +526,9 @@ def test_prewrite_refusal_is_bounded_and_stored_as_secure_result_detail(
 
     monkeypatch.setattr(executor, "_prepare", refuse_before_commit)
 
-    result = asyncio.run(executor.execute(_request(), _executor_context(events, operands)))
+    result = asyncio.run(
+        executor.execute(_request(), _executor_context(events, operands, authority_operation=authority_operation))
+    )
 
     assert isinstance(result, OperationRefusalEvidence)
     assert result.refusal_code == MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
@@ -507,12 +555,14 @@ def test_prewrite_refusal_is_bounded_and_stored_as_secure_result_detail(
         "withholding_window",
         "refusal_reason",
         "refusal_defects",
+        "refusal_accepted_modelos",
     }
     assert projection.refusal_defects is None
 
 
 def test_invoice_retencion_defects_refuse_naming_every_defect_under_their_own_code(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """Every defect travels as a stable token under the defects code, never as a flattened generic reason."""
     events = RecordingEvents()
@@ -535,7 +585,9 @@ def test_invoice_retencion_defects_refuse_naming_every_defect_under_their_own_co
 
     monkeypatch.setattr(executor, "_prepare", refuse_with_defects)
 
-    result = asyncio.run(executor.execute(_request(), _executor_context(events, operands)))
+    result = asyncio.run(
+        executor.execute(_request(), _executor_context(events, operands, authority_operation=authority_operation))
+    )
 
     assert isinstance(result, OperationRefusalEvidence)
     assert result.refusal_code == MODELO_INVOICE_WITHHOLDING_DEFECTS_REFUSAL_CODE
@@ -588,6 +640,7 @@ def test_refused_projection_refuses_repeated_or_captured_defects() -> None:
 )
 def test_invoice_source_conflict_refuses_and_ambiguous_mutation_keeps_effect_unknown(
     monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
     refusal_code: str,
 ) -> None:
     events = RecordingEvents()
@@ -607,8 +660,9 @@ def test_invoice_source_conflict_refuses_and_ambiguous_mutation_keeps_effect_unk
         def __init__(self, *, service: object) -> None:
             self.service = service
 
-        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str):
+        def capture(self, _command: object, *, cadence: object, source_catalogue_revision_id: str, authority: object):
             del cadence
+            assert authority is authority_operation
             assert source_catalogue_revision_id == prepared.capture.catalogue_read_revision_id
             raise WithholdingObservationMutationError(refusal_code)
 
@@ -618,7 +672,9 @@ def test_invoice_source_conflict_refuses_and_ambiguous_mutation_keeps_effect_unk
     )
 
     if refusal_code == "source_revision_changed":
-        result = asyncio.run(executor.execute(_request(), _executor_context(events, operands)))
+        result = asyncio.run(
+            executor.execute(_request(), _executor_context(events, operands, authority_operation=authority_operation))
+        )
         assert isinstance(result, OperationRefusalEvidence)
         assert result.refusal_code == MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
         assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
@@ -634,7 +690,11 @@ def test_invoice_source_conflict_refuses_and_ambiguous_mutation_keeps_effect_unk
         assert prepared.ports.withholding_observation_service.reads == []
     else:
         with pytest.raises(WithholdingObservationMutationError):
-            asyncio.run(executor.execute(_request(), _executor_context(events, operands)))
+            asyncio.run(
+                executor.execute(
+                    _request(), _executor_context(events, operands, authority_operation=authority_operation)
+                )
+            )
 
         assert events.effects == [OperationEffect.UNKNOWN]
         assert operands.values == []

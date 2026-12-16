@@ -74,7 +74,7 @@ def prepare_acquisition_split(
     The element ``kept`` names must name this purchase as its acquisition, and the parts'
     bases and IVA must add up to the purchase's.
     """
-    catalogue = ledger_actions.transaction_repository.load()
+    catalogue = ledger_actions.transaction_repository.load(operation=ledger_actions.operation)
     parent = catalogue.transactions[resolve_transaction_id(transaction_id, catalogue.transactions)]
     current = None
     if kept is not None:

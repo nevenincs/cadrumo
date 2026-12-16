@@ -28,11 +28,12 @@ from cadrumo.application.aggregation.retenciones import (
 from cadrumo.core.aggregation import BindingSourceKind, RetencionScheme
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.export import (
     derive_export_layouts_from_bindings,
     row_binding_casilla_ids_by_field,
 )
+from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.retenciones_bindings import (
     resolve_retenciones_aggregation_binding_row_values,
     resolve_retenciones_aggregation_binding_values,
@@ -42,14 +43,22 @@ from cadrumo.domain.calculations.registry.schema import BindingDefinition, Model
 from ..compiler.authority import compiled_bundled_authority
 from ..compiler.loader import load_shared_catalogues
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _MODELO = "180"
@@ -159,8 +168,10 @@ def test_each_supported_year_counts_type2_records_as_its_design_directs(year: in
     )
     aggregation = _one_recipient_two_properties(year)
 
-    scalar = resolve_retenciones_aggregation_binding_values(revision, aggregation)
-    row_values = resolve_retenciones_aggregation_binding_row_values(revision, aggregation)
+    scalar = resolve_retenciones_aggregation_binding_values(revision, aggregation, authority=_pinned_operation())
+    row_values = resolve_retenciones_aggregation_binding_row_values(
+        revision, aggregation, authority=_pinned_operation()
+    )
 
     # One recipient letting two properties files two type-2 records and counts both.
     assert scalar[count_binding.id] == Decimal(2)

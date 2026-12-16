@@ -141,6 +141,7 @@ def _form(
         entered_casilla_ids=frozenset(),
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.ES,
+        authority=operation,
     )
 
 
@@ -423,7 +424,10 @@ def _cross_period_findings(operation: PinnedAuthorityOperation) -> dict[str, Mod
         target_period=Period.from_year_and_code(2026, "1T"),
         dependencies=(evidence,),
     )
-    return {finding.message_locale_key: finding for finding in cross_period_clean_state_findings(verdict)}
+    return {
+        finding.message_locale_key: finding
+        for finding in cross_period_clean_state_findings(verdict, authority=operation)
+    }
 
 
 def test_explanatory_advisories_are_information_and_the_rest_are_worth_checking(

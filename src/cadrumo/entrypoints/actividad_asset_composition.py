@@ -25,15 +25,16 @@ from .ledger_action_composition import compose_ledger_action_ports
 class _AcquisitionLedger:
     """The profile ledger, with the stored digest of the purchase evidence its rows hold."""
 
-    def __init__(self, *, bucket_id: str) -> None:
+    def __init__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> None:
         self._bucket_id = bucket_id
+        self._operation = operation
         self._transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
 
     def load(self) -> TransactionCatalogue:
-        return self._transactions.load()
+        return self._transactions.load(operation=self._operation)
 
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
-        return self._transactions.load_by_ids(transaction_ids)
+        return self._transactions.load_by_ids(transaction_ids, operation=self._operation)
 
     def purchase_evidence_fingerprints(self, evidence_ids: Iterable[str]) -> Mapping[str, str]:
         """Resolve each id through the profile's evidence records and invoice catalogue."""
@@ -46,7 +47,7 @@ class _AcquisitionLedger:
             evidence_records=LedgerEvidenceRepositoryAdapter(
                 objects=secure_object_repository_for_bucket(self._bucket_id)
             ).load(bucket_id=self._bucket_id),
-            invoices=InvoiceCatalogueRepository(bucket_id=self._bucket_id).load(),
+            invoices=InvoiceCatalogueRepository(bucket_id=self._bucket_id).load(operation=self._operation),
         )
 
 
@@ -74,7 +75,7 @@ def build_activity_asset_operation_ports(
 
     return ActivityAssetOperationPorts(
         history_repository=ActividadAssetHistoryRepository(bucket_id=bucket_id),
-        ledger=_AcquisitionLedger(bucket_id=bucket_id),
+        ledger=_AcquisitionLedger(bucket_id=bucket_id, operation=operation),
         profile_path_values=build_pinned_profile_read_ports(bucket_id=bucket_id, operation=operation).path_values,
         claim_consumers=claim_consumers,
         ledger_actions=lambda: compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),

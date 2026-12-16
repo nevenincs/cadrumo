@@ -40,7 +40,7 @@ def wallet_taxpayer_profile(
     from ..user_profile.projections import projection_for_taxpayer
 
     return projection_for_taxpayer(
-        record, schema=operation.profile_schema(), as_of=as_of, withhold_unanswered_iva_block=True
+        record, schema=operation.profile_schema(), as_of=as_of, withhold_unanswered_iva_block=True, authority=operation
     )
 
 

@@ -38,6 +38,7 @@ from cadrumo.domain.bienes_inversion.register import (
     BienInversionIvaRecord,
     BienInversionRecordError,
 )
+from cadrumo.domain.bienes_inversion.vocabulary import BienInversionKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -162,7 +163,7 @@ def _existing_record(authority_operation: PinnedAuthorityOperation) -> BienInver
                 acquisition_ledger_id="ledger-existing",
                 cuota_soportada=Decimal("2100.00"),
                 prorrata_inicial_pct=Decimal("60"),
-                kind="mueble",
+                kind=BienInversionKind.from_registry("mueble"),
             ),
         )
 

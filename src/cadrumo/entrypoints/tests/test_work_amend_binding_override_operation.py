@@ -59,7 +59,7 @@ def _amend(tmp_path: Path, operation: PinnedAuthorityOperation, bindings: dict[s
         _submitted, observed = asyncio.run(
             driver.run(definition_id=definition.definition_id, subject_ref=subject_ref, payload=payload)
         )
-        records = ModeloRecordCatalogueRepository().load()
+        records = ModeloRecordCatalogueRepository().load(operation=operation)
         amendment = next(
             (
                 record

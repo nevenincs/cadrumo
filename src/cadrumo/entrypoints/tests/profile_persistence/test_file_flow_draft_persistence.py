@@ -35,6 +35,8 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
     verify_revision,
 )
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
@@ -134,7 +136,7 @@ def test_a_freshly_approved_draft_is_not_immediately_stale(repos: Repos) -> None
         # digest of a transient empty catalogue and the digest of the bucket's own
         # agree by accident, and the assertion below holds however the basis is
         # stamped.
-        _seed_one_bucket_transaction(work_unit.bucket_id)
+        _seed_one_bucket_transaction(work_unit.bucket_id, operation=_authority_operation_for_test)
         with calculation_ports_for_test(
             bucket_id=work_unit.bucket_id,
             work_unit_repository=wu_repo,
@@ -178,7 +180,7 @@ def test_a_freshly_approved_draft_is_not_immediately_stale(repos: Repos) -> None
         assert refreshed.status is ModeloDraftStatus.APROBADO
 
 
-def _seed_one_bucket_transaction(bucket_id: str) -> None:
+def _seed_one_bucket_transaction(bucket_id: str, *, operation: PinnedAuthorityOperation) -> None:
     """Put one row in the bucket's transaction catalogue."""
     from datetime import UTC, date, datetime
     from decimal import Decimal
@@ -227,5 +229,5 @@ def _seed_one_bucket_transaction(bucket_id: str) -> None:
         },
     )
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions((transaction,)),
+        TransactionCatalogue.from_transactions((transaction,), authority=operation), operation=operation
     )

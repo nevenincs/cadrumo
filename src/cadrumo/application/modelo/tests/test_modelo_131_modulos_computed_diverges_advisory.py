@@ -24,6 +24,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.deadlines.models import IVARegime
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from ....domain.deadlines.models import TaxpayerProfile
 from ....domain.modelos.verification_report import ModeloVerificationFindingKind
@@ -60,37 +61,39 @@ def _predicate() -> VerificationPredicateDefinition:
     )
 
 
-def test_advisory_fires_when_declared_differs_from_computed_by_more_than_a_cent() -> None:
+def test_advisory_fires_when_declared_differs_from_computed_by_more_than_a_cent(
+    operation: PinnedAuthorityOperation,
+) -> None:
     values: dict[CasillaId, Decimal] = {
         _CASILLA_01: Decimal("15000.00"),
         _COMPUTED: Decimal("21995.99"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is True
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is True
 
 
-def test_advisory_fires_when_declared_absent_but_computed_positive() -> None:
+def test_advisory_fires_when_declared_absent_but_computed_positive(operation: PinnedAuthorityOperation) -> None:
     """Absent casilla 01 (reads as Decimal(0)) with a positive computed reference fires."""
     values: dict[CasillaId, Decimal] = {_COMPUTED: Decimal("21995.99")}
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is True
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is True
 
 
-def test_advisory_does_not_fire_when_declared_matches_computed() -> None:
+def test_advisory_does_not_fire_when_declared_matches_computed(operation: PinnedAuthorityOperation) -> None:
     values: dict[CasillaId, Decimal] = {
         _CASILLA_01: Decimal("21995.99"),
         _COMPUTED: Decimal("21995.99"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
-def test_advisory_does_not_fire_within_one_cent_tolerance() -> None:
+def test_advisory_does_not_fire_within_one_cent_tolerance(operation: PinnedAuthorityOperation) -> None:
     values: dict[CasillaId, Decimal] = {
         _CASILLA_01: Decimal("21995.98"),
         _COMPUTED: Decimal("21995.99"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
-def test_advisory_does_not_fire_when_computed_is_zero_untabled_activity() -> None:
+def test_advisory_does_not_fire_when_computed_is_zero_untabled_activity(operation: PinnedAuthorityOperation) -> None:
     """Zero computed reference (untabled epígrafe) → nothing to reconcile against, no fire.
 
     A filer whose activity is not yet in the bounded first-slice coefficient
@@ -101,12 +104,12 @@ def test_advisory_does_not_fire_when_computed_is_zero_untabled_activity() -> Non
         _CASILLA_01: Decimal("8500.00"),
         _COMPUTED: Decimal("0"),
     }
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
-def test_advisory_does_not_fire_when_computed_absent() -> None:
+def test_advisory_does_not_fire_when_computed_absent(operation: PinnedAuthorityOperation) -> None:
     values: dict[CasillaId, Decimal] = {_CASILLA_01: Decimal("8500.00")}
-    assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is False
+    assert evaluate_advisory_predicate_fires(_EXPRESSION, values, authority=operation) is False
 
 
 def test_emits_single_advisory_warning_finding_when_violated() -> None:

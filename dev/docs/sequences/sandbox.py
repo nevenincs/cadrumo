@@ -284,6 +284,7 @@ def _provisioned_sandbox_profile(*, published: bool = False) -> Generator[None]:
                 SANDBOX_PROFILE_ID,
                 expected_revision=record.record_revision,
                 expected_content_digest=record.content_digest,
+                authority=authority,
             )
         # A production registration records the empty filing catalogue. The
         # synthetic docs taxpayer also has an explicit empty legal-case
@@ -361,6 +362,7 @@ def sandbox_template() -> Path:
 
     with bundled_indexed_authority().operation() as operation:
         generation = str(operation.generation)
+        instant = sandbox_instant(authority=operation)
     # Resolve under the same environment boundary as provisioning; an ambient
     # operator password must never enter the template identity or its custody.
     with _neutralized_ambient_env():
@@ -380,7 +382,7 @@ def sandbox_template() -> Path:
             isolated_profile_storage_root(tmp_path=template),
             composed_profile_persistence_ports(),
             isolated_diagnostic_log(),
-            frozen_clock(sandbox_instant()),
+            frozen_clock(instant),
             _provisioned_sandbox_profile(),
         ):
             pass
@@ -594,6 +596,8 @@ def sequence_sandbox(
     # sequence run, so pin the process-level scratch root first — exactly the
     # docs-build isolation seam. Deferred import: ``dev.docs.build`` is a CLI
     # tool module, not an engine dependency.
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
     from ..build import ensure_isolated_storage_root
 
     ensure_isolated_storage_root()
@@ -608,6 +612,8 @@ def sequence_sandbox(
         shutil.copytree(fixtures, workdir / "fixtures", dirs_exist_ok=True)
     _seed_m303_filing_evidence(workdir / "fixtures")
     copy_sealed_tree(sandbox_template(), sandbox_root)
+    with bundled_indexed_authority().operation() as operation:
+        instant = sandbox_instant(authority=operation)
 
     dispose_engine()
     # A login frame binds its BucketSession UNSCOPED (``bind_active_bucket_session``)
@@ -642,7 +648,7 @@ def sequence_sandbox(
         # every golden depend on the day's reference rates.
         bind_exchange_rate_provider_factory(recorded_ecb_rate_provider),
         isolated_diagnostic_log(),
-        frozen_clock(sandbox_instant()),
+        frozen_clock(instant),
         chdir(workdir),
         _provisioned_sandbox_profile(published=True),
         sequence_receipt_store(Path(load_settings().cadrumo_storage_root), enabled=persistent_sign_in),
@@ -651,6 +657,7 @@ def sequence_sandbox(
             publish_replacement_sandbox_profile()
         with sequence_runtime(
             Path(load_settings().cadrumo_storage_root),
+            frozen_instant=instant,
             signed_in_profile=UUID(SANDBOX_PROFILE_ID) if persistent_sign_in else None,
         ):
             effective_settings = load_settings()
@@ -659,7 +666,7 @@ def sequence_sandbox(
                     storage_root=Path(effective_settings.cadrumo_storage_root),
                     workdir=workdir.resolve(),
                     profile_id=SANDBOX_PROFILE_ID,
-                    frozen_instant=sandbox_instant(),
+                    frozen_instant=instant,
                 )
             finally:
                 close_active_bucket_session()

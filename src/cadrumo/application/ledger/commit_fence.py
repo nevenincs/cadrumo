@@ -13,10 +13,11 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.operations import OperationEffect
 from ...core.secure_object_write import SecureObjectWrite
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.date_partition import LedgerDatePartition
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.owner import OperationExecutorContext
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .protocols import (
     RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     RevisionGuardedTransactionRowWriterProtocol,
@@ -35,6 +36,7 @@ class _WriterAttempt:
         self.succeeded = False
         self.wrote = False
         self.retryable_conflict = False
+        self.refused_before_write = False
 
     def authorize(self) -> None:
         self.allowed = True
@@ -67,6 +69,7 @@ class LedgerCommitAttemptTracker:
         self._attempt_count = 0
         self._confirmed_write = False
         self._uncertain_write = False
+        self._refused_before_write = False
         self._closed = False
         self._queued_listener: Callable[[], None] | None = None
 
@@ -87,6 +90,12 @@ class LedgerCommitAttemptTracker:
         """Report whether a writer raised an unclassified persistence failure."""
         with self._lock:
             return self._uncertain_write
+
+    @property
+    def refused_before_write(self) -> bool:
+        """Report whether the write boundary refused a row before storing any byte of its call."""
+        with self._lock:
+            return self._refused_before_write
 
     @property
     def has_possible_write(self) -> bool:
@@ -150,6 +159,12 @@ class LedgerCommitAttemptTracker:
             # revision-guarded co-commit, which is safe for the service retry.
             attempt.retryable_conflict = True
             failure = error
+        except LedgerWriteRefusedBeforeWriteError as error:
+            # The repository refused a row before storing any byte of this call.
+            attempt.refused_before_write = True
+            with self._lock:
+                self._refused_before_write = True
+            failure = error
         except BaseException as error:
             with self._lock:
                 self._uncertain_write = True
@@ -184,53 +199,67 @@ class TrackedLedgerTransactionRepository:
         """Return the profile identity of the bound catalogue."""
         return self._repository.bucket_id
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         """Check catalogue existence without entering a write fence."""
-        return self._repository.exists()
+        return self._repository.exists(operation=operation)
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """Read the catalogue without entering a write fence."""
-        return self._repository.load()
+        return self._repository.load(operation=operation)
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Read the requested date window without entering a write fence."""
-        return self._repository.load_for_date_range(start, end)
+        return self._repository.load_for_date_range(start, end, operation=operation)
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Read selected transaction identities without entering a write fence."""
-        return self._repository.load_by_ids(transaction_ids)
+        return self._repository.load_by_ids(transaction_ids, operation=operation)
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         """Partition the catalogue without entering a write fence."""
-        return self._repository.partition_by_date_range(start, end)
+        return self._repository.partition_by_date_range(start, end, operation=operation)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Fence the actual catalogue save behind commit authority.
 
         Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
         """
-        self._tracker.call_writer(lambda: self._repository.save(catalogue))
+        self._tracker.call_writer(lambda: self._repository.save(catalogue, operation=operation))
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Fence the atomic catalogue and related-object write.
 
         Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
         """
-        self._tracker.call_writer(lambda: self._repository.save_with_secure_object_writes(catalogue, extra_writes))
+        self._tracker.call_writer(
+            lambda: self._repository.save_with_secure_object_writes(catalogue, extra_writes, operation=operation)
+        )
 
     def replace_if_current_with_secure_object_writes(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Fence a baseline-guarded replacement and its related-object writes."""
         self._tracker.call_writer(
-            lambda: self._repository.replace_if_current_with_secure_object_writes(current, replacement, extra_writes)
+            lambda: self._repository.replace_if_current_with_secure_object_writes(
+                current, replacement, extra_writes, operation=operation
+            )
         )
 
 
@@ -246,9 +275,9 @@ class RevisionGuardedTrackedLedgerTransactionRepository(TrackedLedgerTransaction
         super().__init__(repository, tracker)
         self._revisioned_repository = repository
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         """Delegate the proven full-catalogue snapshot without a write fence."""
-        return self._revisioned_repository.load_revisioned()
+        return self._revisioned_repository.load_revisioned(operation=operation)
 
     def save_if_revision_with_secure_object_writes(
         self,
@@ -256,6 +285,7 @@ class RevisionGuardedTrackedLedgerTransactionRepository(TrackedLedgerTransaction
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Fence whole-catalogue CAS at its actual persistence call.
 
@@ -263,9 +293,7 @@ class RevisionGuardedTrackedLedgerTransactionRepository(TrackedLedgerTransaction
         """
         self._tracker.call_writer(
             lambda: self._revisioned_repository.save_if_revision_with_secure_object_writes(
-                catalogue,
-                expected_revision_id=expected_revision_id,
-                extra_writes=extra_writes,
+                catalogue, expected_revision_id=expected_revision_id, extra_writes=extra_writes, operation=operation
             )
         )
 
@@ -282,24 +310,28 @@ class RowTrackedLedgerTransactionRepository(RevisionGuardedTrackedLedgerTransact
         super().__init__(repository, tracker)
         self._row_repository = repository
 
-    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
         """Read the id index without entering a write fence."""
-        return self._row_repository.transaction_ids_with_prefix(prefix)
+        return self._row_repository.transaction_ids_with_prefix(prefix, operation=operation)
 
-    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_superseding_prefix(
+        self, prefix: str, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
         """Read the lineage index without entering a write fence."""
-        return self._row_repository.transaction_ids_superseding_prefix(prefix)
+        return self._row_repository.transaction_ids_superseding_prefix(prefix, operation=operation)
 
     def replace_link_if_current_with_secure_object_writes(
         self,
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Fence a baseline-guarded invoice association change and its reciprocal write."""
         self._tracker.call_writer(
             lambda: self._row_repository.replace_link_if_current_with_secure_object_writes(
-                current, replacement, extra_writes
+                current, replacement, extra_writes, operation=operation
             )
         )
 
@@ -308,22 +340,24 @@ class RowTrackedLedgerTransactionRepository(RevisionGuardedTrackedLedgerTransact
         opened: Sequence[Transaction],
         written: Sequence[Transaction],
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Fence a baseline-guarded change of several rows and its related-object writes."""
         self._tracker.call_writer(
             lambda: self._row_repository.replace_rows_if_current_with_secure_object_writes(
-                opened, written, extra_writes
+                opened, written, extra_writes, operation=operation
             )
         )
 
     def remove_if_current_with_secure_object_writes(
-        self,
-        current: Transaction,
-        extra_writes: tuple[SecureObjectWrite, ...],
+        self, current: Transaction, extra_writes: tuple[SecureObjectWrite, ...], *, operation: PinnedAuthorityOperation
     ) -> None:
         """Fence a baseline-guarded removal and its related-object writes."""
         self._tracker.call_writer(
-            lambda: self._row_repository.remove_if_current_with_secure_object_writes(current, extra_writes)
+            lambda: self._row_repository.remove_if_current_with_secure_object_writes(
+                current, extra_writes, operation=operation
+            )
         )
 
 
@@ -346,7 +380,7 @@ def _final_attempt_effect(
     """Map a completed canonical writer outcome onto its honest effect axis."""
     if attempt.wrote:
         return OperationEffect.UPDATED
-    if not (attempt.succeeded or attempt.retryable_conflict):
+    if not (attempt.succeeded or attempt.retryable_conflict or attempt.refused_before_write):
         return None
     return OperationEffect.PARTIAL if prior_commit or tracker.confirmed_write else OperationEffect.NONE
 
@@ -449,3 +483,8 @@ async def run_with_ledger_commit_fence[ResultT](
 def is_guaranteed_prewrite_failure(tracker: LedgerCommitAttemptTracker) -> bool:
     """Return true only when no canonical persistence method was entered."""
     return tracker.attempt_count == 0 and not tracker.has_possible_write
+
+
+def is_refused_before_any_write(tracker: LedgerCommitAttemptTracker) -> bool:
+    """Return true when the write boundary refused a row and no call could have written."""
+    return tracker.refused_before_write and not tracker.has_possible_write

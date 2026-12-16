@@ -1093,7 +1093,7 @@ class TestTheDeclaredReliefGuardSparesACatalogueGap:
             assembly = assemble_classification_criteria(
                 transaction_date=date(2026, 4, 2),
                 direction=InvoiceKind.ISSUED,
-                inputs=collect_classifier_inputs(draft),
+                inputs=collect_classifier_inputs(draft, operation=_authority_operation_for_test),
                 declared=declared,
                 operation=_authority_operation_for_test,
             )
@@ -1159,7 +1159,7 @@ class TestTheDeclaredReliefGuardSparesACatalogueGap:
             assembly = assemble_classification_criteria(
                 transaction_date=date(2026, 4, 2),
                 direction=InvoiceKind.ISSUED,
-                inputs=collect_classifier_inputs(draft),
+                inputs=collect_classifier_inputs(draft, operation=_authority_operation_for_test),
                 declared=declared,
                 operation=_authority_operation_for_test,
             )

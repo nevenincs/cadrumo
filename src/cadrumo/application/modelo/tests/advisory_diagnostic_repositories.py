@@ -16,6 +16,7 @@ from decimal import Decimal
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister, BienInversionIvaRecord
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.prorrata_register.register import (
@@ -114,10 +115,12 @@ class InMemoryProrrataRegisterRepository:
     def bucket_id(self) -> str:
         return self._bucket_id
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         return self._register
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
+        del operation
         return self._register, "test-revision"
 
     def to_secure_object_write(
@@ -125,11 +128,13 @@ class InMemoryProrrataRegisterRepository:
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         del register, expected_revision_id
         raise AssertionError("advisory diagnostics do not write prorrata registers")
 
-    def upsert_entry(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
+    def upsert_entry(self, entry: ProrrataRegisterEntry, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
+        del operation
         retained = tuple(
             existing
             for existing in self._register.entries
@@ -142,7 +147,10 @@ class InMemoryProrrataRegisterRepository:
         )
         return self._register
 
-    def upsert_sector_definition(self, definition: SectorDefinition) -> ProrrataRegister:
+    def upsert_sector_definition(
+        self, definition: SectorDefinition, *, operation: PinnedAuthorityOperation
+    ) -> ProrrataRegister:
+        del operation
         retained = tuple(
             existing for existing in self._register.sector_definitions if existing.sector_id != definition.sector_id
         )
@@ -154,7 +162,12 @@ class InMemoryProrrataRegisterRepository:
         return self._register
 
     def seed_sector_carried(
-        self, ejercicio: int, sector_id: str, *, validate_entry: Callable[[ProrrataRegisterEntry], None]
+        self,
+        ejercicio: int,
+        sector_id: str,
+        *,
+        validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         raise AssertionError("advisory diagnostics do not seed sector registers")
 
@@ -167,12 +180,15 @@ class InMemoryProrrataRegisterRepository:
         sin_derecho_volume: Decimal,
         producing_snapshot_ref: RegistrySnapshotRef,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        operation: PinnedAuthorityOperation,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         raise AssertionError("advisory diagnostics do not settle sector registers")
 
     def rewrite_gross_declarations(
         self,
         rewrite: Callable[[ProrrataRegister], tuple[ProrrataOperatorGrossDeclaration, ...]],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> ProrrataRegister:
         raise AssertionError("advisory diagnostics do not declare operator gross bases")
 
@@ -183,6 +199,7 @@ class InMemoryProrrataRegisterRepository:
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("advisory diagnostics do not commit source-fenced carry")
 
@@ -212,7 +229,7 @@ class EmptyInvoiceCatalogueReader:
         return self._bucket_id
 
     @staticmethod
-    def load() -> InvoiceCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue()
 
 
@@ -227,28 +244,28 @@ class EmptyTransactionCatalogueRepository:
         return self._bucket_id
 
     @staticmethod
-    def exists() -> bool:
+    def exists(*, operation: PinnedAuthorityOperation) -> bool:
         return False
 
     @staticmethod
-    def load() -> TransactionCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
     @staticmethod
-    def load_for_date_range(start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del start, end
         return TransactionCatalogue()
 
     @staticmethod
-    def load_by_ids(transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         del transaction_ids
         return TransactionCatalogue()
 
     @staticmethod
-    def partition_by_date_range(start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> LedgerDatePartition:
         del start, end
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
     @staticmethod
-    def save(catalogue: TransactionCatalogue) -> None:
+    def save(catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         del catalogue

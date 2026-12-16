@@ -36,7 +36,7 @@ _REQUIRED_FORMULA_SPEC_KEYS = frozenset(
 def _resolve_maternidad_formula_spec(
     filing_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[GovernedFactSource, date, dict[str, str]]:
     """Resolve and validate the dated mapping that names maternity operands."""
     effective_date = date(filing_year, 12, 31)
@@ -101,7 +101,7 @@ def _resolve_maternidad_figure(
     filing_year: int,
     slug: str,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int:
     """Read one Art. 81.1 figure from the published authority.
 
@@ -132,7 +132,7 @@ def _resolve_maternidad_figure(
 def _resolve_alta_posterior_increment(
     filing_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int | None:
     """Return the increment, or ``None`` only when its dated declaration excludes it.
 
@@ -161,7 +161,7 @@ def _importes_por_hijo(
     *,
     filing_year: int,
     alta_posterior_hijos: Container[str],
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> list[tuple[str, int]]:
     """Each child's amount after the monthly accrual, the annual cap and any alta increment."""
     mensual = _resolve_maternidad_figure(filing_year, "mensual", authority=authority)
@@ -186,7 +186,7 @@ def compute_deduccion_maternidad_0611(
     *,
     filing_year: int,
     alta_posterior_hijos: Container[str] = frozenset(),
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int:
     """Compute Art. 81 LIRPF deducción maternidad from per-hijo meses pairs.
 
@@ -223,7 +223,7 @@ def compute_deduccion_maternidad_0611_limitada_por_cotizaciones(
     cotizaciones_por_hijo: Mapping[str, Decimal | None],
     filing_year: int,
     alta_posterior_hijos: Container[str] = frozenset(),
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal | None:
     """Compute the deducción where each child is also limited by the mother's cotizaciones.
 

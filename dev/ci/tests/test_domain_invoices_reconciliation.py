@@ -13,9 +13,10 @@ from cadrumo.adapters.persistence.profile.transactions import TransactionCatalog
 from cadrumo.adapters.persistence.tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from cadrumo.application.invoices.transaction_linking import link_invoice_transaction_repositories
 from cadrumo.core.invoice_link import LinkInconsistencyDirection
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.service import (
     suggest_reconciliations,
@@ -26,6 +27,14 @@ from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 FILING_YEAR = filing_year_envelope().horizon
 
@@ -62,6 +71,7 @@ def _invoice(
         )
         return Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": kind,
                 "invoice_number": invoice_number,
                 "issued_at": date(FILING_YEAR, 4, 1),
@@ -116,7 +126,7 @@ def _transaction(
     return Transaction.model_validate(payload)
 
 
-def test_issued_invoice_matches_positive_incoming_transaction() -> None:
+def test_issued_invoice_matches_positive_incoming_transaction(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """ISSUED invoices should match positive transaction amounts."""
     invoice = _invoice(counterparty_name="Cliente SL")
     transaction = _transaction(
@@ -126,7 +136,8 @@ def test_issued_invoice_matches_positive_incoming_transaction() -> None:
     )
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].invoice_id == invoice.invoice_id
@@ -134,7 +145,7 @@ def test_issued_invoice_matches_positive_incoming_transaction() -> None:
     assert suggestions[0].score == Decimal("1.0")
 
 
-def test_received_invoice_matches_outgoing_transaction() -> None:
+def test_received_invoice_matches_outgoing_transaction(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """RECEIVED invoices should match OUTGOING transactions by magnitude."""
     invoice = _invoice(kind=InvoiceKind.RECEIVED, counterparty_name="Proveedor SL")
     transaction = _transaction(
@@ -145,13 +156,14 @@ def test_received_invoice_matches_outgoing_transaction() -> None:
     )
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].score == Decimal("1.0")
 
 
-def test_amount_match_without_counterparty_scores_half() -> None:
+def test_amount_match_without_counterparty_scores_half(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """A counterparty mismatch still emits a score-0.5 suggestion when amounts align."""
     invoice = _invoice(counterparty_name="Very Specific Customer Name")
     transaction = _transaction(
@@ -161,7 +173,8 @@ def test_amount_match_without_counterparty_scores_half() -> None:
     )
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].amount_match is True
@@ -169,7 +182,7 @@ def test_amount_match_without_counterparty_scores_half() -> None:
     assert suggestions[0].score == Decimal("0.5")
 
 
-def test_none_counterparty_does_not_boost_score() -> None:
+def test_none_counterparty_does_not_boost_score(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """A transaction without a counterparty must not score a false-positive boost.
 
     Guards against the regression where an empty-string counterparty would
@@ -184,14 +197,15 @@ def test_none_counterparty_does_not_boost_score() -> None:
     )
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+        authority=_pinned_operation(),
     )
     assert len(suggestions) == 1
     assert suggestions[0].counterparty_match is False
     assert suggestions[0].score == Decimal("0.5")
 
 
-def test_counterparty_only_match_emits_no_suggestion() -> None:
+def test_counterparty_only_match_emits_no_suggestion(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Counterparty-only matches are never emitted (would be too noisy)."""
     invoice = _invoice(counterparty_name="Cliente SL")
     transaction = _transaction(
@@ -202,13 +216,14 @@ def test_counterparty_only_match_emits_no_suggestion() -> None:
     assert (
         suggest_reconciliations(
             build_invoice_catalogue([invoice]),
-            TransactionCatalogue.from_transactions([transaction]),
+            TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+            authority=_pinned_operation(),
         )
         == ()
     )
 
 
-def test_already_linked_items_are_excluded() -> None:
+def test_already_linked_items_are_excluded(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Linked invoices and transactions do not appear in suggestions."""
     hex_a = "a" * 64
     linked_invoice = _invoice(invoice_number="INV-001", linked_transaction_ids=(hex_a,))
@@ -226,13 +241,16 @@ def test_already_linked_items_are_excluded() -> None:
     )
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([linked_invoice, unlinked_invoice]),
-        TransactionCatalogue.from_transactions([linked_transaction, unlinked_transaction]),
+        TransactionCatalogue.from_transactions(
+            [linked_transaction, unlinked_transaction], authority=governed_fact_scope
+        ),
+        authority=_pinned_operation(),
     )
     assert all(s.invoice_id == unlinked_invoice.invoice_id for s in suggestions)
     assert all(s.transaction_id == unlinked_transaction.transaction_id for s in suggestions)
 
 
-def test_suggestion_ordering_is_deterministic() -> None:
+def test_suggestion_ordering_is_deterministic(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Suggestions must sort by (score desc, invoice_id asc, transaction_id asc)."""
     invoice_a = _invoice(invoice_number="INV-001", counterparty_name="Cliente SL")
     invoice_b = _invoice(invoice_number="INV-002", counterparty_name="Cliente SL")
@@ -240,7 +258,8 @@ def test_suggestion_ordering_is_deterministic() -> None:
     tx_b = _transaction(provider_id="row-b", amount=Decimal("121.00"), counterparty=None)
     suggestions = suggest_reconciliations(
         build_invoice_catalogue([invoice_b, invoice_a]),
-        TransactionCatalogue.from_transactions([tx_b, tx_a]),
+        TransactionCatalogue.from_transactions([tx_b, tx_a], authority=governed_fact_scope),
+        authority=_pinned_operation(),
     )
     # high-score suggestions (score 1.0 with tx_a) come first
     assert suggestions[0].score == Decimal("1.0")
@@ -249,7 +268,7 @@ def test_suggestion_ordering_is_deterministic() -> None:
     assert scores == sorted(scores, reverse=True)
 
 
-def test_verify_link_consistency_detects_one_sided_links() -> None:
+def test_verify_link_consistency_detects_one_sided_links(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """verify_link_consistency must find invoice-only and transaction-only drifts."""
     hex_a = "a" * 64
     invoice = _invoice(invoice_number="INV-001", linked_transaction_ids=(hex_a,))
@@ -262,7 +281,7 @@ def test_verify_link_consistency_detects_one_sided_links() -> None:
     )
     inconsistencies = verify_link_consistency(
         build_invoice_catalogue([invoice]),
-        TransactionCatalogue.from_transactions([transaction]),
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
     )
     directions = {item.direction for item in inconsistencies}
     assert {LinkInconsistencyDirection.INVOICE_ONLY, LinkInconsistencyDirection.TRANSACTION_ONLY} <= directions
@@ -270,7 +289,7 @@ def test_verify_link_consistency_detects_one_sided_links() -> None:
     assert any(item.transaction_id == transaction.transaction_id for item in inconsistencies)
 
 
-def test_link_bidirectional_updates_both_catalogues() -> None:
+def test_link_bidirectional_updates_both_catalogues(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The happy path writes both catalogues with the link in place."""
     invoice = _invoice()
     transaction = _transaction(
@@ -278,8 +297,11 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
         amount=Decimal("121.00"),
         counterparty="Cliente SL",
     )
-    InvoiceCatalogueRepository().save(build_invoice_catalogue([invoice]))
-    TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(TransactionCatalogue.from_transactions([transaction]))
+    InvoiceCatalogueRepository().save(build_invoice_catalogue([invoice]), operation=governed_fact_scope)
+    TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(
+        TransactionCatalogue.from_transactions([transaction], authority=governed_fact_scope),
+        operation=governed_fact_scope,
+    )
 
     result = link_invoice_transaction_repositories(
         bucket_id=_BUCKET_ID,
@@ -287,6 +309,7 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
         transaction_id=transaction.transaction_id,
         invoice_repository=InvoiceCatalogueRepository(),
         transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID),
+        operation=governed_fact_scope,
     )
     updated_invoices = result.invoices
     updated_transactions = result.transactions
@@ -299,5 +322,5 @@ def test_link_bidirectional_updates_both_catalogues() -> None:
     assert updated_transaction.invoice_id == invoice.invoice_id
 
     # Catalogues persisted in the secure backend agree with the returned values.
-    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=governed_fact_scope)
     assert reloaded.get(transaction.transaction_id) == updated_transaction

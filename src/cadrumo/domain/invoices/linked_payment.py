@@ -18,13 +18,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ..transactions.enums import TransactionLifecycleState
 from ..transactions.models import Transaction
 from .enums import PaymentStatus
 from .models import Invoice
 from .service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settling_direction
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 type PaymentCoverage = Literal["none", "partial", "whole", "exceeds"]
 """What the counted movements pay: nothing, part, all within the link tolerance, or more."""
@@ -92,7 +95,9 @@ def _offer(coverage: PaymentCoverage, stored: PaymentStatus) -> PaymentStatus | 
     return None
 
 
-def linked_payment(invoice: Invoice, transactions: Mapping[str, Transaction]) -> LinkedPayment:
+def linked_payment(
+    invoice: Invoice, transactions: Mapping[str, Transaction], *, authority: GovernedFactSource
+) -> LinkedPayment:
     """Read what the movements linked to ``invoice`` pay of it.
 
     A link is one fact held by either record: the invoice's
@@ -107,7 +112,7 @@ def linked_payment(invoice: Invoice, transactions: Mapping[str, Transaction]) ->
     found.sort(key=lambda transaction: (transaction.raw.booked_date, transaction.transaction_id))
     movements = tuple(LinkedMovement(transaction=each, uncounted=_uncounted(each, invoice)) for each in found)
     covered = sum((each.transaction.raw.amount for each in movements if each.uncounted is None), Decimal(0))
-    settlement = invoice_settlement(invoice)
+    settlement = invoice_settlement(invoice, authority=authority)
     coverage = _coverage(covered, settlement)
     return LinkedPayment(
         settlement=settlement,

@@ -169,7 +169,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_prorrata_kind_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKindCatalogue:
     """Resolve the dated prorrata lifecycle vocabulary from fact 0116."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -202,7 +202,7 @@ def require_prorrata_kind(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKind:
     """Project one prorrata lifecycle token through fact 0116."""
     return resolve_prorrata_kind_catalogue(
@@ -215,7 +215,7 @@ def resolve_prorrata_kind_definition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKindDefinition:
     """Return one prorrata lifecycle token's period policy."""
     return resolve_prorrata_kind_catalogue(
@@ -227,7 +227,7 @@ def resolve_prorrata_kind_definition(
 def definitive_prorrata_kind(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKind:
     """Return the uniquely annual-only kind declared by fact 0116."""
     catalogue = resolve_prorrata_kind_catalogue(
@@ -243,7 +243,7 @@ def definitive_prorrata_kind(
 def provisional_prorrata_kind(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataKind:
     """Return the uniquely period-bound kind declared by fact 0116."""
     catalogue = resolve_prorrata_kind_catalogue(
@@ -259,7 +259,7 @@ def provisional_prorrata_kind(
 def resolve_input_classification_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassificationCatalogue:
     """Resolve the dated art. 106 input vocabulary from fact 0116."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -316,7 +316,7 @@ def require_input_classification(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassification:
     """Project one art. 106 input token through fact 0116."""
     return resolve_input_classification_catalogue(
@@ -329,7 +329,7 @@ def resolve_input_classification_definition(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassificationDefinition:
     """Return one input classification's registry-owned deduction semantics."""
     return resolve_input_classification_catalogue(
@@ -341,7 +341,7 @@ def resolve_input_classification_definition(
 def input_classification_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[InputClassification, ...]:
     """Return the selected art. 106 classifications in registry order."""
     return resolve_input_classification_catalogue(
@@ -353,7 +353,7 @@ def input_classification_tokens(
 def default_input_classification(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InputClassification:
     """Return the 0116-declared mixed-use default classification."""
     return resolve_input_classification_catalogue(

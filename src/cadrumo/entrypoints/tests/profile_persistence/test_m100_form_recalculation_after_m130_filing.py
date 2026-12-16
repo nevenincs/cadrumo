@@ -17,6 +17,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
@@ -76,9 +77,11 @@ _QUARTERS = ("1T", "2T", "3T", "4T")
 _FOLDED_PAGOS = Decimal("1824.00")
 
 
-def _calculate_m100_before_the_quarters(secure_objects: SecureObjectRepository) -> CalculationRevision:
+def _calculate_m100_before_the_quarters(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
     """The annual return worked out while no Modelo 130 quarter of the year is filed."""
-    persist_autonoma_style_ledger(secure_objects)
+    persist_autonoma_style_ledger(secure_objects, operation=operation)
     seed_prior_year_m100(secure_objects)
     annual = calculate_m100_annual(secure_objects, text_casilla_inputs={M100_ACTIVITY_KEY_CASILLA: M100_ACTIVITY_KEY})
     assert _M100_PAGOS_CASILLA not in annual.casilla_values
@@ -147,7 +150,7 @@ def test_a_source_still_missing_keeps_the_form_asking_for_values(
     secure_objects: SecureObjectRepository,
 ) -> None:
     """With no quarter filed, or with the last quarter still missing, 0604 has no source and nothing changed."""
-    annual = _calculate_m100_before_the_quarters(secure_objects)
+    annual = _calculate_m100_before_the_quarters(secure_objects, operation=pinned_operation_for_tests())
 
     assert _next_action(annual.work_unit_id) is ModeloFormNextAction.FILL
     assert not _filing_state(annual.work_unit_id).load.summary.calculation_out_of_date
@@ -164,7 +167,7 @@ def test_filing_the_quarters_after_the_calculation_offers_recalculation(
     secure_objects: SecureObjectRepository,
 ) -> None:
     """Every quarter 0604 reads is filed after the calculation lacked them, so both reads offer working it out again."""
-    annual = _calculate_m100_before_the_quarters(secure_objects)
+    annual = _calculate_m100_before_the_quarters(secure_objects, operation=pinned_operation_for_tests())
 
     _file_quarters(secure_objects, _QUARTERS)
 
@@ -187,7 +190,7 @@ def test_recalculating_after_the_quarters_are_filed_offers_the_check(
     secure_objects: SecureObjectRepository,
 ) -> None:
     """Once worked out again 0604 holds the four quarters' payments and the next step is the check."""
-    annual = _calculate_m100_before_the_quarters(secure_objects)
+    annual = _calculate_m100_before_the_quarters(secure_objects, operation=pinned_operation_for_tests())
     _file_quarters(secure_objects, _QUARTERS)
 
     recalculated = _recalculate(secure_objects, annual.work_unit_id)
@@ -204,7 +207,7 @@ def test_a_filing_the_calculation_does_not_read_offers_no_recalculation(
     secure_objects: SecureObjectRepository,
 ) -> None:
     """An earlier ejercicio's Modelo 130 is not a source of this year's 0604, so nothing the form asks changes."""
-    annual = _calculate_m100_before_the_quarters(secure_objects)
+    annual = _calculate_m100_before_the_quarters(secure_objects, operation=pinned_operation_for_tests())
 
     save_stamped_observation(
         CalculationObservationRepository(objects=secure_objects),

@@ -34,7 +34,7 @@ def _ledger(profile: RegisteredCliProfile, *arguments: str) -> dict[str, Any]:
 
 def _catalogue(profile: RegisteredCliProfile, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
     bucket_id = reauthenticate_native_profile(profile, authority_operation=operation)
-    return TransactionCatalogueRepository(bucket_id=bucket_id).load()
+    return TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=operation)
 
 
 def test_native_imported_value_date_correction_keeps_statement_provenance_and_dedupes_replay(

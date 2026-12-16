@@ -25,10 +25,11 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -78,6 +79,7 @@ def _sale_at_nineteen_percent(year: int, slot: str, tier: IvaRateKind) -> Invoic
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-19",
@@ -98,11 +100,13 @@ def _sale_at_nineteen_percent(year: int, slot: str, tier: IvaRateKind) -> Invoic
     )
 
 
-def _resolve(year: int, modelo: str, period: str, invoice: Invoice) -> CalculationSourceResolution:
+def _resolve(
+    year: int, modelo: str, period: str, invoice: Invoice, *, operation: PinnedAuthorityOperation
+) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
+    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=operation)
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(()))
+    transaction_repository.save(TransactionCatalogue.from_transactions((), authority=operation), operation=operation)
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -126,11 +130,13 @@ def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:
 
 @pytest.mark.parametrize("entry", sorted(_ENTRIES))
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_base_reaches_box_123_and_box_126_and_no_spanish_cuota(year: int, entry: str) -> None:
+def test_the_base_reaches_box_123_and_box_126_and_no_spanish_cuota(
+    year: int, entry: str, operation: PinnedAuthorityOperation
+) -> None:
     slot, tier = _ENTRIES[entry]
     invoice = _sale_at_nineteen_percent(year, slot, tier)
-    quarter = _resolve(year, "303", "3T", invoice)
-    annual = _resolve(year, "390", "0A", invoice)
+    quarter = _resolve(year, "303", "3T", invoice, operation=operation)
+    annual = _resolve(year, "390", "0A", invoice, operation=operation)
 
     assert _value(quarter, _BOX_123) == _BASE, quarter.binding_values
     assert _value(quarter, _BOX_120) == Decimal("0"), quarter.binding_values

@@ -2542,6 +2542,7 @@
 "application.user_profile.errors.descendant_row_not_stored": "Ez a leszármazott már nem szerepel ebben a profilban. Olvasd be újra a családi adatokat, mielőtt bárkit eltávolítasz.",
 "application.user_profile.errors.descendant_rows_over_limit": "Egy bevallás legfeljebb %{limit} leszármazottat tartalmaz, de %{count} lett megadva.",
 "application.user_profile.errors.descendant_value_invalid": "A(z) %{row}. leszármazott olyan értéket ad meg, amelyet a bevallás nem fogad el; ellenőrizd a dátumait, összegeit és az igen-nem válaszait.",
+"application.user_profile.errors.field_value_governed_row": "A(z) %{field} mező csak a(z) %{door} részben módosítható, amely minden sort teljes egészében és ellenőrizve ment. Semmi sem lett mentve.",
 "application.user_profile.errors.field_value_invalid": "A(z) %{field} mező nem fogadja el ezt az értéket. Semmi sem lett mentve.",
 "application.user_profile.errors.field_value_outside_choices": "A(z) %{field} mező csak ezeket az értékeket fogadja el: %{choices}. Semmi sem lett mentve.",
 "application.user_profile.errors.field_value_tax_id_invalid": "A(z) %{field} mező nem tartalmaz érvényes NIF-et, NIE-t vagy CIF-et: ellenőrizd a formátumát és az ellenőrző betűjét. Semmi sem lett mentve.",
@@ -2780,5 +2781,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "adaa4043452fd3085ee44861fdfa0b6040ff508467242fb2d5abe898031ff884"
+"source_sha256": "78e3925b2c7fbc7405f2227cab3a282816adf971c7c4b60e0851466441466014"
 }

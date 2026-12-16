@@ -17,6 +17,7 @@ from __future__ import annotations
 import pytest
 
 from ....application.user_profile.overview import ProfileFieldChoice, ProfileFieldView
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
 )
@@ -97,7 +98,7 @@ def test_a_closed_choice_row_renders_its_operator_label_not_its_token() -> None:
     assert storage_value not in rendered
 
 
-def test_the_shipped_clave_route_row_never_renders_app_request() -> None:
+def test_the_shipped_clave_route_row_never_renders_app_request(authority_operation: PinnedAuthorityOperation) -> None:
     from ....application.user_profile.overview import build_profile_overview
     from ....core.i18n.render import tr
 
@@ -108,7 +109,9 @@ def test_the_shipped_clave_route_row_never_renders_app_request() -> None:
         facts=(UserProfileFact(path="auth.clave_movil_route", value=storage_value),),
         context=leased_profile_create_context(),
     )
-    overview = build_profile_overview(record, schema=leased_profile_create_context().schema)
+    overview = build_profile_overview(
+        record, schema=leased_profile_create_context().schema, authority=authority_operation
+    )
     route = next(
         field for section in overview.sections for field in section.fields if field.path == "auth.clave_movil_route"
     )

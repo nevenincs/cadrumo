@@ -75,14 +75,15 @@ _EXERCISE = _EARLY_DESIGN.valid_from.year
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def test_simplified_regime_evidence_projects_real_nonnumbered_dp30302_fields(
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     period = Period.from_year_and_code(_EXERCISE, "1T")
     registry_snapshot = published_snapshot("303", filing_year=_EXERCISE, period="1T")
@@ -92,6 +93,7 @@ def test_simplified_regime_evidence_projects_real_nonnumbered_dp30302_fields(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     annual_activity = regimen_snapshot.orden.activities[0]
     assert annual_activity.kind == "no_agricola"
@@ -191,11 +193,12 @@ def test_simplified_regime_evidence_projects_real_nonnumbered_dp30302_fields(
             for activity in evidence.rows.activities
             if isinstance(activity, ActividadNoAgricolaSimplificado)
         ),
+        authority=operation,
     )
 
     assert len(projected) == 1
     assert tuple(field.value for field in projected[0].fields) == (
-        m303_iae_epigraph_wire_value(annual_activity.iae_epigrafe),
+        m303_iae_epigraph_wire_value(annual_activity.iae_epigrafe, authority=operation),
         Decimal("1"),
         None,
         evidence.calculation_result.activities[0].module_results[0].cuota_devengada,
@@ -214,6 +217,7 @@ def test_simplified_regime_evidence_projects_real_nonnumbered_dp30302_fields(
                 for activity in evidence.rows.activities
                 if isinstance(activity, ActividadNoAgricolaSimplificado)
             ),
+            authority=operation,
         )
 
 
@@ -235,6 +239,7 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
     filing_year: int,
     period_code: str,
     authority_operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Every authored design, including both branches of a split exercise, preserves calculated module endpoint values."""
     period = Period.from_year_and_code(filing_year, period_code)
@@ -249,6 +254,7 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     annual_activities = tuple(
         activity
@@ -327,6 +333,7 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
         censo_iae_epigraphs=frozenset(
             row.iae_epigrafe for row in rows.activities if isinstance(row, ActividadNoAgricolaSimplificado)
         ),
+        authority=operation,
     )
     actual_by_ref = {field.projection_ref: field.value for record in projected for field in record.fields}
 
@@ -393,11 +400,13 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=facts,
+        authority=operation,
     )
     plan = build_m303_filing_projection_plan(
         registry_snapshot=projection_snapshot,
         layout=layout,
         producer_snapshot=producer,
+        authority=operation,
     )
     planned_by_ref = {value.projection_ref: value.value for value in plan.values}
 
@@ -422,7 +431,7 @@ def test_every_declared_module_cuota_endpoint_selects_the_complete_typed_result(
     ),
 )
 def test_both_designs_of_the_split_exercise_admit_the_published_dp30302_fields_and_preserve_multiplicity_refusal(
-    period_code: str, revision_id: str
+    period_code: str, revision_id: str, operation: PinnedAuthorityOperation
 ) -> None:
     snapshot = published_snapshot("303", filing_year=_EXERCISE, period=period_code)
     assert snapshot.revision.id == revision_id
@@ -434,7 +443,7 @@ def test_both_designs_of_the_split_exercise_admit_the_published_dp30302_fields_a
         if isinstance(field.projection_ref, M303RegimenSimplificadoFactProjectionRef)
     )
     assert refs
-    validate_m303_regimen_simplificado_endpoint_epoch(refs, revision_id=revision_id)
+    validate_m303_regimen_simplificado_endpoint_epoch(refs, revision_id=revision_id, authority=operation)
     for fact in (
         M303RegimenSimplificadoFact.SUPERFICIE_HORNO_DIAS_CUARTO_TRIMESTRE,
         M303RegimenSimplificadoFact.SUPERFICIE_HORNO_CUARTO_TRIMESTRE,
@@ -443,7 +452,9 @@ def test_both_designs_of_the_split_exercise_admit_the_published_dp30302_fields_a
         assert {ref.sub_index for ref in horno} == {1, 2, 3, 4}
         with pytest.raises(RegistryValidationError, match=r"horno-(days|surface) fact is not admitted"):
             validate_m303_regimen_simplificado_endpoint_epoch(
-                (horno[0].model_copy(update={"sub_index": None}),), revision_id=revision_id
+                (horno[0].model_copy(update={"sub_index": None}),), revision_id=revision_id, authority=operation
             )
     with pytest.raises(RegistryValidationError, match="unknown DP30302 simplified-regime revision"):
-        validate_m303_regimen_simplificado_endpoint_epoch(refs, revision_id=f"{_EXERCISE}-unrecognized")
+        validate_m303_regimen_simplificado_endpoint_epoch(
+            refs, revision_id=f"{_EXERCISE}-unrecognized", authority=operation
+        )

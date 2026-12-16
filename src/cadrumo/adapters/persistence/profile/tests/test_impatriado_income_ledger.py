@@ -25,6 +25,7 @@ from cadrumo.application.aggregation.tests.impatriado_income_ledger_support impo
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
@@ -45,6 +46,7 @@ def _base_total(aggregation: ImpatriadoIncomeLedgerAggregation) -> Decimal:
 
 def test_repository_backed_aggregation_reports_out_of_period_catalogue_transactions(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A catalogue transaction outside the requested ejercicio must surface as a summary.
 
@@ -66,7 +68,9 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
             value_date=date(2025, 1, 15),
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((in_period, out_of_period)))
+        repository.save(
+            TransactionCatalogue.from_transactions((in_period, out_of_period), authority=operation), operation=operation
+        )
 
         result = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -76,6 +80,7 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+            operation=operation,
         )
 
     assert {o.transaction_id for o in result.observations} == {in_period.transaction_id}
@@ -89,6 +94,7 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
 
 def test_repository_backed_aggregation_summarizes_previously_silent_out_of_window_rows(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Out-of-window rows surface as one compact period-exclusion summary.
 
@@ -112,7 +118,10 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
             direction=TransactionDirection.OUTGOING,
         )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((in_year, wrong_direction_out_of_year)))
+        repository.save(
+            TransactionCatalogue.from_transactions((in_year, wrong_direction_out_of_year), authority=operation),
+            operation=operation,
+        )
 
         result = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -122,6 +131,7 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+            operation=operation,
         )
 
     assert {o.transaction_id for o in result.observations} == {in_year.transaction_id}
@@ -134,6 +144,7 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
 
 def test_repository_backed_aggregation_partition_matches_full_scan(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The partitioned result matches the full-scan result for declared values.
 
@@ -162,9 +173,11 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
             source_jurisdiction="FR",
             value_date=date(2023, 6, 1),
         )
-        catalogue = TransactionCatalogue.from_transactions((in_year, out_of_year, foreign_out_of_year))
+        catalogue = TransactionCatalogue.from_transactions(
+            (in_year, out_of_year, foreign_out_of_year), authority=operation
+        )
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(catalogue)
+        repository.save(catalogue, operation=operation)
 
         partitioned = aggregate_impatriado_income_ledger_from_repositories(
             bucket_id=_BUCKET_ID,
@@ -174,6 +187,7 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
+            operation=operation,
         )
         full_scan = aggregate_impatriado_income_ledger(
             catalogue,
@@ -183,6 +197,7 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
             target_casilla_id=_BASE_CASILLA,
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+            operation=operation,
         )
 
     assert set(partitioned.observations) == set(full_scan.observations)

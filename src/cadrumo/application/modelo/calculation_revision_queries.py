@@ -40,7 +40,7 @@ def list_calculation_revisions(
     ports.relation_override_migration.migrate(ports.calculation_repository, operation=ports.operation)
     catalogue = ports.calculation_repository.load(operation=ports.operation)
     revisions = tuple(
-        revision for revision in catalogue if work_unit_id is None or revision.work_unit_id == work_unit_id
+        revision for revision in catalogue.values() if work_unit_id is None or revision.work_unit_id == work_unit_id
     )
     for revision in revisions:
         require_calculation_revision_coordinates_current(revision, operation=ports.operation)

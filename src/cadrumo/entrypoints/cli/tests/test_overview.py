@@ -46,6 +46,7 @@ def completed() -> OverviewReadCompletion:
             unreadable_rows=0,
             filing_obligation_advisories=(),
             unsupported_work_create_modelos=(),
+            sede_only_irnr_modelo=None,
         )
     )
     projection = OverviewReadProjection(profile_id=profile_id, request=request, payload=payload)

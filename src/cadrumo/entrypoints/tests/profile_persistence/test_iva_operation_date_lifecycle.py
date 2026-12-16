@@ -10,7 +10,6 @@ carries a deductible cuota of 42.00.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -20,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -47,7 +47,7 @@ from ....core.errors.hierarchy import CadrumoError
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.deadlines.models import M303RegimeComposition, M303TaxTerritory, ModeloIVAProfile
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -199,6 +199,7 @@ def _issued_invoice(*, issued_at: date = date(2026, 3, 30), authority: GovernedF
     base, iva = Decimal("1000.00"), Decimal("210.00")
     grand_total = base + iva
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=InvoiceKind.ISSUED,
             invoice_number="V-075",
@@ -271,8 +272,8 @@ def test_the_fallback_to_the_bank_date_raises_its_advisory_in_the_receiving_quar
 
 
 def test_a_linked_invoice_of_march_declares_in_the_first_quarter_whether_or_not_the_row_is_dated(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The invoice is the IVA source, so its 210.00 lands in 1T once, dated row or not.
 
     The movement banked on 2 April is payment evidence for a March operation,
@@ -281,11 +282,13 @@ def test_a_linked_invoice_of_march_declares_in_the_first_quarter_whether_or_not_
     210.00 beside it.
     """
     for label, row in (("undated", _sale()), ("dated", _sale(operation_date=date(2026, 3, 30)))):
-        invoice = _issued_invoice(authority=operation).model_copy(update={"linked_transaction_ids": (row.transaction_id,)})
+        invoice = _issued_invoice(authority=operation).model_copy(
+            update={"linked_transaction_ids": (row.transaction_id,)}
+        )
         paying = row.model_copy(update={"invoice_id": invoice.invoice_id})
         with isolated_runtime_profile(tmp_path=tmp_path / label, bucket_id=BUCKET_ID) as profile:
             InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository).save(
-                build_invoice_catalogue((invoice,))
+                build_invoice_catalogue((invoice,)), operation=operation
             )
             with bundled_indexed_authority().operation() as operation:
                 revision, *_ = calculate_irene_revision(profile.repository, operation=operation, rows=(paying,))
@@ -293,8 +296,8 @@ def test_a_linked_invoice_of_march_declares_in_the_first_quarter_whether_or_not_
 
 
 def test_a_january_payment_of_a_december_invoice_declares_nothing_in_the_first_quarter(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """LIVA art. 75: the sale accrued in December, so January's collection is payment evidence only.
 
     The link is held on the movement alone, as a record written before both sides
@@ -303,7 +306,9 @@ def test_a_january_payment_of_a_december_invoice_declares_nothing_in_the_first_q
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         invoice = _issued_invoice(issued_at=date(2025, 12, 30), authority=operation)
-        InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(build_invoice_catalogue((invoice,)))
+        InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
+            build_invoice_catalogue((invoice,)), operation=operation
+        )
         sale = _sale(booked=date(2026, 1, 2)).model_copy(update={"invoice_id": invoice.invoice_id})
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation, rows=(sale,))
@@ -435,8 +440,11 @@ def _anchor_under_field_set(
     )
     repository.save(
         upsert_calculation_revision(
-            repository.load(operation=operation), current.model_copy(update={"ledger_filing_snapshot": older})
-        )
+            repository.load(operation=operation),
+            current.model_copy(update={"ledger_filing_snapshot": older}),
+            authority=operation,
+        ),
+        operation=operation,
     )
 
 
@@ -474,9 +482,13 @@ def test_an_operation_date_written_after_an_older_anchor_is_still_seen(
         assert any("ledger_snapshot_drift" in finding.message_locale_key for finding in report.findings)
 
 
-def _sealed_with_invoice(objects: SecureObjectRepository, authority: GovernedFactSource) -> tuple[CalculationRevision, Invoice, VerificationReport]:
+def _sealed_with_invoice(
+    objects: SecureObjectRepository, authority: GovernedFactSource, *, operation: PinnedAuthorityOperation
+) -> tuple[CalculationRevision, Invoice, VerificationReport]:
     invoice = _issued_invoice(issued_at=date(2026, 2, 15), authority=authority)
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(build_invoice_catalogue((invoice,)))
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
+        build_invoice_catalogue((invoice,)), operation=operation
+    )
     sale = _sale(booked=date(2026, 2, 15)).model_copy(update={"invoice_id": invoice.invoice_id})
     with bundled_indexed_authority().operation() as operation:
         revision, *_ = calculate_irene_revision(objects, operation=operation, rows=(sale,))
@@ -493,26 +505,31 @@ def _refused_edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: Pin
             patch=patch,
             ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
+            authority=operation,
         )
     assert "sealed_invoice_refused" in str(refused.value.translated_message)
 
 
-def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
-        revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation)
+        revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation, operation=operation)
         first = _export(revision.calculation_revision_id, tmp_path / "before.txt")
 
         _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
 
-        stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository).load()
+        stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository).load(operation=operation)
         assert stored.get(invoice.invoice_id) == invoice
         assert _export(revision.calculation_revision_id, tmp_path / "after.txt") == first
 
 
-def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
-        revision, invoice, report = _sealed_with_invoice(objects, authority=operation)
+        revision, invoice, report = _sealed_with_invoice(objects, authority=operation, operation=operation)
         _file(revision.calculation_revision_id, report)
         repository = CalculationRevisionCatalogueRepository(objects=objects)
         filed = repository.load(operation=operation).get(revision.calculation_revision_id)
@@ -530,14 +547,17 @@ def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(tmp_pat
         assert repository.load(operation=operation).get(revision.calculation_revision_id) == filed
 
 
-def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later_collection(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later_collection(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
-        _revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation)
+        _revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation, operation=operation)
         updated = update_catalogue_invoice(
             bucket_id=BUCKET_ID,
             invoice_id=invoice.invoice_id,
             patch=CatalogueInvoicePatch(notes="revisada", payment_status=PaymentStatus.PAID),
             ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
+            authority=operation,
         )
         assert updated.invoice.payment_status is PaymentStatus.PAID

@@ -7,9 +7,11 @@ from uuid import UUID
 
 import pytest
 from pydantic import SecretStr, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.auth_provider import AuthProviderKind
 from ....core.config import override_settings
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...auth_credentials import ActiveCertificateCredentials
 from ...tests.operator_probe_fakes import fake_operator_probe_ports
 from ..auth_read_contracts import AuthReadProjection, AuthReadResult
@@ -28,6 +30,7 @@ def _read(
     certificate: ActiveCertificateCredentials | None = None,
     nie: bool = False,
     expired: bool = False,
+    authority: GovernedFactSource,
 ) -> AuthSyncReadiness:
     snapshot = ActiveAuthProjectionSnapshot(
         bucket_id=None,
@@ -49,11 +52,13 @@ def _read(
         cadrumo_clave_movil_dni_fecha=None,
         cadrumo_clave_prefer_non_qr=True,
     ) as settings:
-        return project_auth_sync_readiness(snapshot, values=values, settings=settings, operator_probe_ports=ports)
+        return project_auth_sync_readiness(
+            snapshot, values=values, settings=settings, operator_probe_ports=ports, authority=authority
+        )
 
 
 def test_fresh_profile_requires_method_and_tax_identity() -> None:
-    result = _read(None, {})
+    result = _read(None, {}, authority=pinned_operation_for_tests())
     assert not result.ready
     assert {item.field for item in result.requirements if not item.satisfied} == {"auth.provider", "identity.tax_id"}
 
@@ -63,6 +68,7 @@ def test_qr_does_not_require_app_contrast(route: str, ready: bool) -> None:
     result = _read(
         AuthProviderKind.CLAVE_MOVIL,
         {"identity.tax_id": "12345678Z", "auth.clave_movil_route": route},
+        authority=pinned_operation_for_tests(),
     )
     assert result.ready is ready
     assert ("auth.fecha_validez" in {item.field for item in result.requirements}) is (route == "app_request")
@@ -74,6 +80,7 @@ def test_recorded_tax_id_is_the_clave_identity(provider: AuthProviderKind) -> No
         provider,
         {"identity.tax_id": "12345678Z", "auth.clave_movil_route": "qr"},
         password=SecretStr("private-password"),
+        authority=pinned_operation_for_tests(),
     )
     assert result.ready
     assert "auth.dni_nie" not in {item.field for item in result.requirements}
@@ -81,7 +88,12 @@ def test_recorded_tax_id_is_the_clave_identity(provider: AuthProviderKind) -> No
 
 @pytest.mark.parametrize("provider", [AuthProviderKind.CLAVE_MOVIL, AuthProviderKind.CLAVE_PERMANENTE])
 def test_missing_identity_is_asked_once_as_the_tax_id(provider: AuthProviderKind) -> None:
-    result = _read(provider, {"auth.clave_movil_route": "qr"}, password=SecretStr("private-password"))
+    result = _read(
+        provider,
+        {"auth.clave_movil_route": "qr"},
+        password=SecretStr("private-password"),
+        authority=pinned_operation_for_tests(),
+    )
     assert not result.ready
     assert [item.field for item in result.requirements if not item.satisfied] == ["identity.tax_id"]
 
@@ -91,6 +103,7 @@ def test_nie_requires_support_instead_of_date() -> None:
         AuthProviderKind.CLAVE_MOVIL,
         {"identity.tax_id": "X0001500M", "auth.numero_soporte": "E12345678"},
         nie=True,
+        authority=pinned_operation_for_tests(),
     )
     assert result.ready
     assert "auth.numero_soporte" in {item.field for item in result.requirements}
@@ -103,6 +116,7 @@ def test_permanente_needs_saved_password_and_never_releases_it(password: SecretS
         AuthProviderKind.CLAVE_PERMANENTE,
         {"identity.tax_id": "12345678Z"},
         password=password,
+        authority=pinned_operation_for_tests(),
     )
     assert result.ready is ready
     assert "private-password" not in result.model_dump_json()
@@ -123,6 +137,7 @@ def test_real_certificate_health_controls_readiness(tmp_path: Path, expired: boo
         {"identity.tax_id": "12345678Z"},
         certificate=ActiveCertificateCredentials(certificate_path=path, password=SecretStr("certificate-password")),
         expired=expired,
+        authority=pinned_operation_for_tests(),
     )
     assert result.ready is not expired
 
@@ -140,6 +155,7 @@ def test_certificate_requires_a_supported_nonempty_passphrase(tmp_path: Path, pa
         AuthProviderKind.CERTIFICATE,
         {"identity.tax_id": "12345678Z"},
         certificate=ActiveCertificateCredentials(certificate_path=path, password=password),
+        authority=pinned_operation_for_tests(),
     )
     assert not result.ready
     assert any(item.field == "certificate.passphrase" and not item.satisfied for item in result.requirements)

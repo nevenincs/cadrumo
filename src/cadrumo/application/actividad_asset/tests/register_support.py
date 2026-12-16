@@ -27,17 +27,23 @@ from cadrumo.domain.calculations.registry.actividad_asset_bindings import (
 )
 from cadrumo.domain.calculations.registry.actividad_asset_form_options import resolve_activity_asset_class_labels
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.form_codes import form_for_role
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
 )
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     renta_gastos_pago_fraccionado_target_casilla,
 )
+from cadrumo.domain.calculations.registry.prorrata_vocabulary import (
+    InputClassificationDefinition,
+    resolve_input_classification_definition,
+)
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_references import LegalReference
 from cadrumo.domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.contribuyente.tax_residence import ResidenceTerritory
+from cadrumo.domain.iva.prorrata import InputClassification
 from cadrumo.domain.renta.actividad_asset.claims import AmortizationClaim
 from cadrumo.domain.renta.actividad_asset.election import DirectEstimationRegime
 from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetClaimConflictError
@@ -116,6 +122,11 @@ def _published_box_name(
         return pinned_box_name(operation)(modelo, filing_year, period, casilla_id, language)
 
 
+def _published_form_for_role(role: str) -> str:
+    with bundled_indexed_authority().operation() as operation:
+        return form_for_role(role, authority=operation)
+
+
 def _published_m130_periods(tax_year: int) -> tuple[str, ...]:
     with bundled_indexed_authority().operation() as operation:
         return pinned_m130_periods(operation)(tax_year)
@@ -146,6 +157,11 @@ def _published_legal_reference(reference_id: str) -> LegalReference:
 def _published_disposal_bounds(revision: ActivityAssetRevision, tax_year: int) -> ActivityAssetDisposalBounds:
     with bundled_indexed_authority().operation() as operation:
         return pinned_disposal_bounds(operation)(revision, tax_year)
+
+
+def _published_input_classification(value: InputClassification) -> InputClassificationDefinition:
+    with bundled_indexed_authority().operation() as operation:
+        return resolve_input_classification_definition(value, authority=operation)
 
 
 def memory_register_authority(
@@ -185,6 +201,8 @@ def memory_register_authority(
         disposal_bounds=_published_disposal_bounds,
         class_labels=published_class_labels,
         legal_reference=_published_legal_reference,
+        form_for_role=_published_form_for_role,
+        input_classification=_published_input_classification,
     )
 
 

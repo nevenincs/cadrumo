@@ -48,7 +48,7 @@ from ...domain.calculations.registry.descendant_relacion_catalogue import (
 )
 from ...domain.calculations.registry.entity_type import entity_type_natural_person_token
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
-from ...domain.contribuyente.household_person_name import collapsed_person_name, household_person_name_limit_in_scope
+from ...domain.contribuyente.household_person_name import collapsed_person_name, household_person_name_limit
 from ..flows.definition import (
     FlowChoice,
     FlowCondition,
@@ -73,6 +73,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 #: Repeating-group id; instance answers key as ``descendientes#<index>.<page>``.
@@ -231,7 +232,7 @@ GASTOS_MENSUALES_INVALID_LOCALE_KEY = "wizard.setup.descendientes.gastos-guarder
 GASTOS_BOTH_DECLARED_LOCALE_KEY = "wizard.setup.descendientes.gastos-guarderia.both_declared"
 ENTRY_BEFORE_BIRTH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.before_birth"
 ENTRY_IN_FUTURE_LOCALE_KEY = "wizard.setup.descendientes.entry-event.in_future"
-_ENTRY_RELACION_MISMATCH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.relacion_mismatch"
+ENTRY_RELACION_MISMATCH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.relacion_mismatch"
 
 # Format hints reuse the shared wizard.setup.format.* keys already shipped
 # by the format-hint decorator; the NIF failure verdict reuses the existing
@@ -247,7 +248,7 @@ _ENTRY_RELACION_MISMATCH_LOCALE_KEY = "wizard.setup.descendientes.entry-event.re
 RENTAS_NOT_A_VALID_AMOUNT_LOCALE_KEY = "application.wizard.errors.descendant_rentas_not_a_valid_amount"
 
 
-def _validate_descendant_nif(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_descendant_nif(page: FlowPage, canonical: str, /, *, authority: GovernedFactSource) -> ValidationVerdict:
     """Validate a descendant NIF through the canonical identity authority.
 
     A descendant may legitimately lack a NIF (a minor without one), so a
@@ -261,7 +262,7 @@ def _validate_descendant_nif(page: FlowPage, canonical: str) -> ValidationVerdic
     if not canonical:
         return ValidationVerdict.passed()
     try:
-        validate_runtime_identity(canonical)
+        validate_runtime_identity(canonical, authority=authority)
     except IdentityError:
         return ValidationVerdict.failed(NIF_INVALID_LOCALE_KEY, page_id=page.id)
     return ValidationVerdict.passed()
@@ -270,7 +271,7 @@ def _validate_descendant_nif(page: FlowPage, canonical: str) -> ValidationVerdic
 register_answer_validator(DESCENDANT_NIF_VALIDATOR_ID, _validate_descendant_nif)
 
 
-def _validate_descendant_name(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_descendant_name(page: FlowPage, canonical: str, /, *, authority: GovernedFactSource) -> ValidationVerdict:
     """Hold a stated surnames and name to the length the declaration's design admits.
 
     The name is optional at entry, so a blank answer passes; the declaration's own
@@ -279,8 +280,10 @@ def _validate_descendant_name(page: FlowPage, canonical: str) -> ValidationVerdi
     page id and the bound, never the typed name.
     """
     collapsed = collapsed_person_name(canonical)
-    limit = household_person_name_limit_in_scope()
-    if collapsed is None or limit is None or len(collapsed) <= limit:
+    if collapsed is None:
+        return ValidationVerdict.passed()
+    limit = household_person_name_limit(authority=authority)
+    if len(collapsed) <= limit:
         return ValidationVerdict.passed()
     return ValidationVerdict.failed(NAME_TOO_LONG_LOCALE_KEY, page_id=page.id, limit=limit)
 
@@ -288,7 +291,7 @@ def _validate_descendant_name(page: FlowPage, canonical: str) -> ValidationVerdi
 register_answer_validator(DESCENDANT_NAME_VALIDATOR_ID, _validate_descendant_name)
 
 
-def _validate_meses_range(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_meses_range(page: FlowPage, canonical: str, /, *, authority: GovernedFactSource) -> ValidationVerdict:
     """Refuse a months-worked answer that is not a well-formed month set.
 
     The answer names WHICH months the mother met the Art. 81.1 requirements,
@@ -302,6 +305,7 @@ def _validate_meses_range(page: FlowPage, canonical: str) -> ValidationVerdict:
     :class:`~cadrumo.domain.contribuyente.descendant.DescendantInfo` (whose own month
     validator stays as defence-in-depth).
     """
+    del authority
     if not canonical:
         return ValidationVerdict.passed()
     from ...domain.contribuyente.meses_trabajo import parse_meses_trabajo
@@ -318,8 +322,11 @@ def _validate_meses_range(page: FlowPage, canonical: str) -> ValidationVerdict:
     return ValidationVerdict.passed()
 
 
-def _validate_alta_posterior_month(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_alta_posterior_month(
+    page: FlowPage, canonical: str, /, *, authority: GovernedFactSource
+) -> ValidationVerdict:
     """Keep the optional completion month inside the calendar range."""
+    del authority
     if not canonical:
         return ValidationVerdict.passed()
     if is_calendar_month(int(canonical)):
@@ -332,12 +339,13 @@ def _validate_alta_posterior_month(page: FlowPage, canonical: str) -> Validation
     )
 
 
-def _validate_gastos_nonneg(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_gastos_nonneg(page: FlowPage, canonical: str, /, *, authority: GovernedFactSource) -> ValidationVerdict:
     """Refuse a negative guardería expense (Art. 81.2 LIRPF; euros >= 0).
 
     Blank (optional) passes; a parsed negative amount refuses as a verdict
     so it never reaches the ``ge=0`` model constraint at persist.
     """
+    del authority
     if not canonical:
         return ValidationVerdict.passed()
     if int(canonical) < 0:
@@ -345,7 +353,7 @@ def _validate_gastos_nonneg(page: FlowPage, canonical: str) -> ValidationVerdict
     return ValidationVerdict.passed()
 
 
-def _validate_rentas_nonneg(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_rentas_nonneg(page: FlowPage, canonical: str, /, *, authority: GovernedFactSource) -> ValidationVerdict:
     """Refuse a malformed or negative rentas figure (Art. 58.1 LIRPF; euros >= 0).
 
     Blank (optional) passes and leaves the figure UNDECLARED, which the
@@ -367,6 +375,7 @@ def _validate_rentas_nonneg(page: FlowPage, canonical: str) -> ValidationVerdict
     guards against in the persistence-projection and CLI flag paths that
     already enforce it on the same field.
     """
+    del authority
     if not canonical:
         return ValidationVerdict.passed()
     value = try_parse_canonical_decimal(canonical, max_fraction_digits=2)
@@ -377,7 +386,9 @@ def _validate_rentas_nonneg(page: FlowPage, canonical: str) -> ValidationVerdict
     return ValidationVerdict.passed()
 
 
-def _validate_gastos_mensuales_grammar(page: FlowPage, canonical: str) -> ValidationVerdict:
+def _validate_gastos_mensuales_grammar(
+    page: FlowPage, canonical: str, /, *, authority: GovernedFactSource
+) -> ValidationVerdict:
     """Refuse a monthly-spend map the canonical grammar cannot read.
 
     Blank (optional) passes and leaves the map UNDECLARED. Anything else is
@@ -393,6 +404,7 @@ def _validate_gastos_mensuales_grammar(page: FlowPage, canonical: str) -> Valida
     refusal stays as defence-in-depth). The raw answer never enters the
     diagnostic; the operator is pointed at the accepted form instead.
     """
+    del authority
     if not canonical.strip():
         return ValidationVerdict.passed()
     from ...core.errors.hierarchy import ProfileAnswerTypeError
@@ -412,7 +424,9 @@ register_answer_validator(DESCENDANT_RENTAS_VALIDATOR_ID, _validate_rentas_nonne
 register_answer_validator(DESCENDANT_GASTOS_MENSUALES_VALIDATOR_ID, _validate_gastos_mensuales_grammar)
 
 
-def _validate_descendant_guarderia_spend(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def _validate_descendant_guarderia_spend(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
     """Flow-scope guard: one guardería spend authority per descendant.
 
     Art. 81.2 spend may be stated as an annual total or as a month map, never
@@ -426,6 +440,7 @@ def _validate_descendant_guarderia_spend(answers: Mapping[str, str]) -> tuple[Va
     drop. Pointing at the field the operator should clear is the difference
     between a verdict they can act on and one that only says something is wrong.
     """
+    del authority
     prefix_root = f"{DESCENDANTS_GROUP_ID}{REPEATING_INSTANCE_SEPARATOR}"
     verdicts = [
         ValidationVerdict.failed(
@@ -456,7 +471,9 @@ def _declares_both_guarderia_shapes(answers: Mapping[str, str], *, prefix: str) 
 register_cross_field_validator(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID, _validate_descendant_guarderia_spend)
 
 
-def _validate_descendant_entry_event_dates(answers: Mapping[str, str]) -> tuple[ValidationVerdict, ...]:
+def _validate_descendant_entry_event_dates(
+    answers: Mapping[str, str], /, *, authority: GovernedFactSource
+) -> tuple[ValidationVerdict, ...]:
     """Flow-scope guard for the per-instance Art. 58.2 entry-event invariants.
 
     Both rules span pages inside one instance, so neither can be a per-answer
@@ -527,7 +544,7 @@ def _entry_event_page_verdicts(
     if permitted is not None and relacion and relacion not in permitted:
         verdicts.append(
             ValidationVerdict.failed(
-                _ENTRY_RELACION_MISMATCH_LOCALE_KEY,
+                ENTRY_RELACION_MISMATCH_LOCALE_KEY,
                 instance=instance,
                 page=page_id,
                 accepted=", ".join(sorted(permitted)),

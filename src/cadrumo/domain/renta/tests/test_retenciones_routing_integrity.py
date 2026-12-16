@@ -13,7 +13,7 @@ from datetime import date
 import pytest
 
 from ....core.modelo import Modelo
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.binding_grade_cap_reach import capped_binding_reach, snapshot_reach_date
 from ...calculations.registry.facts.resolution import GovernedFactQuery, MappingFactQuery, ResolvedGovernedFact
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
@@ -34,9 +34,9 @@ _FILING_YEAR = 2025
 _PERIOD_END = date(_FILING_YEAR, 3, 31)
 
 
-def test_output_casilla_is_the_registry_validated_casilla_id() -> None:
+def test_output_casilla_is_the_registry_validated_casilla_id(operation: PinnedAuthorityOperation) -> None:
     """The constant is a real, validated casilla id -- "06", not a bare string literal."""
-    assert resolve_m130_retenciones_route(effective_date=_PERIOD_END).output_casilla == "06"
+    assert resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation).output_casilla == "06"
 
 
 def test_retenciones_check_is_registered_with_the_registry_validator() -> None:
@@ -53,7 +53,7 @@ def test_retenciones_check_is_registered_with_the_registry_validator() -> None:
     assert check_m130_retenciones_output_casilla.__module__ in registered_cross_domain_check_identities()
 
 
-def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> None:
+def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report(operation: PinnedAuthorityOperation) -> None:
     """The check's own logic, exercised directly without a real snapshot.
 
     Three conditions must hold together for a failure, and each is tested
@@ -72,13 +72,13 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
     passed through unused, so an empty and a populated value must produce
     the same result.
     """
-    route = resolve_m130_retenciones_route(effective_date=_PERIOD_END)
+    route = resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation)
     unrelated_targets = frozenset({"0183"})
     declared = frozenset({route.binding_id})
 
     # All three conditions hold -- exactly one failure, naming both halves.
     failures = check_m130_retenciones_output_casilla(
-        "130", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR
+        "130", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
     )
     assert len(failures) == 1
     assert route.output_casilla in failures[0]
@@ -86,14 +86,16 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
 
     # The first-slice parameter is genuinely unused: same verdict either way.
     assert (
-        check_m130_retenciones_output_casilla("130", frozenset(), frozenset(), declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "130", frozenset(), frozenset(), declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == failures
     )
 
     # Casilla present -- the binding has somewhere to report.
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset({"06"}), unrelated_targets, declared, filing_year=_FILING_YEAR
+            "130", frozenset({"06"}), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
         )
         == []
     )
@@ -101,29 +103,38 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report() -> N
     # Binding absent -- no redirect runs, so casilla 06 is not required.
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset(), unrelated_targets, frozenset(), filing_year=_FILING_YEAR
+            "130", frozenset(), unrelated_targets, frozenset(), filing_year=_FILING_YEAR, authority=operation
         )
         == []
     )
     assert (
         check_m130_retenciones_output_casilla(
-            "130", frozenset(), unrelated_targets, frozenset({"some-other-binding"}), filing_year=_FILING_YEAR
+            "130",
+            frozenset(),
+            unrelated_targets,
+            frozenset({"some-other-binding"}),
+            filing_year=_FILING_YEAR,
+            authority=operation,
         )
         == []
     )
 
     # A non-130 modelo is outside this check's scope even when both hold.
     assert (
-        check_m130_retenciones_output_casilla("100", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "100", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == []
     )
     assert (
-        check_m130_retenciones_output_casilla("303", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR)
+        check_m130_retenciones_output_casilla(
+            "303", frozenset(), unrelated_targets, declared, filing_year=_FILING_YEAR, authority=operation
+        )
         == []
     )
 
 
-def test_modelo_130_revisions_declare_the_output_casilla() -> None:
+def test_modelo_130_revisions_declare_the_output_casilla(operation: PinnedAuthorityOperation) -> None:
     """Every committed Modelo 130 revision declares the retenciones output casilla.
 
     Domain-layer mirror of the snapshot-time gate: every revision's own
@@ -132,7 +143,7 @@ def test_modelo_130_revisions_declare_the_output_casilla() -> None:
     constant reproduces the exact defect the registered check guards
     against.
     """
-    output_casilla = resolve_m130_retenciones_route(effective_date=_PERIOD_END).output_casilla
+    output_casilla = resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation).output_casilla
     with bundled_indexed_authority().operation() as operation:
         modelo_130 = full_published_modelo(operation, "130")
 

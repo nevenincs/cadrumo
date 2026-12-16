@@ -20,6 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
@@ -91,6 +92,7 @@ def test_profile_lifecycle_events_persist_version_one(tmp_path: Path) -> None:
                 passphrase=_PROFILE_MARKER,
                 profile_create_context=operation.profile_create_context(),
                 profile_decode_context=operation.profile_decode_context(),
+                authority=pinned_operation_for_tests(),
             )
             # Registration closes the session it opened, so a freshly registered
             # profile is LOCKED and the event catalogue cannot be read back through
@@ -133,7 +135,9 @@ def test_inventory_events_persist_version_one(tmp_path: Path) -> None:
                 ),
                 document_file_name=lambda _digest: None,
                 bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-                claim_reads_factory=lambda bucket_id: claim_reads(profile, bucket_id),
+                claim_reads_factory=lambda bucket_id: claim_reads(
+                    profile, bucket_id, operation=pinned_operation_for_tests()
+                ),
             ),
         ).create(
             bucket_id=profile.bucket_id,

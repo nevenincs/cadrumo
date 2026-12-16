@@ -18,7 +18,7 @@ from ...domain.calculations.registry.casilla_membership import (
 )
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -114,7 +114,7 @@ def validate_m349_detail_rows(
     with validating_governed_facts(operation):
         for row in rows:
             if isinstance(row, (Modelo349OperadorRow, Modelo349RectificacionRow)) and not validate_m349_nif_format(
-                row.nif_comunitario, row.codigo_pais
+                row.nif_comunitario, row.codigo_pais, authority=operation
             ):
                 raise ModeloCalculateDetailRowsError(
                     context={"nif": row.nif_comunitario, "pais": row.codigo_pais},
@@ -127,6 +127,7 @@ def validate_m349_detail_rows(
                     clave_operacion=row.clave_operacion,
                     filing_year=work_unit.filing_year,
                     period=work_unit.period.registry_token,
+                    authority=operation,
                 )
             elif isinstance(row, Modelo349RectificacionRow):
                 validate_m349_country_prefix_context(
@@ -137,6 +138,7 @@ def validate_m349_detail_rows(
                     is_rectification=True,
                     rectified_year=int(row.ejercicio),
                     rectified_period=row.periodo,
+                    authority=operation,
                 )
 
 
@@ -218,7 +220,7 @@ def refused_text_value_verdict(key: str) -> PreconditionVerdict:
     )
 
 
-def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition) -> str:
+def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition, authority: GovernedFactSource) -> str:
     """Canonicalise a ``--casilla`` value through its casilla's declared text-scalar validator.
 
     The text channel carries the whole registry string family (``period_code``,
@@ -238,7 +240,7 @@ def typed_text_value(raw_value: str, *, key: str, casilla_def: CasillaDefinition
         return validate_registry_text_scalar(
             casilla_def.data_type,
             value,
-            tax_id_format=runtime_tax_id_format() if casilla_def.data_type == "nif" else None,
+            tax_id_format=runtime_tax_id_format(authority=authority) if casilla_def.data_type == "nif" else None,
         )
     except RegistryValidationError as exc:
         context = {"key": key, "data_type": casilla_def.data_type}
@@ -272,7 +274,7 @@ def text_value(raw_value: str, *, key: str) -> str:
     return value
 
 
-def projected_m210_tipo_renta_code(official_code: str) -> str:
+def projected_m210_tipo_renta_code(official_code: str, *, authority: GovernedFactSource) -> str:
     """Project a validated Modelo 210 official ``tipo_renta`` code to its rate concept.
 
     The generic ``--casilla key=value`` surface cannot render a static Typer
@@ -296,10 +298,10 @@ def projected_m210_tipo_renta_code(official_code: str) -> str:
     per-code form-fidelity display belongs to the fetch-gated full-casilla
     schema.)
     """
-    return m210_tipo_renta_code_projection()[official_code].value
+    return m210_tipo_renta_code_projection(authority=authority)[official_code].value
 
 
-def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str) -> str:
+def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str, authority: GovernedFactSource) -> str:
     """Return the validated raw M210 code without collapsing its identity.
 
     The formula engine receives the conceptual rate token, while the ledger
@@ -309,8 +311,8 @@ def validated_m210_official_tipo_renta_code(raw_value: str, *, key: str) -> str:
     same ledger-selection key.
     """
     value = text_value(raw_value, key=key)
-    projection = m210_tipo_renta_code_projection()
-    fetch_gated_codes = m210_fetch_gated_tipo_renta_codes()
+    projection = m210_tipo_renta_code_projection(authority=authority)
+    fetch_gated_codes = m210_fetch_gated_tipo_renta_codes(authority=authority)
     if value in projection:
         return value
     accepted = ", ".join(sorted(projection))

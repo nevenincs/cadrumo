@@ -81,7 +81,7 @@ def _calculated_m390(
     secure_objects: SecureObjectRepository, *, year: int, operation: PinnedAuthorityOperation
 ) -> CalculationRevision:
     """Four calculated and recorded 303 quarters of ``year`` folded into its annual 390."""
-    persist_year_of_invoices(secure_objects, filing_year=year)
+    persist_year_of_invoices(secure_objects, filing_year=year, authority=operation, operation=operation)
     filed_at = datetime(year + 1, 1, 20, 12, 0, tzinfo=UTC)
     for period in QUARTER_ORDER:
         work_unit, revision = calculate_m303_quarter_revision(
@@ -154,6 +154,7 @@ def test_m390_review_workbook_is_saved_with_the_calculated_figures(
         exported_at=datetime(YEAR + 1, 1, 30, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.ES),
         language=OutputLanguage.ES,
+        authority=operation,
     )
     # The first page's declarant statements read under their own words on the form.
     form_text = {cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM}

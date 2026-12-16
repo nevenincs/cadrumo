@@ -382,6 +382,7 @@ def reconcile_modelo_303_iva_compensation(
         is_first_iva_period=is_first_iva_period,
         local_evidence_found_but_unusable=local_evidence_found_but_unusable,
         local_calculation_refusal=local_calculation_refusal,
+        authority=operation,
     )
     if persist:
         decision_repo.save_decision(decision)

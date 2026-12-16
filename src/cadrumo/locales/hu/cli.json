@@ -1007,7 +1007,6 @@
 "cli.app.modelo.work.file_help": "Ellenőrzött mentett számítás rögzítése benyújtottként. NEM nyújt be semmit az AEAT-hoz.",
 "cli.app.modelo.work.file_idempotent_noop": "Nincs teendő: a(z) %{calculation_revision_id} mentett számítás már benyújtottként van rögzítve; a meglévő benyújtási rekord változatlanul visszaadva.",
 "cli.app.modelo.work.file_internal_disambiguation": "Ez a benyújtás kizárólag belső, és nem kerül beküldésre az AEAT-hoz.",
-"cli.app.modelo.work.filing_evidence_option_other_modelo": "A Modelo %{modelo} nyomtatvány nem fogadja el ezeket a kapcsolókat: %{options}. Ezek kizárólag a Modelo %{applies_to} nyomtatványhoz tartoznak. Töröld őket, és futtasd újra a számítást; semmi sem lett kiszámolva.",
 "cli.app.modelo.work.form_help": "Kiírja egy bevallás űrlapjának mentett ismétlődő rekordjait, például bérbe adott ingatlanonként egy sort, ahogy a munkaterület mutatja őket: értékenként egy sort a blokkal, a rekord sorszámával, a mezővel és az értékkel. Az a blokk, amelynek rekordjai nem olvashatók, ismeretlenként jelenik meg, soha nem üresként.",
 "cli.app.modelo.work.formula_operation_calculation": "számítás",
 "cli.app.modelo.work.formula_operation_clamp": "korlátozás",
@@ -2558,5 +2557,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "53d5fa59a4e43bff13d4d7bf395c634d74554c3e032b42a6c6e9013fca978fe2"
+"source_sha256": "bccdf701a54af11d463f86033481db6b5df98542213985d6fe08e2bee7481c28"
 }

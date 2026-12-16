@@ -102,7 +102,12 @@ def _seed_legacy_snapshot(context: ConformanceFamilyContext, year: int) -> Borra
     values = {"casilla.0596": Decimal("15.25")}
     snapshot = Borrador100Snapshot(
         snapshot_id=derive_borrador_100_snapshot_id(
-            filing_year=year, period=period, registry_snapshot_ref=ref, source_url=_SOURCE_URL, binding_values=values
+            modelo="100",
+            filing_year=year,
+            period=period,
+            registry_snapshot_ref=ref,
+            source_url=_SOURCE_URL,
+            binding_values=values,
         ),
         bucket_id=str(context.profile_id),
         modelo="100",

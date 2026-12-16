@@ -32,7 +32,7 @@ def build_calculation_review_xlsx_ports(
             InvoiceCatalogueRepository(
                 bucket_id=str(profile_id), objects=secure_object_repository_for_bucket(str(profile_id))
             )
-            .load()
+            .load(operation=operation)
             .invoices
         ),
         materialize=materialize_export_plan,

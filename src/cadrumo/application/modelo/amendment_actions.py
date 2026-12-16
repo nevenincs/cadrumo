@@ -55,6 +55,8 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import authority_context
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -170,7 +172,7 @@ def _load_amendment_baseline[CasillaKey](
     accepted one; a pending in-force entry was never presented, so it is
     discarded rather than amended.
     """
-    filing_catalogue, filing_revision = ports.filing_repository.load_revisioned()
+    filing_catalogue, filing_revision = ports.filing_repository.load_revisioned(operation=operation)
     in_force = filing_catalogue.get(from_filing_record_id)
     if in_force is None:
         raise ModeloRecordNotFoundError(
@@ -226,7 +228,7 @@ def _load_amendment_baseline[CasillaKey](
     # carry a scalar a detail-row casilla cannot hold.
     for stored_revision in (source_revision, baseline_revision):
         refuse_stored_row_field_scalar_inputs(stored_revision, work_unit=work_unit, operation=operation)
-    if corrected_revision_lacks_filing_evidence(str(work_unit.modelo), source_revision):
+    if corrected_revision_lacks_filing_evidence(str(work_unit.modelo), source_revision, authority=operation):
         raise AmendmentEvidenceMissingError(
             translated_message=amendment_evidence_missing_message_key(amendment_kind),
             context={
@@ -404,6 +406,7 @@ def _prepare_amendment_identity(
         prior_paid_casilla_ids=tuple(
             casilla.id for casilla in registry_snapshot.revision.casillas if casilla.complementaria_only is not None
         ),
+        authority=operation,
     )
 
     m303_rectificativa_motive = _resolve_m303_rectificativa_motive_before_identity(
@@ -420,9 +423,7 @@ def _prepare_amendment_identity(
         m303_rectificativa_motive=m303_rectificativa_motive,
     )
     amendment_detail_rows = require_amendment_detail_rows(
-        modelo=str(work_unit.modelo),
-        filing_year=work_unit.filing_year,
-        supplied=detail_rows,
+        modelo=str(work_unit.modelo), filing_year=work_unit.filing_year, supplied=detail_rows, authority=operation
     )
     if (
         all(source_revision.casilla_values.get(key) == value for key, value in overrides.items())
@@ -550,6 +551,7 @@ def amend_modelo_revision[CasillaKey](
             baseline_revision=baseline_revision,
             snapshot=registry_snapshot,
             amendment_kind=amendment_kind,
+            authority=operation,
         ),
         snapshot=registry_snapshot,
         operation=operation,
@@ -599,8 +601,11 @@ def amend_modelo_revision[CasillaKey](
         now=now,
         filing_instance_evidence=filing_instance_evidence,
         aggregate_context=aggregate_context,
+        authority=operation,
     )
-    revisions = upsert_calculation_revision(revisions, amendment_draft, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, amendment_draft, aggregate_context=aggregate_context, authority=operation
+    )
 
     return _finalize_amendment(
         revisions=revisions,
@@ -684,6 +689,7 @@ def _finalize_amendment(
         work_unit=work_unit,
         transaction_repository=ports.transaction_repository,
         now=now,
+        operation=operation,
     )
     verified_amendment = _verified_amendment_revision(
         amendment_draft,
@@ -692,7 +698,9 @@ def _finalize_amendment(
         ledger_filing_snapshot=ledger_snapshot,
         ledger_filing_evidence=ledger_evidence,
     )
-    revisions = upsert_calculation_revision(revisions, verified_amendment, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, verified_amendment, aggregate_context=aggregate_context, authority=operation
+    )
 
     new_filing_id, new_filing, updated_filing_catalogue = _build_amendment_filing_updates(
         baseline=baseline,
@@ -706,11 +714,13 @@ def _finalize_amendment(
     )
 
     filed_amendment = filed_calculation_revision(target=verified_amendment, actor=actor, now=now)
-    revisions = upsert_calculation_revision(revisions, filed_amendment, aggregate_context=aggregate_context)
+    revisions = upsert_calculation_revision(
+        revisions, filed_amendment, aggregate_context=aggregate_context, authority=operation
+    )
     # Each record the correction takes out of force keeps its calculation paired with it.
     for superseded in {baseline.filing_record_id: baseline, in_force.filing_record_id: in_force}.values():
         if updated_filing_catalogue.records[superseded.filing_record_id].status is ModeloRecordStatus.SUPERSEDIDO:
-            revisions = supersede_filed_revision(revisions, superseded, now=now)
+            revisions = supersede_filed_revision(revisions, superseded, now=now, authority=operation)
     prepared_observation = prepare_filed_revision_observation(
         revision=filed_amendment,
         work_unit=work_unit,
@@ -749,6 +759,7 @@ def _finalize_amendment(
         ),
         actor=actor,
         now=now,
+        operation=operation,
     )
 
     return new_filing
@@ -782,10 +793,7 @@ def _amendment_result_disposition(
 
 
 def require_amendment_detail_rows(
-    *,
-    modelo: str,
-    filing_year: int,
-    supplied: Sequence[ModeloDetailRow] | None,
+    *, modelo: str, filing_year: int, supplied: Sequence[ModeloDetailRow] | None, authority: GovernedFactSource
 ) -> tuple[ModeloDetailRow, ...]:
     """Return the rows an amendment declares, refusing to guess them.
 
@@ -798,7 +806,7 @@ def require_amendment_detail_rows(
     Every other modelo has no detail rows to declare, so ``None`` there is
     simply their normal shape and yields the empty tuple.
     """
-    if modelo not in detail_row_declaration_modelos(effective_date=date(filing_year, 12, 31)):
+    if modelo not in detail_row_declaration_modelos(effective_date=date(filing_year, 12, 31), authority=authority):
         return tuple(supplied or ())
     if supplied is None:
         raise AmendmentDetailRowsRequiredError(
@@ -824,6 +832,7 @@ def _build_amendment_draft_revision(
     now: datetime,
     filing_instance_evidence: FilingInstanceEvidence | None,
     aggregate_context: CalculationRevisionAggregateContext,
+    authority: GovernedFactSource,
 ) -> CalculationRevision:
     """Build the BORRADOR an amendment is filed from, carrying the baseline forward.
 
@@ -876,7 +885,7 @@ def _build_amendment_draft_revision(
             "filing_instance_evidence": filing_instance_evidence,
             "m303_regimen_simplificado_annual_summary_handoff": None,
         },
-        context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context},
+        context=authority_context(authority, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context}),
     )
 
 
@@ -937,6 +946,7 @@ def amendment_ledger_anchor(
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     now: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerFilingSnapshot, LedgerFilingEvidence] | tuple[None, None]:
     """Capture the ledger facts an amendment is verified against, at amend time.
 
@@ -960,7 +970,7 @@ def amendment_ledger_anchor(
     """
     if not amendment_draft.source_transaction_ids:
         return (None, None)
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=amendment_draft.source_transaction_ids,
         catalogue=catalogue,
@@ -1062,6 +1072,7 @@ def _persist_amendment_side_effects(
     observation_writes: tuple[SecureObjectWrite, ...],
     actor: str,
     now: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Persist amendment catalogues, work-unit pointers, observations, and the bucket event.
 
@@ -1102,7 +1113,7 @@ def _persist_amendment_side_effects(
         },
     )
     revisions_unit = ports.calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=catalogue_revisions.calculation
+        revisions, expected_revision_id=catalogue_revisions.calculation, operation=operation
     )
     ports.filing_repository.save_with_secure_object_writes(
         filing_catalogue,
@@ -1116,4 +1127,5 @@ def _persist_amendment_side_effects(
         ),
         expected_revision_id=catalogue_revisions.filing,
         assertions=revisions_unit.assertions,
+        operation=operation,
     )

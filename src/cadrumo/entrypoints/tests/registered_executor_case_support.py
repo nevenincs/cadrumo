@@ -12,6 +12,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.browser.factory import BrowserRuntimeResourceScope, default_browser_session_factory
 from cadrumo.adapters.persistence.profile.tests.review_read_operation_test_support import (
@@ -177,6 +178,7 @@ class ExecutionDriver:
     """Single registered execution driver over the canonical composed supervisor."""
 
     services: OperationComposedServices
+    authority: PinnedAuthorityOperation
 
     async def prepare(self, *, definition_id: str, subject_ref: str, payload: BaseModel, secret: bytes | None = None):
         if isinstance(payload, ModeloEditOperatorInputV2):
@@ -185,6 +187,7 @@ class ExecutionDriver:
                 profile_id=UUID(payload.submission.baseline.bucket_id),
                 subject_ref=subject_ref,
                 input_json=payload.model_dump_json(),
+                authority=self.authority,
             )
             try:
                 submitted = await self.services.submission.submit(
@@ -549,6 +552,7 @@ def _registered_subject_world(
                 facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
                 profile_create_context=create_context,
                 profile_decode_context=decode_context,
+                authority=pinned_operation_for_tests(),
             ).profile_id
 
     return sealed_profile_world(
@@ -634,7 +638,7 @@ def conformance_operation_runtime(
                 ),
             )
             try:
-                yield ExecutionDriver(services=services), registry, profile_id
+                yield ExecutionDriver(services=services, authority=authority_operation), registry, profile_id
             finally:
                 asyncio.run(services.shutdown())
                 authority_scope.__exit__(None, None, None)
@@ -669,7 +673,9 @@ class _ConformanceSubmission:
     evidence_case: InvoiceEvidenceConformanceCase | None
 
 
-def _registered_payload(definition_id: str, *, written_subject: str, payload: BaseModel) -> BaseModel:
+def _registered_payload(
+    definition_id: str, *, written_subject: str, payload: BaseModel, operation: PinnedAuthorityOperation
+) -> BaseModel:
     """The request model the definition takes; an edit arrives as operator input its intake turns into one."""
     if not isinstance(payload, ModeloEditOperatorInputV2):
         return payload
@@ -678,6 +684,7 @@ def _registered_payload(definition_id: str, *, written_subject: str, payload: Ba
         profile_id=UUID(payload.submission.baseline.bucket_id),
         subject_ref=written_subject,
         input_json=payload.model_dump_json(),
+        authority=operation,
     )
     try:
         return prepared.request
@@ -694,7 +701,7 @@ def _stored_work_unit_id(
         key = getattr(key, name)
     assert isinstance(key, str)
     if reference.payload_path[-1] == "from_filing_record_id":
-        filing = ModeloRecordCatalogueRepository().load().get(key)
+        filing = ModeloRecordCatalogueRepository().load(operation=operation).get(key)
         assert filing is not None
         return filing.work_unit_id
     revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(key)
@@ -823,7 +830,9 @@ def seeded_conformance_operation_submission(
         )
     else:
         subject_ref, payload, secret = profile_operation_subject(str(profile_id)), prorrata_case.request, None
-    registered_payload = _registered_payload(definition.definition_id, written_subject=subject_ref, payload=payload)
+    registered_payload = _registered_payload(
+        definition.definition_id, written_subject=subject_ref, payload=payload, operation=operation
+    )
     declared_subject = _declared_subject(
         definition, profile_id=profile_id, payload=registered_payload, operation=operation
     )

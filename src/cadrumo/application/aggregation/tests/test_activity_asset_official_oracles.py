@@ -91,10 +91,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _NORMAL = DirectEstimationRegime.NORMAL
@@ -124,12 +124,14 @@ class _Register:
         return self.repository.history
 
 
-def _purchase(name: str, price: str, *, activity: str | None = None) -> Transaction:
+def _purchase(
+    name: str, price: str, *, operation: PinnedAuthorityOperation, activity: str | None = None
+) -> Transaction:
     """The bank row of a purchase in a register-owned amortization category: price plus 21 % IVA."""
     base = Decimal(price)
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     row = machine_acquisition_transaction(
-        str(amortizable_spending_categories()[0]),
+        str(amortizable_spending_categories(authority=operation)[0]),
         provider_id=name,
         amount=base + iva,
         taxable_base=base,
@@ -250,9 +252,11 @@ def _claim(register: _Register, asset_id: str, start: date, end: date) -> Schedu
     return forecast
 
 
-def _m100(register: _Register) -> tuple[Decimal, Decimal, CalculationSourceResolution]:
+def _m100(
+    register: _Register, *, operation: PinnedAuthorityOperation
+) -> tuple[Decimal, Decimal, CalculationSourceResolution]:
     """Return casillas 0208 and 0227 of Modelo 100 for 2025, and the resolution behind them."""
-    resolution = resolve_m100(register.history, rows=register.rows)
+    resolution = resolve_m100(register.history, rows=register.rows, operation=operation)
     revision = ledger_source_mesh_revision("100", "2025")
     return (
         resolution.binding_values.get(renta_expense_binding_id(revision, "0208"), _ZERO),
@@ -261,9 +265,11 @@ def _m100(register: _Register) -> tuple[Decimal, Decimal, CalculationSourceResol
     )
 
 
-def _m130(register: _Register, quarter: str) -> tuple[Decimal, CalculationSourceResolution]:
+def _m130(
+    register: _Register, quarter: str, *, operation: PinnedAuthorityOperation
+) -> tuple[Decimal, CalculationSourceResolution]:
     """Return casilla 02 of the cumulative Modelo 130 of ``quarter``, and the resolution behind it."""
-    resolution = resolve_m130(register.history, quarter, rows=register.rows)
+    resolution = resolve_m130(register.history, quarter, rows=register.rows, operation=operation)
     return (
         resolution.binding_values.get(m130_binding_id(ledger_source_mesh_revision("130", "2019-y-siguientes")), _ZERO),
         resolution,
@@ -284,7 +290,7 @@ def _accelerated_machine(
     linear_coefficient: Decimal | None = None,
 ) -> _Register:
     """The manual's 36.000 machine in service on 1 December 2025, with a prior-year turnover of 2.800.000."""
-    purchase = _purchase("accelerated-machine", "36000")
+    purchase = _purchase("accelerated-machine", "36000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -324,10 +330,10 @@ def test_the_accelerated_machine_claims_the_day_count_maximum_into_both_forms(
 
     assert (forecast.covered_from, forecast.service_days) == (date(2025, 12, 1), 31)
     assert forecast.amount == Decimal("733.81")
-    box_0208, box_0227, _ = _m100(register)
+    box_0208, box_0227, _ = _m100(register, operation=operation)
     assert (box_0208, box_0227) == (Decimal("733.81"), _ZERO)
-    assert _m130(register, "3T")[0] == _ZERO
-    assert _m130(register, "4T")[0] == Decimal("733.81")
+    assert _m130(register, "3T", operation=operation)[0] == _ZERO
+    assert _m130(register, "4T", operation=operation)[0] == Decimal("733.81")
 
 
 def test_the_manuals_720_is_an_elected_claim_inside_the_corridor_and_reaches_both_forms(
@@ -339,9 +345,9 @@ def test_the_manuals_720_is_an_elected_claim_inside_the_corridor_and_reaches_bot
 
     assert forecast.amount == Decimal("720.00")
     assert forecast.amount < Decimal("733.81")
-    box_0208, box_0227, _ = _m100(register)
+    box_0208, box_0227, _ = _m100(register, operation=operation)
     assert (box_0208, box_0227) == (Decimal("720.00"), _ZERO)
-    assert _m130(register, "4T")[0] == Decimal("720.00")
+    assert _m130(register, "4T", operation=operation)[0] == Decimal("720.00")
 
 
 @pytest.mark.parametrize("outside", ["0.25", "0.05"])
@@ -380,7 +386,7 @@ def test_the_reduced_size_limit_applies_to_the_prior_period_turnover_it_is_given
     turnover: str,
     reduced_size: bool,
 ) -> None:
-    purchase = _purchase("reduced-size-machine", "10000")
+    purchase = _purchase("reduced-size-machine", "10000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -404,8 +410,10 @@ def test_the_reduced_size_limit_applies_to_the_prior_period_turnover_it_is_given
 # --- Manual example: leasing, and the regimes the register does not take -----------------------
 
 
-def test_an_unexercised_financial_lease_is_refused_so_the_leasing_limit_is_not_a_figure() -> None:
-    purchase = _purchase("leased-van", "16000")
+def test_an_unexercised_financial_lease_is_refused_so_the_leasing_limit_is_not_a_figure(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    purchase = _purchase("leased-van", "16000", operation=operation)
 
     with pytest.raises(ValidationError, match="financial_lease_unexercised"):
         _element(
@@ -437,7 +445,11 @@ def test_estimacion_objetiva_is_not_a_regime_an_election_can_name() -> None:
 def test_a_charge_stops_at_the_value_still_pending_and_a_spent_element_charges_nothing(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    rows = (_purchase("coffee-machine", "9400"), _purchase("spreader", "7500"), _purchase("trailer", "3155"))
+    rows = (
+        _purchase("coffee-machine", "9400", operation=operation),
+        _purchase("spreader", "7500", operation=operation),
+        _purchase("trailer", "3155", operation=operation),
+    )
     register = _register(operation, *rows)
     for asset_id, row, price, pending_before in (
         ("coffee-machine", rows[0], "9400", "8400"),
@@ -471,9 +483,9 @@ def test_a_charge_stops_at_the_value_still_pending_and_a_spent_element_charges_n
         "spreader": Decimal("300.00"),  # 7.500 - 7.200, not 7.500 x 25 % = 1.875
         "trailer": Decimal("0.00"),
     }
-    box_0208, box_0227, _ = _m100(register)
+    box_0208, box_0227, _ = _m100(register, operation=operation)
     assert (box_0208, box_0227) == (Decimal("1300.00"), _ZERO)
-    assert _m130(register, "4T")[0] == Decimal("1300.00")
+    assert _m130(register, "4T", operation=operation)[0] == Decimal("1300.00")
 
 
 # --- Used asset (RIS art. 4.3.a), hand-worked --------------------------------------------------
@@ -492,7 +504,7 @@ def test_a_charge_stops_at_the_value_still_pending_and_a_spent_element_charges_n
 
 
 def _used_machine(operation: PinnedAuthorityOperation) -> _Register:
-    purchase = _purchase("used-machine", "10000")
+    purchase = _purchase("used-machine", "10000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -518,19 +530,19 @@ def test_a_used_machine_is_charged_at_twice_the_maximum_on_its_price(operation: 
 
     assert [claim.amount for claim in claims] == [Decimal("598.36"), Decimal("604.93"), Decimal("604.93")]
     assert [claim.service_days for claim in claims] == [91, 92, 92]
-    assert [_m130(register, quarter)[0] for quarter in _QUARTERS] == [
+    assert [_m130(register, quarter, operation=operation)[0] for quarter in _QUARTERS] == [
         _ZERO,
         Decimal("598.36"),
         Decimal("1203.29"),
         Decimal("1808.22"),
     ]
-    assert _m100(register)[0] == Decimal("1808.22")
+    assert _m100(register, operation=operation)[0] == Decimal("1808.22")
 
 
 def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_gets_half(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    used_over = _purchase("used-over", "10000")
+    used_over = _purchase("used-over", "10000", operation=operation)
     over = _register(operation, used_over)
     over.operations.create(
         _element(
@@ -543,7 +555,7 @@ def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_g
         ),
         _DESCRIPTOR,
     )
-    new_purchase = _purchase("new-twin", "10000")
+    new_purchase = _purchase("new-twin", "10000", operation=operation)
     twin = _register(operation, new_purchase)
     twin.operations.create(
         _element("twin", new_purchase, _linear("maquinaria"), "10000", in_service=date(2025, 4, 1)),
@@ -571,7 +583,7 @@ def test_a_used_machine_cannot_elect_more_than_twice_the_maximum_and_a_new_one_g
 
 
 def test_the_manuals_sold_building_reduces_cost_by_the_day_count_charge(operation: PinnedAuthorityOperation) -> None:
-    purchase = _purchase("sold-building", "54000")
+    purchase = _purchase("sold-building", "54000", operation=operation)
     register = _register(operation, purchase, modality=_SIMPLIFIED)
     building = ActivityAssetBasis(
         stage=AssetBasisStage.WHOLE_PROPERTY,
@@ -618,7 +630,7 @@ def test_the_manuals_sold_building_reduces_cost_by_the_day_count_charge(operatio
     assert calculation.deducted == Decimal("26726.01")
     assert calculation.net_value == Decimal("27273.99")
     assert calculation.result == Decimal("169726.01")
-    box_0208, _, resolution = _m100(register)
+    box_0208, _, resolution = _m100(register, operation=operation)
     assert box_0208 == Decimal("482.01")
     gains = [
         value for binding, value in resolution.binding_values.items() if str(binding).endswith("gain-property-1843")
@@ -643,9 +655,9 @@ _CUMULATIVE_BY_QUARTER = (Decimal("50.30"), Decimal("891.49"), Decimal("1741.93"
 
 def _mixed_register(operation: PinnedAuthorityOperation) -> _Register:
     rows = (
-        _purchase("mixed-machine", "7700"),
-        _purchase("mixed-used", "10000"),
-        _purchase("mixed-goodwill", "1000"),
+        _purchase("mixed-machine", "7700", operation=operation),
+        _purchase("mixed-used", "10000", operation=operation),
+        _purchase("mixed-goodwill", "1000", operation=operation),
     )
     register = _register(operation, *rows)
     register.operations.create(
@@ -713,8 +725,8 @@ def test_modelo_130_accrues_the_hand_worked_total_each_quarter_and_the_fourth_eq
     register = _mixed_register(operation)
     _claim_every_quarter(register)
 
-    cumulative = [_m130(register, quarter)[0] for quarter in _QUARTERS]
-    box_0208, box_0227, _ = _m100(register)
+    cumulative = [_m130(register, quarter, operation=operation)[0] for quarter in _QUARTERS]
+    box_0208, box_0227, _ = _m100(register, operation=operation)
 
     assert tuple(cumulative) == _CUMULATIVE_BY_QUARTER
     assert (box_0208, box_0227) == (Decimal("2542.36"), Decimal("50.00"))
@@ -734,7 +746,10 @@ def test_modelo_130_accrues_the_hand_worked_total_each_quarter_and_the_fourth_eq
 def test_a_claim_gap_is_a_non_blocking_finding_and_no_deduction_is_invented(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    rows = (_purchase("gap-machine", "10000"), _purchase("gap-goodwill", "1000"))
+    rows = (
+        _purchase("gap-machine", "10000", operation=operation),
+        _purchase("gap-goodwill", "1000", operation=operation),
+    )
     register = _register(operation, *rows)
     register.operations.create(
         _element("machine", rows[0], _linear("maquinaria"), "10000"),
@@ -747,7 +762,7 @@ def test_a_claim_gap_is_a_non_blocking_finding_and_no_deduction_is_invented(
     # Only the first quarter of the machine is claimed: 10.000 x 12 % x 90 / 365 = 295,89.
     first_quarter = _claim(register, "machine", _YEAR_START, date(2025, 4, 1))
 
-    box_0208, box_0227, annual = _m100(register)
+    box_0208, box_0227, annual = _m100(register, operation=operation)
     gaps = [item for item in annual.diagnostics if item.reason == "activity_asset_claim_gap"]
 
     assert first_quarter.amount == Decimal("295.89")
@@ -760,14 +775,14 @@ def test_a_claim_gap_is_a_non_blocking_finding_and_no_deduction_is_invented(
     assert "2025-04-01 to 2025-12-31" in by_asset["activity-asset:machine"]
     assert "50.00 EUR accrued" in by_asset["activity-asset:goodwill"]
     # The quarterly form still accrues from the schedule, so a later annual claim stays possible.
-    assert _m130(register, "4T")[0] == Decimal("1250.00")
+    assert _m130(register, "4T", operation=operation)[0] == Decimal("1250.00")
 
 
 def test_an_agrarian_element_adds_nothing_to_casilla_02_but_still_reaches_modelo_100(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    farm_row = _purchase("farm-machine", "10000", activity="B01")
-    office_row = _purchase("office-computer", "2000", activity="A05")
+    farm_row = _purchase("farm-machine", "10000", activity="B01", operation=operation)
+    office_row = _purchase("office-computer", "2000", activity="A05", operation=operation)
     register = _register(operation, farm_row, office_row)
     register.operations.create(_element("farm", farm_row, _linear("maquinaria"), "10000"), _DESCRIPTOR)
     register.operations.create(
@@ -777,8 +792,8 @@ def test_an_agrarian_element_adds_nothing_to_casilla_02_but_still_reaches_modelo
     farm = _claim(register, "farm", _YEAR_START, _YEAR_END)
     office = _claim(register, "office", _YEAR_START, _YEAR_END)
 
-    box_0208, _, _ = _m100(register)
-    box_02, quarterly = _m130(register, "4T")
+    box_0208, _, _ = _m100(register, operation=operation)
+    box_02, quarterly = _m130(register, "4T", operation=operation)
 
     # 10.000 x 12 % = 1.200,00 and 2.000 x 25 % = 500,00.
     assert (farm.amount, office.amount) == (Decimal("1200.00"), Decimal("500.00"))
@@ -794,7 +809,7 @@ def test_a_charge_never_pushes_total_amortization_past_the_amortizable_base(
     # A used element of 1.000 from 1 July 2022 at twice the 25 % maximum, 50 %:
     #   2022: 1.000 x 50 % x 184 / 365 = 252,05;  2023: 500,00;
     #   2024: 500,00 would reach 1.252,05, so it stops at the 247,95 still pending;  2025: nothing left.
-    purchase = _purchase("capped-computer", "1000")
+    purchase = _purchase("capped-computer", "1000", operation=operation)
     register = _register(operation, purchase)
     register.operations.create(
         _element(
@@ -813,7 +828,7 @@ def test_a_charge_never_pushes_total_amortization_past_the_amortizable_base(
     assert yearly == [Decimal("252.05"), Decimal("500.00"), Decimal("247.95"), Decimal("0.00")]
     assert sum(yearly, _ZERO) == Decimal("1000.00")
     assert sum((claim.amount for claim in effective_claims(register.history.claims)), _ZERO) <= Decimal("1000.00")
-    assert _m100(register)[0] == _ZERO
+    assert _m100(register, operation=operation)[0] == _ZERO
 
 
 def test_no_ledger_category_reaches_0208_or_0227_without_the_register(operation: PinnedAuthorityOperation) -> None:
@@ -824,8 +839,8 @@ def test_no_ledger_category_reaches_0208_or_0227_without_the_register(operation:
         row = machine_acquisition_transaction(str(category), provider_id=f"unregistered-{index}")
         register = _register(operation, row)
 
-        box_0208, box_0227, annual = _m100(register)
-        box_02, quarterly = _m130(register, "4T")
+        box_0208, box_0227, annual = _m100(register, operation=operation)
+        box_02, quarterly = _m130(register, "4T", operation=operation)
 
         assert (box_0208, box_0227, box_02) == (_ZERO, _ZERO, _ZERO), category
         for resolution in (annual, quarterly):

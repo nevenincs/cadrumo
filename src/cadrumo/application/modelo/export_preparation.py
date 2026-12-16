@@ -58,6 +58,7 @@ from ...domain.bienes_inversion.regularizacion_parameters import (
     resolve_bienes_inversion_regularizacion_parameters,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import BindingDefinition
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.deadlines.models import TaxpayerProfile
@@ -497,15 +498,13 @@ def resolve_m303_export_arrivals(
 
 
 def require_m303_regimen_simplificado_scope_matches_profile(
-    *,
-    filing_facts: M303FilingFacts,
-    workflow_profile: TaxpayerProfile,
+    *, filing_facts: M303FilingFacts, workflow_profile: TaxpayerProfile, authority: GovernedFactSource
 ) -> None:
     """Require persisted M303 evidence to agree with the canonical profile scope.
 
     Takes ``workflow_profile`` as a :class:`TaxpayerProfile`.
     """
-    expected_scope = m303_regimen_simplificado_scope_for_profile(workflow_profile)
+    expected_scope = m303_regimen_simplificado_scope_for_profile(workflow_profile, authority=authority)
     if filing_facts.regimen_simplificado.scope_decision != expected_scope:
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(

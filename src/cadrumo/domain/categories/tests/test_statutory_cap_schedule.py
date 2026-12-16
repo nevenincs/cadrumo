@@ -23,6 +23,7 @@ from pydantic import ValidationError
 
 from ....core.i18n.translatable import Translatable as tr
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..proportionality import (
     CategoryCitation,
@@ -64,10 +65,12 @@ def _citation() -> CategoryCitation:
     )
 
 
-def _rule(schedule: tuple[StatutoryCapAmount, ...], **overrides: object) -> ProportionalityRule:
+def _rule(
+    schedule: tuple[StatutoryCapAmount, ...], *, authority: GovernedFactSource, **overrides: object
+) -> ProportionalityRule:
     payload: dict[str, object] = {
-        "kind": require_proportionality_kind("statutory_cap"),
-        "statutory_cap_period": require_statutory_cap_period("year_per_person"),
+        "kind": require_proportionality_kind("statutory_cap", authority=authority),
+        "statutory_cap_period": require_statutory_cap_period("year_per_person", authority=authority),
         "statutory_cap_schedule": schedule,
         "citations": (_citation(),),
         "notes": tr("Regla de prueba."),
@@ -84,43 +87,46 @@ def _amount(value: str, year: int) -> StatutoryCapAmount:
     )
 
 
-def test_a_scheduled_cap_answers_the_year_asked_for() -> None:
-    rule = _rule((_amount("14057.40", _ENVELOPE.floor), _amount("16672.66", _ENVELOPE.horizon)))
+def test_a_scheduled_cap_answers_the_year_asked_for(operation: PinnedAuthorityOperation) -> None:
+    rule = _rule((_amount("14057.40", _ENVELOPE.floor), _amount("16672.66", _ENVELOPE.horizon)), authority=operation)
 
     assert rule.cap_amount_for_year(_ENVELOPE.floor) == Decimal("14057.40")
     assert rule.cap_amount_for_year(_ENVELOPE.horizon) == Decimal("16672.66")
 
 
-def test_a_year_the_schedule_does_not_cover_yields_no_amount() -> None:
+def test_a_year_the_schedule_does_not_cover_yields_no_amount(operation: PinnedAuthorityOperation) -> None:
     """No nearest-year fallback: an ungrounded year has no cap, it does not borrow one."""
-    assert _rule((_amount("16672.66", _ENVELOPE.horizon),)).cap_amount_for_year(_ENVELOPE.floor - 1) is None
+    assert (
+        _rule((_amount("16672.66", _ENVELOPE.horizon),), authority=operation).cap_amount_for_year(_ENVELOPE.floor - 1)
+        is None
+    )
 
 
-def test_a_law_fixed_cap_still_answers_without_a_schedule() -> None:
+def test_a_law_fixed_cap_still_answers_without_a_schedule(operation: PinnedAuthorityOperation) -> None:
     """The 500 euro seguro limit is genuinely constant and must stay expressible."""
-    rule = _rule((), statutory_cap_eur=Decimal("500"))
+    rule = _rule((), statutory_cap_eur=Decimal("500"), authority=operation)
 
     assert rule.cap_amount_for_year(_ENVELOPE.floor) == Decimal("500")
     assert rule.cap_amount_for_year(_ENVELOPE.horizon) == Decimal("500")
 
 
-def test_a_cap_may_not_be_both_law_fixed_and_year_referenced() -> None:
+def test_a_cap_may_not_be_both_law_fixed_and_year_referenced(operation: PinnedAuthorityOperation) -> None:
     """DISCRIMINATING: two cap modes is the ambiguity the schedule exists to remove."""
     with pytest.raises(ValidationError, match="one cap mode"):
-        _rule((_amount("16672.66", _ENVELOPE.horizon),), statutory_cap_eur=Decimal("15000"))
+        _rule((_amount("16672.66", _ENVELOPE.horizon),), statutory_cap_eur=Decimal("15000"), authority=operation)
 
 
-def test_two_different_amounts_for_one_year_are_refused() -> None:
+def test_two_different_amounts_for_one_year_are_refused(operation: PinnedAuthorityOperation) -> None:
     """Order-dependent answers are a contradiction, not a preference."""
     with pytest.raises(ValidationError, match=f"two different amounts for {_ENVELOPE.horizon}"):
-        _rule((_amount("16672.66", _ENVELOPE.horizon), _amount("15000", _ENVELOPE.horizon)))
+        _rule((_amount("16672.66", _ENVELOPE.horizon), _amount("15000", _ENVELOPE.horizon)), authority=operation)
 
 
-def test_a_scheduled_cap_requires_the_period_it_applies_over() -> None:
+def test_a_scheduled_cap_requires_the_period_it_applies_over(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValidationError, match="statutory_cap_schedule requires statutory_cap_period"):
         ProportionalityRule.model_validate(
             {
-                "kind": require_proportionality_kind("statutory_cap"),
+                "kind": require_proportionality_kind("statutory_cap", authority=operation),
                 "statutory_cap_schedule": (_amount("16672.66", _ENVELOPE.horizon),),
                 "citations": (_citation(),),
                 "notes": tr("Regla de prueba."),
@@ -128,11 +134,11 @@ def test_a_scheduled_cap_requires_the_period_it_applies_over() -> None:
         )
 
 
-def test_a_schedule_is_refused_outside_a_statutory_cap_rule() -> None:
+def test_a_schedule_is_refused_outside_a_statutory_cap_rule(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValidationError, match="only valid for statutory_cap rules"):
         ProportionalityRule.model_validate(
             {
-                "kind": require_proportionality_kind("full_deductible"),
+                "kind": require_proportionality_kind("full_deductible", authority=operation),
                 "statutory_cap_schedule": (_amount("16672.66", _ENVELOPE.horizon),),
                 "citations": (_citation(),),
                 "notes": tr("Regla de prueba."),

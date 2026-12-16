@@ -40,11 +40,13 @@ def _preflight(
         try:
             return preflight_transaction_catalogue(
                 invoices=(),
-                movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+                movement_reader=HeldTransactionCatalogue(
+                    TransactionCatalogue.from_transactions((), authority=operation)
+                ),
                 cash_accounting_enrolled=False,
                 bucket_id=BUCKET_ID,
                 period=period,
-                transactions=TransactionCatalogue.from_transactions(rows),
+                transactions=TransactionCatalogue.from_transactions(rows, authority=operation),
                 operation=operation,
             )
         finally:

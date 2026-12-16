@@ -17,6 +17,7 @@ from ....core.errors.severity import BaseSeverity
 from ....core.i18n.translatable import Translatable as tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.filing.schema import (
     ModeloDraft,
@@ -58,7 +59,7 @@ def _build_settings(tmp_path: Path) -> Settings:
     return Settings(cadrumo_storage_root=tmp_path)
 
 
-def _seed_all_sources(tmp_path: Path) -> tuple[Settings, DraftReviewPorts]:
+def _seed_all_sources(tmp_path: Path, *, authority: GovernedFactSource) -> tuple[Settings, DraftReviewPorts]:
     """Build one pending item in every source through inward port fakes."""
     settings = _build_settings(tmp_path)
     raw = RawTransaction(
@@ -82,7 +83,7 @@ def _seed_all_sources(tmp_path: Path) -> tuple[Settings, DraftReviewPorts]:
     transaction = Transaction.model_validate(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
     )
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=authority)
 
     invoice = consulting_invoice(payment_status=PaymentStatus.PENDING)
     invoice_catalogue = build_invoice_catalogue((invoice,))
@@ -146,7 +147,7 @@ def _collect(
 
 
 def test_collect_returns_one_item_per_source(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    settings, ports = _seed_all_sources(tmp_path)
+    settings, ports = _seed_all_sources(tmp_path, authority=operation)
     items = _collect(settings, ports, operation)
     kinds = {item.kind for item in items}
     assert kinds == {
@@ -158,7 +159,7 @@ def test_collect_returns_one_item_per_source(tmp_path: Path, operation: PinnedAu
 
 
 def test_collect_sorts_critical_before_normal(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    settings, ports = _seed_all_sources(tmp_path)
+    settings, ports = _seed_all_sources(tmp_path, authority=operation)
     items = _collect(settings, ports, operation)
     severities = [item.severity for item in items]
     # CRITICAL comes first; NORMAL last; the seeded items are CRITICAL x1, HIGH x1, NORMAL x1.
@@ -167,7 +168,7 @@ def test_collect_sorts_critical_before_normal(tmp_path: Path, operation: PinnedA
 
 
 def test_collect_filters_by_kind(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    settings, ports = _seed_all_sources(tmp_path)
+    settings, ports = _seed_all_sources(tmp_path, authority=operation)
     items = _collect(settings, ports, operation, kinds=frozenset({ReviewItemKind.FINDING}))
     kinds = {item.kind for item in items}
     assert kinds == {ReviewItemKind.FINDING}
@@ -175,14 +176,14 @@ def test_collect_filters_by_kind(tmp_path: Path, operation: PinnedAuthorityOpera
 
 
 def test_collect_filters_by_modelo(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    settings, ports = _seed_all_sources(tmp_path)
+    settings, ports = _seed_all_sources(tmp_path, authority=operation)
     items = _collect(settings, ports, operation, modelo="130")
     # Transaction and invoice carry no modelo so they are excluded.
     assert {item.kind for item in items} == {ReviewItemKind.FINDING}
 
 
 def test_collect_state_all_matches_pending_today(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
-    settings, ports = _seed_all_sources(tmp_path)
+    settings, ports = _seed_all_sources(tmp_path, authority=operation)
     pending = _collect(settings, ports, operation, state=ReviewState.PENDING)
     every = _collect(settings, ports, operation, state=ReviewState.ALL)
     assert pending == every

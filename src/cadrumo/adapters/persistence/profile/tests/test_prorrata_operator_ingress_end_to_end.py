@@ -129,11 +129,10 @@ def _purchase(
 
 
 def _save_txns(
-    objects: SecureObjectRepository,
-    txns: tuple[Transaction, ...],
+    objects: SecureObjectRepository, txns: tuple[Transaction, ...], *, operation: PinnedAuthorityOperation
 ) -> TransactionCatalogueRepository:
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(txns))
+    tx_repo.save(TransactionCatalogue.from_transactions(txns, authority=operation), operation=operation)
     return tx_repo
 
 
@@ -184,7 +183,7 @@ def test_elect_especial_via_service_makes_art106_apportionment_fire(
     general_percentage = Decimal("60")
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
-        tx_repo = _save_txns(objects, txns)
+        tx_repo = _save_txns(objects, txns, operation=authority_operation)
 
         # Non-electing operator: no register write -> whole-entity, no apportionment.
         baseline = _deducible_cuota(
@@ -232,7 +231,7 @@ def test_declare_sector_via_service_makes_per_sector_apportionment_fire(
     common_pct = Decimal("50")
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
-        tx_repo = _save_txns(objects, txns)
+        tx_repo = _save_txns(objects, txns, operation=authority_operation)
 
         baseline = _deducible_cuota(
             tx_repo, InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects), operation=authority_operation
@@ -289,7 +288,7 @@ def test_non_electing_operator_path_is_byte_identical(
     )
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         objects = profile.repository
-        tx_repo = _save_txns(objects, txns)
+        tx_repo = _save_txns(objects, txns, operation=authority_operation)
         result = _deducible_cuota(
             tx_repo, InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects), operation=authority_operation
         )

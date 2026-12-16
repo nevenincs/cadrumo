@@ -21,20 +21,20 @@ correction over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.rectification import missing_rectification_facts, required_rectification_facts
 from ....domain.iva.schema import InvoiceKind
 from ..catalogue_add_contracts import InvoiceAddRequest
@@ -51,9 +51,9 @@ _ISSUED_AT = date(_YEAR, 4, 15)
 _RECEIVED_ON = _ISSUED_AT + timedelta(days=9)
 
 
-def _served_tokens() -> tuple[str, str, str]:
+def _served_tokens(*, authority: GovernedFactSource) -> tuple[str, str, str]:
     """A method, cause and direction fact 0141 declares for the issue date."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return (
         str(catalogue.sustitucion_token),
         str(catalogue.error_fundado_de_derecho_cause_token),
@@ -100,7 +100,7 @@ def _built(payload: InvoiceAddRequest, operation: PinnedAuthorityOperation):
 
 def test_the_add_request_carries_every_fact_onto_the_record(operation: PinnedAuthorityOperation) -> None:
     """Each stated token reaches the invoice as the projected registry token it names."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
 
     invoice = _built(
         _add_request(
@@ -131,14 +131,16 @@ def test_an_add_request_stating_no_fact_still_creates_the_rectificativa(
     assert invoice.rectification_cause is None
     assert invoice.rectification_direction is None
     assert invoice.document_received_on is None
-    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(
+        InvoiceKind.RECEIVED
+    )
 
 
 def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """The write boundary's kind rule reaches the verb rather than the record alone."""
-    with pytest.raises(ValidationError) as refusal:
+    with pytest.raises(InvoiceValidationError) as refusal:
         _built(
             _add_request(kind=InvoiceKind.ISSUED.value, document_received_on=_RECEIVED_ON.isoformat()),
             operation,
@@ -147,9 +149,9 @@ def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(
     assert "only applies to a received invoice" in str(refusal.value)
 
 
-def test_the_update_patch_carries_the_facts_across_its_wire_round_trip() -> None:
+def test_the_update_patch_carries_the_facts_across_its_wire_round_trip(operation: PinnedAuthorityOperation) -> None:
     """A correction's four facts survive serialisation with their field mask intact."""
-    method, cause, direction = _served_tokens()
+    method, cause, direction = _served_tokens(authority=operation)
     patch = CatalogueInvoicePatch.model_validate(
         {
             "rectification_method": method,

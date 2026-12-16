@@ -76,7 +76,6 @@ from .ledger_support import (
     parse_amount_magnitude,
     parse_decimal_option,
     validate_business_pct_range,
-    validate_category_id,
 )
 
 if TYPE_CHECKING:
@@ -720,19 +719,21 @@ def ledger_allocate(
     """Record business/private proportionality through the exact-profile worker."""
     parsed_business_pct = parse_fraction(business_pct, label="business-pct")
     validate_business_pct_range(parsed_business_pct)
-    validated_category_id = validate_category_id(category_id)
     from .operation_ledger_allocate import run_ledger_allocate
 
     projection = run_ledger_allocate(
         ctx,
         transaction_id=transaction_id,
         business_pct=parsed_business_pct,
-        category_id=validated_category_id,
+        category_id=(category_id or "").strip() or None,
         usage_ratio_id=usage_ratio_id,
         prorrata_reference=prorrata_reference,
         actor=actor,
     )
     transaction = projection.transaction
+    review_status = projection.review_status
+    if transaction is None or review_status is None:
+        raise InternalInvariantError("an allocated result carries its transaction and review status")
     from .ledger_results import LedgerAllocateResult
 
     result = LedgerAllocateResult.model_validate(
@@ -740,7 +741,7 @@ def ledger_allocate(
             "bucket_id": str(projection.profile_id),
             "transaction_id": transaction.transaction_id,
             "bucket_event_ids": list(projection.bucket_event_ids),
-            "review_status": projection.review_status.value,
+            "review_status": review_status.value,
             "transaction": transaction.model_dump(mode="json"),
         },
     )
@@ -753,7 +754,7 @@ def ledger_allocate(
             f"{tr('cli.ledger.labels.date')}\t{transaction.date}",
             f"{tr('cli.ledger.labels.amount')}\t{transaction.amount}",
             f"{tr('cli.ledger.labels.description')}\t{transaction.description}",
-            f"{tr('cli.ledger.labels.review_status')}\t{projection.review_status.value}",
+            f"{tr('cli.ledger.labels.review_status')}\t{review_status.value}",
         ],
     )
 

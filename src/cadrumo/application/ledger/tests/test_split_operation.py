@@ -48,10 +48,10 @@ _OTHER_PROFILE = UUID("6bb00000-0000-4000-8000-0000000000bb")
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _request(*, profile_id: UUID = _PROFILE) -> operation.LedgerSplitRequest:
@@ -227,7 +227,8 @@ async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
 
     def canonical_split(**kwargs: object) -> SplitTransactionResult:
-        harness.exercise_pinned_commit(cast(LedgerActionPorts, kwargs["ports"]))
+        ports = cast(LedgerActionPorts, kwargs["ports"])
+        harness.exercise_pinned_commit(ports, operation=ports.operation)
         split_calls.append(kwargs)
         commands = cast(tuple[SplitChildCommand, ...], kwargs["children"])
         child_transactions = tuple(

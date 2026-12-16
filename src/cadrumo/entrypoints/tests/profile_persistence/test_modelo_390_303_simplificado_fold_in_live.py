@@ -212,6 +212,7 @@ def _non_agricultural_source_evidence(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     annual_activity = regimen_snapshot.orden.activities[0]
     assert annual_activity.kind == "no_agricola"
@@ -385,8 +386,11 @@ def _persist_presentado_source(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), source_revision))
-    filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), source_revision, authority=operation),
+        operation=operation,
+    )
+    filing_repo.save(ModeloRecordCatalogue(records={filing.filing_record_id: filing}), operation=operation)
     source_work_unit = source_work_unit.model_copy(
         update={
             "current_calculation_revision_id": source_revision.calculation_revision_id,
@@ -468,7 +472,7 @@ def _replace_source_with_new_filed_revision(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    previous_filing = filings.load().get(previous_filing_id)
+    previous_filing = filings.load(operation=operation).get(previous_filing_id)
     assert previous_filing is not None
     superseded = previous_filing.model_copy(
         update={
@@ -477,14 +481,18 @@ def _replace_source_with_new_filed_revision(
             "superseded_by_filing_record_id": replacement_filing_id,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), replacement))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), replacement, authority=operation),
+        operation=operation,
+    )
     filings.save(
         ModeloRecordCatalogue(
             records={
                 superseded.filing_record_id: superseded,
                 replacement_filing.filing_record_id: replacement_filing,
             },
-        )
+        ),
+        operation=operation,
     )
     work_units.save(
         upsert_work_unit(
@@ -725,7 +733,12 @@ def test_m390_refuses_a_non_presentado_source_calculation_revision(
                 "filed_by": None,
             },
         )
-        calculations.save(upsert_calculation_revision(calculations.load(operation=operation), non_presentado))
+        calculations.save(
+            upsert_calculation_revision(
+                calculations.load(operation=operation), non_presentado, authority=_authority_operation_for_test
+            ),
+            operation=operation,
+        )
 
         with pytest.raises(M303RegimenSimplificadoAnnualSummaryHandoffError, match="PRESENTADO"):
             verify_modelo_revision_with_preconditions(
@@ -761,7 +774,7 @@ def test_m390_refuses_post_calculate_non_vigente_source_filing_record(
         assert source_work_unit is not None
         original_filing_id = source_work_unit.current_filing_record_id
         assert original_filing_id is not None
-        original_filing = filings.load().get(original_filing_id)
+        original_filing = filings.load(operation=operation).get(original_filing_id)
         assert original_filing is not None
         successor_id = derive_filing_record_id(
             work_unit_id=source.work_unit_id,
@@ -795,7 +808,8 @@ def test_m390_refuses_post_calculate_non_vigente_source_filing_record(
                     ),
                     successor_id: successor,
                 },
-            )
+            ),
+            operation=operation,
         )
 
         with pytest.raises(M303RegimenSimplificadoAnnualSummaryHandoffError, match="VIGENTE filing record"):
@@ -879,7 +893,10 @@ def test_m390_revalidates_source_result_and_evidence_replacement_before_verify_f
             "updated_at": _T2,
         },
     )
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), verified_target))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), verified_target, authority=operation),
+        operation=operation,
+    )
     # This isolated filing-gate scenario deliberately supplies the prerequisite
     # report for its synthetic verified revision; it does not claim the stale
     # source would earn a fresh verifier grant.
@@ -978,6 +995,7 @@ def test_agricultural_rows_remain_an_evidence_bearing_refusal_while_empty_cohort
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     agricultural = ActividadAgricolaSimplificado(
         orden_id="test:s84:agricultural",

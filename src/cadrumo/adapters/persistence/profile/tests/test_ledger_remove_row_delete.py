@@ -48,7 +48,9 @@ def _occurred() -> datetime:
     return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
-def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]:
+def _seed(
+    repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
     rows = tuple(
         actions_manual.transaction_from_command(
             ManualLedgerTransactionCommand(
@@ -60,10 +62,11 @@ def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]
                 idempotency_key=f"seed-{index}",
             ),
             occurred_at=_occurred(),
+            operation=operation,
         )
         for index in range(_SEEDED)
     )
-    repository.insert_with_secure_object_writes(rows, ())
+    repository.insert_with_secure_object_writes(rows, (), operation=operation)
     return rows
 
 
@@ -105,11 +108,11 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     target = rows[17]
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
-    resolved = resolve_stored_transaction_id(target.transaction_id[:12], transactions)
+    resolved = resolve_stored_transaction_id(target.transaction_id[:12], transactions, operation=authority_operation)
     preview = _remove(secure_objects, transactions, events, resolved, dry_run=True, operation=authority_operation)
     assert preview.removed is False
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
@@ -119,7 +122,7 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
 
     assert report.removed is True
     assert resolved == target.transaction_id
-    remaining = reader.load()
+    remaining = reader.load(operation=authority_operation)
     assert set(remaining.transactions) == {row.transaction_id for row in rows} - {target.transaction_id}
     assert len(all_date_index_rows(reader)) == day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED - 1
     recorded = events.load().events
@@ -133,7 +136,7 @@ def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     _remove(secure_objects, transactions, events, rows[3].transaction_id, operation=authority_operation)
     revision = transactions.load_revision()
     events_before = set(events.load().events)
@@ -142,7 +145,7 @@ def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
     with pytest.raises(TransactionNotFoundError):
         _remove(secure_objects, transactions, events, rows[3].transaction_id, operation=authority_operation)
     with pytest.raises(TransactionIdPrefixError) as unknown:
-        resolve_stored_transaction_id(rows[3].transaction_id, transactions)
+        resolve_stored_transaction_id(rows[3].transaction_id, transactions, operation=authority_operation)
 
     assert unknown.value.translated_message == "application.ledger.errors.transaction_id_prefix_no_match"
     assert transactions.load_revision() == revision
@@ -150,10 +153,12 @@ def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
 
 
 def test_a_prefix_shared_by_two_stored_transactions_is_refused_naming_both(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, _events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     by_first_character: dict[str, list[str]] = {}
     for row in rows:
         by_first_character.setdefault(row.transaction_id[0], []).append(row.transaction_id)
@@ -161,7 +166,7 @@ def test_a_prefix_shared_by_two_stored_transactions_is_refused_naming_both(
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     with pytest.raises(TransactionIdPrefixError) as ambiguous:
-        resolve_stored_transaction_id(prefix, transactions)
+        resolve_stored_transaction_id(prefix, transactions, operation=authority_operation)
 
     assert ambiguous.value.translated_message == "application.ledger.errors.transaction_id_prefix_ambiguous"
     context = ambiguous.value.context or {}
@@ -170,19 +175,21 @@ def test_a_prefix_shared_by_two_stored_transactions_is_refused_naming_both(
 
 
 def test_a_row_changed_since_it_was_opened_refuses_the_removal_and_keeps_the_row(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, events = repositories(secure_objects)
-    rows = _seed(transactions)
+    rows = _seed(transactions, operation=authority_operation)
     opened = rows[5]
     changed = opened.model_copy(update={"notes": "changed by another writer"})
-    transactions.replace_if_current_with_secure_object_writes(opened, changed, ())
+    transactions.replace_if_current_with_secure_object_writes(opened, changed, (), operation=authority_operation)
     events_before = set(events.load().events)
 
     with pytest.raises(LedgerPersistenceConflictError):
-        transactions.remove_if_current_with_secure_object_writes(opened, ())
+        transactions.remove_if_current_with_secure_object_writes(opened, (), operation=authority_operation)
 
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    assert reader.load_by_ids([opened.transaction_id]).get(opened.transaction_id) == changed
+    assert (
+        reader.load_by_ids([opened.transaction_id], operation=authority_operation).get(opened.transaction_id) == changed
+    )
     assert len(all_date_index_rows(reader)) == _SEEDED
     assert set(events.load().events) == events_before

@@ -23,6 +23,7 @@ from ...application.modelo.invoice_withholding_capture_contracts import (
     ModeloInvoiceWithholdingCaptureRequest,
 )
 from ...application.operations.public_period import PublicPeriod
+from ...core.i18n.render import tr
 from ...core.operations import (
     EFFECTS_OF_A_SUCCEEDED_RECEIPT,
     OperationEffect,
@@ -91,6 +92,16 @@ def aggregate_modelo_with_received_invoice_retencion(
         raise invalid_completion_error(completed) from None
     if refusal_defects is not None:
         raise InvoiceWithholdingDefectsError(refusal_defects)
+    if refusal_reason == "invoice_retencion_wrong_modelo" and projection.refusal_accepted_modelos is not None:
+        raise typer.BadParameter(
+            tr(
+                "cli.app.modelo.aggregate.invoice_retencion_wrong_modelo",
+                modelo=command.modelo,
+                accepted_modelos=", ".join(projection.refusal_accepted_modelos),
+            )
+        )
+    if refusal_reason == "m123_ledger_payment_only":
+        raise typer.BadParameter(tr("cli.app.modelo.aggregate.m123_ledger_payment_only"))
     if refusal_reason is not None:
         raise typer.BadParameter(refusal_reason)
     return ModeloInvoiceWithholdingCaptureRead(completion=completed, projection=projection)

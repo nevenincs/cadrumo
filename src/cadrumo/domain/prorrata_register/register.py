@@ -230,7 +230,7 @@ class SectorDefinition(BaseModel):
         return self
 
 
-def _activity_slots(*, authority: GovernedFactSource | None = None) -> int:
+def _activity_slots(*, authority: GovernedFactSource) -> int:
     selected = require_governed_fact_authority(authority, subject="m303.prorrata.activity_slots")
     return int(resolve_form_codes("form-row-codes", authority=selected).code("m303.prorrata.activity_slots"))
 
@@ -521,7 +521,7 @@ class ProrrataProvisionalResolution(BaseModel):
 def resolve_provisional_percentage(
     candidates: Iterable[ProrrataRegisterEntry],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProrrataProvisionalResolution:
     """Resolve the in-force provisional percentage among candidate entries by the LIVA art. 105 ladder.
 
@@ -789,7 +789,7 @@ class ProrrataRegister(BaseModel):
         self,
         ejercicio: int,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """Whether the recorded prorrata regime makes the five rows applicable."""
         selected = require_governed_fact_authority(authority, subject="ProrrataRegister.requires_activity_rows_for")
@@ -802,7 +802,7 @@ class ProrrataRegister(BaseModel):
         self,
         ejercicio: int,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> bool:
         """Whether an applicable year has exactly the declared official rows."""
         selected = require_governed_fact_authority(authority, subject="ProrrataRegister.activity_rows_complete_for")
@@ -852,7 +852,7 @@ class ProrrataRegister(BaseModel):
         ejercicio: int,
         *,
         sector_id: str | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> ProrrataProvisionalResolution:
         """Resolve the in-force provisional percentage for a ``(ejercicio, sector_id)`` key.
 

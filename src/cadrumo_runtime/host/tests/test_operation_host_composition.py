@@ -15,11 +15,11 @@ once-only and shutdown bookkeeping, which is independent of what is composed.
 from __future__ import annotations
 
 import asyncio
+import pkgutil
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import timedelta
-from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, override
 
@@ -27,6 +27,7 @@ import pytest
 
 from cadrumo.application.operations.composition import OperationComposedServices
 from cadrumo.application.operations.drain import OperationDrainResult
+from cadrumo.core.deferred_models import named_models
 from cadrumo.domain.calculations.registry import profile_grounding
 from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
 from cadrumo.domain.deadlines import engine
@@ -34,7 +35,8 @@ from cadrumo.entrypoints.first_read_models import FIRST_READ_MODELS
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 
 from .. import operation_host
-from ..operation_host import ProfileWorkerOperationHost
+from ..first_operation_models import imported_models
+from ..operation_host import _RUNTIME_FIRST_READ_MODELS, ProfileWorkerOperationHost
 
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
@@ -196,6 +198,37 @@ def test_a_composition_waits_for_the_idle_imports_under_way(monkeypatch: pytest.
     assert imports.imported, "the idle warm-up imported nothing"
 
 
+def _scanned_entrypoint_compositions() -> tuple[str, ...]:
+    """Name each composition module the tax entrypoints package holds, sorted."""
+    import cadrumo.entrypoints as entrypoints
+
+    return tuple(
+        sorted(
+            f"{entrypoints.__name__}.{info.name}"
+            for info in pkgutil.iter_modules(entrypoints.__path__)
+            if "composition" in info.name
+        )
+    )
+
+
+def test_the_generated_family_modules_are_the_manifest_families_and_the_entrypoint_compositions() -> None:
+    from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+    from cadrumo.application.operations.operation_family_modules import (
+        ENTRYPOINT_COMPOSITION_MODULES,
+        OPERATION_FAMILY_MODULES,
+    )
+
+    families = tuple(
+        dict.fromkeys(
+            name
+            for entry in load_operation_contract_manifest().entries.values()
+            for name in (f"cadrumo.{entry.group}", entry.module)
+        )
+    )
+    assert families == OPERATION_FAMILY_MODULES
+    assert _scanned_entrypoint_compositions() == ENTRYPOINT_COMPOSITION_MODULES
+
+
 def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_is_admitted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -212,14 +245,13 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     _GatedHost().warm_imports()
     assert engine.DEADLINE_WINDOW_INDEX, "an idle worker left the first calendar its deadline windows to derive"
     deferred = [
-        f"{module_name}.{name}"
-        for module_name, names in (*FIRST_READ_MODELS.items(), *operation_host._RUNTIME_FIRST_READ_MODELS.items())
-        for name in names
-        if not getattr(import_module(module_name), name).__pydantic_complete__
+        f"{model.__module__}.{model.__name__}"
+        for model in named_models(imported_models((*FIRST_READ_MODELS, *_RUNTIME_FIRST_READ_MODELS)))
+        if not model.__pydantic_complete__
     ]
     assert not deferred, f"an idle worker left a first read to build {deferred}"
     assert families <= set(imported), "an operation family was left for the person's first act to import"
-    compositions = set(operation_host.entrypoint_composition_modules())
+    compositions = set(_scanned_entrypoint_compositions())
     assert "cadrumo.entrypoints.live_state_composition" in compositions
     assert compositions <= set(imported), "a composition module was left for the person's first act to import"
 

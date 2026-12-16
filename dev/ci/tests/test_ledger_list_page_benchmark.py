@@ -120,7 +120,8 @@ def scale_bucket(authority_operation: PinnedAuthorityOperation) -> Iterator[Secu
                 transactions.append(_synthetic_transaction(idx, booked=booked))
                 idx += 1
         TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(
-            TransactionCatalogue.from_transactions(transactions)
+            TransactionCatalogue.from_transactions(transactions, authority=authority_operation),
+            operation=authority_operation,
         )
         yield profile.repository
 
@@ -147,10 +148,11 @@ def _read_page(
         ),
         bucket_id=_BUCKET_ID,
         ports=ports,
+        operation=operation,
     )
     return LedgerListProjection(
         profile_id=request.profile_id,
-        items=tuple(ledger_list_row(item.transaction) for item in page.results),
+        items=tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
         next_cursor=(
             None
             if page.next_after is None

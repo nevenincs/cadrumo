@@ -100,7 +100,7 @@ class CapitalMobiliarioConceptCatalogue:
 def resolve_capital_mobiliario_concept_vocabulary(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CapitalMobiliarioConceptCatalogue:
     """Resolve the concept vocabulary from fact 0187."""
     entries = _VOCABULARY_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -127,7 +127,7 @@ def require_concepto_capital_mobiliario(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ConceptoCapitalMobiliario:
     """Project one concept token from the selected dated vocabulary, refusing an undeclared one."""
     catalogue = resolve_capital_mobiliario_concept_vocabulary(effective_date=effective_date, authority=authority)
@@ -137,7 +137,7 @@ def require_concepto_capital_mobiliario(
 def resolve_capital_mobiliario_withholding_rate(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal:
     """Return the governed withholding rate on rendimientos del capital mobiliario.
 

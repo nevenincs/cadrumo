@@ -55,8 +55,8 @@ def _stated_name(profile_id: UUID) -> LedgerCounterpartyRequest:
 def _stored(profile_id: UUID) -> ConfirmedCounterpartyFacts | None:
     with bundled_indexed_authority().operation() as operation:
         key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
-    assert key is not None
-    return build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key)
+        assert key is not None
+        return build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key, operation=operation)
 
 
 def test_withdrawing_the_name_keeps_the_establishment_and_provincia_answers(tmp_path: Path) -> None:

@@ -34,7 +34,7 @@ def test_local_workbook_materializes_without_google_capability(
         ports = build_modelo_spreadsheet_operation_ports(profile_id=_PROFILE, operation=authority_operation)
         assert {field.name for field in fields(ports)} == {"profile_id", "operation", "materialize", "plan_builder"}
         snapshot = authority_operation.snapshot("130", filing_year=_YEAR, period="1T")
-        plan = ports.plan_builder(snapshot, operator_inputs=OperatorInputs())
+        plan = ports.plan_builder(snapshot, operator_inputs=OperatorInputs(), authority=authority_operation)
         payload = ports.materialize(plan)
     workbook = load_workbook(BytesIO(payload))
     try:

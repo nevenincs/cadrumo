@@ -61,23 +61,23 @@ through the same registry fact.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ....core.aggregation import IntracomOperationType
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.enums import IvaRate, PaymentStatus, resolve_iva_rate_slot
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, resolve_iva_rate_slot
 from ....domain.invoices.errors import InvoiceValidationError
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine, derive_invoice_id
+from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id, load_invoice
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..source_observations import intracommunity_clave
@@ -91,10 +91,10 @@ _REFUSAL = "clave de operación"
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _payload(
@@ -103,9 +103,14 @@ def _payload(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
- authority: GovernedFactSource) -> dict[str, object]:
+    authority: GovernedFactSource,
+) -> dict[str, object]:
     """Build one synthetic invoice payload differing only in the two axes under test."""
-    rate = IvaRate.from_registry("EXEMPT") if exempt else resolve_iva_rate_slot(Decimal("21"), _ISSUED_AT, authority=authority)
+    rate = (
+        IvaRate.from_registry("EXEMPT")
+        if exempt
+        else resolve_iva_rate_slot(Decimal("21"), _ISSUED_AT, authority=authority)
+    )
     iva_total = Decimal("0") if exempt else Decimal("210.00")
     return {
         "invoice_id": derive_invoice_id(
@@ -136,6 +141,7 @@ def _payload(
                 iva_amount=iva_total,
             ),
         ),
+        "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
         "payment_status": PaymentStatus.PENDING,
         "iva_category": iva_category,
         "operation_type": operation_type,
@@ -148,11 +154,15 @@ def _written(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     """Validate the payload the way the creation and edit paths do."""
-    return Invoice.model_validate(
-        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority),
-        context=INVOICE_WRITE_ADMISSION,
+    return load_invoice(
+        _payload(
+            kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority
+        ),
+        authority=authority,
+        write_admission=True,
     )
 
 
@@ -162,14 +172,20 @@ def _stored(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     """Validate the payload the way a hydrating read does, with no write admission."""
-    return Invoice.model_validate(
-        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority),
+    return load_invoice(
+        _payload(
+            kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority
+        ),
+        authority=authority,
     )
 
 
-def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m349(operation: GovernedFactSource) -> None:
+def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m349(
+    operation: GovernedFactSource,
+) -> None:
     """Positive control: the coherent pair must stay recordable and declarable.
 
     Without this, a refusal that rejected every clave would look like a pass.
@@ -178,8 +194,9 @@ def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m34
         kind=InvoiceKind.ISSUED,
         iva_category=IvaCategory("intra_community_service_supply"),
         operation_type=IntracomOperationType.S,
-    , authority=operation)
-    assert intracommunity_clave(invoice) == "S"
+        authority=operation,
+    )
+    assert intracommunity_clave(invoice, authority=operation) == "S"
 
 
 def test_clave_s_on_a_domestic_general_invoice_is_refused(operation: GovernedFactSource) -> None:
@@ -194,26 +211,20 @@ def test_clave_s_on_a_domestic_general_invoice_is_refused(operation: GovernedFac
     and BOTH field names are asserted rather than only the prose: a message
     naming one field leaves the other looking correct.
     """
-    with pytest.raises(ValidationError) as refusal:
+    with pytest.raises(InvoiceValidationError) as refusal:
         _written(
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("domestic_general"),
             operation_type=IntracomOperationType.S,
             exempt=False,
-        , authority=operation)
-    # ``pydantic_validation_boundary`` re-raises the registered refusal as the
-    # ``ValueError`` pydantic's protocol requires, keeping the original as its
-    # ``__cause__``, so the typed finding is recovered from the chain.
-    findings = [
-        raised.__cause__
-        for error in refusal.value.errors()
-        if isinstance(ctx := error.get("ctx"), Mapping) and isinstance(raised := ctx.get("error"), BaseException)
-        if isinstance(raised.__cause__, InvoiceValidationError)
-    ]
-    assert findings, f"the refusal carried no registered invoice rule failure: {refusal.value}"
-    context = findings[0].context
+            authority=operation,
+        )
+    context = refusal.value.context
+    assert context is not None
     assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_CATEGORY_MISMATCH.value
-    assert set(context["fields"]) == {"operation_type", "iva_category"}
+    fields = context["fields"]
+    assert isinstance(fields, tuple | list | set | frozenset)
+    assert set(fields) == {"operation_type", "iva_category"}
 
 
 def test_clave_e_on_an_export_invoice_is_refused(operation: GovernedFactSource) -> None:
@@ -223,30 +234,36 @@ def test_clave_e_on_an_export_invoice_is_refused(operation: GovernedFactSource) 
     no declaración recapitulativa at all; ``E`` would file it to VIES against a
     Member State operator.
     """
-    with pytest.raises(ValidationError, match=_REFUSAL):
+    with pytest.raises(InvoiceValidationError, match=_REFUSAL):
         _written(
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("export_third_country_zero_rated"),
             operation_type=IntracomOperationType.E,
-        , authority=operation)
+            authority=operation,
+        )
 
 
-def test_clave_s_on_a_goods_supply_is_refused_because_the_claves_separate_the_legs(operation: GovernedFactSource) -> None:
+def test_clave_s_on_a_goods_supply_is_refused_because_the_claves_separate_the_legs(
+    operation: GovernedFactSource,
+) -> None:
     """The goods/services split is the whole point of ``E``/``S`` and ``A``/``I``.
 
     Modelo 303 titles boxes 10/11 "adquisiciones intracomunitarias de bienes y
     servicios" and so cannot catch this, which is exactly why the check belongs
     on the record.
     """
-    with pytest.raises(ValidationError, match=_REFUSAL):
+    with pytest.raises(InvoiceValidationError, match=_REFUSAL):
         _written(
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("intra_community_supply"),
             operation_type=IntracomOperationType.S,
-        , authority=operation)
+            authority=operation,
+        )
 
 
-def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entrega(operation: GovernedFactSource) -> None:
+def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entrega(
+    operation: GovernedFactSource,
+) -> None:
     """``M`` is an entrega intracomunitaria whose distinguishing fact is a prior import.
 
     The diseño defines ``M`` as "Entregas intracomunitarias de bienes
@@ -260,8 +277,9 @@ def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entreg
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("intra_community_supply"),
             operation_type=letter,
-        , authority=operation)
-        assert intracommunity_clave(invoice) == letter.value
+            authority=operation,
+        )
+        assert intracommunity_clave(invoice, authority=operation) == letter.value
 
 
 def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded(operation: GovernedFactSource) -> None:
@@ -280,7 +298,7 @@ def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded(operat
     clave-only row. That is a registry decision, not an implementation detail,
     so it is left to one and pinned here instead of being made silently.
     """
-    catalogue = resolve_iva_category_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_iva_category_catalogue(effective_date=_ISSUED_AT, authority=operation)
     assert catalogue.category_for_operation_type(IntracomOperationType.M.value) is None
     assert catalogue.category_for_operation_type(IntracomOperationType.H.value) is None
     accepted = _written(
@@ -288,7 +306,8 @@ def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded(operat
         iva_category=IvaCategory("domestic_general"),
         operation_type=IntracomOperationType.M,
         exempt=False,
-    , authority=operation)
+        authority=operation,
+    )
     assert accepted.operation_type is IntracomOperationType.M
 
 
@@ -303,24 +322,26 @@ def test_an_intracommunity_category_without_a_clave_is_not_dropped_from_m349(ope
         kind=InvoiceKind.ISSUED,
         iva_category=IvaCategory("intra_community_supply"),
         operation_type=None,
-    , authority=operation)
+        authority=operation,
+    )
     services = _written(
         kind=InvoiceKind.RECEIVED,
         iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
         operation_type=None,
-    , authority=operation)
-    assert intracommunity_clave(goods) == "E"
-    assert intracommunity_clave(services) == "I"
+        authority=operation,
+    )
+    assert intracommunity_clave(goods, authority=operation) == "E"
+    assert intracommunity_clave(services, authority=operation) == "I"
 
 
-def test_the_call_off_stock_claves_declare_no_iva_category_to_agree_with() -> None:
+def test_the_call_off_stock_claves_declare_no_iva_category_to_agree_with(operation: GovernedFactSource) -> None:
     """``R``, ``D`` and ``C`` report movements, not entregas, so they are unconstrained.
 
     Asserting the registry's silence from the test side keeps a later addition
     of a category for one of these letters from quietly changing the coherence
     rule's reach without a decision.
     """
-    catalogue = resolve_iva_category_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_iva_category_catalogue(effective_date=_ISSUED_AT, authority=operation)
     for letter in (IntracomOperationType.R, IntracomOperationType.D, IntracomOperationType.C):
         assert catalogue.category_for_operation_type(letter.value) is None
 
@@ -338,8 +359,9 @@ def test_a_record_stored_before_this_rule_hydrates_but_is_refused_at_declaration
         iva_category=IvaCategory("domestic_general"),
         operation_type=IntracomOperationType.S,
         exempt=False,
-    , authority=operation)
+        authority=operation,
+    )
     assert stored.operation_type is IntracomOperationType.S
     assert stored.iva_category == IvaCategory("domestic_general")
     with pytest.raises(RegistryValidationError, match="must be corrected on the record"):
-        intracommunity_clave(stored)
+        intracommunity_clave(stored, authority=operation)

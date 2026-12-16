@@ -23,11 +23,12 @@ from ....core.result_disposition import (
 )
 from .errors import RegistryValidationError
 from .form_codes import resolve_form_codes
+from .governed_fact_scope import GovernedFactSource
 
 _RESULT_CASILLAS_FACT = "modelo-result-casillas"
 
 
-def result_disposition_casilla_ids(modelo: str) -> tuple[CasillaId, ...] | None:
+def result_disposition_casilla_ids(modelo: str, *, authority: GovernedFactSource) -> tuple[CasillaId, ...] | None:
     """Return the canonical result ``casilla.id`` values for ``modelo``.
 
     These are the only keys :func:`derive_result_disposition` accepts in its
@@ -37,11 +38,11 @@ def result_disposition_casilla_ids(modelo: str) -> tuple[CasillaId, ...] | None:
     """
     if not has_result_disposition_spec(modelo):
         return None
-    tokens = resolve_form_codes(_RESULT_CASILLAS_FACT).ordered_codes(f"casillas.{modelo}")
+    tokens = resolve_form_codes(_RESULT_CASILLAS_FACT, authority=authority).ordered_codes(f"casillas.{modelo}")
     return tuple(validated_casilla_id(token, surface=_RESULT_CASILLAS_FACT) for token in tokens)
 
 
-def settlement_casilla_role(modelo: str) -> str | None:
+def settlement_casilla_role(modelo: str, *, authority: GovernedFactSource) -> str | None:
     """Return the ``semantic_role`` of the box ``modelo`` states its amount to pay or refund in.
 
     ``None`` when the modelo's record states no such box apart from its result,
@@ -49,17 +50,17 @@ def settlement_casilla_role(modelo: str) -> str | None:
     """
     if not has_result_disposition_spec(modelo):
         return None
-    return resolve_form_codes(_RESULT_CASILLAS_FACT).entries.get(f"settlement_roles.{modelo}")
+    return resolve_form_codes(_RESULT_CASILLAS_FACT, authority=authority).entries.get(f"settlement_roles.{modelo}")
 
 
-def _declared_result_part_casilla_id(modelo: str, key: str) -> CasillaId | None:
+def _declared_result_part_casilla_id(modelo: str, key: str, *, authority: GovernedFactSource) -> CasillaId | None:
     if not has_result_disposition_spec(modelo):
         return None
-    token = resolve_form_codes(_RESULT_CASILLAS_FACT).entries.get(f"{key}.{modelo}")
+    token = resolve_form_codes(_RESULT_CASILLAS_FACT, authority=authority).entries.get(f"{key}.{modelo}")
     return None if token is None else validated_casilla_id(token, surface=_RESULT_CASILLAS_FACT)
 
 
-def settlement_remainder_casilla_ids(modelo: str) -> tuple[CasillaId, ...]:
+def settlement_remainder_casilla_ids(modelo: str, *, authority: GovernedFactSource) -> tuple[CasillaId, ...]:
     """Return the boxes where ``modelo``'s record states a part of its result that is not settled as the result.
 
     The record lets the part of an amount to pay whose payment is suspended
@@ -69,13 +70,13 @@ def settlement_remainder_casilla_ids(modelo: str) -> tuple[CasillaId, ...]:
     works out. Empty when the modelo's result cannot be divided.
     """
     declared = (
-        _declared_result_part_casilla_id(modelo, "settlement_suspensions"),
-        _declared_result_part_casilla_id(modelo, "settlement_waivers"),
+        _declared_result_part_casilla_id(modelo, "settlement_suspensions", authority=authority),
+        _declared_result_part_casilla_id(modelo, "settlement_waivers", authority=authority),
     )
     return tuple(casilla_id for casilla_id in declared if casilla_id is not None)
 
 
-def negative_receipt_result_casilla_id(modelo: str) -> CasillaId | None:
+def negative_receipt_result_casilla_id(modelo: str, *, authority: GovernedFactSource) -> CasillaId | None:
     """Return the result box a negative ``modelo`` receipt states as a printed zero.
 
     ``None`` when the registry ties no negative return of ``modelo`` to a zero
@@ -84,21 +85,21 @@ def negative_receipt_result_casilla_id(modelo: str) -> CasillaId | None:
     """
     if not has_result_disposition_spec(modelo):
         return None
-    token = negative_receipt_result_declarations().get(modelo)
-    return None if token is None else negative_receipt_result(modelo, token)
+    token = negative_receipt_result_declarations(authority=authority).get(modelo)
+    return None if token is None else negative_receipt_result(modelo, token, authority=authority)
 
 
-def negative_receipt_result_declarations() -> Mapping[str, str]:
+def negative_receipt_result_declarations(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Return the box each modelo's negative receipt is declared to print its zero in, keyed by modelo."""
-    return resolve_form_codes(_RESULT_CASILLAS_FACT).under("negative_receipt_results")
+    return resolve_form_codes(_RESULT_CASILLAS_FACT, authority=authority).under("negative_receipt_results")
 
 
-def negative_receipt_result(modelo: str, token: str) -> CasillaId:
+def negative_receipt_result(modelo: str, token: str, *, authority: GovernedFactSource) -> CasillaId:
     """Return ``token`` as ``modelo``'s negative receipt result box, refusing a box that is not one of its results.
 
     The registry build applies this to every declaration, so a parse never meets a malformed one.
     """
-    result_ids = result_disposition_casilla_ids(modelo)
+    result_ids = result_disposition_casilla_ids(modelo, authority=authority)
     if result_ids is None:
         raise RegistryValidationError(
             f"fact {_RESULT_CASILLAS_FACT!r} names a negative receipt result for modelo {modelo!r}, "
@@ -113,7 +114,9 @@ def negative_receipt_result(modelo: str, token: str) -> CasillaId:
     return casilla_id
 
 
-def canonical_result_amount(modelo: str, casilla_values: Mapping[CasillaId, Decimal]) -> Decimal | None:
+def canonical_result_amount(
+    modelo: str, casilla_values: Mapping[CasillaId, Decimal], *, authority: GovernedFactSource
+) -> Decimal | None:
     """Return the canonical final-result sum after rejecting unrelated casillas.
 
     The caller supplies only the modelo's result-casilla subset. A missing
@@ -121,7 +124,7 @@ def canonical_result_amount(modelo: str, casilla_values: Mapping[CasillaId, Deci
     filing-time consumers that require an observed value enforce its presence
     before calling this shared owner.
     """
-    result_ids = result_disposition_casilla_ids(modelo)
+    result_ids = result_disposition_casilla_ids(modelo, authority=authority)
     if result_ids is None:
         return None
     _reject_non_result_casilla_values(modelo, result_ids, casilla_values)
@@ -132,7 +135,7 @@ def canonical_result_amount(modelo: str, casilla_values: Mapping[CasillaId, Deci
 
 
 def derive_result_disposition(
-    modelo: str, casilla_values: Mapping[CasillaId, Decimal], *, period: Period
+    modelo: str, casilla_values: Mapping[CasillaId, Decimal], *, period: Period, authority: GovernedFactSource
 ) -> ResultDisposition | None:
     """Derive the fichero result disposition for ``modelo`` from its computed result in ``period``.
 
@@ -149,7 +152,7 @@ def derive_result_disposition(
     fixed = fixed_result_disposition(modelo)
     if fixed is not None:
         return fixed
-    result = canonical_result_amount(modelo, casilla_values)
+    result = canonical_result_amount(modelo, casilla_values, authority=authority)
     if result is None:
         return None
     return result_disposition_for_amount(modelo, result, period=period)

@@ -7,10 +7,6 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from ....adapters.persistence.storage.envelope.governed_fact_codec import (
-    decode_governed_json,
-    encode_governed_json,
-)
 from ....core.errors.hierarchy import ProfileAnswerTypeError
 from ....core.hashing import content_hash_hex
 from ...calculations.registry.authority import PinnedAuthorityOperation
@@ -21,7 +17,11 @@ from ...calculations.registry.authority_artifact import (
 )
 from ...calculations.registry.ccaa_catalogue import default_ccaa
 from ...calculations.registry.errors import RegistryValidationError
-from ...calculations.registry.governed_fact_boundary import dump_governed_model, dump_governed_model_json
+from ...calculations.registry.governed_fact_boundary import (
+    dump_governed_model,
+    dump_governed_model_json,
+    load_governed_model_json,
+)
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ...contribuyente.renta_codes import RentaDeclaracionType
 from ..setup_answers import (
@@ -41,8 +41,6 @@ from ..values import (
     decode_user_profile_record,
     decode_user_profile_snapshot,
     profile_context_extra,
-    validate_user_profile_record,
-    validate_user_profile_snapshot,
 )
 from .snapshot_factory import create_user_profile_snapshot
 
@@ -148,43 +146,46 @@ def test_setup_answers_rejects_unknown_governed_tokens_via_explicit_authority(
             )
 
 
-def test_user_profile_record_and_snapshot_codecs_work_outside_ambient_scope(
+def test_user_profile_record_and_snapshot_codecs_need_only_the_decode_context(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """UserProfileRecord, UserProfileSnapshot, and governed JSON envelope codecs work explicitly."""
+    """A populated record and snapshot encode to the same bytes with or without an authority.
+
+    The profile record is decoded against its pinned schema alone, so the plain strict dump the
+    record store writes must be byte-identical to the governed dump, and either decodes back.
+    """
     create_ctx, decode_ctx = _contexts(operation)
     with outside_governed_fact_validation():
         record = create_user_profile_record(
             setup_state=ProfileSetupState.COMPLETE,
             profile_id=_PROFILE_UUID,
-            facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
+            facts=(
+                UserProfileFact(path="identity.tax_id", value="12345678Z"),
+                UserProfileFact(path="identity.name", value="Ana"),
+                UserProfileFact(path="identity.surnames", value="Prueba Ejemplo"),
+            ),
             context=create_ctx,
-            authority=operation,
         )
-        validated = validate_user_profile_record(record, authority=operation)
-        assert validated == record
+        assert len(record.facts) == 3
 
-        raw_json = encode_governed_json(record, authority=operation)
-        decoded = decode_user_profile_record(raw_json, context=decode_ctx, authority=operation)
-        assert decoded == record
+        plain_json = record.model_dump_json()
+        assert dump_governed_model_json(record, authority=operation) == plain_json
+        assert decode_user_profile_record(plain_json.encode("utf-8"), context=decode_ctx) == record
 
-        codec_decoded = decode_governed_json(
+        codec_decoded = load_governed_model_json(
             UserProfileRecord,
-            raw_json,
+            plain_json,
             authority=operation,
             extra_context=profile_context_extra(decode_ctx),
         )
         assert codec_decoded == record
 
         snapshot = create_user_profile_snapshot(record, context=create_ctx)
-        validated_snapshot = validate_user_profile_snapshot(snapshot, authority=operation)
-        assert validated_snapshot == snapshot
+        snapshot_json = snapshot.model_dump_json()
+        assert dump_governed_model_json(snapshot, authority=operation) == snapshot_json
+        assert decode_user_profile_snapshot(snapshot_json, context=decode_ctx) == snapshot
 
-        snapshot_json = encode_governed_json(snapshot, authority=operation)
-        decoded_snapshot = decode_user_profile_snapshot(snapshot_json, context=decode_ctx, authority=operation)
-        assert decoded_snapshot == snapshot
-
-        codec_snapshot = decode_governed_json(
+        codec_snapshot = load_governed_model_json(
             UserProfileSnapshot,
             snapshot_json,
             authority=operation,

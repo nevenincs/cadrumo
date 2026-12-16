@@ -57,7 +57,7 @@ pytestmark = [
 ]
 
 
-def _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase):
+def _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase, *, operation: PinnedAuthorityOperation):
     from cadrumo.adapters.persistence.profile.calculation_observations import IvaWalletDecisionRepository
     from cadrumo.domain.iva_compensation.reconciliation import (
         IvaCompensationAuthoritySource,
@@ -65,7 +65,7 @@ def _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase):
     )
 
     TransactionCatalogueRepository(bucket_id=bucket_id).save(
-        TransactionCatalogue.from_transactions((sale, purchase)),
+        TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation
     )
     decision = IvaCompensationReconciliationDecision(
         taxpayer_nif="12345678Z",
@@ -236,7 +236,7 @@ def test_work_calculate_persists_ledger_source_mesh_observations(
             passphrase_callback=lambda: native_profile.passphrase,
             profile_decode_context=operation.profile_decode_context(),
         ).bucket_id
-        _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase)
+        _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase, operation=operation)
         result = cli(
             native_profile,
             "--format",
@@ -334,7 +334,10 @@ def test_work_calculate_suppresses_advisory_for_cuota_less_intra_community_suppl
         work_unit = create_303_work_unit(profile)
         with opened_profile(profile, authority_operation) as bucket_id:
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((domestic_sale, cuota_less_supply)),
+                TransactionCatalogue.from_transactions(
+                    (domestic_sale, cuota_less_supply), authority=authority_operation
+                ),
+                operation=authority_operation,
             )
             seed_zero_iva_wallet_decision()
 
@@ -401,7 +404,8 @@ def test_work_calculate_emits_no_advisory_when_all_iva_consumed(
         work_unit = create_303_work_unit(profile)
         with opened_profile(profile, authority_operation) as bucket_id:
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
-                TransactionCatalogue.from_transactions((domestic_sale,)),
+                TransactionCatalogue.from_transactions((domestic_sale,), authority=authority_operation),
+                operation=authority_operation,
             )
             seed_zero_iva_wallet_decision()
 

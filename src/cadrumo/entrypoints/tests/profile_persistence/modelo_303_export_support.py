@@ -354,7 +354,10 @@ def seed_modelo_303_1t_clean_state(
         source_provenance=(),
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), prior_revision),
+        upsert_calculation_revision(
+            calculation_repository.load(operation=operation), prior_revision, authority=operation
+        ),
+        operation=operation,
     )
     prior_filing_record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
@@ -364,7 +367,7 @@ def seed_modelo_303_1t_clean_state(
     filing_repository = ModeloRecordCatalogueRepository()
     filing_repository.save(
         upsert_filing_record(
-            filing_repository.load(),
+            filing_repository.load(operation=operation),
             ModeloRecord(
                 filing_record_id=prior_filing_record_id,
                 work_unit_id=work_unit.work_unit_id,
@@ -387,6 +390,7 @@ def seed_modelo_303_1t_clean_state(
                 ),
             ),
         ),
+        operation=operation,
     )
     work_unit_repository.save(
         upsert_work_unit(
@@ -458,7 +462,7 @@ def calculate_and_verify_modelo_303_revision(
     the revision is reloaded after verification so it carries the state the
     gate left it in.
     """
-    taxpayer_nif = synthetic_valid_nif(12_345_678)
+    taxpayer_nif = synthetic_valid_nif(12_345_678, authority=operation)
     bucket_id = seed_profile(
         tax_id=taxpayer_nif,
         profile_overrides={"identity.surnames": "Test Surnames", **QUARTERLY_303_FILER_FACTS},
@@ -488,6 +492,7 @@ def calculate_and_verify_modelo_303_revision(
         work_unit.work_unit_id,
         repercutido=Decimal("2400.00") if positive_result else M303_LEDGER_CUOTA,
         soportado=Decimal("2000.00") if negative_result else Decimal("0.00"),
+        operation=operation,
     )
     if autoconsumo_promotor_base is not None:
         binding_values["modelo-303-autoconsumo-promotor-base"] = autoconsumo_promotor_base

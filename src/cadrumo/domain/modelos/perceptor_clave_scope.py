@@ -50,7 +50,7 @@ class ClaveScopeToken:
     subclave: str | None
 
     @classmethod
-    def parse(cls, raw: str, *, authority: GovernedFactSource | None = None) -> ClaveScopeToken:
+    def parse(cls, raw: str, *, authority: GovernedFactSource) -> ClaveScopeToken:
         """Parse ``CLAVE`` or ``CLAVE.SUBCLAVE``; refuse any other shape."""
         clave, separator, subclave = raw.strip().partition(".")
         if separator:
@@ -71,7 +71,7 @@ class ClaveScopeToken:
         return clave == self.clave and (self.subclave is None or self.subclave == subclave)
 
 
-def _subclave_widths(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def _subclave_widths(*, authority: GovernedFactSource) -> frozenset[str]:
     selected = require_governed_fact_authority(authority, subject="perceptor clave scope")
     return resolve_form_codes("form-row-codes", authority=selected).codes("perceptor.subclave_digits")
 
@@ -95,7 +95,7 @@ class PerceptorClaveScope:
         return tokens is None or any(token.admits(clave, subclave) for token in tokens)
 
 
-def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource | None = None) -> bool:
+def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource) -> bool:
     """Return whether ``modelo`` is the form whose perceptor records the scope fact governs."""
     return str(modelo) == form_for_role(
         _PERCEPTOR_RECORDS_ROLE, authority=require_governed_fact_authority(authority, subject="form for role")
@@ -105,7 +105,7 @@ def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource |
 def resolve_perceptor_clave_scope(
     *,
     period: Period,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> PerceptorClaveScope:
     """Resolve the clave scope declared for the filing ``period``.
 
@@ -164,7 +164,7 @@ def _required_scope_entry(entries: Mapping[str, str], key: str) -> str:
 def _casilla_scopes(
     entries: Mapping[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, tuple[ClaveScopeToken, ...]]:
     casillas: dict[CasillaId, tuple[ClaveScopeToken, ...]] = {}
     for key, value in entries.items():
@@ -245,7 +245,7 @@ def perceptor_clave_scope_failures(
     scope: PerceptorClaveScope,
     *,
     casilla_ids: frozenset[CasillaId],
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Return every scope declaration the given revision surface cannot honour."""
     failures = [
@@ -269,6 +269,7 @@ def check_perceptor_clave_scope(
     revision_binding_ids: frozenset[BindingId] = frozenset(),
     *,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Assert the declared scope names real casillas and claves where it applies.
 
@@ -282,12 +283,12 @@ def check_perceptor_clave_scope(
     would have to say.
     """
     del renta_first_slice_binding_targets
-    if not revision_binding_ids or not governs_perceptor_records(modelo_id):
+    if not revision_binding_ids or not governs_perceptor_records(modelo_id, authority=authority):
         return []
     try:
         # This form is an annual summary, so its filing coordinate is the year's annual period.
         scope = resolve_perceptor_clave_scope(
-            period=Period.from_year_and_code(filing_year, StandardPeriodCode.ANNUAL.value)
+            period=Period.from_year_and_code(filing_year, StandardPeriodCode.ANNUAL.value), authority=authority
         )
     except GovernedFactNotApplicableError as error:
         return [
@@ -300,7 +301,7 @@ def check_perceptor_clave_scope(
         ]
     if scope.row_clave_binding not in revision_binding_ids:
         return []
-    failures = perceptor_clave_scope_failures(scope, casilla_ids=casilla_ids)
+    failures = perceptor_clave_scope_failures(scope, casilla_ids=casilla_ids, authority=authority)
     if scope.row_subclave_binding not in revision_binding_ids:
         failures.append(f"perceptor clave scope names absent subclave binding {scope.row_subclave_binding!r}")
     return failures

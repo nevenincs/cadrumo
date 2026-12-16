@@ -410,7 +410,10 @@ def _seed_current_filing(
         filed_by="operator",
     )
     calculations = CalculationRevisionCatalogueRepository()
-    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), revision))
+    calculations.save(
+        upsert_calculation_revision(calculations.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,
         calculation_revision_id=calculation_revision_id,
@@ -441,7 +444,7 @@ def _seed_current_filing(
         external_evidence=external_evidence,
     )
     filing_repo = ModeloRecordCatalogueRepository()
-    filing_repo.save(upsert_filing_record(filing_repo.load(), filing))
+    filing_repo.save(upsert_filing_record(filing_repo.load(operation=operation), filing), operation=operation)
     return filing
 
 

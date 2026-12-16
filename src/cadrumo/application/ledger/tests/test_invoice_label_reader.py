@@ -22,6 +22,7 @@ from ....core.document_shape import DocumentShape
 from ....core.draft_discrepancy import DraftDiscrepancyKind
 from ....core.field_grounding import FieldGroundingOutcome
 from ....core.field_origin import FieldOrigin
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.iva.regime_legend import resolve_regime_legends
 from ....domain.iva.schema import InvoiceKind
 from ..document_transcription import DocumentTranscription
@@ -684,7 +685,8 @@ def _router_ports(pages: tuple[str, ...], *, read_text: _TextReader) -> InvoiceD
             attachment_id="c" * 64,
         )
 
-    def structured_not_expected(data: bytes) -> StructuredInvoiceRecord:
+    def structured_not_expected(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+        del authority
         del data
         raise AssertionError("the structured reader is not part of a text-layer case")
 

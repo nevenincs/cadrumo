@@ -28,6 +28,9 @@ def build_fictional_template_workbook(
             raise ValueError("fictional input names a casilla absent from the selected template")
         if casillas[item.casilla_id].formula is not None:
             raise ValueError("fictional input cannot replace a calculated casilla")
-    with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
-        plan = build_template_preview_plan(source, operator_inputs=operator_inputs, guide=guide)
-        return add_template_preview_form(plan, source)
+    with (
+        override_settings(cadrumo_output_language="es"),
+        validating_governed_facts(authority := compiled_bundled_authority()),
+    ):
+        plan = build_template_preview_plan(source, operator_inputs=operator_inputs, guide=guide, authority=authority)
+        return add_template_preview_form(plan, source, authority=authority)

@@ -44,7 +44,7 @@ def _verdicts(
     modelos: tuple[str, ...] = RESIDENCY_DECIDED_MODELOS,
 ) -> dict[str, ApplicabilityVerdict]:
     record = residency_record(operation, token=token)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     return {
         modelo: derive_modelo_applicability(
             profile, modelo, operation=operation, reference_date=latest_period_end()
@@ -102,7 +102,7 @@ def test_an_unanswered_record_carries_no_residency_fact_at_all(
     record = residency_record(operation, token=None)
 
     assert not [fact for fact in record.facts if fact.path == RESIDENCY_PATH]
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
     assert profile.fiscal_residency is None
 
 
@@ -111,7 +111,7 @@ def test_the_incomplete_residency_verdict_states_the_taxpayer_model_is_undeclare
 ) -> None:
     """An unanswered axis must not borrow the not-applicable reason, which asserts an answer."""
     record = residency_record(operation, token=None)
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
+    profile = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
 
     applicability = derive_modelo_applicability(
         profile, NON_RESIDENT_ONLY_MODELO, operation=operation, reference_date=latest_period_end()

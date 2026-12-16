@@ -221,7 +221,7 @@ def _load_filing_context(
                 "work_unit_id": target.work_unit_id,
             },
         )
-    filing_baseline, filing_baseline_revision_id = fr_repo.load_revisioned()
+    filing_baseline, filing_baseline_revision_id = fr_repo.load_revisioned(operation=operation)
     require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target, operation=operation)
     require_revision_parent_active(
         work_unit=work_unit,
@@ -236,6 +236,7 @@ def _load_filing_context(
         work_unit,
         retencion_ports=ports.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.FILE,
+        authority=operation,
     )
     require_modelo_193_settled_row_amount_authority(
         work_unit, target, stage=Modelo193SettledRowStage.FILE, operation=operation
@@ -277,7 +278,7 @@ def _load_filing_context(
         calculation_repository=cr_repo,
         filing_repository=fr_repo,
         regimen_simplificado_applies=lambda: m303_regimen_simplificado_annual_summary_applies_to_profile(
-            taxpayer_profile_for_work(profile),
+            taxpayer_profile_for_work(profile, authority=operation), authority=operation
         ),
         operation=operation,
     )
@@ -728,10 +729,9 @@ def _require_filing_preconditions(
         taxpayer_tax_id=workflow_profile.tax_id,
         activity_start_date=workflow_profile.activity_start_date,
         modelo_202_modality=derive_modelo_202_modality(
-            workflow_profile,
-            effective_date=date(work_unit.filing_year, 12, 31),
+            workflow_profile, effective_date=date(work_unit.filing_year, 12, 31), authority=operation
         ).modality,
-        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile),
+        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile, authority=operation),
         workflow_profile=workflow_profile,
         target_revision=target,
         subject_leaf_key="modelo.work.file",
@@ -746,6 +746,7 @@ def list_filing_records(
     bucket_id: str | None = None,
     modelo: str | ModeloCode | None = None,
     include_superseded: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRecord, ...]:
     """List :class:`ModeloRecord` rows, optionally filtered to a bucket and modelo.
 
@@ -753,7 +754,7 @@ def list_filing_records(
     is true. Results are sorted by ``(bucket_id, filing_year,
     modelo, period, filed_at)``.
     """
-    catalogue = ports.filing_repository.load()
+    catalogue = ports.filing_repository.load(operation=operation)
     modelo_code = ModeloCode(str(modelo)) if modelo is not None else None
     records = tuple(
         record

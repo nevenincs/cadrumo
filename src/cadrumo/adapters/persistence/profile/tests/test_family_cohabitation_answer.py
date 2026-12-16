@@ -15,6 +15,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -120,6 +121,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -248,6 +250,7 @@ def test_the_desktop_writes_the_answer_through_the_one_field_writer_against_its_
         expected_revision=read.record_revision,
         expected_content_digest=read.content_digest,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
 
     (question,) = world.questions()
@@ -262,6 +265,7 @@ def test_the_desktop_writes_the_answer_through_the_one_field_writer_against_its_
             expected_revision=read.record_revision,
             expected_content_digest=read.content_digest,
             profile_decode_context=world.operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
     assert world.stored() == "true"
 
@@ -274,6 +278,7 @@ def test_the_desktop_writes_the_answer_through_the_one_field_writer_against_its_
         expected_revision=moved.record_revision,
         expected_content_digest=moved.content_digest,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
     assert world.stored() is None
     (question,) = world.questions()
@@ -292,6 +297,7 @@ def test_a_value_that_is_neither_yes_nor_no_is_refused_and_writes_nothing(world:
             expected_revision=read.record_revision,
             expected_content_digest=read.content_digest,
             profile_decode_context=world.operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
 
     assert world.stored() is None

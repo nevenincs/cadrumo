@@ -39,11 +39,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 def test_preflight_refuses_non_span_period_even_with_empty_catalogue(operation: PinnedAuthorityOperation) -> None:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=EVENT_2026,
-        transactions=TransactionCatalogue.from_transactions(()),
+        transactions=TransactionCatalogue.from_transactions((), authority=operation),
         operation=operation,
     )
 
@@ -56,11 +56,11 @@ def test_preflight_refuses_non_span_period_even_with_empty_catalogue(operation: 
 def test_preflight_refuses_non_span_period_before_touching_transactions(operation: PinnedAuthorityOperation) -> None:
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=EVENT_2026,
-        transactions=TransactionCatalogue.from_transactions((preflight_transaction("row-ready"),)),
+        transactions=TransactionCatalogue.from_transactions((preflight_transaction("row-ready"),), authority=operation),
         operation=operation,
     )
 
@@ -95,12 +95,12 @@ def test_preflight_reports_all_missing_modelo_readiness_facts(operation: PinnedA
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
         transactions=TransactionCatalogue.from_transactions(
-            (unclassified, missing_business_facts, mixed_missing_ratio),
+            (unclassified, missing_business_facts, mixed_missing_ratio), authority=operation
         ),
         operation=operation,
     )
@@ -150,11 +150,11 @@ def test_preflight_ignores_personal_internal_transfer_and_out_of_period_rows(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((personal, transfer, old)),
+        transactions=TransactionCatalogue.from_transactions((personal, transfer, old), authority=operation),
         operation=operation,
     )
 
@@ -184,11 +184,13 @@ def test_preflight_ignores_archived_and_stashed_rows(operation: PinnedAuthorityO
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((ready, archived_missing_facts, stashed_missing_facts)),
+        transactions=TransactionCatalogue.from_transactions(
+            (ready, archived_missing_facts, stashed_missing_facts), authority=operation
+        ),
         operation=operation,
     )
 
@@ -204,11 +206,11 @@ def test_preflight_reports_unsupported_currency_before_modelo_aggregation(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((usd,)),
+        transactions=TransactionCatalogue.from_transactions((usd,), authority=operation),
         operation=operation,
     )
 
@@ -233,11 +235,11 @@ def test_preflight_blocks_intracom_sale_with_domestic_counterparty_before_aggreg
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((transaction,)),
+        transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
         operation=operation,
     )
 
@@ -267,11 +269,11 @@ def test_preflight_renders_intracom_domestic_identification_detail_in_hungarian(
         clear_output_language_cache()
         report = preflight_transaction_catalogue(
             invoices=(),
-            movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+            movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
             cash_accounting_enrolled=False,
             bucket_id=BUCKET_ID,
             period=Q2_2026,
-            transactions=TransactionCatalogue.from_transactions((transaction,)),
+            transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
             operation=operation,
         )
     clear_output_language_cache()
@@ -301,11 +303,11 @@ def test_preflight_blocks_export_sale_with_eu_member_state_before_aggregation(
 
     report = preflight_transaction_catalogue(
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         bucket_id=BUCKET_ID,
         period=Q2_2026,
-        transactions=TransactionCatalogue.from_transactions((transaction,)),
+        transactions=TransactionCatalogue.from_transactions((transaction,), authority=operation),
         operation=operation,
     )
 

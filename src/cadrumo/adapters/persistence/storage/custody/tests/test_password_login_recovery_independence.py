@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -42,6 +43,7 @@ def test_password_login_ignores_absent_removed_or_damaged_recovery(tmp_path: Pat
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         profile_id = UUID(outcome.profile_id)
         material = load_committed_profile_password_material(profile_id)

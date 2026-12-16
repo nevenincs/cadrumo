@@ -78,6 +78,7 @@ from ....core.errors.hierarchy import pydantic_validation_boundary
 from .ledger_binding_selector_support import casilla_id_set
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 # Ledger Modelo 151 impatriado (Ley Beckham, art. 93 LIRPF) Spanish-source
@@ -185,7 +186,9 @@ def validate_ledger_impatriado_income_aggregation_binding_definition(binding: Bi
     require_ledger_fact(binding, selector.fact, IMPATRIADO_LEDGER_INCOME_FACTS)
 
 
-def validate_ledger_impatriado_income_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_impatriado_income_aggregation_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``ledger_impatriado_income_aggregation`` binding at registry-build time.
 
     Accumulating ``list[str]`` validator over :class:`LedgerImpatriadoIncomeProvider`;

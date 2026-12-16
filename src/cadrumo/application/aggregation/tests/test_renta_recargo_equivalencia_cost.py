@@ -18,8 +18,9 @@ import pytest
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction
@@ -68,24 +69,26 @@ def _purchase(*, base: str, iva: str, recargo: str | None = None) -> Transaction
     )
 
 
-def _expense_box(regime: str, row: Transaction) -> Decimal:
+def _expense_box(regime: str, row: Transaction, *, operation: PinnedAuthorityOperation) -> Decimal:
     profile = cash_criterion_profile(YEAR, extra_facts=_iva_block(regime))
-    resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), profile=profile)
+    resolution = resolve_m130(ActivityAssetHistory(), "1T", rows=(row,), profile=profile, operation=operation)
     return resolution.binding_values[m130_binding_id(ledger_source_mesh_revision("130", "2019-y-siguientes"))]
 
 
-def test_the_retailer_deducts_the_base_the_iva_and_the_recargo_as_cost() -> None:
+def test_the_retailer_deducts_the_base_the_iva_and_the_recargo_as_cost(operation: PinnedAuthorityOperation) -> None:
     row = _purchase(base="6800.00", iva="1428.00", recargo="353.60")
 
-    assert _expense_box("RECARGO_EQUIVALENCIA", row) == Decimal("8581.60")
+    assert _expense_box("RECARGO_EQUIVALENCIA", row, operation=operation) == Decimal("8581.60")
 
 
-def test_the_retailer_bears_the_iva_of_an_ordinary_purchase_as_cost() -> None:
-    assert _expense_box("RECARGO_EQUIVALENCIA", _purchase(base="1000.00", iva="210.00")) == Decimal("1210.00")
+def test_the_retailer_bears_the_iva_of_an_ordinary_purchase_as_cost(operation: PinnedAuthorityOperation) -> None:
+    assert _expense_box(
+        "RECARGO_EQUIVALENCIA", _purchase(base="1000.00", iva="210.00"), operation=operation
+    ) == Decimal("1210.00")
 
 
-def test_a_general_regime_taxpayer_keeps_only_the_base() -> None:
-    assert _expense_box("GENERAL", _purchase(base="1000.00", iva="210.00")) == Decimal("1000.00")
+def test_a_general_regime_taxpayer_keeps_only_the_base(operation: PinnedAuthorityOperation) -> None:
+    assert _expense_box("GENERAL", _purchase(base="1000.00", iva="210.00"), operation=operation) == Decimal("1000.00")
 
 
 def _recargo_invoice(row: Transaction) -> Invoice:
@@ -97,10 +100,13 @@ def _recargo_invoice(row: Transaction) -> Invoice:
         iva_rate=IvaRate.from_registry("RATE_21"),
         iva_amount=Decimal("1428.00"),
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     return Invoice.model_validate(
         {
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": "MAY-1",
             "issued_at": date(YEAR, 2, 5),
             "counterparty_name": "Mayorista SL",
@@ -118,7 +124,9 @@ def _recargo_invoice(row: Transaction) -> Invoice:
     )
 
 
-def test_the_linked_invoice_states_the_iva_and_recargo_the_row_does_not_carry() -> None:
+def test_the_linked_invoice_states_the_iva_and_recargo_the_row_does_not_carry(
+    operation: PinnedAuthorityOperation,
+) -> None:
     bare = ledger_expense_transaction(
         "compra-sin-cuotas",
         amount=Decimal("8581.60"),
@@ -130,11 +138,13 @@ def test_the_linked_invoice_states_the_iva_and_recargo_the_row_does_not_carry() 
     invoice = _recargo_invoice(bare)
     linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((invoice,)))
+    repository.save(build_invoice_catalogue((invoice,)), operation=operation)
     profile = cash_criterion_profile(YEAR, extra_facts=_iva_block("RECARGO_EQUIVALENCIA"))
 
-    quarterly = resolve_m130(ActivityAssetHistory(), "1T", rows=(linked,), profile=profile, invoices=repository)
-    unlinked = resolve_m130(ActivityAssetHistory(), "1T", rows=(bare,), profile=profile)
+    quarterly = resolve_m130(
+        ActivityAssetHistory(), "1T", rows=(linked,), profile=profile, invoices=repository, operation=operation
+    )
+    unlinked = resolve_m130(ActivityAssetHistory(), "1T", rows=(bare,), profile=profile, operation=operation)
     box = m130_binding_id(ledger_source_mesh_revision("130", "2019-y-siguientes"))
 
     assert quarterly.binding_values[box] == Decimal("8581.60")

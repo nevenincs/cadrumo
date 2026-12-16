@@ -119,7 +119,7 @@ def arrendamiento_actividad_applicability(
     activity_epigraphs: Sequence[str | None] | None,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RetencionSoportadaApplicability:
     """Return whether the declared activities include an urban rental carried on as an activity.
 
@@ -164,7 +164,7 @@ def retencion_soportada_applicability(
     activity_epigraphs: Sequence[str | None] | None = None,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RetencionSoportadaApplicability:
     """Return what the profile's declared categories say about ``income_class``.
 

@@ -12,12 +12,14 @@ from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.ascendant_rows import ProfileAscendantFact, ProfileAscendantRow
+from cadrumo.application.user_profile.governed_profile_rows import (
+    PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
+)
 from cadrumo.application.user_profile.operations import (
     USER_PROFILE_OPERATION_DEFINITIONS,
     build_user_profile_operation_registrations,
 )
 from cadrumo.application.user_profile.profile_operation_contracts import (
-    PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
     ProfileAscendantsOperationRequest,
 )
 from cadrumo.core.operations import OperationFrontendProjection, profile_operation_subject

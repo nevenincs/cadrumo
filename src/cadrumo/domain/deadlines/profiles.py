@@ -29,8 +29,8 @@ from ...core.parsing.dates import parse_date
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period
 from ..calculations.registry.errors import RegistryValidationError
-from ..calculations.registry.governed_fact_boundary import validate_governed_model
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.irpf_income_categories import (
     irpf_income_category_actividad_economica_token,
     require_irpf_income_category,
@@ -81,7 +81,7 @@ def taxpayer_profile_from_mapping(
     tax_id_default: str,
     iva_regime_default: IVARegime | None = None,
     withhold_unanswered_iva_block: bool = False,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Build an :class:`TaxpayerProfile` from a profile-values mapping.
 
@@ -104,14 +104,14 @@ def taxpayer_profile_from_mapping(
     composition is left out, so the consumer can report what depends on them
     as undetermined instead of failing whole.
     """
-    selected = require_governed_fact_authority(authority, subject="taxpayer profile from mapping")
+    selected = require_explicit_authority(authority, subject="taxpayer profile from mapping")
     iva_regime_default = (
         default_iva_regime(authority=selected)
         if iva_regime_default is None
         else require_iva_regime(iva_regime_default, authority=selected)
     )
     canonical, padded = _canonicalize_and_pad(values, tax_id_default=tax_id_default)
-    typed = project_setup_answers(padded)
+    typed = project_setup_answers(padded, authority=selected)
     try:
         profile = _build_taxpayer_profile(
             canonical,
@@ -123,7 +123,7 @@ def taxpayer_profile_from_mapping(
         )
         return validate_governed_model(profile, authority=selected)
     except ValidationError as error:
-        raise unreadable_profile_facts(error) from None
+        raise unreadable_profile_facts(error, authority=selected) from None
 
 
 def _canonicalize_and_pad(
@@ -307,9 +307,7 @@ def _build_taxpayer_profile(
         **_objective_estimation_fields(canonical),
         **_resolve_profile_obligation_fields(typed),
         **_resolve_profile_relationship_fields(
-            canonical,
-            typed,
-            withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+            canonical, typed, withhold_unanswered_iva_block=withhold_unanswered_iva_block, authority=authority
         ),
         **_resolve_profile_activity_fields(canonical),
         **_resolve_profile_establishment_fields(canonical),
@@ -408,11 +406,12 @@ def _resolve_profile_relationship_fields(
     typed: SetupAnswers,
     *,
     withhold_unanswered_iva_block: bool,
+    authority: GovernedFactSource,
 ) -> _ProfileRelationshipFields:
     """Resolve IVA detail, grouped rosters, and enrollment facts."""
-    unanswered = modelo_iva_unanswered_paths(canonical) if withhold_unanswered_iva_block else ()
+    unanswered = modelo_iva_unanswered_paths(canonical, authority=authority) if withhold_unanswered_iva_block else ()
     return {
-        "iva": _resolve_modelo_iva_profile(canonical, typed, unanswered=unanswered),
+        "iva": _resolve_modelo_iva_profile(canonical, typed, unanswered=unanswered, authority=authority),
         "iva_block_unanswered_paths": unanswered,
         "cross_period_group_member_rosters": _parse_cross_period_group_member_rosters(canonical),
         "enrollment": ModeloEnrollment(
@@ -501,9 +500,9 @@ def _resolve_profile_representative_fields(canonical: Mapping[str, str]) -> _Pro
     }
 
 
-def _resolve_m303_tax_territory(raw: str) -> M303TaxTerritory:
+def _resolve_m303_tax_territory(raw: str, *, authority: GovernedFactSource) -> M303TaxTerritory:
     try:
-        accepted = ", ".join(sorted(token.value for token in m303_tax_territory_choices()))
+        accepted = ", ".join(sorted(token.value for token in m303_tax_territory_choices(authority=authority)))
     except RegistryValidationError as exc:
         raise ProfileError("Modelo IVA tax-territory vocabulary is unavailable from the facts registry") from exc
     if not raw.strip():
@@ -511,16 +510,16 @@ def _resolve_m303_tax_territory(raw: str) -> M303TaxTerritory:
             f"tax_residence.jurisdiction_scope must be explicitly declared for Modelo IVA; accepted values: {accepted}",
         )
     try:
-        return require_m303_tax_territory(raw)
+        return require_m303_tax_territory(raw, authority=authority)
     except RegistryValidationError as exc:
         raise ProfileError(
             f"unsupported tax_residence.jurisdiction_scope {raw!r}; accepted values: {accepted}",
         ) from exc
 
 
-def _accepted_m303_regime_composition() -> str:
+def _accepted_m303_regime_composition(*, authority: GovernedFactSource) -> str:
     try:
-        return ", ".join(sorted(token.value for token in m303_regime_composition_choices()))
+        return ", ".join(sorted(token.value for token in m303_regime_composition_choices(authority=authority)))
     except RegistryValidationError as exc:
         raise ProfileError("Modelo IVA regime-composition vocabulary is unavailable from the facts registry") from exc
 
@@ -594,7 +593,9 @@ def profile_claims_modelo_iva_block(values: Mapping[str, object]) -> bool:
     return any(_declared(values.get(path)) for path in sorted(MODELO_IVA_BLOCK_CLAIMING_PATHS))
 
 
-def modelo_iva_profile_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def modelo_iva_profile_required_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the profile paths a claimed Modelo IVA block obliges ``values`` to carry.
 
     Empty when no IVA fact is declared at all, so a taxpayer with no IVA
@@ -606,7 +607,8 @@ def modelo_iva_profile_required_paths(values: Mapping[str, object]) -> tuple[str
     waived = {
         *(
             ("iva.m303_regime_composition",)
-            if _is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None
+            if _is_pure_recargo_equivalencia(values, authority=authority)
+            or _implied_m303_regime_composition(values, authority=authority) is not None
             else ()
         ),
         *(() if owes_hydrocarbon_deposit_entitlement(values) else (HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,)),
@@ -631,13 +633,17 @@ def owes_hydrocarbon_deposit_entitlement(values: Mapping[str, object]) -> bool:
     return any(_stated_yes(values.get(path)) for path in ("iva.redeme_enrolled", FILING_CADENCE_LARGE_COMPANY_PATH))
 
 
-def modelo_iva_unanswered_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def modelo_iva_unanswered_paths(values: Mapping[str, object], *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the paths a claimed Modelo IVA block obliges ``values`` to carry but leaves unanswered.
 
     In :data:`MODELO_IVA_BLOCK_REQUIRED_PATHS` order; empty when the block is
     unclaimed or complete.
     """
-    return tuple(path for path in modelo_iva_profile_required_paths(values) if not _declared(values.get(path)))
+    return tuple(
+        path
+        for path in modelo_iva_profile_required_paths(values, authority=authority)
+        if not _declared(values.get(path))
+    )
 
 
 #: The large-company condition (LIVA art. 121 volume, RIVA art. 71.3) decides
@@ -674,7 +680,7 @@ def _stated_yes(value: object) -> bool:
     return value is True or (isinstance(value, str) and value.strip().lower() == "true")
 
 
-def iva_regime_owes_m303_regime_composition(regime: str) -> bool:
+def iva_regime_owes_m303_regime_composition(regime: str, *, authority: GovernedFactSource) -> bool:
     """Report whether a filer declaring ``regime`` and no composition still owes the Modelo 303 composition.
 
     False when the regime settles it (a general-regime filer) or leaves nothing for it to
@@ -682,7 +688,10 @@ def iva_regime_owes_m303_regime_composition(regime: str) -> bool:
     this so they ask exactly what :func:`modelo_iva_profile_required_paths` demands.
     """
     values = {"iva.regime": regime}
-    return not (_is_pure_recargo_equivalencia(values) or _implied_m303_regime_composition(values) is not None)
+    return not (
+        _is_pure_recargo_equivalencia(values, authority=authority)
+        or _implied_m303_regime_composition(values, authority=authority) is not None
+    )
 
 
 def _declared(value: object) -> bool:
@@ -695,7 +704,7 @@ def _required_iva_bool(value: object, *, path: str) -> bool:
     return value
 
 
-def _is_pure_recargo_equivalencia(values: Mapping[str, object]) -> bool:
+def _is_pure_recargo_equivalencia(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Report whether the declared IVA regime is the recargo de equivalencia and no composition is stated.
 
     A retailer whose only regime is the recargo de equivalencia is charged the recargo by its
@@ -707,12 +716,14 @@ def _is_pure_recargo_equivalencia(values: Mapping[str, object]) -> bool:
     if token is None:
         return False
     try:
-        return token == iva_regime_recargo_equivalencia_token()
+        return token == iva_regime_recargo_equivalencia_token(authority=authority)
     except RegistryValidationError:
         return False
 
 
-def _implied_m303_regime_composition(values: Mapping[str, object]) -> M303RegimeComposition | None:
+def _implied_m303_regime_composition(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> M303RegimeComposition | None:
     """Return the composition a declared regime settles when no composition is stated.
 
     Every supported Modelo 303 design answers the "tributa exclusivamente en
@@ -726,10 +737,10 @@ def _implied_m303_regime_composition(values: Mapping[str, object]) -> M303Regime
     if token is None:
         return None
     try:
-        catalogue = resolve_iva_regime_catalogue()
-        if token not in catalogue.self_assessment_tokens or token == iva_regime_simplificado_token():
+        catalogue = resolve_iva_regime_catalogue(authority=authority)
+        if token not in catalogue.self_assessment_tokens or token == iva_regime_simplificado_token(authority=authority):
             return None
-        return m303_general_only_regime_composition()
+        return m303_general_only_regime_composition(authority=authority)
     except RegistryValidationError:
         return None
 
@@ -745,26 +756,25 @@ def _undeclared_composition_regime_token(values: Mapping[str, object]) -> str | 
 
 
 def _resolve_m303_regime_composition(
-    canonical: Mapping[str, str],
-    typed: SetupAnswers,
+    canonical: Mapping[str, str], typed: SetupAnswers, *, authority: GovernedFactSource
 ) -> M303RegimeComposition | None:
     """Resolve the Modelo 303 composition: declared, settled by the regime, or none for a recargo retailer."""
     if not typed.iva_m303_regime_composition:
-        implied = _implied_m303_regime_composition(canonical)
+        implied = _implied_m303_regime_composition(canonical, authority=authority)
         if implied is not None:
             return implied
-        if _is_pure_recargo_equivalencia(canonical):
+        if _is_pure_recargo_equivalencia(canonical, authority=authority):
             return None
         raise ProfileError(
             f"iva.m303_regime_composition must be explicitly declared for Modelo IVA; "
-            f"accepted values: {_accepted_m303_regime_composition()}",
+            f"accepted values: {_accepted_m303_regime_composition(authority=authority)}",
         )
     try:
-        return require_m303_regime_composition(typed.iva_m303_regime_composition)
+        return require_m303_regime_composition(typed.iva_m303_regime_composition, authority=authority)
     except RegistryValidationError as exc:
         raise ProfileError(
             f"unsupported iva.m303_regime_composition {typed.iva_m303_regime_composition!r}; "
-            f"accepted values: {_accepted_m303_regime_composition()}",
+            f"accepted values: {_accepted_m303_regime_composition(authority=authority)}",
         ) from exc
 
 
@@ -773,6 +783,7 @@ def _resolve_modelo_iva_profile(
     typed: SetupAnswers,
     *,
     unanswered: tuple[str, ...] = (),
+    authority: GovernedFactSource,
 ) -> ModeloIVAProfile | None:
     """Build an IVA block only when a block-owned fact is explicitly present.
 
@@ -788,9 +799,9 @@ def _resolve_modelo_iva_profile(
     def required_yes_no(value: object, *, path: str) -> bool | None:
         return None if path in unanswered else _required_iva_bool(value, path=path)
 
-    composition = _resolve_m303_regime_composition(canonical, typed)
+    composition = _resolve_m303_regime_composition(canonical, typed, authority=authority)
     return ModeloIVAProfile(
-        tax_territory=_resolve_m303_tax_territory(typed.tax_residence_jurisdiction_scope),
+        tax_territory=_resolve_m303_tax_territory(typed.tax_residence_jurisdiction_scope, authority=authority),
         regime_composition=composition,
         roi_enrolled=_declared_bool(typed.iva_roi_enrolled),
         oss_enrolled=_declared_bool(typed.iva_oss_enrolled),

@@ -43,6 +43,7 @@ from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.decimal.constants import ZERO
 from ...core.modelo import Modelo
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
@@ -71,6 +72,7 @@ def attribution_received_omission_advisory_findings(
     snapshot: RegistrySnapshot,
     casilla_values: Mapping[CasillaId, Decimal],
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource,
     profile_record: UserProfileRecord | None = None,
 ) -> tuple[ModeloVerificationFinding, ...]:
     """Return the non-blocking M100 régimen-de-atribución handoff advisories.
@@ -85,6 +87,7 @@ def attribution_received_omission_advisory_findings(
         profile_decode_context: The pinned authority context that authorizes
             decoding the current profile when no explicit record override is
             supplied.
+        authority: The pinned authority the registry role routing resolves against.
         profile_record: Optional :class:`UserProfileRecord` override for testing;
             loaded from the work unit's bucket when omitted.
 
@@ -93,7 +96,7 @@ def attribution_received_omission_advisory_findings(
         empty when the handoff is coherent (both halves present, or both
         absent), one finding when exactly one half is present.
     """
-    if str(getattr(work_unit.modelo, "value", work_unit.modelo)) != form_for_role("renta.annual"):
+    if str(getattr(work_unit.modelo, "value", work_unit.modelo)) != form_for_role("renta.annual", authority=authority):
         return ()
 
     casilla_id = casilla_id_for_unique_revision_semantic_role(

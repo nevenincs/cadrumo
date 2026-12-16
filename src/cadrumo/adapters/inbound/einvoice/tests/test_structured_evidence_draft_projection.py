@@ -36,6 +36,7 @@ from .....core.document_shape import STRUCTURED_DOCUMENT_SHAPES, DocumentShape
 from .....core.field_grounding import FieldGroundingOutcome
 from .....core.field_origin import FieldOrigin
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.iva.regime_legend import RegimeLegend, resolve_regime_legends
 from ..application_translation import translate_parsed_einvoice
 from ..parsers import parse_einvoice_document
@@ -58,10 +59,10 @@ def _evidence(name: str, *, mime_type: str, document_shape: DocumentShape, evide
     )
 
 
-def _parse_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
+def _parse_structured_invoice(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
     """Bind the inbound parser to the application-owned structured record."""
     try:
-        return translate_parsed_einvoice(parse_einvoice_document(data))
+        return translate_parsed_einvoice(parse_einvoice_document(data, authority=authority))
     except EInvoiceXmlParseError as exc:
         raise StructuredInvoiceReadError() from exc
 

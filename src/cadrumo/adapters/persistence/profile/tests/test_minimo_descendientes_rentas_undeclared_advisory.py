@@ -26,6 +26,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
 from .....application.modelo.calculation_diagnostics import collect_bucket_aggregation_advisory_diagnostics
@@ -34,6 +35,7 @@ from .....application.modelo.tests.advisory_diagnostic_repositories import advis
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.contribuyente.descendant import DescendantInfo
 from .....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -70,8 +72,10 @@ def _revision(modelo: str = Modelo("100").value, period_token: str = _ANNUAL_PER
     return published_authority_operation().snapshot(modelo, filing_year=_FILING_YEAR, period=period_token).revision
 
 
-def _write(*descendants: DescendantInfo) -> None:
-    facts = tuple(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants)))
+def _write(*descendants: DescendantInfo, authority: GovernedFactSource) -> None:
+    facts = tuple(
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants), authority=authority)
+    )
     set_active_test_profile_facts(facts)
 
 
@@ -131,7 +135,7 @@ def _contributing_child(
 
 
 def test_fires_for_a_contributing_descendant_with_no_rentas_figure() -> None:
-    _write(_contributing_child())
+    _write(_contributing_child(), authority=pinned_operation_for_tests())
     diagnostics = _collect()
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
@@ -146,7 +150,7 @@ def test_the_advisory_asserts_both_provisions_its_message_states() -> None:
     advisory-asserted path -- not ``legal_refs``, which would read the coarser
     whole-article refs off the casilla the advisory addresses.
     """
-    _write(_contributing_child())
+    _write(_contributing_child(), authority=pinned_operation_for_tests())
     diagnostic = _collect()[0]
     assert diagnostic.asserted_legal_refs == ("ley-35-2006:art-58-1", "ley-35-2006:art-61-norma-2")
     assert diagnostic.legal_refs == ()
@@ -154,7 +158,7 @@ def test_the_advisory_asserts_both_provisions_its_message_states() -> None:
 
 def test_the_advisory_names_the_descendant_and_the_way_to_answer() -> None:
     """An advisory an operator cannot act on is noise."""
-    _write(_contributing_child())
+    _write(_contributing_child(), authority=pinned_operation_for_tests())
     message = operator_text(_collect()[0])
     assert "renta_family.descendiente.0" in message
     assert "RENTAS=" in message
@@ -166,6 +170,7 @@ def test_names_only_the_descendants_actually_missing_a_figure() -> None:
     _write(
         _contributing_child(rentas_anuales_euros=Decimal("500")),
         _contributing_child(),
+        authority=pinned_operation_for_tests(),
     )
     message = _collect()[0].message
     assert "renta_family.descendiente.1" in message
@@ -178,7 +183,7 @@ def test_names_only_the_descendants_actually_missing_a_figure() -> None:
 
 
 def test_silent_when_the_figure_is_present() -> None:
-    _write(_contributing_child(rentas_anuales_euros=Decimal("9500")))
+    _write(_contributing_child(rentas_anuales_euros=Decimal("9500")), authority=pinned_operation_for_tests())
     assert _collect() == ()
 
 
@@ -190,7 +195,7 @@ def test_silent_when_the_figure_is_present_and_zero() -> None:
     would fire on nearly every household with children -- exactly the blanket
     advisory that trains operators to ignore the channel.
     """
-    _write(_contributing_child(rentas_anuales_euros=Decimal("0")))
+    _write(_contributing_child(rentas_anuales_euros=Decimal("0")), authority=pinned_operation_for_tests())
     assert _collect() == ()
 
 
@@ -204,18 +209,24 @@ def test_a_declared_zero_survives_the_round_trip_as_an_answer() -> None:
     """
     from .....domain.contribuyente.descendant_facts import descendant_list_from_facts
 
-    stored = dict(descendant_facts_from_list([_contributing_child(rentas_anuales_euros=Decimal("0"))]))
+    stored = dict(
+        descendant_facts_from_list(
+            [_contributing_child(rentas_anuales_euros=Decimal("0"))], authority=pinned_operation_for_tests()
+        )
+    )
     assert "renta_family.descendiente.0.rentas_anuales" in stored
-    assert descendant_list_from_facts(stored)[0].rentas_anuales_euros == Decimal("0")
+    assert descendant_list_from_facts(stored, authority=pinned_operation_for_tests())[
+        0
+    ].rentas_anuales_euros == Decimal("0")
 
-    absent = dict(descendant_facts_from_list([_contributing_child()]))
+    absent = dict(descendant_facts_from_list([_contributing_child()], authority=pinned_operation_for_tests()))
     assert "renta_family.descendiente.0.rentas_anuales" not in absent
-    assert descendant_list_from_facts(absent)[0].rentas_anuales_euros is None
+    assert descendant_list_from_facts(absent, authority=pinned_operation_for_tests())[0].rentas_anuales_euros is None
 
 
 def test_silent_when_nothing_is_being_claimed() -> None:
     """A zero aggregate means no tranche is at stake, so an absent figure is moot."""
-    _write(_contributing_child())
+    _write(_contributing_child(), authority=pinned_operation_for_tests())
     assert _collect(_NOTHING_CLAIMED) == ()
 
 
@@ -225,13 +236,13 @@ def test_silent_for_a_descendant_that_could_not_contribute_anyway() -> None:
     Art. 58.1 requires cohabitation, so this descendant carries no mínimo with
     or without a rentas figure. Flagging it would be noise.
     """
-    _write(_contributing_child(convive_con_contribuyente=False))
+    _write(_contributing_child(convive_con_contribuyente=False), authority=pinned_operation_for_tests())
     assert _collect() == ()
 
 
 def test_silent_for_an_over_25_child_without_discapacidad() -> None:
     """The other non-income limb, same reasoning."""
-    _write(DescendantInfo(birth_date=date(_FILING_YEAR - 30, 5, 1)))
+    _write(DescendantInfo(birth_date=date(_FILING_YEAR - 30, 5, 1)), authority=pinned_operation_for_tests())
     assert _collect() == ()
 
 
@@ -241,7 +252,7 @@ def test_silent_for_a_profile_with_no_descendientes_at_all() -> None:
 
 
 def test_silent_for_another_modelo() -> None:
-    _write(_contributing_child())
+    _write(_contributing_child(), authority=pinned_operation_for_tests())
     diagnostics = _collect(modelo=Modelo("303").value, period_token=_QUARTERLY_PERIOD)
     assert diagnostics == ()
 
@@ -256,7 +267,7 @@ def test_a_large_household_still_raises_a_valid_advisory() -> None:
     the filer with the most children at stake. The message names a few and
     counts the rest.
     """
-    _write(*[_contributing_child() for _ in range(12)])
+    _write(*[_contributing_child() for _ in range(12)], authority=pinned_operation_for_tests())
     diagnostics = _collect()
     assert len(diagnostics) == 1
     message = diagnostics[0].message

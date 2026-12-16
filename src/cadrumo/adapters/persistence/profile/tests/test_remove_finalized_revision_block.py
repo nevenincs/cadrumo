@@ -28,9 +28,7 @@ def test_remove_finalized_revision_still_blocks_and_not_advised(
     # row still refuses removal, and the draft-advisory channel stays empty.
     transaction_repository, event_repository = repositories(secure_objects)
     transaction_id = create_row(
-        secure_objects,
-        idempotency_key="remove-finalized",
-        description="finalized-cited income",
+        secure_objects, idempotency_key="remove-finalized", description="finalized-cited income", operation=operation
     )
     finalized_revision_id = seed_revision_citing_transaction(
         secure_objects,
@@ -65,4 +63,4 @@ def test_remove_finalized_revision_still_blocks_and_not_advised(
             calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
             operation=operation,
         )
-    assert transaction_repository.load().get(transaction_id) is not None
+    assert transaction_repository.load(operation=operation).get(transaction_id) is not None

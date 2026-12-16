@@ -194,7 +194,10 @@ class ProfileFieldMutationOperationExecutor:
         # The question that asks this field judges its value before anything is
         # written, so no surface stores what the profile's readers would refuse.
         value = validate_profile_field_answer(
-            build_setup_flow(context.authority_operation), path=payload.path, value=payload.value
+            build_setup_flow(context.authority_operation),
+            path=payload.path,
+            value=payload.value,
+            authority=context.authority_operation,
         )
         decode = context.authority_operation.profile_decode_context()
         # The write door judges the change before the effect turns uncertain, so
@@ -620,7 +623,6 @@ class ProfileCompleteSetupOperationExecutor:
                     lambda: ProfileRecordRepository.for_current_session(
                         payload.profile_id,
                         profile_decode_context=context.authority_operation.profile_decode_context(),
-                        authority=context.authority_operation,
                     ).complete_setup(
                         payload.profile_id,
                         expected_revision=payload.expected_revision,

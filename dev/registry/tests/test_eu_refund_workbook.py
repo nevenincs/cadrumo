@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 
 from ..workbook_demo_eu_refund import build_eu_refund_plan
 
@@ -54,8 +55,10 @@ def _assert_eu_refund_guide_sheet(plan, workbook) -> None:
         assert guide.row_dimensions[row].height >= 33
 
 
-def test_eu_refund_example_keeps_both_invoices_and_honest_absences() -> None:
-    source, plan = build_eu_refund_plan()
+def test_eu_refund_example_keeps_both_invoices_and_honest_absences(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
+    source, plan = build_eu_refund_plan(authority=governed_fact_scope)
     _assert_eu_refund_inputs_and_absences(source, plan)
     _assert_eu_refund_guide_text(plan)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))

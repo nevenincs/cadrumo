@@ -1,4 +1,4 @@
-"""A governed catalogue resolves only from an explicit authority or a validation scope."""
+"""A governed catalogue resolves from an explicit authority; a validator only inside a validation scope."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ from ..descendant_relacion_catalogue import resolve_descendant_relacion_catalogu
 from ..entity_type import resolve_entity_vocabulary
 from ..eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from ..foreign_asset_obligation_catalogue import resolve_foreign_asset_obligation_catalogue
-from ..governed_fact_scope import GovernedFactSource, validating_governed_facts
+from ..governed_fact_scope import GovernedFactSource
 from ..invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ..irnr_tipo_renta import resolve_tipo_renta_irnr_catalogue
 from ..irpf_income_categories import resolve_irpf_income_category_catalogue
@@ -150,17 +150,7 @@ _CATALOGUES: tuple[Callable[..., object], ...] = (
 
 
 @pytest.mark.parametrize("resolve", _CATALOGUES, ids=lambda resolve: resolve.__name__)
-def test_a_catalogue_refuses_when_neither_authority_nor_scope_is_supplied(resolve: Callable[..., object]) -> None:
-    with (
-        outside_governed_fact_validation(),
-        pytest.raises(InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"),
-    ):
-        resolve(effective_date=_EFFECTIVE)
-
-
-@pytest.mark.parametrize("resolve", _CATALOGUES, ids=lambda resolve: resolve.__name__)
-def test_the_same_catalogue_resolves_from_an_explicit_authority(resolve: Callable[..., object]) -> None:
-    """CONTROL: the refusal above is the missing scope, not the catalogue."""
+def test_the_catalogue_resolves_from_an_explicit_authority(resolve: Callable[..., object]) -> None:
     with bundled_indexed_authority().operation() as operation:
         assert resolve(effective_date=_EFFECTIVE, authority=operation) is not None
 
@@ -195,14 +185,6 @@ class _EmptyRetencionesAggregation:
     type2_record_count: int = 0
 
 
-def _first_slice_routing(authority: GovernedFactSource | None) -> object:
-    """Route through the production entry, which takes its facts from a scope rather than an argument."""
-    if authority is None:
-        return renta_first_slice_expense_routing(effective_date=_EFFECTIVE)
-    with validating_governed_facts(authority):
-        return renta_first_slice_expense_routing(effective_date=_EFFECTIVE)
-
-
 _DESCENDANT_ROW_FACTS = {
     "renta_family.descendiente.0.birth_date": _CHILD_BIRTH.isoformat(),
     "renta_family.descendiente.0.relacion": "descendiente",
@@ -212,13 +194,12 @@ _OSS_OBSERVATION_VALIDATOR = OssIossLedgerObservation.__pydantic_decorators__.mo
 ].func
 
 
-def _ledger_oss_observation_validator(authority: GovernedFactSource | None) -> object:
+def _ledger_oss_observation_validator() -> object:
     """Run the observation's after-validator itself.
 
     Through ``model_validate`` the field validators of the model refuse a missing scope first, so the
     scope check of this validator is only exercised by invoking it on a constructed instance.
     """
-    del authority
     observation = OssIossLedgerObservation.model_construct(
         ledger_id="oss-1",
         transaction_date=date(_YEAR, 2, 15),
@@ -233,7 +214,7 @@ def _ledger_oss_observation_validator(authority: GovernedFactSource | None) -> o
     return _OSS_OBSERVATION_VALIDATOR(observation)
 
 
-_SCOPED_RESOLVERS: tuple[tuple[str, Callable[[GovernedFactSource | None], object]], ...] = (
+_SCOPED_RESOLVERS: tuple[tuple[str, Callable[[GovernedFactSource], object]], ...] = (
     (
         "lorca_reduction",
         lambda authority: resolve_lorca_reduction(effective_date=_LORCA_EFFECTIVE, authority=authority),
@@ -282,7 +263,10 @@ _SCOPED_RESOLVERS: tuple[tuple[str, Callable[[GovernedFactSource | None], object
         "m130_retenciones_route",
         lambda authority: resolve_m130_retenciones_route(effective_date=_EFFECTIVE, authority=authority),
     ),
-    ("first_slice_expense_routing", _first_slice_routing),
+    (
+        "first_slice_expense_routing",
+        lambda authority: renta_first_slice_expense_routing(effective_date=_EFFECTIVE, authority=authority),
+    ),
     ("irpf_category_taxonomy", lambda authority: ledger_irpf_category_catalogue(authority=authority)),
     (
         "retencion_actividades_rates",
@@ -345,29 +329,26 @@ _SCOPED_RESOLVERS: tuple[tuple[str, Callable[[GovernedFactSource | None], object
         "invoice_legal_mention_catalogue",
         lambda authority: invoice_legal_mention_declarations(_EFFECTIVE, authority=authority),
     ),
-    # The slot and detail-row resolvers take their facts from the scope: their public entries have no
-    # authority parameter, so the control runs them inside the operation scope.
-    ("iva_rate_slot_catalogue", lambda authority: resolve_iva_rate_token("RATE_2", _EFFECTIVE)),
-    ("detail_row_catalogue", lambda authority: resolve_detail_row_owning_modelos(effective_date=_EFFECTIVE)),
-    ("ledger_oss_observation", _ledger_oss_observation_validator),
+    ("iva_rate_slot_catalogue", lambda authority: resolve_iva_rate_token("RATE_2", _EFFECTIVE, authority=authority)),
+    (
+        "detail_row_catalogue",
+        lambda authority: resolve_detail_row_owning_modelos(effective_date=_EFFECTIVE, authority=authority),
+    ),
+    ("ledger_oss_observation", lambda authority: _ledger_oss_observation_validator()),
 )
 
 
-@pytest.mark.parametrize(("name", "resolve"), _SCOPED_RESOLVERS, ids=[name for name, _ in _SCOPED_RESOLVERS])
-def test_a_scoped_resolver_refuses_when_neither_authority_nor_scope_is_supplied(
-    name: str, resolve: Callable[[GovernedFactSource | None], object]
-) -> None:
+def test_the_oss_observation_validator_refuses_outside_a_governed_fact_scope() -> None:
     with (
         outside_governed_fact_validation(),
         pytest.raises(InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"),
     ):
-        resolve(None)
+        _ledger_oss_observation_validator()
 
 
 @pytest.mark.parametrize(("name", "resolve"), _SCOPED_RESOLVERS, ids=[name for name, _ in _SCOPED_RESOLVERS])
-def test_the_same_scoped_resolver_resolves_from_an_explicit_authority(
-    name: str, resolve: Callable[[GovernedFactSource | None], object]
+def test_the_scoped_resolver_resolves_from_an_explicit_authority(
+    name: str, resolve: Callable[[GovernedFactSource], object]
 ) -> None:
-    """CONTROL: the refusal above is the missing scope, not the resolver."""
     with bundled_indexed_authority().operation() as operation:
         assert resolve(operation) is not None

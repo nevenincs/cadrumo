@@ -30,6 +30,8 @@ from .....application.storage.calc_sheets.records import (
     SheetValueCell,
     TabName,
 )
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
 from .....domain.calculations.registry.tests.published_authority import published_snapshot
 from ...workbook.calc_sheets_xlsx import materialize_export_plan
@@ -73,8 +75,8 @@ def test_human_template_preview_preserves_zero_and_blank_without_technical_metad
     assert developer_metadata_pairs(plan) == []
 
 
-def _plan(modelo: str, year: int, period: str, on: date) -> SheetExportPlan:
-    return build_export_plan(published_snapshot(modelo, filing_year=year, period=period, on=on))
+def _plan(modelo: str, year: int, period: str, on: date, *, authority: GovernedFactSource) -> SheetExportPlan:
+    return build_export_plan(published_snapshot(modelo, filing_year=year, period=period, on=on), authority=authority)
 
 
 def _offline_cell_values(payload: bytes) -> dict[str, object]:
@@ -94,12 +96,9 @@ def _offline_cell_values(payload: bytes) -> dict[str, object]:
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
 def test_offline_workbook_writes_exactly_the_online_payload_cells(
-    modelo: str,
-    year: int,
-    period: str,
-    on: date,
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
 ) -> None:
-    plan = _plan(modelo, year, period, on)
+    plan = _plan(modelo, year, period, on, authority=operation)
     online_payload = plan_value_payload(plan) + build_formula_data(plan.formula_cells)
     online_values = written_cell_values(online_payload)
     online_addresses = frozenset(online_values)
@@ -115,12 +114,9 @@ def test_offline_workbook_writes_exactly_the_online_payload_cells(
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
 def test_both_transports_carry_the_same_formula_at_the_same_address(
-    modelo: str,
-    year: int,
-    period: str,
-    on: date,
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
 ) -> None:
-    plan = _plan(modelo, year, period, on)
+    plan = _plan(modelo, year, period, on, authority=operation)
     online_formulas = written_cell_values(build_formula_data(plan.formula_cells))
 
     offline_values = _offline_cell_values(materialize_export_plan(plan))
@@ -133,8 +129,10 @@ def test_both_transports_carry_the_same_formula_at_the_same_address(
 
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
-def test_both_transports_create_the_same_tabs(modelo: str, year: int, period: str, on: date) -> None:
-    plan = _plan(modelo, year, period, on)
+def test_both_transports_create_the_same_tabs(
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
+) -> None:
+    plan = _plan(modelo, year, period, on, authority=operation)
 
     book = load_workbook(BytesIO(materialize_export_plan(plan)))
 

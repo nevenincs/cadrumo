@@ -285,7 +285,7 @@ def test_verification_reports_nothing_once_the_edition_exports_the_apartado(
 ) -> None:
     """A register that applies blocks nothing: the pinned edition prints apartado 12 from that register."""
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio), operation=operation)
         assert registry_renders_prorrata_apartado(
             operation.revision("390", _revision_id(bucket, operation)), operation=operation
         )
@@ -309,7 +309,7 @@ def test_verification_blocks_a_390_whose_edition_does_not_export_the_apartado(
 ) -> None:
     """The finding is blocking, carries the register door, and makes the check blocked."""
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio), operation=operation)
         withheld = _apartado_withheld(operation, _revision_id(bucket, operation))
         findings, failures = _collected_findings(_calculate(bucket), bucket, operation=withheld)
 
@@ -348,7 +348,7 @@ def test_verification_ignores_a_register_that_belongs_to_another_ejercicio(
 ) -> None:
     """The register is read for the work unit's ejercicio only."""
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio - 1))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio - 1), operation=operation)
         findings, _ = _collected_findings(_calculate(bucket), bucket, operation=operation)
 
     assert _apartado_findings(findings) == []
@@ -360,7 +360,7 @@ def test_filing_and_export_refuse_with_the_typed_code_and_write_nothing(
     """Against an edition not exporting the apartado, filing and export refuse, name the door and write nothing."""
     export_path = tmp_path / "modelo-390.txt"
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio), operation=operation)
         revision_id = _calculate(bucket)
         operation = _apartado_withheld(operation, _revision_id(bucket, operation))
 
@@ -406,7 +406,7 @@ def test_the_gate_stands_aside_where_the_edition_exports_the_apartado(
 ) -> None:
     """A register that applies: every stage passes, because the pinned edition prints its rows."""
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio), operation=operation)
         for stage in Modelo390ProrrataApartadoStage:
             require_modelo_390_prorrata_apartado_rendered(
                 bucket.work_unit,
@@ -441,7 +441,7 @@ def test_the_finding_follows_the_revision_casillas_not_the_year(
 ) -> None:
     """The gate fires exactly while the pinned revision lacks the apartado's casillas, so registering them lifts it."""
     with _m390_bucket(tmp_path, operation=operation) as bucket:
-        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio))
+        upsert_activity_row(_register(bucket), _activity_row(bucket.ejercicio), operation=operation)
         revision_id = law_selected_revision_for_work_target(
             modelo="390",
             filing_year=bucket.ejercicio,

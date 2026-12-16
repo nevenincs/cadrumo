@@ -91,6 +91,7 @@ from ...core.field_origin import FieldOrigin
 from ...core.image_media_type import ImageMediaType, detect_image_media_type
 from ...core.logging import get_logger
 from ...domain.attachments.models import normalize_media_type
+from ...domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ...domain.iva.supply_nature import SupplyNature
 from ..operator_actions.models import PreconditionVerdict
 from ..user_profile.capabilities import resolve_active_capability
@@ -127,6 +128,8 @@ if TYPE_CHECKING:
     from ...core.period import Period
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.iva.regime_legend import RegimeLegend
+    from ...domain.iva.schema import IvaCategory
+    from .structured_invoice_ports import StructuredInvoiceRecord
 
 __all__ = ["extract_invoice_draft_from_evidence"]
 
@@ -716,6 +719,22 @@ def refuse_an_unrecognised_xml_document(evidence: EvidenceInput) -> None:
     )
 
 
+def _structured_iva_category(
+    record: StructuredInvoiceRecord, *, operation: PinnedAuthorityOperation
+) -> IvaCategory | None:
+    """Return the IVA category the record's stated UNTDID 5305 code names on its issue date.
+
+    ``None`` when the record states no code, states no issue date to read the
+    category vocabulary on, or states a code that names no special category.
+    Never guesses.
+    """
+    if record.iva_category_code is None or record.issued_on is None:
+        return None
+    return resolve_iva_category_catalogue(
+        effective_date=record.issued_on, authority=operation
+    ).category_for_untdid_code(record.iva_category_code)
+
+
 def _extract_invoice_fields_from_structured_record(
     evidence: EvidenceInput,
     *,
@@ -746,7 +765,7 @@ def _extract_invoice_fields_from_structured_record(
         structured_provenance,
     )
 
-    parsed = ports.parse_structured_invoice(evidence.data)
+    parsed = ports.parse_structured_invoice(evidence.data, authority=operation)
     # Resolved once and used twice: the draft carries these values and their
     # provenance envelopes describe them, so grounding the parser's verbatim
     # string instead would attach an envelope to a value the draft does not hold.
@@ -815,7 +834,7 @@ def _extract_invoice_fields_from_structured_record(
         retencion_rate=parsed.retencion_rate,
         retencion_amount=parsed.retencion_amount,
         suplidos_amount=parsed.suplidos_amount,
-        iva_category=parsed.iva_category,
+        iva_category=_structured_iva_category(parsed, operation=operation),
         # The mention the document prints, carried on the model-free path too.
         # It was reaching the operator only from the reading model, so the one
         # path that recovers it EXACTLY -- no model, no anchor check needed,

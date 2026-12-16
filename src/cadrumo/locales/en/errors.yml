@@ -930,9 +930,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: The selected Modelo 100 XML
       declarations are not a mapping fact. The application derives this from its own
       export design, so no change to your data repairs it.
-    filing_export_modelo100_declarations_unpinned: The Modelo 100 XML export declarations
-      need an operation pinned to one authority generation. The application derives
-      this from its own export design, so no change to your data repairs it.
     filing_export_modelo100_declarations_unresolved: The Modelo 100 XML declarations
       were not resolved. The application derives this from its own export design,
       so no change to your data repairs it.
@@ -1885,6 +1882,8 @@ errors:
       movements, so it was not imported.
     refused_ledger_own_account_register_validation: An own bank account or its designation
       failed validation.
+    refused_ledger_write_invalid: This entry breaks a ledger rule, so nothing was
+      saved. Correct the entry and try again.
     refused_live_borrador_snapshot_not_found: No Modelo 100 borrador snapshot exists
       with the identifier provided.
     refused_live_expedientes_snapshot_not_found: No expedientes snapshot exists with

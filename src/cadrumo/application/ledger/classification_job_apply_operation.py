@@ -101,7 +101,7 @@ from .classification_job_repository import (
 from .classification_job_run import movement_revision_id
 from .llm_classification_ports import LLMClassificationSuggestion
 from .llm_review_execution import apply_reviewed_classification
-from .persistence_ports import LedgerPersistenceConflictError
+from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_commit_access
 
 __all__ = [
@@ -203,7 +203,7 @@ def _apply_one(
     if share_refusal is not None:
         return _Decided(movement_id, share_refusal)
     with validating_governed_facts(operation):
-        current = ledger.transaction_repository.load().transactions.get(movement_id)
+        current = ledger.transaction_repository.load(operation=operation).transactions.get(movement_id)
         if current is None or current.lifecycle_state is not TransactionLifecycleState.ACTIVE:
             return _Decided(movement_id, LedgerClassifyJobApplyRefusal.MOVEMENT_NOT_FOUND)
         if movement_revision_id(current) != proposal.movement_revision_id:
@@ -241,7 +241,8 @@ def _apply_one(
     except TransactionPersistenceError:
         # Storage failed: what was applied before stays applied, and the operation reports the failure.
         raise
-    except (TransactionCatalogueError, TransactionValidationError):
+    except (TransactionCatalogueError, TransactionValidationError, LedgerWriteRefusedBeforeWriteError):
+        # A refusal at the write boundary stored no byte of this movement's one write.
         return _Decided(movement_id, LedgerClassifyJobApplyRefusal.REJECTED)
     return _Decided(movement_id)
 

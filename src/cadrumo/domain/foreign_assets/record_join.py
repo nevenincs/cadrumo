@@ -89,11 +89,6 @@ class Modelo720Record(BaseModel):
             raise ValueError("a type 2 record joins one asset's lot, register entry and declaration")
         return self
 
-    @property
-    def source_row_identity(self) -> str:
-        """The record key: the lot's source identity and the declarant condition."""
-        return f"{self.row.observation.source_id}#{self.declaration.condition.code}"
-
     def source_row_identity_for(self, authority: GovernedFactSource) -> str:
         """The record key using an explicit governed-fact ``authority``."""
         return f"{self.row.observation.source_id}#{self.declaration.condition.code_for(authority)}"
@@ -148,7 +143,7 @@ def join_modelo_720_records(
     register: ForeignAssetRegister,
     *,
     filing_year: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Modelo720Record, ...]:
     """Join declarable lots to the register and fan each out over its declarations.
 

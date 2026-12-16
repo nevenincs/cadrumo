@@ -39,6 +39,7 @@ def _result() -> OverviewReadResult:
                 unreadable_rows=0,
                 filing_obligation_advisories=(),
                 unsupported_work_create_modelos=(),
+                sede_only_irnr_modelo=None,
             )
         ),
     )

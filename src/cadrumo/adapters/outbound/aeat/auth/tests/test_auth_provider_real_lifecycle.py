@@ -26,6 +26,7 @@ from ......core.config import Settings
 from ......core.config_support import AEAT_CERTIFICATE_PROTECTED_URL
 from ......core.errors.error_codes import ErrorCategory, get_registered_error_code
 from ......core.errors.hierarchy import AeatLoginAssertionError, AuthError
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....persistence.profile.auth_diagnostics import build_auth_diagnostic_persistence
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...browser.tests.real_http_boundary import LocalHttpBoundary, opened_http_boundary, real_browser_factory
@@ -105,6 +106,7 @@ async def active_provider(
     boundary: LocalHttpBoundary,
     tmp_path: Path,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[AuthProvider, AeatSession]:
     settings = auth_provider_real_lifecycle_settings(tmp_path, kind)
     if kind is not AuthProviderKind.CERTIFICATE:
@@ -120,7 +122,7 @@ async def active_provider(
             unnamed_certificate_credentials(settings) if kind is AuthProviderKind.CERTIFICATE else None
         ),
     )
-    return provider, await provider.authenticate()
+    return provider, await provider.authenticate(authority=operation)
 
 
 def _wrong_provider_session(kind: AuthProviderKind, active: AeatSession) -> AeatSession:
@@ -144,8 +146,7 @@ def _wrong_provider_session(kind: AuthProviderKind, active: AeatSession) -> Aeat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", list(AuthProviderKind))
 async def test_public_verify_rejects_copied_and_wrong_provider_sessions(
-    tmp_path: Path,
-    kind: AuthProviderKind,
+    tmp_path: Path, kind: AuthProviderKind, operation: PinnedAuthorityOperation
 ) -> None:
     """Every provider binds verification to its exact retained session object."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a070"
@@ -156,12 +157,13 @@ async def test_public_verify_rejects_copied_and_wrong_provider_sessions(
                 boundary=boundary,
                 tmp_path=tmp_path,
                 bucket_id=bucket_id,
+                operation=operation,
             )
             try:
                 with pytest.raises(AeatLoginAssertionError, match="exact active"):
-                    await provider.verify(active.model_copy())
+                    await provider.verify(active.model_copy(), authority=operation)
                 with pytest.raises(AeatLoginAssertionError, match="exact active"):
-                    await provider.verify(_wrong_provider_session(kind, active))
+                    await provider.verify(_wrong_provider_session(kind, active), authority=operation)
             finally:
                 await provider.close()
 
@@ -169,8 +171,7 @@ async def test_public_verify_rejects_copied_and_wrong_provider_sessions(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", list(AuthProviderKind))
 async def test_public_close_waits_for_real_inflight_verification(
-    tmp_path: Path,
-    kind: AuthProviderKind,
+    tmp_path: Path, kind: AuthProviderKind, operation: PinnedAuthorityOperation
 ) -> None:
     """Provider close cannot tear down a real context under active navigation."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a080"
@@ -181,6 +182,7 @@ async def test_public_close_waits_for_real_inflight_verification(
                 boundary=boundary,
                 tmp_path=tmp_path,
                 bucket_id=bucket_id,
+                operation=operation,
             )
             # The completion budget is derived from the SUT's OWN configured
             # timeouts, not a magic constant: once released, the verify probe
@@ -199,7 +201,7 @@ async def test_public_close_waits_for_real_inflight_verification(
             # guard: Chromium may still be starting that navigation under load.
             readiness_budget_s = sut.cadrumo_browser_navigation_timeout_ms / 1000 + 5.0
             boundary.configure("blocking")
-            verify_task = asyncio.create_task(provider.verify(active))
+            verify_task = asyncio.create_task(provider.verify(active, authority=operation))
             pending_tasks: list[asyncio.Task[object]] = [verify_task]
             try:
                 await wait_for_task_readiness(
@@ -227,7 +229,9 @@ async def test_public_close_waits_for_real_inflight_verification(
 
 
 @pytest.mark.asyncio
-async def test_retryable_cleanup_error_closes_a_real_provider_owner(tmp_path: Path) -> None:
+async def test_retryable_cleanup_error_closes_a_real_provider_owner(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The central retry surface retains and closes a real provider graph."""
     kind = AuthProviderKind.CERTIFICATE
     bucket_id = "1f6b0000-0000-4000-8000-00000000a010"
@@ -238,6 +242,7 @@ async def test_retryable_cleanup_error_closes_a_real_provider_owner(tmp_path: Pa
                 boundary=boundary,
                 tmp_path=tmp_path,
                 bucket_id=bucket_id,
+                operation=operation,
             )
             cleanup_error = AsyncResourceCleanupError(
                 (provider,),
@@ -251,7 +256,9 @@ async def test_retryable_cleanup_error_closes_a_real_provider_owner(tmp_path: Pa
 
 
 @pytest.mark.asyncio
-async def test_clave_movil_public_authenticate_refuses_real_pending_petition_page(tmp_path: Path) -> None:
+async def test_clave_movil_public_authenticate_refuses_real_pending_petition_page(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Fresh Cl@ve Movil fails fast on AEAT's pending-request response."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a020"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -268,7 +275,7 @@ async def test_clave_movil_public_authenticate_refuses_real_pending_petition_pag
             )
             try:
                 with pytest.raises(ClaveMovilApprovalTimeoutError) as raised:
-                    await provider.authenticate()
+                    await provider.authenticate(authority=operation)
             finally:
                 await provider.close()
 
@@ -280,7 +287,9 @@ async def test_clave_movil_public_authenticate_refuses_real_pending_petition_pag
 
 
 @pytest.mark.asyncio
-async def test_clave_movil_public_authenticate_refuses_when_phone_approval_never_arrives(tmp_path: Path) -> None:
+async def test_clave_movil_public_authenticate_refuses_when_phone_approval_never_arrives(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """An approval window that elapses on AEAT's waiting page is an operator refusal, not a fault."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a090"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -299,7 +308,7 @@ async def test_clave_movil_public_authenticate_refuses_when_phone_approval_never
             )
             try:
                 with pytest.raises(ClaveMovilApprovalTimeoutError) as raised:
-                    await provider.authenticate()
+                    await provider.authenticate(authority=operation)
             finally:
                 await provider.close()
 
@@ -313,7 +322,9 @@ async def test_clave_movil_public_authenticate_refuses_when_phone_approval_never
 
 
 @pytest.mark.asyncio
-async def test_clave_movil_public_verify_drives_real_own_name_representation_gate(tmp_path: Path) -> None:
+async def test_clave_movil_public_verify_drives_real_own_name_representation_gate(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """An explicit target uses the selector and only own-name representation."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a030"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -323,13 +334,14 @@ async def test_clave_movil_public_verify_drives_real_own_name_representation_gat
                 boundary=boundary,
                 tmp_path=tmp_path,
                 bucket_id=bucket_id,
+                operation=operation,
             )
             external = Settings.external_constants()
             target_url = f"{external.aeat.domains.www1}{external.aeat.pre303.presentation_service_path}"
             boundary.configure("clave-movil-representation")
             try:
                 assert isinstance(provider, ClaveMovilAuthProvider)
-                assertion = await provider.verify_for_target(active, target_url=target_url)
+                assertion = await provider.verify_for_target(active, target_url=target_url, authority=operation)
             finally:
                 await provider.close()
 
@@ -341,8 +353,7 @@ async def test_clave_movil_public_verify_drives_real_own_name_representation_gat
 
 @pytest.mark.asyncio
 async def test_authenticated_representation_landing_records_phone_acceptance_without_operator_report(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     """A real browser transition after Cl@ve is the phone-state authority."""
     from cadrumo.adapters.outbound.aeat.auth import clave_movil
@@ -370,7 +381,7 @@ async def test_authenticated_representation_landing_records_phone_acceptance_wit
             try:
                 with pytest.raises(AeatLoginAssertionError) as raised:
                     assert isinstance(provider, ClaveMovilAuthProvider)
-                    await provider.authenticate_for_target(target_url=target_url)
+                    await provider.authenticate_for_target(target_url=target_url, authority=operation)
             finally:
                 await provider.close()
 
@@ -388,7 +399,9 @@ async def test_authenticated_representation_landing_records_phone_acceptance_wit
 
 
 @pytest.mark.asyncio
-async def test_clave_permanente_public_fresh_authenticate_persists_real_browser_state(tmp_path: Path) -> None:
+async def test_clave_permanente_public_fresh_authenticate_persists_real_browser_state(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Fresh Permanente login drives real form controls and encrypted persistence."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a050"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -404,7 +417,7 @@ async def test_clave_permanente_public_fresh_authenticate_persists_real_browser_
                 ),
             )
             try:
-                session = await provider.authenticate()
+                session = await provider.authenticate(authority=operation)
             finally:
                 await provider.close()
         persisted = session_store.load(
@@ -419,7 +432,9 @@ async def test_clave_permanente_public_fresh_authenticate_persists_real_browser_
 
 
 @pytest.mark.asyncio
-async def test_clave_permanente_public_authenticate_classifies_real_invalid_credentials_page(tmp_path: Path) -> None:
+async def test_clave_permanente_public_authenticate_classifies_real_invalid_credentials_page(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Rendered IdP refusal maps to the closed production failure taxonomy."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000a060"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -436,7 +451,7 @@ async def test_clave_permanente_public_authenticate_classifies_real_invalid_cred
             )
             try:
                 with pytest.raises(AuthError) as raised:
-                    await provider.authenticate()
+                    await provider.authenticate(authority=operation)
             finally:
                 await provider.close()
 

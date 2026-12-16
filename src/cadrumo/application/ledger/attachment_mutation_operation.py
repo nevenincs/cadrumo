@@ -32,6 +32,7 @@ from ...core.operations import (
 from ...core.time.clock import now
 from ...domain.attachments.errors import AttachmentNotFoundError, AttachmentValidationError
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import (
     TransactionIdPrefixError,
     TransactionNotFoundError,
@@ -68,6 +69,7 @@ from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import attach_manual_transaction_evidence, detach_manual_transaction_attachments
 from .models import LedgerRemovalBlocker, ManualLedgerTransactionResult
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
 
@@ -265,7 +267,7 @@ class _LedgerAttachmentExecutor:
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
             transaction_id, catalogue = await asyncio.to_thread(
-                open_stored_transaction, payload.transaction_id, ports.transaction_repository
+                open_stored_transaction, payload.transaction_id, ports.transaction_repository, operation=operation
             )
         except TransactionIdPrefixError as error:
             refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
@@ -307,8 +309,13 @@ class _LedgerAttachmentExecutor:
                         bucket_id=bucket_id,
                         transaction_id=prepared.transaction_id,
                         actor=actor,
+                        operation=operation,
                     )
-                except (TransactionValidationError, TransactionNotFoundError) as error:
+                except (
+                    TransactionValidationError,
+                    TransactionNotFoundError,
+                    LedgerWriteRefusedBeforeWriteError,
+                ) as error:
                     await context.events.effect(OperationEffect.NONE)
                     return _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
                 except (AttachmentNotFoundError, AttachmentValidationError):
@@ -332,6 +339,7 @@ class _LedgerAttachmentExecutor:
                     self._operation_id,
                     result,
                     language=payload.output_language,
+                    authority=operation,
                 )
                 operation_result = LedgerAttachmentOperationResult(
                     outcome="updated",
@@ -360,6 +368,7 @@ class _LedgerAttachmentExecutor:
         bucket_id: str,
         transaction_id: str,
         actor: str,
+        operation: PinnedAuthorityOperation,
     ) -> ManualLedgerTransactionResult:
         if self._operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
             if not isinstance(payload, LedgerAttachRequest):
@@ -372,6 +381,7 @@ class _LedgerAttachmentExecutor:
                 actor=actor,
                 source_command="aeat app ledger attach",
                 ports=ports,
+                operation=operation,
             )
         if not isinstance(payload, LedgerDetachRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
@@ -382,6 +392,7 @@ class _LedgerAttachmentExecutor:
             actor=actor,
             source_command="aeat app ledger detach",
             ports=ports,
+            operation=operation,
         )
 
 
@@ -467,9 +478,10 @@ def operation_projection(
     result: ManualLedgerTransactionResult,
     *,
     language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> LedgerAttachmentProjection:
     """Copy the full canonical transaction result and all finalized-revision facts."""
-    canonical = ledger_transaction_result_payload(result)
+    canonical = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

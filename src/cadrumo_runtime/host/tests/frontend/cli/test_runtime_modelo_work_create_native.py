@@ -12,12 +12,14 @@ from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCata
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.application.modelo.work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
 )
 from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.entrypoints.tests import modelo_operation_test_support
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
 from cadrumo_client.contracts.access_vocabulary import (
@@ -139,6 +141,46 @@ def test_native_applicability_refusal_has_bounded_detail_and_no_work(
         try:
             assert not any(
                 str(unit.modelo) == "202"
+                for unit in WorkUnitCatalogueRepository(bucket_id=bucket_id).load().work_units.values()
+            )
+        finally:
+            close_active_bucket_session()
+
+
+#: Each tax another administration manages, with the law its redirect cites.
+_CEDED_LEGAL_BASIS = {"600": "28/1990", "620": "28/1990", "650": "29/1987", "660": "29/1987"}
+
+
+def test_native_ceded_modelo_is_redirected_by_the_operation_and_no_bypass_reaches_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    with native_cli_profile_scope(tmp_path) as fixture:
+        fixture.register(label=_LABEL, facts=_facts())
+        bucket_id = resolve_login_target(_LABEL).bucket_id
+        close_active_bucket_session()
+        for modelo, legal_basis in _CEDED_LEGAL_BASIS.items():
+            for bypass in ((), ("--allow-not-applicable",)):
+                refused = _invoke(fixture, "--modelo", modelo, "--year", "2025", "--period", "0A", *bypass)
+                assert refused.exit_code == 2, refused.output
+                error = require_error_document(refused.output)["error"]
+                context = error["context"]
+                assert context["refusal_code"] == MODELO_WORK_CREATE_CEDED_REFUSAL_CODE
+                assert context["terminal_condition"] == "refused"
+                assert context["effect"] == "none"
+                assert context["modelo"] == modelo
+                assert len(context["operation_id"]) == 64
+                assert legal_basis in error["message"], error["message"]
+
+        close_active_bucket_session()
+        login = authenticate_profile_for_invocation(
+            name=_LABEL,
+            passphrase_callback=lambda: fixture.passphrase,
+            profile_decode_context=authority_operation.profile_decode_context(),
+        )
+        assert login.bucket_id == bucket_id
+        try:
+            assert not any(
+                str(unit.modelo) in _CEDED_LEGAL_BASIS
                 for unit in WorkUnitCatalogueRepository(bucket_id=bucket_id).load().work_units.values()
             )
         finally:
@@ -317,3 +359,44 @@ def test_native_applicability_refusal_detail_requires_result_permission(
         observed = session.invoke_password("app", "modelo", "work", "list")
         assert observed.exit_code == 0, observed.output
         assert all(unit["modelo"] != "202" for unit in unwrap_cli_result(observed)["work_units"])
+
+
+@pytest.mark.parametrize(
+    ("causante_ccaa", "expected_tokens"),
+    (
+        pytest.param("pais_vasco", ("Concierto", "Ley 12/2002", "Hacienda Foral"), id="pais_vasco"),
+        pytest.param("navarra", ("Convenio", "Ley 28/1990", "Navarra"), id="navarra"),
+    ),
+)
+def test_native_foral_causante_is_refused_by_the_operation_before_the_ceded_redirect(
+    tmp_path: Path, causante_ccaa: str, expected_tokens: tuple[str, ...]
+) -> None:
+    """A foral causante names its own concierto or convenio, refused by the operation under its pinned authority.
+
+    Modelo 650 is also redirected to the autonomous community, so the foral route must come first.
+    """
+    support = published_supported_filing_years()
+    assert support is not None
+    with native_cli_profile_scope(tmp_path) as fixture:
+        fixture.register(label=_LABEL, facts=_facts())
+        close_active_bucket_session()
+        refused = _invoke(
+            fixture,
+            "--modelo",
+            "650",
+            "--year",
+            str(support.horizon),
+            "--period",
+            "0A",
+            "--causante-ccaa",
+            causante_ccaa,
+        )
+
+    assert refused.exit_code != 0, refused.output
+    assert "Traceback" not in refused.output
+    error = require_error_document(refused.output)["error"]
+    assert error["code"] == "REFUSED_PROFILE_FORAL_REGIME", error
+    assert error["context"]["terminal_condition"] == "refused"
+    assert error["context"]["effect"] == "none"
+    assert error["context"]["tax_region"] == causante_ccaa
+    assert any(token in error["message"] for token in expected_tokens), error["message"]

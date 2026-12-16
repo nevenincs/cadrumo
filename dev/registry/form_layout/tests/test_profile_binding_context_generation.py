@@ -150,6 +150,7 @@ def test_saved_binding_membership_wins_over_live_profile_in_readonly_context(
         overridden_binding_ids=None,
         language=OutputLanguage.ES,
         profile_binding_values={phone_id: "900000000"},
+        authority=operation,
     )
     phone = form.pages[0].sections[0].blocks[1]
     assert isinstance(phone, ModeloFormContextFieldBlock)
@@ -178,6 +179,7 @@ def test_first_projection_preserves_admitted_false_zero_empty_and_absent_scalars
         overridden_binding_ids=None,
         language=OutputLanguage.ES,
         profile_binding_values={"modelo-720.type_1.telefono-contacto": profile_value},
+        authority=operation,
     )
     phone = form.pages[0].sections[0].blocks[1]
     assert isinstance(phone, ModeloFormContextFieldBlock)

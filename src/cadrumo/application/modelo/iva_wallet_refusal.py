@@ -20,6 +20,7 @@ from ...core.identity.hex_ids import WorkUnitId
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.iva_compensation.reconciliation import (
     IvaCompensationDecisionReason,
@@ -230,7 +231,11 @@ def open_iva_wallet_opening_balance_step(*, modelo: str, period: Period) -> Oper
 
 
 def _opening_balance_period(
-    reason_code: str, carry_period: Period | None, carry_revision: ModeloRevision | None
+    reason_code: str,
+    carry_period: Period | None,
+    carry_revision: ModeloRevision | None,
+    *,
+    authority: GovernedFactSource,
 ) -> Period:
     """The period whose declared balance ``carry_period``'s carry reads, for a refusal the opening balance settles.
 
@@ -243,7 +248,7 @@ def _opening_balance_period(
             f"iva wallet refusal {reason_code} is settled by the opening balance of a period it did not name",
             precondition_verdict=internal_invariant_verdict("iva_wallet_refusal.opening_balance_period_named"),
         )
-    source_period = prior_compensation_source_period(carry_revision, carry_period)
+    source_period = prior_compensation_source_period(carry_revision, carry_period, authority=authority)
     if source_period is None:
         raise InternalInvariantError(
             f"iva wallet refusal {reason_code} names a carry whose revision reads no single earlier period",
@@ -258,6 +263,7 @@ def _wallet_action(
     carry_period: Period | None,
     carry_revision: ModeloRevision | None,
     local_amount: Decimal | None,
+    authority: GovernedFactSource,
     earlier_declaration: WorkUnit | None = None,
 ) -> tuple[
     str | None,
@@ -267,13 +273,15 @@ def _wallet_action(
 ]:
     """The catalogue action settling ``reason_code``, its known arguments, those the taxpayer supplies, and its step."""
     if reason_code in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
-        balance_period = _opening_balance_period(reason_code, carry_period, carry_revision)
+        balance_period = _opening_balance_period(reason_code, carry_period, carry_revision, authority=authority)
         # The amount is the filer's own figure, so the action names it as still to supply.
         return (
             IVA_WALLET_OPENING_BALANCE_ACTION_ID,
             {"filing_year": balance_period.filing_year, "period": balance_period.registry_token},
             ("amount",),
-            open_iva_wallet_opening_balance_step(modelo=form_for_role("iva.periodic"), period=balance_period),
+            open_iva_wallet_opening_balance_step(
+                modelo=form_for_role("iva.periodic", authority=authority), period=balance_period
+            ),
         )
     if reason_code in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS and carry_period is not None:
         # The new figure is the taxpayer's to give: the override names only the period it replaces the carry of.
@@ -320,6 +328,7 @@ def raise_iva_wallet_precondition(
     carry_revision: ModeloRevision | None = None,
     local_amount: Decimal | None = None,
     earlier_declaration: WorkUnit | None = None,
+    authority: GovernedFactSource,
 ) -> Never:
     """Raise one locale-neutral IVA-wallet readiness refusal, or ``error_type`` where it is no refusal.
 
@@ -346,6 +355,7 @@ def raise_iva_wallet_precondition(
         carry_revision=carry_revision,
         local_amount=local_amount,
         earlier_declaration=earlier_declaration,
+        authority=authority,
     )
     error = error_type(
         translated_message=translated_message,

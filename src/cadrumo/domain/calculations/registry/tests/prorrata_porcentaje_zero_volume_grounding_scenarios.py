@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from ....iva.prorrata import ProrrataInputs, ProrrataKind, compute_prorrata_general
+from ..governed_fact_scope import GovernedFactSource
 from ..schema import RegistrySnapshot
 from .authored_editions import supported_authored_exercises
 from .prorrata_porcentaje_grounding_support import snapshot_prorrata_percentage
@@ -115,7 +116,7 @@ def check_both_live_revisions_agree_on_the_no_volume_branch(snapshot_of: Callabl
 
 
 def check_registry_and_domain_agree_on_the_no_volume_branch(
-    snapshot_of: Callable[..., RegistrySnapshot], filing_year: int
+    snapshot_of: Callable[..., RegistrySnapshot], filing_year: int, *, authority: GovernedFactSource
 ) -> None:
     """The independent domain authority is the second reading of the same rule.
 
@@ -131,6 +132,7 @@ def check_registry_and_domain_agree_on_the_no_volume_branch(
         ),
         year=filing_year,
         kind=ProrrataKind.from_registry("definitiva"),
+        authority=authority,
     ).percentage
 
     assert registry_percentage(snapshot_of, filing_year, Decimal("0"), Decimal("0")) == domain_percentage

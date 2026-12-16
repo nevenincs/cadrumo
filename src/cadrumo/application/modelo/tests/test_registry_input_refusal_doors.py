@@ -14,7 +14,7 @@ import pytest
 from ....core.casilla_id import validated_casilla_id
 from ....core.operator_action_enums import ActionArgumentStatus, ActionConditionality, NoRecoveryOutcome
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryFailureCondition, RegistryValidationError
 from ....domain.calculations.registry.tests.authored_editions import authored_revisions_where, newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -132,10 +132,12 @@ def test_an_unresolvable_declaration_is_terminal_because_no_action_publishes_aut
     assert verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
 
 
-def test_a_broken_registry_declaration_is_terminal_and_reads_the_same_from_domain_and_application() -> None:
+def test_a_broken_registry_declaration_is_terminal_and_reads_the_same_from_domain_and_application(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Registry integrity: the domain factory and the application builder serve one verdict."""
     with pytest.raises(RegistryValidationError) as refusal:
-        ClaveScopeToken.parse("")
+        ClaveScopeToken.parse("", authority=operation)
 
     verdict = _verdict(refusal.value)
     assert verdict.failed_condition_id == RegistryFailureCondition.DECLARATION_CONSISTENT.value

@@ -38,7 +38,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import persona
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
@@ -49,6 +49,7 @@ from cadrumo.domain.user_profile.tests.profile_creation_authority import (
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import InvoiceKind
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
@@ -87,6 +88,7 @@ def _invoice(
 ) -> Invoice:
     grand_total = base_total + iva_total
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=kind,
             invoice_number=number,
@@ -273,7 +275,7 @@ def _assert_expected_records(
 
 
 def test_bucket_calculation_persists_and_replays_one_declarado_record_per_counterparty_and_clave(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     """Ledger invoices produce the declarado records on the revision and in the filing draft.
 
@@ -283,7 +285,7 @@ def test_bucket_calculation_persists_and_replays_one_declarado_record_per_counte
     """
     invoice_repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     ledger = _ledger()
-    invoice_repository.save(build_invoice_catalogue(ledger.invoices))
+    invoice_repository.save(build_invoice_catalogue(ledger.invoices), operation=authority_operation)
     counterparties = CounterpartyEstablishmentRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     with bundled_indexed_authority().operation() as operation:
         for invoice in ledger.invoices:

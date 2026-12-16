@@ -323,7 +323,7 @@ def test_a_fixed_record_envelope_reports_the_development_identity_it_stamps(
     assert "modelo.export.development_software_identity" in {notice["code"] for notice in envelope["notices"]}
     written = out.read_bytes()
     assert written[92:96] == b"0000"
-    assert written[100:109] == development_mock_software_identity().developer_tax_id.encode("ascii")
+    assert written[100:109] == development_mock_software_identity(authority=operation).developer_tax_id.encode("ascii")
 
 
 def test_export_requires_output_flag(*, operation: PinnedAuthorityOperation) -> None:

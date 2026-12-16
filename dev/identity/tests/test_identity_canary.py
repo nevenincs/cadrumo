@@ -44,6 +44,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from dev.paths import REPO_ROOT
 from dev.sanitizer.residual_identity import ResidualKind
 from dev.source_tree import repository_files as source_tree_enumerated_repository_files
@@ -133,15 +134,17 @@ def repository_files_once() -> list[CandidateFile]:
 
 
 @pytest.fixture(scope="module")
-def repository_scan(repository_files_once: list[CandidateFile]) -> TreeScan:
+def repository_scan(repository_files_once: list[CandidateFile], operation: PinnedAuthorityOperation) -> TreeScan:
     """The blocking-scope sweep of this working tree, computed once."""
-    return scan_tree(_REPO_ROOT, files=repository_files_once)
+    return scan_tree(_REPO_ROOT, files=repository_files_once, authority=operation)
 
 
 @pytest.fixture(scope="module")
-def repository_advisory(repository_files_once: list[CandidateFile]) -> tuple[TreeFinding, ...]:
+def repository_advisory(
+    repository_files_once: list[CandidateFile], operation: PinnedAuthorityOperation
+) -> tuple[TreeFinding, ...]:
     """The advisory census of this working tree, computed once."""
-    return advisory_findings(_REPO_ROOT, files=repository_files_once)
+    return advisory_findings(_REPO_ROOT, files=repository_files_once, authority=operation)
 
 
 def test_the_working_tree_carries_no_identity_in_a_tracked_data_payload(repository_scan: TreeScan) -> None:
@@ -190,19 +193,23 @@ def test_no_enumerated_file_was_silently_skipped(repository_scan: TreeScan) -> N
     )
 
 
-def test_a_planted_identity_in_a_data_payload_is_found(specimen_repository: Path) -> None:
+def test_a_planted_identity_in_a_data_payload_is_found(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The gate bites: plant a checksum-valid identity in a payload, get a finding."""
     payload = specimen_repository / "captured.json"
     payload.write_text(f'{{"taxpayer": "{_PLANTED_NIF}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert [finding.path for finding in scan.findings] == ["captured.json"]
     assert scan.findings[0].line == 1
     assert scan.findings[0].kind in BLOCKING_KINDS
 
 
-def test_a_planted_identity_in_a_gitignored_environment_file_is_reported(specimen_repository: Path) -> None:
+def test_a_planted_identity_in_a_gitignored_environment_file_is_reported(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The ignore path, on a specimen shaped like the exposure that motivated this.
 
     Everything here is load bearing and none of it was exercised before: a REAL
@@ -224,7 +231,7 @@ def test_a_planted_identity_in_a_gitignored_environment_file_is_reported(specime
     ignored_directory.mkdir()
     (ignored_directory / ".env").write_text(f"CADRUMO_CLAVE_MOVIL_DNI_NIE={_PLANTED_NIF}\n", encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert scan.findings == (), "an ignored credential file must not fail a build"
     assert [finding.path for finding in scan.operator_findings] == ["env/.env"], (
@@ -237,6 +244,7 @@ def test_a_planted_identity_in_a_gitignored_environment_file_is_reported(specime
 
 def test_the_same_identity_blocks_when_tracked_and_only_reports_when_ignored(
     specimen_repository: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The tier boundary, proven in both directions at once, on one value.
 
@@ -255,7 +263,7 @@ def test_the_same_identity_blocks_when_tracked_and_only_reports_when_ignored(
     (ignored_directory / ".env").write_text(f"CADRUMO_CLAVE_MOVIL_DNI_NIE={_PLANTED_NIF}\n", encoding="utf-8")
     (specimen_repository / "captured.json").write_text(f'{{"taxpayer": "{_PLANTED_NIF}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert [finding.path for finding in scan.findings] == ["captured.json"], (
         f"the visible copy of the identity must fail the gate; got {[finding.rendered() for finding in scan.findings]}"
@@ -319,6 +327,7 @@ def test_every_blocking_class_is_found_in_a_data_payload(
     specimen_repository: Path,
     planted: str,
     kind: ResidualKind,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Each gated class must fire on a payload, not merely be declared.
 
@@ -330,7 +339,7 @@ def test_every_blocking_class_is_found_in_a_data_payload(
     payload = specimen_repository / "captured.json"
     payload.write_text(f'{{"identificador": "{planted}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert [finding.kind for finding in scan.findings] == [kind], (
         f"a payload carrying a {kind.value} identity produced {[finding.rendered() for finding in scan.findings]}"
@@ -340,6 +349,7 @@ def test_every_blocking_class_is_found_in_a_data_payload(
 
 def test_a_shape_valid_identity_with_a_wrong_control_letter_is_not_reported(
     specimen_repository: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The checksum, not the pattern, is what makes this gate usable.
 
@@ -349,7 +359,7 @@ def test_a_shape_valid_identity_with_a_wrong_control_letter_is_not_reported(
     payload = specimen_repository / "reference.json"
     payload.write_text(f'{{"code": "{_PLANTED_SHAPE_ONLY}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert scan.findings == ()
     assert scan.operator_findings == (), "the checksum must reject the shape in both tiers, not only the gated one"
@@ -358,6 +368,7 @@ def test_a_shape_valid_identity_with_a_wrong_control_letter_is_not_reported(
 
 def test_a_planted_identity_in_an_excluded_path_is_suppressed_and_counted(
     specimen_repository: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An exclusion removes a finding from the gate WITHOUT removing it from view.
 
@@ -368,7 +379,7 @@ def test_a_planted_identity_in_an_excluded_path_is_suppressed_and_counted(
     fixture_directory.mkdir(parents=True)
     (fixture_directory / "specimen.json").write_text(f'{{"nif": "{_PLANTED_NIF}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert scan.findings == ()
     assert scan.suppressed_by_fragment["/tests/"] == 1
@@ -380,6 +391,7 @@ def test_a_planted_identity_in_an_excluded_path_is_suppressed_and_counted(
 
 def test_no_finding_and_no_failure_message_carries_the_matched_value(
     specimen_repository: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The handling rule, proven rather than asserted in a docstring.
 
@@ -396,7 +408,7 @@ def test_no_finding_and_no_failure_message_carries_the_matched_value(
     ignored_directory.mkdir()
     (ignored_directory / "local.json").write_text(body, encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
     assert len(scan.findings) == len(planted), "the value-free proof needs one finding per class to render"
     assert len(scan.operator_findings) == len(planted), "the operator tier must be rendered under the same rule"
 
@@ -482,6 +494,7 @@ def test_the_observability_tripwire_is_not_measuring_its_own_specimens(
 
 def test_a_file_that_vanishes_between_enumeration_and_read_is_named_not_absorbed(
     specimen_repository: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The unreadable counter, proven on the race it exists for.
 
@@ -497,7 +510,7 @@ def test_a_file_that_vanishes_between_enumeration_and_read_is_named_not_absorbed
     assert [candidate.relative for candidate in enumerated] == ["captured.json"]
     payload.unlink()
 
-    scan = scan_tree(specimen_repository, files=enumerated)
+    scan = scan_tree(specimen_repository, files=enumerated, authority=operation)
 
     assert scan.unreadable == ("captured.json",)
     assert scan.files_scanned == 0, "a file that could not be opened must not be counted as scanned"
@@ -505,7 +518,9 @@ def test_a_file_that_vanishes_between_enumeration_and_read_is_named_not_absorbed
     assert scan.operator_findings == ()
 
 
-def test_an_ignored_machine_written_tree_is_never_opened(specimen_repository: Path) -> None:
+def test_an_ignored_machine_written_tree_is_never_opened(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The ignored sweep skips trees this repository does not author.
 
     Reading them means several hundred thousand files whose contents differ per
@@ -518,7 +533,7 @@ def test_an_ignored_machine_written_tree_is_never_opened(specimen_repository: Pa
     installed.mkdir(parents=True)
     (installed / "package.json").write_text(f'{{"nif": "{_PLANTED_NIF}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert scan.findings == ()
     assert scan.operator_findings == ()
@@ -526,7 +541,9 @@ def test_an_ignored_machine_written_tree_is_never_opened(specimen_repository: Pa
     assert unenumerated_reason(".venv/Lib/package.json") is not None
 
 
-def test_a_tracked_file_is_scanned_even_under_an_unenumerated_name(specimen_repository: Path) -> None:
+def test_a_tracked_file_is_scanned_even_under_an_unenumerated_name(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The enumeration skip applies to the ignored sweep alone.
 
     A directory name that marks scratch when ignored marks nothing when a file
@@ -539,7 +556,7 @@ def test_a_tracked_file_is_scanned_even_under_an_unenumerated_name(specimen_repo
     scratch_like.mkdir()
     (scratch_like / "config.json").write_text(f'{{"nif": "{_PLANTED_NIF}"}}', encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert [finding.path for finding in scan.findings] == ["var/config.json"], (
         "a visible file was dropped by an exclusion that only governs the ignored sweep"
@@ -603,7 +620,9 @@ def test_an_authored_ignored_file_is_still_enumerated() -> None:
     )
 
 
-def test_a_planted_identity_in_a_properties_payload_is_found(specimen_repository: Path) -> None:
+def test_a_planted_identity_in_a_properties_payload_is_found(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """``.properties`` blocks like the ``.ini``/``.cfg`` it is the Java spelling of.
 
     It was in neither suffix set before, so a payload in one was not read at all --
@@ -613,13 +632,15 @@ def test_a_planted_identity_in_a_properties_payload_is_found(specimen_repository
     payload = specimen_repository / "application.properties"
     payload.write_text(f"taxpayer.nif={_PLANTED_NIF}\n", encoding="utf-8")
 
-    scan = scan_tree(specimen_repository)
+    scan = scan_tree(specimen_repository, authority=operation)
 
     assert [finding.path for finding in scan.findings] == ["application.properties"]
     assert scan.findings[0].kind in BLOCKING_KINDS
 
 
-def test_a_planted_identity_in_a_locale_catalogue_is_reported(specimen_repository: Path) -> None:
+def test_a_planted_identity_in_a_locale_catalogue_is_reported(
+    specimen_repository: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A ``.po`` catalogue is prose, so it is read and reported rather than blocking.
 
     Advisory is the right tier for it, but NOT being read at all was not a tier: a
@@ -629,5 +650,5 @@ def test_a_planted_identity_in_a_locale_catalogue_is_reported(specimen_repositor
     catalogue = specimen_repository / "messages.po"
     catalogue.write_text(f'msgid "nif"\nmsgstr "{_PLANTED_NIF}"\n', encoding="utf-8")
 
-    assert scan_tree(specimen_repository).findings == ()
-    assert [finding.path for finding in advisory_findings(specimen_repository)] == ["messages.po"]
+    assert scan_tree(specimen_repository, authority=operation).findings == ()
+    assert [finding.path for finding in advisory_findings(specimen_repository, authority=operation)] == ["messages.po"]

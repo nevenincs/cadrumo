@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -19,11 +20,21 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     OTHER_BUCKET_ID,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -52,6 +63,7 @@ def test_export_ledger_transactions_event_payload_stays_bounded_for_large_export
                 ),
                 ports=ports,
                 occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+                operation=pinned_operation_for_tests(),
             )
 
     result = export_ledger_transactions(
@@ -59,6 +71,7 @@ def test_export_ledger_transactions_event_payload_stays_bounded_for_large_export
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     assert result.row_count == 12
@@ -90,6 +103,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
             ),
             ports=ports_a,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
     with ledger_ports_for_test(
         bucket_id=OTHER_BUCKET_ID,
@@ -108,6 +122,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
             ),
             ports=ports_b,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     result = export_ledger_transactions(
@@ -115,6 +130,7 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
         transaction_repository=repo_a,
         bucket_event_repository=event_repo_a,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     assert result.row_count == 1
@@ -148,6 +164,7 @@ def test_export_ledger_transactions_writes_output_before_export_event(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     with pytest.raises(OSError):
@@ -156,6 +173,7 @@ def test_export_ledger_transactions_writes_output_before_export_event(
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
             occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
+            operation=_pinned_operation(),
         )
 
     assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
@@ -194,6 +212,7 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     output_path = tmp_path / "ledger-export.csv"
@@ -207,6 +226,7 @@ def test_export_ledger_transactions_replaces_prior_export_atomically(
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     assert output_path.read_bytes() == result.payload

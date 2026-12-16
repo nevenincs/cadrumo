@@ -30,6 +30,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...core.flows import CopyRefKind, FlowWidgetKind
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..flows.definition import CopyRef, FlowDefinition, FlowPage, FlowSection
 
 if TYPE_CHECKING:
@@ -74,7 +75,7 @@ PAGE_WIDGET_KINDS: Mapping[str, FlowWidgetKind] = {
 }
 
 
-def attach_format_hints(definition: FlowDefinition) -> FlowDefinition:
+def attach_format_hints(definition: FlowDefinition, *, authority: GovernedFactSource) -> FlowDefinition:
     """Return ``definition`` decorated with format hints and widget kinds.
 
     One walk applies both overrides. A page in :data:`PAGE_FORMAT_HINTS`
@@ -86,7 +87,7 @@ def attach_format_hints(definition: FlowDefinition) -> FlowDefinition:
     """
     from ...domain.calculations.registry.setup_profile_bindings import wizard_page_declarations
 
-    registry_pages = wizard_page_declarations()
+    registry_pages = wizard_page_declarations(authority=authority)
     sections: list[FlowSection] = []
     for section in definition.sections:
         updates = [_page_overrides(item, registry_pages) for item in section.items]

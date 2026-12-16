@@ -37,6 +37,7 @@ from ....core.period import Period, PeriodError
 from ....core.text_fold import fold_diacritics
 from ....core.time.clock import now
 from ....core.url_validation import ANY_HTTP_URL_ADAPTER
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.result_casillas import negative_receipt_result_casilla_id
 from ....domain.justificante.errors import (
     JustificanteCsvNotFoundError,
@@ -329,7 +330,7 @@ def _match_group_text(match: re.Match[str], group: int | str, field: str) -> str
     return value.strip()
 
 
-def extract_justificante(text: str, pdf_path: Path) -> Justificante:
+def extract_justificante(text: str, pdf_path: Path, *, authority: GovernedFactSource) -> Justificante:
     """Extract a :class:`Justificante` from the raw text of a receipt PDF.
 
     This path-based helper computes the PDF digest itself before delegating to
@@ -340,6 +341,7 @@ def extract_justificante(text: str, pdf_path: Path) -> Justificante:
         pdf_path: Path of the source PDF (used to compute the
             privacy-preserving ``source_pdf_path`` reference and sha-256
             digest).
+        authority: The pinned governed facts the receipt result boxes are read from.
 
     Returns:
         A fully populated :class:`Justificante` record.
@@ -353,6 +355,7 @@ def extract_justificante(text: str, pdf_path: Path) -> Justificante:
         text,
         source_pdf_sha256=sha256,
         source_label=pdf_path,
+        authority=authority,
     )
 
 
@@ -361,6 +364,7 @@ def extract_justificante_from_digest(
     *,
     source_pdf_sha256: str,
     source_label: object = "<input-pdf>",
+    authority: GovernedFactSource,
 ) -> Justificante:
     """Extract a :class:`Justificante` when the caller already has the PDF digest.
 
@@ -395,7 +399,7 @@ def extract_justificante_from_digest(
     nif = require(nif_match, "tax_id").upper()
     presented_at = _extract_presented_at(normalised)
     presentation_id = _extract_presentation_id(normalised)
-    total_ingresar, total_devolver = _extract_totals(normalised, modelo=modelo)
+    total_ingresar, total_devolver = _extract_totals(normalised, modelo=modelo, authority=authority)
     verification_url = _extract_verification_url(text)
     source_pdf_path = source_pdf_reference_path(source_pdf_sha256)
     parsed_at = now()
@@ -547,7 +551,9 @@ def _extract_presentation_id(normalised: str) -> str | None:
     return _match_group_text(presentation_match, 1, "presentation_id") if presentation_match else None
 
 
-def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, Decimal | None]:
+def _extract_totals(
+    normalised: str, *, modelo: str, authority: GovernedFactSource
+) -> tuple[Decimal | None, Decimal | None]:
     """Resolve the (total_a_ingresar, total_a_devolver) pair from regex matches."""
     ingresar_match = _TOTAL_INGRESAR_RE.search(normalised) or _NRC_IMPORTE_RE.search(normalised)
     total_ingresar: Decimal | None = parse_decimal(ingresar_match.group(1)) if ingresar_match else None
@@ -561,7 +567,7 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
         total_ingresar is None
         and total_devolver is None
         and re.search(r"\bNEGATIVA\b", normalised, re.IGNORECASE)
-        and (result_re := _printed_result_re(modelo)) is not None
+        and (result_re := _printed_result_re(modelo, authority=authority)) is not None
         and (result := result_re.search(normalised)) is not None
     ):
         printed_result = parse_decimal(result.group(1), field="total_a_ingresar")
@@ -570,14 +576,14 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
     return total_ingresar, total_devolver
 
 
-def _printed_result_re(modelo: str) -> re.Pattern[str] | None:
+def _printed_result_re(modelo: str, *, authority: GovernedFactSource) -> re.Pattern[str] | None:
     """Match the printed "Resultado de la autoliquidación" line of the modelo's negative-return box.
 
     The registry declares the one result box a negative return of the modelo
     states as zero; a modelo it declares none for has no printed result this
     reading can trust.
     """
-    box = negative_receipt_result_casilla_id(modelo)
+    box = negative_receipt_result_casilla_id(modelo, authority=authority)
     if box is None:
         return None
     return re.compile(

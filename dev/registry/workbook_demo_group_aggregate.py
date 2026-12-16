@@ -28,20 +28,19 @@ from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.period import calculation_filing_date
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_template_source import load_workbook_template_source
 
 
 def build_group_aggregate_plan(
-    *, year: int, period: str
+    *, year: int, period: str, authority: ValidatedRegistryAuthority
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
     """Populate declared inputs; obtain every cell and calculation from the compiler."""
-    authority = compiled_bundled_authority()
     revision = select_revision(authority.modelo("353"), filing_year=year, period=period)
     source = load_workbook_template_source(
         "353",
@@ -49,6 +48,7 @@ def build_group_aggregate_plan(
         source_ref=revision.form_layouts[0].design_sources[0].source_ref,
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     values: dict[str, Decimal | str] = {
         "decl.ejercicio": Decimal(year),
@@ -104,6 +104,7 @@ def build_group_aggregate_plan(
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=authority,
         )
         plan = build_template_preview_plan(
             source,
@@ -120,9 +121,11 @@ def build_group_aggregate_plan(
                     "Los importes de ingreso y devolución no se eligen automáticamente.",
                 ),
             ),
+            authority=authority,
         )
         layout = plan_layout(
-            revision, bracket_filter_date=calculation_filing_date(Period.from_year_and_code(year, period))
+            revision,
+            bracket_filter_date=calculation_filing_date(Period.from_year_and_code(year, period), authority=authority),
         )
         addresses = _aggregate_addresses(bindings, layout, revision)
         cells = tuple(
@@ -130,7 +133,7 @@ def build_group_aggregate_plan(
             for cell in plan.value_cells
         )
         plan = SheetExportPlan[SheetTemplatePreviewMetadata].model_validate({**dict(plan), "value_cells": cells})
-        plan = add_template_preview_form(plan, source, illustrative_producer=producer)
+        plan = add_template_preview_form(plan, source, illustrative_producer=producer, authority=authority)
     return source, plan
 
 

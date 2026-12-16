@@ -58,6 +58,7 @@ from cadrumo.core.document_shape import DocumentShape
 from cadrumo.core.draft_discrepancy import DraftDiscrepancyKind
 from cadrumo.core.field_origin import FieldOrigin
 from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.iva_category_catalogue import (
@@ -215,7 +216,9 @@ def test_both_documents_print_the_mention_the_legend_table_matches(
     )
 
 
-def test_a_mention_with_no_repercutido_line_derives_the_reverse_charge(serve, registry_legends) -> None:
+def test_a_mention_with_no_repercutido_line_derives_the_reverse_charge(
+    serve, registry_legends, operation: PinnedAuthorityOperation
+) -> None:
     """The lawful presentation: the mention stands, no tax is charged, the category derives."""
     draft = serve(_LAWFUL, _LAWFUL_REPLY)
 
@@ -230,11 +233,13 @@ def test_a_mention_with_no_repercutido_line_derives_the_reverse_charge(serve, re
         legends=registry_legends,
     )
     assert derivation.outcome is LegendDerivationOutcome.DERIVED
-    assert derivation.category == require_iva_category("domestic_reverse_charge", effective_date=_ON_DATE)
+    assert derivation.category == require_iva_category(
+        "domestic_reverse_charge", effective_date=_ON_DATE, authority=operation
+    )
     assert regime_contradiction_finding(draft, legends=registry_legends) is None
 
 
-def test_the_reverse_charge_is_not_relieved_on_an_establishment_premise() -> None:
+def test_the_reverse_charge_is_not_relieved_on_an_establishment_premise(operation: PinnedAuthorityOperation) -> None:
     """The doctrinal distinction, asserted rather than left incidental.
 
     A reverse charge carries no cuota, which makes it look like the relieving
@@ -245,13 +250,18 @@ def test_the_reverse_charge_is_not_relieved_on_an_establishment_premise() -> Non
     relieved. Admitting reverse charge would withhold a treatment on a premise
     that does not apply to it.
     """
-    relief_categories = registry_category_projection("relief_on_establishment_premise", effective_date=_ON_DATE)
-    assert require_iva_category("domestic_reverse_charge", effective_date=_ON_DATE) not in relief_categories
+    relief_categories = registry_category_projection(
+        "relief_on_establishment_premise", effective_date=_ON_DATE, authority=operation
+    )
+    assert (
+        require_iva_category("domestic_reverse_charge", effective_date=_ON_DATE, authority=operation)
+        not in relief_categories
+    )
     # The membership assertion alone would pass against an empty set, which is
     # the shape that proves nothing about the distinction being drawn.
     assert {
-        require_iva_category("intra_community_supply", effective_date=_ON_DATE),
-        require_iva_category("export_third_country_zero_rated", effective_date=_ON_DATE),
+        require_iva_category("intra_community_supply", effective_date=_ON_DATE, authority=operation),
+        require_iva_category("export_third_country_zero_rated", effective_date=_ON_DATE, authority=operation),
     } == relief_categories
 
 

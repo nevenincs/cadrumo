@@ -55,6 +55,7 @@ from .....domain.calculations.registry.bindings import (
     resolve_available_bound_inputs_by_casilla_id,
 )
 from .....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.ids import RelationId
 from .....domain.calculations.registry.tests.registry_observations import (
     registry_grounded_modelo_observation,
@@ -262,6 +263,7 @@ def _calculate_193(
     filing_year: int,
     relation_values: dict[RelationId, Decimal],
     quarterly_totals: dict[CasillaId, Decimal],
+    authority: GovernedFactSource,
 ) -> tuple[RegistryCalculationResult, int]:
     """Run the REAL 193 annual calculation from resolved relations; return result + count.
 
@@ -278,7 +280,7 @@ def _calculate_193(
     )
     binding_values = {
         **relation_binding_values,
-        **resolve_withholding_binding_values(snapshot.revision, (perceptor_record,)),
+        **resolve_withholding_binding_values(snapshot.revision, (perceptor_record,), authority=authority),
     }
     inputs = {
         **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
@@ -428,7 +430,7 @@ def test_modelo_193_123_reconciliation_enrolls_two_renta_years(tmp_path: Path) -
         prefill_n = resolve_relations_from_local_store(snapshot_193_n, operation=operation, repository=obs_repo)
         resolved_n = {item.relation: item.value for item in prefill_n.values if item.value is not None}
         result_n, _produced_n = _calculate_193(
-            filing_year=_YEAR_N, relation_values=resolved_n, quarterly_totals=expected_n
+            filing_year=_YEAR_N, relation_values=resolved_n, quarterly_totals=expected_n, authority=operation
         )
 
         # Year N+1: same pipeline; Year N observations sit in the store but must
@@ -444,7 +446,7 @@ def test_modelo_193_123_reconciliation_enrolls_two_renta_years(tmp_path: Path) -
         prefill_n1 = resolve_relations_from_local_store(snapshot_193_n1, operation=operation, repository=obs_repo)
         resolved_n1 = {item.relation: item.value for item in prefill_n1.values if item.value is not None}
         result_n1, _produced_n1 = _calculate_193(
-            filing_year=_YEAR_N_PLUS_1, relation_values=resolved_n1, quarterly_totals=expected_n1
+            filing_year=_YEAR_N_PLUS_1, relation_values=resolved_n1, quarterly_totals=expected_n1, authority=operation
         )
 
     # Wiring invariant Year N: the monetary 193 outputs == summed 123 quarterly

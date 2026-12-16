@@ -131,18 +131,18 @@ def _export_schema_provider(operation: PinnedAuthorityOperation, modelo: str, pe
         modelo, filing_year=period.filing_year, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
     )
     return RegistrySchemaAccessor(
-        collections={modelo: collection_from_snapshot(snapshot)},
+        collections={modelo: collection_from_snapshot(snapshot, authority=operation)},
         subviews={modelo: subview_from_snapshot(snapshot)},
         snapshots={modelo: snapshot},
         sources=snapshot.sources,
     )
 
 
-def _planted_provider(snapshot: RegistrySnapshot) -> RegistrySchemaAccessor:
+def _planted_provider(snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation) -> RegistrySchemaAccessor:
     """Serve one isolated snapshot copy through the runtime's own collection and subview projections."""
     modelo = str(snapshot.modelo.id)
     return RegistrySchemaAccessor(
-        collections={modelo: collection_from_snapshot(snapshot)},
+        collections={modelo: collection_from_snapshot(snapshot, authority=operation)},
         subviews={modelo: subview_from_snapshot(snapshot)},
         snapshots={modelo: snapshot},
         sources=snapshot.sources,
@@ -167,7 +167,11 @@ def _export(
     """Run the real path, raising whatever the export refuses with; ``planted`` replaces the edition's snapshot."""
     period = scenario.period
     with bundled_indexed_authority().operation() as operation:
-        provider = _export_schema_provider(operation, modelo, period) if planted is None else _planted_provider(planted)
+        provider = (
+            _export_schema_provider(operation, modelo, period)
+            if planted is None
+            else _planted_provider(planted, operation=operation)
+        )
         revision = provider.get_snapshot(modelo).revision
         draft = build_draft(
             operation=pinned_operation_for_tests(),
@@ -178,12 +182,12 @@ def _export(
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         identity = scenario.product_software_identity_factory
-        software = None if identity is None else identity()
+        software = None if identity is None else identity(operation)
         if output_path is not None:
             export_draft(
                 draft,
                 output_path=output_path,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
                 product_software_identity=software,
                 schema_provider=provider,
@@ -194,7 +198,7 @@ def _export(
         export_draft(
             draft,
             payload_consumer=delivered,
-            producer_snapshot=scenario.producer_snapshot(),
+            producer_snapshot=scenario.producer_snapshot(operation),
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=software,
             schema_provider=provider,
@@ -311,8 +315,8 @@ def test_a_dictionary_layout_holding_a_shared_box_is_refused_like_a_fixed_width_
     period = Period.from_year_and_code(year, "0A")
     scenario = _m200_scenario(year)
     snapshot, (owner,) = _planted(year, _MONEY)
-    with bundled_indexed_authority().operation():
-        provider = _planted_provider(snapshot)
+    with bundled_indexed_authority().operation() as operation:
+        provider = _planted_provider(snapshot, operation=operation)
         planted = canonical_export_layout(snapshot.revision.export_layouts)
         assert planted is not None
         draft = build_draft(
@@ -328,13 +332,14 @@ def test_a_dictionary_layout_holding_a_shared_box_is_refused_like_a_fixed_width_
                 planted.model_copy(update={"format": ExportLayoutFormat.XML_DICTIONARY}),
                 draft=draft,
                 headers={},
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 dictionary_values=None,
                 prior_domiciliation_election=PriorDomiciliationElection.KEEP,
                 product_software_identity=None,
                 xml_aux_version="planted",
                 schema_provider=provider,
                 registry_snapshot=snapshot,
+                authority=operation,
             )
 
     assert caught.value.translated_message == _REFUSAL

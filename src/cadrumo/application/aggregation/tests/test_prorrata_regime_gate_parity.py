@@ -26,6 +26,7 @@ from cadrumo.core.prorrata_register import ProrrataProvisionalProvenance, Prorra
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.prorrata_register_catalogue import (
     regime_apportions_deduction,
     resolve_prorrata_register_catalogue,
@@ -91,13 +92,17 @@ def test_the_iva_gate_follows_the_shared_predicate_for_every_regime(
             _register(regime), _EJERCICIO, sector_id=None, operation=_authority_operation_for_test
         )
 
-        assert (apportionment is not None) is regime_apportions_deduction(regime)
+        assert (apportionment is not None) is regime_apportions_deduction(
+            regime, authority=_authority_operation_for_test
+        )
         if apportionment is not None:
             assert apportionment.percentage == _PERCENTAGE
             assert apportionment.regime == regime
 
 
-def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all() -> None:
+def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Co-presence is what makes the IVA site's extra provenance test a no-op.
 
     The resolver skips any candidate missing either field, so the result is
@@ -114,11 +119,11 @@ def test_a_percentage_and_its_provenance_are_resolved_together_or_not_at_all() -
         source_observation_ref="303:2025:4T",
         source_registry_snapshot_refs=(_prior_m303_snapshot_ref(),),
     )
-    resolved = resolve_provisional_percentage((entry,))
+    resolved = resolve_provisional_percentage((entry,), authority=operation)
     assert (resolved.percentage is None) is (resolved.provenance is None)
 
     without_percentage = entry.model_copy(update={"provisional_percentage": None})
-    unresolved = resolve_provisional_percentage((without_percentage,))
+    unresolved = resolve_provisional_percentage((without_percentage,), authority=operation)
     assert unresolved.percentage is None
     assert unresolved.provenance is None
 
@@ -144,7 +149,9 @@ def test_an_entry_recording_a_regime_but_no_percentage_yields_no_apportionment()
             ),
         )
 
-        assert regime_apportions_deduction(ProrrataRegisterRegime.from_registry("general"))
+        assert regime_apportions_deduction(
+            ProrrataRegisterRegime.from_registry("general"), authority=_authority_operation_for_test
+        )
         assert (
             sector_scoped_apportionment(register, _EJERCICIO, sector_id=None, operation=_authority_operation_for_test)
             is None
@@ -162,7 +169,9 @@ def test_an_absent_entry_yields_no_apportionment() -> None:
         )
 
 
-def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_the_source_mesh() -> None:
+def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_the_source_mesh(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The provisional 64 % does not stand in: the row is held and names itself, and its figure stays out."""
     row = iva_transaction(
         "prorrata-row",
@@ -183,6 +192,7 @@ def test_a_year_without_its_definitive_prorrata_holds_the_annual_return_through_
         rows=(row,),
         year=_DECLARED,
         prorrata_register=_register(ProrrataRegisterRegime.from_registry("general"), ejercicio=_DECLARED),
+        operation=operation,
     )
 
     held_back = [item for item in resolution.diagnostics if item.reason == "source_domain_not_ready"]

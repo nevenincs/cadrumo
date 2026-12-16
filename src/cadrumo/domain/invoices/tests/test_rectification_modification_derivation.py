@@ -36,14 +36,15 @@ import pytest
 
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.governed_fact_boundary import authority_context
 from ...calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind
 from ..enums import InvoiceClass, IvaRate, PaymentStatus
-from ..models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, validate_invoice
 from ..rectification_modification import (
     RectificationModificationRefusal,
     derive_rectification_modification,
@@ -58,10 +59,10 @@ _RATE_10 = IvaRate.from_registry("RATE_10")
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Derive under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _line(*, base: Decimal, cuota: Decimal, rate: IvaRate = _RATE_21) -> InvoiceLine:
@@ -104,12 +105,14 @@ def _invoice(
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(overrides)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _rectificativa(*, method: str, direction: str, **overrides: Any) -> Invoice:
+def _rectificativa(*, method: str, direction: str, authority: GovernedFactSource, **overrides: Any) -> Invoice:
     """One complete rectificativa: the facts its side needs, stated as the registry declares them."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     payload: dict[str, Any] = {
         "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
         "series": "R",
@@ -124,23 +127,23 @@ def _rectificativa(*, method: str, direction: str, **overrides: Any) -> Invoice:
     return _invoice(**payload)
 
 
-def _methods() -> tuple[str, str]:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _methods(*, authority: GovernedFactSource) -> tuple[str, str]:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return str(catalogue.diferencia_token), str(catalogue.sustitucion_token)
 
 
-def _directions() -> tuple[str, str]:
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+def _directions(*, authority: GovernedFactSource) -> tuple[str, str]:
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=authority)
     return str(catalogue.minoracion_token), str(catalogue.aumento_token)
 
 
 def test_a_difference_minoracion_is_the_documents_own_lines_made_negative(operation: GovernedFactSource) -> None:
     """Art. 15.5's first reading: the printed figures ARE the modification, signed by the direction."""
-    diferencia, _ = _methods()
-    minoracion, _ = _directions()
+    diferencia, _ = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
 
     derived = derive_rectification_modification(
-        _rectificativa(method=diferencia, direction=minoracion), authority=operation
+        _rectificativa(method=diferencia, direction=minoracion, authority=operation), authority=operation
     )
 
     assert derived.refusal is None
@@ -156,11 +159,11 @@ def test_a_difference_minoracion_is_the_documents_own_lines_made_negative(operat
 
 def test_a_difference_aumento_is_the_same_lines_made_positive(operation: GovernedFactSource) -> None:
     """The same printed figures, the other direction: nothing but the sign differs."""
-    diferencia, _ = _methods()
-    _, aumento = _directions()
+    diferencia, _ = _methods(authority=operation)
+    _, aumento = _directions(authority=operation)
 
     derived = derive_rectification_modification(
-        _rectificativa(method=diferencia, direction=aumento), authority=operation
+        _rectificativa(method=diferencia, direction=aumento, authority=operation), authority=operation
     )
 
     modification = derived.modification
@@ -173,9 +176,9 @@ def test_the_record_keeps_its_non_negative_magnitudes_whatever_the_derivation_si
     operation: GovernedFactSource,
 ) -> None:
     """The sign exists only in the derived modification, never on the stored invoice."""
-    diferencia, _ = _methods()
-    minoracion, _ = _directions()
-    invoice = _rectificativa(method=diferencia, direction=minoracion)
+    diferencia, _ = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
+    invoice = _rectificativa(method=diferencia, direction=minoracion, authority=operation)
 
     derived = derive_rectification_modification(invoice, authority=operation)
 
@@ -187,13 +190,14 @@ def test_the_record_keeps_its_non_negative_magnitudes_whatever_the_derivation_si
 
 def test_a_substitution_is_the_substitute_minus_the_original(operation: GovernedFactSource) -> None:
     """Art. 15.5's second reading: 800.00 replacing 1000.00 modifies by -200.00 and -42.00."""
-    _, sustitucion = _methods()
-    minoracion, _ = _directions()
+    _, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
     original = _invoice(lines=(_line(base=Decimal("1000.00"), cuota=Decimal("210.00")),))
     substitute = _rectificativa(
         method=sustitucion,
         direction=minoracion,
         lines=(_line(base=Decimal("800.00"), cuota=Decimal("168.00")),),
+        authority=operation,
     )
 
     derived = derive_rectification_modification(substitute, originals=(original,), authority=operation)
@@ -207,8 +211,8 @@ def test_a_substitution_is_the_substitute_minus_the_original(operation: Governed
 
 def test_a_substitution_moves_only_the_rate_whose_figures_changed(operation: GovernedFactSource) -> None:
     """Per rate, not in total: an untouched tier contributes no row at all."""
-    _, sustitucion = _methods()
-    minoracion, _ = _directions()
+    _, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
     unchanged = _line(base=Decimal("500.00"), cuota=Decimal("50.00"), rate=_RATE_10)
     original = _invoice(
         lines=(_line(base=Decimal("1000.00"), cuota=Decimal("210.00")), unchanged),
@@ -217,6 +221,7 @@ def test_a_substitution_moves_only_the_rate_whose_figures_changed(operation: Gov
         method=sustitucion,
         direction=minoracion,
         lines=(_line(base=Decimal("800.00"), cuota=Decimal("168.00")), unchanged),
+        authority=operation,
     )
 
     derived = derive_rectification_modification(substitute, originals=(original,), authority=operation)
@@ -230,11 +235,11 @@ def test_a_substitution_moves_only_the_rate_whose_figures_changed(operation: Gov
 
 def test_a_substitution_with_no_original_in_the_catalogue_refuses(operation: GovernedFactSource) -> None:
     """There is nothing to subtract from, so no modification is derived and none is guessed."""
-    _, sustitucion = _methods()
-    minoracion, _ = _directions()
+    _, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
 
     derived = derive_rectification_modification(
-        _rectificativa(method=sustitucion, direction=minoracion), authority=operation
+        _rectificativa(method=sustitucion, direction=minoracion, authority=operation), authority=operation
     )
 
     assert derived.modification is None
@@ -245,14 +250,15 @@ def test_a_substitution_whose_original_is_ambiguous_refuses_and_counts_the_candi
     operation: GovernedFactSource,
 ) -> None:
     """Two catalogue invoices answer to the named number, so which figures it replaces is unresolved."""
-    _, sustitucion = _methods()
-    minoracion, _ = _directions()
+    _, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
     first = _invoice(lines=(_line(base=Decimal("1000.00"), cuota=Decimal("210.00")),))
     second = _invoice(series="B", lines=(_line(base=Decimal("900.00"), cuota=Decimal("189.00")),))
     substitute = _rectificativa(
         method=sustitucion,
         direction=minoracion,
         lines=(_line(base=Decimal("800.00"), cuota=Decimal("168.00")),),
+        authority=operation,
     )
 
     derived = derive_rectification_modification(substitute, originals=(first, second), authority=operation)
@@ -266,13 +272,14 @@ def test_a_substitution_whose_difference_runs_against_the_recorded_direction_ref
     operation: GovernedFactSource,
 ) -> None:
     """Both describe the same document, so a contradiction is reported rather than resolved."""
-    _, sustitucion = _methods()
-    minoracion, _ = _directions()
+    _, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
     original = _invoice(lines=(_line(base=Decimal("800.00"), cuota=Decimal("168.00")),))
     substitute = _rectificativa(
         method=sustitucion,
         direction=minoracion,
         lines=(_line(base=Decimal("1000.00"), cuota=Decimal("210.00")),),
+        authority=operation,
     )
 
     derived = derive_rectification_modification(substitute, originals=(original,), authority=operation)
@@ -283,14 +290,15 @@ def test_a_substitution_whose_difference_runs_against_the_recorded_direction_ref
 
 def test_a_recargo_de_equivalencia_takes_the_same_sign_as_the_cuota_it_rides_on(operation: GovernedFactSource) -> None:
     """LIVA art. 161 has the recargo repercutido beside the cuota, so it moves with it."""
-    diferencia, _ = _methods()
-    minoracion, _ = _directions()
+    diferencia, _ = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
     rectificativa = _rectificativa(
         kind=InvoiceKind.ISSUED,
         method=diferencia,
         direction=minoracion,
         document_received_on=None,
         recargo_amount=Decimal("5.20"),
+        authority=operation,
     )
 
     derived = derive_rectification_modification(rectificativa, authority=operation)
@@ -303,9 +311,11 @@ def test_a_recargo_de_equivalencia_takes_the_same_sign_as_the_cuota_it_rides_on(
 
 def test_a_rectificativa_missing_a_fact_its_side_needs_derives_nothing(operation: GovernedFactSource) -> None:
     """The method is what says what the figures mean, so an absent fact is a refusal, not a default."""
-    diferencia, _ = _methods()
-    minoracion, _ = _directions()
-    without_cause = _rectificativa(method=diferencia, direction=minoracion, rectification_cause=None)
+    diferencia, _ = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
+    without_cause = _rectificativa(
+        method=diferencia, direction=minoracion, rectification_cause=None, authority=operation
+    )
 
     derived = derive_rectification_modification(without_cause, authority=operation)
 

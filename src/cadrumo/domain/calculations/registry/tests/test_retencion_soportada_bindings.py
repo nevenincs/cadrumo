@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from .....core.aggregation import BindingAggregation, BindingAggregationOp, BindingSourceKind
 from .....core.casilla_id import validated_casilla_id
 from .....core.retencion_soportada import RetencionSoportadaCantidad, RetencionSoportadaClase
+from ..authority import PinnedAuthorityOperation
 from ..binding_provider_registration import (
     RouteOwnership,
     registration_for,
@@ -137,9 +138,11 @@ def test_the_registration_is_filing_grade_on_payer_certificate_operator_input_an
     assert registration.admits_aeat_prefill is False
 
 
-def test_a_clean_binding_passes_its_validator_and_registration() -> None:
+def test_a_clean_binding_passes_its_validator_and_registration(registry_authority: PinnedAuthorityOperation) -> None:
     binding = _binding()
-    assert registration_for(BindingSourceKind.RETENCION_SOPORTADA).validator(binding) == []
+    assert (
+        registration_for(BindingSourceKind.RETENCION_SOPORTADA).validator(binding, authority=registry_authority) == []
+    )
     assert validate_binding_against_registration(binding) == ()
 
 
@@ -151,8 +154,10 @@ def test_a_clean_binding_passes_its_validator_and_registration() -> None:
         (_binding(op=BindingAggregationOp.COPY), "must be sum"),
     ],
 )
-def test_the_family_validator_refuses_each_isolated_shape_defect(binding: BindingDefinition, fragment: str) -> None:
-    failures = registration_for(BindingSourceKind.RETENCION_SOPORTADA).validator(binding)
+def test_the_family_validator_refuses_each_isolated_shape_defect(
+    binding: BindingDefinition, fragment: str, registry_authority: PinnedAuthorityOperation
+) -> None:
+    failures = registration_for(BindingSourceKind.RETENCION_SOPORTADA).validator(binding, authority=registry_authority)
     assert any(fragment in failure for failure in failures), failures
 
 

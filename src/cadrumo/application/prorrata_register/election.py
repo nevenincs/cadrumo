@@ -18,6 +18,7 @@ from enum import StrEnum
 
 from ...core.errors.hierarchy import CadrumoError
 from ...core.prorrata_register import ProrrataProvisionalProvenance
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     prorrata_electable_provenances,
     prorrata_referenced_provenances,
@@ -46,15 +47,14 @@ class ProrrataElectionError(CadrumoError):
 
 
 def validate_prorrata_election(
-    *,
-    provenance: ProrrataProvisionalProvenance,
-    reference: str | None,
+    *, provenance: ProrrataProvisionalProvenance, reference: str | None, authority: GovernedFactSource
 ) -> tuple[ProrrataProvisionalProvenance, str | None]:
     """Check one declared provenance and its reference against art. 105.
 
     Args:
         provenance: The provenance the operator declared.
         reference: The authorisation or proposal reference, when supplied.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The provenance and reference as they should be recorded.
@@ -64,14 +64,14 @@ def validate_prorrata_election(
             declarable, when a document-backed provenance carries no reference,
             or when a reference accompanies a provenance that has none.
     """
-    electable = prorrata_electable_provenances()
+    electable = prorrata_electable_provenances(authority=authority)
     if provenance not in electable:
         accepted = ", ".join(member.value for member in electable)
         raise ProrrataElectionError(
             ProrrataElectionRefusal.PROVENANCE_NOT_ELECTABLE,
             f"provenance {provenance.value!r} is computed rather than declarable; accepted: {accepted}",
         )
-    referenced = provenance in prorrata_referenced_provenances()
+    referenced = provenance in prorrata_referenced_provenances(authority=authority)
     if referenced and (reference is None or not reference.strip()):
         raise ProrrataElectionError(
             ProrrataElectionRefusal.REFERENCE_REQUIRED,

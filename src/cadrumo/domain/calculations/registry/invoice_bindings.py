@@ -44,6 +44,7 @@ from .schema_base import coerce_enum_member
 from .schema_exports import ExportFieldDataType
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -427,7 +428,7 @@ _OPERATOR_CLAVE_PERIOD_ONLY_FIELDS: frozenset[str] = frozenset(
 _OPTIONAL_ONLY_INVOICE_ROW_FIELDS: frozenset[str] = frozenset[str]()
 
 
-def validate_invoice_binding(binding: BindingDefinition) -> list[str]:
+def validate_invoice_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate an invoice-source binding at registry-build time.
 
     Accumulating ``list[str]`` validator: validates the selector against
@@ -612,6 +613,7 @@ def resolve_invoice_family_row_values(
     observations_for_binding: Callable[[BindingDefinition], tuple[InvoiceObservation, ...]],
     cohort_by_source: bool,
     m347_threshold_filter: Callable[[tuple[InvoiceObservation, ...]], tuple[InvoiceObservation, ...]],
+    authority: GovernedFactSource,
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Resolve row-producer bindings on a :class:`ModeloRevision` for one invoice family into per-row values.
 
@@ -649,6 +651,7 @@ def resolve_invoice_family_row_values(
                 members,
                 observations_for_binding,
                 m347_threshold_filter=m347_threshold_filter,
+                authority=authority,
             ),
         )
     return resolved
@@ -707,6 +710,7 @@ def _resolve_invoice_row_cohort(
     observations_for_binding: Callable[[BindingDefinition], tuple[InvoiceObservation, ...]],
     *,
     m347_threshold_filter: Callable[[tuple[InvoiceObservation, ...]], tuple[InvoiceObservation, ...]],
+    authority: GovernedFactSource,
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Materialize one cohort and project each member's requested row field."""
     sample_binding, sample_selector = members[0]
@@ -722,6 +726,7 @@ def _resolve_invoice_row_cohort(
         grouping,
         scope_filtered,
         m347_threshold_filter=m347_threshold_filter,
+        authority=authority,
     )
     resolved: dict[tuple[BindingId, int], Decimal | str] = {}
     for binding, selector in members:
@@ -745,6 +750,7 @@ def resolve_invoice_binding_values(
     observations: Iterable[InvoiceObservation],
     *,
     effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, Decimal]:
     """Resolve scalar invoice-source bindings into Decimal aggregates.
 
@@ -756,13 +762,15 @@ def resolve_invoice_binding_values(
         observations: Invoice ledger lines to aggregate over.
         effective_date: Filing-period date used by governed operation claves
             and M347 declarante-summary thresholds when those facts are present.
+        authority: Pinned governed facts the operation claves and thresholds resolve from.
     """
     available = tuple(observations)
-    _validate_invoice_operation_claves(revision, available, effective_date=effective_date)
+    _validate_invoice_operation_claves(revision, available, effective_date=effective_date, authority=authority)
     m347_summary_values, invoice_family_revision = _resolve_m347_declarante_summary_values(
         revision,
         available,
         effective_date=effective_date,
+        authority=authority,
     )
     invoice_family_values = resolve_invoice_family_scalar_values(
         invoice_family_revision,
@@ -779,6 +787,7 @@ def resolve_invoice_binding_row_values(
     *,
     effective_date: date | None = None,
     party_name_refusals: PartyNameRefusals | None = None,
+    authority: GovernedFactSource,
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Resolve row-producer invoice bindings into per-row indexed values.
 
@@ -799,6 +808,8 @@ def resolve_invoice_binding_row_values(
         party_name_refusals: Receives each party-name slot left without
             content because its party has no declared filing name that the
             slot's design rule composes within the slot's width.
+        authority: Pinned governed facts the operation claves, thresholds and
+            identification codes resolve from.
 
     A ``party_filing_name`` row cell holds the declared name composed by the
     composition rule and width of the layout field that files the binding. A
@@ -806,7 +817,7 @@ def resolve_invoice_binding_row_values(
     invoice's printed name.
     """
     available = tuple(observations)
-    _validate_invoice_operation_claves(revision, available, effective_date=effective_date)
+    _validate_invoice_operation_claves(revision, available, effective_date=effective_date, authority=authority)
     rows = resolve_invoice_family_row_values(
         revision,
         source_kinds=INVOICE_BINDING_SOURCE_KINDS,
@@ -816,7 +827,9 @@ def resolve_invoice_binding_row_values(
         m347_threshold_filter=lambda candidates: _m347_row_family_threshold_filter(
             candidates,
             effective_date=_require_m347_effective_date(effective_date),
+            authority=authority,
         ),
+        authority=authority,
     )
     composed = file_party_names(
         revision,
@@ -825,7 +838,7 @@ def resolve_invoice_binding_row_values(
         name_bindings=_party_name_bindings(revision),
         refusals=party_name_refusals,
     )
-    return normalise_m349_nif_export_rows(composed)
+    return normalise_m349_nif_export_rows(composed, authority=authority)
 
 
 def _party_name_bindings(revision: ModeloRevision) -> frozenset[BindingId]:
@@ -839,7 +852,11 @@ def _party_name_bindings(revision: ModeloRevision) -> frozenset[BindingId]:
 
 
 def _validate_invoice_operation_claves(
-    revision: ModeloRevision, observations: tuple[InvoiceObservation, ...], *, effective_date: date | None
+    revision: ModeloRevision,
+    observations: tuple[InvoiceObservation, ...],
+    *,
+    effective_date: date | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse undeclared input letters at the filing-period calculation boundary."""
     checked: set[tuple[BindingSourceKind, str]] = set()
@@ -851,7 +868,7 @@ def _validate_invoice_operation_claves(
                 continue
             checked.add((binding.source, family[0]))
             _validate_observation_clave_family(
-                _observations_for_binding_source(observations, binding), *family, effective_date
+                _observations_for_binding_source(observations, binding), *family, effective_date, authority=authority
             )
 
 
@@ -883,6 +900,8 @@ def _validate_observation_clave_family(
     role: str,
     field: Literal["operation_clave", "intracommunity_clave"],
     effective_date: date | None,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     present = [
         (
@@ -894,10 +913,10 @@ def _validate_observation_clave_family(
     present = [(invoice_id, value) for invoice_id, value in present if value is not None]
     if not present:
         return
-    modelo = form_for_role(role)
+    modelo = form_for_role(role, authority=authority)
     if effective_date is None:
         raise RegistryValidationError(f"{modelo} invoice operation claves require a filing-period date")
-    vocabulary = resolve_counterpart_operation_claves(modelo, effective_date=effective_date)
+    vocabulary = resolve_counterpart_operation_claves(modelo, effective_date=effective_date, authority=authority)
     for invoice_id, value in present:
         if value not in vocabulary:
             raise RegistryValidationError(
@@ -933,6 +952,7 @@ def _resolve_m347_declarante_summary_values(
     available: tuple[InvoiceObservation, ...],
     *,
     effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[dict[BindingId, Decimal], ModeloRevision]:
     """Resolve the Modelo 347 type 1 totals from the type 2 records they summarise.
 
@@ -975,7 +995,9 @@ def _resolve_m347_declarante_summary_values(
             m347_threshold_filter=lambda candidates: _m347_row_family_threshold_filter(
                 candidates,
                 effective_date=filing_date,
+                authority=authority,
             ),
+            authority=authority,
         )
         resolved[binding.id] = _m347_declarante_total(binding, selector, records)
     return resolved, revision.model_copy(update={"bindings": tuple(invoice_family_bindings)})
@@ -1010,6 +1032,7 @@ def _m347_row_family_threshold_filter(
     observations: tuple[InvoiceObservation, ...],
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceObservation, ...]:
     """Keep the observations whose (counterparty, threshold bucket) passes its floor.
 
@@ -1025,7 +1048,7 @@ def _m347_row_family_threshold_filter(
     An observation without an operation_clave is not an M347 operation: it
     adds to no bucket and is dropped, exactly as the row builder skips it.
     """
-    declarable = m347_declarable_set(observations, effective_date=effective_date)
+    declarable = m347_declarable_set(observations, effective_date=effective_date, authority=authority)
     return tuple(
         observation
         for observation in observations
@@ -1038,6 +1061,7 @@ def m347_declarable_set(
     observations: tuple[InvoiceObservation, ...],
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> M347DeclarableSet:
     """Sum each counterparty's gross M347 amount per clave and judge it by bucket.
 
@@ -1052,6 +1076,7 @@ def m347_declarable_set(
         observations: Invoice observations; those without an operation_clave
             are not M347 operations and add to no total.
         effective_date: Filing-period date selecting the bucket and floor facts.
+        authority: Pinned governed facts holding the bucket and floor facts.
 
     Returns:
         The declarable set for these observations.
@@ -1063,7 +1088,7 @@ def m347_declarable_set(
         key = (observation.party_tax_id, observation.operation_clave)
         amount = Decimal("0") if observation.earlier_year_modification else _invoice_total_amount(observation)
         clave_totals[key] = clave_totals.get(key, Decimal("0")) + amount
-    return m347_declarable_party_buckets(clave_totals, effective_date=effective_date)
+    return m347_declarable_party_buckets(clave_totals, effective_date=effective_date, authority=authority)
 
 
 def _require_m347_effective_date(effective_date: date | None) -> date:

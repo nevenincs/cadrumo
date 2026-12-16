@@ -39,6 +39,8 @@ from .....application.storage.calc_sheets.records import (
 from .....application.storage.calc_sheets.theme import ROLE_STYLES, WORKBOOK_FONT_FAMILY, StyleRole
 from .....core.errors.hierarchy import InternalInvariantError
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from ..calc_sheets_xlsx import materialize_export_plan, unrendered_plan_facets
 
@@ -98,12 +100,12 @@ def _m303_snapshot() -> RegistrySnapshot:
     return published_snapshot("303", filing_year=2025, period="1T", on=date(2025, 4, 1))
 
 
-def _m130_plan() -> SheetExportPlan:
-    return build_export_plan(_m130_snapshot())
+def _m130_plan(*, authority: GovernedFactSource) -> SheetExportPlan:
+    return build_export_plan(_m130_snapshot(), authority=authority)
 
 
-def _m303_plan() -> SheetExportPlan:
-    return build_export_plan(_m303_snapshot())
+def _m303_plan(*, authority: GovernedFactSource) -> SheetExportPlan:
+    return build_export_plan(_m303_snapshot(), authority=authority)
 
 
 def _loaded(payload: bytes) -> Workbook:
@@ -116,15 +118,15 @@ def _cell_at(book: Workbook, address: SheetCellAddress) -> Cell:
     return cell
 
 
-def test_workbook_carries_every_plan_tab_in_plan_order() -> None:
-    plan = _m130_plan()
+def test_workbook_carries_every_plan_tab_in_plan_order(operation: PinnedAuthorityOperation) -> None:
+    plan = _m130_plan(authority=operation)
     book = _loaded(materialize_export_plan(plan))
 
     assert book.sheetnames == [tab.value for tab in plan.tabs]
 
 
-def test_computed_casilla_arrives_as_a_live_formula_with_its_number_format() -> None:
-    plan = _m130_plan()
+def test_computed_casilla_arrives_as_a_live_formula_with_its_number_format(operation: PinnedAuthorityOperation) -> None:
+    plan = _m130_plan(authority=operation)
     formula_cell = next(cell for cell in plan.formula_cells if cell.address.tab is TabName.CALCULOS)
     pattern = next(
         number_format.pattern for number_format in plan.number_formats if number_format.address == formula_cell.address
@@ -139,12 +141,12 @@ def test_computed_casilla_arrives_as_a_live_formula_with_its_number_format() -> 
     assert written.number_format == "[$-C0A]" + pattern
 
 
-def test_seeded_money_input_arrives_as_a_number_under_its_declared_format() -> None:
+def test_seeded_money_input_arrives_as_a_number_under_its_declared_format(operation: PinnedAuthorityOperation) -> None:
     # A money input written as text would defeat both its number format and every
     # formula reading it, so the offline transport writes the Decimal itself
     # rather than the fixed-point text the online transport has to send.
     snapshot = _m303_snapshot()
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     money_addresses = {
         number_format.address for number_format in plan.number_formats if number_format.data_type == "money"
     }
@@ -160,6 +162,7 @@ def test_seeded_money_input_arrives_as_a_number_under_its_declared_format() -> N
         operator_inputs=OperatorInputs(
             values=(OperatorInput(casilla_id=seeded_cell.casilla_id, value=Decimal("1234.56")),),
         ),
+        authority=operation,
     )
     written = _cell_at(_loaded(materialize_export_plan(seeded_plan)), seeded_cell.address)
 
@@ -170,8 +173,8 @@ def test_seeded_money_input_arrives_as_a_number_under_its_declared_format() -> N
     assert written.number_format == '[$-C0A]#,##0.00" €"'
 
 
-def test_header_band_renders_the_shared_palette_and_font() -> None:
-    plan = _m130_plan()
+def test_header_band_renders_the_shared_palette_and_font(operation: PinnedAuthorityOperation) -> None:
+    plan = _m130_plan(authority=operation)
     header = next(
         styled
         for styled in plan.styled_ranges
@@ -189,8 +192,8 @@ def test_header_band_renders_the_shared_palette_and_font() -> None:
     assert plan.font_family == WORKBOOK_FONT_FAMILY
 
 
-def test_declared_frozen_view_filter_and_width_reach_the_worksheet() -> None:
-    plan = _m303_plan()
+def test_declared_frozen_view_filter_and_width_reach_the_worksheet(operation: PinnedAuthorityOperation) -> None:
+    plan = _m303_plan(authority=operation)
     frozen = next(view for view in plan.frozen_views if view.tab is TabName.ENTRADAS)
     auto_filter = next(item for item in plan.auto_filters if item.tab is TabName.ENTRADAS)
     width = next(item for item in plan.column_widths if item.tab is TabName.ENTRADAS and item.column == 1)
@@ -204,8 +207,8 @@ def test_declared_frozen_view_filter_and_width_reach_the_worksheet() -> None:
     assert sheet.print_title_rows == f"$1:${frozen.frozen_rows}"
 
 
-def test_only_the_declared_tabs_are_protected_and_inputs_stay_editable() -> None:
-    plan = _m303_plan()
+def test_only_the_declared_tabs_are_protected_and_inputs_stay_editable(operation: PinnedAuthorityOperation) -> None:
+    plan = _m303_plan(authority=operation)
     declared = {region.tab for region in plan.protected_ranges}
 
     book = _loaded(materialize_export_plan(plan))
@@ -220,8 +223,8 @@ def test_only_the_declared_tabs_are_protected_and_inputs_stay_editable() -> None
     assert book[TabName.CALCULOS.value].protection.password is None
 
 
-def test_constraint_reaches_its_cell_as_validation_and_legal_grounding() -> None:
-    plan = _m303_plan()
+def test_constraint_reaches_its_cell_as_validation_and_legal_grounding(operation: PinnedAuthorityOperation) -> None:
+    plan = _m303_plan(authority=operation)
     constraint = next(item for item in plan.cell_constraints if item.resolved_bounds() != (None, None))
     lower, _upper = constraint.resolved_bounds()
     assert lower is not None
@@ -240,8 +243,8 @@ def test_constraint_reaches_its_cell_as_validation_and_legal_grounding() -> None
     assert validations[0].formula1 == format(lower, "f")
 
 
-def test_identity_stamps_are_carried_as_custom_document_properties() -> None:
-    plan = _m130_plan()
+def test_identity_stamps_are_carried_as_custom_document_properties(operation: PinnedAuthorityOperation) -> None:
+    plan = _m130_plan(authority=operation)
 
     book = _loaded(materialize_export_plan(plan))
     properties = cast("_WorkbookCustomProperties", book).custom_doc_props
@@ -253,10 +256,12 @@ def test_identity_stamps_are_carried_as_custom_document_properties() -> None:
 
 
 @pytest.mark.parametrize("modelo", ["130", "303"])
-def test_materializing_one_plan_twice_yields_identical_bytes(modelo: str) -> None:
+def test_materializing_one_plan_twice_yields_identical_bytes(modelo: str, operation: PinnedAuthorityOperation) -> None:
     # Byte determinism is what lets a caller content-address the artefact: the
     # workbook's timestamps come from the plan, never from the clock.
-    plan = build_export_plan(published_snapshot(modelo, filing_year=2025, period="1T", on=date(2025, 4, 1)))
+    plan = build_export_plan(
+        published_snapshot(modelo, filing_year=2025, period="1T", on=date(2025, 4, 1)), authority=operation
+    )
 
     first = materialize_export_plan(plan)
     second = materialize_export_plan(plan)
@@ -264,8 +269,8 @@ def test_materializing_one_plan_twice_yields_identical_bytes(modelo: str) -> Non
     assert first == second
 
 
-def test_export_timestamp_rather_than_the_clock_dates_the_workbook() -> None:
-    plan = _m130_plan()
+def test_export_timestamp_rather_than_the_clock_dates_the_workbook(operation: PinnedAuthorityOperation) -> None:
+    plan = _m130_plan(authority=operation)
 
     book = _loaded(materialize_export_plan(plan))
 
@@ -309,7 +314,7 @@ def test_materializer_refuses_a_plan_declaring_a_facet_it_cannot_render() -> Non
     assert raised.value.context == {"unrendered_facets": "signature_block"}
 
 
-def test_a_plan_whose_facets_are_all_rendered_is_not_refused() -> None:
+def test_a_plan_whose_facets_are_all_rendered_is_not_refused(operation: PinnedAuthorityOperation) -> None:
     # The refusal above must not come from refusing every plan: the live schema
     # passes the same gate in the same suite.
-    assert materialize_export_plan(_m130_plan())
+    assert materialize_export_plan(_m130_plan(authority=operation))

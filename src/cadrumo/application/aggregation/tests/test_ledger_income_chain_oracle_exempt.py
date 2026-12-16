@@ -53,6 +53,8 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from ....core.aggregation import LedgerIncomeGrounding, LedgerWithholdingDerivation
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     ledger_renta_withholding_derivation_partition,
     resolve_ledger_renta_income_aggregation_binding_values,
@@ -71,6 +73,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -147,16 +157,19 @@ def _invoice_row(*, declares_substrate: bool) -> Transaction:
     )
 
 
-def _aggregated(*, declares_substrate: bool):
+def _aggregated(*, declares_substrate: bool, authority: GovernedFactSource):
     """Drive one invoice through the production aggregation link of the chain."""
     return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions((_invoice_row(declares_substrate=declares_substrate),)),
+        TransactionCatalogue.from_transactions(
+            (_invoice_row(declares_substrate=declares_substrate),), authority=authority
+        ),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
 
@@ -182,16 +195,18 @@ def test_the_declared_category_is_what_makes_the_cuota_zero() -> None:
     table rather than testing for nullness is what separates them, so the
     premise is asserted rather than assumed.
     """
-    assert category_cuota_is_zero_by_law(IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    assert category_cuota_is_zero_by_law(
+        IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
+    )
     assert not category_cuota_is_zero_by_law(
-        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE
+        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
     )
 
 
-def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None:
+def test_the_declared_invoice_reaches_casilla_01_as_its_published_base(operation: PinnedAuthorityOperation) -> None:
     """Casilla 01 receives the full 1000 ingresos integros, not the 850 banked."""
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=operation)
 
     assert aggregation.issues == ()
     assert len(aggregation.observations) == 1
@@ -205,7 +220,7 @@ def test_the_declared_invoice_reaches_casilla_01_as_its_published_base() -> None
     assert resolved[_INGRESOS_BINDING] != _CASH, "casilla 01 is pre-retencion, not what the bank credited"
 
 
-def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure() -> None:
+def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure(operation: PinnedAuthorityOperation) -> None:
     """The recovered retencion equals the statutory 15 % of the base.
 
     This is the recovery the old both-fields precondition made impossible: no
@@ -228,12 +243,12 @@ def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure() -> 
     case.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=operation)
 
     recovered = aggregation.observations[0].withheld_amount
-    statutory = (_BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE).general_rate).quantize(
-        Decimal("0.01")
-    )
+    statutory = (
+        _BASE * load_retencion_actividades_rates(effective_date=_VALUE_DATE, authority=operation).general_rate
+    ).quantize(Decimal("0.01"))
 
     assert recovered == statutory
     assert recovered == _RETENCION
@@ -249,7 +264,7 @@ def test_the_exempt_invoice_recovers_its_retencion_at_the_statutory_figure() -> 
     assert partition.unresolved_observations == ()
 
 
-def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
+def test_the_declared_invoice_raises_no_ungrounded_advisory(operation: PinnedAuthorityOperation) -> None:
     """A fully declared exempt invoice must not fire the advisory.
 
     Cuota-less is not substrate-less. An exempt row that declares its base has
@@ -258,14 +273,16 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory() -> None:
     fastest way to train an operator to ignore the case below.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=True)
+    aggregation = _aggregated(declares_substrate=True, authority=operation)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 
     assert screened.observations == ()
 
 
-def test_the_unrecorded_invoice_under_declares_by_exactly_the_withheld_amount() -> None:
+def test_the_unrecorded_invoice_under_declares_by_exactly_the_withheld_amount(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Without its base, casilla 01 falls to the cash and the credit is lost.
 
     The shortfall is not incidental: casilla 01 loses exactly what the payer
@@ -280,7 +297,7 @@ def test_the_unrecorded_invoice_under_declares_by_exactly_the_withheld_amount() 
     an undeterminable retencion indistinguishable from a recovered one.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=operation)
 
     assert len(aggregation.observations) == 1
     observation = aggregation.observations[0]
@@ -299,7 +316,7 @@ def test_the_unrecorded_invoice_under_declares_by_exactly_the_withheld_amount() 
     )
 
 
-def test_the_under_declaration_is_surfaced_rather_than_silently_folded() -> None:
+def test_the_under_declaration_is_surfaced_rather_than_silently_folded(operation: PinnedAuthorityOperation) -> None:
     """The under-declaring row fires the advisory, naming the disturbed fact.
 
     This is the only thing standing between the exempt freelancer and a
@@ -308,7 +325,7 @@ def test_the_under_declaration_is_surfaced_rather_than_silently_folded() -> None
     firing IS the closure of the under-declaration direction.
     """
     revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False)
+    aggregation = _aggregated(declares_substrate=False, authority=operation)
 
     screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
 

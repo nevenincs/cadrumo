@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.iva_ledger import sector_scoped_apportionment
 from .....application.aggregation.modelo_bindings_iva import (
@@ -122,7 +123,7 @@ def _draft(
     ``casilla_values`` are the calculated casillas the revision holds.
     """
     operation = published_authority_operation()
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=operation)
     period = Period.from_year_and_code(_YEAR, period_code)
     snapshot = operation.snapshot(
         modelo, filing_year=_YEAR, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
@@ -141,7 +142,7 @@ def _draft(
         updated_at=_AT,
     )
     apportionment = sector_scoped_apportionment(
-        ProrrataRegisterRepository().load(), _YEAR, sector_id=None, operation=operation
+        ProrrataRegisterRepository().load(operation=operation), _YEAR, sector_id=None, operation=operation
     )
     provenance = (
         ()
@@ -205,7 +206,7 @@ def _findings(draft: tuple[WorkUnit, CalculationRevision]) -> tuple[ProrrataSeed
 
 def _save_prior_annual_summary(percentage: Decimal) -> None:
     operation = published_authority_operation()
-    modelo = form_for_role("iva.annual_summary")
+    modelo = form_for_role("iva.annual_summary", authority=operation)
     prior_year = _YEAR - 1
     revision = operation.snapshot(
         modelo,
@@ -243,7 +244,7 @@ def test_an_apportioning_entry_without_a_figure_blocks_with_the_seed_door() -> N
     _service().declare(
         ProrrataRegisterEntry(
             ejercicio=_YEAR,
-            regime=general_prorrata_register_regime(),
+            regime=general_prorrata_register_regime(authority=pinned_operation_for_tests()),
             especial_transition=None,
             sector_id=None,
             source_registry_snapshot_refs=(),
@@ -393,7 +394,7 @@ def test_a_register_with_differentiated_sectors_takes_no_whole_entity_carry() ->
 
     assert refused.value.reason == "source_blocked"
     assert [finding.code for finding in refused.value.findings] == [PRORRATA_DIFFERENTIATED_SECTOR]
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def _last_return_findings() -> tuple[ProrrataSeedVerificationFinding, ...]:
@@ -404,14 +405,14 @@ def _last_return_findings() -> tuple[ProrrataSeedVerificationFinding, ...]:
 
 def test_a_last_return_of_the_year_settles_into_the_register_without_a_prior_declaration() -> None:
     assert _last_return_findings() == ()
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def test_a_last_return_after_an_especial_year_with_no_declaration_blocks_before_export() -> None:
     _service().declare(
         ProrrataRegisterEntry(
             ejercicio=_YEAR - 1,
-            regime=especial_prorrata_register_regime(),
+            regime=especial_prorrata_register_regime(authority=pinned_operation_for_tests()),
             especial_transition=None,
             sector_id=None,
             source_registry_snapshot_refs=(),
@@ -426,7 +427,7 @@ def test_a_last_return_after_an_especial_year_with_no_declaration_blocks_before_
     assert item.finding.legal_refs == ("ley-37-1992:art-105",)
     assert item.failure is not None
     assert item.failure.scenario_id == "modelo.work.verify.prorrata_settlement.especial_continuation"
-    assert ProrrataRegisterRepository().load().entry_for(_YEAR) is None
+    assert ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR) is None
 
 
 def test_a_last_return_with_an_undeclared_sector_blocks_before_export() -> None:
@@ -455,8 +456,10 @@ def test_a_stated_figure_gives_way_to_the_held_prior_return_on_reseeding() -> No
     commit = _service().seed_whole_carried(_YEAR, observation_repository=CalculationObservationRepository())
 
     assert not commit.seed.operator_stated
-    assert commit.seed.source_modelo == form_for_role("iva.annual_summary")
-    entry = ProrrataRegisterRepository().load().entry_for(_YEAR)
+    assert commit.seed.source_modelo == form_for_role("iva.annual_summary", authority=published_authority_operation())
+    entry = ProrrataRegisterRepository().load(operation=published_authority_operation()).entry_for(_YEAR)
     assert entry is not None
     assert entry.provisional_percentage == _SECOND
-    assert entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance()
+    assert entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(
+        authority=pinned_operation_for_tests()
+    )

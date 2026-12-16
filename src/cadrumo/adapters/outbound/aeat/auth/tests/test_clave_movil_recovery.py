@@ -8,6 +8,7 @@ import pytest
 
 from ......core.auth_provider import AuthProviderKind
 from ......core.config import Settings
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......tests.aeat_literal_fixtures import (
     CLAVE_QR_PROTECTED_QUERY_URL_CANARY,
     PROTECTED_RESOURCE_FOREIGN_HOST_CANARY,
@@ -29,7 +30,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.us
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fresh", [True, False])
-async def test_external_submit_and_skipped_challenge_reach_protected_resource(tmp_path: Path, fresh: bool) -> None:
+async def test_external_submit_and_skipped_challenge_reach_protected_resource(
+    tmp_path: Path, fresh: bool, operation: PinnedAuthorityOperation
+) -> None:
     """The observed sibling submit works for both fresh entry and retained verification."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000b030"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
@@ -43,12 +46,12 @@ async def test_external_submit_and_skipped_challenge_reach_protected_resource(tm
             try:
                 if fresh:
                     boundary.configure("clave-movil-representation-external-submit")
-                    session = await provider.authenticate_for_target(target_url=target)
+                    session = await provider.authenticate_for_target(target_url=target, authority=operation)
                 else:
                     seed_clave_state(AuthProviderKind.CLAVE_MOVIL, bucket_id=bucket_id)
-                    session = await provider.authenticate()
+                    session = await provider.authenticate(authority=operation)
                     boundary.configure("clave-movil-representation-external-submit")
-                assertion = await provider.verify_for_target(session, target_url=target)
+                assertion = await provider.verify_for_target(session, target_url=target, authority=operation)
                 assert assertion.is_valid
             finally:
                 await provider.close()
@@ -56,13 +59,17 @@ async def test_external_submit_and_skipped_challenge_reach_protected_resource(tm
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", [AuthProviderKind.CLAVE_MOVIL, AuthProviderKind.CLAVE_PERMANENTE])
-async def test_resume_recaptures_cookies_rotated_by_live_probe(tmp_path: Path, kind: AuthProviderKind) -> None:
+async def test_resume_recaptures_cookies_rotated_by_live_probe(
+    tmp_path: Path, kind: AuthProviderKind, operation: PinnedAuthorityOperation
+) -> None:
     """The encrypted successor contains server-issued cookies, not the stale input."""
     bucket_id = "1f6b0000-0000-4000-8000-00000000b040"
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
         async with opened_http_boundary() as boundary:
             boundary.configure("clave-permanente-success")
-            provider, session = await active_provider(kind, boundary=boundary, tmp_path=tmp_path, bucket_id=bucket_id)
+            provider, session = await active_provider(
+                kind, boundary=boundary, tmp_path=tmp_path, bucket_id=bucket_id, operation=operation
+            )
             try:
                 assert session.storage_state_path is not None
                 persisted = session_store.load(session.storage_state_path)
@@ -79,8 +86,8 @@ async def test_resume_recaptures_cookies_rotated_by_live_probe(tmp_path: Path, k
                 browser_session_factory=real_browser_factory(boundary=boundary, profile_name="successor"),
             )
             try:
-                resumed = await successor.authenticate()
-                assert (await successor.verify(resumed)).is_valid
+                resumed = await successor.authenticate(authority=operation)
+                assert (await successor.verify(resumed, authority=operation)).is_valid
             finally:
                 await successor.close()
 

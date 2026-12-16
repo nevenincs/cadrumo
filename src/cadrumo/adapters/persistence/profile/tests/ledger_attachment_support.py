@@ -17,6 +17,7 @@ from cadrumo.domain.attachments.service import (
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
 
@@ -44,7 +45,9 @@ def seed_attachment(secure_objects: SecureObjectRepository, *, pdf_bytes: bytes,
     return attachment.attachment_id
 
 
-def seed_manual_transaction(secure_objects: SecureObjectRepository, *, idempotency_key: str) -> str:
+def seed_manual_transaction(
+    secure_objects: SecureObjectRepository, *, idempotency_key: str, operation: PinnedAuthorityOperation
+) -> str:
     """Create the 121.00 outgoing office-material transaction and return its id."""
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
@@ -64,5 +67,6 @@ def seed_manual_transaction(secure_objects: SecureObjectRepository, *, idempoten
                 idempotency_key=idempotency_key,
             ),
             ports=ports,
+            operation=operation,
         )
     return created.transaction.transaction_id

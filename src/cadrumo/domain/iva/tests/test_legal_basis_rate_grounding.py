@@ -24,7 +24,6 @@ audit trail from BOE → substrate → ledger → modelo is grep-able.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import re
 from collections.abc import Iterator
@@ -36,6 +35,7 @@ from typing import cast
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions_where, filing_year_envelope
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_legal_references,
@@ -45,6 +45,7 @@ from cadrumo.domain.iva.schema import IvaRateKind
 
 from ....core.resources.bundled_data import bundled_path
 from ....core.toml import load_toml
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from ...calculations.registry.schema_base import ThresholdComparison
 from ...invoices.enums import iva_rate_kind, iva_rate_percentage
@@ -57,9 +58,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _registry_authority_scope() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _registry_authority_scope() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 #: An explicit resolved margin. These tests exercise the PREDICATE and the
@@ -128,7 +129,14 @@ def test_iva_rate_21_helper_resolves_to_substrate_general_rate(operation: Govern
             _BINDING_DATE,
             operation=_authority_operation_for_test,
         ).pct / Decimal("100")
-        assert iva_rate_percentage(resolve_iva_rate_token("RATE_21", date.today(), authority=operation), on_date=_BINDING_DATE, authority=operation) == expected
+        assert (
+            iva_rate_percentage(
+                resolve_iva_rate_token("RATE_21", date.today(), authority=operation),
+                on_date=_BINDING_DATE,
+                authority=operation,
+            )
+            == expected
+        )
 
 
 def test_liva_art_90_legal_entry_carries_required_text() -> None:
@@ -169,7 +177,14 @@ def test_iva_rate_10_helper_resolves_to_substrate_reduced_rate(operation: Govern
             _BINDING_DATE,
             operation=_authority_operation_for_test,
         ).pct / Decimal("100")
-        assert iva_rate_percentage(resolve_iva_rate_token("RATE_10", date.today(), authority=operation), on_date=_BINDING_DATE, authority=operation) == expected
+        assert (
+            iva_rate_percentage(
+                resolve_iva_rate_token("RATE_10", date.today(), authority=operation),
+                on_date=_BINDING_DATE,
+                authority=operation,
+            )
+            == expected
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -196,7 +211,14 @@ def test_iva_rate_4_helper_resolves_to_substrate_super_reduced_rate(operation: G
             _BINDING_DATE,
             operation=_authority_operation_for_test,
         ).pct / Decimal("100")
-        assert iva_rate_percentage(resolve_iva_rate_token("RATE_4", date.today(), authority=operation), on_date=_BINDING_DATE, authority=operation) == expected
+        assert (
+            iva_rate_percentage(
+                resolve_iva_rate_token("RATE_4", date.today(), authority=operation),
+                on_date=_BINDING_DATE,
+                authority=operation,
+            )
+            == expected
+        )
 
 
 def test_liva_art_91_legal_entry_carries_both_reduced_and_super_reduced_quotes() -> None:
@@ -386,11 +408,17 @@ def test_iva_rate_zero_resolves_to_zero_percent_inside_its_statutory_window(oper
     the law, and `iva_rate_percentage` is the guard that refuses it.
     """
     in_window = date(2024, 8, 20)  # RDL 4/2024 art. 1.Dos.1: 0 % from 07-01 to 09-30
-    assert iva_rate_kind(resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=_ON_DATE, authority=operation) == IvaRateKind("zero")
-    assert iva_rate_percentage(resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=in_window, authority=operation) == Decimal("0")
+    assert iva_rate_kind(
+        resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=_ON_DATE, authority=operation
+    ) == IvaRateKind("zero")
+    assert iva_rate_percentage(
+        resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=in_window, authority=operation
+    ) == Decimal("0")
 
 
-def test_iva_rate_zero_resolves_outside_the_food_window_because_zero_rating_outlives_it(operation: GovernedFactSource) -> None:
+def test_iva_rate_zero_resolves_outside_the_food_window_because_zero_rating_outlives_it(
+    operation: GovernedFactSource,
+) -> None:
     """0 % resolves on any date: the registry's zero coverage is partial by design.
 
     This assertion previously held the OPPOSITE -- that a 0 % outside the RD-ley
@@ -419,16 +447,41 @@ def test_iva_rate_zero_resolves_outside_the_food_window_because_zero_rating_outl
     where registry coverage IS complete and the guard stays sound.
     """
     for on_date in (date(2024, 3, 15), _BINDING_DATE):
-        assert iva_rate_percentage(resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=on_date, authority=operation) == Decimal("0")
+        assert iva_rate_percentage(
+            resolve_iva_rate_token("RATE_0", date.today(), authority=operation), on_date=on_date, authority=operation
+        ) == Decimal("0")
 
 
 def test_iva_rate_exempt_and_not_subject_resolve_to_none(operation: GovernedFactSource) -> None:
     """EXEMPT has a classification tier but no numeric percentage;
     NOT_SUBJECT has neither a rate tier nor a numeric percentage."""
-    assert iva_rate_kind(resolve_iva_rate_token("EXEMPT", date.today(), authority=operation), on_date=_ON_DATE, authority=operation) == IvaRateKind("exempt")
-    assert iva_rate_kind(resolve_iva_rate_token("NOT_SUBJECT", date.today(), authority=operation), on_date=_ON_DATE, authority=operation) is None
-    assert iva_rate_percentage(resolve_iva_rate_token("EXEMPT", date.today(), authority=operation), on_date=_BINDING_DATE, authority=operation) is None
-    assert iva_rate_percentage(resolve_iva_rate_token("NOT_SUBJECT", date.today(), authority=operation), on_date=_BINDING_DATE, authority=operation) is None
+    assert iva_rate_kind(
+        resolve_iva_rate_token("EXEMPT", date.today(), authority=operation), on_date=_ON_DATE, authority=operation
+    ) == IvaRateKind("exempt")
+    assert (
+        iva_rate_kind(
+            resolve_iva_rate_token("NOT_SUBJECT", date.today(), authority=operation),
+            on_date=_ON_DATE,
+            authority=operation,
+        )
+        is None
+    )
+    assert (
+        iva_rate_percentage(
+            resolve_iva_rate_token("EXEMPT", date.today(), authority=operation),
+            on_date=_BINDING_DATE,
+            authority=operation,
+        )
+        is None
+    )
+    assert (
+        iva_rate_percentage(
+            resolve_iva_rate_token("NOT_SUBJECT", date.today(), authority=operation),
+            on_date=_BINDING_DATE,
+            authority=operation,
+        )
+        is None
+    )
 
 
 # ---------------------------------------------------------------------------

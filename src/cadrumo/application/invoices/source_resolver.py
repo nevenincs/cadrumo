@@ -16,6 +16,7 @@ from ...core.aggregation import (
 from ...core.hashing import prefixed_digest
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
     resolve_invoice_binding_values,
@@ -159,6 +160,7 @@ def _invoice_resolution_from_observations(
         context.revision,
         observations,
         effective_date=filing_period_date(context),
+        authority=context.operation,
     )
     party_name_refusals = PartyNameRefusals(modelo=str(context.modelo)) if names_stated else None
     row_values = invoice_row_values(
@@ -242,6 +244,7 @@ def _m349_operation_clave_diagnostics(
         declared_invoices,
         bucket_invoices=catalogue_invoices,
         resolver_id=resolver_id,
+        authority=context.operation,
     ) + _m349_unclassified_operation_diagnostics(source_invoices, resolver_id=resolver_id)
 
 
@@ -298,7 +301,7 @@ class InvoiceCatalogueSourceResolver:
             return CalculationSourceResolution(resolver_id=self.resolver_id, owned_sources=self.owned_sources)
 
         try:
-            catalogue = self._ports.catalogue_reader.load()
+            catalogue = self._ports.catalogue_reader.load(operation=context.operation)
         except InvoiceSourcePersistenceError as exc:
             return storage_degradation_resolution(
                 resolver_id=self.resolver_id,
@@ -430,7 +433,7 @@ def _m349_incoherent_verdict(
     """
     if context.modelo != form_for_role("iva.intracommunity_summary", authority=context.operation):
         return None
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=context.operation)
     contradictions = tuple(defect for defect in verdict.defects if defect in _M349_SELF_CONTRADICTION_DEFECTS)
     if not contradictions:
         return None
@@ -501,7 +504,7 @@ def _m349_unclassified_operation_diagnostics(
     )
 
 
-def _clave_was_inferred_as_entrega(invoice: Invoice) -> bool:
+def _clave_was_inferred_as_entrega(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
     """Return whether this invoice's clave E was a guess rather than a statement.
 
     True only for the one ambiguous case: an issued exempt intra-community
@@ -514,7 +517,9 @@ def _clave_was_inferred_as_entrega(invoice: Invoice) -> bool:
         invoice.operation_type is None
         and invoice.kind is InvoiceKind.ISSUED
         and invoice.iva_category
-        == require_iva_category("intra_community_supply", effective_date=invoice.operation_date or invoice.issued_at)
+        == require_iva_category(
+            "intra_community_supply", effective_date=invoice.operation_date or invoice.issued_at, authority=authority
+        )
     )
 
 
@@ -523,6 +528,7 @@ def _m349_inferred_clave_diagnostics(
     *,
     bucket_invoices: Sequence[Invoice],
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return at most ONE advisory disclosing that claves were inferred, not read.
 
@@ -538,7 +544,7 @@ def _m349_inferred_clave_diagnostics(
     alarm about nothing. The count and the invoice numbers are carried so the
     operator can find the records without the advisory having to accuse each one.
     """
-    inferred = [invoice for invoice in declared if _clave_was_inferred_as_entrega(invoice)]
+    inferred = [invoice for invoice in declared if _clave_was_inferred_as_entrega(invoice, authority=authority)]
     if not inferred:
         return ()
     # The discriminator, and the reason this is a disclosure rather than noise.
@@ -554,7 +560,9 @@ def _m349_inferred_clave_diagnostics(
     # from ``declared`` by construction and invisible to a scan of it.
     if not any(
         invoice.iva_category
-        == require_iva_category("import_third_country", effective_date=invoice.operation_date or invoice.issued_at)
+        == require_iva_category(
+            "import_third_country", effective_date=invoice.operation_date or invoice.issued_at, authority=authority
+        )
         for invoice in bucket_invoices
     ):
         return ()

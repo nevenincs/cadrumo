@@ -18,6 +18,7 @@ from ...core.tipos_actividad import TipoActividad
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import resolve_form_codes
 from ...domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irpf_regimes import (
     irpf_estimation_regime_directa_normal_token,
     irpf_estimation_regime_directa_simplificada_token,
@@ -70,19 +71,24 @@ def _descendant_birth_date_refused(index: int) -> PreconditionVerdict:
     )
 
 
-def married_status_codes() -> frozenset[str]:
+def married_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes that mean married, from the pinned scope."""
-    return frozenset({RentaMaritalStatus.CASADO.code})
+    return frozenset({RentaMaritalStatus.CASADO.code_for(authority=authority)})
 
 
-def partnered_status_codes() -> frozenset[str]:
+def partnered_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes of a filer with a partner, from the pinned scope."""
-    return frozenset({RentaMaritalStatus.CASADO.code, RentaMaritalStatus.PAREJA_HECHO.code})
+    return frozenset(
+        {
+            RentaMaritalStatus.CASADO.code_for(authority=authority),
+            RentaMaritalStatus.PAREJA_HECHO.code_for(authority=authority),
+        }
+    )
 
 
-def unmarried_status_codes() -> frozenset[str]:
+def unmarried_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes that do not mean married, from the pinned scope."""
-    codes = RentaMaritalStatus.form_codes()
+    codes = RentaMaritalStatus.form_codes(authority=authority)
     return frozenset(code for member, code in codes.items() if member is not RentaMaritalStatus.CASADO)
 
 
@@ -361,8 +367,7 @@ def inject_ordinary_work_maritime_facts(fact_index: dict[str, UserProfileFactVal
 
 
 def inject_derived_marriage_facts(
-    fact_index: dict[str, UserProfileFactValue],
-    filing_year: int,
+    fact_index: dict[str, UserProfileFactValue], filing_year: int, *, authority: GovernedFactSource
 ) -> None:
     """Inject computed matrimonio-sobrevenido integers into *fact_index* in-place.
 
@@ -386,7 +391,7 @@ def inject_derived_marriage_facts(
     raw_date = fact_index.get("renta_taxpayer.marriage_date")
     if not isinstance(raw_date, date):
         marital_status = str(fact_index.get("renta_taxpayer.marital_status", "")).strip().lower()
-        if marital_status in unmarried_status_codes():
+        if marital_status in unmarried_status_codes(authority=authority):
             fact_index.setdefault("renta_taxpayer.marriage_full_year", False)
             for fact_path in _MARRIAGE_DERIVED_MONTH_FACT_PATHS:
                 fact_index.setdefault(fact_path, Decimal("0"))
@@ -480,7 +485,7 @@ def derived_selector_for_snapshot(
 
 
 def renta_family_profile_from_facts(
-    fact_index: Mapping[str, UserProfileFactValue],
+    fact_index: Mapping[str, UserProfileFactValue], *, authority: GovernedFactSource
 ) -> RentaFamilyProfile:
     """Rebuild the canonical family record from the stored profile facts.
 
@@ -536,7 +541,7 @@ def renta_family_profile_from_facts(
         fact_key: str(value) for fact_key, value in fact_items_under(fact_index, "renta_family.descendiente.").items()
     }
     return RentaFamilyProfile(
-        descendientes=descendant_list_from_facts(descendant_facts),
+        descendientes=descendant_list_from_facts(descendant_facts, authority=authority),
         anualidades_alimentos_euros=_declared_anualidades_alimentos(fact_index),
     )
 
@@ -662,7 +667,9 @@ def resolved_minimo_descendientes_thresholds(
     )
 
 
-def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValue]) -> bool:
+def second_entitled_filer_indicated(
+    fact_index: Mapping[str, UserProfileFactValue], *, authority: GovernedFactSource
+) -> bool:
     """Derive whether a second contribuyente is also entitled to the mínimo.
 
     Art. 61 norma 1ª prorates whenever two or more contribuyentes hold the
@@ -697,10 +704,10 @@ def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValu
     """
     marital_status = str(fact_index.get("renta_taxpayer.marital_status", "")).strip().lower()
     declaration_type = str(fact_index.get("renta_filing.declaration_type", "")).strip()
-    if declaration_type == RentaDeclaracionType.JOINT.code:
+    if declaration_type == RentaDeclaracionType.JOINT.code_for(authority=authority):
         # Only marriage puts the other progenitor inside this same unit.
-        return marital_status in partnered_status_codes() - married_status_codes()
-    if marital_status in partnered_status_codes():
+        return marital_status in partnered_status_codes(authority=authority) - married_status_codes(authority=authority)
+    if marital_status in partnered_status_codes(authority=authority):
         return True
     return any(
         str(value).strip() != ""
@@ -817,8 +824,8 @@ def inject_derived_minimo_descendientes_facts(
         fact_index.pop(autonomico_key, None)
         return frozenset({estatal_key, autonomico_key})
 
-    profile = renta_family_profile_from_facts(fact_index)
-    second_filer_indicated = second_entitled_filer_indicated(fact_index)
+    profile = renta_family_profile_from_facts(fact_index, authority=operation)
+    second_filer_indicated = second_entitled_filer_indicated(fact_index, authority=operation)
 
     birth_order_amounts, menor_tres_supplement, fallecimiento_amount = estatal_tranches
     fact_index[estatal_key] = profile.minimo_descendientes_estatal(
@@ -953,7 +960,7 @@ def inject_derived_anualidades_eligibility_facts(
         # same predicate as the aggregates; leaving it unresolved keeps the two
         # surfaces from disagreeing about who holds the mínimo.
         return
-    descendientes = renta_family_profile_from_facts(fact_index).descendientes
+    descendientes = renta_family_profile_from_facts(fact_index, authority=operation).descendientes
     shared_custody = any(
         descendant.custodia_compartida
         and descendant.is_eligible_ordinary(
@@ -1050,7 +1057,7 @@ def inject_derived_incremento_guarderia_facts(
     if thresholds is None:
         return
 
-    profile = renta_family_profile_from_facts(fact_index)
+    profile = renta_family_profile_from_facts(fact_index, authority=operation)
     for key, limited in consumers:
         increment = profile.incremento_guarderia_0613(
             snapshot.filing_year,
@@ -1070,6 +1077,7 @@ def incremento_guarderia_rows_lacking_cotizaciones(
     snapshot: RegistrySnapshot,
     *,
     context: FamilyFactResolutionContext,
+    authority: GovernedFactSource,
 ) -> tuple[int, ...]:
     """The descendant rows whose guardería increment awaits a cotizaciones figure the profile never stated.
 
@@ -1082,7 +1090,7 @@ def incremento_guarderia_rows_lacking_cotizaciones(
     thresholds = resolved_minimo_descendientes_thresholds(snapshot)
     if cap_anual is None or thresholds is None:
         return ()
-    return renta_family_profile_from_facts(fact_index).guarderia_rows_lacking_cotizaciones(
+    return renta_family_profile_from_facts(fact_index, authority=authority).guarderia_rows_lacking_cotizaciones(
         snapshot.filing_year, thresholds=thresholds, cap_anual=cap_anual, context=context
     )
 

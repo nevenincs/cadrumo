@@ -101,7 +101,7 @@ def m210_convenio_lob_advisory_finding(
 
     tipo_renta_raw = input_values_by_casilla_id.get(tipo_renta_id, "")
     try:
-        tipo_renta = require_tipo_renta_irnr(tipo_renta_raw)
+        tipo_renta = require_tipo_renta_irnr(tipo_renta_raw, authority=operation)
     except RegistryValidationError:
         return None
 

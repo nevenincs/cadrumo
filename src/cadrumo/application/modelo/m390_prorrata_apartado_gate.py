@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.form_codes import form_for_role, resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_activity_bindings import (
     ProrrataActivityField,
     ProrrataRegisterActivityProvider,
@@ -106,13 +107,15 @@ def registry_renders_prorrata_apartado(revision: ModeloRevision, *, operation: P
     return all((slot, field) in exported for slot in range(1, slots + 1) for field in ProrrataActivityField)
 
 
-def register_applies_to_ejercicio(register: ProrrataRegister, ejercicio: int) -> bool:
+def register_applies_to_ejercicio(register: ProrrataRegister, ejercicio: int, *, authority: GovernedFactSource) -> bool:
     """Whether the register holds a prorrata the summary of ``ejercicio`` must print.
 
     Core types:
     :class:`~cadrumo.domain.prorrata_register.register.ProrrataRegister`.
     """
-    return register.requires_activity_rows_for(ejercicio) or bool(register.activity_rows_for_ejercicio(ejercicio))
+    return register.requires_activity_rows_for(ejercicio, authority=authority) or bool(
+        register.activity_rows_for_ejercicio(ejercicio)
+    )
 
 
 def _unrendered_activity_rows(
@@ -129,8 +132,10 @@ def _unrendered_activity_rows(
         operation.revision(work_unit.modelo, registry_revision_id), operation=operation
     ):
         return None
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
-    if not register_applies_to_ejercicio(register, work_unit.filing_year):
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
+    if not register_applies_to_ejercicio(register, work_unit.filing_year, authority=operation):
         return None
     return len(register.activity_rows_for_ejercicio(work_unit.filing_year))
 

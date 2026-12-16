@@ -20,7 +20,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _TAX_ID = "12345678Z"
 
 
-def _general_regime_filer() -> TaxpayerProfile:
+def _general_regime_filer(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     return taxpayer_profile_from_mapping(
         {
             "identity.tax_id": _TAX_ID,
@@ -36,11 +36,12 @@ def _general_regime_filer() -> TaxpayerProfile:
             "iva.hydrocarbon_deposit_advance_payment_deduction_entitled": "false",
         },
         tax_id_default=_TAX_ID,
+        authority=operation,
     )
 
 
-def _unanswered_profile() -> TaxpayerProfile:
-    return taxpayer_profile_from_mapping({"identity.tax_id": _TAX_ID}, tax_id_default=_TAX_ID)
+def _unanswered_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
+    return taxpayer_profile_from_mapping({"identity.tax_id": _TAX_ID}, tax_id_default=_TAX_ID, authority=operation)
 
 
 def _whole_schedule_target(
@@ -69,9 +70,10 @@ def _whole_schedule_target(
 
 @pytest.mark.parametrize("profile_factory", [_general_regime_filer, _unanswered_profile], ids=["general", "unanswered"])
 def test_the_target_is_the_whole_schedule_target_on_every_supported_year(
-    profile_factory: Callable[[], TaxpayerProfile], authority_operation: PinnedAuthorityOperation
+    profile_factory: Callable[[PinnedAuthorityOperation], TaxpayerProfile],
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    profile = profile_factory()
+    profile = profile_factory(authority_operation)
     served = 0
     for year in sorted(authority_operation.supported_filing_years().years):
         for month, day in ((1, 10), (2, 1), (4, 25), (7, 21), (10, 31), (12, 31)):
@@ -86,9 +88,9 @@ def test_the_target_is_the_whole_schedule_target_on_every_supported_year(
 def test_selecting_a_modelo_keeps_exactly_its_part_of_the_whole_schedule(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=authority_operation)
     engine = DeadlineEngine(authority=authority_operation)
-    profile = _general_regime_filer()
+    profile = _general_regime_filer(authority_operation)
     for year in sorted(authority_operation.supported_filing_years().years):
         today = date(year, 6, 30)
         whole = engine.compute(profile, year, today=today)

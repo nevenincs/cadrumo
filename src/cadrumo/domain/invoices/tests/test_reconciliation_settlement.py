@@ -107,6 +107,7 @@ def _suggested_amounts(invoice: Invoice, *amounts: str, authority: GovernedFactS
             [_incoming_transfer(amount, authority=authority) for amount in amounts],
             authority=authority,
         ),
+        authority=authority,
     )
     return {Decimal(transactions[suggestion.transaction_id]) for suggestion in suggestions}
 

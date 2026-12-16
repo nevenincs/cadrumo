@@ -20,10 +20,9 @@ modelo into exactly one disposition:
 * **advised** — it is applicable-but-window-less (e.g. Modelo 190) or its
   applicability is undetermined (``INCOMPLETE``): an unanswered question the
   operator MUST investigate;
-* **out of scope** — it is listed in
-  :data:`~domain.calculations.registry.modelo_obligation_scope.OUT_OF_SCOPE_OBLIGATIONS`
-  with a recorded product-scope
-  reason.
+* **out of scope** — the registry's obligation-scope declaration, read through
+  :func:`~domain.calculations.registry.modelo_obligation_scope.resolve_modelo_obligation_scope`,
+  lists it with a recorded product-scope reason.
 
 The classification is total by construction, so no registry modelo can be
 silently absent. The **advised** set is projected into a default-visible
@@ -45,8 +44,8 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.calculations.registry.modelo_obligation_scope import (
-    OUT_OF_SCOPE_OBLIGATIONS,
     UNMODELED_OBLIGATIONS,
+    resolve_modelo_obligation_scope,
 )
 from ...domain.deadlines.models import TaxpayerProfile
 
@@ -115,8 +114,8 @@ class ObligationCoverageReport(BaseModel):
         advised: Modelos the operator must investigate (window-missing or
             applicability-undetermined), each with its
             :class:`CoverageAdviceReason`.
-        out_of_scope: Modelos declared out of scope in
-            :data:`~domain.calculations.registry.modelo_obligation_scope.OUT_OF_SCOPE_OBLIGATIONS`.
+        out_of_scope: Modelos the registry's obligation-scope declaration lists as
+            out of scope.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -233,7 +232,7 @@ def _build_obligation_coverage(
     undetermined_set = frozenset(undetermined_modelos)
     registry_codes = frozenset(registry_modelo_codes(operation=operation))
     unmodeled_codes = {str(code) for code in UNMODELED_OBLIGATIONS}
-    out_of_scope_codes = {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
+    out_of_scope_codes = {str(code) for code in resolve_modelo_obligation_scope(authority=operation)[0]}
     # The AEAT obligation universe is the registry directory plus every recognized
     # obligation the registry does not model — those advised as unmodeled and those
     # explicitly declared out of scope. Binding the reconciliation to the full union

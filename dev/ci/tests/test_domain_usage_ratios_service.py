@@ -176,7 +176,7 @@ def test_save_replaces_previous_payload(tmp_path: Path, operation: PinnedAuthori
     """Successive saves replace the payload without leaving ``.tmp`` debris."""
     tmp_path / "ratios.json"
     first = _profile(operation, {_category("suministros_home_office_luz"): Decimal("0.21")})
-    second = first.with_ratio(_category("arrendamiento_vivienda_afecto"), Decimal("0.6"))
+    second = first.with_ratio(_category("arrendamiento_vivienda_afecto"), Decimal("0.6"), authority=operation)
     save_usage_ratios_with_secure_object_writes(first, (), bucket_id=_BUCKET_A_ID)
     save_usage_ratios_with_secure_object_writes(second, (), bucket_id=_BUCKET_A_ID)
     assert load_usage_ratios(bucket_id=_BUCKET_A_ID, operation=operation) == second

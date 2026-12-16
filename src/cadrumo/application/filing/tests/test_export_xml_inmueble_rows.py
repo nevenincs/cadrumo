@@ -134,7 +134,7 @@ def _resolution(
     statements: tuple[RowCarryAttestation, ...] = (),
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(transactions))
+    repository.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)
     profile = ModeloWorkProfile(
         record=create_user_profile_record(
             setup_state=ProfileSetupState.COMPLETE,
@@ -209,7 +209,12 @@ def test_each_let_property_is_one_inmueble_element_with_its_own_net_chain_in_eve
         }
         draft = _draft(provider, year, _resolve(operation, provider, year))
         payload = render_xml_dictionary_layout(
-            layout, draft=draft, headers={}, aux_version="001", schema_provider=provider
+            layout,
+            draft=draft,
+            headers={},
+            aux_version="001",
+            schema_provider=provider,
+            authority=operation,
         )
 
         first, second = ElementTree.fromstring(payload).findall(_INMUEBLE)
@@ -281,7 +286,12 @@ def test_an_earlier_excess_reaches_anexo_c1_of_its_inmueble_with_the_holder_code
         )
         resolution = _resolution(operation, provider, year, facts, monthly_rent(year, amount=_RENT), statements)
         payload = render_xml_dictionary_layout(
-            layout, draft=_draft(provider, year, resolution), headers={}, aux_version="001", schema_provider=provider
+            layout,
+            draft=_draft(provider, year, resolution),
+            headers={},
+            aux_version="001",
+            schema_provider=provider,
+            authority=operation,
         )
         (element,) = ElementTree.fromstring(payload).findall(_INMUEBLE)
 

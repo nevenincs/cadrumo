@@ -41,6 +41,7 @@ from ..applicability_modelo202 import (
     derive_modelo_202_modality,
     resolve_modelo_202_art_40_3_incn_threshold,
 )
+from ..authority import PinnedAuthorityOperation
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ..formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from .modelo_200_casilla_ids import (
@@ -424,7 +425,7 @@ def _legal_entity_profile(incn: Decimal | None) -> TaxpayerProfile:
     )
 
 
-def test_modelo_202_modality_is_art_40_3_mandatory_above_threshold() -> None:
+def test_modelo_202_modality_is_art_40_3_mandatory_above_threshold(operation: PinnedAuthorityOperation) -> None:
     """A profile whose INCN exceeded 6.000.000 € reaches Art. 40.3 only.
 
     LIS Art. 40.3 (BOE-A-2014-12328) makes the base-imponible method
@@ -434,7 +435,7 @@ def test_modelo_202_modality_is_art_40_3_mandatory_above_threshold() -> None:
     Art. 40.2 is not offered for such a profile.
     """
     verdict = derive_modelo_202_modality(
-        _legal_entity_profile(Decimal("7000000")), effective_date=_PERIOD_END_FIRST_DT44
+        _legal_entity_profile(Decimal("7000000")), effective_date=_PERIOD_END_FIRST_DT44, authority=operation
     )
     assert verdict.modality is Modelo202Modality.ART_40_3_MANDATORY
     assert "ley-27-2014:art-40-3" in verdict.legal_refs
@@ -444,9 +445,9 @@ def test_modelo_202_modality_is_art_40_3_mandatory_above_threshold() -> None:
     assert verdict.threshold_fact.authority_digest
 
 
-def test_modelo_202_threshold_resolver_retains_statutory_provenance() -> None:
+def test_modelo_202_threshold_resolver_retains_statutory_provenance(operation: PinnedAuthorityOperation) -> None:
     """The applicability comparison uses the temporal scalar fact, not a static default."""
-    threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=_PERIOD_END_FIRST_DT44)
+    threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=_PERIOD_END_FIRST_DT44, authority=operation)
 
     assert threshold.fact_id == "lis-art-40-3-incn-threshold"
     assert threshold.effective_date == _PERIOD_END_FIRST_DT44
@@ -454,7 +455,7 @@ def test_modelo_202_threshold_resolver_retains_statutory_provenance() -> None:
     assert "ley-27-2014:art-40-3" in threshold.legal_refs
 
 
-def test_modelo_202_modality_is_art_40_2_optional_at_or_below_threshold() -> None:
+def test_modelo_202_modality_is_art_40_2_optional_at_or_below_threshold(operation: PinnedAuthorityOperation) -> None:
     """A profile at or below the threshold reaches both modalities.
 
     Below the 6.000.000 € threshold Art. 40.3 ceases to be mandatory
@@ -464,16 +465,18 @@ def test_modelo_202_modality_is_art_40_2_optional_at_or_below_threshold() -> Non
     wording: Art. 40.3 mandates only when INCN "ha superado" the
     threshold — equality alone does not exceed it.
     """
-    below = derive_modelo_202_modality(_legal_entity_profile(Decimal("500000")), effective_date=_PERIOD_END_FIRST_DT44)
+    below = derive_modelo_202_modality(
+        _legal_entity_profile(Decimal("500000")), effective_date=_PERIOD_END_FIRST_DT44, authority=operation
+    )
     at_threshold = derive_modelo_202_modality(
-        _legal_entity_profile(Decimal("6000000")), effective_date=_PERIOD_END_FIRST_DT44
+        _legal_entity_profile(Decimal("6000000")), effective_date=_PERIOD_END_FIRST_DT44, authority=operation
     )
     assert below.modality is Modelo202Modality.ART_40_2_OPTIONAL
     assert at_threshold.modality is Modelo202Modality.ART_40_2_OPTIONAL
     assert "ley-27-2014:art-40" in below.legal_refs
 
 
-def test_modelo_202_modality_is_incomplete_when_incn_undeclared() -> None:
+def test_modelo_202_modality_is_incomplete_when_incn_undeclared(operation: PinnedAuthorityOperation) -> None:
     """An undeclared INCN yields INCOMPLETE — never a guessed modality.
 
     The corporate-entity design §3 safe-default constraint: the engine
@@ -481,14 +484,16 @@ def test_modelo_202_modality_is_incomplete_when_incn_undeclared() -> None:
     not known. The operator must declare the prior-12-months INCN
     first.
     """
-    verdict = derive_modelo_202_modality(_legal_entity_profile(None), effective_date=_PERIOD_END_FIRST_DT44)
+    verdict = derive_modelo_202_modality(
+        _legal_entity_profile(None), effective_date=_PERIOD_END_FIRST_DT44, authority=operation
+    )
     assert verdict.modality is Modelo202Modality.INCOMPLETE
     # The verdict still carries the modality legal_refs so the operator
     # sees what they are being asked to ground their answer against.
     assert "ley-27-2014:art-40-3" in verdict.legal_refs
 
 
-def test_modelo_202_modality_is_incomplete_for_non_legal_entity() -> None:
+def test_modelo_202_modality_is_incomplete_for_non_legal_entity(operation: PinnedAuthorityOperation) -> None:
     """A natural person or attribution entity yields INCOMPLETE.
 
     The Modelo 202 modality only makes sense for an IS contribuyente.
@@ -503,7 +508,7 @@ def test_modelo_202_modality_is_incomplete_for_non_legal_entity() -> None:
         incn_prior_12_months=Decimal("9000000"),
         regimen_entidades_navieras_tonelaje=False,
     )
-    verdict = derive_modelo_202_modality(natural_person, effective_date=_PERIOD_END_FIRST_DT44)
+    verdict = derive_modelo_202_modality(natural_person, effective_date=_PERIOD_END_FIRST_DT44, authority=operation)
     assert verdict.modality is Modelo202Modality.INCOMPLETE
 
 

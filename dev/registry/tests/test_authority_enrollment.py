@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
@@ -81,7 +82,9 @@ def test_fact_catalogue_identity_prevents_reusing_a_green_validation_memo(
     shared_legal: dict[str, LegalReference] = {}
     shared_sources: dict[str, SourceReference] = {}
     monkeypatch.setattr(provider_module, "FACT_PROVIDER_REGISTRATIONS", ())
-    RegistryValidator(RegistryCatalogues(legal=shared_legal, sources=shared_sources)).validate_registry(())
+    RegistryValidator(RegistryCatalogues(legal=shared_legal, sources=shared_sources)).validate_registry(
+        (), authority=pinned_operation_for_tests()
+    )
     monkeypatch.setattr(provider_module, "FACT_PROVIDER_REGISTRATIONS", FACT_PROVIDER_REGISTRATIONS[:1])
     facts_dir = tmp_path / "facts"
     facts_dir.mkdir()
@@ -93,7 +96,7 @@ def test_fact_catalogue_identity_prevents_reusing_a_green_validation_memo(
     )
 
     with pytest.raises(RegistryValidationError, match=r"unknown legal id.*missing-law"):
-        RegistryValidator(changed_catalogues).validate_registry(())
+        RegistryValidator(changed_catalogues).validate_registry((), authority=pinned_operation_for_tests())
 
 
 def test_nested_directory_under_an_owned_provider_root_inherits_ownership(tmp_path: Path) -> None:

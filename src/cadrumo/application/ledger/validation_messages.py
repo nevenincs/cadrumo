@@ -7,6 +7,7 @@ from pydantic_core import ErrorDetails
 
 from ...core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 
 _MAX_MESSAGE_LENGTH = 2048
 _MAX_DIAGNOSTIC_ENTRIES = 8
@@ -38,6 +39,17 @@ def bounded_validation_messages(error: Exception, *, limit: int, fallback: str) 
     return tuple(messages[:limit])
 
 
+def _refusal_subject(error: Exception) -> Exception:
+    """Speak a write-boundary refusal as the governed rule that refused the row.
+
+    The repository wraps the rule's own failure so its callers settle a known
+    no-write; the person and the log still need the rule, not the wrapper.
+    """
+    if isinstance(error, LedgerWriteRefusedBeforeWriteError) and isinstance(error.__cause__, Exception):
+        return error.__cause__
+    return error
+
+
 def registered_refusal_cause(item: ErrorDetails) -> CadrumoError | None:
     """Find the registered refusal a Pydantic entry was raised from, if any.
 
@@ -64,6 +76,7 @@ def registered_refusal_causes(error: Exception) -> tuple[CadrumoError, ...]:
     This is how a reader learns which typed refusal a Pydantic report carries
     without reading its sentence.
     """
+    error = _refusal_subject(error)
     if isinstance(error, CadrumoError):
         return (error,)
     if not isinstance(error, ValidationError):
@@ -93,6 +106,7 @@ def ledger_refusal_messages(
     Pydantic's documentation URL, input value or context into a result a person
     reads.
     """
+    error = _refusal_subject(error)
     if isinstance(error, CadrumoError):
         return (resolve_error_message(error, locale=locale)[:_MAX_MESSAGE_LENGTH],)
     if isinstance(error, ValidationError):
@@ -116,6 +130,7 @@ def ledger_refusal_diagnostic(error: Exception) -> str:
     refusal's error code and catalogue key, and the model field locations
     Pydantic reports. It never carries a message, an input value or a context.
     """
+    error = _refusal_subject(error)
     tokens = [f"type={type(error).__name__}"]
     causes = [
         f"{get_registered_error_code(cause).code}:{getattr(cause, 'translated_message', None) or '-'}"

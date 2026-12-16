@@ -363,7 +363,7 @@ def test_settle_sector_without_a_current_entry_refuses_without_writing(
 ) -> None:
     sector_id = "missing-settlement-entry"
     with validating_governed_facts(authority_operation):
-        letter = prorrata_sector_letters()[0]
+        letter = prorrata_sector_letters(authority=authority_operation)[0]
         service = ProrrataRegisterService(
             repository=_repository_factory(bucket_id=str(_PROFILE_ID)),
             operation=authority_operation,
@@ -561,7 +561,9 @@ def test_declare_gross_binds_a_declared_sector_apart_from_the_whole_entity(
             operation=authority_operation,
         ).declare_sector(
             SectorDefinition(
-                sector_id="arrendamiento", letra=prorrata_sector_letters()[0], member_activity_codes=("6820",)
+                sector_id="arrendamiento",
+                letra=prorrata_sector_letters(authority=authority_operation)[0],
+                member_activity_codes=("6820",),
             )
         )
     _declare_gross(authority_operation, monkeypatch, operation_number=17)

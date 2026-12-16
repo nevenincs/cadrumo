@@ -288,6 +288,7 @@ def refused_amortization_rows(
     assets: tuple[ActivityAssetRevision, ...],
     tax_year: int,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[UnregisteredAmortizationRow, ...]:
     """Find amortization rows the expense rules refused, which never became observations.
 
@@ -305,7 +306,7 @@ def refused_amortization_rows(
     )
     if not declared:
         return ()
-    labelled = amortization_labelled_expense_categories(effective_date=effective_date)
+    labelled = amortization_labelled_expense_categories(effective_date=effective_date, authority=authority)
     owned = register_acquisition_transaction_ids(assets)
     return tuple(
         UnregisteredAmortizationRow(
@@ -324,6 +325,7 @@ def refused_register_owned_rows(
     assets: tuple[ActivityAssetRevision, ...],
     tax_year: int,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> tuple[RegisterOwnedAcquisition, ...]:
     """Find acquisitions the register owns that the expense rules refused outright.
 
@@ -341,7 +343,7 @@ def refused_register_owned_rows(
     )
     if not declared:
         return ()
-    labelled = amortization_labelled_expense_categories(effective_date=effective_date)
+    labelled = amortization_labelled_expense_categories(effective_date=effective_date, authority=authority)
     owners = {transaction_id: asset_id for asset_id, transaction_id in _current_acquisition_owners(assets)}
     return tuple(
         RegisterOwnedAcquisition(

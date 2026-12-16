@@ -47,9 +47,9 @@ def _reasons(
     report = preflight_transaction_catalogue(
         bucket_id=BUCKET_ID,
         period=Period.from_year_and_code(_YEAR, "3T"),
-        transactions=TransactionCatalogue.from_transactions((sale,)),
+        transactions=TransactionCatalogue.from_transactions((sale,), authority=operation),
         invoices=(),
-        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions(())),
+        movement_reader=HeldTransactionCatalogue(TransactionCatalogue.from_transactions((), authority=operation)),
         cash_accounting_enrolled=False,
         one_stop_shop_unregistered_on=unregistered_on,
         operation=operation,

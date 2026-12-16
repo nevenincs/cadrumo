@@ -55,7 +55,7 @@ class _SeguroEnfermedadRegistryDeclarations:
 def _resolve_seguro_enfermedad_registry_declarations(
     filing_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> _SeguroEnfermedadRegistryDeclarations:
     """Resolve the selected Modelo 100 and dated insurance fact declarations."""
     effective_date = date(filing_year, 12, 31)
@@ -171,7 +171,7 @@ def count_seguro_enfermedad_insured(
     taxpayer_discapacidad_grado: int | None = None,
     spouse_discapacidad_grado: int | None = None,
     has_spouse: bool = False,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SeguroEnfermedadInsuredCounts:
     """Count the Art. 30.2.5.a insured persons, split by the limit each carries.
 
@@ -210,7 +210,7 @@ def seguro_enfermedad_insured_counts_from_facts(
     fact_index: Mapping[str, object],
     *,
     filing_year: int,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SeguroEnfermedadInsuredCounts:
     """Count the Art. 30.2.5.a insured persons straight from stored profile facts.
 

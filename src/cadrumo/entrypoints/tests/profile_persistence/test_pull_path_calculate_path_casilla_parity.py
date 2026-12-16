@@ -613,7 +613,9 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
         taxable_base=Decimal("200.00"),
         iva_amount=Decimal("42.00"),
     )
-    transaction_repository.save(TransactionCatalogue.from_transactions((sale, purchase)))
+    transaction_repository.save(
+        TransactionCatalogue.from_transactions((sale, purchase), authority=operation), operation=operation
+    )
     ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
         ProrrataRegister(
             entries=(
@@ -628,6 +630,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
                 ),
             ),
         ),
+        operation=operation,
     )
 
     work_unit = _seed_m303_prorrata_work_unit(work_unit_repository, operation=operation)

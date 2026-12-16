@@ -27,6 +27,7 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...actividad_asset.history import ActivityAssetHistory
 from ...modelo.calculation_notes import GATE_REFUSED_REASONS
 from ...modelo.work_profile import ModeloWorkProfile
@@ -87,33 +88,42 @@ def _profile(operation, *facts: UserProfileFact) -> ModeloWorkProfile:
 
 
 @pytest.mark.parametrize("period", ["1T", "2T", "4T"])
-def test_a_withdrawal_with_an_unknown_opening_stops_nothing(period: str) -> None:
+def test_a_withdrawal_with_an_unknown_opening_stops_nothing(period: str, operation: PinnedAuthorityOperation) -> None:
     history = _disposed_with_unknown_opening(ActivityAssetDisposalReason.WITHDRAWAL)
 
-    assert _blocks(resolve_m100(history)) == set()
-    assert "activity_asset_disposal_finding" not in reasons(resolve_m100(history))
-    assert _blocks(resolve_m130(history, period)) == set()
+    assert _blocks(resolve_m100(history, operation=operation)) == set()
+    assert "activity_asset_disposal_finding" not in reasons(resolve_m100(history, operation=operation))
+    assert _blocks(resolve_m130(history, period, operation=operation)) == set()
 
 
-def test_a_sale_with_an_unknown_opening_is_an_unresolved_finding_in_the_annual_return() -> None:
-    resolution = resolve_m100(_disposed_with_unknown_opening(ActivityAssetDisposalReason.SALE))
+def test_a_sale_with_an_unknown_opening_is_an_unresolved_finding_in_the_annual_return(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    resolution = resolve_m100(_disposed_with_unknown_opening(ActivityAssetDisposalReason.SALE), operation=operation)
 
     assert _blocks(resolution) == set()
     (finding,) = (item for item in resolution.diagnostics if item.reason == "activity_asset_disposal_finding")
     assert "could not be worked out" in finding.message
 
 
-def test_a_sale_with_an_unknown_opening_says_nothing_to_the_instalment() -> None:
-    assert _blocks(resolve_m130(_disposed_with_unknown_opening(ActivityAssetDisposalReason.SALE), "2T")) == set()
+def test_a_sale_with_an_unknown_opening_says_nothing_to_the_instalment(operation: PinnedAuthorityOperation) -> None:
+    assert (
+        _blocks(
+            resolve_m130(_disposed_with_unknown_opening(ActivityAssetDisposalReason.SALE), "2T", operation=operation)
+        )
+        == set()
+    )
 
 
-def test_a_possible_excess_with_an_unknown_opening_is_a_finding_in_the_instalment() -> None:
+def test_a_possible_excess_with_an_unknown_opening_is_a_finding_in_the_instalment(
+    operation: PinnedAuthorityOperation,
+) -> None:
     history = _disposed_with_unknown_opening(
         ActivityAssetDisposalReason.SALE,
         regime=PriorFreeDepreciationRegime.TRLIS_DT_37,
     )
 
-    resolution = resolve_m130(history, "2T")
+    resolution = resolve_m130(history, "2T", operation=operation)
 
     assert _blocks(resolution) == set()
     assert any(
@@ -121,20 +131,24 @@ def test_a_possible_excess_with_an_unknown_opening_is_a_finding_in_the_instalmen
     )
 
 
-def test_a_possible_excess_with_an_unknown_opening_is_a_finding_in_the_annual_return() -> None:
+def test_a_possible_excess_with_an_unknown_opening_is_a_finding_in_the_annual_return(
+    operation: PinnedAuthorityOperation,
+) -> None:
     history = _disposed_with_unknown_opening(
         ActivityAssetDisposalReason.SALE,
         regime=PriorFreeDepreciationRegime.TRLIS_DT_37,
     )
 
-    resolution = resolve_m100(history)
+    resolution = resolve_m100(history, operation=operation)
 
     assert _blocks(resolution) == set()
     (finding,) = (item for item in resolution.diagnostics if item.reason == "activity_asset_disposal_finding")
     assert "activity income may be understated" in finding.message
 
 
-def test_a_registry_failure_behind_a_baja_is_an_unresolved_finding(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_registry_failure_behind_a_baja_is_an_unresolved_finding(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     def failing_bounds(_operation):
         def read(_revision, _tax_year):
             raise RegistryValidationError("the parameter row is unreadable")
@@ -150,7 +164,7 @@ def test_a_registry_failure_behind_a_baja_is_an_unresolved_finding(monkeypatch: 
         transmission_costs=Decimal("0.00"),
     )
 
-    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset, asset.with_disposal(baja))))
+    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset, asset.with_disposal(baja))), operation=operation)
 
     assert _blocks(resolution) == set()
     assert "activity_asset_disposal_finding" in reasons(resolution)
@@ -170,8 +184,8 @@ def test_a_move_to_foral_territory_in_2026_leaves_the_2025_returns_alone(operati
     history = ActivityAssetHistory(revisions=(asset,), claims=(claim,))
     profile = _moved_to_navarra_in_2026(operation)
 
-    annual = resolve_m100(history, profile=profile)
-    fourth_quarter = resolve_m130(history, "4T", profile=profile)
+    annual = resolve_m100(history, profile=profile, operation=operation)
+    fourth_quarter = resolve_m130(history, "4T", profile=profile, operation=operation)
 
     assert Decimal("1200.00") in annual.binding_values.values()
     assert _blocks(annual) == set()
@@ -190,10 +204,10 @@ def test_the_foral_refusal_holds_for_the_period_truly_in_foral_territory(operati
     )
 
     expected = [PRIOR_YEAR_ROW_NOTE, "activity_asset_foral_territory"]
-    assert reasons(resolve_m100(history, rows=(row,), profile=profile)) == expected
-    assert reasons(resolve_m130(history, "3T", rows=(row,), profile=profile)) == expected
+    assert reasons(resolve_m100(history, rows=(row,), profile=profile, operation=operation)) == expected
+    assert reasons(resolve_m130(history, "3T", rows=(row,), profile=profile, operation=operation)) == expected
     # 12,000 x 10% x 90 / 365 = 295.89, in the quarter still in common territory.
-    assert m130_box(resolve_m130(history, "1T", rows=(row,), profile=profile)) == Decimal("295.89")
+    assert m130_box(resolve_m130(history, "1T", rows=(row,), profile=profile, operation=operation)) == Decimal("295.89")
 
 
 def test_a_residence_recorded_only_for_later_periods_is_a_finding_and_the_register_still_counts(operation) -> None:
@@ -202,7 +216,7 @@ def test_a_residence_recorded_only_for_later_periods_is_a_finding_and_the_regist
         operation, UserProfileFact(path="tax_residence.ccaa", value="navarra", valid_from=date(2026, 1, 1))
     )
 
-    resolution = resolve_m130(ActivityAssetHistory(revisions=(asset,)), "4T", profile=profile)
+    resolution = resolve_m130(ActivityAssetHistory(revisions=(asset,)), "4T", profile=profile, operation=operation)
 
     assert _blocks(resolution) == set()
     assert "activity_asset_residence_period_unknown" in reasons(resolution)

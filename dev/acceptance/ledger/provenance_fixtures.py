@@ -20,6 +20,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .installed_tui_contracts import supported_year
 
 type RecordKind = Literal["transaction", "invoice"]
@@ -60,13 +62,13 @@ class InvoiceRow:
     taxable_base: Decimal
     notes: str
 
-    def values(self) -> tuple[str, ...]:
-        """Return the row in ``_INVOICE_COLUMNS`` order."""
+    def values(self, *, year: int) -> tuple[str, ...]:
+        """Return the row in ``_INVOICE_COLUMNS`` order, dated in ``year``."""
         return (
             _INVOICE_NIF,
             "Synthetic supplier SL",
             self.invoice_number,
-            f"{supported_year()}-03-{self.day:02d}",
+            f"{year}-03-{self.day:02d}",
             format(self.taxable_base, "f"),
             "21",
             "ES",
@@ -95,14 +97,14 @@ class ProvenanceCase:
     locator: int
     locator_kind: LocatorKind
     row_count: int
-    writer: Callable[[Path], None]
+    writer: Callable[[Path, int], None]
 
-    def write(self, root: Path) -> Path:
-        """Write this case's synthetic source under ``root`` and return its path."""
+    def write(self, root: Path, *, authority: GovernedFactSource) -> Path:
+        """Write this case's synthetic source under ``root``, dated in ``authority``'s newest year."""
         path = root / self.filename
         if path.exists():
             raise FileExistsError(path.name)
-        self.writer(path)
+        self.writer(path, supported_year(authority=authority))
         return path
 
     def manifest_entry(self, path: Path) -> dict[str, object]:
@@ -168,9 +170,9 @@ def _invoice_rows(case_id: str, *, target_position: int, count: int, base: Decim
     )
 
 
-def _statement_cells(row: StatementRow) -> tuple[str, ...]:
+def _statement_cells(row: StatementRow, *, year: int) -> tuple[str, ...]:
     return (
-        f"{supported_year()}-03-{row.day:02d}",
+        f"{year}-03-{row.day:02d}",
         row.payee,
         row.description,
         format(row.amount, "f"),
@@ -199,18 +201,21 @@ def _write_workbook(path: Path, header: tuple[str, ...], rows: list[tuple[str, .
     workbook.save(path)
 
 
-def statement_delimited_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path], None]:
+def statement_delimited_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path, int], None]:
     """Write a CSV statement in the generic header vocabulary."""
-    return lambda path: _write_delimited(path, _STATEMENT_CSV_HEADER, [_statement_cells(row) for row in rows], ",")
+    return lambda path, year: _write_delimited(
+        path, _STATEMENT_CSV_HEADER, [_statement_cells(row, year=year) for row in rows], ","
+    )
 
 
-def statement_workbook_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path], None]:
+def statement_workbook_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path, int], None]:
     """Write a generic-header XLSX statement with the header on worksheet row 1."""
-    return lambda path: _write_workbook(path, _STATEMENT_CSV_HEADER, [_statement_cells(row) for row in rows])
+    return lambda path, year: _write_workbook(
+        path, _STATEMENT_CSV_HEADER, [_statement_cells(row, year=year) for row in rows]
+    )
 
 
-def _ofx_document(rows: tuple[StatementRow, ...]) -> str:
-    year = supported_year()
+def _ofx_document(rows: tuple[StatementRow, ...], *, year: int) -> str:
     transactions = "".join(
         "          <STMTTRN>\n"
         f"            <TRNTYPE>{'CREDIT' if row.amount > 0 else 'DEBIT'}\n"
@@ -239,18 +244,17 @@ def _ofx_document(rows: tuple[StatementRow, ...]) -> str:
     )
 
 
-def statement_ofx_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path], None]:
+def statement_ofx_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path, int], None]:
     """Write a single-account OFX 1.02 SGML statement."""
 
-    def write(path: Path) -> None:
-        path.write_text(_ofx_document(rows), encoding="ascii", newline="\n")
+    def write(path: Path, year: int) -> None:
+        path.write_text(_ofx_document(rows, year=year), encoding="ascii", newline="\n")
 
     return write
 
 
-def _statement_pdf_lines(rows: tuple[StatementRow, ...]) -> tuple[str, ...]:
+def _statement_pdf_lines(rows: tuple[StatementRow, ...], *, year: int) -> tuple[str, ...]:
     """Print one dated, signed movement per line, its text first, so a reader copies it whole."""
-    year = supported_year()
     lines = [
         "Account statement",
         f"01.03.{year} to 31.03.{year}",
@@ -263,19 +267,21 @@ def _statement_pdf_lines(rows: tuple[StatementRow, ...]) -> tuple[str, ...]:
     return tuple(lines)
 
 
-def statement_pdf_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path], None]:
+def statement_pdf_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path, int], None]:
     """Write a one-page synthetic statement in a bank-neutral text-line layout."""
     from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
-    def write(path: Path) -> None:
-        path.write_bytes(text_pdf_bytes(_statement_pdf_lines(rows)))
+    def write(path: Path, year: int) -> None:
+        path.write_bytes(text_pdf_bytes(_statement_pdf_lines(rows, year=year)))
 
     return write
 
 
-def invoice_delimited_writer(rows: tuple[InvoiceRow, ...], *, delimiter: str) -> Callable[[Path], None]:
+def invoice_delimited_writer(rows: tuple[InvoiceRow, ...], *, delimiter: str) -> Callable[[Path, int], None]:
     """Write a CSV or TSV invoice book."""
-    return lambda path: _write_delimited(path, _INVOICE_COLUMNS, [row.values() for row in rows], delimiter)
+    return lambda path, year: _write_delimited(
+        path, _INVOICE_COLUMNS, [row.values(year=year) for row in rows], delimiter
+    )
 
 
 def _write_xls_workbook(path: Path, header: tuple[str, ...], rows: list[tuple[object, ...]]) -> None:
@@ -284,12 +290,12 @@ def _write_xls_workbook(path: Path, header: tuple[str, ...], rows: list[tuple[ob
     path.write_bytes(xls_workbook_bytes([("Sheet1", [list(header), *(list(row) for row in rows)])]))
 
 
-def statement_xls_workbook_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path], None]:
+def statement_xls_workbook_writer(rows: tuple[StatementRow, ...]) -> Callable[[Path, int], None]:
     """Write a generic-header Excel 97-2003 statement with typed date and amount cells."""
 
-    def cells(row: StatementRow) -> tuple[object, ...]:
+    def cells(row: StatementRow, year: int) -> tuple[object, ...]:
         return (
-            date(supported_year(), 3, row.day),
+            date(year, 3, row.day),
             row.payee,
             row.description,
             float(row.amount),
@@ -297,17 +303,17 @@ def statement_xls_workbook_writer(rows: tuple[StatementRow, ...]) -> Callable[[P
             row.external_id,
         )
 
-    return lambda path: _write_xls_workbook(path, _STATEMENT_CSV_HEADER, [cells(row) for row in rows])
+    return lambda path, year: _write_xls_workbook(path, _STATEMENT_CSV_HEADER, [cells(row, year) for row in rows])
 
 
-def invoice_xls_workbook_writer(rows: tuple[InvoiceRow, ...]) -> Callable[[Path], None]:
+def invoice_xls_workbook_writer(rows: tuple[InvoiceRow, ...]) -> Callable[[Path, int], None]:
     """Write an Excel 97-2003 invoice book with the header on worksheet row 1."""
-    return lambda path: _write_xls_workbook(path, _INVOICE_COLUMNS, [row.values() for row in rows])
+    return lambda path, year: _write_xls_workbook(path, _INVOICE_COLUMNS, [row.values(year=year) for row in rows])
 
 
-def invoice_workbook_writer(rows: tuple[InvoiceRow, ...]) -> Callable[[Path], None]:
+def invoice_workbook_writer(rows: tuple[InvoiceRow, ...]) -> Callable[[Path, int], None]:
     """Write an XLSX/XLSM invoice book with the header on worksheet row 1."""
-    return lambda path: _write_workbook(path, _INVOICE_COLUMNS, [row.values() for row in rows])
+    return lambda path, year: _write_workbook(path, _INVOICE_COLUMNS, [row.values(year=year) for row in rows])
 
 
 def _statement_case(

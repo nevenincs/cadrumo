@@ -448,7 +448,7 @@ def _suppressed_by_the_declared_start(operation: PinnedAuthorityOperation) -> Mo
         target_period=Period.from_year_and_code(2026, "1T"),
         dependencies=(evidence,),
     )
-    (finding,) = cross_period_clean_state_findings(verdict)
+    (finding,) = cross_period_clean_state_findings(verdict, authority=operation)
     return finding
 
 

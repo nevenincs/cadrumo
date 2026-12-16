@@ -17,6 +17,7 @@ import pytest
 from ....core.errors.error_codes import resolve_error_message
 from ....core.i18n.render import tr
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.filing.errors import FilingExportError
 from .. import export_xml_dictionary_values as values_module
 from ..export import _validate_envelope_identity_option, _validate_envelope_prefix_options
@@ -109,13 +110,15 @@ def test_too_many_rows_refusal_states_the_limit() -> None:
     _assert_catalogue_words(error, "xml_rows_exceed_schema")
 
 
-def test_text_date_refusal_is_catalogue_words() -> None:
-    error = _raised(lambda: format_xml_dictionary_value(values_module._DATE_DICTIONARY_TYPE, "1980-01-02"))
+def test_text_date_refusal_is_catalogue_words(operation: PinnedAuthorityOperation) -> None:
+    error = _raised(
+        lambda: format_xml_dictionary_value(values_module._DATE_DICTIONARY_TYPE, "1980-01-02", authority=operation)
+    )
     _assert_catalogue_words(error, "xml_date_form_refused")
 
 
-def test_ambiguous_amount_refusal_is_catalogue_words() -> None:
-    error = _raised(lambda: format_xml_dictionary_value("P012", "1.000"))
+def test_ambiguous_amount_refusal_is_catalogue_words(operation: PinnedAuthorityOperation) -> None:
+    error = _raised(lambda: format_xml_dictionary_value("P012", "1.000", authority=operation))
     _assert_catalogue_words(error, "xml_amount_unreadable")
 
 

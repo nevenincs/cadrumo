@@ -19,6 +19,7 @@ from __future__ import annotations
 import pytest
 
 from ... import contribuyente
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.tests.published_authority import published_profile_schema
 from ...contribuyente.renta_codes import RentaDeclaracionType, RentaMaritalStatus, RentaSexCode
 from ..errors import UserProfileNotFoundError
@@ -28,7 +29,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 SEX_PATHS: tuple[str, ...] = ("renta_taxpayer.sex", "renta_spouse.sex")
 
 
-def test_every_sex_field_declares_the_runtime_code_set() -> None:
+def test_every_sex_field_declares_the_runtime_code_set(authority_operation: PinnedAuthorityOperation) -> None:
     """Both sex fields carry exactly the tokens the code reads and writes.
 
     Asserting set equality rather than membership is deliberate: a
@@ -37,7 +38,7 @@ def test_every_sex_field_declares_the_runtime_code_set() -> None:
     """
 
     schema = published_profile_schema()
-    expected = set(RentaSexCode.form_codes().values())
+    expected = set(RentaSexCode.form_codes(authority=authority_operation).values())
 
     for path in SEX_PATHS:
         assert set(schema.field(path).enum_values) == expected, (
@@ -46,7 +47,7 @@ def test_every_sex_field_declares_the_runtime_code_set() -> None:
         )
 
 
-def test_the_sex_code_set_is_the_aeat_declared_pair() -> None:
+def test_the_sex_code_set_is_the_aeat_declared_pair(authority_operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology guard for the test above.
 
     Comparing the schema against the enum alone would keep passing if
@@ -54,10 +55,10 @@ def test_the_sex_code_set_is_the_aeat_declared_pair() -> None:
     AEAT design documents.
     """
 
-    assert set(RentaSexCode.form_codes().values()) == {"H", "M"}
+    assert set(RentaSexCode.form_codes(authority=authority_operation).values()) == {"H", "M"}
 
 
-def test_marital_status_declares_the_runtime_code_set() -> None:
+def test_marital_status_declares_the_runtime_code_set(authority_operation: PinnedAuthorityOperation) -> None:
     """The sibling field that was already aligned, held in place.
 
     ``renta_taxpayer.marital_status`` matched its runtime enum before
@@ -67,15 +68,17 @@ def test_marital_status_declares_the_runtime_code_set() -> None:
     """
 
     schema = published_profile_schema()
-    expected = set(RentaMaritalStatus.form_codes().values())
+    expected = set(RentaMaritalStatus.form_codes(authority=authority_operation).values())
 
     assert set(schema.field("renta_taxpayer.marital_status").enum_values) == expected
 
 
-def test_renta_declaration_type_has_one_domain_owner_and_canonical_profile_path() -> None:
+def test_renta_declaration_type_has_one_domain_owner_and_canonical_profile_path(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     schema = published_profile_schema()
 
-    assert set(RentaDeclaracionType.form_codes().values()) == {"1", "2"}
+    assert set(RentaDeclaracionType.form_codes(authority=authority_operation).values()) == {"1", "2"}
     assert not hasattr(contribuyente, "RentaDeclaracionType")
     assert schema.field("renta_filing.declaration_type").key == "declaration_type"
     with pytest.raises(UserProfileNotFoundError):

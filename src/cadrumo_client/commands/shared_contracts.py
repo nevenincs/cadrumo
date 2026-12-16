@@ -143,7 +143,7 @@ class ParameterDefault:
 
     @classmethod
     def from_factory(cls, target: DeferredTarget) -> ParameterDefault:
-        """Return a default resolved lazily through the deferred factory ``target``."""
+        """Return a default resolved lazily through the deferred factory ``target``, called with ``authority``."""
         return cls(DefaultKind.FACTORY, factory=target)
 
 

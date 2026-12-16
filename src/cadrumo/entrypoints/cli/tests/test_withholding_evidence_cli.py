@@ -1,7 +1,6 @@
 """Narrow hard-cut contracts for invoice-backed withholding CLI capture."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -12,6 +11,7 @@ import typer
 from pydantic import ValidationError
 
 from cadrumo.application.aggregation.tests.withholding_filer_profile_support import quarterly_filer_cadence
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 
 from ....application.aggregation.invoice_retencion import (
@@ -26,7 +26,7 @@ from ....application.aggregation.withholding_recognition import (
 from ....core.aggregation import RetencionClave
 from ....core.period import Period
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 
@@ -50,6 +50,7 @@ def _invoice(authority: GovernedFactSource) -> Invoice:
             "bucket_id": "00000000-0000-4000-8000-000000000452",
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "CLI-WITHHOLDING-001",
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "issued_at": date(2025, 3, 31),
             "counterparty_name": "Resident professional SL",
             "counterparty_tax_id": "B00015016",
@@ -122,7 +123,9 @@ def _annual_detail(invoice: Invoice) -> WithholdingObservation:
     )
 
 
-def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions(operation: GovernedFactSource) -> None:
+def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions(
+    operation: GovernedFactSource,
+) -> None:
     """A different invoice write cannot consume or strand this invoice's capacity."""
     invoice = _invoice(authority=operation)
     first = build_invoice_withholding_capture(
@@ -131,6 +134,7 @@ def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisio
         request=_request(invoice),
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
     later = build_invoice_withholding_capture(
         invoice,
@@ -138,6 +142,7 @@ def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisio
         request=_request(invoice),
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
 
     assert first.catalogue_read_revision_id != later.catalogue_read_revision_id
@@ -154,7 +159,9 @@ def test_cli_evidence_shape_refuses_a_caller_authored_recognition_date(operation
         InvoiceWithholdingEvidenceRequest.model_validate(payload)
 
 
-def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment(operation: GovernedFactSource) -> None:
+def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment(
+    operation: GovernedFactSource,
+) -> None:
     """The public request carries evidence, never a caller-selected 123 quarter."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 
@@ -172,6 +179,7 @@ def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payme
         request=request,
         applicable_year=2025,
         cadence=quarterly_filer_cadence(2025),
+        authority=operation,
     )
 
     assert capture.scope.modelo == "123"
@@ -190,9 +198,8 @@ def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payme
     ),
 )
 def test_capital_cli_evidence_refuses_partial_underlying_events(
-    update: dict[str, object],
-    message: str,
- operation: GovernedFactSource) -> None:
+    update: dict[str, object], message: str, operation: GovernedFactSource
+) -> None:
     """A CLI payload cannot create an event identity without its legal date."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 
@@ -218,20 +225,6 @@ def test_modelo_aggregate_module_no_longer_exposes_direct_retencion_persistence(
         assert not hasattr(modelo_aggregate_commands, f"_{helper}")
 
 
-def test_modelo_aggregate_keeps_capital_out_of_the_raw_mutation_path() -> None:
-    """The 123 transport remains gated until its annual and count contracts are complete.
-
-    Its window is only read back, never written from invoice evidence: capital
-    withholding enters through the paying ledger transaction.
-    """
-    from .. import modelo_aggregate_commands
-
-    assert "123" in modelo_aggregate_commands.periodic_withholding_modelos()
-    with pytest.raises(typer.BadParameter):
-        modelo_aggregate_commands.refuse_m123_invoice("123", ["{}"])
-    modelo_aggregate_commands.refuse_m123_invoice("111", ["{}"])
-
-
 def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFactSource) -> None:
     """Public rent capture cannot create periodic evidence that strands Modelo 180."""
     invoice = _invoice(authority=operation)
@@ -249,6 +242,7 @@ def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFa
             request=request,
             applicable_year=2025,
             cadence=quarterly_filer_cadence(2025),
+            authority=operation,
         )
 
 
@@ -264,4 +258,5 @@ def test_professional_cli_evidence_refuses_missing_modelo_190_detail(operation: 
             request=request,
             applicable_year=2025,
             cadence=quarterly_filer_cadence(2025),
+            authority=operation,
         )

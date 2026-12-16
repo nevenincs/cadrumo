@@ -48,6 +48,7 @@ from ...domain.calculations.registry.casilla_membership import (
 )
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -466,14 +467,14 @@ def _work_calculation_result(
     revision = calculation.revision
     work_unit = calculation.publication.work_unit
     plazo_resolutions: tuple[M210PlazoResolution, ...] = ()
-    if work_unit.modelo == form_for_role("irnr.income"):
+    if work_unit.modelo == form_for_role("irnr.income", authority=ports.operation):
         from .m303_regimen_simplificado_scope import taxpayer_profile_for_work
         from .work_plazo import calculated_m210_plazo_resolution
 
         resolution = calculated_m210_plazo_resolution(
             work_unit=work_unit,
             revision=revision,
-            workflow_profile=taxpayer_profile_for_work(calculation.profile),
+            workflow_profile=taxpayer_profile_for_work(calculation.profile, authority=ports.operation),
             operation=ports.operation,
         )
         if resolution is not None:
@@ -499,18 +500,20 @@ def _validated_string_casilla_override(
 ) -> tuple[str, str | None]:
     """Validate one registry-declared string casilla and return its projection."""
     if casilla_def.semantic_role == "irnr_tipo_renta":
-        official_code = validated_m210_official_tipo_renta_code(raw_value, key=key)
-        return projected_m210_tipo_renta_code(official_code), official_code
+        official_code = validated_m210_official_tipo_renta_code(raw_value, key=key, authority=operation)
+        return projected_m210_tipo_renta_code(official_code, authority=operation), official_code
     declarante_selector_role = _registry_calculate_input_declaration(
         "modelo.role.declarante_selector",
         operation=operation,
     )
     if casilla_def.semantic_role == declarante_selector_role:
-        return _validated_declarante_selector(raw_value, key=key, casilla_def=casilla_def), None
-    return typed_text_value(raw_value, key=key, casilla_def=casilla_def), None
+        return _validated_declarante_selector(raw_value, key=key, casilla_def=casilla_def, authority=operation), None
+    return typed_text_value(raw_value, key=key, casilla_def=casilla_def, authority=operation), None
 
 
-def _validated_declarante_selector(raw_value: str, *, key: CasillaId, casilla_def: CasillaDefinition) -> str:
+def _validated_declarante_selector(
+    raw_value: str, *, key: CasillaId, casilla_def: CasillaDefinition, authority: GovernedFactSource
+) -> str:
     """Refuse a purely numeric value routed to a declarante-selector text casilla.
 
     The selector names the member who obtains the income, never an amount. A
@@ -521,7 +524,7 @@ def _validated_declarante_selector(raw_value: str, *, key: CasillaId, casilla_de
     try:
         Decimal(value)
     except (InvalidOperation, ValueError):
-        return typed_text_value(value, key=key, casilla_def=casilla_def)
+        return typed_text_value(value, key=key, casilla_def=casilla_def, authority=authority)
     raise ModeloCalculateTextInputError(
         context={"key": key, "label": casilla_def.label, "data_type": casilla_def.data_type},
         translated_message="application.modelo.errors.calculate_text_casilla_numeric_value",
@@ -832,7 +835,7 @@ def modelo_202_modality_for_record(
     from ..user_profile.projections import projection_for_taxpayer
 
     with nullcontext(operation) as authority:
-        profile = projection_for_taxpayer(record or {}, schema=authority.profile_schema())
+        profile = projection_for_taxpayer(record or {}, schema=authority.profile_schema(), authority=operation)
         verdict = derive_modelo_202_modality(
             profile, effective_date=date(work_unit.filing_year, 12, 31), authority=authority
         )
@@ -909,8 +912,7 @@ def _maternidad_advisories(
         ),
         maternidad_ambiguous_relacion_advisory(
             ambiguous_relacion_hijo_ids(
-                frozenset(hijo_id for hijo_id, _ in maternidad.pairs),
-                profile=profile,
+                frozenset(hijo_id for hijo_id, _ in maternidad.pairs), profile=profile, authority=operation
             ),
             maternidad_casilla_id,
         ),

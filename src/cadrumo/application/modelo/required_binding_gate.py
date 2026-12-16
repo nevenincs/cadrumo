@@ -37,6 +37,7 @@ from ...domain.calculations.registry.applicability_modelo202 import (
     modelo_202_modality_from_path_values,
 )
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -83,6 +84,7 @@ def require_modelo_required_bindings_resolved(
         not_required=_bindings_outside_the_method_in_force(
             work_unit, registry_revision, profile=profile, operation=operation
         ),
+        authority=operation,
     )
     if not missing:
         return
@@ -131,6 +133,7 @@ def missing_modelo_required_binding_ids(
     registry_revision: ModeloRevision,
     resolved_binding_ids: Iterable[BindingId],
     not_required: frozenset[BindingId] = frozenset[BindingId](),
+    authority: GovernedFactSource,
 ) -> tuple[BindingId, ...]:
     """Return required M202 binding ids absent from a resolved channel set.
 
@@ -143,8 +146,9 @@ def missing_modelo_required_binding_ids(
             resolved source data.
         not_required: Declared bindings the instalment does not read, because
             only the LIS art. 40 method not in force reads them.
+        authority: The pinned authority the registry role routing resolves against.
     """
-    if str(work_unit.modelo) != form_for_role("sociedades.instalment"):
+    if str(work_unit.modelo) != form_for_role("sociedades.instalment", authority=authority):
         return ()
     resolved = frozenset(resolved_binding_ids) | not_required
     return tuple(
@@ -187,6 +191,7 @@ def resolved_required_profile_binding_values(
     work_unit: WorkUnit,
     registry_revision: ModeloRevision,
     profile: ModeloWorkProfile,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, Decimal]:
     """Return M202 required profile bindings even when they are not formula-consumed.
 
@@ -196,8 +201,9 @@ def resolved_required_profile_binding_values(
         registry_revision: Registry :class:`ModeloRevision` whose required
             profile-sourced binding declarations are inspected.
         profile: The work profile the calculation already loaded and checked.
+        authority: The pinned authority the registry role routing resolves against.
     """
-    if str(work_unit.modelo) != form_for_role("sociedades.instalment"):
+    if str(work_unit.modelo) != form_for_role("sociedades.instalment", authority=authority):
         return {}
     facts = profile_fact_index(profile.record, profile.profile_decode_context.schema)
     return _resolved_profile_binding_values(registry_revision, facts)

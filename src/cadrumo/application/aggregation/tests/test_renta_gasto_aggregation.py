@@ -61,14 +61,14 @@ _M130_GASTOS_PREVIOS_CASILLA: CasillaId = validated_casilla_id("gastos-deducible
 # ---------------------------------------------------------------------------
 
 
-def test_q1_window_sums_jan_mar_expense_bases() -> None:
+def test_q1_window_sums_jan_mar_expense_bases(operation: PinnedAuthorityOperation) -> None:
     """Q1 cumulative window [Jan 1 to Mar 31] sums the deductible bases into casilla 02."""
     jan_base, feb_base, mar_base = Decimal("100.00"), Decimal("200.00"), Decimal("50.00")
     jan = gasto_transaction("jan", value_date=date(2025, 1, 15), taxable_base=jan_base)
     feb = gasto_transaction("feb", value_date=date(2025, 2, 20), taxable_base=feb_base)
     mar = gasto_transaction("mar", value_date=date(2025, 3, 31), taxable_base=mar_base)
     apr = gasto_transaction("apr", value_date=date(2025, 4, 1), taxable_base=Decimal("999.00"))
-    catalogue = TransactionCatalogue.from_transactions((jan, feb, mar, apr))
+    catalogue = TransactionCatalogue.from_transactions((jan, feb, mar, apr), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -94,13 +94,13 @@ def test_q1_window_sums_jan_mar_expense_bases() -> None:
     )
 
 
-def test_q2_window_accumulates_jan_through_jun() -> None:
+def test_q2_window_accumulates_jan_through_jun(operation: PinnedAuthorityOperation) -> None:
     """Q2 cumulative window [Jan 1 to Jun 30] includes Q1 rows too (YTD rule)."""
     jan_base, may_base = Decimal("100.00"), Decimal("250.00")
     jan = gasto_transaction("jan", value_date=date(2025, 1, 10), taxable_base=jan_base)
     may = gasto_transaction("may", value_date=date(2025, 5, 5), taxable_base=may_base)
     jul = gasto_transaction("jul", value_date=date(2025, 7, 1), taxable_base=Decimal("400.00"))
-    catalogue = TransactionCatalogue.from_transactions((jan, may, jul))
+    catalogue = TransactionCatalogue.from_transactions((jan, may, jul), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -122,7 +122,7 @@ def test_q2_window_accumulates_jan_through_jun() -> None:
     )
 
 
-def test_taxable_base_preferred_over_gross_for_deductible_amount() -> None:
+def test_taxable_base_preferred_over_gross_for_deductible_amount(operation: PinnedAuthorityOperation) -> None:
     """The IVA-exclusive base imponible is the deductible gasto, not the gross transfer.
 
     IVA soportado is recovered through Modelo 303 and is not a Renta gasto, so a
@@ -135,7 +135,7 @@ def test_taxable_base_preferred_over_gross_for_deductible_amount() -> None:
         amount=Decimal("121.00"),
         taxable_base=Decimal("100.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -152,7 +152,7 @@ def test_taxable_base_preferred_over_gross_for_deductible_amount() -> None:
     assert result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("100.00")
 
 
-def test_untagged_expense_is_surfaced_not_gross_folded() -> None:
+def test_untagged_expense_is_surfaced_not_gross_folded(operation: PinnedAuthorityOperation) -> None:
     """An untagged expense (no taxable_base) is surfaced, not gross-folded (F2 fix).
 
     The gross transfer carries IVA soportado (recovered through Modelo 303), which
@@ -161,7 +161,7 @@ def test_untagged_expense_is_surfaced_not_gross_folded() -> None:
     operator tags it; it does not contribute an observation.
     """
     tx = gasto_transaction("untagged", value_date=date(2025, 2, 1), amount=Decimal("80.00"), taxable_base=None)
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -180,7 +180,7 @@ def test_untagged_expense_is_surfaced_not_gross_folded() -> None:
     assert _M130_GASTOS_CASILLA not in result.casilla_aggregation.casilla_values
 
 
-def test_mixed_classification_applies_business_pct() -> None:
+def test_mixed_classification_applies_business_pct(operation: PinnedAuthorityOperation) -> None:
     """A MIXED expense contributes only its business fraction of the base."""
     tx = gasto_transaction(
         "mixed",
@@ -189,7 +189,7 @@ def test_mixed_classification_applies_business_pct() -> None:
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.50"),
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -205,7 +205,7 @@ def test_mixed_classification_applies_business_pct() -> None:
     assert result.observations[0].deductible_amount == Decimal("100.00")
 
 
-def test_personal_outgoing_is_skipped_silently() -> None:
+def test_personal_outgoing_is_skipped_silently(operation: PinnedAuthorityOperation) -> None:
     """A personal expense is not a deducible gasto and produces no observation or issue."""
     tx = gasto_transaction(
         "personal",
@@ -213,7 +213,7 @@ def test_personal_outgoing_is_skipped_silently() -> None:
         business_classification=BusinessClassification.PERSONAL,
         category_id=None,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -231,7 +231,9 @@ def test_personal_outgoing_is_skipped_silently() -> None:
     assert _M130_GASTOS_CASILLA not in result.casilla_aggregation.casilla_values
 
 
-def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business() -> None:
+def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Explicit actividad-economica category is the M130 gasto eligibility gate.
 
     Casilla 02 covers fiscalmente deducible gastos imputables to direct-estimation
@@ -255,7 +257,7 @@ def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business() ->
         taxable_base=actividad_base,
         business_classification=BusinessClassification.NOT_YET_PROCESSED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tagged, untagged))
+    catalogue = TransactionCatalogue.from_transactions((tagged, untagged), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -274,7 +276,7 @@ def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business() ->
     assert result.issues == ()
 
 
-def test_reviewed_excluded_irpf_actividad_gasto_stays_excluded() -> None:
+def test_reviewed_excluded_irpf_actividad_gasto_stays_excluded(operation: PinnedAuthorityOperation) -> None:
     """A final reviewed exclusion cannot re-enter through the actividad category."""
     tx = gasto_transaction(
         "reviewed-excluded",
@@ -283,7 +285,7 @@ def test_reviewed_excluded_irpf_actividad_gasto_stays_excluded() -> None:
         irpf_category="actividad_economica",
         business_classification=BusinessClassification.REVIEWED_EXCLUDED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -301,7 +303,7 @@ def test_reviewed_excluded_irpf_actividad_gasto_stays_excluded() -> None:
     assert _M130_GASTOS_CASILLA not in result.casilla_aggregation.casilla_values
 
 
-def test_incoming_transaction_is_not_a_gasto() -> None:
+def test_incoming_transaction_is_not_a_gasto(operation: PinnedAuthorityOperation) -> None:
     """An INCOMING receipt is the income pipeline's concern, never a gasto."""
     tx = gasto_transaction(
         "income",
@@ -309,7 +311,7 @@ def test_incoming_transaction_is_not_a_gasto() -> None:
         taxable_base=Decimal("500.00"),
         direction=TransactionDirection.INCOMING,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -326,7 +328,7 @@ def test_incoming_transaction_is_not_a_gasto() -> None:
     assert result.issues == ()
 
 
-def test_inactive_transaction_skipped_silently() -> None:
+def test_inactive_transaction_skipped_silently(operation: PinnedAuthorityOperation) -> None:
     """An archived/tombstoned expense never reaches the aggregation."""
     tx = gasto_transaction(
         "inactive",
@@ -334,7 +336,7 @@ def test_inactive_transaction_skipped_silently() -> None:
         taxable_base=Decimal("100.00"),
         lifecycle_state=TransactionLifecycleState.ARCHIVED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -351,12 +353,12 @@ def test_inactive_transaction_skipped_silently() -> None:
     assert result.issues == ()
 
 
-def test_all_observations_target_casilla_02() -> None:
+def test_all_observations_target_casilla_02(operation: PinnedAuthorityOperation) -> None:
     """Every gasto observation targets casilla 02 — structural pin for the binding contract."""
     transactions = [
         gasto_transaction(f"tx-{i}", value_date=date(2025, 1, i + 1), taxable_base=Decimal("10.00")) for i in range(5)
     ]
-    catalogue = TransactionCatalogue.from_transactions(transactions)
+    catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
@@ -379,7 +381,7 @@ def test_gasto_observation_rejects_legacy_target_casilla_key() -> None:
     ]
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions(transactions),
+            TransactionCatalogue.from_transactions(transactions, authority=operation),
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_Q1_2024,
             modelo="130",
@@ -398,7 +400,9 @@ def test_gasto_observation_rejects_legacy_target_casilla_key() -> None:
     assert "target_casilla" in detail
 
 
-def test_domain_resolver_folds_gasto_observations_into_the_m130_prior_expenses_binding() -> None:
+def test_domain_resolver_folds_gasto_observations_into_the_m130_prior_expenses_binding(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The real M130 revision binds the expenses before box 02's provision to the gasto source and sums the bases.
 
     Uses the live registry revision (not a synthetic one) so the binding id,
@@ -418,7 +422,7 @@ def test_domain_resolver_folds_gasto_observations_into_the_m130_prior_expenses_b
     feb_base, apr_base = Decimal("147.93"), Decimal("100.00")
     feb = gasto_transaction("feb", value_date=date(2025, 2, 1), taxable_base=feb_base)
     apr = gasto_transaction("apr", value_date=date(2025, 4, 2), taxable_base=apr_base)
-    catalogue = TransactionCatalogue.from_transactions((feb, apr))
+    catalogue = TransactionCatalogue.from_transactions((feb, apr), authority=operation)
     with bundled_indexed_authority().operation() as operation:
         aggregation = aggregate_renta_gasto_ledger(
             catalogue,
@@ -438,7 +442,7 @@ def test_domain_resolver_folds_gasto_observations_into_the_m130_prior_expenses_b
     assert resolved[binding.id] == sum((feb_base, apr_base), Decimal("0"))
 
 
-def test_actividad_marked_row_accepted_by_m130_is_visibly_held_by_m100() -> None:
+def test_actividad_marked_row_accepted_by_m130_is_visibly_held_by_m100(operation: PinnedAuthorityOperation) -> None:
     """The same row cannot be accepted quarterly and dropped annually without a reason.
 
     The two Renta expense projections decided business eligibility with separate
@@ -463,7 +467,7 @@ def test_actividad_marked_row_accepted_by_m130_is_visibly_held_by_m100() -> None
         irpf_category="actividad_economica",
         business_classification=BusinessClassification.NOT_YET_PROCESSED,
     )
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         quarterly = aggregate_renta_gasto_ledger(
@@ -496,7 +500,7 @@ def test_actividad_marked_row_accepted_by_m130_is_visibly_held_by_m100() -> None
     assert annual.issues[0].transaction_id == transaction.transaction_id
 
 
-def test_reviewed_business_row_is_accepted_by_both_projections() -> None:
+def test_reviewed_business_row_is_accepted_by_both_projections(operation: PinnedAuthorityOperation) -> None:
     """The positive control: once reviewed, the same row feeds quarterly and annual alike.
 
     Without this, the held-row assertion above would also hold for an annual
@@ -510,7 +514,7 @@ def test_reviewed_business_row_is_accepted_by_both_projections() -> None:
         irpf_category="actividad_economica",
         business_classification=BusinessClassification.BUSINESS,
     )
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         quarterly = aggregate_renta_gasto_ledger(
@@ -536,7 +540,7 @@ def test_reviewed_business_row_is_accepted_by_both_projections() -> None:
     assert {observation.transaction_id for observation in annual.observations} == {transaction.transaction_id}
 
 
-def test_unmarked_unclassified_row_still_reports_the_generic_state() -> None:
+def test_unmarked_unclassified_row_still_reports_the_generic_state(operation: PinnedAuthorityOperation) -> None:
     """A row with no activity marker keeps the generic unclassified reason.
 
     The new reason is narrower, not a rename: it must not absorb rows that
@@ -549,7 +553,7 @@ def test_unmarked_unclassified_row_still_reports_the_generic_state() -> None:
         taxable_base=Decimal("100.00"),
         business_classification=BusinessClassification.NOT_YET_PROCESSED,
     )
-    catalogue = TransactionCatalogue.from_transactions((transaction,))
+    catalogue = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         annual = aggregate_renta_ledger_expenses(
@@ -582,7 +586,7 @@ def _quarterly(
     operation: PinnedAuthorityOperation,
 ) -> RentaGastoLedgerAggregation:
     return aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions(rows),
+        TransactionCatalogue.from_transactions(rows, authority=operation),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=_Q1_2024,
         modelo="130",
@@ -764,7 +768,7 @@ def test_quarterly_and_annual_deduct_the_same_home_office_rows(operation: Pinned
         _dwelling_row("parity-business", BusinessClassification.BUSINESS, operation=operation),
         _dwelling_row("parity-mixed", BusinessClassification.MIXED, operation=operation),
     )
-    catalogue = TransactionCatalogue.from_transactions(rows)
+    catalogue = TransactionCatalogue.from_transactions(rows, authority=operation)
 
     quarterly = _quarterly(*rows, usage_ratios=ratios, operation=operation)
     annual = aggregate_renta_ledger_expenses(

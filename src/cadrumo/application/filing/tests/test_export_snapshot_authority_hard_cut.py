@@ -37,7 +37,7 @@ def test_export_uses_the_selected_snapshot_owned_layout(tmp_path) -> None:
             approved_modelo_131_historical_registry_draft(),
             output_path=output_path,
             producer_snapshot=typed_modelo_131_producer_snapshot(),
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=export_schema_provider(filing_year=2023, period="4T", modelos=("131",)),
             operation=operation,

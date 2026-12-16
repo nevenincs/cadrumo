@@ -31,6 +31,7 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.models import Invoice
 from ...tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
@@ -61,11 +62,13 @@ def _invoice(invoice_number: str, authority: GovernedFactSource) -> Invoice:
     )
 
 
-def _numbers() -> list[str]:
-    return sorted(item.invoice_number for item in InvoiceCatalogueRepository().load().invoices.values())
+def _numbers(*, operation: PinnedAuthorityOperation) -> list[str]:
+    return sorted(
+        item.invoice_number for item in InvoiceCatalogueRepository().load(operation=operation).invoices.values()
+    )
 
 
-def test_sequential_creates_through_independent_instances_accumulate(operation: GovernedFactSource) -> None:
+def test_sequential_creates_through_independent_instances_accumulate(operation: PinnedAuthorityOperation) -> None:
     """Baseline: two repository instances do not lose an invoice on their own."""
     for number in ("INV-001", "INV-002"):
         repo = InvoiceCatalogueRepository()
@@ -74,12 +77,13 @@ def test_sequential_creates_through_independent_instances_accumulate(operation: 
             lambda current, invoice=invoice: InvoiceCatalogue.model_validate(
                 {"invoices": {**current.invoices, invoice.invoice_id: invoice}},
             ),
+            operation=operation,
         )
 
-    assert _numbers() == ["INV-001", "INV-002"]
+    assert _numbers(operation=operation) == ["INV-001", "INV-002"]
 
 
-def test_a_concurrent_create_does_not_discard_the_other_invoice(operation: GovernedFactSource) -> None:
+def test_a_concurrent_create_does_not_discard_the_other_invoice(operation: PinnedAuthorityOperation) -> None:
     """DISCRIMINATING: the interleaving that used to lose an invoice.
 
     The interloper lands a SECOND invoice inside the first mutation's
@@ -99,15 +103,16 @@ def test_a_concurrent_create_does_not_discard_the_other_invoice(operation: Gover
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},
                 ),
+                operation=operation,
             )
         return InvoiceCatalogue.model_validate({"invoices": {**current.invoices, first.invoice_id: first}})
 
-    repo.mutate(_create_one_while_another_lands)
+    repo.mutate(_create_one_while_another_lands, operation=operation)
 
-    assert _numbers() == ["INV-FIRST", "INV-INTERLOPER"]
+    assert _numbers(operation=operation) == ["INV-FIRST", "INV-INTERLOPER"]
 
 
-def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won(operation: GovernedFactSource) -> None:
+def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won(operation: PinnedAuthorityOperation) -> None:
     """The retry re-reads rather than replaying a decision made against a stale catalogue.
 
     A mutation that inspects what it was handed must see the CURRENT catalogue on
@@ -130,11 +135,12 @@ def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won(operation
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},
                 ),
+                operation=operation,
             )
         return InvoiceCatalogue.model_validate({"invoices": {**current.invoices, first.invoice_id: first}})
 
-    repo.mutate(_record_what_each_attempt_sees)
+    repo.mutate(_record_what_each_attempt_sees, operation=operation)
 
     # First attempt saw an empty catalogue; the retry saw the interloper's write.
     assert seen_counts == [0, 1]
-    assert _numbers() == ["INV-FIRST", "INV-INTERLOPER"]
+    assert _numbers(operation=operation) == ["INV-FIRST", "INV-INTERLOPER"]

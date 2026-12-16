@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from .....core.classification.policies import SensitivityClass
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
@@ -84,13 +85,13 @@ def _catalogue(authority: GovernedFactSource) -> InvoiceCatalogue:
 
 def test_identification_state_survives_the_encrypted_roundtrip_intact(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Strict equality across the real encrypted cycle, with the fact non-default."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"):
         original = _catalogue(operation)
-        InvoiceCatalogueRepository().save(original)
-        loaded = InvoiceCatalogueRepository().load()
+        InvoiceCatalogueRepository().save(original, operation=operation)
+        loaded = InvoiceCatalogueRepository().load(operation=operation)
 
     assert loaded == original
 
@@ -103,7 +104,7 @@ def test_identification_state_survives_the_encrypted_roundtrip_intact(
 
 def test_dropping_the_persisted_identification_surfaces_at_load(
     tmp_path: Path,
-    operation: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Anti-tautology proof: the field cannot vanish on disk and re-default in silence.
 
@@ -117,7 +118,7 @@ def test_dropping_the_persisted_identification_surfaces_at_load(
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         original = _catalogue(operation)
         invoice = next(iter(original.values()))
-        InvoiceCatalogueRepository().save(original)
+        InvoiceCatalogueRepository().save(original, operation=operation)
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
@@ -141,7 +142,7 @@ def test_dropping_the_persisted_identification_surfaces_at_load(
             payload=_json.dumps(envelope).encode("utf-8"),
         )
 
-        reloaded = InvoiceCatalogueRepository().load()
+        reloaded = InvoiceCatalogueRepository().load(operation=operation)
 
     assert reloaded != original, "a dropped identification re-defaulted silently: the boundary is tautological"
     survivor = next(iter(reloaded.values()))

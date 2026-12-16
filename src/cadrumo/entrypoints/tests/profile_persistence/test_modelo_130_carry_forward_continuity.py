@@ -29,7 +29,6 @@ the prior-quarter negative result carried forward "sin signo".
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime
@@ -40,6 +39,7 @@ from typing import Any
 import pytest
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,
@@ -84,7 +84,7 @@ from ....domain.calculations.registry.tests.registry_observations import (
     registry_grounded_modelo_observation,
     revision_id_for_coordinates,
 )
-from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -520,7 +520,7 @@ _SOFIA_Q2_UNWITHHELD_INCOME = Decimal("187.00")
 
 def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
     """Book Q1's receipt with its linked issued invoice, which states the retención."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1), authority=authority)
         assert rate is not None
         receipt = Transaction.model_validate(
@@ -567,6 +567,7 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
         assert line.iva_amount == _SOFIA_Q1_IVA
         invoice = Invoice.model_validate(
             {
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "F-2026-S01",
                 "issued_at": date(2026, 2, 10),
@@ -587,10 +588,14 @@ def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
         )
         with open_test_profile_session(_BUCKET_ID):
             catalogue = link_invoice(
-                TransactionCatalogue.from_transactions((receipt,)), receipt.transaction_id, invoice.invoice_id
+                TransactionCatalogue.from_transactions((receipt,), authority=operation),
+                receipt.transaction_id,
+                invoice.invoice_id,
             )
-            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue)
-            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(build_invoice_catalogue((invoice,)))
+            TransactionCatalogueRepository(bucket_id=_BUCKET_ID).save(catalogue, operation=operation)
+            InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).save(
+                build_invoice_catalogue((invoice,)), operation=operation
+            )
 
 
 def test_sofia_q2_carry_forward_caps_to_positive_c14_and_verifies(

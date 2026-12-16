@@ -29,6 +29,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .m210_snapshot_fixture import m210_snapshot
 
 __all__ = ["m210_snapshot"]
@@ -68,18 +69,18 @@ _DEVENGO_DATE = date(2025, 12, 31)
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
-def _iva_regime() -> IVARegime:
-    return default_iva_regime(effective_date=_DEVENGO_DATE)
+def _iva_regime(*, authority: GovernedFactSource) -> IVARegime:
+    return default_iva_regime(effective_date=_DEVENGO_DATE, authority=authority)
 
 
-def _tipo_renta(value: str) -> TipoRentaIrnr:
-    return require_tipo_renta_irnr(value, effective_date=_DEVENGO_DATE)
+def _tipo_renta(value: str, *, authority: GovernedFactSource) -> TipoRentaIrnr:
+    return require_tipo_renta_irnr(value, effective_date=_DEVENGO_DATE, authority=authority)
 
 
 def _resolve_m210_rate(
@@ -103,7 +104,7 @@ def _resolve_m210_rate(
         )
 
 
-def _irnr_profile(country_code: str) -> TaxpayerProfile:
+def _irnr_profile(country_code: str, *, authority: GovernedFactSource) -> TaxpayerProfile:
     """Build a NON_RESIDENT_IRNR profile for a non-EU/EEA country.
 
     GB / MA / AR / ZW are all outside the EU/EEA, so each profile
@@ -112,7 +113,7 @@ def _irnr_profile(country_code: str) -> TaxpayerProfile:
 
     return TaxpayerProfile(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=authority),
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence=country_code,
         representante_fiscal_nif="12345678Z",
@@ -120,7 +121,7 @@ def _irnr_profile(country_code: str) -> TaxpayerProfile:
     )
 
 
-def _resident_profile() -> TaxpayerProfile:
+def _resident_profile(*, authority: GovernedFactSource) -> TaxpayerProfile:
     """Build a RESIDENT_IRPF profile with no ``country_of_fiscal_residence``.
 
     Used to exercise the deferred-baseline / no-treaty branch.
@@ -128,7 +129,7 @@ def _resident_profile() -> TaxpayerProfile:
 
     return TaxpayerProfile(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=authority),
         fiscal_residency=FiscalResidency.from_registry("resident_irpf"),
     )
 
@@ -139,7 +140,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         gb_general = resolve_m210_convenio_override(
             country_code="GB",
-            tipo_renta=_tipo_renta("general"),
+            tipo_renta=_tipo_renta("general", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )
@@ -152,7 +153,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         ma_interest = resolve_m210_convenio_override(
             country_code="MA",
-            tipo_renta=_tipo_renta("interest"),
+            tipo_renta=_tipo_renta("interest", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )
@@ -162,7 +163,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     with bundled_indexed_authority().operation() as operation:
         ar_pension = resolve_m210_convenio_override(
             country_code="AR",
-            tipo_renta=_tipo_renta("pension"),
+            tipo_renta=_tipo_renta("pension", authority=operation),
             devengo_date=_DEVENGO_DATE,
             operation=operation,
         )
@@ -176,7 +177,7 @@ def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
 
 
 def test_olivia_gb_general_resolves_convenio_override_matching_baseline(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Olivia (GB / general): Convenio Art 6 row coincides with the TRLIRNR baseline.
 
@@ -185,7 +186,7 @@ def test_olivia_gb_general_resolves_convenio_override_matching_baseline(
     and resolves to the same Decimal as the baseline.
     """
 
-    profile = _irnr_profile("GB")
+    profile = _irnr_profile("GB", authority=_generation_pinned_authority)
 
     rate, findings = _resolve_m210_rate(profile, "general", 2025, m210_snapshot)
 
@@ -194,7 +195,7 @@ def test_olivia_gb_general_resolves_convenio_override_matching_baseline(
 
 
 def test_khadija_ma_interest_convenio_override_replaces_baseline(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Khadija (MA / interest): real Convenio override REPLACES the baseline.
 
@@ -204,7 +205,7 @@ def test_khadija_ma_interest_convenio_override_replaces_baseline(
     interest baseline. Replacement semantics are required, not stacking.
     """
 
-    profile = _irnr_profile("MA")
+    profile = _irnr_profile("MA", authority=_generation_pinned_authority)
     rate, findings = _resolve_m210_rate(profile, "interest", 2025, m210_snapshot)
 
     assert rate == Decimal("0.10")
@@ -212,7 +213,7 @@ def test_khadija_ma_interest_convenio_override_replaces_baseline(
 
 
 def test_dividend_baseline_resolves_unconditional_art_25_1_f_rate(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Art. 25.1.f.1º dividends resolve the 19% baseline with no treaty country declared.
 
@@ -224,7 +225,7 @@ def test_dividend_baseline_resolves_unconditional_art_25_1_f_rate(
     directly, with no findings.
     """
 
-    profile = _resident_profile()
+    profile = _resident_profile(authority=_generation_pinned_authority)
     rate, findings = _resolve_m210_rate(profile, "dividend", 2025, m210_snapshot)
 
     assert rate == Decimal("0.19")
@@ -232,7 +233,7 @@ def test_dividend_baseline_resolves_unconditional_art_25_1_f_rate(
 
 
 def test_felipe_ar_pension_uses_domestic_tariff_without_blocking(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Felipe (AR / pension): treaty allocation delegates to the domestic tariff.
 
@@ -243,7 +244,7 @@ def test_felipe_ar_pension_uses_domestic_tariff_without_blocking(
     a blocking finding.
     """
 
-    profile = _irnr_profile("AR")
+    profile = _irnr_profile("AR", authority=_generation_pinned_authority)
     rate, findings = _resolve_m210_rate(profile, "pension", 2025, m210_snapshot)
 
     assert rate is None
@@ -251,7 +252,7 @@ def test_felipe_ar_pension_uses_domestic_tariff_without_blocking(
 
 
 def test_non_convenio_country_zw_general_emits_missing_finding(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Zimbabwe (ZW / general): no Convenio row at all fires the missing-row branch.
 
@@ -260,7 +261,7 @@ def test_non_convenio_country_zw_general_emits_missing_finding(
     ``m210-convenio-rate-missing`` predicate id.
     """
 
-    profile = _irnr_profile("ZW")
+    profile = _irnr_profile("ZW", authority=_generation_pinned_authority)
 
     rate, findings = _resolve_m210_rate(profile, "general", 2025, m210_snapshot)
 
@@ -274,7 +275,7 @@ def test_non_convenio_country_zw_general_emits_missing_finding(
 
 
 def test_resident_pension_uses_live_domestic_tariff_without_scalar_rate(
-    m210_snapshot: RegistrySnapshot,
+    m210_snapshot: RegistrySnapshot, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
     """Resident persona / pension: live tariff is non-flat, so no scalar rate is returned.
 
@@ -284,7 +285,7 @@ def test_resident_pension_uses_live_domestic_tariff_without_scalar_rate(
     is no longer a deferred-baseline blocking case.
     """
 
-    profile = _resident_profile()
+    profile = _resident_profile(authority=_generation_pinned_authority)
     rate, findings = _resolve_m210_rate(profile, "pension", 2025, m210_snapshot)
 
     assert rate is None
@@ -343,7 +344,7 @@ def test_m210_unresolved_outcome_findings_passes_through_empty_outcomes(
     with bundled_indexed_authority().operation() as operation:
         findings = m210_unresolved_outcome_findings(
             (),
-            profile=_irnr_profile("GB"),
+            profile=_irnr_profile("GB", authority=operation),
             snapshot=m210_snapshot,
             year=2025,
             devengo_date=_DEVENGO_DATE,
@@ -366,7 +367,7 @@ def test_m210_unresolved_outcome_findings_emits_convenio_missing_finding(
     with bundled_indexed_authority().operation() as operation:
         findings = m210_unresolved_outcome_findings(
             (outcome,),
-            profile=_irnr_profile("ZW"),
+            profile=_irnr_profile("ZW", authority=operation),
             snapshot=m210_snapshot,
             year=2025,
             devengo_date=_DEVENGO_DATE,
@@ -396,7 +397,7 @@ def test_m210_unresolved_outcome_findings_refuses_an_undeclared_tipo(
     ):
         m210_unresolved_outcome_findings(
             (outcome,),
-            profile=_resident_profile(),
+            profile=_resident_profile(authority=operation),
             snapshot=m210_snapshot,
             year=2025,
             devengo_date=_DEVENGO_DATE,
@@ -420,7 +421,7 @@ def test_m210_unresolved_outcome_findings_omits_finding_when_rate_resolves(
                     country="MA",
                 ),
             ),
-            profile=_irnr_profile("MA"),
+            profile=_irnr_profile("MA", authority=operation),
             snapshot=m210_snapshot,
             year=2025,
             devengo_date=_DEVENGO_DATE,
@@ -441,7 +442,7 @@ def test_m210_unresolved_outcome_findings_omits_finding_when_rate_resolves(
 # ---------------------------------------------------------------------------
 
 
-def _irnr_profile_without_representante(country_code: str) -> TaxpayerProfile:
+def _irnr_profile_without_representante(country_code: str, *, authority: GovernedFactSource) -> TaxpayerProfile:
     """Build a NON_RESIDENT_IRNR profile without a fiscal representative.
 
     EEA countries (e.g. FR) are exempt per contract D2.5 so the
@@ -454,7 +455,7 @@ def _irnr_profile_without_representante(country_code: str) -> TaxpayerProfile:
 
     return TaxpayerProfile(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=authority),
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence=country_code,
     )
@@ -463,59 +464,98 @@ def _irnr_profile_without_representante(country_code: str) -> TaxpayerProfile:
 _REPRESENTANTE_PREDICATE_EXPRESSION = 'profile_field_required("representante_fiscal_nif", "non_resident_irnr_non_eea")'
 
 
-def test_representante_predicate_holds_for_eea_resident_without_representante() -> None:
+def test_representante_predicate_holds_for_eea_resident_without_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """EEA-resident IRNR profile is exempt; predicate holds despite missing representante."""
 
-    profile = _irnr_profile_without_representante("FR")
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is True
+    profile = _irnr_profile_without_representante("FR", authority=_generation_pinned_authority)
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is True
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
-def test_representante_predicate_holds_for_eea_resident_with_representante() -> None:
+def test_representante_predicate_holds_for_eea_resident_with_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """EEA-resident IRNR profile with a representante — rule does not apply; predicate holds."""
 
-    profile = _irnr_profile("FR")  # carries representante_fiscal_nif
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is True
+    profile = _irnr_profile("FR", authority=_generation_pinned_authority)  # carries representante_fiscal_nif
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is True
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
-def test_representante_predicate_violated_for_non_eea_resident_without_representante() -> None:
+def test_representante_predicate_violated_for_non_eea_resident_without_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Non-EEA IRNR profile without representante — rule applies; predicate violated."""
 
     profile = TaxpayerProfile.model_construct(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=_generation_pinned_authority),
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence="AR",
         representante_fiscal_nif=None,
     )
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is False
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is False
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE)
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
         is False
     )
 
 
-def test_representante_predicate_holds_for_non_eea_resident_with_representante() -> None:
+def test_representante_predicate_holds_for_non_eea_resident_with_representante(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Non-EEA IRNR profile with representante — rule applies and is satisfied; predicate holds."""
 
-    profile = _irnr_profile("AR")  # AR is non-EEA, _irnr_profile sets representante
-    assert profile.ue_eee_status_on(_DEVENGO_DATE) is False
+    profile = _irnr_profile(
+        "AR", authority=_generation_pinned_authority
+    )  # AR is non-EEA, _irnr_profile sets representante
+    assert profile.ue_eee_status_on(_DEVENGO_DATE, authority=_generation_pinned_authority) is False
     assert profile.representante_fiscal_nif == "12345678Z"
 
     assert (
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, fact_date=_DEVENGO_DATE) is True
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION,
+            {},
+            profile,
+            fact_date=_DEVENGO_DATE,
+            authority=_generation_pinned_authority,
+        )
+        is True
     )
 
 
-def test_representante_predicate_emits_blocking_finding_via_evaluator() -> None:
+def test_representante_predicate_emits_blocking_finding_via_evaluator(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """The M210 representante predicate fires a BLOCKING_RULE finding with TRLIRNR Art 10 cited."""
 
     predicate = VerificationPredicateDefinition(
@@ -527,7 +567,7 @@ def test_representante_predicate_emits_blocking_finding_via_evaluator() -> None:
     )
     profile = TaxpayerProfile.model_construct(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=_generation_pinned_authority),
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence="AR",
         representante_fiscal_nif=None,
@@ -546,7 +586,9 @@ def test_representante_predicate_emits_blocking_finding_via_evaluator() -> None:
     assert "trlirnr-rdleg-5-2004:art-10" in finding.legal_refs
 
 
-def test_applicability_filter_unknown_name_raises_value_error() -> None:
+def test_applicability_filter_unknown_name_raises_value_error(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """An unknown applicability filter raises ValueError rather than silently passing.
 
     Anti-tautology proof: the dispatch path is the single source of
@@ -556,9 +598,9 @@ def test_applicability_filter_unknown_name_raises_value_error() -> None:
     applicability-gated predicate would silently no-op.
     """
 
-    profile = _irnr_profile("AR")
+    profile = _irnr_profile("AR", authority=_generation_pinned_authority)
     with pytest.raises(ModeloApplicabilityFilterError, match="Unknown applicability filter"):
-        evaluate_applicability_filter("non_resident_irnr_eea_only", profile)
+        evaluate_applicability_filter("non_resident_irnr_eea_only", profile, authority=_generation_pinned_authority)
 
 
 class _DateRecordingSource:
@@ -576,36 +618,44 @@ class _DateRecordingSource:
         return self._inner.supported_filing_years()
 
 
-def _non_eea_irnr_profile_without_representante() -> TaxpayerProfile:
+def _non_eea_irnr_profile_without_representante(*, authority: GovernedFactSource) -> TaxpayerProfile:
     return TaxpayerProfile.model_construct(
         tax_id="X0001500M",
-        iva_regime=_iva_regime(),
+        iva_regime=_iva_regime(authority=authority),
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
         country_of_fiscal_residence="AR",
         representante_fiscal_nif=None,
     )
 
 
-def test_the_non_eea_filter_reads_residency_and_eu_eea_membership_at_the_fact_date_not_the_run_date() -> None:
+def test_the_non_eea_filter_reads_residency_and_eu_eea_membership_at_the_fact_date_not_the_run_date(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """TRLIRNR art. 10 is judged on the regime and residence of the return's own date."""
 
-    profile = _non_eea_irnr_profile_without_representante()
+    profile = _non_eea_irnr_profile_without_representante(authority=_generation_pinned_authority)
     run_date_years_after = datetime(_DEVENGO_DATE.year + 7, 6, 15, 12, tzinfo=UTC)
     with bundled_indexed_authority().operation() as operation:
         recorder = _DateRecordingSource(operation)
         with frozen_clock(run_date_years_after), validating_governed_facts(recorder):
-            applies = evaluate_applicability_filter("non_resident_irnr_non_eea", profile, fact_date=_DEVENGO_DATE)
+            applies = evaluate_applicability_filter(
+                "non_resident_irnr_non_eea", profile, fact_date=_DEVENGO_DATE, authority=recorder
+            )
 
     assert applies is True
     assert recorder.asked
     assert set(recorder.asked) == {_DEVENGO_DATE}
 
 
-def test_the_non_eea_filter_without_a_fact_date_is_refused() -> None:
-    profile = _non_eea_irnr_profile_without_representante()
+def test_the_non_eea_filter_without_a_fact_date_is_refused(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
+    profile = _non_eea_irnr_profile_without_representante(authority=_generation_pinned_authority)
 
     with pytest.raises(ModeloError) as refused:
-        evaluate_predicate_expression(_REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile)
+        evaluate_predicate_expression(
+            _REPRESENTANTE_PREDICATE_EXPRESSION, {}, profile, authority=_generation_pinned_authority
+        )
 
     assert refused.value.context == {"filter": "non_resident_irnr_non_eea"}
     assert refused.value.terminal_precondition_verdict == caller_defect_verdict("applicability_filter_fact_date")

@@ -223,7 +223,7 @@ def _calculation_reading(
     transactions: Callable[[], TransactionCatalogue] | None,
     operation: PinnedAuthorityOperation,
 ) -> Modelo202CalculationReading | None:
-    result_ids = result_disposition_casilla_ids(modelo)
+    result_ids = result_disposition_casilla_ids(modelo, authority=operation)
     if result_ids is None:
         return None
     values = {
@@ -233,7 +233,7 @@ def _calculation_reading(
     }
     if not values:
         return None
-    result = canonical_result_amount(modelo, values)
+    result = canonical_result_amount(modelo, values, authority=operation)
     if result is None:
         return None
     return Modelo202CalculationReading(

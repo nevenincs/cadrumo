@@ -23,9 +23,11 @@ from cadrumo.application.user_profile.family_rows import (
     ProfileViewFamilyGroupItem,
     ProfileViewFamilyRowItem,
 )
-from cadrumo.application.user_profile.profile_operation_contracts import (
+from cadrumo.application.user_profile.governed_profile_rows import (
     PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
     PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
+)
+from cadrumo.application.user_profile.profile_operation_contracts import (
     ProfileAscendantsOperationProjection,
     ProfileAscendantsOperationRequest,
     ProfileDescendantsOperationProjection,

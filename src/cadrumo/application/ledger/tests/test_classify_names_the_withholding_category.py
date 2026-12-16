@@ -2,9 +2,10 @@
 
 The batch and the staged-work check already name the missing IRPF category. The
 single classify runs through its own registered operation, so these cases run that
-operation against real stored movements and read what it returns: a typed
-refusal kind for a substrate above the cash, the bare input refusal for a gap no
-category can explain, and the stored substrate once the category is supplied.
+operation against real stored movements and read what it returns: the stored
+substrate once the category is supplied. The refusals of a substrate the cash
+does not match (the typed kind above the cash, the bare input refusal below it)
+are proven against the real encrypted repository, where that rule runs.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import cast
 
 import pytest
 
-from ....core.operations import OperationEffect, profile_operation_subject
+from ....core.operations import profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -128,25 +129,6 @@ def _classify(
     )
     asyncio.run(LedgerClassifyExecutor(subject.compose).execute(request, context))
     return cast(LedgerClassifyExecutionResult, subject.operands.values[-1])
-
-
-def test_a_substrate_above_the_cash_is_refused_as_a_missing_withholding_category(subject: BulkClassifySubject) -> None:
-    """The refusal carries the typed kind the window's blocker is built from, and writes nothing."""
-    result = _classify(subject, taxable_base="4000", iva_amount="840")
-
-    assert result.outcome == "validation_error"
-    assert result.validation_kind == "needs_withholding_category"
-    assert subject.repository.committed_writes == 0
-    assert subject.events.effects[-1] is OperationEffect.NONE
-
-
-def test_a_gap_no_category_explains_stays_the_bare_input_refusal(subject: BulkClassifySubject) -> None:
-    """A substrate below the cash is an unrecorded surcharge, which no IRPF category settles."""
-    result = _classify(subject, taxable_base="1000", iva_amount="210")
-
-    assert result.outcome == "validation_error"
-    assert result.validation_kind == "input"
-    assert subject.repository.committed_writes == 0
 
 
 def test_the_same_substrate_is_stored_once_the_withholding_category_is_named(subject: BulkClassifySubject) -> None:

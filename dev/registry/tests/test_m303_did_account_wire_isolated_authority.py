@@ -44,7 +44,8 @@ from cadrumo.domain.bienes_inversion.regularizacion_parameters import (
     BienesInversionRegularizacionParameters,
 )
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
@@ -614,11 +615,13 @@ def _product_software_identity() -> AeatProductSoftwareIdentity:
     )
 
 
-def _schema_provider_for_snapshot(snapshot: RegistrySnapshot) -> RegistrySchemaAccessor:
+def _schema_provider_for_snapshot(
+    snapshot: RegistrySnapshot, *, authority: PinnedAuthorityOperation
+) -> RegistrySchemaAccessor:
     """Project the test-owned validated snapshot through the real runtime accessor."""
     modelo_id = snapshot.modelo.id
     return RegistrySchemaAccessor(
-        collections={modelo_id: collection_from_snapshot(snapshot)},
+        collections={modelo_id: collection_from_snapshot(snapshot, authority=authority)},
         subviews={modelo_id: subview_from_snapshot(snapshot)},
         snapshots={modelo_id: snapshot},
         sources=snapshot.sources,
@@ -630,6 +633,7 @@ def _m303_did_producer_snapshot(
     *,
     registry_snapshot: RegistrySnapshot,
     non_agricultural_activity_count: int = 0,
+    authority: PinnedAuthorityOperation,
 ) -> FilingProducerSnapshot:
     """Build real approved-draft producer authority for the isolated DID layout."""
     period = Period.from_year_and_code(_YEAR, "1T")
@@ -655,7 +659,9 @@ def _m303_did_producer_snapshot(
             period,
             registry_snapshot=registry_snapshot,
             non_agricultural_activity_count=non_agricultural_activity_count,
+            authority=authority,
         ),
+        authority=authority,
     )
 
 
@@ -679,6 +685,7 @@ def _m303_filing_facts(
     *,
     registry_snapshot: RegistrySnapshot,
     non_agricultural_activity_count: int = 0,
+    authority: PinnedAuthorityOperation,
 ) -> M303FilingFacts:
     """Real M303 facts for the DID page and optional canonical repeated projection rows."""
     reference = FilingEvidenceReference(reference="test:did-wire:m303-facts")
@@ -693,6 +700,7 @@ def _m303_filing_facts(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=authority,
     )
     annual_activities = tuple(
         activity
@@ -834,18 +842,20 @@ def test_isolated_m303_did_wire_uses_only_the_snapshot_selected_account(
     expected_iban: str,
     unselected_iban: str,
     expected_refund_detail: bytes,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     registry_snapshot, layout = _load_isolated_did_layout(tmp_path)
-    snapshot = _m303_did_producer_snapshot(disposition, registry_snapshot=registry_snapshot)
+    snapshot = _m303_did_producer_snapshot(disposition, registry_snapshot=registry_snapshot, authority=operation)
 
     wire = render_filing_layout(
         layout,
         registry_snapshot=registry_snapshot,
         draft=_draft(),
-        headers=filing_producer_values(snapshot),
+        headers=filing_producer_values(snapshot, authority=operation),
         producer_snapshot=snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=_product_software_identity(),
+        authority=operation,
     )
 
     assert len(wire) == 823
@@ -856,35 +866,39 @@ def test_isolated_m303_did_wire_uses_only_the_snapshot_selected_account(
     assert wire[811:] == b"</T303DID00>"
 
 
-def test_filing_envelope_facade_derives_ordered_bytes_from_the_canonical_resolver(tmp_path: Path) -> None:
+def test_filing_envelope_facade_derives_ordered_bytes_from_the_canonical_resolver(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The public carrier accepts facts, not caller-composed body bytes or plans."""
     snapshot, layout = _load_isolated_did_layout(tmp_path)
     registry_snapshot, envelope_layout = _filing_envelope_layout(snapshot, layout)
     producer_snapshot = _m303_did_producer_snapshot(
         ResultDisposition.DEVOLUCION,
         registry_snapshot=registry_snapshot,
+        authority=operation,
     )
 
-    result = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=registry_snapshot,
             layout=envelope_layout,
             draft=_draft(),
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=_product_software_identity(),
-        ),
-    )
+        )
+    result = render_filing_envelope(request, authority=operation)
 
     assert tuple((item.record_id, item.occurrence) for item in result.occurrences) == (("test-owned-m303-page-did", 1),)
     assert result.occurrences[0].payload == render_filing_layout(
         envelope_layout,
         registry_snapshot=registry_snapshot,
         draft=_draft(),
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=_product_software_identity(),
+        authority=operation,
     )
     assert result.prefix.startswith(f"<T3030{_YEAR}1T0000><AUX>".encode("ascii"))
     assert result.payload == result.prefix + result.occurrences[0].payload + result.closer
@@ -895,6 +909,7 @@ def test_filing_envelope_facade_derives_ordered_bytes_from_the_canonical_resolve
 
 def test_export_draft_routes_m303_only_through_the_full_envelope_and_refuses_open_authority(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The public draft writer has no body-only Modelo 303 renderer or defaults."""
     snapshot, layout = _load_isolated_did_layout(tmp_path)
@@ -902,21 +917,22 @@ def test_export_draft_routes_m303_only_through_the_full_envelope_and_refuses_ope
     producer_snapshot = _m303_did_producer_snapshot(
         ResultDisposition.DEVOLUCION,
         registry_snapshot=registry_snapshot,
+        authority=operation,
     )
     product_identity = _product_software_identity()
-    provider = _schema_provider_for_snapshot(registry_snapshot)
+    provider = _schema_provider_for_snapshot(registry_snapshot, authority=operation)
     draft = _draft()
 
-    rendered = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=registry_snapshot,
             layout=envelope_layout,
             draft=draft,
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=product_identity,
-        ),
-    )
+        )
+    rendered = render_filing_envelope(request, authority=operation)
     output_path = tmp_path / "modelo-303-envelope.boe"
     with bundled_indexed_authority().operation() as operation:
         receipt = export_draft(
@@ -983,6 +999,7 @@ def test_filing_envelope_request_refuses_cross_source_or_digest_drift(
     tmp_path: Path,
     envelope_update: dict[str, str],
     message: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot, layout = _load_isolated_did_layout(tmp_path)
     registry_snapshot, envelope_layout = _filing_envelope_layout(snapshot, layout)
@@ -1009,6 +1026,7 @@ def test_filing_envelope_request_refuses_cross_source_or_digest_drift(
             producer_snapshot=_m303_did_producer_snapshot(
                 ResultDisposition.DEVOLUCION,
                 registry_snapshot=invalid_snapshot,
+                authority=operation,
             ),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=_product_software_identity(),
@@ -1028,6 +1046,7 @@ def test_m303_account_bearing_dispositions_refuse_without_their_selected_account
     refund_account: RefundAccount | None,
     charge_account: ChargeAccount | None,
     message: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     registry_snapshot, _ = _load_isolated_did_layout(tmp_path)
     taxpayer = _taxpayer_profile()
@@ -1053,5 +1072,7 @@ def test_m303_account_bearing_dispositions_refuse_without_their_selected_account
             m303_filing_facts=_m303_filing_facts(
                 Period.from_year_and_code(_YEAR, "1T"),
                 registry_snapshot=registry_snapshot,
+                authority=operation,
             ),
+            authority=operation,
         )

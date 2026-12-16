@@ -24,6 +24,7 @@ from ......application.auth_credentials import unnamed_certificate_credentials
 from ......core.auth_provider import AuthProviderKind
 from ......core.errors.hierarchy import AeatLoginAssertionError
 from ......core.i18n.render import tr
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......tests.log_records import delivered_records
 from .. import authenticator as authenticator
@@ -103,12 +104,12 @@ def test_exact_active_provider_session_predicate_rejects_equal_reconstructions(
     )
 
 
-def test_extract_nif_from_serial_with_idces_prefix(tmp_path: Path) -> None:
+def test_extract_nif_from_serial_with_idces_prefix(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(tmp_path)
-    assert extract_nif_from_subject(cert) == "12345678Z"
+    assert extract_nif_from_subject(cert, authority=operation) == "12345678Z"
 
 
-def test_extract_nif_from_bare_serial(tmp_path: Path) -> None:
+def test_extract_nif_from_bare_serial(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(
         tmp_path,
         subject_attrs=[
@@ -117,10 +118,10 @@ def test_extract_nif_from_bare_serial(tmp_path: Path) -> None:
             x509.NameAttribute(NameOID.SERIAL_NUMBER, "X0001502F"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "X0001502F"
+    assert extract_nif_from_subject(cert, authority=operation) == "X0001502F"
 
 
-def test_extract_nif_accepts_nie(tmp_path: Path) -> None:
+def test_extract_nif_accepts_nie(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(
         tmp_path,
         subject_attrs=[
@@ -129,10 +130,10 @@ def test_extract_nif_accepts_nie(tmp_path: Path) -> None:
             x509.NameAttribute(NameOID.COMMON_NAME, "RESIDENT PERSON"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "X0001500M"
+    assert extract_nif_from_subject(cert, authority=operation) == "X0001500M"
 
 
-def test_extract_nif_cn_fallback(tmp_path: Path) -> None:
+def test_extract_nif_cn_fallback(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(
         tmp_path,
         subject_attrs=[
@@ -140,10 +141,10 @@ def test_extract_nif_cn_fallback(tmp_path: Path) -> None:
             x509.NameAttribute(NameOID.COMMON_NAME, "NOMBRE APELLIDO - 00001006V"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "00001006V"
+    assert extract_nif_from_subject(cert, authority=operation) == "00001006V"
 
 
-def test_extract_nif_rejects_checksum_invalid_serial(tmp_path: Path) -> None:
+def test_extract_nif_rejects_checksum_invalid_serial(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """A serialNumber with a DNI shape but the wrong checksum letter is not accepted.
 
     ``12345678`` checksums to ``Z``, so ``12345678A`` is a shape no real FNMT
@@ -158,10 +159,12 @@ def test_extract_nif_rejects_checksum_invalid_serial(tmp_path: Path) -> None:
         ],
     )
     with pytest.raises(CertificateNifParseError, match=r"NIF|subject|certificate"):
-        extract_nif_from_subject(cert)
+        extract_nif_from_subject(cert, authority=operation)
 
 
-def test_extract_nif_skips_checksum_invalid_serial_and_falls_back_to_cn(tmp_path: Path) -> None:
+def test_extract_nif_skips_checksum_invalid_serial_and_falls_back_to_cn(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A checksum-invalid serialNumber is skipped, not fatal: the CN still resolves."""
     cert = load_cert(
         tmp_path,
@@ -171,10 +174,10 @@ def test_extract_nif_skips_checksum_invalid_serial_and_falls_back_to_cn(tmp_path
             x509.NameAttribute(NameOID.COMMON_NAME, "NOMBRE APELLIDO - 00001006V"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "00001006V"
+    assert extract_nif_from_subject(cert, authority=operation) == "00001006V"
 
 
-def test_extract_nif_rejects_cif(tmp_path: Path) -> None:
+def test_extract_nif_rejects_cif(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(
         tmp_path,
         subject_attrs=[
@@ -184,10 +187,10 @@ def test_extract_nif_rejects_cif(tmp_path: Path) -> None:
         ],
     )
     with pytest.raises(CertificateNifParseError, match=r"NIF|subject|certificate"):
-        extract_nif_from_subject(cert)
+        extract_nif_from_subject(cert, authority=operation)
 
 
-def test_extract_nif_rejects_unparseable(tmp_path: Path) -> None:
+def test_extract_nif_rejects_unparseable(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cert = load_cert(
         tmp_path,
         subject_attrs=[
@@ -196,7 +199,7 @@ def test_extract_nif_rejects_unparseable(tmp_path: Path) -> None:
         ],
     )
     with pytest.raises(CertificateNifParseError, match=r"NIF|subject|certificate"):
-        extract_nif_from_subject(cert)
+        extract_nif_from_subject(cert, authority=operation)
 
 
 def test_aeat_session_is_stale_predicate(tmp_path: Path) -> None:
@@ -300,20 +303,24 @@ def test_invalid_persisted_session_redacts_path_and_reason(
     assert "reason=storage_state_missing" in log_text
 
 
-def test_describe_warns_when_password_missing(tmp_path: Path, settings_factory) -> None:
+def test_describe_warns_when_password_missing(
+    tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
+) -> None:
     bundle_path = build_bundle(tmp_path)
     settings = settings_factory(bundle_path, cadrumo_certificate_password_secret=None)
     description = AeatAuthenticator(
         settings,
         credentials=unnamed_certificate_credentials(settings),
-    ).describe()
+    ).describe(authority=operation)
 
     assert description.configured is True
     assert description.available is False
     assert description.health_summary == "CADRUMO_CERTIFICATE_PASSWORD_SECRET not set"
 
 
-def test_describe_preserves_expired_certificate_severity(tmp_path: Path, settings_factory) -> None:
+def test_describe_preserves_expired_certificate_severity(
+    tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
+) -> None:
     bundle_path = build_bundle(
         tmp_path,
         not_valid_after=datetime.now(UTC) - timedelta(hours=12),
@@ -322,7 +329,7 @@ def test_describe_preserves_expired_certificate_severity(tmp_path: Path, setting
     description = AeatAuthenticator(
         settings,
         credentials=unnamed_certificate_credentials(settings),
-    ).describe()
+    ).describe(authority=operation)
 
     assert description.available is True
     assert description.health_severity == "EXPIRED"
@@ -331,9 +338,7 @@ def test_describe_preserves_expired_certificate_severity(tmp_path: Path, setting
 
 
 def test_describe_redacts_certificate_health_error(
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-    settings_factory,
+    caplog: pytest.LogCaptureFixture, tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
 ) -> None:
     bundle_path = build_bundle(tmp_path)
     settings = settings_factory(bundle_path)
@@ -346,7 +351,7 @@ def test_describe_redacts_certificate_health_error(
         settings,
         credentials=unnamed_certificate_credentials(settings),
         certificate_health_check=_certificate_health_error,
-    ).describe()
+    ).describe(authority=operation)
 
     assert description.available is False
     assert description.health_summary == tr("application.auth.certificate.health.unavailable")
@@ -357,9 +362,7 @@ def test_describe_redacts_certificate_health_error(
 
 
 def test_describe_redacts_unexpected_certificate_health_error(
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
-    settings_factory,
+    caplog: pytest.LogCaptureFixture, tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
 ) -> None:
     bundle_path = build_bundle(tmp_path)
     settings = settings_factory(bundle_path)
@@ -373,7 +376,7 @@ def test_describe_redacts_unexpected_certificate_health_error(
             settings,
             credentials=unnamed_certificate_credentials(settings),
             certificate_health_check=_unexpected_certificate_health_error,
-        ).describe()
+        ).describe(authority=operation)
 
     assert str(exc_info.value) == "certificate health is unavailable"
     assert exc_info.value.translated_message == "application.auth.certificate.health.unavailable"
@@ -387,8 +390,7 @@ def test_describe_redacts_unexpected_certificate_health_error(
 
 
 def test_describe_forwards_typed_bundle_and_friendly_name(
-    tmp_path: Path,
-    settings_factory,
+    tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
 ) -> None:
     bundle_path = build_bundle(tmp_path)
     from pydantic import SecretStr
@@ -425,7 +427,7 @@ def test_describe_forwards_typed_bundle_and_friendly_name(
         settings,
         credentials=unnamed_certificate_credentials(settings),
         certificate_health_check=_capture_certificate_health,
-    ).describe()
+    ).describe(authority=operation)
 
     assert description.available is True
     assert captured["path"] == bundle_path
@@ -436,8 +438,7 @@ def test_describe_forwards_typed_bundle_and_friendly_name(
 
 
 def test_describe_does_not_touch_os_environ(
-    tmp_path: Path,
-    settings_factory,
+    tmp_path: Path, settings_factory, operation: PinnedAuthorityOperation
 ) -> None:
     """``AeatAuthenticator.describe()`` carries the passphrase as a
     SecretStr directly to ``certificate_health`` via the
@@ -459,14 +460,14 @@ def test_describe_does_not_touch_os_environ(
     description = AeatAuthenticator(
         settings,
         credentials=unnamed_certificate_credentials(settings),
-    ).describe()
+    ).describe(authority=operation)
     assert description.available is True
 
     after = dict(_os.environ)
     assert before == after, "describe() must not mutate os.environ"
 
 
-def test_extract_nif_handles_escaped_comma_in_cn(tmp_path: Path) -> None:
+def test_extract_nif_handles_escaped_comma_in_cn(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """RFC 4514 escaped commas in CN must not split the DN parser.
 
     The rfc4514_string emitted by cryptography quotes a literal
@@ -483,10 +484,10 @@ def test_extract_nif_handles_escaped_comma_in_cn(tmp_path: Path) -> None:
             x509.NameAttribute(NameOID.SERIAL_NUMBER, "12345678Z"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "12345678Z"
+    assert extract_nif_from_subject(cert, authority=operation) == "12345678Z"
 
 
-def test_extract_nif_handles_quoted_plus_in_cn(tmp_path: Path) -> None:
+def test_extract_nif_handles_quoted_plus_in_cn(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """RFC 4514 escaped ``+`` in a value must not split RDNs."""
     cert = load_cert(
         tmp_path,
@@ -495,10 +496,10 @@ def test_extract_nif_handles_quoted_plus_in_cn(tmp_path: Path) -> None:
             x509.NameAttribute(NameOID.SERIAL_NUMBER, "X0001500M"),
         ],
     )
-    assert extract_nif_from_subject(cert) == "X0001500M"
+    assert extract_nif_from_subject(cert, authority=operation) == "X0001500M"
 
 
-def test_extract_nif_from_multi_valued_rdn(tmp_path: Path) -> None:
+def test_extract_nif_from_multi_valued_rdn(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """A genuine multi-valued RDN (``CN=X+SERIALNUMBER=Y``) yields the NIF.
 
     Distinct from the escaped-``+`` case above: here CN and serialNumber are
@@ -520,7 +521,7 @@ def test_extract_nif_from_multi_valued_rdn(tmp_path: Path) -> None:
     )
     cert = load_cert(tmp_path, subject_name=subject_name)
     assert "+" in cert.subject
-    assert extract_nif_from_subject(cert) == "12345678Z"
+    assert extract_nif_from_subject(cert, authority=operation) == "12345678Z"
 
 
 def test_aeat_session_is_stale_with_naive_datetime(tmp_path: Path) -> None:

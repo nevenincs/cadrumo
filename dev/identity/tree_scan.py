@@ -85,8 +85,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.paths import UTF_8
-from dev.sanitizer.residual_identity import ResidualKind, checksum_valid_spans, identity_authority_scope
+from dev.sanitizer.residual_identity import ResidualKind, checksum_valid_spans
 from dev.source_tree import is_nested_repository
 from dev.source_tree import repository_files as source_tree_visible_repository_files
 
@@ -478,11 +479,13 @@ def read_text(path: Path) -> str | None:
         return None
 
 
-def _file_findings(text: str, candidate: CandidateFile, kinds: frozenset[ResidualKind]) -> list[TreeFinding]:
+def _file_findings(
+    text: str, candidate: CandidateFile, kinds: frozenset[ResidualKind], authority: GovernedFactSource
+) -> list[TreeFinding]:
     """Every checksum-valid occurrence in one file's text, value-free."""
     findings: list[TreeFinding] = []
     for line_number, line in enumerate(text.splitlines(), start=1):
-        for kind, column, _match in checksum_valid_spans(line, kinds):
+        for kind, column, _match in checksum_valid_spans(line, kinds, authority=authority):
             findings.append(
                 TreeFinding(
                     path=candidate.relative,
@@ -521,6 +524,7 @@ def scan_tree(
     *,
     kinds: frozenset[ResidualKind] | None = None,
     files: Sequence[CandidateFile] | None = None,
+    authority: GovernedFactSource,
 ) -> TreeScan:
     """Every checksum-valid identity occurrence in the in-scope data payloads.
 
@@ -542,6 +546,7 @@ def scan_tree(
             both this and :func:`advisory_findings` passes one
             :func:`repository_files` result to both rather than paying for it
             twice.
+        authority: The authority the caller leased, read by the checksums.
     """
     selected = kinds if kinds is not None else BLOCKING_KINDS
     findings: list[TreeFinding] = []
@@ -549,21 +554,20 @@ def scan_tree(
     suppressed: Counter[str] = Counter()
     unreadable: list[str] = []
     scanned = 0
-    with identity_authority_scope():
-        for candidate in _candidates(repo_root, files, DATA_SUFFIXES):
-            text = read_text(candidate.path)
-            if text is None:
-                unreadable.append(candidate.relative)
-                continue
-            fragments = matching_fragments(candidate.relative)
-            if fragments:
-                hits = _file_findings(text, candidate, selected)
-                for fragment in fragments:
-                    suppressed[fragment] += len(hits)
-                continue
-            scanned += 1
-            tier = findings if candidate.tracking in BLOCKING_TRACKING else operator
-            tier.extend(_file_findings(text, candidate, selected))
+    for candidate in _candidates(repo_root, files, DATA_SUFFIXES):
+        text = read_text(candidate.path)
+        if text is None:
+            unreadable.append(candidate.relative)
+            continue
+        fragments = matching_fragments(candidate.relative)
+        if fragments:
+            hits = _file_findings(text, candidate, selected, authority)
+            for fragment in fragments:
+                suppressed[fragment] += len(hits)
+            continue
+        scanned += 1
+        tier = findings if candidate.tracking in BLOCKING_TRACKING else operator
+        tier.extend(_file_findings(text, candidate, selected, authority))
     return TreeScan(
         findings=_ordered(findings),
         operator_findings=_ordered(operator),
@@ -578,6 +582,7 @@ def advisory_findings(
     *,
     kinds: frozenset[ResidualKind] | None = None,
     files: Sequence[CandidateFile] | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[TreeFinding, ...]:
     """Everything the blocking scope leaves out, reported rather than gated.
 
@@ -592,15 +597,14 @@ def advisory_findings(
     """
     selected = kinds if kinds is not None else BLOCKING_KINDS
     findings: list[TreeFinding] = []
-    with identity_authority_scope():
-        for candidate in _candidates(repo_root, files, SCANNED_SUFFIXES):
-            in_narrative = candidate.path.suffix.lower() in NARRATIVE_SUFFIXES
-            if not in_narrative and not matching_fragments(candidate.relative):
-                continue
-            text = read_text(candidate.path)
-            if text is None:
-                continue
-            findings.extend(_file_findings(text, candidate, selected))
+    for candidate in _candidates(repo_root, files, SCANNED_SUFFIXES):
+        in_narrative = candidate.path.suffix.lower() in NARRATIVE_SUFFIXES
+        if not in_narrative and not matching_fragments(candidate.relative):
+            continue
+        text = read_text(candidate.path)
+        if text is None:
+            continue
+        findings.extend(_file_findings(text, candidate, selected, authority))
     return _ordered(findings)
 
 

@@ -272,7 +272,9 @@ class ModeloCalculationAdvisories(BaseModel):
                 CalculationSourceDiagnosticSnapshot.from_diagnostic(row) for row in result.source_diagnostics
             ),
             modality=(Modelo202ModalitySnapshot.from_modality(result.modality) if result.modality else None),
-            m210_plazo=tuple(ModeloM210PlazoAdvisoryV1.from_resolution(row) for row in result.plazo_resolutions),
+            m210_plazo=tuple(
+                ModeloM210PlazoAdvisoryV1.from_resolution(row, authority=operation) for row in result.plazo_resolutions
+            ),
             deadline=ModeloWorkDeadlinePostureSnapshot.from_posture(posture) if posture is not None else None,
             fallback_recargo_legal_ref=fallback_ref,
             printed_boxes=_diagnostic_printed_box_numbers(named, boxes),

@@ -47,6 +47,7 @@ def translate_parsed_einvoice(parsed: ParsedEInvoice) -> StructuredInvoiceRecord
         invoice_classification=classification,
         rectifies_invoice_number=parsed.rectifies_invoice_number,
         invoice_date=parsed.invoice_date,
+        issued_on=parsed.issued_on,
         currency=parsed.currency,
         taxable_base=parsed.taxable_base,
         iva_amount=parsed.iva_amount,
@@ -66,7 +67,7 @@ def translate_parsed_einvoice(parsed: ParsedEInvoice) -> StructuredInvoiceRecord
         ),
         withheld_total=parsed.withheld_total,
         suplidos_amount=parsed.suplidos_amount,
-        iva_category=parsed.iva_category,
+        iva_category_code=parsed.iva_category_code,
         regime_legend=parsed.regime_legend,
         record_text=parsed.record_text,
         lines=tuple(

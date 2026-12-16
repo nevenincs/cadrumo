@@ -52,10 +52,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _PERCEPCION_BINDING_ID = "modelo-190-percepciones-anual"
@@ -350,11 +350,13 @@ def test_a_populated_store_raises_no_absence_advisory(authority_operation: Pinne
     assert not [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "withholding_detail_absent"]
 
 
-def test_annual_withholding_periodic_source_reads_the_composition_table() -> None:
+def test_annual_withholding_periodic_source_reads_the_composition_table(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The gate's view of the folded periodic modelo is the resolver's own composition."""
-    assert annual_withholding_periodic_source("190") == Modelo("111")
-    assert annual_withholding_periodic_source("193") == Modelo("123")
-    assert annual_withholding_periodic_source("115") is None
+    assert annual_withholding_periodic_source("190", authority=authority_operation) == Modelo("111")
+    assert annual_withholding_periodic_source("193", authority=authority_operation) == Modelo("123")
+    assert annual_withholding_periodic_source("115", authority=authority_operation) is None
 
 
 def test_resolver_silent_when_revision_declares_no_withholding_binding() -> None:

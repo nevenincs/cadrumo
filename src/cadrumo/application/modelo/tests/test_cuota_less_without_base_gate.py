@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.components import registry_category_projection
 from ....domain.iva.schema import IvaCategory
@@ -92,7 +93,7 @@ class _InMemoryRepository:
     def __init__(self, transactions: dict[str, Transaction]) -> None:
         self._catalogue = _InMemoryCatalogue(transactions)
 
-    def load(self) -> _InMemoryCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> _InMemoryCatalogue:
         return self._catalogue
 
 
@@ -106,18 +107,27 @@ class _TargetWorkUnit:
     bucket_id = "bucket-under-test"
 
 
-def _findings(transactions: dict[str, Transaction], *, consumed: tuple[str, ...] | None = None):
+def _findings(
+    transactions: dict[str, Transaction],
+    *,
+    operation: PinnedAuthorityOperation,
+    consumed: tuple[str, ...] | None = None,
+):
     ids = tuple(transactions) if consumed is None else consumed
     return cuota_less_without_base_findings(
         target=_TargetRevision(ids),  # ty: ignore[invalid-argument-type]  # reason: the gate reads two fields
         work_unit=_TargetWorkUnit(),  # ty: ignore[invalid-argument-type]  # reason: the gate reads bucket_id
         transaction_repository=_InMemoryRepository(transactions),  # ty: ignore[invalid-argument-type]  # reason: load() only
+        operation=operation,
     )
 
 
-def test_a_cuota_less_row_with_no_base_blocks() -> None:
+def test_a_cuota_less_row_with_no_base_blocks(operation: PinnedAuthorityOperation) -> None:
     """The subject: nothing to contribute, and no second measure to fall back on."""
-    findings = _findings({"tx-1": _transaction("tx-1", iva_category=IvaCategory("domestic_exempt"), taxable_base=None)})
+    findings = _findings(
+        {"tx-1": _transaction("tx-1", iva_category=IvaCategory("domestic_exempt"), taxable_base=None)},
+        operation=operation,
+    )
 
     assert len(findings) == 1
     finding = findings[0]
@@ -131,15 +141,18 @@ def test_a_cuota_less_row_with_no_base_blocks() -> None:
     assert "ley-37-1992:art-164" in finding.legal_refs
 
 
-def test_the_same_row_carrying_a_base_is_accepted() -> None:
+def test_the_same_row_carrying_a_base_is_accepted(operation: PinnedAuthorityOperation) -> None:
     """The control that keeps this from refusing every exempt operation."""
     assert (
-        _findings({"tx-1": _transaction("tx-1", iva_category=IvaCategory("domestic_exempt"), taxable_base=_AMOUNT)})
+        _findings(
+            {"tx-1": _transaction("tx-1", iva_category=IvaCategory("domestic_exempt"), taxable_base=_AMOUNT)},
+            operation=operation,
+        )
         == []
     )
 
 
-def test_a_cuota_bearing_row_with_no_base_is_not_this_gate_s_business() -> None:
+def test_a_cuota_bearing_row_with_no_base_is_not_this_gate_s_business(operation: PinnedAuthorityOperation) -> None:
     """Ambiguous direction: the quota still contributes, so refusing would over-block.
 
     This is the boundary the escalation was scoped to. A general-rate row missing
@@ -150,20 +163,20 @@ def test_a_cuota_bearing_row_with_no_base_is_not_this_gate_s_business() -> None:
         "tx-1", iva_category=IvaCategory("domestic_general"), taxable_base=None, iva_amount=Decimal("210")
     )
 
-    assert _findings({"tx-1": row}) == []
+    assert _findings({"tx-1": row}, operation=operation) == []
 
 
-def test_a_row_with_no_declared_category_is_not_refused() -> None:
+def test_a_row_with_no_declared_category_is_not_refused(operation: PinnedAuthorityOperation) -> None:
     """An undeclared category is not a declared cuota-less one.
 
     The IVA layer derives a domestic category for such a row from its stored
     rate and direction. Treating the absence as a cuota-less declaration would
     refuse rows the operator never claimed were exempt.
     """
-    assert _findings({"tx-1": _transaction("tx-1", iva_category=None, taxable_base=None)}) == []
+    assert _findings({"tx-1": _transaction("tx-1", iva_category=None, taxable_base=None)}, operation=operation) == []
 
 
-def test_a_row_the_revision_never_consumed_is_out_of_scope() -> None:
+def test_a_row_the_revision_never_consumed_is_out_of_scope(operation: PinnedAuthorityOperation) -> None:
     """The gate judges what reached a casilla, not the whole ledger.
 
     A cuota-less row outside ``source_transaction_ids`` contributed to no casilla
@@ -174,10 +187,10 @@ def test_a_row_the_revision_never_consumed_is_out_of_scope() -> None:
         "ignored": _transaction("ignored", iva_category=IvaCategory("domestic_exempt"), taxable_base=None),
     }
 
-    assert _findings(transactions, consumed=("consumed",)) == []
+    assert _findings(transactions, operation=operation, consumed=("consumed",)) == []
 
 
-def test_every_cuota_less_category_is_covered_rather_than_a_sampled_few() -> None:
+def test_every_cuota_less_category_is_covered_rather_than_a_sampled_few(operation: PinnedAuthorityOperation) -> None:
     """Drive the whole declared set, so a new member cannot silently escape.
 
     Enumerating the canonical frozenset rather than listing categories here means
@@ -187,9 +200,10 @@ def test_every_cuota_less_category_is_covered_rather_than_a_sampled_few() -> Non
     unrefused = [
         category.value
         for category in sorted(
-            registry_category_projection("cuota_less_m303", effective_date=_ON_DATE), key=lambda member: member.value
+            registry_category_projection("cuota_less_m303", effective_date=_ON_DATE, authority=operation),
+            key=lambda member: member.value,
         )
-        if not _findings({"tx-1": _transaction("tx-1", iva_category=category, taxable_base=None)})
+        if not _findings({"tx-1": _transaction("tx-1", iva_category=category, taxable_base=None)}, operation=operation)
     ]
 
     assert unrefused == [], f"cuota-less categories that escaped the gate: {unrefused}"

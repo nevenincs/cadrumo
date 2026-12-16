@@ -15,7 +15,7 @@ from cadrumo.domain.renta.actividad_asset.election import DirectEstimationRegime
 from cadrumo.domain.renta.actividad_asset.lifecycle import AssetKind
 from cadrumo.domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..schedule_walk import M100GapKind
 from .ledger_support import MemoryLedger
 from .operations_support import ACQUISITION, build_forecast, build_revision
@@ -27,10 +27,10 @@ _FIRST = build_revision().in_service_date.year
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _operations_without_a_material_box() -> ActivityAssetOperations:

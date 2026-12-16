@@ -109,7 +109,6 @@ def read_imputation_election(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=authority_operation,
     ).load(profile_id)
     flow = build_setup_flow(authority_operation)
     questions = _questions(flow)
@@ -151,7 +150,6 @@ def apply_imputation_election(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=decode,
-        authority=authority_operation,
     ).load(profile_id)
     supplied = {YEAR_QUESTION_ID: str(request.tax_year)}
     if request.criterion is not None:
@@ -171,7 +169,7 @@ def apply_imputation_election(
             if question_id in supplied
         ),
     )
-    changes = election_changes(build_setup_flow(authority_operation), supplied)
+    changes = election_changes(build_setup_flow(authority_operation), supplied, authority=authority_operation)
     return apply_profile_fact_changes(
         profile_id=profile_id,
         changes=changes,

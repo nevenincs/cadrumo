@@ -245,7 +245,7 @@ def _seed_local_filing(
         operation=operation,
         justificante_repository=profile.ports.justificante_repository,
     )
-    profile.revisions.save(draft.revisions)
+    profile.revisions.save(draft.revisions, operation=operation)
     profile.observations.save(
         profile.observations.prepare_observation_envelope(
             RegistryModeloObservation(
@@ -280,7 +280,7 @@ def _seed_local_filing(
         declaration_kind=kind,
         amends_filing_record_id=amends.filing_record_id if amends is not None else None,
     )
-    catalogue = profile.filings.load()
+    catalogue = profile.filings.load(operation=operation)
     if amends is not None:
         catalogue = upsert_filing_record(
             catalogue,
@@ -292,7 +292,7 @@ def _seed_local_filing(
                 },
             ),
         )
-    profile.filings.save(upsert_filing_record(catalogue, pending))
+    profile.filings.save(upsert_filing_record(catalogue, pending), operation=operation)
     return pending
 
 
@@ -349,10 +349,10 @@ def test_historical_withholding_capture_creates_one_confirmed_baseline(
     assert first.outcome is FilingReconciliationOutcome.APPENDED
     assert second.outcome is FilingReconciliationOutcome.ALREADY_RECORDED
     assert first.filing_record_id == second.filing_record_id
-    (record,) = tuple(nonpayer_profile.filings.load())
+    (record,) = tuple(nonpayer_profile.filings.load(operation=operation).values())
     assert record.confirmation is AeatConfirmationState.CONFIRMADA
     assert record.origin is FilingOrigin.AEAT
-    (unit,) = tuple(nonpayer_profile.work_units.load())
+    (unit,) = tuple(nonpayer_profile.work_units.load().values())
     assert unit.period == period
     assert unit.current_filing_record_id == record.filing_record_id
     assert len(_reconciled_events(nonpayer_profile)) == 1
@@ -404,7 +404,7 @@ def test_historical_withholding_capture_refuses_missing_or_conflicting_proof(
 
     with pytest.raises(expected_error):
         _reconcile(nonpayer_profile, operation, entry, at=_T2)
-    assert not nonpayer_profile.filings.load()
+    assert not nonpayer_profile.filings.load(operation=operation)
     assert not nonpayer_profile.work_units.load()
     assert not nonpayer_profile.revisions.load(operation=operation)
 
@@ -425,7 +425,7 @@ def test_historical_withholding_receipt_alone_or_in_conflict_stays_unverifiable(
     result = _reconcile(nonpayer_profile, operation, entry, at=_T2)
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert notice_code in _codes(result)
-    assert not nonpayer_profile.filings.load()
+    assert not nonpayer_profile.filings.load(operation=operation)
     assert not nonpayer_profile.work_units.load()
     assert not nonpayer_profile.revisions.load(operation=operation)
 
@@ -442,14 +442,14 @@ def test_register_entry_refuses_a_different_target_before_writes(
         entry = replace(entry, modelo="111")
     else:
         entry = replace(entry, period=Period.from_year_and_code(_YEAR, "2T"))
-    filings_before = profile.filings.load()
+    filings_before = profile.filings.load(operation=operation)
     revisions_before = profile.revisions.load(operation=operation)
     events_before = profile.events.load()
 
     with pytest.raises(ExternalModeloImportError):
         _reconcile(profile, operation, entry, at=_T1)
 
-    assert profile.filings.load() == filings_before
+    assert profile.filings.load(operation=operation) == filings_before
     assert profile.revisions.load(operation=operation) == revisions_before
     assert profile.events.load() == events_before
     assert profile.observations.load_observation("130", _PERIOD) is None
@@ -461,15 +461,15 @@ def test_missing_pending_calculation_cannot_be_treated_as_disagreement(
     work_unit = _work_unit(profile, operation)
     _seed_local_filing(profile, operation, work_unit, {_C01: Decimal("1500")}, at=_T1)
     revisions = profile.revisions.load(operation=operation)
-    profile.revisions.save(revisions.model_copy(update={"revisions": {}}))
-    filings_before = profile.filings.load()
+    profile.revisions.save(revisions.model_copy(update={"revisions": {}}), operation=operation)
+    filings_before = profile.filings.load(operation=operation)
     events_before = profile.events.load()
     layers_before = profile.observations.load_observation_layers("130", _PERIOD)
 
     with pytest.raises(ExternalModeloImportError):
         _reconcile(profile, operation, _entry("EXP-MISSING", values={_C01: Decimal("1600")}), at=_T2)
 
-    assert profile.filings.load() == filings_before
+    assert profile.filings.load(operation=operation) == filings_before
     assert profile.events.load() == events_before
     assert profile.observations.load_observation_layers("130", _PERIOD) == layers_before
 
@@ -487,13 +487,13 @@ def test_repeated_register_checks_new_evidence_without_rewriting_history(
         entry = replace(entry, declared_kind=FilingDeclarationKind.COMPLEMENTARIA)
     else:
         entry = replace(entry, casilla_values=None)
-    filings_before = profile.filings.load()
+    filings_before = profile.filings.load(operation=operation)
     events_before = profile.events.load()
     result = _reconcile(profile, operation, entry, at=_T2)
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert result.filing_record_id == first.filing_record_id
     assert result.differing_casilla_ids == ((_C01,) if change == "casillas" else ())
-    assert profile.filings.load() == filings_before
+    assert profile.filings.load(operation=operation) == filings_before
     assert profile.events.load() == events_before
 
 
@@ -537,7 +537,7 @@ def test_receipt_confirmation_does_not_hide_later_evidence_conflict(
                 presented_at=_T1,
             ),
         )
-    filings_before = withholding_payer_profile.filings.load()
+    filings_before = withholding_payer_profile.filings.load(operation=operation)
     events_before = withholding_payer_profile.events.load()
     if conflict == "casillas":
         result = _reconcile(withholding_payer_profile, operation, incoming, at=_T3)
@@ -548,7 +548,7 @@ def test_receipt_confirmation_does_not_hide_later_evidence_conflict(
     else:
         with pytest.raises(ExternalModeloImportError):
             _reconcile(withholding_payer_profile, operation, incoming, at=_T3)
-    assert withholding_payer_profile.filings.load() == filings_before
+    assert withholding_payer_profile.filings.load(operation=operation) == filings_before
     assert withholding_payer_profile.events.load() == events_before
 
 
@@ -562,7 +562,7 @@ def test_first_register_entry_is_appended_as_confirmed_original(
     )
 
     assert result.outcome is FilingReconciliationOutcome.APPENDED
-    record = profile.filings.load().records[result.filing_record_id]
+    record = profile.filings.load(operation=operation).records[result.filing_record_id]
     assert (record.origin, record.confirmation, record.declaration_kind) == (
         FilingOrigin.AEAT,
         AeatConfirmationState.CONFIRMADA,
@@ -587,13 +587,13 @@ def test_re_reading_a_recorded_register_entry_changes_nothing(
     _work_unit(profile, operation)
     entry = _entry("EXP-1", values={_C01: Decimal("1500")})
     first = _reconcile(profile, operation, entry, at=_T1)
-    catalogue_before = profile.filings.load()
+    catalogue_before = profile.filings.load(operation=operation)
 
     again = _reconcile(profile, operation, entry, at=_T2)
 
     assert again.outcome is FilingReconciliationOutcome.ALREADY_RECORDED
     assert again.filing_record_id == first.filing_record_id
-    assert profile.filings.load() == catalogue_before
+    assert profile.filings.load(operation=operation) == catalogue_before
     assert len(_reconciled_events(profile)) == 1
 
 
@@ -612,7 +612,7 @@ def test_declared_correction_after_confirmed_entry_amends_it(
 
     assert correction.outcome is FilingReconciliationOutcome.APPENDED
     assert correction.affected_filing_record_ids == (original.filing_record_id,)
-    catalogue = profile.filings.load()
+    catalogue = profile.filings.load(operation=operation)
     new = catalogue.records[correction.filing_record_id]
     old = catalogue.records[original.filing_record_id]
     assert new.amends_filing_record_id == old.filing_record_id
@@ -633,14 +633,14 @@ def test_undeclared_kind_after_confirmed_entry_is_unverifiable(
 ) -> None:
     _work_unit(profile, operation)
     original = _reconcile(profile, operation, _entry("EXP-1", values={_C01: Decimal("1500")}), at=_T1)
-    catalogue_before = profile.filings.load()
+    catalogue_before = profile.filings.load(operation=operation)
 
     result = _reconcile(profile, operation, _entry("EXP-2", values={_C01: Decimal("1700")}), at=_T2)
 
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert _codes(result) == {FilingReconciliationNoticeCode.DECLARATION_KIND_UNDETERMINED}
     assert result.filing_record_id == original.filing_record_id
-    assert profile.filings.load() == catalogue_before
+    assert profile.filings.load(operation=operation) == catalogue_before
     assert [event.payload["outcome"] for event in _reconciled_events(profile)].count("unverifiable") == 1
 
 
@@ -659,7 +659,7 @@ def test_matching_casillas_confirm_the_pending_entry(profile: _Profile, operatio
     assert result.filing_record_id == pending.filing_record_id
     assert result.evidence_basis == "casillas"
     assert result.differing_casilla_ids == ()
-    catalogue = profile.filings.load()
+    catalogue = profile.filings.load(operation=operation)
     assert len(catalogue) == 1
     confirmed = catalogue.records[pending.filing_record_id]
     assert confirmed.origin is FilingOrigin.LOCAL
@@ -685,7 +685,7 @@ def test_a_register_entry_older_than_the_pending_entry_never_supersedes_it_in_th
     result = _reconcile(profile, operation, _entry("EXP-1", values={_C01: Decimal("1700")}), at=_T1)
 
     assert result.outcome is FilingReconciliationOutcome.CONTRADICTED
-    discrepant = profile.filings.load().records[pending.filing_record_id]
+    discrepant = profile.filings.load(operation=operation).records[pending.filing_record_id]
     assert discrepant.confirmation is AeatConfirmationState.DISCREPANTE
     assert discrepant.superseded_at == pending.filed_at
 
@@ -695,7 +695,7 @@ def test_different_casillas_contradict_the_pending_correction(
 ) -> None:
     work_unit = _work_unit(profile, operation)
     confirmed = _reconcile(profile, operation, _entry("EXP-1", values={_C01: Decimal("1500")}), at=_T1)
-    baseline = profile.filings.load().records[confirmed.filing_record_id]
+    baseline = profile.filings.load(operation=operation).records[confirmed.filing_record_id]
     pending = _seed_local_filing(
         profile,
         operation,
@@ -720,7 +720,7 @@ def test_different_casillas_contradict_the_pending_correction(
     assert result.outcome is FilingReconciliationOutcome.CONTRADICTED
     assert result.differing_casilla_ids == (_C01, _C02)
     assert set(result.affected_filing_record_ids) == {pending.filing_record_id, baseline.filing_record_id}
-    catalogue = profile.filings.load()
+    catalogue = profile.filings.load(operation=operation)
     appended = catalogue.records[result.filing_record_id]
     assert appended.status is ModeloRecordStatus.VIGENTE
     assert appended.origin is FilingOrigin.AEAT
@@ -749,14 +749,14 @@ def test_entry_without_content_leaves_the_pending_entry_unstamped(
 ) -> None:
     work_unit = _work_unit(profile, operation)
     pending = _seed_local_filing(profile, operation, work_unit, {_C01: Decimal("1500")}, at=_T1)
-    catalogue_before = profile.filings.load()
+    catalogue_before = profile.filings.load(operation=operation)
 
     result = _reconcile(profile, operation, _entry("EXP-1"), at=_T2)
 
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert result.filing_record_id == pending.filing_record_id
     assert _codes(result) == {FilingReconciliationNoticeCode.CONTENT_UNAVAILABLE}
-    assert profile.filings.load() == catalogue_before
+    assert profile.filings.load(operation=operation) == catalogue_before
     [event] = _reconciled_events(profile)
     assert event.payload["notice_count"] == "1"
     assert event.payload["notice_codes_sha256"] == sha256_hex(
@@ -810,7 +810,7 @@ def test_matching_receipt_total_confirms_with_weaker_evidence(
     assert result.outcome is FilingReconciliationOutcome.CONFIRMED
     assert result.evidence_basis == "receipt_totals"
     assert _codes(result) == {FilingReconciliationNoticeCode.RECEIPT_TOTALS_ONLY}
-    confirmed = withholding_payer_profile.filings.load().records[pending.filing_record_id]
+    confirmed = withholding_payer_profile.filings.load(operation=operation).records[pending.filing_record_id]
     assert confirmed.external_evidence is not None
     assert confirmed.external_evidence.kind is ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF
     assert confirmed.external_evidence.reference_id == receipt.csv
@@ -840,7 +840,7 @@ def test_disagreeing_receipt_total_without_casillas_is_unverifiable(
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert result.evidence_basis == "receipt_totals"
     assert _codes(result) == {FilingReconciliationNoticeCode.RECEIPT_TOTALS_MISMATCH}
-    unchanged = withholding_payer_profile.filings.load().records[pending.filing_record_id]
+    unchanged = withholding_payer_profile.filings.load(operation=operation).records[pending.filing_record_id]
     assert unchanged.confirmation is AeatConfirmationState.PENDIENTE
     assert unchanged.external_evidence is None
 

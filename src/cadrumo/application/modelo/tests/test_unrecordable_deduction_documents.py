@@ -18,6 +18,7 @@ import pytest
 from ....core.aggregation import BindingSourceKind
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.modelos.calculation_revision import (
@@ -51,24 +52,31 @@ class Transactions:
     bucket_id: str
     catalogue: TransactionCatalogue
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return True
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self.catalogue
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         return TransactionCatalogue.from_transactions(
-            transaction for identity in transaction_ids if (transaction := self.catalogue.get(identity)) is not None
+            (transaction for identity in transaction_ids if (transaction := self.catalogue.get(identity)) is not None),
+            authority=operation,
         )
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         raise AssertionError("documentary findings read addressed transaction facts")
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         raise AssertionError("documentary findings do not run source admission")
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError("documentary findings cannot write transaction facts")
 
 
@@ -149,7 +157,9 @@ def work_and_target(bucket_id: str, issues: tuple[CalculationSourceIssue, ...]) 
     return work, target
 
 
-def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_its_general_refusal() -> None:
+def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_its_general_refusal(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Repeated issue refs deduplicate; missing rows and unknown deductions remain blocked.
 
     An intra-EU acquisition's deduction is substantiated by the supplier's invoice
@@ -170,7 +180,7 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
     )
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=operation),
     )
     issues = (
         *(_issue(transaction.transaction_id) for transaction in transactions),
@@ -188,6 +198,7 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
         rectification_evidence_recordable=False,
         findings=findings,
         failures_by_finding_id=failures,
+        operation=operation,
     )
     assert len(findings) == 3
     separate = {
@@ -219,7 +230,9 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
     assert finding_action_locale_key(general) == "application.modelo.work_form.finding_action.correct_and_recalculate"
 
 
-def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_grounds_its_authority() -> None:
+def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_grounds_its_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A recorded factura rectificativa is the writer of the authority fact 0085 asks for.
 
     The import stays terminal: no record this application writes establishes
@@ -232,7 +245,7 @@ def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_
     )
     repository = Transactions(
         bucket_id="13000000-0000-4000-8000-000000000303",
-        catalogue=TransactionCatalogue.from_transactions(transactions),
+        catalogue=TransactionCatalogue.from_transactions(transactions, authority=operation),
     )
     issues = tuple(_issue(transaction.transaction_id) for transaction in transactions)
     work, target = work_and_target(repository.bucket_id, issues)
@@ -245,6 +258,7 @@ def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_
         rectification_evidence_recordable=True,
         findings=findings,
         failures_by_finding_id=failures,
+        operation=operation,
     )
     terminal = {
         finding.message_facts["transaction_ids"]: finding

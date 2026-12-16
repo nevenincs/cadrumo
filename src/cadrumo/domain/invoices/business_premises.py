@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Self, override
 
 from pydantic import (
@@ -23,7 +24,7 @@ from ..calculations.registry.governed_fact_boundary import (
     require_explicit_authority,
     validate_governed_model,
 )
-from ..calculations.registry.governed_fact_scope import GovernedFactSource
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .errors import InvoiceValidationError
 from .rule_findings import InvoiceRuleFinding, InvoiceRuleFindingCode, raise_first_rule_finding
 
@@ -53,26 +54,25 @@ SITUACIONES_CON_REFERENCIA_CATASTRAL = frozenset(
 _SITUACION_BY_VALUE: dict[str, SituacionInmueble] = {member.value: member for member in SituacionInmueble}
 
 
-def require_situacion_inmueble(
-    value: object,
-    *,
-    authority: GovernedFactSource | None = None,
-) -> SituacionInmueble:
-    """Normalize one declared situation, resolving form codes only with explicit authority."""
+def _situacion_inmueble_structural(value: object) -> SituacionInmueble | str:
+    """Return a declared member, or the cleaned text that only a form-code lookup can still resolve."""
     if isinstance(value, SituacionInmueble):
         return value
     if isinstance(value, str):
         cleaned = value.strip()
-        member = _SITUACION_BY_VALUE.get(cleaned)
-        if member is not None:
-            return member
-        if authority is not None:
-            try:
-                return SituacionInmueble.from_code(cleaned, authority=authority)
-            except ValueError as exc:
-                raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
-        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
+        return _SITUACION_BY_VALUE.get(cleaned, cleaned)
     raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
+
+
+def require_situacion_inmueble(value: object, *, authority: GovernedFactSource) -> SituacionInmueble:
+    """Normalize one declared situation, resolving a Modelo 347 form code through ``authority``."""
+    structural = _situacion_inmueble_structural(value)
+    if isinstance(structural, SituacionInmueble):
+        return structural
+    try:
+        return SituacionInmueble.from_code(structural, authority=authority)
+    except ValueError as exc:
+        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
 
 
 def lease_reference_situation_finding(
@@ -126,16 +126,22 @@ class BusinessPremisesLease(BaseModel):
     def _normalize_situation(cls, value: object, info: ValidationInfo) -> object:
         if value is None:
             return None
-        return require_situacion_inmueble(value, authority=authority_from_context(info.context))
+        authority = authority_from_context(info.context)
+        if authority is not None:
+            return require_situacion_inmueble(value, authority=authority)
+        structural = _situacion_inmueble_structural(value)
+        if isinstance(structural, SituacionInmueble):
+            return structural
+        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
 
     @field_serializer("situacion_inmueble", when_used="json")
     def _serialize_situation(self, value: SituacionInmueble | None, info: SerializationInfo) -> str | None:
         if value is None:
             return None
-        authority = authority_from_context(info.context)
-        if authority is not None:
-            return type(value).form_codes(authority=authority)[value]
-        return value.code
+        authority = require_governed_fact_authority(
+            authority_from_context(info.context), subject="BusinessPremisesLease.situacion_inmueble"
+        )
+        return value.code_for(authority)
 
     @field_validator("referencia_catastral", mode="before")
     @classmethod
@@ -197,24 +203,16 @@ def validate_business_premises_lease(
     return validate_governed_model(lease, authority=authority)
 
 
-def business_premises_lease_from_inputs(
+def _lease_from_inputs(
     *,
     lease_selected: bool,
-    situacion_inmueble: object = None,
-    referencia_catastral: object = None,
-    authority: GovernedFactSource | None = None,
+    situacion_inmueble: object,
+    referencia_catastral: object,
+    load: Callable[[object], BusinessPremisesLease],
 ) -> BusinessPremisesLease | None:
-    """Convert existing CLI/TUI fields into the one typed aggregate value."""
     if type(lease_selected) is not bool:
         raise InvoiceValidationError("lease_selected must be a boolean")
-    fields: dict[str, object] = {
-        "situacion_inmueble": situacion_inmueble,
-        "referencia_catastral": referencia_catastral,
-    }
-    if authority is not None:
-        candidate = load_business_premises_lease(fields, authority=authority)
-    else:
-        candidate = BusinessPremisesLease.model_validate(fields)
+    candidate = load({"situacion_inmueble": situacion_inmueble, "referencia_catastral": referencia_catastral})
     if not lease_selected:
         if candidate.situacion_inmueble is not None or candidate.referencia_catastral is not None:
             raise InvoiceValidationError("premises facts require the business-premises lease choice")
@@ -222,17 +220,26 @@ def business_premises_lease_from_inputs(
     return candidate
 
 
-def normalise_legacy_business_premises_lease(
-    payload: dict[str, object],
+def business_premises_lease_from_inputs(
     *,
-    authority: GovernedFactSource | None = None,
-) -> dict[str, object]:
-    """Hydrate historical flat invoice facts into the sole nested lease family.
+    lease_selected: bool,
+    situacion_inmueble: object = None,
+    referencia_catastral: object = None,
+    authority: GovernedFactSource,
+) -> BusinessPremisesLease | None:
+    """Convert existing CLI/TUI fields into the one typed aggregate value, govern-validated against ``authority``."""
+    return _lease_from_inputs(
+        lease_selected=lease_selected,
+        situacion_inmueble=situacion_inmueble,
+        referencia_catastral=referencia_catastral,
+        load=lambda data: load_business_premises_lease(data, authority=authority),
+    )
 
-    Older encrypted catalogues carry these three fields on the invoice. Keep
-    their recorded facts, refuse contradictions with a concurrently supplied
-    nested family, and emit only the current canonical representation.
-    """
+
+def _normalise_legacy_lease(
+    payload: dict[str, object],
+    load: Callable[[object], BusinessPremisesLease],
+) -> dict[str, object]:
     legacy_fields = ("arrendamiento_local_negocio", "situacion_inmueble", "referencia_catastral")
     if not any(field in payload for field in legacy_fields):
         return payload
@@ -240,24 +247,45 @@ def normalise_legacy_business_premises_lease(
     selected = migrated.pop("arrendamiento_local_negocio", False)
     if type(selected) is not bool:
         raise InvoiceValidationError("arrendamiento_local_negocio must be a boolean")
-    legacy = business_premises_lease_from_inputs(
+    legacy = _lease_from_inputs(
         lease_selected=selected,
         situacion_inmueble=migrated.pop("situacion_inmueble", None),
         referencia_catastral=migrated.pop("referencia_catastral", None),
-        authority=authority,
+        load=load,
     )
     if "business_premises_lease" in migrated:
         nested = migrated["business_premises_lease"]
         if nested is not None and not isinstance(nested, BusinessPremisesLease):
-            nested = (
-                load_business_premises_lease(nested, authority=authority)
-                if authority is not None
-                else BusinessPremisesLease.model_validate(nested)
-            )
+            nested = load(nested)
         if nested != legacy:
             raise InvoiceValidationError("historical and nested business-premises lease facts disagree")
     migrated["business_premises_lease"] = legacy
     return migrated
+
+
+def normalise_legacy_business_premises_lease(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource,
+) -> dict[str, object]:
+    """Hydrate historical flat invoice facts into the sole nested lease family.
+
+    Older encrypted catalogues carry these three fields on the invoice. Keep
+    their recorded facts, refuse contradictions with a concurrently supplied
+    nested family, and emit only the current canonical representation. Each
+    lease is govern-validated against ``authority``.
+    """
+    return _normalise_legacy_lease(payload, lambda data: load_business_premises_lease(data, authority=authority))
+
+
+def normalise_legacy_business_premises_lease_structural(payload: dict[str, object]) -> dict[str, object]:
+    """Hydrate historical flat invoice facts structurally, for a decode that carries no authority.
+
+    The same migration as :func:`normalise_legacy_business_premises_lease`, with
+    each lease validated for shape only; governed validation is left to the
+    catalogue pass that follows the decode.
+    """
+    return _normalise_legacy_lease(payload, BusinessPremisesLease.model_validate)
 
 
 __all__ = [
@@ -270,6 +298,7 @@ __all__ = [
     "lease_reference_situation_finding",
     "load_business_premises_lease",
     "normalise_legacy_business_premises_lease",
+    "normalise_legacy_business_premises_lease_structural",
     "require_situacion_inmueble",
     "validate_business_premises_lease",
 ]

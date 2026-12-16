@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from ....application.operations.public_scalar import PublicDecimal
 from ....core.operations import OperationEffect
 from ....core.time.clock import now
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.contribuyente.inventory.closing_foundations import (
     InventoryClosingAuthority,
     InventoryClosingDecisionEvidence,
@@ -75,6 +76,7 @@ def prepare_inventory_operation_conformance_case(
     profile_id: UUID,
     *,
     ports_factory: InventoryServicePortsFactory,
+    operation: PinnedAuthorityOperation,
 ) -> InventoryOperationConformanceCase:
     """Seed the encrypted canonical inventory store and build the typed case request.
 
@@ -84,7 +86,7 @@ def prepare_inventory_operation_conformance_case(
     repository or result projector.
     """
     bucket_id = str(profile_id)
-    service = InventoryService(ports=ports_factory(bucket_id=bucket_id))
+    service = InventoryService(ports=ports_factory(bucket_id=bucket_id, operation=operation))
 
     if definition_id == INVENTORY_INSPECT_OPERATION_DEFINITION_ID or definition_id in (
         INVENTORY_LEDGER_CHANGE_REQUEST_TYPES
@@ -334,10 +336,11 @@ def read_inventory_operation_conformance_ledger(
     profile_id: UUID,
     *,
     ports_factory: InventoryServicePortsFactory,
+    operation: PinnedAuthorityOperation,
 ) -> InventoryLedger:
     """Read the committed exact-profile record from its encrypted repository."""
     bucket_id = str(profile_id)
-    service = InventoryService(ports=ports_factory(bucket_id=bucket_id))
+    service = InventoryService(ports=ports_factory(bucket_id=bucket_id, operation=operation))
     return service.show(bucket_id=bucket_id, actividad_id=case.actividad_id, year=case.year)
 
 

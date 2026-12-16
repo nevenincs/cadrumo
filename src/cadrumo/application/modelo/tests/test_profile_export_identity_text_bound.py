@@ -41,7 +41,7 @@ def test_the_refusal_names_the_field_and_never_the_value(
     schema = operation.profile_schema()
 
     with pytest.raises(ProfileSchemaValidationError) as refused:
-        identity_from_profile_facts({**_PERSON, **facts}, schema=schema)
+        identity_from_profile_facts({**_PERSON, **facts}, schema=schema, authority=operation)
 
     assert refused.value.translated_message == "application.user_profile.errors.profile_text_too_long"
     assert refused.value.context is not None
@@ -54,6 +54,7 @@ def test_a_name_at_the_bound_is_carried(operation: PinnedAuthorityOperation) -> 
     identity = identity_from_profile_facts(
         {**_PERSON, "identity.name": "N" * 127, "identity.surnames": "S" * 128},
         schema=operation.profile_schema(),
+        authority=operation,
     )
     assert identity is not None
     assert identity[1].full_name is not None

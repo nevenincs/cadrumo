@@ -29,6 +29,7 @@ from cadrumo.domain.calculations.registry.export import (
     ResolvedExportEndpointPath,
     derive_export_layouts_from_bindings,
 )
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import (
     BindingId,
     CrossReferenceId,
@@ -367,13 +368,21 @@ def load_modelo_path(path: Path) -> ModeloDefinition:
     raise RegistryLoadError(f"{resolved}: modelo source does not exist")
 
 
-def render_m303_annual_orden_manifest(*, source_root: Path, sources: Mapping[SourceRefId, SourceReference]) -> str:
+def render_m303_annual_orden_manifest(
+    *, source_root: Path, sources: Mapping[SourceRefId, SourceReference], authority: GovernedFactSource
+) -> str:
     """Render the generated registry artefact in canonical TOML order."""
-    return render_generated_manifest(generate_m303_annual_orden_manifest(source_root=source_root, sources=sources))
+    return render_generated_manifest(
+        generate_m303_annual_orden_manifest(source_root=source_root, sources=sources, authority=authority)
+    )
 
 
 def check_m303_annual_orden_census_artefact(
-    *, artefact_path: Path, source_root: Path, sources: Mapping[SourceRefId, SourceReference]
+    *,
+    artefact_path: Path,
+    source_root: Path,
+    sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a missing, hand-edited, or stale committed census artefact.
 
@@ -390,7 +399,7 @@ def check_m303_annual_orden_census_artefact(
     """
     if not artefact_path.is_file():
         raise RegistryLoadError(f"annual Orden census artefact is missing: {artefact_path}")
-    expected = render_m303_annual_orden_census_artefact(source_root=source_root, sources=sources)
+    expected = render_m303_annual_orden_census_artefact(source_root=source_root, sources=sources, authority=authority)
     try:
         actual = artefact_path.read_text(encoding=UTF_8_ENCODING)
     except OSError as exc:
@@ -400,10 +409,16 @@ def check_m303_annual_orden_census_artefact(
 
 
 def check_m303_annual_orden_manifest(
-    *, manifest_path: Path, source_root: Path, sources: Mapping[SourceRefId, SourceReference]
+    *,
+    manifest_path: Path,
+    source_root: Path,
+    sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
 ) -> M303AnnualOrdenGeneratedManifest:
     """Refuse a missing, manually edited, or stale generated annual Orden artefact."""
-    return check_manifest_with_censuses(manifest_path=manifest_path, source_root=source_root, sources=sources)[0]
+    return check_manifest_with_censuses(
+        manifest_path=manifest_path, source_root=source_root, sources=sources, authority=authority
+    )[0]
 
 
 class GeneratedArtifactInspection(Protocol):
@@ -756,7 +771,7 @@ class CrossReferenceApplicabilityDeclaracion(BaseModel):
 
 
 def generate_m303_annual_orden_manifest(
-    *, source_root: Path, sources: Mapping[SourceRefId, SourceReference]
+    *, source_root: Path, sources: Mapping[SourceRefId, SourceReference], authority: GovernedFactSource
 ) -> M303AnnualOrdenGeneratedManifest:
     """Derive the exact source-integrity manifest from the pinned BOE corpus.
 
@@ -764,11 +779,11 @@ def generate_m303_annual_orden_manifest(
     needs: an artefact regenerated from a shipped copy of itself would agree with
     that copy by construction and could never detect drift.
     """
-    return generate_manifest_with_censuses(source_root=source_root, sources=sources)[0]
+    return generate_manifest_with_censuses(source_root=source_root, sources=sources, authority=authority)[0]
 
 
 def render_m303_annual_orden_census_artefact(
-    *, source_root: Path, sources: Mapping[SourceRefId, SourceReference]
+    *, source_root: Path, sources: Mapping[SourceRefId, SourceReference], authority: GovernedFactSource
 ) -> str:
     """Extract every pinned annual Orden and render the committed census artefact.
 
@@ -781,7 +796,7 @@ def render_m303_annual_orden_census_artefact(
     Returns:
         The artefact text, exactly as the generator commits it.
     """
-    _manifest, censuses = generate_manifest_with_censuses(source_root=source_root, sources=sources)
+    _manifest, censuses = generate_manifest_with_censuses(source_root=source_root, sources=sources, authority=authority)
     return render_m303_annual_orden_censuses(tuple(censuses[key] for key in sorted(censuses)))
 
 

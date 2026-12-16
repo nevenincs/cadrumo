@@ -11,8 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.modelo import Modelo
 from ...domain.calculations.registry.form_codes import FormCodes, form_codes_in_scope, resolve_form_codes
@@ -52,15 +50,13 @@ class AnnualWithholdingComposition:
         return self.periodic_percepciones or self.capital_disclosure_retenciones
 
 
-def _routing(authority: GovernedFactSource | None = None) -> FormCodes:
-    return resolve_form_codes(
-        _ROUTING_FACT, authority=require_governed_fact_authority(authority, subject="resolve form codes")
-    )
+def _routing(*, authority: GovernedFactSource) -> FormCodes:
+    return resolve_form_codes(_ROUTING_FACT, authority=authority)
 
 
-def periodic_withholding_modelos(*, authority: GovernedFactSource | None = None) -> tuple[str, ...]:
+def periodic_withholding_modelos(*, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the periodic withholding modelos captured withholding is placed in."""
-    return _routing(authority).ordered_codes("periodic.modelos")
+    return _routing(authority=authority).ordered_codes("periodic.modelos")
 
 
 def periodic_withholding_modelos_in_scope() -> tuple[str, ...]:
@@ -69,51 +65,40 @@ def periodic_withholding_modelos_in_scope() -> tuple[str, ...]:
     return () if routing is None else routing.ordered_codes("periodic.modelos")
 
 
-def modelo_for_income_kind(income_kind: WithholdingIncomeKind) -> str | None:
+def modelo_for_income_kind(income_kind: WithholdingIncomeKind, *, authority: GovernedFactSource) -> str | None:
     """Return the periodic modelo ``income_kind`` settles through, or ``None`` when no route is declared."""
-    return _routing().under("income_kind").get(income_kind.value)
+    return _routing(authority=authority).under("income_kind").get(income_kind.value)
 
 
 def _modelos_for(
     kinds: frozenset[WithholdingIncomeKind],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
-    routes = _routing(authority).under("income_kind")
+    routes = _routing(authority=authority).under("income_kind")
     return frozenset(routes[kind.value] for kind in kinds)
 
 
-def ledger_payment_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def ledger_payment_modelos(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the periodic modelos a ledger payment can evidence."""
     return _modelos_for(LEDGER_PAID_INCOME_KINDS, authority=authority)
 
 
-def invoice_evidence_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def invoice_evidence_modelos(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the periodic modelos a received invoice can evidence."""
     return _modelos_for(INVOICE_EVIDENCED_INCOME_KINDS, authority=authority)
 
 
-def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource | None = None) -> str:
+def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource) -> str:
     """Return ``value`` unless the authority's routing says a received invoice cannot evidence it."""
-    if authority is not None:
-        if value not in invoice_evidence_modelos(authority=authority):
-            raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
-        return value
-    if form_codes_in_scope(_ROUTING_FACT) is not None and value not in invoice_evidence_modelos():
+    if value not in invoice_evidence_modelos(authority=authority):
         raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
     return value
 
 
-def refuses_ledger_payment_evidence(modelo: str, *, authority: GovernedFactSource | None = None) -> bool:
-    """Report whether the authority's routing says a ledger payment cannot evidence ``modelo``."""
-    if authority is not None:
-        return modelo not in ledger_payment_modelos(authority=authority)
-    return form_codes_in_scope(_ROUTING_FACT) is not None and modelo not in ledger_payment_modelos()
-
-
-def annual_withholding_composition(modelo: str) -> AnnualWithholdingComposition:
+def annual_withholding_composition(modelo: str, *, authority: GovernedFactSource) -> AnnualWithholdingComposition:
     """Return how annual ``modelo`` composes its source; a modelo no route names reads its own window."""
-    routing = _routing()
+    routing = _routing(authority=authority)
     percepciones = routing.under("annual.periodic_percepciones").get(modelo)
     disclosure = routing.under("annual.capital_disclosure_retenciones").get(modelo)
     return AnnualWithholdingComposition(
@@ -136,14 +121,14 @@ class WithholdingTotalRoute:
     periodic_casilla_id: CasillaId
 
 
-def withholding_total_route(modelo: str) -> WithholdingTotalRoute | None:
+def withholding_total_route(modelo: str, *, authority: GovernedFactSource) -> WithholdingTotalRoute | None:
     """Return how ``modelo``'s withholding total meets its periodic returns, or ``None`` when no route is declared.
 
     A summary that declares a total also names the periodic modelo it restates,
     and that modelo declares its own total box; either missing is a registry
     defect, refused rather than read as nothing to compare.
     """
-    routing = _routing()
+    routing = _routing(authority=authority)
     summary = routing.under("annual.retenciones_total").get(modelo)
     if summary is None:
         return None
@@ -157,9 +142,9 @@ def withholding_total_route(modelo: str) -> WithholdingTotalRoute | None:
     )
 
 
-def annual_source_observations_modelo(modelo: str) -> str | None:
+def annual_source_observations_modelo(modelo: str, *, authority: GovernedFactSource) -> str | None:
     """Return the periodic modelo whose annual observations ``modelo`` restates, if it declares one."""
-    return _routing().under("annual.source_observations").get(modelo)
+    return _routing(authority=authority).under("annual.source_observations").get(modelo)
 
 
 __all__ = [
@@ -174,7 +159,6 @@ __all__ = [
     "modelo_for_income_kind",
     "periodic_withholding_modelos",
     "periodic_withholding_modelos_in_scope",
-    "refuses_ledger_payment_evidence",
     "require_invoice_evidence_modelo",
     "withholding_total_route",
 ]

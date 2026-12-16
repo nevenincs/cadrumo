@@ -20,6 +20,9 @@ own, and that every refusal the runner exists for still fires through this path.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ..driver import DriverError, measure_structured_document, read_structured_draft
 from ..key import CorpusKey, IngestCorpusDocument
@@ -33,10 +36,10 @@ def _structured_documents(key: CorpusKey) -> list[IngestCorpusDocument]:
     return [document for document in key.documents if document.path.lower().endswith(".xml")]
 
 
-def _first_readable(key: CorpusKey):
+def _first_readable(key: CorpusKey, *, authority: GovernedFactSource):
     for document in _structured_documents(key):
         try:
-            read_structured_draft(document)
+            read_structured_draft(document, authority=authority)
         except DriverError:
             continue
         return document
@@ -54,7 +57,9 @@ def test_a_real_document_reads_through_the_products_own_parser(key: CorpusKey) -
     A 409-line shadow parser was deleted from an earlier harness because a
     harness that reimplements the reader measures itself.
     """
-    draft = read_structured_draft(_first_readable(key))
+    draft = read_structured_draft(
+        _first_readable(key, authority=pinned_operation_for_tests()), authority=pinned_operation_for_tests()
+    )
 
     assert draft, "the parser returned nothing at all"
     assert "invoice_number" in draft
@@ -62,9 +67,9 @@ def test_a_real_document_reads_through_the_products_own_parser(key: CorpusKey) -
 
 def test_driving_a_real_document_produces_a_quotable_row(key: CorpusKey) -> None:
     """A row the report accepts, which is the measurement this unblocks."""
-    document = _first_readable(key)
+    document = _first_readable(key, authority=pinned_operation_for_tests())
 
-    row = measure_structured_document(document, key_sha256=key.sha256)
+    row = measure_structured_document(document, key_sha256=key.sha256, authority=pinned_operation_for_tests())
 
     assert row.doc_id == document.doc_id
     assert row.key_sha256 == key.sha256
@@ -102,7 +107,11 @@ def test_the_row_names_the_route_and_tier_it_actually_ran_under(key: CorpusKey) 
     sets no acceptance floor: a floor drawn from a parser would flatter every
     model-read lane compared against it.
     """
-    row = measure_structured_document(_first_readable(key), key_sha256=key.sha256)
+    row = measure_structured_document(
+        _first_readable(key, authority=pinned_operation_for_tests()),
+        key_sha256=key.sha256,
+        authority=pinned_operation_for_tests(),
+    )
 
     assert row.engine_route is EngineRoute.DETERMINISTIC
     assert row.model_tier is HarnessModelTier.UPPER_REFERENCE
@@ -114,7 +123,13 @@ def test_the_report_accepts_what_the_driver_produces(key: CorpusKey) -> None:
     """End to end: the instrument and its caller agree on the row shape."""
     report = HarnessReport(key)
 
-    report.add(measure_structured_document(_first_readable(key), key_sha256=key.sha256))
+    report.add(
+        measure_structured_document(
+            _first_readable(key, authority=pinned_operation_for_tests()),
+            key_sha256=key.sha256,
+            authority=pinned_operation_for_tests(),
+        )
+    )
 
     assert len(report.rows) == 1
 
@@ -122,7 +137,11 @@ def test_the_report_accepts_what_the_driver_produces(key: CorpusKey) -> None:
 def test_a_row_scored_against_another_key_is_still_refused(key: CorpusKey) -> None:
     """The driver must not become a way around the instrument's own refusals."""
     report = HarnessReport(key)
-    foreign = measure_structured_document(_first_readable(key), key_sha256="b" * 64)
+    foreign = measure_structured_document(
+        _first_readable(key, authority=pinned_operation_for_tests()),
+        key_sha256="b" * 64,
+        authority=pinned_operation_for_tests(),
+    )
 
     with pytest.raises(HarnessRefusalError, match=r"(?i)key"):
         report.add(foreign)
@@ -139,7 +158,7 @@ def test_a_document_the_reader_refuses_is_reported_as_such(key: CorpusKey) -> No
     refusals = 0
     for document in _structured_documents(key):
         try:
-            read_structured_draft(document)
+            read_structured_draft(document, authority=pinned_operation_for_tests())
         except DriverError as error:
             refusals += 1
             assert document.doc_id in str(error)
@@ -152,7 +171,9 @@ def test_a_document_absent_from_disk_refuses_rather_than_scoring_zero(key: Corpu
 
     Scoring it would report a denominator over documents that are not there.
     """
-    document = _first_readable(key).model_copy(update={"path": "does/not/exist.xml"})
+    document = _first_readable(key, authority=pinned_operation_for_tests()).model_copy(
+        update={"path": "does/not/exist.xml"}
+    )
 
     with pytest.raises(DriverError, match=r"(?i)no such file"):
-        read_structured_draft(document)
+        read_structured_draft(document, authority=pinned_operation_for_tests())

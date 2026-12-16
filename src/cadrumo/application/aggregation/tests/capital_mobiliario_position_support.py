@@ -10,6 +10,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_targets import sole_bound_casilla
 from ....domain.calculations.registry.capital_mobiliario_position_bindings import (
     capital_mobiliario_position_bindings,
@@ -148,10 +149,11 @@ def resolve_savings(
     records: tuple[RetencionSoportadaRecord, ...] = (),
     attested: bool = False,
     year: int = YEAR,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     positions = {DEPOSIT: DEPOSIT_POSITION, SHARES: SHARES_POSITION} if positions is None else positions
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(rows))
+    repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
     ports = RetencionSoportadaPorts(repository=_Records(records), absences=_Absences([_absence()] if attested else []))
     with bundled_indexed_authority().operation() as operation:
         return CapitalMobiliarioPositionSourceResolver(

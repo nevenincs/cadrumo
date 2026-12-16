@@ -44,9 +44,10 @@ from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.calculations.registry.tests.registry_observations import (
     registry_grounded_modelo_observation,
     registry_grounded_observations,
@@ -125,21 +126,25 @@ def _raw_m303_carry_envelope(
     result_disposition: ResultDispositionProjection | None,
     source_kind: str = "app_filing",
     source_headers: tuple[ObservedHeaderFact, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> ObservationEnvelopePayload:
-    """Attempt a malformed M303 payload; canonical model validation rejects it."""
+    """Attempt a malformed M303 payload; canonical model validation under ``operation`` rejects it."""
     observation = registry_grounded_modelo_observation(
         modelo="303",
         filing_year=2025,
         period=period,
         casilla_values=casilla_values,
     )
-    return ObservationEnvelopePayload(
-        observation=observation,
-        source_kind=source_kind,
-        captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
-        source_headers=source_headers,
-        result_disposition=result_disposition,
-        stamped_revision_id=revision_id_for_observation(observation),
+    return ObservationEnvelopePayload.model_validate(
+        {
+            "observation": observation,
+            "source_kind": source_kind,
+            "captured_at": datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
+            "source_headers": source_headers,
+            "result_disposition": result_disposition,
+            "stamped_revision_id": revision_id_for_observation(observation),
+        },
+        context=authority_context(operation),
     )
 
 
@@ -838,6 +843,7 @@ def test_annual_partition_refuses_underdeclared_and_conflicting_disposition_evid
                     M303_GENERADA_CASILLA: Decimal("25.00"),
                 },
                 result_disposition=None,
+                operation=_authority_operation_for_test,
             )
         conflicting = _prepare_m303_carry_envelope(
             CalculationObservationRepository(),

@@ -125,7 +125,7 @@ def resolve_withholding_count_reconciliation(
     ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
     """
     modelo = str(work_unit.modelo)
-    source_modelo = annual_withholding_composition(modelo).periodic_percepciones
+    source_modelo = annual_withholding_composition(modelo, authority=operation).periodic_percepciones
     if source_modelo is None:
         return None
     filing_year = work_unit.filing_year

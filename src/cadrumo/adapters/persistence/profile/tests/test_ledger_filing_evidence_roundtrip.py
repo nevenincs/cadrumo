@@ -187,7 +187,9 @@ def test_ledger_filing_evidence_roundtrips_through_encrypted_revision(
     _seed_parent_work_unit(secure_objects)
     repository = CalculationRevisionCatalogueRepository(objects=secure_objects)
 
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
     loaded = (
         CalculationRevisionCatalogueRepository(objects=secure_objects)
         .load(operation=operation)
@@ -222,7 +224,9 @@ def test_ledger_evidence_negative_amount_payload_rejected_at_load(
     original = _revision(_evidence(), operation=operation)
     _seed_parent_work_unit(secure_objects)
     repository = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def tamper(envelope: dict[str, Any]) -> None:
         revision_dict = envelope["payload"]["revisions"][original.calculation_revision_id]
@@ -245,7 +249,9 @@ def test_ledger_evidence_malformed_identity_payload_rejected_at_load(
     original = _revision(_evidence(), operation=operation)
     _seed_parent_work_unit(secure_objects)
     repository = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    repository.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
+    repository.save(
+        CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}), operation=operation
+    )
 
     def tamper(envelope: dict[str, Any]) -> None:
         row = envelope["payload"]["revisions"][original.calculation_revision_id]["ledger_filing_evidence"]["rows"][0]

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..spending_category import HOME_OFFICE_FAMILIES, SpendingCategoryFamily, home_office_categories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -116,11 +117,13 @@ def test_the_grouping_holds_exactly_the_two_dwelling_families() -> None:
     )
 
 
-def test_the_category_set_is_the_union_of_both_families_members() -> None:
+def test_the_category_set_is_the_union_of_both_families_members(operation: PinnedAuthorityOperation) -> None:
     """SUPPORTING. The derived helper must stay derived, not become a second list."""
     from ..spending_category import categories_for_family
 
-    expected = {category for family in HOME_OFFICE_FAMILIES for category in categories_for_family(family)}
+    expected = {
+        category for family in HOME_OFFICE_FAMILIES for category in categories_for_family(family, authority=operation)
+    }
 
-    assert home_office_categories() == expected
-    assert home_office_categories(), "the home-office families have no members at all"
+    assert home_office_categories(authority=operation) == expected
+    assert home_office_categories(authority=operation), "the home-office families have no members at all"

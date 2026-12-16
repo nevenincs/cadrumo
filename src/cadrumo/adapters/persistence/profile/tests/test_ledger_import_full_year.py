@@ -157,8 +157,12 @@ def _import(
     return project_ledger_import_result(execution, receipt)
 
 
-def _stored_rows(secure_objects: SecureObjectRepository) -> int:
-    return len(TransactionCatalogueRepository(bucket_id=str(_PROFILE), objects=secure_objects).load().transactions)
+def _stored_rows(secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> int:
+    return len(
+        TransactionCatalogueRepository(bucket_id=str(_PROFILE), objects=secure_objects)
+        .load(operation=operation)
+        .transactions
+    )
 
 
 def _import_events(secure_objects: SecureObjectRepository) -> list[tuple[str, str]]:
@@ -183,7 +187,7 @@ def test_a_full_year_statement_imports_every_row_once_and_a_retry_imports_nothin
     assert first.refused_files == ()
     assert (first.rows, first.imported, first.skipped) == (_YEAR_ROWS, _YEAR_ROWS, 0)
     assert len(first.imported_transaction_refs) == _YEAR_ROWS
-    assert _stored_rows(secure_objects) == _YEAR_ROWS
+    assert _stored_rows(secure_objects, operation=operation) == _YEAR_ROWS
     events = _import_events(secure_objects)
     assert len({transaction_id for transaction_id, _ in events}) == len(events) == _YEAR_ROWS
     # One import record: every row's event names the same import.
@@ -194,7 +198,7 @@ def test_a_full_year_statement_imports_every_row_once_and_a_retry_imports_nothin
 
     assert (retry.rows, retry.imported, retry.skipped) == (_YEAR_ROWS, 0, _YEAR_ROWS)
     assert retry_effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
-    assert _stored_rows(secure_objects) == _YEAR_ROWS
+    assert _stored_rows(secure_objects, operation=operation) == _YEAR_ROWS
     assert len(_import_events(secure_objects)) == _YEAR_ROWS
 
 
@@ -227,13 +231,13 @@ def test_a_failure_inside_the_commit_leaves_nothing_and_a_retry_imports_every_ro
     assert inserted and max(inserted) >= _YEAR_ROWS
     # The operation never claims an outcome it cannot prove: it stays UNKNOWN.
     assert failed_effects == [OperationEffect.UNKNOWN]
-    assert _stored_rows(secure_objects) == 0
+    assert _stored_rows(secure_objects, operation=operation) == 0
     assert _import_events(secure_objects) == []
 
     retry = _import(secure_objects, operation, statement)
 
     assert (retry.rows, retry.imported, retry.skipped) == (_YEAR_ROWS, _YEAR_ROWS, 0)
-    assert _stored_rows(secure_objects) == _YEAR_ROWS
+    assert _stored_rows(secure_objects, operation=operation) == _YEAR_ROWS
     assert len(_import_events(secure_objects)) == _YEAR_ROWS
 
 
@@ -244,7 +248,7 @@ def test_a_dry_run_of_a_full_year_reports_every_row_and_writes_nothing(
 
     assert (preview.rows, preview.imported, preview.refused_files) == (_YEAR_ROWS, _YEAR_ROWS, ())
     assert sum(len(item.rows) for item in preview.preview_files) == _YEAR_ROWS
-    assert _stored_rows(secure_objects) == 0
+    assert _stored_rows(secure_objects, operation=operation) == 0
 
 
 def test_a_dry_run_of_a_full_year_with_broken_rows_counts_and_names_them(
@@ -258,7 +262,7 @@ def test_a_dry_run_of_a_full_year_with_broken_rows_counts_and_names_them(
     assert refusal.reason_code == "invalid_rows"
     assert (refusal.invalid_row_count, refusal.valid_row_count) == (3, _YEAR_ROWS)
     assert len({finding.row for finding in refusal.row_findings}) == 3
-    assert _stored_rows(secure_objects) == 0
+    assert _stored_rows(secure_objects, operation=operation) == 0
 
 
 def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
@@ -283,8 +287,10 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
         transaction_ids: Collection[str],
         fingerprints: Collection[str],
         day_keys: Collection[str],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> StoredImportKeys:
-        keys = real_keys(self, transaction_ids, fingerprints, day_keys)
+        keys = real_keys(self, transaction_ids, fingerprints, day_keys, operation=operation)
         if not interleaved:
             interleaved.append(True)
             assert _import(secure_objects, operation, first_movement).imported == 1
@@ -297,7 +303,7 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
     monkeypatch.undo()
 
     assert effects == [OperationEffect.UNKNOWN]
-    assert _stored_rows(secure_objects) == 1
+    assert _stored_rows(secure_objects, operation=operation) == 1
     retry = _import(secure_objects, operation, statement)
     assert (retry.imported, retry.skipped) == (4, 1)
-    assert _stored_rows(secure_objects) == 5
+    assert _stored_rows(secure_objects, operation=operation) == 5

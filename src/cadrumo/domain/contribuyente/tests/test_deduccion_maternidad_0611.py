@@ -31,12 +31,12 @@ from cadrumo.domain.calculations.registry.tests.published_authority import Publi
 
 from ....core.descendant_relacion import DescendantRelacion
 from ....core.errors.hierarchy import ProfileAnswerTypeError
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_entitling_tokens,
     descendant_relacion_tokens,
 )
-from ..descendant import DescendantInfo
+from ..descendant import DescendantInfo, load_descendant_info
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -95,37 +95,37 @@ def _hijo_no_menor_3() -> DescendantInfo:
 class TestMesesTornoFacts:
     """Verify meses_madre_trabajo survives descendant_facts roundtrip."""
 
-    def test_roundtrip_meses_stored_and_reloaded(self) -> None:
+    def test_roundtrip_meses_stored_and_reloaded(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Fact serialisation: meses=6 → stored as '6' → reloaded as 6."""
         original = _hijo_menor_3("1-6")
-        facts = dict(descendant_facts_from_list((original,)))
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
 
         assert facts.get("renta_family.descendiente.0.meses_madre_trabajo") == "01;02;03;04;05;06"
 
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert len(reloaded) == 1
         assert reloaded[0].meses_madre_trabajo == (1, 2, 3, 4, 5, 6)
 
-    def test_roundtrip_zero_meses_not_stored(self) -> None:
+    def test_roundtrip_zero_meses_not_stored(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Fact serialisation: meses=0 is not stored (absent means 0)."""
         original = _hijo_menor_3("")
-        facts = dict(descendant_facts_from_list((original,)))
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
 
         assert "renta_family.descendiente.0.meses_madre_trabajo" not in facts
 
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].meses_madre_trabajo == ()
 
-    def test_roundtrip_preserves_other_fields(self) -> None:
+    def test_roundtrip_preserves_other_fields(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Adding meses does not disturb other fields on roundtrip."""
         original = DescendantInfo(
             birth_date=date(EXERCISE - 2, 6, 1),
             custodia_compartida=True,
             meses_madre_trabajo=(1, 2, 3, 4, 5, 6, 7, 8, 9),
         )
-        facts = dict(descendant_facts_from_list((original,)))
-        reloaded = descendant_list_from_facts(facts)
-        assert reloaded[0] == original
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
+        assert reloaded[0] == load_descendant_info(original.model_dump(), authority=governed_fact_scope)
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ class TestMesesTornoFacts:
 class TestParseDescendienteFlagMesesTrabajo:
     """parse_descendiente_flag must accept MESES_TRABAJO= and validate 0–12 range."""
 
-    def test_meses_trabajo_parsed(self) -> None:
+    def test_meses_trabajo_parsed(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         cases = (
             ("twelve", f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=1-12", tuple(range(1, 13))),
             ("six", f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=1-6", (1, 2, 3, 4, 5, 6)),
@@ -144,10 +144,10 @@ class TestParseDescendienteFlagMesesTrabajo:
             ("absent", f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()}", ()),
         )
         for case_id, spec, expected in cases:
-            d = parse_descendiente_flag(spec)
+            d = parse_descendiente_flag(spec, authority=governed_fact_scope)
             assert d.meses_madre_trabajo == expected, case_id
 
-    def test_meses_trabajo_malformed_raises(self) -> None:
+    def test_meses_trabajo_malformed_raises(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Every malformed month spec refuses; none is silently dropped.
 
         A dropped month would change the Art. 81.2 proration basis, which is
@@ -163,7 +163,7 @@ class TestParseDescendienteFlagMesesTrabajo:
         ):
             try:
                 with pytest.raises(ProfileAnswerTypeError):
-                    parse_descendiente_flag(spec)
+                    parse_descendiente_flag(spec, authority=governed_fact_scope)
             except AssertionError as exc:
                 raise AssertionError(f"malformed MESES_TRABAJO was accepted: {case_id}") from exc
 
@@ -177,17 +177,20 @@ class TestParseDescendienteFlagMesesTrabajo:
 class TestAltaPosteriorNacimientoMes:
     """``alta_posterior_nacimiento_mes``: the operator-supplied completion month."""
 
-    def test_parsed_from_the_descendiente_flag(self) -> None:
+    def test_parsed_from_the_descendiente_flag(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         d = parse_descendiente_flag(
-            f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=5-12,ALTA_POSTERIOR_MES=5"
+            f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=5-12,ALTA_POSTERIOR_MES=5",
+            authority=governed_fact_scope,
         )
         assert d.alta_posterior_nacimiento_mes == 5
 
-    def test_absent_from_the_flag_stays_none(self) -> None:
-        d = parse_descendiente_flag(f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=5-12")
+    def test_absent_from_the_flag_stays_none(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
+        d = parse_descendiente_flag(
+            f"NACIMIENTO={date(EXERCISE - 2, 6, 1).isoformat()},MESES_TRABAJO=5-12", authority=governed_fact_scope
+        )
         assert d.alta_posterior_nacimiento_mes is None
 
-    def test_flag_out_of_range_raises(self) -> None:
+    def test_flag_out_of_range_raises(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         for case_id, spec in (
             (
                 "above-range",
@@ -197,7 +200,7 @@ class TestAltaPosteriorNacimientoMes:
         ):
             try:
                 with pytest.raises(ProfileAnswerTypeError, match="ALTA_POSTERIOR_MES must be 1"):
-                    parse_descendiente_flag(spec)
+                    parse_descendiente_flag(spec, authority=governed_fact_scope)
             except AssertionError as exc:
                 raise AssertionError(f"out-of-range ALTA_POSTERIOR_MES was accepted: {case_id}") from exc
 
@@ -206,41 +209,43 @@ class TestAltaPosteriorNacimientoMes:
         with pytest.raises(ValueError, match="meses_madre_trabajo is empty"):
             DescendantInfo(birth_date=date(EXERCISE - 1, 1, 1), alta_posterior_nacimiento_mes=5)
 
-    def test_roundtrip_stored_and_reloaded(self) -> None:
+    def test_roundtrip_stored_and_reloaded(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         original = DescendantInfo(
             birth_date=date(EXERCISE - 1, 1, 1),
             meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12),
             alta_posterior_nacimiento_mes=5,
         )
-        facts = dict(descendant_facts_from_list((original,)))
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
 
         assert facts.get("renta_family.descendiente.0.alta_posterior_nacimiento_mes") == "5"
 
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].alta_posterior_nacimiento_mes == 5
-        assert reloaded[0] == original
+        assert reloaded[0] == load_descendant_info(original.model_dump(), authority=governed_fact_scope)
 
-    def test_roundtrip_absent_stays_absent(self) -> None:
+    def test_roundtrip_absent_stays_absent(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         original = DescendantInfo(birth_date=date(EXERCISE - 1, 1, 1), meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12))
-        facts = dict(descendant_facts_from_list((original,)))
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
 
         assert "renta_family.descendiente.0.alta_posterior_nacimiento_mes" not in facts
 
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].alta_posterior_nacimiento_mes is None
 
-    def test_a_corrupted_stored_month_refuses_rather_than_reading_as_absent(self) -> None:
+    def test_a_corrupted_stored_month_refuses_rather_than_reading_as_absent(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """Anti-tautology: a malformed stored value must not silently withhold the increment."""
         original = DescendantInfo(
             birth_date=date(EXERCISE - 1, 1, 1),
             meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12),
             alta_posterior_nacimiento_mes=5,
         )
-        facts = dict(descendant_facts_from_list((original,)))
+        facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
         facts["renta_family.descendiente.0.alta_posterior_nacimiento_mes"] = "13"
 
         with pytest.raises(ProfileAnswerTypeError, match="alta_posterior_nacimiento_mes must be a month 1-12"):
-            descendant_list_from_facts(facts)
+            descendant_list_from_facts(facts, authority=governed_fact_scope)
 
 
 class TestMaternidadAltaPosteriorIncrementApplies:
@@ -280,7 +285,7 @@ class TestMaternidadAltaPosteriorIncrementApplies:
 class TestCLIHelpers:
     """Unit tests for compute_deduccion_maternidad_0611 (domain arithmetic)."""
 
-    def test_compute_oracle_examples(self) -> None:
+    def test_compute_oracle_examples(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Domain arithmetic matches the Art. 81 oracle examples."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -291,14 +296,17 @@ class TestCLIHelpers:
             ("zero-months", [("0", 0)], 0),
         )
         for case_id, inputs, expected in cases:
-            assert compute_deduccion_maternidad_0611(inputs, filing_year=EXERCISE) == expected, case_id
+            assert (
+                compute_deduccion_maternidad_0611(inputs, filing_year=EXERCISE, authority=governed_fact_scope)
+                == expected
+            ), case_id
 
-    def test_compute_anti_tautology_delta(self) -> None:
+    def test_compute_anti_tautology_delta(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Incrementing meses from 6 to 12 must change result by exactly 600."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
-        r6 = compute_deduccion_maternidad_0611([("0", 6)], filing_year=EXERCISE)
-        r12 = compute_deduccion_maternidad_0611([("0", 12)], filing_year=EXERCISE)
+        r6 = compute_deduccion_maternidad_0611([("0", 6)], filing_year=EXERCISE, authority=governed_fact_scope)
+        r12 = compute_deduccion_maternidad_0611([("0", 12)], filing_year=EXERCISE, authority=governed_fact_scope)
         assert r12 - r6 == 600
 
 
@@ -318,7 +326,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
     test without the increment: every one is the manual's own printed total.
     """
 
-    def test_the_manual_worked_example_reproduces_verbatim(self) -> None:
+    def test_the_manual_worked_example_reproduces_verbatim(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Every printed figure from the manual's own worked example."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -326,6 +334,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8), ("mellizo_b", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a", "mellizo_b"}),
+            authority=governed_fact_scope,
         )
         assert mellizos_total == 1900
 
@@ -333,6 +342,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a"}),
+            authority=governed_fact_scope,
         )
         assert one_mellizo == 950
 
@@ -340,21 +350,22 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("hijo_mayor", 4)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"hijo_mayor"}),
+            authority=governed_fact_scope,
         )
         assert hijo_mayor == 550
 
-    def test_the_increment_raises_the_per_hijo_cap_to_1350(self) -> None:
+    def test_the_increment_raises_the_per_hijo_cap_to_1350(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """A hijo whose months alone would exceed 1.200 is capped at 1.350, not 1.200."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
         capped = compute_deduccion_maternidad_0611(
-            [("0", 12)],
-            filing_year=EXERCISE - 1,
-            alta_posterior_hijos=frozenset({"0"}),
+            [("0", 12)], filing_year=EXERCISE - 1, alta_posterior_hijos=frozenset({"0"}), authority=governed_fact_scope
         )
         assert capped == 1350
 
-    def test_a_hijo_absent_from_alta_posterior_hijos_keeps_the_ordinary_cap(self) -> None:
+    def test_a_hijo_absent_from_alta_posterior_hijos_keeps_the_ordinary_cap(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The increment adds to a named hijo only; an unnamed one is untouched."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -362,10 +373,13 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("alta", 8), ("ordinary", 8)],
             filing_year=EXERCISE - 1,
             alta_posterior_hijos=frozenset({"alta"}),
+            authority=governed_fact_scope,
         )
         assert mixed == 950 + 800
 
-    def test_filing_years_before_the_increment_take_no_increment(self) -> None:
+    def test_filing_years_before_the_increment_take_no_increment(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The route is year-gated: the SAME pair and hijo id, one year earlier, gets nothing extra.
 
         Proves the boundary runs both ways: the worked example's exercise grants the
@@ -377,10 +391,13 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("mellizo_a", 8)],
             filing_year=_ALTA_POSTERIOR_FIRST_EXERCISE - 1,
             alta_posterior_hijos=frozenset({"mellizo_a"}),
+            authority=governed_fact_scope,
         )
         assert before_increment == 800
 
-    def test_exercise_before_the_increment_never_exceeds_the_ordinary_1200_cap(self) -> None:
+    def test_exercise_before_the_increment_never_exceeds_the_ordinary_1200_cap(
+        self, governed_fact_scope: PinnedAuthorityOperation
+    ) -> None:
         """The raised 1.350 cap must not leak into a filing year before the increment."""
         from ..deduccion_maternidad import compute_deduccion_maternidad_0611
 
@@ -388,6 +405,7 @@ class TestComputeDeduccionMaternidadAltaPosterior:
             [("0", 12)],
             filing_year=_ALTA_POSTERIOR_FIRST_EXERCISE - 1,
             alta_posterior_hijos=frozenset({"0"}),
+            authority=governed_fact_scope,
         )
         assert before_increment_capped == 1200
 
@@ -675,16 +693,20 @@ class TestArt811PopulationGate:
         assert carer.is_eligible_ordinary(EXERCISE, thresholds=_THRESHOLDS, context=_FACT_CONTEXT) is True
         assert carer.maternidad_contributing_meses(EXERCISE, thresholds=_THRESHOLDS, context=_FACT_CONTEXT) == 0
 
-    def test_the_gate_is_not_implied_by_the_minimo_test(self) -> None:
+    def test_the_gate_is_not_implied_by_the_minimo_test(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Both conditions are load-bearing, which is why they are separate calls.
 
         The temporal carer above passes the Art. 58.1 test and fails this one.
         Were the two ever merged, that carer would collect again.
         """
         assert DescendantRelacion.from_registry("acogimiento_temporal") not in _ART_81_1_MATERNITY_RELATIONS
-        assert DescendantRelacion.from_registry("acogimiento_temporal") not in descendant_relacion_entitling_tokens()
+        assert DescendantRelacion.from_registry("acogimiento_temporal") not in descendant_relacion_entitling_tokens(
+            authority=governed_fact_scope
+        )
         assert DescendantRelacion.from_registry("tutela") in _ART_81_1_MATERNITY_RELATIONS
-        assert DescendantRelacion.from_registry("tutela") not in descendant_relacion_entitling_tokens()
+        assert DescendantRelacion.from_registry("tutela") not in descendant_relacion_entitling_tokens(
+            authority=governed_fact_scope
+        )
 
     def test_every_admitted_relacion_still_contributes(self) -> None:
         """The gate must exclude one member, not narrow the population generally.

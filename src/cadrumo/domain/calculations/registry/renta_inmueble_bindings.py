@@ -49,6 +49,7 @@ from .ledger_binding_validation import ledger_binding_build_diagnostics, ledger_
 from .schema_base import coerce_enum_member
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 _ROW_FIELD_TOKEN: Final = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -127,7 +128,7 @@ def _validate_definition(binding: BindingDefinition) -> None:
         raise RegistryValidationError(f"binding {binding.id!r} requires aggregation op {expected.value!r}")
 
 
-def validate_renta_inmueble_binding(binding: BindingDefinition) -> list[str]:
+def validate_renta_inmueble_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a ``renta_inmueble`` binding at registry-build time.
 
     Returns:

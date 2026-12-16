@@ -55,7 +55,7 @@ def _interrupted_verification(operation: PinnedAuthorityOperation) -> tuple[str,
         verified.model_dump(mode="python")
         | {"state": CalculationRevisionState.BORRADOR, "verified_at": None, "verified_by": None}
     )
-    revisions.save(upsert_calculation_revision(catalogue, draft))
+    revisions.save(upsert_calculation_revision(catalogue, draft, authority=operation), operation=operation)
     reports = VerificationReportCatalogueRepository().load().for_calculation_revision(calculation_revision_id)
     assert [report.granted_verificado_completo for report in reports] == [True]
     return work_unit_id, calculation_revision_id

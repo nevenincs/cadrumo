@@ -20,6 +20,7 @@ from ...domain.calculations.registry.facts.resolution import (
     ResolvedScalarFact,
     ScalarFactQuery,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_category_catalogue import (
     registry_category_projection,
     require_iva_category,
@@ -792,15 +793,13 @@ def missing_tax_fact_detail(reason: IvaLedgerAggregationIssueReason) -> str:
 
 
 def prorrata_reference_for(
-    reference_id: str | None,
-    *,
-    transaction_id: str,
+    reference_id: str | None, *, transaction_id: str, authority: GovernedFactSource
 ) -> ProrrataReference | IvaLedgerAggregationIssue | None:
     """Validate a prorrata reference or return its issue."""
     if reference_id is None:
         return None
     try:
-        return validate_prorrata_reference(reference_id)
+        return validate_prorrata_reference(reference_id, authority=authority)
     except ProrrataInputError as exc:
         return IvaLedgerAggregationIssue(
             transaction_id=transaction_id,

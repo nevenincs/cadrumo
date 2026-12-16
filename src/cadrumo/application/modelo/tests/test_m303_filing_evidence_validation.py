@@ -119,6 +119,7 @@ def _evidence(period: Period, *, operation: PinnedAuthorityOperation) -> FilingI
                 regimen_snapshot=resolve_m303_regimen_simplificado_snapshot(
                     registry_snapshot=registry_snapshot,
                     scope_decision=scope,
+                    authority=operation,
                 ),
                 dana_eligibility=None,
                 operation=operation,

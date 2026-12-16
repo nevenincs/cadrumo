@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from .....core.aggregation import BindingAggregation, BindingAggregationOp, RetencionClave
+from ..authority import PinnedAuthorityOperation
 from ..binding_value_contract import BindingDataType, BindingValueChannel, BindingValueContract
 from ..errors import RegistryValidationError
 from ..schema import BindingDefinition, ModeloRevision
@@ -85,7 +86,9 @@ def _sign_summary(
     return prototype.model_copy(update={"provider": provider})
 
 
-def test_base_sign_summary_counts_records_and_keeps_zero_with_negative_group() -> None:
+def test_base_sign_summary_counts_records_and_keeps_zero_with_negative_group(
+    operation: PinnedAuthorityOperation,
+) -> None:
     bindings = (
         _sign_summary("positive-count", "positive", count=True),
         _sign_summary("positive-total", "positive", count=False),
@@ -101,27 +104,29 @@ def test_base_sign_summary_counts_records_and_keeps_zero_with_negative_group() -
         "nonpositive-total": Decimal("-25"),
     }
     revision = _revision_with(*bindings)
-    assert resolve_withholding_binding_values(revision, observations) == expected
-    assert resolve_withholding_binding_values(revision, reversed(observations)) == expected
-    assert resolve_withholding_binding_values(revision, ()) == dict.fromkeys(expected, Decimal("0"))
+    assert resolve_withholding_binding_values(revision, observations, authority=operation) == expected
+    assert resolve_withholding_binding_values(revision, reversed(observations), authority=operation) == expected
+    assert resolve_withholding_binding_values(revision, (), authority=operation) == dict.fromkeys(
+        expected, Decimal("0")
+    )
 
 
-def test_base_sign_selection_occurs_after_annual_record_grouping() -> None:
+def test_base_sign_selection_occurs_after_annual_record_grouping(operation: PinnedAuthorityOperation) -> None:
     bindings = (
         _sign_summary("positive", "positive", count=True, grouping="per_perceptor_clave"),
         _sign_summary("nonpositive", "nonpositive", count=True, grouping="per_perceptor_clave"),
         _sign_summary("base", "nonpositive", count=False, grouping="per_perceptor_clave"),
     )
     assert resolve_withholding_binding_values(
-        _revision_with(*bindings), (_signed_asset("gain", "10"), _signed_asset("loss", "-15"))
+        _revision_with(*bindings), (_signed_asset("gain", "10"), _signed_asset("loss", "-15")), authority=operation
     ) == {"positive": Decimal("0"), "nonpositive": Decimal("1"), "base": Decimal("-5")}
 
 
-def test_base_sign_filter_cannot_hide_duplicate_source_evidence() -> None:
+def test_base_sign_filter_cannot_hide_duplicate_source_evidence(operation: PinnedAuthorityOperation) -> None:
     binding = _sign_summary("positive", "positive", count=True)
     loss = _signed_asset("duplicate", "-10")
     with pytest.raises(RegistryValidationError, match="repeats its source allocation"):
-        resolve_withholding_binding_values(_revision_with(binding), (loss, loss))
+        resolve_withholding_binding_values(_revision_with(binding), (loss, loss), authority=operation)
 
 
 def test_base_sign_refuses_row_projection_and_unknown_sign() -> None:
@@ -328,7 +333,7 @@ def _observation(
     )
 
 
-def test_m190_rows_group_active_payments_by_recipient_clave_and_subclave() -> None:
+def test_m190_rows_group_active_payments_by_recipient_clave_and_subclave(operation: PinnedAuthorityOperation) -> None:
     """Two G.01 payments share one type-2 record; G.02 remains distinct."""
     count = _scalar_binding(
         "modelo-190-percepciones-anual",
@@ -369,7 +374,7 @@ def test_m190_rows_group_active_payments_by_recipient_clave_and_subclave() -> No
         _observation(source_id="payment-3", subclave="02", amount="100.00", withholding="15.00"),
     )
 
-    scalar_values = resolve_withholding_binding_values(revision, observations)
+    scalar_values = resolve_withholding_binding_values(revision, observations, authority=operation)
     row_values = resolve_withholding_binding_row_values(revision, observations)
 
     assert scalar_values == {

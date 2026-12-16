@@ -103,6 +103,7 @@ def _export(modelo: str, language: str, operation: PinnedAuthorityOperation) -> 
             period=Period.from_year_and_code(_YEAR, _PERIOD),
             materializer=materialize_export_plan,
             snapshot_resolver=_snapshot_resolver(operation),
+            authority=operation,
         ).payload
 
 
@@ -139,7 +140,7 @@ def test_delivered_workbook_carries_no_identifier_digest_or_engine_stamp(
     modelo: str, operation: PinnedAuthorityOperation
 ) -> None:
     snapshot = resolve_published_snapshot(modelo, Period.from_year_and_code(_YEAR, _PERIOD), operation=operation)
-    engine_plan = build_export_plan(snapshot)
+    engine_plan = build_export_plan(snapshot, authority=operation)
     internal = (
         {binding.id for binding in snapshot.revision.bindings}
         | {parameter.id for parameter in snapshot.revision.parameters}

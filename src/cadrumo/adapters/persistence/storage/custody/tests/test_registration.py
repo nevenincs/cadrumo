@@ -27,6 +27,7 @@ from types import MappingProxyType
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyPasswordError
@@ -76,6 +77,7 @@ def test_operator_passphrase_keys_the_bucket_not_the_ambient_setting(tmp_path: P
             passphrase=_OPERATOR_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         assert outcome.setup_state is ProfileSetupState.INCOMPLETE
         assert outcome.bucket_id == outcome.profile_id
@@ -111,6 +113,7 @@ def test_registration_creates_an_addressable_profile_with_no_tax_facts(tmp_path:
             passphrase=_OPERATOR_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
         material = load_committed_profile_password_material(UUID(outcome.profile_id), root=storage_root)
@@ -154,6 +157,7 @@ def test_registration_records_zero_known_open_legal_cases(tmp_path: Path) -> Non
             passphrase=_OPERATOR_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         identity = UUID(outcome.profile_id)
 
@@ -184,6 +188,7 @@ def test_blank_label_is_refused_before_any_bucket_is_created(tmp_path: Path) -> 
                 passphrase=_OPERATOR_CREDENTIAL_INPUT,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
         assert not list(storage_root.glob("*/manifest.json")), "no bucket may survive a refused registration"
 
@@ -204,6 +209,7 @@ def test_short_passphrase_is_refused_before_any_bucket_is_created(tmp_path: Path
                 passphrase="a" * (PROFILE_PASSWORD_MIN_SCALARS - 1),
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
         assert not list(storage_root.glob("*/manifest.json")), "no bucket may survive a refused registration"
 
@@ -265,6 +271,7 @@ def test_every_prospective_password_refusal_is_typed_safe_and_creates_nothing(
                 passphrase=candidate,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
 
         assert _storage_snapshot(storage_root) == before
@@ -298,6 +305,7 @@ def test_registration_accepts_scalar_and_byte_boundaries_exactly(tmp_path: Path,
             passphrase=candidate,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         material = load_committed_profile_password_material(UUID(outcome.profile_id))
         assert unlock_profile_custody_password(material, password=candidate).dek is not None
@@ -315,6 +323,7 @@ def test_registration_preserves_composed_and_decomposed_passwords_exactly(tmp_pa
             passphrase=composed,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         reset_test_profile_session()
         decomposed_profile = register_profile_with_credentials(
@@ -322,6 +331,7 @@ def test_registration_preserves_composed_and_decomposed_passwords_exactly(tmp_pa
             passphrase=decomposed,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
         composed_material = load_committed_profile_password_material(UUID(composed_profile.profile_id))
@@ -344,6 +354,7 @@ def test_duplicate_label_is_refused(tmp_path: Path) -> None:
             passphrase=_OPERATOR_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         with pytest.raises(ProfileRegistrationError):
             register_profile_with_credentials(
@@ -351,6 +362,7 @@ def test_duplicate_label_is_refused(tmp_path: Path) -> None:
                 passphrase=_OPERATOR_CREDENTIAL_INPUT,
                 profile_create_context=_profile_create_context_for_test,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=pinned_operation_for_tests(),
             )
 
 

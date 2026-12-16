@@ -51,7 +51,7 @@ def _mapping_entries(resolved: ResolvedMappingFact) -> Mapping[str, str]:
 def resolve_annual_orden_auxiliary_activity_indicators(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> AnnualOrdenAuxiliaryActivityIndicators:
     """Resolve auxiliary indicators from the selected facts authority.
 

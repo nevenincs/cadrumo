@@ -65,6 +65,17 @@ from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 from cadrumo.tests.inventory import FIXTURES_DIR
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_inbound_adapter,
@@ -256,15 +267,15 @@ def test_foreign_currency_rows_carry_eur_conversion(built: _CorpusRows) -> None:
         assert tx.value_in_eur is not None
 
 
-def _catalogue(built: _CorpusRows) -> TransactionCatalogue:
-    return TransactionCatalogue.from_transactions(tuple(tx for tx, _, _ in built))
+def _catalogue(built: _CorpusRows, *, authority: GovernedFactSource) -> TransactionCatalogue:
+    return TransactionCatalogue.from_transactions(tuple(tx for tx, _, _ in built), authority=authority)
 
 
 def test_iva_pipeline_gates_transfers_personal_and_nondeclarable(built: _CorpusRows) -> None:
     """No gated row may ever surface as an IVA observation, any period."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         gated_ids = {tx.transaction_id for tx, rule, _ in built if not rule.get("iva_declarable", False)}
-        catalogue = _catalogue(built)
+        catalogue = _catalogue(built, authority=_authority_operation_for_test)
         emitted: set[str] = set()
         for period in _QUARTERLY_TEST_PERIODS:
             result = aggregate_iva_ledger_observations(
@@ -284,7 +295,7 @@ def test_iva_observations_match_oracle_category_and_flow(built: _CorpusRows) -> 
     """Every emitted observation matches the oracle's category and flow."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         by_id = {tx.transaction_id: rule for tx, rule, _ in built}
-        catalogue = _catalogue(built)
+        catalogue = _catalogue(built, authority=_authority_operation_for_test)
         seen = 0
         for period in _QUARTERLY_TEST_PERIODS:
             result = aggregate_iva_ledger_observations(
@@ -330,7 +341,7 @@ _WITHHELD_DEDUCTION_REASONS = frozenset(
 def test_iva_pipeline_refuses_input_categories_without_authoritative_deduction_evidence(built: _CorpusRows) -> None:
     """Corpus input rows hold no deduction evidence, so every deduction they would claim is withheld and named."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        catalogue = _catalogue(built)
+        catalogue = _catalogue(built, authority=_authority_operation_for_test)
         categories: set[IvaCategory] = set()
         reverse_charge_acquisitions: list[IvaLedgerObservation] = []
         withheld_ids: set[str] = set()
@@ -375,8 +386,8 @@ def test_renta_income_excludes_salary_rent_and_interest_from_m130(built: _Corpus
     excluded_ids = {tx.transaction_id for tx, rule, _ in built if "excluded_m130" in rule.get("feeds", [])}
     assert excluded_ids, "corpus must contain salary/rent/interest income"
     emitted: set[str] = set()
-    with bundled_indexed_authority().operation():
-        catalogue = _catalogue(built)
+    with bundled_indexed_authority().operation() as operation:
+        catalogue = _catalogue(built, authority=operation)
         for period in _QUARTERLY_TEST_PERIODS:
             result = aggregate_renta_income_ledger(
                 catalogue,
@@ -386,6 +397,7 @@ def test_renta_income_excludes_salary_rent_and_interest_from_m130(built: _Corpus
                 target_casilla_id=M130_INGRESOS_CASILLA,
                 activity_category_matcher=m130_activity_category_matcher,
                 employment_category_matcher=m130_employment_category_matcher,
+                authority=_pinned_operation(),
             )
             emitted.update(o.transaction_id for o in result.observations)
     leaked = emitted & excluded_ids
@@ -401,7 +413,7 @@ def test_recargo_equivalencia_is_not_deductible_input_iva(built: _CorpusRows) ->
             if rule.get("iva_category") == IvaCategory("recargo_equivalencia").value
         }
         assert re_ids, "corpus must contain the recargo-equivalencia anomaly row"
-        catalogue = _catalogue(built)
+        catalogue = _catalogue(built, authority=_authority_operation_for_test)
         for period in _QUARTERLY_TEST_PERIODS:
             result = aggregate_iva_ledger_observations(
                 catalogue,

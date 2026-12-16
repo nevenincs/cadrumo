@@ -33,8 +33,8 @@ from cadrumo.domain.calculations.registry.authority import (
 from ....core.modelo import Modelo
 from ....domain.calculations.registry.applicability import iter_modelo_applicability_rules
 from ....domain.calculations.registry.modelo_obligation_scope import (
-    OUT_OF_SCOPE_OBLIGATIONS,
     UNMODELED_OBLIGATIONS,
+    resolve_modelo_obligation_scope,
 )
 from ....domain.contribuyente.entity_type import EntityType, LegalEntityForm
 from ....domain.deadlines.models import (
@@ -115,7 +115,7 @@ def _universe(
     return (
         set(registry_modelo_codes(operation=operation))
         | {str(code) for code in unmodeled}
-        | {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
+        | {str(code) for code in resolve_modelo_obligation_scope(authority=operation)[0]}
     )
 
 
@@ -205,17 +205,18 @@ def test_out_of_scope_bucket_matches_central_declaration() -> None:
     """The out-of-scope bucket is exactly the central declaration."""
     with bundled_indexed_authority().operation() as operation:
         report = build_obligation_coverage(_paying_autonomo(), set(), today=_TODAY, operation=operation)
-    assert set(report.out_of_scope) == {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
+        declared = resolve_modelo_obligation_scope(authority=operation)[0]
+    assert set(report.out_of_scope) == {str(code) for code in declared}
 
 
-def test_out_of_scope_entries_carry_a_recorded_reason() -> None:
+def test_out_of_scope_entries_carry_a_recorded_reason(authority_operation: PinnedAuthorityOperation) -> None:
     """Every out-of-scope declaration carries a non-empty recorded reason.
 
     The out-of-scope bucket is the only way a supported obligation becomes
     invisible; the recorded reason is the guardrail that keeps that a documented
     product decision, not a silent omission.
     """
-    for modelo, reason in OUT_OF_SCOPE_OBLIGATIONS.items():
+    for modelo, reason in resolve_modelo_obligation_scope(authority=authority_operation)[0].items():
         assert reason.strip(), f"out-of-scope modelo {modelo} has no recorded reason"
 
 
@@ -229,7 +230,8 @@ def test_out_of_scope_cannot_silence_a_positively_decidable_obligation() -> None
     """
     with bundled_indexed_authority().operation() as operation:
         ruled = {rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)}
-    for modelo in OUT_OF_SCOPE_OBLIGATIONS:
+        out_of_scope = resolve_modelo_obligation_scope(authority=operation)[0]
+    for modelo in out_of_scope:
         assert str(modelo) not in ruled, (
             f"out-of-scope modelo {modelo} has a seed applicability rule; "
             "resolve it through applicability instead of silencing it"

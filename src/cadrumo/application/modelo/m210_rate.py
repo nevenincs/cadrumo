@@ -122,7 +122,7 @@ def _treaty_rate(
     operation: PinnedAuthorityOperation,
 ) -> tuple[Decimal | None, list[ModeloVerificationFinding]]:
     """Resolve the shared dated treaty fact and apply its typed result."""
-    income_kind = require_tipo_renta_irnr(tipo_renta)
+    income_kind = require_tipo_renta_irnr(tipo_renta, authority=operation)
 
     override = resolve_m210_convenio_override(
         country_code=country_code,
@@ -183,7 +183,7 @@ def resolve_m210_rate(
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`,
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    tipo_renta = require_tipo_renta_irnr(tipo_renta).value
+    tipo_renta = require_tipo_renta_irnr(tipo_renta, authority=operation).value
     baseline, tariff = _selected_rate_parameters(snapshot, year=year)
     baseline_rate, parseable = _rate_from_parameter(baseline, tipo_renta=tipo_renta, year=year)
     if not parseable:
@@ -204,7 +204,7 @@ def resolve_m210_rate(
 
     if baseline_rate is not None:
         return baseline_rate, []
-    if tipo_renta == tipo_renta_pension_token().value and _tariff_declared(tariff, year=year):
+    if tipo_renta == tipo_renta_pension_token(authority=operation).value and _tariff_declared(tariff, year=year):
         return None, []
     return None, [
         _rate_finding(

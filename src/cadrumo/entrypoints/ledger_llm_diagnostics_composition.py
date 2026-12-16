@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from ..application.ledger.llm_diagnostics_operation import LedgerLlmDiagnosticsOperationPorts
 
 
-def compose_ledger_llm_diagnostics_ports(*, bucket_id: str) -> LlmDiagnosticsPorts:
+def compose_ledger_llm_diagnostics_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LlmDiagnosticsPorts:
     """Bind the diagnostics readers to the encrypted usage and ledger stores."""
     from ..adapters.persistence.llm.usage import UsageRecorder
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -64,7 +64,7 @@ def compose_ledger_llm_diagnostics_ports(*, bucket_id: str) -> LlmDiagnosticsPor
 
         def load_transactions(self) -> tuple[Transaction, ...]:
             try:
-                return tuple(transaction_repository.load().values())
+                return tuple(transaction_repository.load(operation=operation).values())
             except Exception as exc:
                 raise LlmDiagnosticsReadError("Unable to load ledger confidence diagnostics.") from exc
 
@@ -85,7 +85,7 @@ def build_ledger_llm_diagnostics_operation_ports(
     return LedgerLlmDiagnosticsOperationPorts(
         profile_id=profile_id,
         operation=operation,
-        diagnostics=compose_ledger_llm_diagnostics_ports(bucket_id=str(profile_id)),
+        diagnostics=compose_ledger_llm_diagnostics_ports(bucket_id=str(profile_id), operation=operation),
     )
 
 

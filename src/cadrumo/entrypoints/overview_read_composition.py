@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from uuid import UUID
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -206,7 +207,9 @@ def _modelo_202_instalment_facts(
                 operation=operation,
                 profile_record=record,
             ).calculation_repository(),
-            transactions=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load,
+            transactions=partial(
+                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load, operation=operation
+            ),
             activity_start_date=parse_iso8601_date(fact_value(record, "censo.activity_start_date")),
             election_for=art_40_3_election_reader(record, schema=operation.profile_decode_context().schema),
         ),
@@ -274,7 +277,9 @@ class _OverviewReadPorts:
             schema = operation.profile_decode_context().schema
             # A read shows what the answered facts decide; an IVA block with an
             # unanswered question is held back and named, not a failed read.
-            taxpayer = projection_for_taxpayer(record, schema=schema, withhold_unanswered_iva_block=True)
+            taxpayer = projection_for_taxpayer(
+                record, schema=schema, withhold_unanswered_iva_block=True, authority=operation
+            )
             raw_values = record_to_values(record, schema=schema)
             steps.finish()
             evidence = _filing_year_applicability_evidence(self.bucket_id, record, operation=operation)
@@ -374,7 +379,7 @@ class _OverviewReadPorts:
             applicability_evidence=evidence,
         )
         steps.finish()
-        history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer))
+        history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer, authority=operation))
         return OverviewStatusRead(
             report=OverviewStatusSnapshot.from_report(report),
             coverage=calendar.coverage,
@@ -418,14 +423,14 @@ class _OverviewReadPorts:
                 operation=operation,
             )
             modelo_events, modelo_notice = local_modelo_record_calendar_events(
-                self.bucket_id, rng, expected_tax_id=expected_tax_id
+                self.bucket_id, rng, operation=operation, expected_tax_id=expected_tax_id
             )
             events = (*live, *modelo_events)
             filing_evidence, evidence_notice = local_calendar_filing_evidence(
                 self.bucket_id, events, operation=operation, expected_tax_id=expected_tax_id
             )
             units, units_notice = local_modelo_work_units(self.bucket_id)
-            history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer))
+            history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer, authority=operation))
             calendar = build_overview_calendar(
                 taxpayer,
                 rng,
@@ -587,7 +592,7 @@ class _OverviewReadPorts:
             bucket_id=self.bucket_id,
         )
         invoice_repository = InvoiceCatalogueRepository(bucket_id=self.bucket_id)
-        invoices = invoice_repository.load()
+        invoices = invoice_repository.load(operation=operation)
         evidence = PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=self.bucket_id)).list_all(
             bucket_id=self.bucket_id
         )
@@ -609,6 +614,7 @@ class _OverviewReadPorts:
             evidence_records=evidence,
             preflight_report=preflight,
             work_unit_catalogue=units,
+            operation=operation,
         )
         return OverviewPrepareRead(preparation=OverviewPrepareSnapshot.from_walkthrough(walkthrough))
 

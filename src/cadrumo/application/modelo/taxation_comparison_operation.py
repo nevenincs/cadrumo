@@ -24,6 +24,7 @@ from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.codes import ModeloCodeText
 from ..operations.access_resolution import (
     ADMISSION_REPLAY_ACTIONS,
@@ -153,11 +154,16 @@ class ModeloTaxationComparisonProjection(BaseModel):
 
     @classmethod
     def from_comparison(
-        cls, comparison: TaxationComparisonResult, *, profile_id: UUID, work_unit_id: str
+        cls,
+        comparison: TaxationComparisonResult,
+        *,
+        profile_id: UUID,
+        work_unit_id: str,
+        authority: GovernedFactSource,
     ) -> ModeloTaxationComparisonProjection:
         """Copy only closed public fields from the application comparison."""
         if (
-            comparison.modelo != form_for_role("renta.annual")
+            comparison.modelo != form_for_role("renta.annual", authority=authority)
             or comparison.individual_branch_single_earner_only is not True
         ):
             raise taxation_comparison_refusal(TaxationComparisonRefusal.NOT_DECLARED)
@@ -218,7 +224,10 @@ class ModeloTaxationComparisonExecutor:
                 ),
             )
             return ModeloTaxationComparisonProjection.from_comparison(
-                result, profile_id=payload.profile_id, work_unit_id=payload.work_unit_id
+                result,
+                profile_id=payload.profile_id,
+                work_unit_id=payload.work_unit_id,
+                authority=context.authority_operation,
             )
 
         async def capture() -> str:

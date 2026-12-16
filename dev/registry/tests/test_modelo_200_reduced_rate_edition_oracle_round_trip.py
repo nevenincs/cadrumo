@@ -137,7 +137,11 @@ from cadrumo.core.export_layout_format import ExportLayoutFormat
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.core.revision_review import RevisionReviewStatus
-from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.export_parse import parse_export_payload
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
@@ -322,10 +326,10 @@ _SCENARIOS: Mapping[str, _OracleScenario] = {
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 class _PayloadSink:
@@ -411,9 +415,9 @@ def test_modelo_200_first_reduced_rate_edition_calculates_and_exports_its_oracle
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=export_scenario.producer_snapshot(),
+                producer_snapshot=export_scenario.producer_snapshot(operation),
                 prior_domiciliation_election=export_scenario.prior_domiciliation_election,
-                product_software_identity=identity_factory(),
+                product_software_identity=identity_factory(operation),
                 schema_provider=provider,
                 operation=operation,
             )

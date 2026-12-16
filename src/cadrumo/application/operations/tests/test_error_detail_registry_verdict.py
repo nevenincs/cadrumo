@@ -41,6 +41,7 @@ def _filing_grade_refusal(operation: PinnedAuthorityOperation) -> tuple[str, str
                                 catalogues,
                                 filing_year=year,
                                 period=period,
+                                authority=operation,
                                 revision_id=revision.id,
                                 grade=RegistryAuthorityGrade.FILING,
                             )

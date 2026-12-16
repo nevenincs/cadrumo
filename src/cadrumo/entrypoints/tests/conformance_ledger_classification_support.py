@@ -72,7 +72,7 @@ def _prepare_iva_derive(context: ConformanceFamilyContext) -> ConformancePrepara
     )
     ports = ledger_action_ports(context)
     events_before = frozenset(ports.bucket_event_repository.load().events)
-    before = ports.transaction_repository.load().transactions[transaction_id]
+    before = ports.transaction_repository.load(operation=context.operation).transactions[transaction_id]
     category = "domestic_general"
 
     def verify(outcome: ConformanceOutcome) -> None:
@@ -93,7 +93,7 @@ def _prepare_iva_derive(context: ConformanceFamilyContext) -> ConformancePrepara
         # Only the IVA substrate changes; the business classification stays as the operator set it.
         # llm_classification.py `derive_operator_iva_substrate`.
         after_ports = ledger_action_ports(context)
-        after = after_ports.transaction_repository.load().transactions[transaction_id]
+        after = after_ports.transaction_repository.load(operation=context.operation).transactions[transaction_id]
         assert after.business_classification is before.business_classification
         assert after.iva_category == category
         assert after.iva_rate == Decimal("0.21")
@@ -169,6 +169,7 @@ def _prepare_split_review(context: ConformanceFamilyContext) -> ConformancePrepa
         source_command="registered executor conformance seed",
         ports=ports,
         occurred_at=now(),
+        operation=context.operation,
     )
     return ConformancePreparation(
         subject_ref=profile_operation_subject(str(context.profile_id)),
@@ -292,6 +293,7 @@ def _seed_diagnostics_confidence(context: ConformanceFamilyContext) -> None:
             source_command="registered executor conformance seed",
             transaction_repository=ports.transaction_repository,
             bucket_event_repository=ports.bucket_event_repository,
+            operation=context.operation,
         )
     # Manually classified, so it carries no llm: provenance and is not a model decision.
     seed_manual_transaction(

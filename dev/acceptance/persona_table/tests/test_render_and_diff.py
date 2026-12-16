@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ..__main__ import _envelope, main
 from ..diff import diff_tables, render_diff, row_id
 from ..render import (
@@ -125,7 +127,8 @@ def test_check_fails_only_when_a_baseline_green_row_is_not_green(tmp_path: Path)
 def test_the_diff_keeps_the_unchecked_items_an_earlier_table_was_written_with(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    horizon = _envelope().horizon
+    with bundled_indexed_authority().operation() as operation:
+        horizon = _envelope(operation).horizon
     plan = PlannedRow(
         persona="autonomo-electricista",
         modelo="100",

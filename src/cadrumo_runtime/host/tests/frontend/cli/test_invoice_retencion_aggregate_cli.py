@@ -13,7 +13,6 @@ unwired projection survive unnoticed.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 import sys
@@ -57,8 +56,9 @@ from cadrumo.core.aggregation import RetencionClave
 from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
@@ -90,7 +90,8 @@ def _professional_services_invoice(
     issued_at: date = date(2025, 3, 15),
     counterparty_country: str = "ES",
     counterparty_tax_id: str = "B00015016",
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     subtotal = Decimal("1000.00")
     rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1), authority=authority)
     assert rate is not None
@@ -104,6 +105,7 @@ def _professional_services_invoice(
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": bucket_id,
             "kind": kind,
             "invoice_number": number,
@@ -201,12 +203,15 @@ def _m111_capture_profile_preparer(
                 populated.profile_id,
                 expected_revision=populated.record_revision,
                 expected_content_digest=populated.content_digest,
+                authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
 
         invoice = invoice_factory(str(profile_id))
         if save_invoice:
-            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(build_invoice_catalogue([invoice]))
+            InvoiceCatalogueRepository(bucket_id=str(profile_id)).save(
+                build_invoice_catalogue([invoice]), operation=authority_operation
+            )
         return invoice
 
     return prepare
@@ -257,7 +262,7 @@ def test_received_invoice_routes_through_aggregate_cli_into_m111(
         ),
         prepare_profile=_m111_capture_profile_preparer(
             authority_operation,
-            lambda bucket_id: _professional_services_invoice(bucket_id=bucket_id),
+            lambda bucket_id: _professional_services_invoice(bucket_id=bucket_id, authority=authority_operation),
         ),
         invoke_cli=run_cadrumo_cli,
     ) as session:
@@ -326,6 +331,7 @@ def test_aggregate_readback_survives_omission_and_supplies_replace_baseline(
                 bucket_id=bucket_id,
                 number="F-PROV-READBACK",
                 issued_at=date(2025, 3, 15),
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,
@@ -482,6 +488,7 @@ def test_issued_invoice_retencion_is_refused_and_not_routed(
                 bucket_id=bucket_id,
                 kind=InvoiceKind.ISSUED,
                 number="F-CLI-002",
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,
@@ -546,6 +553,7 @@ def test_an_invoice_with_two_defects_is_refused_naming_both(
                 number="F-CLI-003",
                 counterparty_country="PT",
                 counterparty_tax_id="PT123456789",
+                authority=authority_operation,
             ),
         ),
         invoke_cli=run_cadrumo_cli,
@@ -595,6 +603,7 @@ def _producer_created_invoice(
     number: str,
     retention_rate: Decimal | None,
     retention_amount: Decimal | None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Mint the invoice through the real application producer (#66).
 
@@ -613,7 +622,7 @@ def _producer_created_invoice(
     category) -- a separate, already-tracked gap, not
     something this test's producer is responsible for.
     """
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
             bucket_id=bucket_id,
@@ -661,6 +670,7 @@ def test_producer_created_invoice_routes_through_aggregate_cli_into_m111(
                 number="F-PROV-CLI-901",
                 retention_rate=Decimal("0.15"),
                 retention_amount=Decimal("150.00"),
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),
@@ -739,6 +749,7 @@ def test_producer_without_retention_is_excluded_from_m111(
                 number="F-PROV-CLI-902",
                 retention_rate=None,
                 retention_amount=None,
+                operation=authority_operation,
             ),
             save_invoice=False,
         ),

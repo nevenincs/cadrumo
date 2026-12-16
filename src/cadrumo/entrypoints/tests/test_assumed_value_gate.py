@@ -283,7 +283,10 @@ def _sealed(work: SeededOperatorWork, operation: PinnedAuthorityOperation) -> st
         update={"state": CalculationRevisionState.VERIFICADO_COMPLETO, "verified_at": SEEDED_AT, "verified_by": "test"}
     )
     work.ports.calculation_repository.save(
-        upsert_calculation_revision(work.ports.calculation_repository.load(operation=operation), sealed)
+        upsert_calculation_revision(
+            work.ports.calculation_repository.load(operation=operation), sealed, authority=operation
+        ),
+        operation=operation,
     )
     return sealed.calculation_revision_id
 

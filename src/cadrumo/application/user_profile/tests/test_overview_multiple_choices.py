@@ -30,7 +30,9 @@ def _fields(operation: PinnedAuthorityOperation, *facts: UserProfileFact) -> dic
         setup_state=ProfileSetupState.INCOMPLETE,
         facts=(UserProfileFact(path="taxpayer_type.entity_type", value="natural_person"), *facts),
     )
-    overview = build_profile_overview(record, schema=operation.profile_schema(), flow=build_setup_flow(operation))
+    overview = build_profile_overview(
+        record, schema=operation.profile_schema(), flow=build_setup_flow(operation), authority=operation
+    )
     return {field.path: field for section in overview.sections for field in section.fields}
 
 

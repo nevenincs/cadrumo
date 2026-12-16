@@ -13,7 +13,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING
+
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -62,6 +65,7 @@ def get_manual_transaction(
     transaction_id: str,
     ports: LedgerActionPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
     """Return one :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult` from a bucket catalogue.
 
@@ -73,7 +77,7 @@ def get_manual_transaction(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     transaction = require_transaction(catalogue, transaction_id)
     return build_manual_ledger_result(bucket_id, transaction, ())
 
@@ -83,6 +87,7 @@ def list_manual_transactions(
     bucket_id: str,
     ports: LedgerReadPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ManualLedgerTransactionResult, ...]:
     """Return every transaction in a bucket, sorted by effective date and id.
 
@@ -96,7 +101,7 @@ def list_manual_transactions(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     transactions = sorted(
         catalogue.values(),
         key=lambda transaction: (
@@ -131,6 +136,7 @@ def query_ledger_review_rows(
     *,
     ports: LedgerReadPorts,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerReviewQueryResult:
     """Return review rows for bucket-local ledger transactions.
 
@@ -143,12 +149,12 @@ def query_ledger_review_rows(
     """
     if catalogue is None:
         repository = resolve_transaction_repository(bucket_id=query.bucket_id, repository=ports.transaction_repository)
-        catalogue = repository.load()
+        catalogue = repository.load(operation=operation)
     return project_ledger_review_query(
         query=query,
         catalogue=catalogue,
         bucket_event_repository=ports.bucket_event_repository,
-        transaction_payload_builder=ledger_transaction_payload,
+        transaction_payload_builder=partial(ledger_transaction_payload, authority=operation),
     )
 
 
@@ -180,13 +186,13 @@ def _optional_ledger_enum_value(value: IvaCategory | EUMemberState | None) -> st
     return value.value
 
 
-def ledger_transaction_payload(transaction: Transaction) -> LedgerTransactionPayload:
+def ledger_transaction_payload(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerTransactionPayload:
     """Return the :class:`~cadrumo.application.ledger.models.LedgerTransactionPayload` for one ledger transaction.
 
     A personal row is served without the business figures its classification
     refuses, whichever path produced the row.
     """
-    transaction = withhold_figures_without_business(transaction)
+    transaction = withhold_figures_without_business(transaction, authority=authority)
     raw = transaction.raw
     return LedgerTransactionPayload(
         transaction_id=transaction.transaction_id,
@@ -262,21 +268,25 @@ def _eur_figures_payload(transaction: Transaction) -> dict[str, str | None]:
     }
 
 
-def ledger_transaction_review_payload(transaction: Transaction) -> LedgerTransactionReviewPayload:
+def ledger_transaction_review_payload(
+    transaction: Transaction, *, authority: GovernedFactSource
+) -> LedgerTransactionReviewPayload:
     """Return one ledger transaction projection plus derived operator review status.
 
     Returns a
     :class:`~cadrumo.application.ledger.models.LedgerTransactionReviewPayload` with all
     operator-facing fields populated from the transaction record.
     """
-    base = ledger_transaction_payload(transaction)
+    base = ledger_transaction_payload(transaction, authority=authority)
     return LedgerTransactionReviewPayload(
         **base.model_dump(),
         review_status=ledger_transaction_review_status(transaction),
     )
 
 
-def ledger_transaction_result_payload(result: ManualLedgerTransactionResult) -> LedgerTransactionResultPayload:
+def ledger_transaction_result_payload(
+    result: ManualLedgerTransactionResult, *, authority: GovernedFactSource
+) -> LedgerTransactionResultPayload:
     """Return the canonical result payload for one ledger mutation/read result.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerTransactionResultPayload`.
@@ -285,7 +295,7 @@ def ledger_transaction_result_payload(result: ManualLedgerTransactionResult) -> 
         bucket_id=result.ref.bucket_id,
         transaction_id=result.ref.transaction_id,
         review_status=ledger_transaction_review_status(result.transaction),
-        transaction=ledger_transaction_payload(result.transaction),
+        transaction=ledger_transaction_payload(result.transaction, authority=authority),
     )
 
 
@@ -310,10 +320,13 @@ def _manual_transaction_snapshot(
     bucket_id: str,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None,
     catalogue: TransactionCatalogue | None,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Load one stable transaction snapshot, reusing a caller-owned catalogue."""
     if catalogue is None:
-        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load()
+        catalogue = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository).load(
+            operation=operation
+        )
     return catalogue
 
 
@@ -444,6 +457,7 @@ def summarize_manual_transactions(
             bucket_id=bucket_id,
             transaction_repository=ports.transaction_repository,
             catalogue=catalogue,
+            operation=ports.operation,
         )
         if rows_needed
         else TransactionCatalogue()

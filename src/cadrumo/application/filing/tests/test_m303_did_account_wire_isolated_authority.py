@@ -27,7 +27,8 @@ from ....core.result_disposition import ResultDisposition
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister, RegistroRegularizacionResult
 from ....domain.bienes_inversion.tests.explicit_parameters import params_for
 from ....domain.calculations.export_field_kind import CasillaFieldKind
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ....domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
@@ -238,11 +239,13 @@ def product_software_identity() -> AeatProductSoftwareIdentity:
     )
 
 
-def _schema_provider_for_snapshot(snapshot: RegistrySnapshot) -> RegistrySchemaAccessor:
+def _schema_provider_for_snapshot(
+    snapshot: RegistrySnapshot, *, authority: PinnedAuthorityOperation
+) -> RegistrySchemaAccessor:
     """Project the test-owned validated snapshot through the real runtime accessor."""
     modelo_id = snapshot.modelo.id
     return RegistrySchemaAccessor(
-        collections={modelo_id: collection_from_snapshot(snapshot)},
+        collections={modelo_id: collection_from_snapshot(snapshot, authority=authority)},
         subviews={modelo_id: subview_from_snapshot(snapshot)},
         snapshots={modelo_id: snapshot},
         sources=snapshot.sources,
@@ -254,6 +257,7 @@ def _m303_did_producer_snapshot(
     *,
     registry_snapshot: RegistrySnapshot,
     non_agricultural_activity_count: int = 0,
+    authority: PinnedAuthorityOperation,
 ) -> FilingProducerSnapshot:
     """Build real approved-draft producer authority for the isolated DID layout."""
     period = Period.from_year_and_code(_EXERCISE, "2T")
@@ -279,7 +283,9 @@ def _m303_did_producer_snapshot(
             period,
             registry_snapshot=registry_snapshot,
             non_agricultural_activity_count=non_agricultural_activity_count,
+            authority=authority,
         ),
+        authority=authority,
     )
 
 
@@ -303,6 +309,7 @@ def _m303_filing_facts(
     *,
     registry_snapshot: RegistrySnapshot,
     non_agricultural_activity_count: int = 0,
+    authority: PinnedAuthorityOperation,
 ) -> M303FilingFacts:
     """Real M303 facts for the DID page and optional canonical repeated projection rows."""
     reference = FilingEvidenceReference(reference="test:did-wire:m303-facts")
@@ -317,6 +324,7 @@ def _m303_filing_facts(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=authority,
     )
     annual_activities = tuple(
         activity
@@ -462,6 +470,7 @@ def draft() -> ModeloDraft:
 def test_m303_envelope_preserves_canonical_zero_one_many_projection_row_occurrences(
     non_agricultural_activity_count: int,
     expected_occurrences: tuple[tuple[str, int], ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     registry_snapshot, layout = _projection_rows_envelope_layout(
         _m303_snapshot(),
@@ -471,24 +480,27 @@ def test_m303_envelope_preserves_canonical_zero_one_many_projection_row_occurren
         ResultDisposition.DEVOLUCION,
         registry_snapshot=registry_snapshot,
         non_agricultural_activity_count=non_agricultural_activity_count,
+        authority=operation,
     )
 
-    result = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=registry_snapshot,
             layout=layout,
             draft=draft(),
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=product_software_identity(),
-        ),
-    )
+        )
+    result = render_filing_envelope(request, authority=operation)
 
     assert tuple((item.record_id, item.occurrence) for item in result.occurrences) == expected_occurrences
     assert result.payload == result.prefix + b"".join(item.payload for item in result.occurrences) + result.closer
 
 
-def test_m303_envelope_refuses_a_required_projection_record_without_an_applicable_occurrence() -> None:
+def test_m303_envelope_refuses_a_required_projection_record_without_an_applicable_occurrence(
+    operation: PinnedAuthorityOperation,
+) -> None:
     registry_snapshot, layout = _projection_rows_envelope_layout(
         _m303_snapshot(),
         required=True,
@@ -496,24 +508,27 @@ def test_m303_envelope_refuses_a_required_projection_record_without_an_applicabl
     producer_snapshot = _m303_did_producer_snapshot(
         ResultDisposition.DEVOLUCION,
         registry_snapshot=registry_snapshot,
+        authority=operation,
     )
 
     with pytest.raises(
         FilingExportValidationError, match=r"required (?:export|projection) record .* has no applicable"
     ):
-        render_filing_envelope(
-            FilingEnvelopeRenderRequest(
+        with validating_governed_facts(operation):
+            request = FilingEnvelopeRenderRequest(
                 registry_snapshot=registry_snapshot,
                 layout=layout,
                 draft=draft(),
                 producer_snapshot=producer_snapshot,
                 prior_domiciliation_election=PriorDomiciliationElection.KEEP,
                 product_software_identity=product_software_identity(),
-            ),
-        )
+            )
+        render_filing_envelope(request, authority=operation)
 
 
-def test_production_m303_generated_authority_is_visible_at_the_filing_boundary() -> None:
+def test_production_m303_generated_authority_is_visible_at_the_filing_boundary(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The filing boundary now receives the generated layout of the newest edition.
 
     This replaces the retired absence assertion.  The complete layout remains
@@ -569,17 +584,18 @@ def test_production_m303_generated_authority_is_visible_at_the_filing_boundary()
         ResultDisposition.DEVOLUCION,
         registry_snapshot=regimen_snapshot,
         non_agricultural_activity_count=1,
+        authority=operation,
     )
-    rendered = render_filing_envelope(
-        FilingEnvelopeRenderRequest(
+    with validating_governed_facts(operation):
+        request = FilingEnvelopeRenderRequest(
             registry_snapshot=regimen_snapshot,
             layout=regimen_layout,
             draft=draft(),
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             product_software_identity=product_software_identity(),
-        ),
-    )
+        )
+    rendered = render_filing_envelope(request, authority=operation)
     assert tuple((item.record_id, item.occurrence) for item in rendered.occurrences) == ((regimen_record.id, 1),)
 
     malformed_layout = regimen_layout.model_copy(
@@ -599,8 +615,8 @@ def test_production_m303_generated_authority_is_visible_at_the_filing_boundary()
         FilingExportValidationError,
         match="regimen-simplificado projection record must repeat projection_rows",
     ):
-        render_filing_envelope(
-            FilingEnvelopeRenderRequest(
+        with validating_governed_facts(operation):
+            request = FilingEnvelopeRenderRequest(
                 registry_snapshot=malformed_snapshot,
                 layout=malformed_layout,
                 draft=draft(),
@@ -608,8 +624,9 @@ def test_production_m303_generated_authority_is_visible_at_the_filing_boundary()
                     ResultDisposition.DEVOLUCION,
                     registry_snapshot=malformed_snapshot,
                     non_agricultural_activity_count=1,
+                    authority=operation,
                 ),
                 prior_domiciliation_election=PriorDomiciliationElection.KEEP,
                 product_software_identity=product_software_identity(),
-            ),
-        )
+            )
+        render_filing_envelope(request, authority=operation)

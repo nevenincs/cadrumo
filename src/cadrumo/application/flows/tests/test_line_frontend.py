@@ -45,6 +45,7 @@ from ..engine import FlowState, answer, start_flow
 from ..errors import FlowCheckpointError, FlowRunAbandonedError, FlowUnsupportedConsoleError
 from ..line_frontend import LineFlowFrontend
 from ..review import ReviewProjection
+from ..validators import NO_FLOW_VALIDATOR_CHECKS
 from .flow_definition_support import copy_ref, flow_choice, flow_page
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -115,7 +116,7 @@ def _run(
             output=_memory_output(),
             checkpoint_store=store,
         )
-        return frontend.run(mode=mode, resume_state=resume_state)
+        return frontend.run(mode=mode, resume_state=resume_state, checks=NO_FLOW_VALIDATOR_CHECKS)
 
 
 def _two_section_flow() -> FlowDefinition:
@@ -248,9 +249,9 @@ def test_stale_orphan_reset_from_review_unblocks_submission() -> None:
     # Build a state where flipping the gate orphaned an answered dependent:
     # p_dep is stale and no longer visible.
     stale = start_flow(definition, mode=FlowMode.MODIFY)
-    stale = answer(definition, stale, "p_gate", "alpha")
-    stale = answer(definition, stale, "p_dep", "detail")
-    stale = answer(definition, stale, "p_gate", "beta")
+    stale = answer(definition, stale, "p_gate", "alpha", checks=NO_FLOW_VALIDATOR_CHECKS)
+    stale = answer(definition, stale, "p_dep", "detail", checks=NO_FLOW_VALIDATOR_CHECKS)
+    stale = answer(definition, stale, "p_gate", "beta", checks=NO_FLOW_VALIDATOR_CHECKS)
     assert "p_dep" in stale.stale
 
     # Resume into review: not submit-eligible, so 'edit' is highlighted.
@@ -282,7 +283,7 @@ def test_secret_answer_is_masked_in_the_reprompt_header_and_never_captured() -> 
     with create_pipe_input() as pipe:
         pipe.send_text(f"hunter2\r{_DOWN}\r1\rhunter2\r\r")
         frontend = LineFlowFrontend(definition, input=pipe, output=PlainTextOutput(buffer))
-        state, _ = frontend.run(mode=FlowMode.MODIFY)
+        state, _ = frontend.run(mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     captured = buffer.getvalue()
     expected_answer = "hunter2"
@@ -317,7 +318,7 @@ def test_ctrl_c_on_a_required_prompt_raises_a_typed_abandonment() -> None:
         pipe.send_text("\x03")  # Ctrl-C
         frontend = LineFlowFrontend(definition, input=pipe, output=_memory_output())
         with pytest.raises(FlowRunAbandonedError) as excinfo:
-            frontend.run(mode=FlowMode.MODIFY)
+            frontend.run(mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     assert excinfo.value.translated_message == "errors.refused.refused_flow_run_abandoned"
 
@@ -341,7 +342,7 @@ def test_legal_zone_renders_one_line_per_citation() -> None:
     with create_pipe_input() as pipe:
         pipe.send_text("value\r\r")  # answer the page, then submit from review
         frontend = LineFlowFrontend(definition, input=pipe, output=PlainTextOutput(buffer))
-        frontend.run(mode=FlowMode.MODIFY)
+        frontend.run(mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     captured = buffer.getvalue()
     resolved_label = tr("wizard.setup.title")
@@ -360,7 +361,7 @@ def test_on_answer_committed_fires_per_successful_commit_with_key_and_value() ->
             output=_memory_output(),
             on_answer_committed=lambda key, value: received.append((key, value)),
         )
-        frontend.run(mode=FlowMode.MODIFY)
+        frontend.run(mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     # One notification per successful commit, carrying the page key and the
     # canonical committed value, in walk order.
@@ -385,7 +386,7 @@ def test_on_answer_committed_does_not_fire_on_a_failing_verdict() -> None:
             output=_memory_output(),
             on_answer_committed=lambda key, value: received.append((key, value)),
         )
-        frontend.run(mode=FlowMode.MODIFY)
+        frontend.run(mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS)
 
     assert received == [("p_num", "42")]
 

@@ -28,12 +28,15 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.contracts.model_runs import ModelRunBody, ModelRunLane
 
 from ...adapters.outbound.llm.tests.model_run_support import DEFAULT_LANE, ON_HOST_LANE
 from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.profile.classification_jobs import ClassificationJobRepositoryAdapter
+from ...adapters.persistence.profile.tests.governed_rule_breaking_support import rule_breaking_serialiser
+from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.master_key.active_session import current_active_bucket_session
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -135,10 +138,10 @@ class _Queue:
     def entries_of(self, kind: EvidenceConsentRecordKind) -> list[EvidenceConsentLedgerEntry]:
         return [entry for entry in self.consent_entries() if entry.record_kind is kind]
 
-    def catalogue(self) -> TransactionCatalogue:
+    def catalogue(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return compose_ledger_action_ports(
             bucket_id=str(self.profile_id), operation=self.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
 
     def settle(self, definition_id: str, payload: BaseModel, result_type: type[BaseModel]) -> SettledOperation:
         return self.runtime.settle(definition_id, payload, result_type)
@@ -261,6 +264,7 @@ def _seed(runtime: OperationRuntime, operation: PinnedAuthorityOperation) -> tup
             ),
             ports=ports,
             occurred_at=now(),
+            operation=operation,
         ).ref.transaction_id
         for index, booked in enumerate((date(year, 3, 4), date(year, 6, 11), date(year, 9, 23)))
     )
@@ -329,7 +333,10 @@ def test_a_once_grant_is_recorded_for_its_job_and_lane_and_each_read_is_recorded
     off_host: _Queue, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    revisions = {movement_revision_id(off_host.catalogue().transactions[movement]) for movement in off_host.movements}
+    revisions = {
+        movement_revision_id(off_host.catalogue(operation=pinned_operation_for_tests()).transactions[movement])
+        for movement in off_host.movements
+    }
 
     job = off_host.enqueued(_grant(ClassificationConsentScope.ONCE))
     stored = off_host.ran(job.job_id)
@@ -507,9 +514,9 @@ def test_authorising_a_job_on_a_lane_that_reads_on_this_computer_is_refused_as_n
 
 
 def test_a_run_applies_nothing_and_an_apply_writes_only_the_accepted_proposals(on_host: _Queue) -> None:
-    catalogue_before = on_host.catalogue()
+    catalogue_before = on_host.catalogue(operation=pinned_operation_for_tests())
     job = on_host.ran(on_host.enqueued().job_id)
-    assert on_host.catalogue() == catalogue_before, "a run applied a proposal"
+    assert on_host.catalogue(operation=pinned_operation_for_tests()) == catalogue_before, "a run applied a proposal"
 
     result = on_host.applied(job, (_accepted(job, 0), _accepted(job, 2)))
 
@@ -524,7 +531,7 @@ def test_a_run_applies_nothing_and_an_apply_writes_only_the_accepted_proposals(o
         ClassificationItemState.APPLIED,
     ]
     assert result.job.revision == stored.revision == job.revision + 1
-    catalogue = on_host.catalogue().transactions
+    catalogue = on_host.catalogue(operation=pinned_operation_for_tests()).transactions
     assert [catalogue[movement].business_classification for movement in on_host.movements] == [
         BusinessClassification.BUSINESS,
         BusinessClassification.NOT_YET_PROCESSED,
@@ -547,7 +554,7 @@ def test_an_accepted_proposal_whose_movement_changed_is_refused_as_stale_and_mar
     ]
     stored = on_host.jobs().get(job.job_id)
     assert _states(stored)[:2] == [ClassificationItemState.APPLIED, ClassificationItemState.STALE]
-    movement = on_host.catalogue().transactions[on_host.movements[1]]
+    movement = on_host.catalogue(operation=pinned_operation_for_tests()).transactions[on_host.movements[1]]
     assert movement.business_classification is BusinessClassification.NOT_YET_PROCESSED
 
 
@@ -555,14 +562,14 @@ def test_an_applied_proposal_is_not_applied_twice(on_host: _Queue) -> None:
     job = on_host.ran(on_host.enqueued().job_id)
     on_host.applied(job, (_accepted(job, 0),))
     stored = on_host.jobs().get(job.job_id)
-    catalogue = on_host.catalogue()
+    catalogue = on_host.catalogue(operation=pinned_operation_for_tests())
 
     result = on_host.applied(stored, (_accepted(job, 0),))
 
     assert [(item.outcome, item.refusal) for item in result.items] == [
         ("refused", LedgerClassifyJobApplyRefusal.NOT_PROPOSED)
     ]
-    assert on_host.catalogue() == catalogue
+    assert on_host.catalogue(operation=pinned_operation_for_tests()) == catalogue
 
 
 def test_a_mixed_proposal_needs_the_persons_business_share(on_host: _Queue) -> None:
@@ -575,21 +582,48 @@ def test_a_mixed_proposal_needs_the_persons_business_share(on_host: _Queue) -> N
         ("refused", LedgerClassifyJobApplyRefusal.BUSINESS_PCT_REQUIRED),
         ("applied", None),
     ]
-    movement = on_host.catalogue().transactions[on_host.movements[1]]
+    movement = on_host.catalogue(operation=pinned_operation_for_tests()).transactions[on_host.movements[1]]
     assert (movement.business_classification, movement.business_pct) == (BusinessClassification.MIXED, Decimal("0.4"))
 
 
 def test_an_apply_at_a_stale_job_revision_is_refused_and_writes_nothing(on_host: _Queue) -> None:
     job = on_host.ran(on_host.enqueued().job_id)
-    catalogue = on_host.catalogue()
+    catalogue = on_host.catalogue(operation=pinned_operation_for_tests())
 
     _refusal(
         on_host.apply(job, (_accepted(job, 0),), expected_revision=job.revision - 1),
         ClassificationJobStaleRevisionError,
     )
 
-    assert on_host.catalogue() == catalogue
+    assert on_host.catalogue(operation=pinned_operation_for_tests()) == catalogue
     assert on_host.jobs().get(job.job_id) == job
+
+
+def test_a_movement_the_write_boundary_refuses_is_refused_as_rejected_and_the_others_apply(
+    on_host: _Queue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = on_host.ran(on_host.enqueued().job_id)
+    refused = on_host.movements[0]
+    before = on_host.catalogue(operation=pinned_operation_for_tests()).transactions[refused]
+    monkeypatch.setattr(
+        TransactionCatalogueRepository,
+        "_serialise_transaction",
+        rule_breaking_serialiser(TransactionCatalogueRepository._serialise_transaction, {refused}),
+    )
+
+    result = on_host.applied(job, (_accepted(job, 0), _accepted(job, 2)))
+
+    assert [(item.outcome, item.refusal) for item in result.items] == [
+        ("refused", LedgerClassifyJobApplyRefusal.REJECTED),
+        ("applied", None),
+    ]
+    monkeypatch.undo()
+    assert on_host.catalogue(operation=pinned_operation_for_tests()).transactions[refused] == before
+    assert _states(on_host.jobs().get(job.job_id)) == [
+        ClassificationItemState.PROPOSED,
+        ClassificationItemState.PROPOSED,
+        ClassificationItemState.APPLIED,
+    ]
 
 
 # -- profile isolation ---------------------------------------------------------------------------------------------------------
@@ -600,7 +634,7 @@ def test_consent_and_apply_operations_naming_another_profile_are_refused_before_
 ) -> None:
     job = off_host.enqueued(_grant(ClassificationConsentScope.ONCE))
     entries = off_host.consent_entries()
-    catalogue = off_host.catalogue()
+    catalogue = off_host.catalogue(operation=pinned_operation_for_tests())
 
     _refusal(
         off_host.enqueue(_grant(ClassificationConsentScope.REMEMBERED), profile_id=_OTHER_PROFILE),
@@ -637,4 +671,4 @@ def test_consent_and_apply_operations_naming_another_profile_are_refused_before_
 
     assert off_host.consent_entries() == entries
     assert off_host.jobs().list_jobs() == (job,)
-    assert off_host.catalogue() == catalogue
+    assert off_host.catalogue(operation=pinned_operation_for_tests()) == catalogue

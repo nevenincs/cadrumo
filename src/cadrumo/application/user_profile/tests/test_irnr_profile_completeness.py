@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -29,9 +30,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _governed_facts_in_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 _BASE_VALUES: dict[str, str] = {
@@ -127,7 +128,9 @@ def test_lifecycle_validation_reports_conditional_irnr_profile_errors() -> None:
         UserProfileFact(path="taxpayer_type.country_of_fiscal_residence", value="GB"),
     )
 
-    report = ProfileValidationService(schema=schema).validate_facts("77777777-7777-4777-8777-777777777777", facts)
+    report = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests()).validate_facts(
+        "77777777-7777-4777-8777-777777777777", facts
+    )
 
     error_paths = {issue.path for issue in report.issues if issue.severity.value == "error"}
     assert "taxpayer_type.representante_fiscal_nif" in error_paths
@@ -161,7 +164,9 @@ def test_lifecycle_validation_allows_natural_person_without_activity_to_omit_iva
         UserProfileFact(path="taxpayer_type.irpf_income_categories", value="capital_inmobiliario"),
     )
 
-    report = ProfileValidationService(schema=schema).validate_facts("77777777-7777-4777-8777-777777777777", facts)
+    report = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests()).validate_facts(
+        "77777777-7777-4777-8777-777777777777", facts
+    )
 
     error_paths = {issue.path for issue in report.issues if issue.severity.value == "error"}
     assert "iva.regime" not in error_paths
@@ -176,7 +181,9 @@ def test_lifecycle_validation_requires_natural_person_with_activity_to_declare_i
         UserProfileFact(path="taxpayer_type.irpf_income_categories", value="actividad_economica"),
     )
 
-    report = ProfileValidationService(schema=schema).validate_facts("77777777-7777-4777-8777-777777777777", facts)
+    report = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests()).validate_facts(
+        "77777777-7777-4777-8777-777777777777", facts
+    )
 
     error_paths = {issue.path for issue in report.issues if issue.severity.value == "error"}
     assert "iva.regime" in error_paths

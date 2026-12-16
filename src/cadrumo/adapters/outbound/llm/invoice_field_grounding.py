@@ -38,7 +38,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from decimal import Decimal
-from typing import cast
+from typing import Protocol, cast
 
 from pydantic import BaseModel, Field
 
@@ -66,6 +66,7 @@ from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.parsing.codes import normalise_iso_4217_currency
 from ....core.parsing.dates import parse_date
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.nif_iva_catalogue import nif_iva_format_for_country
 from ....domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from ....domain.iva.establishment import country_code_for_printed_country_name
@@ -321,7 +322,7 @@ def parse_invoice_extraction_response(text: str) -> ExtractedInvoiceResponse:
         ) from exc
 
 
-def _grounded_intra_community_tax_id(normalised: str) -> str | None:
+def _grounded_intra_community_tax_id(normalised: str, *, authority: GovernedFactSource) -> str | None:
     """Return *normalised* if it matches its own country's published NIF-IVA pattern.
 
     The country is read off the number's own two-character IVA prefix, because
@@ -340,13 +341,13 @@ def _grounded_intra_community_tax_id(normalised: str) -> str | None:
     """
     if len(normalised) < 2:
         return None
-    spec = nif_iva_format_for_country(normalised[:2])
+    spec = nif_iva_format_for_country(normalised[:2], authority=authority)
     if spec is None or not spec.pattern.match(normalised):
         return None
     return normalised
 
 
-def _grounded_tax_id(raw: str | None) -> str | None:
+def _grounded_tax_id(raw: str | None, *, authority: GovernedFactSource) -> str | None:
     """Ground a transcribed supplier identifier as a Spanish or EU intra-community id.
 
     Spanish identifiers keep the full AEAT checksum test: a CIF whose control
@@ -363,12 +364,12 @@ def _grounded_tax_id(raw: str | None) -> str | None:
     if raw is None:
         return None
     try:
-        return validate_runtime_spanish_tax_id(raw)
+        return validate_runtime_spanish_tax_id(raw, authority=authority)
     except IdentityError:
-        return _grounded_intra_community_tax_id(normalise_nif_iva(raw))
+        return _grounded_intra_community_tax_id(normalise_nif_iva(raw), authority=authority)
 
 
-def _grounded_free_text(raw: str | None) -> str | None:
+def _grounded_free_text(raw: str | None, *, authority: GovernedFactSource) -> str | None:
     """Return an opaque printed token trimmed of surrounding whitespace, or ``None``.
 
     Named for the FORM it validates rather than for a field, like every other
@@ -385,13 +386,14 @@ def _grounded_free_text(raw: str | None) -> str | None:
     document printed, so there is no independent authority to check it against.
     A field needing one declares a different form.
     """
+    del authority
     if raw is None:
         return None
     trimmed = raw.strip()
     return trimmed or None
 
 
-def _grounded_date(raw: str | None) -> str | None:
+def _grounded_date(raw: str | None, *, authority: GovernedFactSource) -> str | None:
     """Parse *raw* as a day-first (``DD-MM-YYYY`` / ``DD/MM/YYYY``) or ISO-8601 date.
 
     A model transcribing a printed European invoice date returns the day-first
@@ -403,6 +405,7 @@ def _grounded_date(raw: str | None) -> str | None:
     (:func:`~core.parsing.dates._parse_date` has no third branch), which would
     make a "fallback" attempt a silent no-op duplicate.
     """
+    del authority
     if raw is None:
         return None
     cleaned = raw.strip()
@@ -529,7 +532,7 @@ def _grounded_money(raw: str | None, currency_unit: str | None = None) -> Decima
     return at_the_cent if at_the_cent == amount else None
 
 
-def _grounded_currency(raw: str | None) -> str | None:
+def _grounded_currency(raw: str | None, *, authority: GovernedFactSource) -> str | None:
     """Return *raw* as an ISO-4217 code, or ``None`` when it is not one.
 
     A currency the model transcribed as a symbol, a word, or anything other
@@ -538,6 +541,7 @@ def _grounded_currency(raw: str | None) -> str | None:
     also CAD, AUD, MXN), and inventing the currency of a filing amount is the
     one error the grounded-extraction discipline exists to prevent.
     """
+    del authority
     if raw is None:
         return None
     try:
@@ -546,7 +550,11 @@ def _grounded_currency(raw: str | None) -> str | None:
         return None
 
 
-TEXT_GROUNDING_BY_FORM: Mapping[InvoiceFieldForm, Callable[[str | None], str | None]] = {
+class _TextGrounder(Protocol):
+    def __call__(self, raw: str | None, /, *, authority: GovernedFactSource) -> str | None: ...
+
+
+TEXT_GROUNDING_BY_FORM: Mapping[InvoiceFieldForm, _TextGrounder] = {
     InvoiceFieldForm.TAX_IDENTIFIER: _grounded_tax_id,
     InvoiceFieldForm.FREE_TEXT: _grounded_free_text,
     InvoiceFieldForm.CALENDAR_DATE: _grounded_date,
@@ -569,14 +577,14 @@ enum without a validator fails there rather than falling through at runtime.
 """
 
 
-def _ground_text(raw: str | None, field_name: str) -> str | None:
+def _ground_text(raw: str | None, field_name: str, *, authority: GovernedFactSource) -> str | None:
     """Ground ``raw`` through the validator ``field_name``'s DECLARED form selects.
 
     Raises:
         KeyError: When the field's declared form has no string-valued validator,
             which is a declaration error the parity gate exists to catch.
     """
-    return TEXT_GROUNDING_BY_FORM[contract_for_field(field_name).form](raw)
+    return TEXT_GROUNDING_BY_FORM[contract_for_field(field_name).form](raw, authority=authority)
 
 
 def _ground_numeric(raw: str | None, field_name: str, currency_unit: str | None = None) -> Decimal | None:
@@ -740,27 +748,27 @@ def ground_extracted_fields(
         field that carries a value.
     """
     fields = response.fields
-    supplier_tax_id = _ground_text(fields.supplier_tax_id, "supplier_tax_id")
-    supplier_name = _ground_text(fields.supplier_name, "supplier_name")
-    supplier_postal_code = _ground_text(fields.supplier_postal_code, "supplier_postal_code")
-    supplier_country = _ground_text(fields.supplier_country, "supplier_country")
-    customer_tax_id = _ground_text(fields.customer_tax_id, "customer_tax_id")
-    customer_name = _ground_text(fields.customer_name, "customer_name")
-    customer_postal_code = _ground_text(fields.customer_postal_code, "customer_postal_code")
-    customer_country = _ground_text(fields.customer_country, "customer_country")
-    invoice_number = _ground_text(fields.invoice_number, "invoice_number")
-    invoice_date = _ground_text(fields.invoice_date, "invoice_date")
+    supplier_tax_id = _ground_text(fields.supplier_tax_id, "supplier_tax_id", authority=operation)
+    supplier_name = _ground_text(fields.supplier_name, "supplier_name", authority=operation)
+    supplier_postal_code = _ground_text(fields.supplier_postal_code, "supplier_postal_code", authority=operation)
+    supplier_country = _ground_text(fields.supplier_country, "supplier_country", authority=operation)
+    customer_tax_id = _ground_text(fields.customer_tax_id, "customer_tax_id", authority=operation)
+    customer_name = _ground_text(fields.customer_name, "customer_name", authority=operation)
+    customer_postal_code = _ground_text(fields.customer_postal_code, "customer_postal_code", authority=operation)
+    customer_country = _ground_text(fields.customer_country, "customer_country", authority=operation)
+    invoice_number = _ground_text(fields.invoice_number, "invoice_number", authority=operation)
+    invoice_date = _ground_text(fields.invoice_date, "invoice_date", authority=operation)
     # Grounded ahead of the amounts, because an amount printed beside its unit
     # is only recognised as such when this reply's own currency corroborates
     # the token.
-    currency = _ground_text(fields.currency, "currency")
+    currency = _ground_text(fields.currency, "currency", authority=operation)
     taxable_base = _ground_numeric(fields.taxable_base, "taxable_base", currency)
     iva_rate = _ground_numeric(fields.iva_rate, "iva_rate")
     iva_amount = _ground_numeric(fields.iva_amount, "iva_amount", currency)
     retencion_rate = _ground_numeric(fields.retencion_rate, "retencion_rate")
     retencion_amount = _ground_numeric(fields.retencion_amount, "retencion_amount", currency)
     grand_total = _ground_numeric(fields.grand_total, "grand_total", currency)
-    regime_legend = _ground_text(fields.regime_legend, "regime_legend")
+    regime_legend = _ground_text(fields.regime_legend, "regime_legend", authority=operation)
 
     # Keyed by the ONE contract declaration, so a field added there without a
     # grounded value here raises rather than travelling with no provenance.

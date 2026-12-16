@@ -88,9 +88,9 @@ def _box(form: ModeloWorkForm) -> ModeloFormField:
 
 def test_the_retencion_the_ledger_supplied_is_imported_and_not_assumed(secure_objects: SecureObjectRepository) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:
+        _persist_ledger(secure_objects, authority=operation, operation=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         revision = _calculate(work_unit, operation)
 
@@ -116,9 +116,9 @@ def test_the_retencion_the_ledger_supplied_is_imported_and_not_assumed(secure_ob
 
 def test_a_figure_the_filer_typed_over_the_ledgers_overrides_the_source(secure_objects: SecureObjectRepository) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects)
 
     with bundled_indexed_authority().operation() as operation:
+        _persist_ledger(secure_objects, authority=operation, operation=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         _calculate(work_unit, operation, typed={_RETENCIONES_BOX: _TYPED})
 

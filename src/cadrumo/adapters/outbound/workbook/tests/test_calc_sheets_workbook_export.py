@@ -34,6 +34,7 @@ def test_entry_returns_an_openable_workbook_and_facts_that_identify_it(operation
         period=Period.from_year_and_code(2025, "1T"),
         materializer=materialize_export_plan,
         snapshot_resolver=snapshot_resolver,
+        authority=operation,
     )
 
     book = load_workbook(BytesIO(export.payload))

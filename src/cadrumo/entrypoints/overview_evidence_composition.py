@@ -149,6 +149,7 @@ def local_modelo_record_calendar_events(
     bucket_id: str,
     rng: OverviewCalendarRange,
     *,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None = None,
 ) -> tuple[tuple[OverviewCalendarEvent, ...], Notice | None]:
     """Return ``(local-record event rows, degradation-notice-or-None)``.
@@ -163,7 +164,7 @@ def local_modelo_record_calendar_events(
         from ..adapters.persistence.profile.justificante import JustificanteRepository
         from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load().values())
+        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
         justificantes = tuple(JustificanteRepository().iter_justificantes())
     except Exception:
         logger.warning(
@@ -319,7 +320,7 @@ def local_calendar_filing_evidence(
         from ..adapters.persistence.profile.justificante import JustificanteRepository
         from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load().values())
+        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
         justificantes = tuple(JustificanteRepository().iter_justificantes())
         justificante_captures = _justificante_capture_snapshots(bucket_id)
         # Enrolled data-root location, not a hardcoded literal: this store holds
@@ -398,6 +399,7 @@ def _calendar_verified_filed_declaration_observations(
                 store,
                 artefact,
                 observation,
+                operation=operation,
                 expected_tax_id=expected_tax_id,
             )
             if csv is not None:
@@ -415,6 +417,7 @@ def _stored_filed_artefact_matching_observation_csv(
     artefact: FiledDeclaracionArtefact,
     observation: FiledDeclaracionObservation,
     *,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None,
 ) -> str | None:
     storage_ref = artefact.storage_ref
@@ -435,6 +438,7 @@ def _stored_filed_artefact_matching_observation_csv(
         body,
         observation,
         storage_ref=storage_ref,
+        operation=operation,
         expected_tax_id=expected_tax_id,
     )
 
@@ -444,12 +448,13 @@ def _stored_filed_justificante_matching_observation_csv(
     observation: FiledDeclaracionObservation,
     *,
     storage_ref: str,
+    operation: PinnedAuthorityOperation,
     expected_tax_id: str | None,
 ) -> str | None:
     from ..adapters.inbound.justificante.parser import parse_justificante_bytes
 
     try:
-        justificante = parse_justificante_bytes(body)
+        justificante = parse_justificante_bytes(body, authority=operation)
     except Exception:
         logger.warning(
             "overview calendar: ignored unparsable filed-declaration justificante artefact %s",

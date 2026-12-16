@@ -36,6 +36,7 @@ from ....core.prorrata_register import (
     ProrrataRegisterRegime,
     SectorDiferenciadoLetra,
 )
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.schema_references import RegistrySnapshotRef
@@ -158,44 +159,50 @@ def _activity_row(
 # --------------------------------------------------------------------------- #
 
 
-def test_ladder_authorised_outranks_carried() -> None:
+def test_ladder_authorised_outranks_carried(operation: PinnedAuthorityOperation) -> None:
     """An AEAT-authorised provisional (105.Dos) outranks the carried prior definitive (105.Uno)."""
-    resolution = resolve_provisional_percentage((_carried_entry(pct="80"), _authorised_entry(pct="60")))
+    resolution = resolve_provisional_percentage(
+        (_carried_entry(pct="80"), _authorised_entry(pct="60")), authority=operation
+    )
     assert resolution.resolved is True
     assert resolution.percentage == Decimal("60")
     assert resolution.provenance == ProrrataProvisionalProvenance.from_registry("aeat_autorizada")
 
 
-def test_ladder_inicio_outranks_carried() -> None:
+def test_ladder_inicio_outranks_carried(operation: PinnedAuthorityOperation) -> None:
     """An inicio-de-actividades proposal (105.Tres) outranks the carried prior definitive."""
-    resolution = resolve_provisional_percentage((_carried_entry(pct="80"), _inicio_entry(pct="50")))
+    resolution = resolve_provisional_percentage(
+        (_carried_entry(pct="80"), _inicio_entry(pct="50")), authority=operation
+    )
     assert resolution.percentage == Decimal("50")
     assert resolution.provenance == ProrrataProvisionalProvenance.from_registry("inicio_actividad")
 
 
-def test_ladder_authorised_outranks_inicio() -> None:
+def test_ladder_authorised_outranks_inicio(operation: PinnedAuthorityOperation) -> None:
     """The deterministic tie-break: an explicit AEAT authorisation outranks a self-proposed inicio percentage."""
-    resolution = resolve_provisional_percentage((_inicio_entry(pct="50"), _authorised_entry(pct="60")))
+    resolution = resolve_provisional_percentage(
+        (_inicio_entry(pct="50"), _authorised_entry(pct="60")), authority=operation
+    )
     assert resolution.percentage == Decimal("60")
     assert resolution.provenance == ProrrataProvisionalProvenance.from_registry("aeat_autorizada")
 
 
-def test_ladder_single_carried_resolves() -> None:
+def test_ladder_single_carried_resolves(operation: PinnedAuthorityOperation) -> None:
     """A lone carried entry resolves to its own percentage."""
-    resolution = resolve_provisional_percentage((_carried_entry(pct="72"),))
+    resolution = resolve_provisional_percentage((_carried_entry(pct="72"),), authority=operation)
     assert resolution.percentage == Decimal("72")
     assert resolution.provenance == ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva")
 
 
-def test_ladder_no_candidates_is_unresolved_never_default() -> None:
+def test_ladder_no_candidates_is_unresolved_never_default(operation: PinnedAuthorityOperation) -> None:
     """No candidates resolves to the visible unresolved state, never a fabricated 100%."""
-    resolution = resolve_provisional_percentage(())
+    resolution = resolve_provisional_percentage((), authority=operation)
     assert resolution.resolved is False
     assert resolution.percentage is None
     assert resolution.provenance is None
 
 
-def test_ladder_ignores_entry_without_percentage() -> None:
+def test_ladder_ignores_entry_without_percentage(operation: PinnedAuthorityOperation) -> None:
     """An entry that records a regime but no provisional percentage does not contribute a value."""
     regime_only = ProrrataRegisterEntry(
         ejercicio=2024,
@@ -203,7 +210,7 @@ def test_ladder_ignores_entry_without_percentage() -> None:
         especial_transition=None,
         source_registry_snapshot_refs=(),
     )
-    resolution = resolve_provisional_percentage((regime_only,))
+    resolution = resolve_provisional_percentage((regime_only,), authority=operation)
     assert resolution.resolved is False
     assert resolution.percentage is None
 
@@ -326,7 +333,7 @@ def test_interrupted_entry_forbids_percentages_and_volumes() -> None:
         )
 
 
-def test_interrumpida_tres_ultimos_provenance_resolves_in_ladder() -> None:
+def test_interrumpida_tres_ultimos_provenance_resolves_in_ladder(operation: PinnedAuthorityOperation) -> None:
     """A resumed ejercicio seeded by the art-105.Cinco three-year rule resolves its provisional percentage."""
     resumed = ProrrataRegisterEntry(
         ejercicio=2024,
@@ -336,7 +343,7 @@ def test_interrumpida_tres_ultimos_provenance_resolves_in_ladder() -> None:
         provisional_provenance=ProrrataProvisionalProvenance.from_registry("interrumpida_tres_ultimos"),
         source_registry_snapshot_refs=(),
     )
-    resolution = resolve_provisional_percentage((resumed,))
+    resolution = resolve_provisional_percentage((resumed,), authority=operation)
     assert resolution.percentage == Decimal("70")
     assert resolution.provenance == ProrrataProvisionalProvenance.from_registry("interrumpida_tres_ultimos")
 
@@ -550,7 +557,7 @@ def test_activity_rows_keep_stable_identity_and_fixed_slots_unique() -> None:
         ProrrataRegister(activity_rows=(first, _activity_row(activity_id="leasing", slot=1)))
 
 
-def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> None:
+def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies(operation: PinnedAuthorityOperation) -> None:
     """An active prorrata year refuses the partial five-row substrate; none does not."""
     active = ProrrataRegisterEntry(
         ejercicio=2024,
@@ -559,8 +566,8 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
         source_registry_snapshot_refs=(),
     )
     partial = ProrrataRegister(entries=(active,), activity_rows=(_activity_row(activity_id="retail", slot=3),))
-    assert partial.requires_activity_rows_for(2024) is True
-    assert partial.activity_rows_complete_for(2024) is False
+    assert partial.requires_activity_rows_for(2024, authority=operation) is True
+    assert partial.activity_rows_complete_for(2024, authority=operation) is False
     complete = partial.model_copy(
         update={
             "activity_rows": tuple(
@@ -569,7 +576,7 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
         },
     )
     assert tuple(row.slot for row in complete.activity_rows_for_ejercicio(2024)) == (1, 2, 3, 4, 5)
-    assert complete.activity_rows_complete_for(2024) is True
+    assert complete.activity_rows_complete_for(2024, authority=operation) is True
     inactive = ProrrataRegister(
         entries=(
             ProrrataRegisterEntry(
@@ -580,8 +587,8 @@ def test_activity_rows_are_ordered_and_complete_only_when_prorrata_applies() -> 
             ),
         ),
     )
-    assert inactive.requires_activity_rows_for(2024) is False
-    assert inactive.activity_rows_complete_for(2024) is True
+    assert inactive.requires_activity_rows_for(2024, authority=operation) is False
+    assert inactive.activity_rows_complete_for(2024, authority=operation) is True
 
 
 def test_activity_row_rejects_right_bearing_operations_above_total() -> None:
@@ -611,12 +618,12 @@ def test_register_entry_for_returns_matching_key() -> None:
     assert register.entry_for(2024, sector_id="comercio") is None
 
 
-def test_register_resolve_provisional_delegates_to_ladder() -> None:
+def test_register_resolve_provisional_delegates_to_ladder(operation: PinnedAuthorityOperation) -> None:
     """resolve_provisional returns the entry's percentage, and unresolved when absent."""
     register = ProrrataRegister(entries=(_carried_entry(2024, pct="80"),))
-    resolved = register.resolve_provisional(2024)
+    resolved = register.resolve_provisional(2024, authority=operation)
     assert resolved.percentage == Decimal("80")
-    assert register.resolve_provisional(2023).resolved is False
+    assert register.resolve_provisional(2023, authority=operation).resolved is False
 
 
 def _general_entry(*, sector_id: str | None = None) -> ProrrataRegisterEntry:

@@ -91,10 +91,14 @@ def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
     return askable
 
 
-def _ledger_held_references(bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+def _ledger_held_references(
+    bucket_id: str, references: Collection[str], /, *, operation: PinnedAuthorityOperation
+) -> frozenset[str]:
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
 
-    return TransactionCatalogueRepository(bucket_id=_require_profile(bucket_id)).evidence_references_held(references)
+    return TransactionCatalogueRepository(bucket_id=_require_profile(bucket_id)).evidence_references_held(
+        references, operation=operation
+    )
 
 
 class _EvidenceRecordsReader(EvidenceRecordsReader):
@@ -115,10 +119,10 @@ def _evidence_rows(bucket_id: str) -> LedgerEvidenceRepositoryAdapter:
     return LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_bucket(bucket_id))
 
 
-def _invoice_catalogue(bucket_id: str, /) -> InvoiceCatalogue:
+def _invoice_catalogue(bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 
-    return InvoiceCatalogueRepository(bucket_id=_require_profile(bucket_id)).load()
+    return InvoiceCatalogueRepository(bucket_id=_require_profile(bucket_id)).load(operation=operation)
 
 
 def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> LedgerEvidenceFollowupOperationPorts:

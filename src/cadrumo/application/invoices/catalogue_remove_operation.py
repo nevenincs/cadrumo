@@ -81,7 +81,9 @@ class InvoiceRemoveExecutor:
                 profile_id=payload.profile_id,
                 invoice_id=payload.invoice_id,
                 invoice=CatalogueInvoiceSnapshot.from_invoice(
-                    removed.invoice, documents=InvoiceDocumentIndex.read(ports.documents)
+                    removed.invoice,
+                    documents=InvoiceDocumentIndex.read(ports.documents),
+                    authority=context.authority_operation,
                 ),
             )
 

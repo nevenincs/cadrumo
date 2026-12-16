@@ -35,9 +35,9 @@ _ON = date(filing_year_envelope().horizon, 3, 15)
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 def _m190_dr_claves(operation: PinnedAuthorityOperation) -> frozenset[str]:

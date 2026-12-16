@@ -17,6 +17,7 @@ only that something did.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.severity import BaseSeverity
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
@@ -41,7 +42,7 @@ _PROFILE_ID = "00000000-0000-4000-8000-000000000000"
 
 def _issues_for(path: str, value: object):
     schema = published_profile_schema()
-    service = ProfileValidationService(schema=schema)
+    service = ProfileValidationService(schema=schema, authority=pinned_operation_for_tests())
     report = service.validate_facts(_PROFILE_ID, (UserProfileFact(path=path, value=value),))
     return [issue for issue in report.issues if issue.severity is BaseSeverity.ERROR and issue.path == path]
 

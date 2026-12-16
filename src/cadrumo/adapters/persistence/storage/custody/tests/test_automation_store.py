@@ -20,6 +20,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import BaseModel, SecretBytes, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 if TYPE_CHECKING:
     from _ctypes import _CArgObject
@@ -113,6 +114,7 @@ def subject(tmp_path: Path) -> Iterator[Subject]:
                 passphrase=_CREDENTIAL_INPUT,
                 profile_create_context=create,
                 profile_decode_context=decode,
+                authority=pinned_operation_for_tests(),
             ).profile_id
         ),
     )

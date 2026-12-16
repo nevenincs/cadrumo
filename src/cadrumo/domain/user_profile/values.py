@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Final, Self, TypeIs
+from typing import TYPE_CHECKING, Annotated, Final, TypeIs
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator, model_validator
@@ -28,13 +28,6 @@ from ...core.parsing.dates import parse_iso8601_date
 from ...core.parsing.utils import parse_bool
 from ...core.time.clock import now
 from ...core.time.utc import UtcInstant
-from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
-    load_governed_model_json,
-    require_explicit_authority,
-    validate_governed_model,
-)
-from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import UserProfileValidationError
 from .schema import ProfileSchemaDefinition
 
@@ -416,11 +409,6 @@ class UserProfileRecord(BaseModel):
             raise UserProfileValidationError("profile record content digest does not match its canonical content")
         return self
 
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Confirm an explicit ``authority`` is held at the governed-model boundary."""
-        require_explicit_authority(authority, subject="UserProfileRecord.validate_governed_facts")
-        return self
-
 
 class UserProfileSnapshot(BaseModel):
     """Immutable filing/export profile snapshot."""
@@ -475,11 +463,6 @@ class UserProfileSnapshot(BaseModel):
                 f"the derived hash {derived!r} for profile "
                 f"{self.profile_id!r}; facts or hash drifted post-save",
             )
-        return self
-
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Confirm an explicit ``authority`` is held at the governed-model boundary."""
-        require_explicit_authority(authority, subject="UserProfileSnapshot.validate_governed_facts")
         return self
 
 
@@ -541,7 +524,6 @@ def create_user_profile_record(
     content_digest: ContentDigestOrAbsent = "",
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
-    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Create a profile record under one pinned compiled schema.
 
@@ -569,13 +551,6 @@ def create_user_profile_record(
         "created_at": instant_created,
         "updated_at": instant_updated,
     }
-    if authority is not None:
-        return load_governed_model(
-            UserProfileRecord,
-            payload,
-            authority=authority,
-            extra_context=profile_context_extra(checked),
-        )
     return UserProfileRecord.model_validate(payload, context=checked)
 
 
@@ -583,18 +558,12 @@ def decode_user_profile_record(
     payload: bytes | str | Mapping[str, object],
     *,
     context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Decode a secure profile record against the operation-pinned schema."""
     checked = context_for_schema(context)
     _, decode_context_type = authority_context_types()
     if not isinstance(checked, decode_context_type):
         raise TypeError("decoding a profile record requires ProfileDecodeContext")
-    if authority is not None:
-        extra = profile_context_extra(checked)
-        if isinstance(payload, Mapping):
-            return load_governed_model(UserProfileRecord, payload, authority=authority, extra_context=extra)
-        return load_governed_model_json(UserProfileRecord, payload, authority=authority, extra_context=extra)
     if isinstance(payload, Mapping):
         record = UserProfileRecord.model_validate(payload, context=checked)
     else:
@@ -602,43 +571,19 @@ def decode_user_profile_record(
     return record
 
 
-def validate_user_profile_record(
-    record: UserProfileRecord,
-    *,
-    authority: GovernedFactSource,
-) -> UserProfileRecord:
-    """Validate ``record`` against an explicit ``authority``."""
-    return validate_governed_model(record, authority=authority)
-
-
 def decode_user_profile_snapshot(
     payload: bytes | str | Mapping[str, object],
     *,
     context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
 ) -> UserProfileSnapshot:
     """Decode an immutable profile snapshot against the operation-pinned schema."""
     checked = context_for_schema(context)
     _, decode_context_type = authority_context_types()
     if not isinstance(checked, decode_context_type):
         raise TypeError("decoding a profile snapshot requires ProfileDecodeContext")
-    if authority is not None:
-        extra = profile_context_extra(checked)
-        if isinstance(payload, Mapping):
-            return load_governed_model(UserProfileSnapshot, payload, authority=authority, extra_context=extra)
-        return load_governed_model_json(UserProfileSnapshot, payload, authority=authority, extra_context=extra)
     if isinstance(payload, Mapping):
         return UserProfileSnapshot.model_validate(payload, context=checked)
     return UserProfileSnapshot.model_validate_json(payload, context=checked)
-
-
-def validate_user_profile_snapshot(
-    snapshot: UserProfileSnapshot,
-    *,
-    authority: GovernedFactSource,
-) -> UserProfileSnapshot:
-    """Validate ``snapshot`` against an explicit ``authority``."""
-    return validate_governed_model(snapshot, authority=authority)
 
 
 __all__ = [
@@ -662,6 +607,4 @@ __all__ = [
     "section_field_key",
     "validate_profile_fact",
     "validate_profile_schema_identity",
-    "validate_user_profile_record",
-    "validate_user_profile_snapshot",
 ]

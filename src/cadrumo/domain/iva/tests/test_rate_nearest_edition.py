@@ -8,7 +8,6 @@ from the next day).
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -156,7 +155,9 @@ def test_a_temporary_measure_ends_where_its_law_ends_it(
     on_date: date,
 ) -> None:
     """RDL 4/2024 art. 1: 5 % to 30 September 2024, 2 % and 7.5 % to 31 December 2024."""
-    assert iva_rate_percentage(IvaRate.from_registry(slot), on_date - timedelta(days=1), authority=operation) is not None
+    assert (
+        iva_rate_percentage(IvaRate.from_registry(slot), on_date - timedelta(days=1), authority=operation) is not None
+    )
     with pytest.raises(IvaRateNotFoundError):
         iva_rate_percentage(IvaRate.from_registry(slot), on_date, authority=operation)
     assert coexisting_tier_rates(_ES, _REDUCED, date(date.today().year, 1, 15), operation=operation) == ()
@@ -184,7 +185,9 @@ def test_ley_26_2009_moves_the_declared_rate_on_its_effective_date(operation: Pi
 def test_a_declared_rate_on_a_published_date_is_judged_against_the_law(operation: PinnedAuthorityOperation) -> None:
     assert _GENERAL in rate_kinds_for_declared_rate(_ES, Decimal("0.18"), _LAST_DAY_OF_18, operation=operation)
     assert rate_kinds_for_declared_rate(_ES, Decimal("0.21"), _LAST_DAY_OF_18, operation=operation) == ()
-    assert resolve_iva_rate_slot(Decimal("18"), _LAST_DAY_OF_18, authority=operation) == IvaRate.from_registry("RATE_21")
+    assert resolve_iva_rate_slot(Decimal("18"), _LAST_DAY_OF_18, authority=operation) == IvaRate.from_registry(
+        "RATE_21"
+    )
     with pytest.raises(IvaRateNotFoundError):
         resolve_iva_rate_slot(Decimal("21"), _LAST_DAY_OF_18, authority=operation)
 

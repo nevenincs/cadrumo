@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from ...core.aggregation import BindingSourceKind
 from ...domain.calculations.registry.applicability import derive_taxpayer_files_economic_activity
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.deadlines.errors import ProfileError
 from ...domain.user_profile.errors import ProfileFactUnreadableError, UserProfileValidationError
@@ -34,7 +35,7 @@ NOT_ACTIVITY_ROW_REASONS: Final[frozenset[str]] = frozenset(
 """Row rejections that say only that a ledger row is not an activity row, which says nothing to a filer without one."""
 
 
-def profile_declares_no_activity_income(context: CalculationSourceContext) -> bool:
+def profile_declares_no_activity_income(context: CalculationSourceContext, *, authority: GovernedFactSource) -> bool:
     """Whether the filer's profile declares income categories that exclude an economic activity.
 
     A profile whose taxpayer facts do not project states nothing typed, so it
@@ -45,10 +46,12 @@ def profile_declares_no_activity_income(context: CalculationSourceContext) -> bo
     from ..user_profile.projections import projection_for_taxpayer
 
     try:
-        taxpayer = projection_for_taxpayer(context.profile.record, schema=context.profile.profile_decode_context.schema)
+        taxpayer = projection_for_taxpayer(
+            context.profile.record, schema=context.profile.profile_decode_context.schema, authority=authority
+        )
     except (ProfileError, ProfileFactUnreadableError, UserProfileValidationError, ValidationError):
         return False
-    return derive_taxpayer_files_economic_activity(taxpayer) is False
+    return derive_taxpayer_files_economic_activity(taxpayer, authority=authority) is False
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +65,7 @@ class ActivityLedgerApplicability:
 
 
 def activity_ledger_applicability(
-    context: CalculationSourceContext, owned_sources: Iterable[BindingSourceKind]
+    context: CalculationSourceContext, owned_sources: Iterable[BindingSourceKind], *, authority: GovernedFactSource
 ) -> ActivityLedgerApplicability:
     """Read the applicability of the bindings on ``owned_sources`` for ``context``'s filer.
 
@@ -70,7 +73,7 @@ def activity_ledger_applicability(
     rejections and every binding on those sources; any other filer gets none,
     so its rows and gaps are reported exactly as before.
     """
-    if not profile_declares_no_activity_income(context):
+    if not profile_declares_no_activity_income(context, authority=authority):
         return ActivityLedgerApplicability(not_activity_row_reasons=frozenset(), inapplicable_binding_ids=())
     sources = frozenset(owned_sources)
     return ActivityLedgerApplicability(

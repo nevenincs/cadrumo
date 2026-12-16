@@ -258,7 +258,7 @@ class _InvoiceIntakeRun:
         category = _resolve_wizard_category(self.payload, operation)
         if category is None and self.payload.operation_type is not None:
             category = iva_category_for_operation_type(
-                self.payload.operation_type, effective_date=_wizard_governing_date(self.payload)
+                self.payload.operation_type, effective_date=_wizard_governing_date(self.payload), authority=operation
             )
         creation = ports.creation()
         outcome = create_invoice_via_wizard(
@@ -299,7 +299,7 @@ class _InvoiceIntakeRun:
         return InvoiceWizardProjection(
             profile_id=self.payload.profile_id,
             invoice=CatalogueInvoiceSnapshot.from_invoice(
-                outcome.invoice, documents=InvoiceDocumentIndex.read(creation.documents)
+                outcome.invoice, documents=InvoiceDocumentIndex.read(creation.documents), authority=operation
             ),
             already_existed=outcome.already_existed,
             euro_value_pending=outcome.invoice.euro_value_pending,

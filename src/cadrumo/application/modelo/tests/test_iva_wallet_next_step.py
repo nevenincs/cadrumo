@@ -13,7 +13,7 @@ from decimal import Decimal
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.external_constants import OutputLanguage
@@ -88,7 +88,9 @@ def _refuse_unseeded_carry(filing_year: int, period_code: str = _PERIOD_CODE) ->
     return raised.value
 
 
-def test_unseeded_carry_refusal_names_the_opening_balance_in_every_supported_year() -> None:
+def test_unseeded_carry_refusal_names_the_opening_balance_in_every_supported_year(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Each supported filing year's refusal names that year's own opening-balance entry."""
     for filing_year in _supported_filing_years():
         error = _refuse_unseeded_carry(filing_year)
@@ -96,7 +98,7 @@ def test_unseeded_carry_refusal_names_the_opening_balance_in_every_supported_yea
         assert isinstance(step, OperationOpenIvaWalletOpeningBalanceStepV1), (
             f"the {filing_year} refusal names the wallet's opening balance"
         )
-        assert step.modelo == form_for_role("iva.periodic")
+        assert step.modelo == form_for_role("iva.periodic", authority=authority_operation)
         assert step.filing_year == filing_year
         assert step.period_code == _CARRIED_FROM_CODE
         assert step.words.strip() != ""

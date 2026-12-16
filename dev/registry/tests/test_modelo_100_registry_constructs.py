@@ -12,7 +12,7 @@ from pydantic import AnyUrl, ValidationError
 from cadrumo.application.user_profile.profile_keys import profile_keys as catalogue_profile_keys
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_selector_utils import selector_as_dict
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export import resolve_export_layout
@@ -763,7 +763,9 @@ def test_modelo_100_objective_estimation_record_design_paths_roundtrip_from_expo
     }
 
 
-def test_validator_rejects_construct_sources_without_official_guidance() -> None:
+def test_validator_rejects_construct_sources_without_official_guidance(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     _modelos_by_id, catalogues = loaded_registry()
     construct = next(item for item in revision.constructs if item.source_refs)
@@ -780,10 +782,12 @@ def test_validator_rejects_construct_sources_without_official_guidance() -> None
             mutated_catalogues,
             source_root=source_root(),
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(modelo)
+        ).validate_modelo(modelo, authority=governed_fact_scope)
 
 
-def test_validator_rejects_construct_legal_refs_without_legal_authority() -> None:
+def test_validator_rejects_construct_legal_refs_without_legal_authority(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     _modelos_by_id, catalogues = loaded_registry()
     construct = next(item for item in revision.constructs if item.legal_refs)
@@ -800,10 +804,10 @@ def test_validator_rejects_construct_legal_refs_without_legal_authority() -> Non
             mutated_catalogues,
             source_root=source_root(),
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(modelo)
+        ).validate_modelo(modelo, authority=governed_fact_scope)
 
 
-def test_validator_rejects_construct_member_outside_revision() -> None:
+def test_validator_rejects_construct_member_outside_revision(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     construct = next(item for item in revision.constructs if item.id == "renta-dependent-modelos")
     mutated_construct = construct.model_copy(update={"bindings": (*construct.bindings, "missing-binding")})
@@ -814,10 +818,12 @@ def test_validator_rejects_construct_member_outside_revision() -> None:
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(mutated_modelo, match="references unknown binding")
+    assert_registry_validation_error(mutated_modelo, match="references unknown binding", authority=governed_fact_scope)
 
 
-def test_validator_rejects_construct_dependency_classification_outside_revision() -> None:
+def test_validator_rejects_construct_dependency_classification_outside_revision(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     construct = next(item for item in revision.constructs if item.id == "renta-dependent-modelos")
     mutated_construct = construct.model_copy(
@@ -830,10 +836,14 @@ def test_validator_rejects_construct_dependency_classification_outside_revision(
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(mutated_modelo, match="references unknown dependency classification")
+    assert_registry_validation_error(
+        mutated_modelo, match="references unknown dependency classification", authority=governed_fact_scope
+    )
 
 
-def test_validator_rejects_dependency_classification_source_drift() -> None:
+def test_validator_rejects_dependency_classification_source_drift(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     classification = revision.dependency_classifications[0].model_copy(update={"source_modelo": "115"})
     mutated_revision = revision.model_copy(
@@ -841,10 +851,10 @@ def test_validator_rejects_dependency_classification_source_drift() -> None:
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(mutated_modelo, match="does not match .*binding")
+    assert_registry_validation_error(mutated_modelo, match="does not match .*binding", authority=governed_fact_scope)
 
 
-def test_validator_rejects_unclassified_relation_source() -> None:
+def test_validator_rejects_unclassified_relation_source(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     mutated_revision = revision.model_copy(
         update={
@@ -858,10 +868,13 @@ def test_validator_rejects_unclassified_relation_source() -> None:
     assert_registry_validation_error(
         mutated_modelo,
         match="binding source modelo '130' has no dependency classification",
+        authority=governed_fact_scope,
     )
 
 
-def test_validator_rejects_partial_dependency_classification_relation_coverage() -> None:
+def test_validator_rejects_partial_dependency_classification_relation_coverage(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     classification = next(item for item in revision.dependency_classifications if item.source_modelo == "130")
     # A foreign binding in place of the modelo 130 one leaves the 130 relation uncovered.
@@ -878,7 +891,7 @@ def test_validator_rejects_partial_dependency_classification_relation_coverage()
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(mutated_modelo, match="does not cover binding refs")
+    assert_registry_validation_error(mutated_modelo, match="does not cover binding refs", authority=governed_fact_scope)
 
 
 def test_schema_accepts_direct_previous_filing_classification_without_binding_refs() -> None:
@@ -891,7 +904,9 @@ def test_schema_accepts_direct_previous_filing_classification_without_binding_re
     assert without_refs.__class__.model_validate(without_refs.model_dump(mode="python")) == without_refs
 
 
-def test_validator_rejects_direct_dependency_classification_without_relation_or_direct_binding() -> None:
+def test_validator_rejects_direct_dependency_classification_without_relation_or_direct_binding(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     classification = next(item for item in revision.dependency_classifications if item.source_modelo == "130")
     mutated_classification = classification.model_copy(update={"binding_refs": ()})
@@ -905,13 +920,12 @@ def test_validator_rejects_direct_dependency_classification_without_relation_or_
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(
-        mutated_modelo,
-        match="does not cover binding refs",
-    )
+    assert_registry_validation_error(mutated_modelo, match="does not cover binding refs", authority=governed_fact_scope)
 
 
-def test_validator_rejects_duplicate_dependency_classification_source() -> None:
+def test_validator_rejects_duplicate_dependency_classification_source(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     classification = next(item for item in revision.dependency_classifications if item.source_modelo == "130")
     duplicate = classification.model_copy(update={"id": "renta-2025-dep-130-duplicate"})
@@ -921,12 +935,13 @@ def test_validator_rejects_duplicate_dependency_classification_source() -> None:
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
     assert_registry_validation_error(
-        mutated_modelo,
-        match="duplicate dependency classification source modelo '130'",
+        mutated_modelo, match="duplicate dependency classification source modelo '130'", authority=governed_fact_scope
     )
 
 
-def test_validator_rejects_dependency_classification_target_construct_drift() -> None:
+def test_validator_rejects_dependency_classification_target_construct_drift(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     modelo, revision = modelo_100_newest_authored_revision()
     classification = next(item for item in revision.dependency_classifications if item.source_modelo == "130")
     construct = next(item for item in revision.constructs if item.id == "renta-payments-retentions")
@@ -944,7 +959,9 @@ def test_validator_rejects_dependency_classification_target_construct_drift() ->
     )
     mutated_modelo = modelo_100_with_revision(modelo, mutated_revision)
 
-    assert_registry_validation_error(mutated_modelo, match="but the construct does not list it")
+    assert_registry_validation_error(
+        mutated_modelo, match="but the construct does not list it", authority=governed_fact_scope
+    )
 
 
 def test_modelo_100_renta_web_open_cross_reference_is_read_only_simulator_evidence() -> None:

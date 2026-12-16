@@ -43,7 +43,9 @@ def _calendar(operation: PinnedAuthorityOperation) -> OverviewCalendar:
         setup_state=ProfileSetupState.COMPLETE,
         facts=persona_profile_facts("sociedad-limitada"),
     )
-    taxpayer = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+    taxpayer = projection_for_taxpayer(
+        record, tax_id_default="00000000T", schema=operation.profile_schema(), authority=operation
+    )
     return build_overview_calendar(
         taxpayer,
         calendar_query_range(NOW.date()),

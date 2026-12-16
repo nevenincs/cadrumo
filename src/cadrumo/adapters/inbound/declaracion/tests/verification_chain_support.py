@@ -20,6 +20,7 @@ from .....domain.calculations.registry.formula_runtime import (
     RegistryCalculationResult,
     calculate_registry_snapshot,
 )
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.ids import BindingId, RelationId
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -143,6 +144,7 @@ def calculate_engine_values_from_inputs(
     relation_values: Mapping[RelationId, Decimal] | None = None,
     date_binding_values: Mapping[BindingId, date] | None = None,
     boolean_binding_values: Mapping[BindingId, bool] | None = None,
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, object]:
     snapshot = _registry_snapshot(modelo, year, period)
     try:
@@ -150,7 +152,7 @@ def calculate_engine_values_from_inputs(
             snapshot,
             operation=pinned_operation_for_tests(),
             inputs=inputs,
-            date_context={"filing_period": period_to_date(year, period)},
+            date_context={"filing_period": period_to_date(year, period, authority=authority)},
             binding_values=binding_values,
             enum_binding_values=enum_binding_values,
             relation_values=relation_values,
@@ -262,13 +264,14 @@ def _calculate_annual_relation_closure_or_fail(
     year: int,
     period: str,
     case_label: str,
+    authority: GovernedFactSource,
 ) -> RegistryCalculationResult:
     try:
         return calculate_registry_snapshot(
             snapshot,
             operation=pinned_operation_for_tests(),
             inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
-            date_context={"filing_period": period_to_date(year, period)},
+            date_context={"filing_period": period_to_date(year, period, authority=authority)},
             binding_values=binding_values,
             relation_values=relation_values,
         )
@@ -367,6 +370,7 @@ def assert_annual_relation_closure_chain(
     perceptor_binding_id: BindingId,
     perceptor_binding_value: Decimal,
     retired_perceptor_relation_id: str,
+    authority: GovernedFactSource,
 ) -> None:
     case_label = f"M{annual_modelo}/{fixture_stem} engine"
     relation_label = f"M{source_modelo}->M{annual_modelo}"
@@ -412,6 +416,7 @@ def assert_annual_relation_closure_chain(
         year=year,
         period=period,
         case_label=case_label,
+        authority=authority,
     )
     engine_values = _assert_annual_bound_perceptor_output(
         case_label=case_label,
@@ -597,6 +602,6 @@ COMPUTED_CASILLAS_M131: frozenset[CasillaId] = frozenset(
 )
 
 
-def period_to_date(year: int, period: str) -> date:
+def period_to_date(year: int, period: str, *, authority: GovernedFactSource) -> date:
     """Resolve verification context through the typed period/date authority."""
-    return calculation_filing_date(Period.from_year_and_code(year, period))
+    return calculation_filing_date(Period.from_year_and_code(year, period), authority=authority)

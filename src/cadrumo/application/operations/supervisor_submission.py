@@ -76,7 +76,7 @@ class SupervisorSubmissionMixin(SupervisorHost):
         definition = self.registry.lookup(request.definition_id)
         definition_contract = self.registry.lookup_public_contract(request.definition_id)
         self._validate_request_payload(request.payload, definition.request_type)
-        # The client parsed this request with no authority, so form geometry is first decided here.
+        # Validators that read governed facts read this supervisor's pinned generation, whoever built the payload.
         with validating_governed_facts(self._authority_operation):
             definition.request_type.model_validate(request.payload.model_dump(mode="python"))
         now = self._clock()

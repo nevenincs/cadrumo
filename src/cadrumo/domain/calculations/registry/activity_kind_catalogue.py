@@ -75,7 +75,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_irpf_activity_kind_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfActivityKindCatalogue:
     """Resolve activity-kind membership from the M036 selector catalogue."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -101,7 +101,7 @@ def require_irpf_activity_kind(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfActivityKind:
     """Return an activity-kind token only when fact 0082 declares it."""
     return resolve_irpf_activity_kind_catalogue(
@@ -113,7 +113,7 @@ def require_irpf_activity_kind(
 def irpf_activity_kind_profesional_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfActivityKind:
     """Return the registry-declared professional activity-kind token."""
     return resolve_irpf_activity_kind_catalogue(
@@ -125,7 +125,7 @@ def irpf_activity_kind_profesional_token(
 def irpf_activity_kind_sectorial_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfActivityKind:
     """Return the registry-declared sectorial activity-kind token."""
     return resolve_irpf_activity_kind_catalogue(
@@ -138,7 +138,7 @@ def is_irpf_activity_kind_profesional(
     value: IrpfActivityKind | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a value is the registry-declared professional token."""
     if value is None or value == "":
@@ -152,7 +152,7 @@ def is_irpf_activity_kind_sectorial(
     value: IrpfActivityKind | str | None,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a value is the registry-declared sectorial token."""
     if value is None or value == "":

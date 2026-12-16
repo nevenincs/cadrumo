@@ -152,7 +152,7 @@ def test_first_slice_check_is_registered_with_the_registry_validator() -> None:
     assert check_first_slice_routing.__module__ in registered_cross_domain_check_identities()
 
 
-def test_registered_check_fires_through_the_snapshot_build_gate() -> None:
+def test_registered_check_fires_through_the_snapshot_build_gate(authority_operation: PinnedAuthorityOperation) -> None:
     """The registered renta check runs inside ``_check_all_id_references``.
 
     Drives a divergent casilla set through the registered check against a
@@ -173,19 +173,38 @@ def test_registered_check_fires_through_the_snapshot_build_gate() -> None:
 
     representative_targets = frozenset({"0183", "0195"})
     # A casilla set missing every routing target must report them all.
-    failures = check_first_slice_routing("100", frozenset(), representative_targets, filing_year=_FILING_YEAR)
+    failures = check_first_slice_routing(
+        "100", frozenset(), representative_targets, filing_year=_FILING_YEAR, authority=authority_operation
+    )
     assert len(failures) == 1
     for target in representative_targets:
         assert target in failures[0]
     # A complete casilla set reports nothing.
     assert (
-        check_first_slice_routing("100", representative_targets, representative_targets, filing_year=_FILING_YEAR) == []
+        check_first_slice_routing(
+            "100",
+            representative_targets,
+            representative_targets,
+            filing_year=_FILING_YEAR,
+            authority=authority_operation,
+        )
+        == []
     )
     # A revision with no first-slice bindings has an empty required set --
     # reports nothing even with an empty casilla set.
-    assert check_first_slice_routing("100", frozenset(), frozenset(), filing_year=_FILING_YEAR) == []
+    assert (
+        check_first_slice_routing(
+            "100", frozenset(), frozenset(), filing_year=_FILING_YEAR, authority=authority_operation
+        )
+        == []
+    )
     # A non-100 modelo is outside the first slice -- no check.
-    assert check_first_slice_routing("303", frozenset(), representative_targets, filing_year=_FILING_YEAR) == []
+    assert (
+        check_first_slice_routing(
+            "303", frozenset(), representative_targets, filing_year=_FILING_YEAR, authority=authority_operation
+        )
+        == []
+    )
 
 
 def test_renta_first_slice_binding_target_casillas_is_revision_scoped(

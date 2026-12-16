@@ -44,10 +44,10 @@ _GROUP_ID = "e" * 64
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _request(*, profile_id: UUID = _PROFILE) -> operation.LedgerMergeRequest:
@@ -199,7 +199,8 @@ async def test_executor_resolves_and_writes_against_the_same_fresh_revision(
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
 
     def canonical_merge(**kwargs: object) -> MergeTransactionsResult:
-        harness.exercise_pinned_commit(cast(LedgerActionPorts, kwargs["ports"]))
+        ports = cast(LedgerActionPorts, kwargs["ports"])
+        harness.exercise_pinned_commit(ports, operation=ports.operation)
         merge_calls.append(kwargs)
         action_child_ids = cast(tuple[str, ...], kwargs["child_transaction_ids"])
         assert set(action_child_ids) == set(result.source_child_ids)

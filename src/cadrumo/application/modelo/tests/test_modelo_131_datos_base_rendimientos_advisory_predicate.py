@@ -38,6 +38,8 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.temporal import select_revision
 from ....domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from ....domain.contribuyente.entity_type import EntityType
@@ -79,7 +81,7 @@ def _predicate(year: int):
     pytest.fail(f"{_predicate_id(year)} is not declared on the M131/{year} revision")
 
 
-def _holds(year: int, rendimientos: str, pago_previo: str) -> bool:
+def _holds(year: int, rendimientos: str, pago_previo: str, *, authority: GovernedFactSource) -> bool:
     return evaluate_predicate_expression(
         _predicate(year).expression,
         {
@@ -87,6 +89,7 @@ def _holds(year: int, rendimientos: str, pago_previo: str) -> bool:
             _PAGO_FRACCIONADO_PREVIO_DATOS_BASE: Decimal(pago_previo),
         },
         _profile(),
+        authority=authority,
     )
 
 
@@ -106,25 +109,27 @@ def test_the_predicate_is_declared_advisory_and_grounded(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_it_fires_when_a_datos_base_pago_is_declared_without_its_rendimientos(year: int) -> None:
+def test_it_fires_when_a_datos_base_pago_is_declared_without_its_rendimientos(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The defect case: the pago fraccionado is declared, the income that produced it is not."""
-    assert _holds(year, "0", "450.00") is False
+    assert _holds(year, "0", "450.00", authority=operation) is False
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_it_holds_silently_for_a_genuine_no_activity_filer(year: int) -> None:
+def test_it_holds_silently_for_a_genuine_no_activity_filer(year: int, operation: PinnedAuthorityOperation) -> None:
     """The control the firing test cannot provide: a filer who owes nothing sees nothing."""
-    assert _holds(year, "0", "0") is True
+    assert _holds(year, "0", "0", authority=operation) is True
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_it_holds_when_the_rendimientos_are_declared(year: int) -> None:
+def test_it_holds_when_the_rendimientos_are_declared(year: int, operation: PinnedAuthorityOperation) -> None:
     """The ordinary datos-base filing: income declared and pago derived from it."""
-    assert _holds(year, "18000.00", "450.00") is True
+    assert _holds(year, "18000.00", "450.00", authority=operation) is True
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_it_holds_for_agrario_and_sin_datos_base_filers(year: int) -> None:
+def test_it_holds_for_agrario_and_sin_datos_base_filers(year: int, operation: PinnedAuthorityOperation) -> None:
     """Both lawful no-datos-base routes leave casilla 02 at zero, so neither may fire.
 
     An agrario filer settles through 05/06 and a sin-datos-base filer through
@@ -132,17 +137,17 @@ def test_it_holds_for_agrario_and_sin_datos_base_filers(year: int) -> None:
     positive 07 with an empty 01, which is exactly why the antecedent is 02 and
     not 07.
     """
-    assert _holds(year, "0", "0") is True
+    assert _holds(year, "0", "0", authority=operation) is True
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_a_negative_antecedent_holds_trivially(year: int) -> None:
+def test_a_negative_antecedent_holds_trivially(year: int, operation: PinnedAuthorityOperation) -> None:
     """``implies_nonzero`` is defined at or below zero, so a loss never fires."""
-    assert _holds(year, "0", "-10.00") is True
+    assert _holds(year, "0", "-10.00", authority=operation) is True
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_an_absent_casilla_01_is_read_as_zero_and_still_fires(year: int) -> None:
+def test_an_absent_casilla_01_is_read_as_zero_and_still_fires(year: int, operation: PinnedAuthorityOperation) -> None:
     """Omission is the defect, so the missing-key case must behave as the zero case.
 
     The evaluator defaults an unpopulated casilla to zero; asserting it here
@@ -153,13 +158,16 @@ def test_an_absent_casilla_01_is_read_as_zero_and_still_fires(year: int) -> None
             _predicate(year).expression,
             {_PAGO_FRACCIONADO_PREVIO_DATOS_BASE: Decimal("450.00")},
             _profile(),
+            authority=operation,
         )
         is False
     )
 
 
 @pytest.mark.parametrize("year", _REVISION_YEARS)
-def test_the_calculate_path_advisory_agrees_with_the_verify_path(year: int) -> None:
+def test_the_calculate_path_advisory_agrees_with_the_verify_path(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """The two surfaces read one predicate, so a divergence would be a real defect.
 
     ``evaluate_advisory_predicate_fires`` drives the calculate-path diagnostic
@@ -174,6 +182,6 @@ def test_the_calculate_path_advisory_agrees_with_the_verify_path(year: int) -> N
             _SUMA_RENDIMIENTOS_NETOS: Decimal(rendimientos),
             _PAGO_FRACCIONADO_PREVIO_DATOS_BASE: Decimal(pago_previo),
         }
-        fires = evaluate_advisory_predicate_fires(expression, values)
-        holds = evaluate_predicate_expression(expression, values, _profile())
+        fires = evaluate_advisory_predicate_fires(expression, values, authority=operation)
+        holds = evaluate_predicate_expression(expression, values, _profile(), authority=operation)
         assert fires is not holds, f"calculate/verify disagree at 01={rendimientos}, 02={pago_previo}"

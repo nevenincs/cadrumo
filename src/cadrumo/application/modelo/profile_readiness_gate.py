@@ -144,7 +144,9 @@ def _dedupe_requirements(
     return tuple(deduped)
 
 
-def _modelo_work_baseline_paths(record: UserProfileRecord, *, modelo: str | None) -> tuple[str, ...]:
+def _modelo_work_baseline_paths(
+    record: UserProfileRecord, *, modelo: str | None, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the universal and target-aware profile baseline paths.
 
     ``activities.description`` is a real censo fact for economic-activity
@@ -159,16 +161,22 @@ def _modelo_work_baseline_paths(record: UserProfileRecord, *, modelo: str | None
     income_categories = frozenset(
         token.strip() for token in values.get("taxpayer_type.irpf_income_categories", "").split(",") if token.strip()
     )
-    declares_economic_activity = irpf_income_category_actividad_economica_token().value in income_categories
+    declares_economic_activity = (
+        irpf_income_category_actividad_economica_token(authority=authority).value in income_categories
+    )
     if modelo is None:
         if (
-            values.get("taxpayer_type.entity_type") != entity_type_natural_person_token().value
+            values.get("taxpayer_type.entity_type") != entity_type_natural_person_token(authority=authority).value
             or not income_categories
             or declares_economic_activity
         ):
             return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
         return _FILING_BASELINE_PROFILE_PATHS
-    if modelo.strip() != form_for_role("renta.annual") or not income_categories or declares_economic_activity:
+    if (
+        modelo.strip() != form_for_role("renta.annual", authority=authority)
+        or not income_categories
+        or declares_economic_activity
+    ):
         return (*_FILING_BASELINE_PROFILE_PATHS, _PROFILE_ACTIVITY_DESCRIPTION_PATH)
     return _FILING_BASELINE_PROFILE_PATHS
 
@@ -272,6 +280,7 @@ def modelo_work_profile_baseline_paths(
     record: UserProfileRecord,
     *,
     modelo: str | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return every profile fact filing-grade work for a target requires, filled or not.
 
@@ -285,13 +294,14 @@ def modelo_work_profile_baseline_paths(
     Core types:
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
-    return _modelo_work_baseline_paths(record, modelo=modelo)
+    return _modelo_work_baseline_paths(record, modelo=modelo, authority=authority)
 
 
 def modelo_work_profile_baseline_missing_paths(
     record: UserProfileRecord,
     *,
     modelo: str | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Return profile facts required before filing-grade work for a target.
 
@@ -307,6 +317,7 @@ def modelo_work_profile_baseline_missing_paths(
             projected into schema-path values.
         modelo: Optional target modelo used to resolve conditional baseline
             requirements.
+        authority: The pinned authority the registry role routing resolves against.
 
     The filer identity is not part of it: it enters no figure, so it holds
     back verification and export, not creation or calculation. See
@@ -324,10 +335,14 @@ def modelo_work_profile_baseline_missing_paths(
             for candidate, value in profile_values_under(values, section).items()
         )
 
-    return tuple(path for path in _modelo_work_baseline_paths(record, modelo=modelo) if not has_value(path))
+    return tuple(
+        path for path in _modelo_work_baseline_paths(record, modelo=modelo, authority=authority) if not has_value(path)
+    )
 
 
-def filer_identity_missing_paths(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> tuple[str, ...]:
+def filer_identity_missing_paths(
+    record: UserProfileRecord, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Name the filer identity facts the profile lacks, by the one rule the export admits it by.
 
     Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
@@ -336,15 +351,18 @@ def filer_identity_missing_paths(record: UserProfileRecord, *, schema: ProfileSc
     social". Verification and export refuse without it; a surface naming the
     profile's gaps asks this so it names exactly what they would refuse for.
     """
-    return export_identity_missing_paths(profile_fact_index(record, schema), schema=schema)
+    return export_identity_missing_paths(profile_fact_index(record, schema), schema=schema, authority=authority)
 
 
-def modelo_work_profile_baseline_validation_issues(record: UserProfileRecord) -> tuple[ProfileValidationIssue, ...]:
+def modelo_work_profile_baseline_validation_issues(
+    record: UserProfileRecord, *, authority: GovernedFactSource
+) -> tuple[ProfileValidationIssue, ...]:
     """Return profile-status issues for universal modelo-work baseline fields.
 
     Args:
         record: Active :class:`domain.user_profile.values.UserProfileRecord`
             checked against the filing-grade baseline.
+        authority: The pinned authority the registry role routing resolves against.
 
     Returns:
         Tuple of :class:`application.user_profile.commands.ProfileValidationIssue`
@@ -357,7 +375,7 @@ def modelo_work_profile_baseline_validation_issues(record: UserProfileRecord) ->
             path=path,
             message=f"modelo work profile baseline field {path} is missing",
         )
-        for path in modelo_work_profile_baseline_missing_paths(record)
+        for path in modelo_work_profile_baseline_missing_paths(record, authority=authority)
     )
 
 
@@ -366,8 +384,11 @@ def _validation_missing_requirements(
     *,
     grounding_index: Mapping[str, ProfileKeyGrounding] | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource,
 ) -> tuple[ProfilePreflightRequirement, ...]:
-    validation = ProfileValidationService(schema=profile_decode_context.schema).validate_record(record)
+    validation = ProfileValidationService(schema=profile_decode_context.schema, authority=authority).validate_record(
+        record
+    )
     requirements: list[ProfilePreflightRequirement] = []
     for issue in validation.issues:
         if issue.severity.value != "error":
@@ -453,7 +474,7 @@ def modelo_work_profile_preflight_report(
             grounding_index=grounding_index,
             profile_decode_context=profile_decode_context,
         )
-        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo)
+        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo, authority=operation)
     )
     missing = _dedupe_requirements(
         (
@@ -462,6 +483,7 @@ def modelo_work_profile_preflight_report(
                 record,
                 grounding_index=grounding_index,
                 profile_decode_context=profile_decode_context,
+                authority=operation,
             ),
             *report.missing,
         ),
@@ -524,6 +546,7 @@ def _require_not_pre_activity_period(
     modelo: str,
     filing_year: int,
     period: Period,
+    authority: GovernedFactSource,
 ) -> None:
     refusal = pre_activity_period_refusal(
         record=record,
@@ -531,6 +554,7 @@ def _require_not_pre_activity_period(
         modelo=modelo,
         filing_year=filing_year,
         period=period,
+        authority=authority,
     )
     if refusal is None:
         return
@@ -694,7 +718,9 @@ def modelo_applicability_refusal(
         operation: Caller-held pinned operation for applicability facts.
     """
     modelo_code = modelo.strip()
-    profile = project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+    profile = project_work_taxpayer(
+        record, schema=operation.profile_schema(), period=period, today=today_madrid(), authority=operation
+    )
     applicability = derive_work_applicability(profile, modelo_code, period=period, operation=operation)
     if applicability.verdict not in BLOCKING_APPLICABILITY_VERDICTS:
         return None
@@ -716,6 +742,7 @@ def pre_activity_period_refusal(
     modelo: str,
     filing_year: int,
     period: Period,
+    authority: GovernedFactSource,
 ) -> tuple[str, dict[str, str | int]] | None:
     """Return the pre-activity lifecycle refusal for a target, if any.
 
@@ -729,9 +756,13 @@ def pre_activity_period_refusal(
         filing_year: Filing year for the target period.
         period: Target :class:`core.period.Period` whose date span is compared
             against the profile activity-start date.
+        authority: The pinned authority the registry role routing resolves against.
     """
     modelo_code = modelo.strip()
-    if modelo_code not in forms_for_role(_PRE_ACTIVITY_LIFECYCLE_ROLE) or not period.has_date_span():
+    if (
+        modelo_code not in forms_for_role(_PRE_ACTIVITY_LIFECYCLE_ROLE, authority=authority)
+        or not period.has_date_span()
+    ):
         return None
     activity_start_date = profile_activity_start_date(record)
     if activity_start_date is None:
@@ -765,6 +796,7 @@ def _require_profile_filing_ready(
     period: Period,
     grounding_index: Mapping[str, ProfileKeyGrounding] | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse when a baseline or validation-required profile fact is missing.
 
@@ -780,13 +812,14 @@ def _require_profile_filing_ready(
             grounding_index=grounding_index,
             profile_decode_context=profile_decode_context,
         )
-        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo)
+        for path in modelo_work_profile_baseline_missing_paths(record, modelo=modelo, authority=authority)
     ]
     seen = {(item.section_key, item.field_key) for item in missing}
     for requirement in _validation_missing_requirements(
         record,
         grounding_index=grounding_index,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ):
         key = (requirement.section_key, requirement.field_key)
         if key not in seen:
@@ -794,7 +827,7 @@ def _require_profile_filing_ready(
             missing.append(requirement)
     if not missing:
         return
-    refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
+    refuse_overlong_profile_text(record, schema=profile_decode_context.schema, authority=authority)
     # These are public schema labels/citations, not the private wizard question
     # ids stored under "missing" and stripped from recorded runtime errors.
     raise ModeloProfileReadinessError(
@@ -837,7 +870,7 @@ def outstanding_profile_requirements(
     with _governed_facts_scope(operation):
         values = record_to_path_values(record)
         paths = (
-            *modelo_work_profile_baseline_missing_paths(record, modelo=modelo),
+            *modelo_work_profile_baseline_missing_paths(record, modelo=modelo, authority=operation),
             *(
                 profile_completeness_gaps(schema, values, authority=operation).paths
                 if record.setup_state is ProfileSetupState.INCOMPLETE
@@ -853,7 +886,10 @@ def outstanding_profile_requirements(
                 for path in dict.fromkeys(paths)
             ),
             *_validation_missing_requirements(
-                record, grounding_index=grounding_index, profile_decode_context=profile_decode_context
+                record,
+                grounding_index=grounding_index,
+                profile_decode_context=profile_decode_context,
+                authority=operation,
             ),
         )
         if revision_id is not None:
@@ -924,15 +960,13 @@ def require_every_profile_fact_stated(
         record=record, bucket_id=bucket_id, modelo=modelo, period=period, operation=operation
     ):
         return
-    refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
+    refuse_overlong_profile_text(record, schema=profile_decode_context.schema, authority=operation)
     asked = tuple(f"{item.section_key}.{item.field_key}" for item in missing)
     with _governed_facts_scope(operation):
-        followup_paths = conditional_profile_followup_paths(
-            record_to_path_values(record), asked, authority=operation
-        )
+        followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked, authority=operation)
     # The filer's name holds back verification and export rather than this
     # work, so it is not asked here; it is named so it is not a surprise later.
-    identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema)
+    identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema, authority=operation)
     if TaxpayerModelFact.ENTITY_TYPE.value in identity_paths:
         # The entity type selects which name is owed; a natural person's comes from these.
         identity_paths = (*identity_paths, IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH)
@@ -1029,9 +1063,7 @@ def _require_profile_setup_complete(
     # Schema-required and conditional gaps alike: a setup owing only a
     # conditional fact (the large-company answer a claimed IVA block owes)
     # otherwise reached the generic refusal naming nothing to fill in.
-    missing_paths = profile_completeness_gaps(
-        schema, record_to_path_values(record), authority=operation
-    ).paths
+    missing_paths = profile_completeness_gaps(schema, record_to_path_values(record), authority=operation).paths
     if missing_paths:
         grounding = grounding_index or {}
         requirements = tuple(
@@ -1152,6 +1184,7 @@ def require_profile_ready_for_modelo_work(
             operation=operation,
         )
     _require_profile_filing_ready(
+        authority=operation,
         record=record,
         bucket_id=bucket_id,
         modelo=modelo,
@@ -1180,6 +1213,7 @@ def require_profile_ready_for_modelo_work(
     )
     _raise_if_profile_preflight_missing(report, modelo=modelo, filing_year=filing_year, period=period)
     _require_not_pre_activity_period(
+        authority=operation,
         record=record,
         bucket_id=bucket_id,
         modelo=modelo,
@@ -1240,6 +1274,7 @@ def require_existing_profile_baseline_ready_for_modelo_work(
             operation=operation,
         )
     _require_profile_filing_ready(
+        authority=operation,
         record=record,
         bucket_id=bucket_id,
         modelo=modelo,
@@ -1257,6 +1292,7 @@ def require_existing_profile_baseline_ready_for_modelo_work(
             operation=operation,
         )
     _require_not_pre_activity_period(
+        authority=operation,
         record=record,
         bucket_id=bucket_id,
         modelo=modelo,

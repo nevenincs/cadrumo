@@ -5,6 +5,7 @@ from __future__ import annotations
 import tomllib
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.resources.bundled_data import bundled_path
 from ....core.text_bounds import FILING_TEXT_CAPACITY
@@ -29,6 +30,7 @@ def _check(changed_paths: frozenset[str] | None) -> None:
         require_complete=False,
         schema=published_profile_schema(),
         changed_paths=changed_paths,
+        authority=pinned_operation_for_tests(),
     )
 
 

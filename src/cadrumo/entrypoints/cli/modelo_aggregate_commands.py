@@ -14,11 +14,6 @@ from ...application.aggregation.invoice_retencion import (
 )
 from ...application.aggregation.ledger_payment_withholding import LedgerPaymentWithholdingEvidenceRequest
 from ...application.aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
-from ...application.aggregation.withholding_modelo_routing import (
-    invoice_evidence_modelos,
-    ledger_payment_modelos,
-    periodic_withholding_modelos,
-)
 from ...application.modelo.aggregate_projection import (
     ModeloAggregateGenerationAudit,
     ModeloAggregateProjection,
@@ -104,7 +99,6 @@ def _aggregate_operation_result(projection: ModeloAggregateProjection) -> Modelo
     ):
         raise ValueError("registered modelo aggregate omitted its summary fields")
     window = projection.withholding_window
-    _require_aggregate_window(projection, window)
     audit = None if window is None else window.generation_audit
     return ModeloAggregateResult(
         modelo=ModeloCode(projection.modelo),
@@ -206,8 +200,6 @@ def _refuse_misplaced_ledger_payment_withholding(
     """
     if not (ledger_payment_withholding is not None and ledger_payment_withholding):
         return
-    if modelo not in ledger_payment_modelos():
-        raise typer.BadParameter(tr("cli.app.modelo.aggregate.ledger_payment_withholding_wrong_modelo", modelo=modelo))
     if any(
         (
             received_invoice_retencion,
@@ -272,7 +264,9 @@ __all__ = ["aggregate_modelo"]
 
 
 def _aggregate_invoice_evidence(
-    ctx: typer.Context, command: PerModeloAggregationCommand, modelo: str, received_invoice_retencion: list[str]
+    ctx: typer.Context,
+    command: PerModeloAggregationCommand,
+    received_invoice_retencion: list[str],
 ) -> ModeloAggregateResult:
     invoice_withholding_requests = parse_typed_cli_observations(
         received_invoice_retencion,
@@ -280,15 +274,6 @@ def _aggregate_invoice_evidence(
         flag="--received-invoice-retencion",
     )
     invoice_evidence = next(iter(invoice_withholding_requests), None)
-    accepted_modelos = invoice_evidence_modelos()
-    if modelo not in accepted_modelos:
-        raise typer.BadParameter(
-            tr(
-                "cli.app.modelo.aggregate.invoice_retencion_wrong_modelo",
-                modelo=modelo,
-                accepted_modelos=", ".join(sorted(accepted_modelos)),
-            )
-        )
     if invoice_evidence is None:
         raise typer.BadParameter("one invoice withholding allocation is required per command")
     if len(invoice_withholding_requests) > 1:
@@ -301,16 +286,6 @@ def _aggregate_invoice_evidence(
         evidence=invoice_evidence,
     )
     return _invoice_capture_aggregate_result(capture.projection)
-
-
-def refuse_m123_invoice(modelo: str, received_invoice_retencion: list[str] | None) -> None:
-    """Refuse received invoice retencion for modelos that take ledger payments only."""
-    if (
-        received_invoice_retencion is not None
-        and len(received_invoice_retencion) > 0
-        and modelo in (ledger_payment_modelos() - invoice_evidence_modelos())
-    ):
-        raise typer.BadParameter(tr("cli.app.modelo.aggregate.m123_ledger_payment_only"))
 
 
 def aggregate_modelo(
@@ -331,7 +306,6 @@ def aggregate_modelo(
         counterpart_observation=counterpart_observation,
         foreign_asset_observation=foreign_asset_observation,
     )
-    refuse_m123_invoice(modelo, received_invoice_retencion)
 
     command = PerModeloAggregationCommand(
         modelo=modelo,
@@ -355,7 +329,7 @@ def aggregate_modelo(
     )
     notices: list[Notice] = []
     if received_invoice_retencion is not None and received_invoice_retencion:
-        aggregate_result = _aggregate_invoice_evidence(ctx, command, modelo, received_invoice_retencion)
+        aggregate_result = _aggregate_invoice_evidence(ctx, command, received_invoice_retencion)
     else:
         aggregate_projection = run_modelo_aggregate(
             ctx,
@@ -369,15 +343,6 @@ def aggregate_modelo(
         ]
     lines = _aggregate_output_lines(aggregate_result, notices=notices)
     emit_envelope(ctx, command="modelo.aggregate", result=aggregate_result, lines=lines, notices=notices)
-
-
-def _require_aggregate_window(projection: ModeloAggregateProjection, window: ModeloAggregateWindow | None) -> None:
-    """Require a window exactly for the established periodic withholding models."""
-    if projection.modelo in periodic_withholding_modelos():
-        if window is None:
-            raise ValueError("registered modelo aggregate omitted its withholding-window readback")
-    elif window is not None:
-        raise ValueError("registered modelo aggregate returned an unexpected withholding window")
 
 
 def _aggregate_window_payload(

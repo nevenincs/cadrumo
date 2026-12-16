@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only boundary DTO (lives in core, not adapters)
     from ...core.secure_object_write import SecureObjectWrite
+    from ..calculations.registry.authority import PinnedAuthorityOperation
     from .register import ProrrataRegister
 
 
@@ -30,7 +31,7 @@ class ProrrataRegisterRepositoryProtocol(Protocol):
         """Return the profile bucket id when the repository is explicitly bound to one."""
         ...
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
         """Return the persisted register or an empty register if absent.
 
         Returns:
@@ -38,7 +39,7 @@ class ProrrataRegisterRepositoryProtocol(Protocol):
         """
         ...
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ProrrataRegister, str]:
         """Return the register together with its current persistence revision."""
         ...
 
@@ -47,6 +48,7 @@ class ProrrataRegisterRepositoryProtocol(Protocol):
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Return the guarded :class:`SecureObjectWrite` for ``register`` without committing it.
 

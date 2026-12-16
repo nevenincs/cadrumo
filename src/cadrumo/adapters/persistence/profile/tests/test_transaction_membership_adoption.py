@@ -20,6 +20,7 @@ from sqlalchemy import event
 from sqlalchemy import inspect as sa_inspect
 
 from .....core.hashing import sha256_hex
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_index_object_key
@@ -58,11 +59,15 @@ def _rows() -> tuple[Transaction, ...]:
 
 
 def _store_as_membership_list(
-    objects: SecureObjectRepository, rows: tuple[Transaction, ...], *, listed: tuple[str, ...] | None = None
+    objects: SecureObjectRepository,
+    rows: tuple[Transaction, ...],
+    *,
+    listed: tuple[str, ...] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Leave ``rows`` stored as the earlier layout did: encrypted rows, one encrypted id list, no index."""
     TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows)
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
     lose_ledger_index(objects, _BUCKET)
     ids = listed if listed is not None else tuple(sorted(row.transaction_id for row in rows))
@@ -96,20 +101,22 @@ def _list_is_stored(objects: SecureObjectRepository) -> bool:
     return objects.exists(_NAMESPACE, transaction_index_object_key(_BUCKET))
 
 
-def test_listed_rows_are_all_indexed_and_the_list_is_removed(tmp_path: Path) -> None:
+def test_listed_rows_are_all_indexed_and_the_list_is_removed(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = _rows()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
-        _store_as_membership_list(objects, rows)
+        _store_as_membership_list(objects, rows, operation=authority_operation)
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        repository.adopt_stored_layout()
-        loaded = repository.load()
+        repository.adopt_stored_layout(operation=authority_operation)
+        loaded = repository.load(operation=authority_operation)
         indexed = all_date_index_rows(repository)
         counted = day_counted_rows(objects, _BUCKET)
         list_remains = _list_is_stored(objects)
         earlier_table_remains = sa_inspect(objects.engine).has_table("transaction_date_index")
-        by_provider_id = repository.find_by_provider_transaction_id("listed-row-7")
+        by_provider_id = repository.find_by_provider_transaction_id("listed-row-7", operation=authority_operation)
 
     assert len(loaded) == len(indexed) == counted == _ROW_COUNT
     assert _id_digest(indexed) == _id_digest(row.transaction_id for row in rows)
@@ -119,14 +126,14 @@ def test_listed_rows_are_all_indexed_and_the_list_is_removed(tmp_path: Path) -> 
     assert by_provider_id == rows[7]
 
 
-def test_a_second_use_changes_nothing(tmp_path: Path) -> None:
+def test_a_second_use_changes_nothing(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> None:
     rows = _rows()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
-        _store_as_membership_list(objects, rows)
+        _store_as_membership_list(objects, rows, operation=authority_operation)
         first = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        first.adopt_stored_layout()
-        first.load()
+        first.adopt_stored_layout(operation=authority_operation)
+        first.load(operation=authority_operation)
         indexed_once = all_date_index_rows(first)
         revision_once = first.load_revision()
         writes: list[str] = []
@@ -138,8 +145,8 @@ def test_a_second_use_changes_nothing(tmp_path: Path) -> None:
         event.listen(objects.engine, "before_cursor_execute", record_write)
         try:
             second = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-            second.adopt_stored_layout()
-            loaded_again = second.load()
+            second.adopt_stored_layout(operation=authority_operation)
+            loaded_again = second.load(operation=authority_operation)
         finally:
             event.remove(objects.engine, "before_cursor_execute", record_write)
 
@@ -149,11 +156,13 @@ def test_a_second_use_changes_nothing(tmp_path: Path) -> None:
         assert len(loaded_again) == _ROW_COUNT
 
 
-def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(tmp_path: Path) -> None:
+def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     rows = _rows()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
-        _store_as_membership_list(objects, rows)
+        _store_as_membership_list(objects, rows, operation=authority_operation)
 
         def fail_index_write(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
             if statement.startswith("INSERT INTO ledger_transaction_index"):
@@ -163,7 +172,7 @@ def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(tmp_path: Pa
         try:
             interrupted = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
             with pytest.raises(RuntimeError, match="injected index write failure"):
-                interrupted.adopt_stored_layout()
+                interrupted.adopt_stored_layout(operation=authority_operation)
         finally:
             event.remove(objects.engine, "before_cursor_execute", fail_index_write)
 
@@ -172,25 +181,27 @@ def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(tmp_path: Pa
         assert day_counted_rows(objects, _BUCKET) == 0
 
         resumed = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        resumed.adopt_stored_layout()
-        loaded = resumed.load()
+        resumed.adopt_stored_layout(operation=authority_operation)
+        loaded = resumed.load(operation=authority_operation)
 
         assert {row.transaction_id for row in loaded.values()} == {row.transaction_id for row in rows}
         assert not _list_is_stored(objects)
         assert day_counted_rows(objects, _BUCKET) == _ROW_COUNT
 
 
-def test_a_list_naming_a_row_that_is_not_stored_indexes_every_stored_row(tmp_path: Path) -> None:
+def test_a_list_naming_a_row_that_is_not_stored_indexes_every_stored_row(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A listed id with no row was already skipped by every read; the move keeps exactly the readable ledger."""
     rows = _rows()
     listed = (*sorted(row.transaction_id for row in rows), "f" * 64)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         objects = profile.repository
-        _store_as_membership_list(objects, rows, listed=listed)
+        _store_as_membership_list(objects, rows, listed=listed, operation=authority_operation)
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        repository.adopt_stored_layout()
-        loaded = repository.load()
+        repository.adopt_stored_layout(operation=authority_operation)
+        loaded = repository.load(operation=authority_operation)
         indexed = all_date_index_rows(repository)
 
     assert dict(loaded.transactions) == {row.transaction_id: row for row in rows}

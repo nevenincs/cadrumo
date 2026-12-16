@@ -220,7 +220,10 @@ def _persist_390_draft(
     # The seeded revision stands in for a calculation, which makes it the work unit's current one.
     work_unit = work_unit.model_copy(update={"current_calculation_revision_id": revision_id})
     work_unit_repository.save(upsert_work_unit(work_unit_repository.load(), work_unit))
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
+    calculation_repository.save(
+        upsert_calculation_revision(calculation_repository.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision_id
 
 
@@ -475,14 +478,16 @@ def _seed_source_filing_record_without_import_flow(
                 filing_instance_evidence=None,
                 source_provenance=(),
             ),
+            authority=operation,
         ),
+        operation=operation,
     )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
         calculation_revision_id=revision_id,
         filed_by="aeat-import-test",
     )
-    filings = filing_repository.load()
+    filings = filing_repository.load(operation=operation)
     filing_repository.save(
         upsert_filing_record(
             filings,
@@ -507,6 +512,7 @@ def _seed_source_filing_record_without_import_flow(
                 ),
             ),
         ),
+        operation=operation,
     )
 
 
@@ -545,14 +551,16 @@ def _clean_state_repair_verdict(
     )
 
 
-def test_cross_period_clean_state_blockers_remain_factual_without_recovery_prose() -> None:
+def test_cross_period_clean_state_blockers_remain_factual_without_recovery_prose(
+    *, operation: PinnedAuthorityOperation
+) -> None:
     evidence = _clean_state_repair_evidence(
         (CrossPeriodCleanStateBlocker.MISSING_EXPECTED_GROUP_MEMBER_ROSTER,),
         missing_member_nifs=(),
         unexpected_member_nifs=(),
     )
 
-    (finding,) = cross_period_clean_state_findings(_clean_state_repair_verdict(evidence))
+    (finding,) = cross_period_clean_state_findings(_clean_state_repair_verdict(evidence), authority=operation)
 
     assert finding.severity.value == "blocking"
     assert "missing_expected_group_member_roster" in str(finding.message_facts["blocker_codes"]).split("|")
@@ -739,7 +747,9 @@ def _seed_303_first_quarter(
                 filing_instance_evidence=None,
                 source_provenance=(),
             ),
-        )
+            authority=operation,
+        ),
+        operation=operation,
     )
     unit = unit.model_copy(update={"current_calculation_revision_id": revision_id})
     repositories.work_units.save(upsert_work_unit(repositories.work_units.load(), unit))

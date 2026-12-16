@@ -268,6 +268,7 @@ def register_profile_from_scripted_invocation(
             facts=facts,
             profile_create_context=profile_create_context,
             profile_decode_context=profile_decode_context,
+            authority=operation,
         )
 
     outcome, recovery_enrolled = _run_scripted_profile_creation(

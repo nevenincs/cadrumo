@@ -40,7 +40,7 @@ def test_an_enum_holds_exactly_the_codes_its_fact_declares(
     vocabulary: type[StrEnum],
     key: str,
 ) -> None:
-    assert {member.value for member in vocabulary} == resolve_form_codes(_FACT).codes(key)
+    assert {member.value for member in vocabulary} == resolve_form_codes(_FACT, authority=registry_authority).codes(key)
 
 
 @pytest.mark.parametrize("day", [date(year, 6, 30) for year in filing_year_envelope().years])
@@ -49,6 +49,8 @@ def test_the_modelo_349_enum_holds_exactly_the_claves_the_calculation_admits(
     day: date,
 ) -> None:
     letters = {member.value for member in IntracomOperationType}
-    assert letters == resolve_counterpart_operation_claves("349", effective_date=day)
-    keys = resolve_form_codes("detail-m349-m210-catalogues", effective_date=day).codes("m349.operation_keys")
+    assert letters == resolve_counterpart_operation_claves("349", effective_date=day, authority=registry_authority)
+    keys = resolve_form_codes("detail-m349-m210-catalogues", effective_date=day, authority=registry_authority).codes(
+        "m349.operation_keys"
+    )
     assert letters == keys

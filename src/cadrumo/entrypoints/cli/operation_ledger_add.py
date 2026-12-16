@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
+from typing import Final
 from uuid import UUID
 
 import typer
@@ -19,6 +20,7 @@ from ...application.ledger.ledger_add_contracts import (
     LEDGER_ADD_VALIDATION_REFUSAL_CODE,
     LedgerAddOperationResult,
     LedgerAddRequest,
+    LedgerAddValidationCode,
 )
 from ...application.ledger.transaction_projection import LedgerTransactionProjection
 from ...core.errors.hierarchy import InternalInvariantError
@@ -37,6 +39,14 @@ from ...domain.transactions.enums import (
 )
 from .common import bad
 
+#: The sentence this command words for each condition that obliges the operator
+#: to state a source jurisdiction. The application's add refusal names the
+#: condition by code; only the sentence is CLI-owned.
+SOURCE_JURISDICTION_REFUSAL_LOCALE_KEYS: Final[Mapping[LedgerAddValidationCode, str]] = {
+    "source_jurisdiction_required_irnr": "cli.ledger.add.source_jurisdiction_required_irnr",
+    "source_jurisdiction_required_beckham": "cli.ledger.add.source_jurisdiction_required_beckham",
+}
+
 
 def handle_add_validation_refusal(
     completed: RegisteredOperationCompletion[LedgerAddOperationResult], profile_id: UUID
@@ -51,10 +61,10 @@ def handle_add_validation_refusal(
         )
         if invalid_refusal:
             raise invalid_completion_error(completed)
-        if projection.validation_code == "source_jurisdiction_required_irnr":
-            raise bad(tr("cli.ledger.add.source_jurisdiction_required_irnr"))
-        if projection.validation_code == "source_jurisdiction_required_beckham":
-            raise bad(tr("cli.ledger.add.source_jurisdiction_required_beckham"))
+        validation_code = projection.validation_code
+        refusal_key = None if validation_code is None else SOURCE_JURISDICTION_REFUSAL_LOCALE_KEYS.get(validation_code)
+        if refusal_key is not None:
+            raise bad(tr(refusal_key))
         detail = "; ".join(projection.validation_messages)
         raise bad(tr("cli.ledger.errors.command_input_invalid", details=detail))
 

@@ -28,9 +28,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[None]:
+def _authority_scope(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
     with validating_governed_facts(operation):
-        yield
+        yield operation
 
 
 _IVA_DECLARED = {
@@ -57,14 +57,20 @@ _NATURAL_PERSON = {"taxpayer_type.entity_type": "natural_person", **_IVA_DECLARE
         ("irpf.activity_kind", "sectorial"),
     ],
 )
-def test_an_activity_axis_without_categories_declares_economic_activity_income(path: str, value: str) -> None:
-    profile = taxpayer_profile_from_mapping({**_NATURAL_PERSON, path: value}, tax_id_default="12345678Z")
+def test_an_activity_axis_without_categories_declares_economic_activity_income(
+    path: str, value: str, _authority_scope: PinnedAuthorityOperation
+) -> None:
+    profile = taxpayer_profile_from_mapping(
+        {**_NATURAL_PERSON, path: value}, tax_id_default="12345678Z", authority=_authority_scope
+    )
 
-    assert profile.irpf_income_categories == frozenset({irpf_income_category_actividad_economica_token()})
-    assert taxpayer_model_is_declared(profile)
+    assert profile.irpf_income_categories == frozenset(
+        {irpf_income_category_actividad_economica_token(authority=_authority_scope)}
+    )
+    assert taxpayer_model_is_declared(profile, authority=_authority_scope)
 
 
-def test_explicit_categories_are_kept_as_declared() -> None:
+def test_explicit_categories_are_kept_as_declared(_authority_scope: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(
         {
             **_NATURAL_PERSON,
@@ -72,22 +78,24 @@ def test_explicit_categories_are_kept_as_declared() -> None:
             "irpf.estimation_regime": "directa_simplificada",
         },
         tax_id_default="12345678Z",
+        authority=_authority_scope,
     )
 
     assert {str(category) for category in profile.irpf_income_categories} == {"trabajo"}
 
 
-def test_without_an_activity_axis_the_categories_stay_undeclared() -> None:
-    profile = taxpayer_profile_from_mapping(_NATURAL_PERSON, tax_id_default="12345678Z")
+def test_without_an_activity_axis_the_categories_stay_undeclared(_authority_scope: PinnedAuthorityOperation) -> None:
+    profile = taxpayer_profile_from_mapping(_NATURAL_PERSON, tax_id_default="12345678Z", authority=_authority_scope)
 
     assert profile.irpf_income_categories == frozenset()
-    assert not taxpayer_model_is_declared(profile)
+    assert not taxpayer_model_is_declared(profile, authority=_authority_scope)
 
 
-def test_a_legal_entity_gets_no_irpf_category() -> None:
+def test_a_legal_entity_gets_no_irpf_category(_authority_scope: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(
         {"taxpayer_type.entity_type": "legal_entity", **_IVA_DECLARED, "irpf.activity_kind": "profesional"},
         tax_id_default="B00010017",
+        authority=_authority_scope,
     )
 
     assert profile.irpf_income_categories == frozenset()

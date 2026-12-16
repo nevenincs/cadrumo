@@ -149,6 +149,7 @@ def _load_verification_context(
         work_unit,
         retencion_ports=repos.retencion_observation_ports,
         stage=Modelo123CountAuthorityStage.VERIFY,
+        authority=operation,
     )
     return revisions, revisions_revision_id, target, work_unit
 
@@ -235,7 +236,7 @@ def _prepare_verification_profile(
         calculation_repository=repos.calculation,
         filing_repository=repos.filing,
         regimen_simplificado_applies=lambda: m303_regimen_simplificado_annual_summary_applies_to_profile(
-            taxpayer_profile_for_work(profile),
+            taxpayer_profile_for_work(profile, authority=operation), authority=operation
         ),
         operation=operation,
     )
@@ -310,7 +311,9 @@ def verify_modelo_revision_with_preconditions(
         return existing
 
     checked_profile = _prepare_verification_profile(target, work_unit, repos, operation)
-    taxpayer = taxpayer_profile_from_record(checked_profile.record, schema=operation.profile_schema())
+    taxpayer = taxpayer_profile_from_record(
+        checked_profile.record, schema=operation.profile_schema(), authority=operation
+    )
 
     inputs = _VerificationInputs(
         repos=repos,
@@ -392,7 +395,7 @@ def _evaluate_revision(
         missing_required=missing_required_casilla_ids,
     )
 
-    catalogue = repos.transaction.load()
+    catalogue = repos.transaction.load(operation=inputs.operation)
     report = build_verification_report(
         calculation_revision_id=target.calculation_revision_id,
         registry_snapshot_ref=target.registry_snapshot_ref,
@@ -558,6 +561,7 @@ def _prepare_publication(
                 work_unit=work_unit,
                 catalogue=catalogue,
                 repos=repos,
+                operation=operation,
             )
 
     finding_preconditions = project_verification_findings(
@@ -599,7 +603,9 @@ def _refresh_grant_profile(
     fresh_profile = _prepare_verification_profile(target, work_unit, inputs.repos, operation, migrate_schema=False)
     if fresh_profile.record == checked_profile.record:
         return inputs, fresh_profile
-    taxpayer = taxpayer_profile_from_record(fresh_profile.record, schema=operation.profile_schema())
+    taxpayer = taxpayer_profile_from_record(
+        fresh_profile.record, schema=operation.profile_schema(), authority=operation
+    )
     return replace(inputs, workflow_profile=taxpayer), fresh_profile
 
 
@@ -638,6 +644,7 @@ def _verified_revision_writes(
     work_unit: WorkUnit,
     catalogue: TransactionCatalogue,
     repos: VerificationRepositoryBundle,
+    operation: PinnedAuthorityOperation,
 ) -> SecureObjectWriteUnit:
     filing_snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=target.source_transaction_ids,
@@ -661,14 +668,16 @@ def _verified_revision_writes(
             "ledger_filing_evidence": filing_evidence,
         },
     )
-    updated_catalogue = upsert_calculation_revision(revisions, verified)
+    updated_catalogue = upsert_calculation_revision(revisions, verified, authority=operation)
     participation_writes = build_participation_writes(
         revision=verified,
         work_unit=work_unit,
         revision_state=CalculationRevisionState.VERIFICADO_COMPLETO,
         participation_index_repository=repos.participation_index,
     )
-    unit = repos.calculation.to_secure_object_write_unit(updated_catalogue, expected_revision_id=revisions_revision_id)
+    unit = repos.calculation.to_secure_object_write_unit(
+        updated_catalogue, expected_revision_id=revisions_revision_id, operation=operation
+    )
     return SecureObjectWriteUnit(
         writes=(*unit.writes, *participation_writes),
         assertions=unit.assertions,

@@ -513,6 +513,7 @@ class ProfilePreflightService:
                 ),
                 schema=self._schema,
                 effective_date=period.end_date,
+                authority=authority,
             )
         if requirement.state is ModeloScopedRequirementState.REQUIRED:
             return own

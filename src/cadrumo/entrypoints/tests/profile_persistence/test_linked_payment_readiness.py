@@ -52,7 +52,9 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
         yield profile.repository
 
 
-def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> str:
+def _received(
+    objects: SecureObjectRepository, number: str, issued_on: date, *, operation: PinnedAuthorityOperation
+) -> str:
     """Store a received invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
     with bundled_indexed_authority().operation() as operation:
         invoice = build_catalogue_invoice(
@@ -70,12 +72,15 @@ def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> 
             operation=operation,
         )
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    held = repository.load()
-    repository.save(InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}))
+    held = repository.load(operation=operation)
+    repository.save(
+        InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}),
+        operation=operation,
+    )
     return invoice.invoice_id
 
 
-def _payment(objects: SecureObjectRepository, key: str) -> str:
+def _payment(objects: SecureObjectRepository, key: str, *, operation: PinnedAuthorityOperation) -> str:
     """A business payment of 1.210,00 that states no base, cuota or tipo of its own."""
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         created = create_manual_transaction(
@@ -90,6 +95,7 @@ def _payment(objects: SecureObjectRepository, key: str) -> str:
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
     return created.ref.transaction_id
 
@@ -116,12 +122,14 @@ def _asked(objects: SecureObjectRepository, operation: PinnedAuthorityOperation,
 def test_linking_the_payment_to_its_received_invoice_stops_asking_it_for_base_cuota_and_tipo(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, issued_on: date
 ) -> None:
-    invoice_id = _received(objects, "R-201", issued_on)
-    payment = _payment(objects, "r-201")
+    invoice_id = _received(objects, "R-201", issued_on, operation=operation)
+    payment = _payment(objects, "r-201", operation=operation)
     before = _asked(objects, operation, payment)
 
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
-        link_manual_transaction_invoice(bucket_id=_BUCKET, transaction_id=payment, invoice_id=invoice_id, ports=ports)
+        link_manual_transaction_invoice(
+            bucket_id=_BUCKET, transaction_id=payment, invoice_id=invoice_id, ports=ports, operation=operation
+        )
 
     after = _asked(objects, operation, payment)
     assert before >= _INVOICE_FIGURES, before

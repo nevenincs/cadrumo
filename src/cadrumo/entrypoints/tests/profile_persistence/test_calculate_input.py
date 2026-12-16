@@ -314,7 +314,7 @@ def test_a_missing_cotizaciones_figure_is_disclosed_where_the_edition_limits_the
         birth_date=date(_MATERNIDAD_LIMITED_FILING_YEAR - 1, 6, 1),
         meses_madre_trabajo=tuple(range(1, 13)),
     )
-    descendant_overrides = dict(descendant_facts_from_list((child,)))
+    descendant_overrides = dict(descendant_facts_from_list((child,), authority=operation))
 
     with isolated_profile_storage_root(tmp_path=tmp_path), open_test_profile_session(_MATERNIDAD_BUCKET_ID):
         # Seeded through a detached WorkflowState, never a repository read:

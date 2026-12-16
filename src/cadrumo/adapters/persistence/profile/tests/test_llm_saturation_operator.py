@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
@@ -35,7 +36,7 @@ def test_operator_derive_persists_substrate_with_derived_provenance(
 ) -> None:
     repository, events = repositories
     gross = Decimal("121.00")
-    tx_id = seed_business(repository, amount=gross)
+    tx_id = seed_business(repository, amount=gross, operation=pinned_operation_for_tests())
 
     with ledger_ports_for_test(
         bucket_id=BUCKET,
@@ -60,7 +61,7 @@ def test_operator_derive_persists_substrate_with_derived_provenance(
     assert derivation.iva_amount == Decimal("21.00")
     assert derivation.result is not None
 
-    reloaded = repository.load().get(tx_id)
+    reloaded = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
     assert reloaded is not None
     assert reloaded.classified_by == "derived:iva-category"
     assert reloaded.business_classification is BusinessClassification.BUSINESS
@@ -74,7 +75,7 @@ def test_operator_derive_non_derivable_returns_reason_and_leaves_row_unmutated(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
 ) -> None:
     repository, events = repositories
-    tx_id = seed_business(repository)
+    tx_id = seed_business(repository, operation=pinned_operation_for_tests())
 
     with ledger_ports_for_test(
         bucket_id=BUCKET,
@@ -98,7 +99,7 @@ def test_operator_derive_non_derivable_returns_reason_and_leaves_row_unmutated(
     assert derivation.taxable_base is None
     assert derivation.note
 
-    reloaded = repository.load().get(tx_id)
+    reloaded = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
     assert reloaded is not None
     assert reloaded.iva_category is None
     assert reloaded.taxable_base is None
@@ -110,7 +111,7 @@ def test_operator_derive_refuses_non_business_row(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
 ) -> None:
     repository, events = repositories
-    tx_id = seed_unclassified(repository)
+    tx_id = seed_unclassified(repository, operation=pinned_operation_for_tests())
 
     with (
         pytest.raises(TransactionValidationError, match="business transaction"),
@@ -137,7 +138,7 @@ def test_operator_derive_zero_rated_category_derives_zero_iva(
 ) -> None:
     repository, events = repositories
     gross = Decimal("121.00")
-    tx_id = seed_business(repository, amount=gross)
+    tx_id = seed_business(repository, amount=gross, operation=pinned_operation_for_tests())
 
     with ledger_ports_for_test(
         bucket_id=BUCKET,

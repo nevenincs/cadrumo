@@ -219,7 +219,7 @@ def modelo_work_deadline_posture(
         close is unknown and the reference date is past its nominal close.
 
     See Also:
-        :func:`cadrumo.entrypoints.cli.modelo_rendering.work_unit_deadline_output_from_posture`:
+        :func:`cadrumo.entrypoints.cli.modelo_rendering.work_deadline_output_from_posture`:
             Converts the summary into operator-facing payloads and notices.
     """
     return modelo_deadline_posture(

@@ -150,7 +150,7 @@ def test_external_import_refuses_m303_without_complete_filing_evidence(
         )
 
     assert len(cr_repo.load(operation=operation)) == 0
-    assert len(fr_repo.load()) == 0
+    assert len(fr_repo.load(operation=operation)) == 0
 
 
 def test_amend_locally_filed_still_refused_after_import_path_exists(
@@ -210,7 +210,10 @@ def test_amend_locally_filed_still_refused_after_import_path_exists(
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified_revision))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), verified_revision, authority=operation),
+        operation=operation,
+    )
     locally_filed = seed_local_filing_record(
         work_unit=work_unit,
         revision_id=verified_revision.calculation_revision_id,
@@ -218,6 +221,7 @@ def test_amend_locally_filed_still_refused_after_import_path_exists(
         filing_repository=fr_repo,
         filed_at=T3,
         filed_by="operator-A",
+        authority=operation,
     )
     assert locally_filed.external_evidence is None
 
@@ -384,7 +388,10 @@ def test_calculation_revision_actions_refuse_a_foreign_work_unit(
             filing_instance_evidence=None,
             source_provenance=(),
         )
-        cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+        cr_repo.save(
+            upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+            operation=operation,
+        )
 
         with pytest.raises(CalculationRevisionNotFoundError), bundled_indexed_authority().operation() as operation:
             get_calculation_revision(

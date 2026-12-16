@@ -235,7 +235,7 @@ def test_export_modelo_303_stamps_the_development_identity_into_the_developer_he
         written = output_path.read_bytes()
         prefix_start = written.index(b"<T3030")
         # The all-zero values the development mock identity fact declares.
-        mock = development_mock_software_identity()
+        mock = development_mock_software_identity(authority=_authority_operation_for_test)
         assert written[prefix_start + 92 : prefix_start + 96] == b"0000"
         assert written[prefix_start + 100 : prefix_start + 109] == mock.developer_tax_id.encode("ascii")
         assert taxpayer_nif.encode("ascii") not in written[prefix_start + 100 : prefix_start + 109]

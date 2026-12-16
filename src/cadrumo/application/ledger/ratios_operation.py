@@ -213,7 +213,7 @@ class LedgerRatiosSetExecutor:
             if ratio is None:
                 raise ValueError("ratio must be a canonical decimal string")
             current = load_usage_ratio_profile(bucket_id=bucket_id, operation=operation)
-            current.with_ratio(category, ratio)
+            current.with_ratio(category, ratio, authority=operation)
             raw_afectacion = bound_raw_afectacion_ratio(
                 bucket_id=bucket_id,
                 profile_id=bucket_id,

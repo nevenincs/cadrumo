@@ -64,7 +64,7 @@ from cadrumo.domain.contribuyente.entity_type import EntityType
 from cadrumo.domain.contribuyente.inventory.records import InventoryLedgerDocument
 from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
 from cadrumo.domain.deadlines.models import IrpfEstimationRegime, IrpfIncomeCategory, IVARegime, TaxpayerProfile
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
@@ -366,6 +366,7 @@ def _receipt(invoice: ActivityInvoice, invoice_id: str | None) -> Transaction:
 def _invoice(invoice: ActivityInvoice, receipt_id: str) -> Invoice:
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice.number,
             "issued_at": invoice.issued,
@@ -412,6 +413,7 @@ def seed_activity_ledger(
     expenses: Iterable[ActivityExpense],
     *,
     inventory_book: bool = True,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Persist the activity's issued invoices with their linked receipts, its expense rows and its inventory book.
 
@@ -428,9 +430,11 @@ def seed_activity_ledger(
         rows.append(_receipt(item, invoice.invoice_id))
     rows.extend(_expense(expense) for expense in expenses)
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
-        TransactionCatalogue.from_transactions(rows)
+        TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
     )
-    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(build_invoice_catalogue(issued))
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).save(
+        build_invoice_catalogue(issued), operation=operation
+    )
     if inventory_book:
         InventoryLedgerRepository(objects=objects).save(
             InventoryLedgerDocument(ledgers=(closed_no_stock_ledger(YEAR),))

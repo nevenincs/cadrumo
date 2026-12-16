@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from click.testing import Result
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.user_profile.capabilities import CapabilitySource
@@ -53,6 +54,7 @@ def _isolated_backend(tmp_path: Path) -> Iterator[None]:
                 passphrase=_CREDENTIAL_INPUT,
                 profile_create_context=operation.profile_create_context(),
                 profile_decode_context=operation.profile_decode_context(),
+                authority=pinned_operation_for_tests(),
             )
             # Registration closes its own session, so the profile is LOCKED and every
             # verb below refuses with "you are not logged in". Logging in derives the

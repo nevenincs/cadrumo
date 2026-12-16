@@ -32,6 +32,7 @@ from ....core.field_grounding import FieldGroundingOutcome
 from ....core.field_origin import FieldOrigin
 from ....core.provenance_stamp import LOCAL_TRANSPORT_LABEL
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.iva.regime_legend import resolve_regime_legends
 
 # The MODULE object, not names from it: the tests below scope an attribute
@@ -118,7 +119,8 @@ def _reader_unavailable_ports() -> InvoiceDraftExtractionPorts:
     ) -> InvoiceDraft:
         raise InvoiceDraftReaderUnavailableError(_ReaderUnavailableForTestError("reader unavailable"))
 
-    def structured_reader_was_not_expected(data: bytes) -> StructuredInvoiceRecord:
+    def structured_reader_was_not_expected(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
+        del authority
         raise AssertionError("the structured reader is not part of this text-reader case")
 
     def vision_reader_was_not_expected(

@@ -244,7 +244,7 @@ def _assert_created_record(
         operation=case.operation,
     )
     assert record.state is _EXPECTED_STATE[case.definition_id]
-    assert result == M145CommunicationRecordProjection.from_record(record)
+    assert result == M145CommunicationRecordProjection.from_record(record, authority=case.operation)
     return record
 
 
@@ -268,7 +268,7 @@ def _assert_validated_record(
         ports=case.ports,
         operation=case.operation,
     )
-    assert result == M145CommunicationValidationProjection.from_result(expected)
+    assert result == M145CommunicationValidationProjection.from_result(expected, authority=case.operation)
     return None
 
 
@@ -288,7 +288,7 @@ def _assert_exported_record(
         operation=case.operation,
         actor=_ACTOR,
     )
-    assert result == M145CommunicationExportProjection.from_result(expected)
+    assert result == M145CommunicationExportProjection.from_result(expected, authority=case.operation)
     assert history_port.proposed is not None
     assert history_port.proposed != case.history_before
     return case.record_before
@@ -307,7 +307,7 @@ def _assert_transitioned_record(
         operation=case.operation,
     )
     assert record.state is _EXPECTED_STATE[case.definition_id]
-    assert result == M145CommunicationRecordProjection.from_record(record)
+    assert result == M145CommunicationRecordProjection.from_record(record, authority=case.operation)
     return record
 
 

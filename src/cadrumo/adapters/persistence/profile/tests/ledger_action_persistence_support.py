@@ -35,7 +35,7 @@ from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from .....domain.currency.service import CurrencyNormalizationService
-from .....domain.invoices.enums import IvaRate, PaymentStatus
+from .....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import InvoiceKind
 from .....domain.modelos.calculation_revision import (
@@ -99,6 +99,7 @@ def create_manual_row(
     amount: _Decimal | None = None,
     booked_date: _date | None = None,
     occurred_at: _datetime | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[TransactionCatalogueRepository, BucketEventHistoryRepository, ManualLedgerTransactionResult]:
     # Import lazily because ``ledger_action_create_support`` imports this module
     # for the shared repository and invoice fixtures.
@@ -125,6 +126,7 @@ def create_manual_row(
             ),
             ports=ports,
             occurred_at=resolved_occurred_at,
+            operation=operation,
         )
     return transaction_repository, event_repository, created
 
@@ -140,6 +142,7 @@ def _purchase_invoice() -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED,
             "bucket_id": BUCKET_ID,
             "invoice_number": "P-2026-001",
@@ -289,6 +292,7 @@ def _persist_verified_revision_citing_transaction(
     WorkUnitCatalogueRepository(objects=objects).save(build_work_unit_catalogue((work_unit,)))
     CalculationRevisionCatalogueRepository(objects=objects).save(
         CalculationRevisionCatalogue(revisions={revision_id: revision}),
+        operation=operation,
     )
 
 
@@ -320,6 +324,7 @@ def import_ledger_source(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerSourceImportResult:
     """Import one source through the prepare and persist boundaries the registered operation uses."""
     return persist_prepared_ledger_source_import(
@@ -327,4 +332,5 @@ def import_ledger_source(
         transaction_repository=transaction_repository,
         bucket_event_repository=bucket_event_repository,
         currency_normalizer=currency_normalizer,
+        operation=operation,
     )

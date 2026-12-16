@@ -29,7 +29,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketActorLabel
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
 from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_stored_invoice_id
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -71,6 +71,7 @@ from .invoice_unlink import (
     unlink_manual_transaction_invoice,
 )
 from .manual_read import ledger_transaction_result_payload
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_UNLINK_OPERATION_DEFINITION_ID = "ledger.unlink"
@@ -232,7 +233,7 @@ class LedgerUnlinkExecutor:
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
             transaction_id = await asyncio.to_thread(
-                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository, operation=operation
             )
             invoice_id = await asyncio.to_thread(_resolved_invoice_id, payload.invoice_id, ports, bucket_id)
         except (TransactionIdPrefixError, TransactionNotFoundError, InvoiceLookupRefusedError):
@@ -252,6 +253,7 @@ class LedgerUnlinkExecutor:
                     actor=actor,
                     source_command=_SOURCE_COMMAND,
                     ports=ports,
+                    operation=operation,
                 )
 
         async def commit() -> LedgerUnlinkResult | InvoiceUnlinkRefusedError:
@@ -265,8 +267,14 @@ class LedgerUnlinkExecutor:
                 except InvoiceUnlinkRefusedError as refusal:
                     await context.events.effect(OperationEffect.NONE)
                     return refusal
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The repository refused a row before storing any byte of the one co-commit.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
-                unlinked = _unlinked_result(payload, result, bucket_id=bucket_id, invoice_id=invoice_id, actor=actor)
+                unlinked = _unlinked_result(
+                    payload, result, bucket_id=bucket_id, invoice_id=invoice_id, actor=actor, authority=operation
+                )
                 _check_result_size(LedgerUnlinkExecutionResult(result=unlinked))
                 return unlinked
 
@@ -293,10 +301,11 @@ def _unlinked_result(
     bucket_id: str,
     invoice_id: str,
     actor: str,
+    authority: GovernedFactSource,
 ) -> LedgerUnlinkResult:
     """Copy the canonical unlinked row through the bounded public projection."""
     canonical = ledger_transaction_result_payload(
-        build_manual_ledger_result(bucket_id, result.transaction, result.bucket_event_ids)
+        build_manual_ledger_result(bucket_id, result.transaction, result.bucket_event_ids), authority=authority
     )
     if canonical.bucket_id != bucket_id or result.transaction.transaction_id != canonical.transaction_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

@@ -23,6 +23,7 @@ from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.application.ledger.tests.manual_transaction_support import create_manual_transaction
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.categories.spending_category_catalogue import spending_category_tokens
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 
@@ -88,6 +89,7 @@ def allocation_profile_and_transaction(
                 ),
                 ports=ports,
                 occurred_at=datetime(2026, 4, 15, 12, tzinfo=UTC),
+                operation=authority_operation,
             )
             transaction_id = created.transaction.transaction_id
         finally:
@@ -173,3 +175,69 @@ def test_allocate_whole_number_pct_shows_percent_context(
     assert result.exit_code != 0, result.output
     assert "50" in result.output
     assert "5000%" in result.output
+
+
+def test_allocate_unknown_category_is_refused_by_the_operation_with_an_accepted_example(
+    allocation_profile_and_transaction: tuple[NativeCliProfileFixture, str],
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The operation reads the spending catalogue under its pinned authority and refuses a compound guess.
+
+    The observed mistake was a family-prefixed key, so the rendered sentence names the rejected value
+    and one accepted id; asserted on the rendered output so a translation that drops either fails here.
+    """
+    profile, transaction_id = allocation_profile_and_transaction
+    accepted = {category.value for category in spending_category_tokens(authority=authority_operation)}
+    result = _invoke(
+        profile,
+        [
+            "app",
+            "ledger",
+            "allocate",
+            transaction_id,
+            "--business-pct",
+            "0.5",
+            "--category-id",
+            "office:material_oficina",
+        ],
+    )
+
+    assert result.exit_code != 0, result.output
+    assert "Traceback" not in result.output
+    assert "office:material_oficina" in result.output
+    assert any(category in result.output for category in accepted), result.output
+    # Refused before any write: the row keeps its unallocated classification.
+    assert _allocate(profile, transaction_id, "1.0")["category_id"] is None
+
+
+def _allocate_category(profile: NativeCliProfileFixture, transaction_id: str, category: str) -> dict[str, Any]:
+    result = _invoke(
+        profile,
+        [
+            "--format",
+            "json",
+            "app",
+            "ledger",
+            "allocate",
+            transaction_id,
+            "--business-pct",
+            "1.0",
+            "--category-id",
+            category,
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)["result"]["transaction"]
+
+
+def test_allocate_known_category_is_written_and_a_blank_one_names_no_category(
+    allocation_profile_and_transaction: tuple[NativeCliProfileFixture, str],
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The positive control beside the refusal; whitespace is an operator typing nothing, not a refusal."""
+    profile, transaction_id = allocation_profile_and_transaction
+    known = spending_category_tokens(authority=authority_operation)[0].value
+
+    assert _allocate_category(profile, transaction_id, known)["category_id"] == known
+    # A blank flag names no category, so the allocation leaves the one already written.
+    assert _allocate_category(profile, transaction_id, "   ")["category_id"] == known

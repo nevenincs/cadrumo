@@ -9,6 +9,8 @@ import pytest
 from pydantic import SecretStr
 
 from ......core.config import Settings
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..clave_movil import ClaveMovilAuthProvider
 from ..clave_movil_support import ClaveMovilConfigurationError
 from .clave_movil_support import CLAVE_SURFACE, clave_movil_run
@@ -65,16 +67,18 @@ def _provider(
     return ClaveMovilAuthProvider(settings)
 
 
-def _drive(provider: ClaveMovilAuthProvider, page: _RecordingPage, identity: str) -> None:
-    clave_movil_run(provider._drive_non_qr_fallback(page, identity))
+def _drive(
+    provider: ClaveMovilAuthProvider, page: _RecordingPage, identity: str, *, authority: GovernedFactSource
+) -> None:
+    clave_movil_run(provider._drive_non_qr_fallback(page, identity, authority=authority))
 
 
-def test_nie_types_soporte_and_never_touches_the_dni_date(tmp_path: Path) -> None:
+def test_nie_types_soporte_and_never_touches_the_dni_date(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     provider = _provider(tmp_path, nie_soporte=_SOPORTE)
     page = _RecordingPage()
     timeout = provider._navigation_timeout_ms
 
-    _drive(provider, page, _NIE)
+    _drive(provider, page, _NIE, authority=operation)
 
     surface = CLAVE_SURFACE
     assert page.calls == [
@@ -88,12 +92,12 @@ def test_nie_types_soporte_and_never_touches_the_dni_date(tmp_path: Path) -> Non
     ]
 
 
-def test_dni_types_the_date_and_never_touches_the_soporte(tmp_path: Path) -> None:
+def test_dni_types_the_date_and_never_touches_the_soporte(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     provider = _provider(tmp_path, dni_fecha=_FECHA)
     page = _RecordingPage()
     timeout = provider._navigation_timeout_ms
 
-    _drive(provider, page, _DNI)
+    _drive(provider, page, _DNI, authority=operation)
 
     surface = CLAVE_SURFACE
     assert page.calls == [
@@ -107,13 +111,15 @@ def test_dni_types_the_date_and_never_touches_the_soporte(tmp_path: Path) -> Non
     ]
 
 
-def test_nie_without_soporte_refuses_before_typing_contraste_or_continuing(tmp_path: Path) -> None:
+def test_nie_without_soporte_refuses_before_typing_contraste_or_continuing(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     provider = _provider(tmp_path)
     page = _RecordingPage()
     timeout = provider._navigation_timeout_ms
 
     with pytest.raises(ClaveMovilConfigurationError):
-        _drive(provider, page, _NIE)
+        _drive(provider, page, _NIE, authority=operation)
 
     surface = CLAVE_SURFACE
     assert page.calls == [

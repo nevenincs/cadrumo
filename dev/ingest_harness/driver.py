@@ -37,6 +37,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .field_mapping import expand_document_slots, project_emission
 from .key import IngestCorpusDocument, corpus_root
 from .result import EngineRoute, HarnessModelTier, PipelineStage, ResultRow, Scored, build_result_row
@@ -64,7 +66,7 @@ def _document_path(document: IngestCorpusDocument) -> Path:
     return path
 
 
-def read_structured_draft(document: IngestCorpusDocument) -> dict[str, Any]:
+def read_structured_draft(document: IngestCorpusDocument, *, authority: GovernedFactSource) -> dict[str, Any]:
     """Read one structured document through the product's own parser.
 
     Deterministic and model-free: the structured readers recover values from the
@@ -73,6 +75,7 @@ def read_structured_draft(document: IngestCorpusDocument) -> dict[str, Any]:
 
     Args:
         document: The corpus document to read.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The draft as a plain mapping of field name to value, which is what the
@@ -89,7 +92,7 @@ def read_structured_draft(document: IngestCorpusDocument) -> dict[str, Any]:
 
     path = _document_path(document)
     try:
-        parsed = parse_einvoice_document(path.read_bytes())
+        parsed = parse_einvoice_document(path.read_bytes(), authority=authority)
     except Exception as error:
         raise DriverError(f"{document.doc_id}: the structured reader refused it: {error}") from error
 
@@ -106,6 +109,7 @@ def measure_structured_document(
     key_sha256: str,
     model_identity: str = "deterministic-structured-reader",
     model_revision: str = "n/a",
+    authority: GovernedFactSource,
 ) -> ResultRow:
     """Drive one structured document and return its scored row.
 
@@ -117,6 +121,7 @@ def measure_structured_document(
             deterministic reader, because no model answers on this lane and a
             row claiming one would misattribute the result.
         model_revision: Recorded alongside it.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         The :class:`ResultRow` for this document.
@@ -128,7 +133,7 @@ def measure_structured_document(
             not the key's own.
     """
     expanded = expand_document_slots(document)
-    emitted = project_emission(expanded, read_structured_draft(document))
+    emitted = project_emission(expanded, read_structured_draft(document, authority=authority))
     scoring = score_emission(document=expanded, emitted=emitted)
 
     return build_result_row(

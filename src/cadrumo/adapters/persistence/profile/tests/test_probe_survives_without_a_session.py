@@ -41,6 +41,7 @@ from cadrumo.application.auth.operator_probes import live_auth_identity_state
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -63,8 +64,8 @@ class _CertificateHealth:
 
 
 class _ClaveIdentity:
-    def classify(self, raw: str) -> ClaveIdentityObservation:
-        del raw
+    def classify(self, raw: str, *, authority: GovernedFactSource) -> ClaveIdentityObservation:
+        del raw, authority
         return ClaveIdentityObservation(kind="DNI")
 
 

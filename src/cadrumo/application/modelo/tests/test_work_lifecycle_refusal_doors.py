@@ -20,7 +20,6 @@ from ..work_address_errors import ModeloWorkSelectorContradictionError
 from ..work_lifecycle_refusal_failures import (
     amendment_duplicate_failure,
     amendment_unchanged_failure,
-    ceded_modelo_failure,
     selector_incoherent_failure,
 )
 from ..work_selection import ModeloWorkSelectorRequest, select_modelo_work_resolution
@@ -82,15 +81,6 @@ def test_a_mutation_refused_without_its_unit_leaves_the_unit_to_the_operator() -
     assert verdict.action is not None
     assert verdict.action.action_id == "operator.modelo.work.status"
     assert set(verdict.missing_argument_names) == {"work_unit_id"}
-
-
-def test_a_ceded_modelo_refusal_is_terminal() -> None:
-    error = WorkUnitMutationRefusedError(context={"modelo": "x"}, precondition_failure=ceded_modelo_failure("x"))
-
-    verdict = _verdict(error)
-    assert verdict.action is None
-    assert verdict.no_recovery_outcome is not None
-    assert verdict.no_recovery_outcome.value == "terminal"
 
 
 def test_a_revision_state_refusal_opens_the_unit_revisions_bound_to_it() -> None:

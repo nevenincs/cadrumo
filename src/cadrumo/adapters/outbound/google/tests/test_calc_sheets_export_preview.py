@@ -12,8 +12,10 @@ import textwrap
 from collections.abc import Callable
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.storage.calc_sheets.engine import build_export_plan
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calc_sheets_apply import (
     new_target_export_preview,
     plan_value_payload,
@@ -27,15 +29,15 @@ from ._calc_sheets_support import modelo_130_first_quarter_snapshot
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 
-def _m130_plan():
-    return build_export_plan(modelo_130_first_quarter_snapshot())
+def _m130_plan(*, authority: GovernedFactSource):
+    return build_export_plan(modelo_130_first_quarter_snapshot(), authority=authority)
 
 
 class TestNewTargetPreview:
     """A target with nothing on Drive yet previews as all-new, nothing to clear."""
 
     def test_every_value_cell_previews_as_changed_and_nothing_is_stale(self) -> None:
-        plan = _m130_plan()
+        plan = _m130_plan(authority=pinned_operation_for_tests())
         preview = new_target_export_preview(plan)
 
         assert preview.spreadsheet_exists is False
@@ -103,7 +105,7 @@ class TestPreviewNeverWrites:
     def test_preview_needs_no_remote_service_and_inventories_only_a_new_document(self) -> None:
         from .....tests.google_credentials import unused_google_credentials
 
-        plan = _m130_plan()
+        plan = _m130_plan(authority=pinned_operation_for_tests())
         result = preview_export_plan(plan, credentials=unused_google_credentials(), root_folder_id="local-root-id")
         assert result.spreadsheet_exists is False
         assert result.spreadsheet_id is None

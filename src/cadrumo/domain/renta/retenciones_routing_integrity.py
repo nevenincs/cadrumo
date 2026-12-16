@@ -50,7 +50,7 @@ class M130RetencionesRoute:
 def _registry_m130_retenciones_route(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M130RetencionesRoute:
     """Resolve the route declaration in force for the filing period ending on ``effective_date``, without a fallback."""
     selected_authority = require_governed_fact_authority(authority, subject="Renta route")
@@ -87,9 +87,7 @@ def _registry_m130_retenciones_route(
     )
 
 
-def resolve_m130_retenciones_route(
-    *, effective_date: date, authority: GovernedFactSource | None = None
-) -> M130RetencionesRoute:
+def resolve_m130_retenciones_route(*, effective_date: date, authority: GovernedFactSource) -> M130RetencionesRoute:
     """Return the route in force for the filing period ending on ``effective_date``, for binding projection."""
     return _registry_m130_retenciones_route(effective_date=effective_date, authority=authority)
 
@@ -101,6 +99,7 @@ def check_m130_retenciones_output_casilla(
     revision_binding_ids: frozenset[BindingId] = frozenset(),
     *,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> list[str]:
     """Assert a selected route output endpoint exists when its binding is declared.
 
@@ -110,7 +109,7 @@ def check_m130_retenciones_output_casilla(
     """
     try:
         with reading_dated_facts_below_support():
-            route = _registry_m130_retenciones_route(effective_date=date(filing_year, 12, 31))
+            route = _registry_m130_retenciones_route(effective_date=date(filing_year, 12, 31), authority=authority)
     except GovernedFactNotApplicableError:
         # No route is declared for that ejercicio, so there is no output endpoint to assert.
         return []
@@ -129,7 +128,7 @@ def check_m130_retenciones_output_casilla(
 
 
 def m130_retenciones_output_redirect(
-    revision: ModeloRevision, authority: GovernedFactSource | None, effective_date: date
+    revision: ModeloRevision, authority: GovernedFactSource, effective_date: date
 ) -> dict[BindingId, tuple[CasillaId, ...]]:
     """Return the routed binding of ``revision`` and the output casilla the route in force on ``effective_date`` writes.
 

@@ -19,9 +19,9 @@ from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.i18n.render import tr
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
@@ -133,10 +133,10 @@ def ledger_list_row(
     scope_words = iva_scope_words(transaction, language, operation=operation)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
-    payee_offer = public_payee_classification(transaction)
+    payee_offer = public_payee_classification(transaction, authority=operation)
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
-            ledger_transaction_payload(transaction), language=language
+            ledger_transaction_payload(transaction, authority=operation), language=language
         ),
         review_status=ledger_transaction_review_status(transaction),
         takes_expense_category=movement_takes_expense_category(transaction, lookup),
@@ -163,7 +163,9 @@ def ledger_list_row(
     )
 
 
-def listed_movement_invoices(transactions: Sequence[Transaction], *, ports: LedgerReadPorts) -> InvoiceCatalogue:
+def listed_movement_invoices(
+    transactions: Sequence[Transaction], *, ports: LedgerReadPorts, operation: PinnedAuthorityOperation
+) -> InvoiceCatalogue:
     """Read, by key, the invoices the listed ``transactions`` are linked to from either record.
 
     A link is one fact stored on both records, and a record written before the
@@ -178,7 +180,7 @@ def listed_movement_invoices(transactions: Sequence[Transaction], *, ports: Ledg
     )
     wanted = {transaction.invoice_id for transaction in transactions if transaction.invoice_id is not None}
     wanted.update(invoice_id for invoice_ids in citing.values() for invoice_id in invoice_ids)
-    return ports.invoice_repository.load_by_ids(sorted(wanted)) if wanted else InvoiceCatalogue()
+    return ports.invoice_repository.load_by_ids(sorted(wanted), operation=operation) if wanted else InvoiceCatalogue()
 
 
 def listed_movement_withholding(
@@ -200,17 +202,19 @@ def listed_movement_withholding(
     repository = ports.transaction_repository
     paying = {transaction_id for invoice in invoices.values() for transaction_id in invoice.linked_transaction_ids}
     if isinstance(repository, InvoiceCitingMovementsReaderProtocol):
-        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices))
+        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices), operation=ports.operation)
         paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
-        others = repository.load_by_ids(sorted(paying - set(listed))).transactions
-        movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()))
+        others = repository.load_by_ids(sorted(paying - set(listed)), operation=ports.operation).transactions
+        movements = TransactionCatalogue.from_transactions(
+            (*listed.values(), *others.values()), authority=ports.operation
+        )
     else:
-        movements = repository.load()
+        movements = repository.load(operation=ports.operation)
     found = received_invoice_movement_withholding(
         invoices,
         movements,
         bucket_id=bucket_id,
-        operation=ports.operation,
+        authority=ports.operation,
     )
     return {transaction_id: rows for transaction_id, rows in found.items() if transaction_id in listed}
 
@@ -308,12 +312,13 @@ class LedgerListExecutor:
                 ),
                 bucket_id=bucket_id,
                 ports=ports,
+                operation=operation,
             )
             if page.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             listed = tuple(item.transaction for item in page.results)
             # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
-            invoices = listed_movement_invoices(listed, ports=ports)
+            invoices = listed_movement_invoices(listed, ports=ports, operation=operation)
             withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
             return LedgerListProjection(
                 profile_id=payload.profile_id,

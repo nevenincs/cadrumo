@@ -437,7 +437,11 @@ class InvoiceLegalMention(RegistryToken):
             return value
         if isinstance(value, str):
             try:
-                resolved = resolve_invoice_legal_mention(value, today_madrid())
+                resolved = resolve_invoice_legal_mention(
+                    value,
+                    today_madrid(),
+                    authority=require_governed_fact_authority(None, subject="invoice legal-mention catalogue"),
+                )
                 return cls.from_registry(str(resolved))
             except RegistryValidationError as exc:
                 raise ValueError("InvoiceLegalMention is not declared by the scoped facts registry") from exc
@@ -463,17 +467,13 @@ _INVOICE_LEGAL_MENTION_FACT_ID = "iva-regime-legend-catalogue"
 def invoice_legal_mention_declarations(
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[InvoiceLegalMentionDeclaration, ...]:
     """Project the dated legal-mention vocabulary and semantics from the registry."""
-    selected = _invoice_legal_mention_authority(authority)
+    selected = require_governed_fact_authority(authority, subject="invoice legal-mention catalogue")
     values = _invoice_legal_mention_values(on_date, selected)
     order = _invoice_legal_mention_order(values)
     return tuple(_invoice_legal_mention_declaration(token, values) for token in order)
-
-
-def _invoice_legal_mention_authority(authority: GovernedFactSource | None) -> GovernedFactSource:
-    return require_governed_fact_authority(authority, subject="invoice legal-mention catalogue")
 
 
 def _invoice_legal_mention_values(on_date: date, authority: GovernedFactSource) -> Mapping[str, str]:
@@ -539,7 +539,7 @@ def resolve_invoice_legal_mention(
     value: str,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceLegalMention:
     """Return a typed invoice-mention token only when the registry accepts it."""
     if not isinstance(value, str):

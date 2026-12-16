@@ -18,6 +18,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..descendant import DescendantInfo
 from ..descendant_facts import (
@@ -182,25 +183,25 @@ def test_antitautology_without_custodia_full_minimo() -> None:
 
 
 class TestCustodiaCompartidaRoundtrip:
-    def test_cases(self) -> None:
+    def test_cases(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         d = DescendantInfo(birth_date=date(FILING_YEAR - 4, 3, 15), custodia_compartida=True)
-        facts = dict(descendant_facts_from_list((d,)))
-        reloaded = descendant_list_from_facts(facts)
+        facts = dict(descendant_facts_from_list((d,), authority=governed_fact_scope))
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert len(reloaded) == 1
         assert reloaded[0].custodia_compartida is True
 
         # When False, no fact key is written (the absent key defaults to False on reload).
         d = DescendantInfo(birth_date=date(FILING_YEAR - 4, 3, 15), custodia_compartida=False)
-        facts = dict(descendant_facts_from_list((d,)))
+        facts = dict(descendant_facts_from_list((d,), authority=governed_fact_scope))
         assert _CUSTODIA_FACT_KEY not in facts
 
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].custodia_compartida is False
 
         d = DescendantInfo(birth_date=date(FILING_YEAR - 4, 3, 15), custodia_compartida=True)
-        facts = dict(descendant_facts_from_list((d,)))
+        facts = dict(descendant_facts_from_list((d,), authority=governed_fact_scope))
         facts.pop(_CUSTODIA_FACT_KEY)
-        reloaded = descendant_list_from_facts(facts)
+        reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].custodia_compartida is False
 
 
@@ -210,7 +211,7 @@ class TestCustodiaCompartidaRoundtrip:
 
 
 class TestParseDescendienteFlagCustodia:
-    def test_cases(self) -> None:
+    def test_cases(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         for case_id, raw, expected in _PARSE_CUSTODIA_CASES:
-            d = parse_descendiente_flag(raw)
+            d = parse_descendiente_flag(raw, authority=governed_fact_scope)
             assert d.custodia_compartida is expected, case_id

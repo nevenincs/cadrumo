@@ -15,7 +15,7 @@ _RENTA_EXPENSE_POLICY_FACT_ID = "renta-expense-residence-policy"
 def renta_expense_policy_declarations(
     profile_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, str]:
     """Resolve the dated territorial-policy declarations for a filing year."""
     selected_authority = require_governed_fact_authority(authority, subject="Renta expense policy")

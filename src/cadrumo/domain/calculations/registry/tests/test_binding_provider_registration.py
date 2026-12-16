@@ -36,7 +36,7 @@ from ....iva.schema import (
     IvaLedgerObservationRole,
     IvaRateKind,
 )
-from ..authority import bundled_indexed_authority
+from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..binding_provider import BindingProvider
 from ..binding_provider_coordinates import absolute_coordinate_offenders
 from ..binding_provider_registration import (
@@ -178,13 +178,20 @@ def test_a_registration_without_a_validator_is_refused() -> None:
     )
 
 
-def test_a_well_formed_profile_binding_passes_its_enrolled_validator() -> None:
+def test_a_well_formed_profile_binding_passes_its_enrolled_validator(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     """The profile row enrols the profile gate, and a scalar text binding earns no diagnostic."""
     registration = registration_for(BindingSourceKind.PROFILE)
 
     assert registration.validator is validate_profile_binding
     assert validator_for(BindingSourceKind.PROFILE) is validate_profile_binding
-    assert validate_binding_selector_shape(_binding(ProfileProvider(profile_key="declarante.nif"))) == []
+    assert (
+        validate_binding_selector_shape(
+            _binding(ProfileProvider(profile_key="declarante.nif")), authority=registry_authority
+        )
+        == []
+    )
 
 
 @pytest.mark.parametrize("kind", sorted(_DEFERRED_KINDS, key=lambda kind: kind.value))
@@ -649,29 +656,33 @@ def _pagos_relation_provider(*source_casilla_ids: str) -> RelationPrefillProvide
     )
 
 
-def test_a_pagos_fraccionados_ingresados_fold_reading_its_result_pair_is_accepted() -> None:
+def test_a_pagos_fraccionados_ingresados_fold_reading_its_result_pair_is_accepted(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     """The fold reads each quarter's result and previously paid result, so two casillas validate."""
     binding = _binding(_pagos_relation_provider("19", "18"), op=BindingAggregationOp.PAGOS_FRACCIONADOS_INGRESADOS)
 
     assert validate_binding_against_registration(binding) == ()
-    assert validator_for(binding.source)(binding) == []
+    assert validator_for(binding.source)(binding, authority=registry_authority) == []
 
 
-def test_a_pagos_fraccionados_ingresados_fold_missing_the_previously_paid_casilla_is_refused() -> None:
+def test_a_pagos_fraccionados_ingresados_fold_missing_the_previously_paid_casilla_is_refused(
+    registry_authority: PinnedAuthorityOperation,
+) -> None:
     """With only the result casilla the earlier payment of a complementaria would be lost."""
     binding = _binding(_pagos_relation_provider("19"), op=BindingAggregationOp.PAGOS_FRACCIONADOS_INGRESADOS)
 
-    diagnostics = validator_for(binding.source)(binding)
+    diagnostics = validator_for(binding.source)(binding, authority=registry_authority)
 
     assert len(diagnostics) == 1
     assert "'pagos_fraccionados_ingresados' must read exactly 2 source casilla(s)" in diagnostics[0]
 
 
-def test_a_sum_fold_over_two_source_casillas_is_refused() -> None:
+def test_a_sum_fold_over_two_source_casillas_is_refused(registry_authority: PinnedAuthorityOperation) -> None:
     """A sum folds one casilla per filing; a second declared casilla would silently be dropped."""
     binding = _binding(_pagos_relation_provider("19", "18"), op=BindingAggregationOp.SUM)
 
-    diagnostics = validator_for(binding.source)(binding)
+    diagnostics = validator_for(binding.source)(binding, authority=registry_authority)
 
     assert len(diagnostics) == 1
     assert "'sum' must read exactly 1 source casilla(s)" in diagnostics[0]

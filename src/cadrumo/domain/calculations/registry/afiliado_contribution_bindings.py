@@ -17,6 +17,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from .errors import RegistryValidationError
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 
@@ -42,7 +43,7 @@ class AfiliadoContributionProvider(BaseModel):
         return self
 
 
-def validate_afiliado_contribution_binding(binding: BindingDefinition) -> list[str]:
+def validate_afiliado_contribution_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Keep the binding value contract aligned with the typed source field."""
     provider = binding.provider
     if not isinstance(provider, AfiliadoContributionProvider):

@@ -29,6 +29,7 @@ from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..metadata_projection import ModeloWorkMetadataSnapshot
 from ..work_create_operation import (
     MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+    MODELO_WORK_CREATE_CEDED_REFUSAL_CODE,
     MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
     ModeloWorkCreateProjection,
     ModeloWorkCreateRefusal,
@@ -76,7 +77,12 @@ def _context(registration, *, action: AccessAction = AccessAction.SUBMIT, admitt
     )
 
 
-def _receipt(condition: OperationTerminalCondition, effect: OperationEffect) -> OperationTerminalReceipt:
+def _receipt(
+    condition: OperationTerminalCondition,
+    effect: OperationEffect,
+    *,
+    refusal_code: str = MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE,
+) -> OperationTerminalReceipt:
     identity = OperationIdentity(
         operation_id="a" * 64,
         definition_id=MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
@@ -89,9 +95,7 @@ def _receipt(condition: OperationTerminalCondition, effect: OperationEffect) -> 
         effect=effect,
         settled_at=datetime(2026, 3, 10, tzinfo=UTC),
         result_ref="f" * 64 if condition is OperationTerminalCondition.SUCCEEDED else None,
-        refusal_ref=MODELO_WORK_CREATE_APPLICABILITY_REFUSAL_CODE
-        if condition is OperationTerminalCondition.REFUSED
-        else None,
+        refusal_ref=refusal_code if condition is OperationTerminalCondition.REFUSED else None,
         refusal_detail_ref="e" * 64 if condition is OperationTerminalCondition.REFUSED else None,
     )
 
@@ -174,6 +178,22 @@ def test_terminal_projector_distinguishes_success_reuse_rename_and_refusal() -> 
         refusal, _receipt(OperationTerminalCondition.REFUSED, OperationEffect.NONE)
     )
     assert isinstance(projected, ModeloWorkCreateProjection) and projected.outcome == refusal.outcome
+    ceded = project_modelo_work_create_result(
+        refusal,
+        _receipt(
+            OperationTerminalCondition.REFUSED, OperationEffect.NONE, refusal_code=MODELO_WORK_CREATE_CEDED_REFUSAL_CODE
+        ),
+    )
+    assert isinstance(ceded, ModeloWorkCreateProjection) and ceded.outcome == refusal.outcome
+    with pytest.raises(ValueError):
+        project_modelo_work_create_result(
+            refusal,
+            _receipt(
+                OperationTerminalCondition.REFUSED,
+                OperationEffect.NONE,
+                refusal_code="REFUSED_MODELO_PROFILE_READINESS",
+            ),
+        )
     with pytest.raises(ValueError):
         project_modelo_work_create_result(refusal, _receipt(OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE))
     source_unit = wizard_context_operation_unit()

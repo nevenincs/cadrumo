@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .scenario import (
@@ -71,7 +72,7 @@ def _received_invoice_identity(self: InvoiceSeedStage, item: ReceivedInvoice, st
 
 
 def _classify_received_transaction(
-    self: InvoiceSeedStage, item: ReceivedInvoice, stage: str, transaction_id: str
+    self: InvoiceSeedStage, item: ReceivedInvoice, stage: str, transaction_id: str, *, authority: GovernedFactSource
 ) -> None:
     """Classify received transaction."""
     if item.iva_rate and self._pending(f"classify:{item.key}"):
@@ -85,8 +86,8 @@ def _classify_received_transaction(
                     "--classification",
                     "BUSINESS",
                     "--deduction-kind",
-                    "domestic_investment" if is_investment_good(item) else "domestic_current",
-                    *investment_asset_args(item),
+                    "domestic_investment" if is_investment_good(item, authority=authority) else "domestic_current",
+                    *investment_asset_args(item, authority=authority),
                     "--counterparty-country",
                     "ES",
                     "--reaffirm",
@@ -193,7 +194,7 @@ class InvoiceSeedStage(SeedState):
         path.write_bytes(text_pdf_bytes((f"synthetic export-parity purchase evidence {item.key}",)))
         return path
 
-    def _received(self, item: ReceivedInvoice) -> None:
+    def _received(self, item: ReceivedInvoice, *, authority: GovernedFactSource) -> None:
         stage = f"ledger.received.{item.key}"
         evidence_id = self.receipt.identifiers.get(f"evidence:{item.key}")
         if evidence_id is None:
@@ -281,4 +282,4 @@ class InvoiceSeedStage(SeedState):
         if self._pending(f"link:{item.key}"):
             self._result(("app", "ledger", "link", transaction_id, "--invoice-id", invoice_id), stage=f"{stage}.link")
             self._complete(f"link:{item.key}")
-        _classify_received_transaction(self, item, stage, transaction_id)
+        _classify_received_transaction(self, item, stage, transaction_id, authority=authority)

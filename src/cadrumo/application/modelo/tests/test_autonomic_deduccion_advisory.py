@@ -293,6 +293,7 @@ def test_advisory_weighted_count_matches_calculate_path_candidate_count(
         schema=modelo_operation.profile_schema(),
         context=context,
         bucket_id=seeded_bucket,
+        authority=modelo_operation,
     )
     assert injected_index["renta_family.madrid_nacimiento_adopcion_eligible_count"] == Decimal("0")
 
@@ -304,5 +305,6 @@ def test_advisory_weighted_count_matches_calculate_path_candidate_count(
         _YEAR,
         following_periods=context.integer("madrid-birth-adoption-following-periods"),
         context=context,
+        authority=modelo_operation,
     )
     assert candidate_count == Decimal("0.5")

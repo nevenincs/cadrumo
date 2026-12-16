@@ -77,8 +77,8 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """
         ...
 
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
-        """Persist ``catalogue`` as the encrypted singleton object."""
+    def save(self, catalogue: CalculationRevisionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        """Persist ``catalogue`` as the encrypted singleton object, validated under ``operation``."""
         ...
 
     def to_secure_object_write_unit(
@@ -87,6 +87,7 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -114,8 +115,9 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
-        """Persist ``catalogue`` plus co-emitted secure-object writes atomically."""
+        """Persist ``catalogue`` plus co-emitted secure-object writes atomically, validated under ``operation``."""
         ...
 
 
@@ -140,19 +142,27 @@ class ModeloRecordCatalogueRepositoryProtocol(Protocol):
         """Return whether a modelo-record catalogue object has been persisted."""
         ...
 
-    def load(self) -> ModeloRecordCatalogue:
-        """Return the persisted :class:`ModeloRecordCatalogue` or an empty catalogue if absent."""
+    def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
+        """Return the persisted :class:`ModeloRecordCatalogue` or an empty catalogue if absent.
+
+        ``operation`` pins validation to the caller's registry generation.
+        """
         ...
 
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
-        """Return the catalogue and secure-object revision for guarded co-commit."""
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecordCatalogue, str]:
+        """Return the catalogue and secure-object revision for guarded co-commit, validated under ``operation``."""
         ...
 
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
-        """Persist ``catalogue`` as the encrypted singleton object."""
+    def save(self, catalogue: ModeloRecordCatalogue, *, operation: PinnedAuthorityOperation) -> None:
+        """Persist ``catalogue`` as the encrypted singleton object, validated under ``operation``."""
         ...
 
-    def mutate(self, mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue]) -> ModeloRecordCatalogue:
+    def mutate(
+        self,
+        mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> ModeloRecordCatalogue:
         """Apply ``mutation`` to the stored catalogue as one revision-guarded unit of work.
 
         On the port because the application needs it: the catalogue is a
@@ -166,6 +176,7 @@ class ModeloRecordCatalogueRepositoryProtocol(Protocol):
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> SecureObjectWrite:
         """Return the :class:`SecureObjectWrite` for ``catalogue`` without committing it.
 
@@ -186,6 +197,7 @@ class ModeloRecordCatalogueRepositoryProtocol(Protocol):
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist ``catalogue`` plus co-emitted secure-object writes atomically.
 

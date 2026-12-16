@@ -15,9 +15,11 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.aggregation import BindingSourceKind, RetencionScheme, counterpart_source_kind
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, CoreValidationError
 from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from .retenciones import (
     Modelo180PropertyEvidence,
@@ -136,6 +138,7 @@ class WithholdingProducer:
         *,
         cadence: WithholdingFilerCadence,
         source_catalogue_revision_id: str | None = None,
+        authority: GovernedFactSource,
     ) -> WithholdingEvidenceCaptureResult | None:
         """Capture evidence, or leave all persisted evidence untouched when omitted.
 
@@ -160,8 +163,8 @@ class WithholdingProducer:
             )
         if cadence.filing_year != command.recognition_evidence.applicable_year:
             raise WithholdingProducerError("filer_cadence_year_mismatch")
-        modelo = modelo_for(command.recognition_evidence.income_kind, command.scheme)
-        recognition = derive_withholding_recognition(command.recognition_evidence, modelo=modelo)
+        modelo = modelo_for(command.recognition_evidence.income_kind, command.scheme, authority=authority)
+        recognition = derive_withholding_recognition(command.recognition_evidence, modelo=modelo, authority=authority)
         if recognition.recognized_on.year != command.recognition_evidence.applicable_year:
             raise WithholdingProducerError("recognition_year_mismatch")
         scope = WithholdingWindowScope(
@@ -195,17 +198,20 @@ class WithholdingProducer:
                 allocated_withholding=command.retencion_amount,
                 allocated_settlement=command.settlement_amount,
             ),
-            retencion=RetencionObservation(
-                source_kind=command.source_kind,
-                source_object_id=command.source_object_id,
-                perceptor_nif=command.perceptor_nif,
-                perceptor_name=command.perceptor_name,
-                scheme=command.scheme,
-                taxable_base=command.taxable_base,
-                retencion_amount=command.retencion_amount,
-                accrued_on=recognition.recognized_on.isoformat(),
-                modelo_180_property=command.modelo_180_property,
-                modelo_193_capital=modelo_193_capital,
+            retencion=_governed_retencion(
+                RetencionObservation(
+                    source_kind=command.source_kind,
+                    source_object_id=command.source_object_id,
+                    perceptor_nif=command.perceptor_nif,
+                    perceptor_name=command.perceptor_name,
+                    scheme=command.scheme,
+                    taxable_base=command.taxable_base,
+                    retencion_amount=command.retencion_amount,
+                    accrued_on=recognition.recognized_on.isoformat(),
+                    modelo_180_property=command.modelo_180_property,
+                    modelo_193_capital=modelo_193_capital,
+                ),
+                authority=authority,
             ),
         )
         entries: tuple[WithholdingProjectionEntry, ...]
@@ -251,6 +257,14 @@ class WithholdingProducer:
         return WithholdingEvidenceCaptureResult(scope=scope, recognition=recognition, mutation=mutation)
 
 
+def _governed_retencion(observation: RetencionObservation, *, authority: GovernedFactSource) -> RetencionObservation:
+    """Admit the observation against the pinned catalogue, refusing before anything is written."""
+    try:
+        return validate_governed_model(observation, authority=authority)
+    except (ValueError, CoreValidationError) as exc:
+        raise WithholdingProducerError("governed_fact_refused") from exc
+
+
 def _require_counterpart_source(source_kind: BindingSourceKind) -> None:
     """Refuse any source provenance the retención aggregation cannot own."""
     try:
@@ -259,7 +273,7 @@ def _require_counterpart_source(source_kind: BindingSourceKind) -> None:
         raise WithholdingProducerError("unsupported_source_kind") from exc
 
 
-def modelo_for(income_kind: WithholdingIncomeKind, scheme: RetencionScheme) -> str:
+def modelo_for(income_kind: WithholdingIncomeKind, scheme: RetencionScheme, *, authority: GovernedFactSource) -> str:
     """Return the one grounded periodic modelo for a supported evidence kind."""
     allowed: tuple[RetencionScheme, ...]
     if income_kind is WithholdingIncomeKind.WORK:
@@ -283,7 +297,7 @@ def modelo_for(income_kind: WithholdingIncomeKind, scheme: RetencionScheme) -> s
         raise WithholdingProducerError("unsupported_income_projection")
     if scheme not in allowed:
         raise WithholdingProducerError("scheme_income_kind_mismatch")
-    modelo = modelo_for_income_kind(income_kind)
+    modelo = modelo_for_income_kind(income_kind, authority=authority)
     if modelo is None:
         raise WithholdingProducerError("unsupported_income_projection")
     return modelo

@@ -165,13 +165,13 @@ def iva_evidence_flow(
     if invoice_kind is None:
         return None
     if iva_category is None:
-        return flow_direction_for_invoice_kind(invoice_kind, effective_date=effective_date)
+        return flow_direction_for_invoice_kind(invoice_kind, effective_date=effective_date, authority=operation)
     if iva_category in registry_category_projection(
         "evidence_exempt", effective_date=effective_date, kind=invoice_kind, authority=operation
     ):
         return None
     return derive_flow_for_classification(
-        category=iva_category, invoice_direction=invoice_kind, effective_date=effective_date
+        category=iva_category, invoice_direction=invoice_kind, effective_date=effective_date, authority=operation
     )
 
 
@@ -212,6 +212,7 @@ def deductible_iva_evidence_gap(
     has_deduction_evidence: bool,
     revision_claims_ledger_iva: bool,
     effective_date: date,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether a row claims deductible IVA that its evidence cannot support.
 
@@ -225,7 +226,7 @@ def deductible_iva_evidence_gap(
     """
     if not revision_claims_ledger_iva:
         return False
-    if flow is None or not is_deducible_flow(flow, effective_date=effective_date):
+    if flow is None or not is_deducible_flow(flow, effective_date=effective_date, authority=operation):
         return False
     if has_deduction_evidence:
         return False
@@ -259,13 +260,14 @@ def _transaction_missing_evidence_flow(
     if flow is None:
         return None
     operation_date = transaction_operation_date(transaction)
-    if is_deducible_flow(flow, effective_date=operation_date):
+    if is_deducible_flow(flow, effective_date=operation_date, authority=operation):
         gap = deductible_iva_evidence_gap(
             flow=flow,
             iva_amount=transaction.iva_amount,
             has_deduction_evidence=_row_has_deduction_grade_evidence(transaction),
             revision_claims_ledger_iva=revision_claims_ledger_iva,
             effective_date=operation_date,
+            operation=operation,
         )
         return flow if gap else None
     if not _positive_iva_quota(transaction):
@@ -332,6 +334,7 @@ def missing_evidence_advisory_observations(
         revision_claims_ledger_iva: Whether the revision's registry revision
             declares IVA ledger bindings; see
             :func:`calculation_revision_claims_ledger_iva`.
+        operation: The pinned authority operation resolving the flow vocabulary.
 
     Returns:
         A tuple of non-blocking missing-evidence diagnostics, in input order.
@@ -346,7 +349,7 @@ def missing_evidence_advisory_observations(
         if flow is None:
             continue
         operation_date = transaction_operation_date(transaction)
-        if is_deducible_flow(flow, effective_date=operation_date):
+        if is_deducible_flow(flow, effective_date=operation_date, authority=operation):
             diagnostics.append(
                 _missing_evidence_diagnostic(
                     transaction,
@@ -361,7 +364,7 @@ def missing_evidence_advisory_observations(
                     ),
                 ),
             )
-        elif is_devengada_flow(flow, effective_date=operation_date):
+        elif is_devengada_flow(flow, effective_date=operation_date, authority=operation):
             diagnostics.append(
                 _missing_evidence_diagnostic(
                     transaction,

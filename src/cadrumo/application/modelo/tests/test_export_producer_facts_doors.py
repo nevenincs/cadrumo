@@ -156,33 +156,41 @@ def test_capital_goods_without_a_definitive_prorrata_are_an_operator_decision(
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_simplified_scope_the_profile_no_longer_states_names_the_declared_scenario() -> None:
+def test_a_simplified_scope_the_profile_no_longer_states_names_the_declared_scenario(
+    operation: PinnedAuthorityOperation,
+) -> None:
     facts = m303_filing_facts(filing_year=_YEAR)
     own_scope = facts.regimen_simplificado.scope_decision
-    catalogue = resolve_m303_regime_composition_catalogue()
+    catalogue = resolve_m303_regime_composition_catalogue(authority=operation)
     other = next(
         composition
         for composition in sorted(catalogue.all_compositions, key=str)
-        if m303_regime_composition_simplified_scope(composition) != own_scope.scope
+        if m303_regime_composition_simplified_scope(composition, authority=operation) != own_scope.scope
     )
     iva = m303_profile().model_copy(update={"regime_composition": M303RegimeComposition.from_registry(str(other))})
     profile = TaxpayerProfile(tax_id=TAXPAYER_TAX_ID, iva=iva, iva_regime=IVARegime("GENERAL"))
     with pytest.raises(M303FilingEvidenceError) as raised:
-        require_m303_regimen_simplificado_scope_matches_profile(filing_facts=facts, workflow_profile=profile)
+        require_m303_regimen_simplificado_scope_matches_profile(
+            filing_facts=facts, workflow_profile=profile, authority=operation
+        )
     failure = raised.value.precondition_failure
     assert failure is not None
     assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.regimen_scope_profile_divergence"
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_matching_simplified_scope_is_accepted() -> None:
+def test_a_matching_simplified_scope_is_accepted(operation: PinnedAuthorityOperation) -> None:
     facts = m303_filing_facts(filing_year=_YEAR)
     profile = TaxpayerProfile(tax_id=TAXPAYER_TAX_ID, iva=m303_profile(), iva_regime=IVARegime("GENERAL"))
-    require_m303_regimen_simplificado_scope_matches_profile(filing_facts=facts, workflow_profile=profile)
+    require_m303_regimen_simplificado_scope_matches_profile(
+        filing_facts=facts, workflow_profile=profile, authority=operation
+    )
 
 
 def _snapshot_error(
-    modelo: str, model_profile: GeneralFilingProfileFacts | Modelo111ProfileFacts
+    modelo: str,
+    model_profile: GeneralFilingProfileFacts | Modelo111ProfileFacts,
+    operation: PinnedAuthorityOperation,
 ) -> FilingProducerSnapshotError:
     with pytest.raises(FilingProducerSnapshotError) as raised:
         build_filing_producer_snapshot(
@@ -196,13 +204,16 @@ def _snapshot_error(
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=operation,
         )
     return raised.value
 
 
 @pytest.mark.usefixtures("operation")
-def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_door() -> None:
-    cause = _snapshot_error("111", Modelo111ProfileFacts(colegio_concertado=None))
+def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_door(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    cause = _snapshot_error("111", Modelo111ProfileFacts(colegio_concertado=None), operation)
     refusal = _producer_facts_refusal(_command(), cause)
     assert isinstance(refusal, ModeloProfileReadinessError)
     assert refusal.context is not None
@@ -219,8 +230,10 @@ def test_an_undeclared_colegio_concertado_reaches_the_operator_with_the_profile_
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_snapshot_design_fault_reaches_the_operator_as_the_terminal_integrity_refusal() -> None:
-    cause = _snapshot_error("222", GeneralFilingProfileFacts())
+def test_a_snapshot_design_fault_reaches_the_operator_as_the_terminal_integrity_refusal(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    cause = _snapshot_error("222", GeneralFilingProfileFacts(), operation)
     refusal = _producer_facts_refusal(_command(), cause)
     assert isinstance(refusal, ModeloExportDesignIntegrityError)
     assert refusal.context == {"cause": "snapshot_inconsistent", "calculation_revision_id": _REVISION_ID}

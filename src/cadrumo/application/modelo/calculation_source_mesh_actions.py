@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.aggregation import BindingSourceKind
@@ -13,6 +14,8 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.period import Period
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -119,22 +122,25 @@ def resolve_bucket_source_mesh(
         invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
         transaction_reader=memoized_transaction_repository,
     )
-    context = CalculationSourceContext(
-        bucket_id=work_unit.bucket_id,
-        work_unit_id=work_unit.work_unit_id,
-        modelo=work_unit.modelo,
-        filing_year=work_unit.filing_year,
-        period=work_unit.period,
-        revision=snapshot.revision,
-        caller_binding_values=dict(binding_values or {}),
-        caller_enum_binding_values=dict(enum_binding_values or {}),
-        caller_casilla_ids=frozenset(casilla_inputs or {}),
-        income_family_entry_digests=dict(income_family_entry_digests or {}),
-        caller_row_attestations=row_attestations,
-        m210_official_tipo_renta_code=m210_official_tipo_renta_code,
-        m210_gross_income_source_mode=m210_gross_income_source_mode,
-        profile=profile,
-        operation=ports.operation,
+    context = validate_governed_model(
+        CalculationSourceContext(
+            bucket_id=work_unit.bucket_id,
+            work_unit_id=work_unit.work_unit_id,
+            modelo=work_unit.modelo,
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            revision=snapshot.revision,
+            caller_binding_values=dict(binding_values or {}),
+            caller_enum_binding_values=dict(enum_binding_values or {}),
+            caller_casilla_ids=frozenset(casilla_inputs or {}),
+            income_family_entry_digests=dict(income_family_entry_digests or {}),
+            caller_row_attestations=row_attestations,
+            m210_official_tipo_renta_code=m210_official_tipo_renta_code,
+            m210_gross_income_source_mode=m210_gross_income_source_mode,
+            profile=profile,
+            operation=ports.operation,
+        ),
+        authority=ports.operation,
     )
 
     def resolve_declared(
@@ -181,6 +187,7 @@ def resolve_bucket_source_mesh(
     source_resolution = _source_resolution_excluding_iva_compensation(
         snapshot,
         merge_source_resolutions((resolve_ledger_iva(None), *family_resolutions)),
+        authority=ports.operation,
     )
     settlement = _prorrata_settlement_apportionment(
         snapshot,
@@ -199,6 +206,7 @@ def resolve_bucket_source_mesh(
         source_resolution = _source_resolution_excluding_iva_compensation(
             snapshot,
             merge_source_resolutions((resolve_ledger_iva(settlement), *family_resolutions)),
+            authority=ports.operation,
         )
     source_resolution = resolve_prorrata_regularizacion_sources(
         registry_snapshot=snapshot,
@@ -285,7 +293,7 @@ def _resolve_conditional_families(
                     calculation_repository=ports.calculation_repository,
                     filing_repository=ports.filing_repository,
                     regimen_simplificado_applies=m303_regimen_simplificado_annual_summary_applies_to_profile(
-                        taxpayer_profile_for_work(profile),
+                        taxpayer_profile_for_work(profile, authority=ports.operation), authority=ports.operation
                     ),
                     operation=ports.operation,
                 ),
@@ -299,7 +307,7 @@ def _resolve_conditional_families(
                 InventorySourceResolver(
                     inventory_repository=ports.inventory_repository,
                     claim_reads=InventoryClaimLedgerReads(
-                        transactions=ports.transaction_repository.load,
+                        transactions=partial(ports.transaction_repository.load, operation=ports.operation),
                         asset_revisions=lambda: ports.activity_asset_history_repository.load().revisions,
                     ),
                 ),
@@ -333,7 +341,7 @@ def _prorrata_settlement_apportionment(
     sources = {binding.source for binding in revision.bindings}
     if not {BindingSourceKind.LEDGER_IVA_AGGREGATION, BindingSourceKind.PRORRATA_REGULARIZACION} <= sources:
         return None
-    if work_unit.modelo == form_for_role("iva.periodic"):
+    if work_unit.modelo == form_for_role("iva.periodic", authority=ports.operation):
         return _periodic_settlement_apportionment(
             snapshot,
             work_unit,
@@ -347,7 +355,7 @@ def _prorrata_settlement_apportionment(
             relation_values=relation_values,
             filing_period_date=filing_period_date,
         )
-    if work_unit.modelo != form_for_role("iva.annual_summary"):
+    if work_unit.modelo != form_for_role("iva.annual_summary", authority=ports.operation):
         return None
     return _annual_summary_settlement_apportionment(snapshot, work_unit, ports=ports)
 
@@ -429,7 +437,7 @@ def _settlement_with_sector_definitives(
     """
     try:
         register = require_prorrata_register_coordinates_current(
-            ports.prorrata_register_repository.load(),
+            ports.prorrata_register_repository.load(operation=ports.operation),
             operation=ports.operation,
         )
     except (PersistenceDegradationError, ProrrataRegisterError):
@@ -443,15 +451,17 @@ def _settlement_with_sector_definitives(
 def _source_resolution_excluding_iva_compensation(
     snapshot: RegistrySnapshot,
     resolution: CalculationSourceResolution,
+    *,
+    authority: GovernedFactSource,
 ) -> CalculationSourceResolution:
     """Keep Modelo 303 prior-compensation owned exclusively by the IVA wallet."""
-    excluded_bindings = _iva_wallet_source_ids(snapshot)
+    excluded_bindings = _iva_wallet_source_ids(snapshot, authority=authority)
     if not _iva_wallet_sources_present(resolution, excluded_bindings=excluded_bindings):
         return resolution
     return _without_iva_wallet_sources(resolution, excluded_bindings=excluded_bindings)
 
 
-def _iva_wallet_source_ids(snapshot: RegistrySnapshot) -> frozenset[BindingId]:
+def _iva_wallet_source_ids(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> frozenset[BindingId]:
     """Resolve the binding identities owned by the IVA wallet.
 
     One set now answers both channels: the fold-value channel is keyed by the
@@ -461,6 +471,7 @@ def _iva_wallet_source_ids(snapshot: RegistrySnapshot) -> frozenset[BindingId]:
     return iva_wallet_owned_binding_ids_for_revision(
         modelo_id=snapshot.modelo.id,
         revision_id=snapshot.revision.id,
+        authority=authority,
     )
 
 
@@ -588,6 +599,7 @@ def _resolve_ledger_income_families(
             period=context.period,
             observation_repository=ports.observation_repository,
             filing_repository=ports.filing_repository,
+            operation=context.operation,
         )
 
     return (
@@ -703,7 +715,7 @@ def _resolve_observation_families(
             ForeignAssetsAggregationSourceResolver(
                 observations=foreign_asset_observations,
                 row_observations=foreign_asset_row_observations,
-                register_loader=ports.foreign_asset_register_repository.load,
+                register_loader=lambda: ports.foreign_asset_register_repository.load(operation=ports.operation),
             )
         ),
         resolve_declared(AtribucionMemberSourceResolver()),
@@ -742,7 +754,7 @@ def _modelo_202_instalment_resolver(
             observations=ports.observation_repository,
             work_units=ports.work_unit_repository.load,
             calculations=ports.calculation_repository,
-            transactions=ports.transaction_repository.load,
+            transactions=partial(ports.transaction_repository.load, operation=operation),
             activity_start_date=activity_start_date_for_bucket(bucket_id, profile_path_values_reader=path_values),
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),
@@ -784,6 +796,7 @@ def _resolve_cross_period_families(
                 excluded_binding_ids=iva_wallet_owned_binding_ids_for_revision(
                     modelo_id=snapshot.modelo.id,
                     revision_id=snapshot.revision.id,
+                    authority=ports.operation,
                 )
                 | held_sources_set_aside,
                 operation=ports.operation,

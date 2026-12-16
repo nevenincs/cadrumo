@@ -36,15 +36,15 @@ from .test_reconcile_value_comparison import (
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 
-def _receipt_exercise() -> int:
+def _receipt_exercise(operation: PinnedAuthorityOperation) -> int:
     """The exercise the shared Modelo 131 receipt declares, so a seeded unit's header agrees with it."""
-    receipt = receipt_for_m131(total_ingresar=Decimal("0"))
+    receipt = receipt_for_m131(total_ingresar=Decimal("0"), authority=operation)
     assert isinstance(receipt, Justificante)
     return receipt.period.filing_year
 
 
 def test_exact_revision_selection_and_historical_provenance(operation: PinnedAuthorityOperation) -> None:
-    exercise = _receipt_exercise()
+    exercise = _receipt_exercise(operation)
     unit = seed_work_unit(modelo="131", filing_year=exercise, period="1T")
     reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("500"), operation=operation)
     repository = CalculationRevisionCatalogueRepository()
@@ -62,7 +62,7 @@ def test_exact_revision_selection_and_historical_provenance(operation: PinnedAut
             "updated_at": filed.updated_at + timedelta(days=1),
         }
     )
-    repository.save(upsert_calculation_revision(catalogue, draft))
+    repository.save(upsert_calculation_revision(catalogue, draft, authority=operation), operation=operation)
 
     def prepare(revision_id: str | None = None):
         return prepare_parsed_justificante(
@@ -70,7 +70,7 @@ def test_exact_revision_selection_and_historical_provenance(operation: PinnedAut
             source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
             source_ref="test://receipt",
             actor="operator",
-            justificante=receipt_for_m131(total_ingresar=Decimal("600")),
+            justificante=receipt_for_m131(total_ingresar=Decimal("600"), authority=operation),
             operation=operation,
             calculation_revision_id=revision_id,
         )
@@ -106,14 +106,16 @@ def test_exact_revision_selection_and_historical_provenance(operation: PinnedAut
 
 
 def test_history_retains_stored_coordinates_after_authority_changes(operation: PinnedAuthorityOperation) -> None:
-    unit = seed_work_unit(modelo="131", filing_year=_receipt_exercise(), period="1T")
+    unit = seed_work_unit(modelo="131", filing_year=_receipt_exercise(operation), period="1T")
     prepared = prepare_parsed_justificante(
         work_unit=unit,
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
         source_ref="test://retired-law",
         actor="operator",
         # Another taxpayer's receipt: an identity disagreement is reported without a saved calculation.
-        justificante=receipt_for_m131(total_ingresar=Decimal("600")).model_copy(update={"tax_id": "00000001R"}),
+        justificante=receipt_for_m131(total_ingresar=Decimal("600"), authority=operation).model_copy(
+            update={"tax_id": "00000001R"}
+        ),
         operation=operation,
     )
     historic_ref = prepared.record.registry_snapshot_ref.model_copy(update={"revision_id": "retired-law"})
@@ -130,7 +132,7 @@ def test_optional_only_scope_discloses_zero_compared_fields(
 ) -> None:
     from .....application.modelo import reconciliation_comparison
 
-    exercise = _receipt_exercise()
+    exercise = _receipt_exercise(operation)
     unit = seed_work_unit(modelo="131", filing_year=exercise, period="1T")
     reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("600"), operation=operation)
     revision = CalculationRevisionCatalogueRepository().load(operation=operation).for_work_unit(unit.work_unit_id)[0]

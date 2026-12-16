@@ -56,6 +56,7 @@ from .....application.ledger.preconditions import LedgerPreconditionCondition, l
 from .....core.config import Settings
 from .....core.operator_action_enums import ActionEvidenceProvenance
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.iva.regime_legend import RegimeLegend
 from .....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from .....tests.pdf_fixtures import text_pdf_bytes
@@ -172,7 +173,7 @@ def invoice_draft_extraction_ports(
                 evidence_id,
                 bucket_id=bucket_id,
                 evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(bucket_id=bucket_id),
-                invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(),
+                invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=operation),
             )
             if reference.outcome is EvidenceReferenceOutcome.UNRESOLVED:
                 raise refuse_unresolved_evidence_reference(evidence_id)
@@ -183,9 +184,9 @@ def invoice_draft_extraction_ports(
             raise PurchaseInvoiceEvidenceInputError(translated_message="errors.refused.refused_ledger_evidence_input")
         return resolve_attachment_evidence_input(attachment_id, store=store, ports=evidence_input_ports)
 
-    def parse_structured_invoice(data: bytes):
+    def parse_structured_invoice(data: bytes, *, authority: GovernedFactSource):
         try:
-            return translate_parsed_einvoice(parse_einvoice_document(data))
+            return translate_parsed_einvoice(parse_einvoice_document(data, authority=authority))
         except EInvoiceXmlParseError as exc:
             raise StructuredInvoiceReadError() from exc
 
@@ -327,14 +328,12 @@ class InvoiceConfirmationKwargs(TypedDict):
 
 
 def invoice_confirmation_kwargs(
-    *,
-    bucket_id: str,
-    authority: InvoiceAuthorityFixture,
+    *, bucket_id: str, authority: InvoiceAuthorityFixture, operation: PinnedAuthorityOperation
 ) -> InvoiceConfirmationKwargs:
     """Compose every required port for a real confirmation invocation."""
     evidence_ports = _ledger_evidence_ports(bucket_id=bucket_id)
     return {
-        "catalogue_creation_ports": build_catalogue_creation_ports(bucket_id=bucket_id),
+        "catalogue_creation_ports": build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation),
         "invoice_confirmation_ports": build_invoice_confirmation_ports(bucket_id=bucket_id),
         "counterparty_establishment_repository": CounterpartyEstablishmentRepository(bucket_id=bucket_id),
         "evidence_ports": evidence_ports,

@@ -29,6 +29,7 @@ from .binding_temporal import BindingTemporalSelector, SameTargetContext
 from .form_codes import form_role_validator, resolve_form_codes
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 type InventoryProjectionGrain = Literal["taxpayer_year_activity"]
@@ -72,7 +73,7 @@ class InventoryProvider(BaseModel):
     target_casilla_id: CasillaId
 
 
-def validate_inventory_binding(binding: BindingDefinition) -> list[str]:
+def validate_inventory_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate the inventory operation invariants for snapshot build.
 
     The operation-to-destination identity is re-run here through the shared
@@ -85,7 +86,9 @@ def validate_inventory_binding(binding: BindingDefinition) -> list[str]:
     failures = selector_against_model(binding, InventoryProvider)
     if not failures:
         selector = InventoryProvider.model_validate(selector_as_dict(binding))
-        expected = resolve_form_codes("form-row-codes").code(f"m100.inventory.{selector.row_field}")
+        expected = resolve_form_codes("form-row-codes", authority=authority).code(
+            f"m100.inventory.{selector.row_field}"
+        )
         if selector.target_casilla_id != expected:
             failures.append(
                 f"inventory operation {selector.row_field!r} must target casilla {expected!r}, "

@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
@@ -39,6 +40,7 @@ from cadrumo.domain.transactions.errors import TransactionNotFoundError
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .llm_suggestion_support import classification_suggestion
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
@@ -61,7 +63,12 @@ def repositories(
         )
 
 
-def _seed_parent(repository: TransactionCatalogueRepository, *, amount: Decimal = Decimal("121.00")) -> str:
+def _seed_parent(
+    repository: TransactionCatalogueRepository,
+    *,
+    amount: Decimal = Decimal("121.00"),
+    operation: PinnedAuthorityOperation,
+) -> str:
     raw = RawTransaction(
         provider_transaction_id="row-reject",
         booked_date=date(2026, 5, 1),
@@ -83,7 +90,7 @@ def _seed_parent(repository: TransactionCatalogueRepository, *, amount: Decimal 
     tx = Transaction.model_validate(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
     )
-    repository.save(TransactionCatalogue.from_transactions([tx]))
+    repository.save(TransactionCatalogue.from_transactions([tx], authority=operation), operation=operation)
     return tx.transaction_id
 
 
@@ -98,7 +105,7 @@ def test_reject_records_event_and_does_not_mutate(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository, SecureObjectRepository],
 ) -> None:
     repository, events, _objects = repositories
-    tx_id = _seed_parent(repository)
+    tx_id = _seed_parent(repository, operation=pinned_operation_for_tests())
 
     result = reject_llm_suggestion(
         classification_suggestion(tx_id),
@@ -108,6 +115,7 @@ def test_reject_records_event_and_does_not_mutate(
         transaction_repository=repository,
         bucket_event_repository=events,
         occurred_at=_NOW,
+        operation=pinned_operation_for_tests(),
     )
 
     assert isinstance(result, LLMSuggestionRejectionResult)
@@ -115,7 +123,7 @@ def test_reject_records_event_and_does_not_mutate(
     assert result.provenance == "llm:claude:test-model"
 
     # The transaction is UNCHANGED: still unclassified, still active.
-    txn = repository.load().get(tx_id)
+    txn = repository.load(operation=pinned_operation_for_tests()).get(tx_id)
     assert txn is not None
     assert txn.business_classification is BusinessClassification.NOT_YET_PROCESSED
     assert txn.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -135,7 +143,7 @@ def test_reject_saturated_suggestion_captures_iva_category(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository, SecureObjectRepository],
 ) -> None:
     repository, events, _objects = repositories
-    tx_id = _seed_parent(repository)
+    tx_id = _seed_parent(repository, operation=pinned_operation_for_tests())
     saturated = LLMSaturatedSuggestion(
         transaction_id=tx_id,
         provenance="llm:claude:test-model",
@@ -154,6 +162,7 @@ def test_reject_saturated_suggestion_captures_iva_category(
         transaction_repository=repository,
         bucket_event_repository=events,
         occurred_at=_NOW,
+        operation=pinned_operation_for_tests(),
     )
 
     payload = _rejection_events(events)[0].payload
@@ -171,6 +180,7 @@ def test_reject_unknown_transaction_raises(
             source_command="aeat app ledger classify --llm --reject",
             transaction_repository=repository,
             bucket_event_repository=events,
+            operation=pinned_operation_for_tests(),
         )
 
 
@@ -183,7 +193,7 @@ def test_reject_via_workflow_matches_the_direct_primitive_default(
     # cutover did not drift the audit label. Two independent code paths, one
     # bucket, compared against each other (not a hardcoded copy).
     repository, events, objects = repositories
-    tx_id = _seed_parent(repository)
+    tx_id = _seed_parent(repository, operation=pinned_operation_for_tests())
 
     reject_llm_suggestion(
         classification_suggestion(tx_id),
@@ -193,6 +203,7 @@ def test_reject_via_workflow_matches_the_direct_primitive_default(
         transaction_repository=repository,
         bucket_event_repository=events,
         occurred_at=_NOW,
+        operation=pinned_operation_for_tests(),
     )
     with ledger_ports_for_test(
         bucket_id=_BUCKET,
@@ -208,6 +219,7 @@ def test_reject_via_workflow_matches_the_direct_primitive_default(
             reason="workflow-routed path",
             ports=ports,
             occurred_at=_NOW,
+            operation=pinned_operation_for_tests(),
         )
 
     recorded = _rejection_events(events)

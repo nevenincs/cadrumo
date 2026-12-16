@@ -75,7 +75,7 @@ def _calendar(
     )
     horizon = operation.supported_filing_years().horizon
     return build_overview_calendar(
-        projection_for_taxpayer(record, schema=schema),
+        projection_for_taxpayer(record, schema=schema, authority=operation),
         OverviewCalendarRange(from_date=date(horizon, 1, 1), to_date=date(horizon + 1, 2, 1)),
         operation=operation,
         today=date(horizon, 10, 19),

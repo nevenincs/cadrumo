@@ -124,11 +124,11 @@ def author_ordinary_m303_filing_instance_evidence(
             precondition_failure=mutation_stale_failure({"work_unit_id": work_unit.work_unit_id}),
         )
     profile = _require_current_profile(work_unit=work_unit, operation=operation, profile=profile)
-    taxpayer = taxpayer_profile_for_work(profile)
+    taxpayer = taxpayer_profile_for_work(profile, authority=operation)
     _require_period_in_the_profile_filing_schedule(
         revision=registry_snapshot.revision, taxpayer=taxpayer, period=request.period
     )
-    scope = m303_regimen_simplificado_scope_for_profile(taxpayer)
+    scope = m303_regimen_simplificado_scope_for_profile(taxpayer, authority=operation)
     if not scope.is_not_claimed:
         raise M303FilingEvidenceError(
             "simplified-regime profile requires its unsupported evidence branch",
@@ -142,6 +142,7 @@ def author_ordinary_m303_filing_instance_evidence(
     regimen_snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=registry_snapshot,
         scope_decision=scope,
+        authority=operation,
     )
     rows = RegimenSimplificadoFilingRows(ejercicio=request.filing_year, activities=())
     regimen_evidence = M303RegimenSimplificadoFilingEvidence(
@@ -253,7 +254,7 @@ def resolve_ordinary_m303_filing_instance_evidence(
     declaration. Only when neither exists is the joint-return answer asked.
     Every other modelo takes no filing answers.
     """
-    if work_unit.modelo != m303_filing_evidence_modelo():
+    if work_unit.modelo != m303_filing_evidence_modelo(authority=operation):
         if supplied is None:
             return None
         raise M303FilingEvidenceError(

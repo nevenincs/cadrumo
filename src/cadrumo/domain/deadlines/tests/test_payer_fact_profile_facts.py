@@ -18,7 +18,7 @@ import pytest
 
 from ...calculations.registry.applicability import derive_modelo_applicability
 from ...calculations.registry.applicability_models import ApplicabilityVerdict
-from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.tests.authored_editions import latest_period_end
 from ..models import TaxpayerProfile
 from ..profiles import taxpayer_profile_from_mapping
@@ -54,20 +54,20 @@ _AUTONOMO: dict[str, str] = {
 }
 
 
-def _profile(**answers: str) -> TaxpayerProfile:
-    return taxpayer_profile_from_mapping({**_AUTONOMO, **answers}, tax_id_default="X0001500M")
+def _profile(*, operation: PinnedAuthorityOperation, **answers: str) -> TaxpayerProfile:
+    return taxpayer_profile_from_mapping({**_AUTONOMO, **answers}, tax_id_default="X0001500M", authority=operation)
 
 
-def test_an_unanswered_payer_question_projects_as_unanswered() -> None:
-    profile = _profile()
+def test_an_unanswered_payer_question_projects_as_unanswered(operation: PinnedAuthorityOperation) -> None:
+    profile = _profile(operation=operation)
 
     for field in _PAYER_FACT_FIELDS:
         assert getattr(profile, field) is None, field
 
 
 @pytest.mark.parametrize("answered", ("false", "true"))
-def test_a_stated_payer_answer_projects_as_that_answer(answered: str) -> None:
-    profile = _profile(**dict.fromkeys(_PAYER_FACT_PATHS, answered))
+def test_a_stated_payer_answer_projects_as_that_answer(answered: str, operation: PinnedAuthorityOperation) -> None:
+    profile = _profile(**dict.fromkeys(_PAYER_FACT_PATHS, answered), operation=operation)
 
     for field in _PAYER_FACT_FIELDS:
         assert getattr(profile, field) is (answered == "true"), field
@@ -77,7 +77,7 @@ def test_a_stated_payer_answer_projects_as_that_answer(answered: str) -> None:
 def test_an_unanswered_payer_question_leaves_its_modelo_incomplete(modelo: str) -> None:
     with bundled_indexed_authority().operation() as operation:
         result = derive_modelo_applicability(
-            _profile(), modelo, reference_date=latest_period_end(), operation=operation
+            _profile(operation=operation), modelo, reference_date=latest_period_end(), operation=operation
         )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -85,9 +85,8 @@ def test_an_unanswered_payer_question_leaves_its_modelo_incomplete(modelo: str) 
 
 @pytest.mark.parametrize("modelo", ("111", "349"))
 def test_a_stated_no_to_every_payer_question_makes_its_modelo_not_applicable(modelo: str) -> None:
-    profile = _profile(**dict.fromkeys(_PAYER_FACT_PATHS, "false"))
-
     with bundled_indexed_authority().operation() as operation:
+        profile = _profile(**dict.fromkeys(_PAYER_FACT_PATHS, "false"), operation=operation)
         result = derive_modelo_applicability(profile, modelo, reference_date=latest_period_end(), operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE

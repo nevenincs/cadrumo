@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Protocol
 
 from cadrumo.core.modelo import Modelo
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import LegalRefId, SourceRefId
 from cadrumo.domain.calculations.registry.m303_orden_projection_models import (
     M303AnnualOrdenAuthority,
@@ -39,6 +40,7 @@ class SupplementaryOrdenCompiler(Protocol):
         source_root: Path,
         modelos: Sequence[ModeloDefinition],
         sources: Mapping[SourceRefId, SourceReference],
+        authority: GovernedFactSource,
         supported_filing_years: tuple[int, ...],
     ) -> M303AnnualOrdenCompilation:
         """Compile the declared model's annual Orden source material."""
@@ -67,6 +69,7 @@ def compile_supplementary_ordenes(
     source_root: Path,
     modelos: Sequence[ModeloDefinition],
     sources: Mapping[SourceRefId, SourceReference],
+    authority: GovernedFactSource,
     supported_filing_years: tuple[int, ...],
 ) -> SupplementaryOrdenCompilation:
     """Compile every registered modelo whose :class:`ModeloDefinition` declares a revision.
@@ -85,6 +88,7 @@ def compile_supplementary_ordenes(
             source_root=source_root,
             modelos=modelos,
             sources=sources,
+            authority=authority,
             supported_filing_years=supported_filing_years,
         )
         authorities[modelo_id] = compilation.authority

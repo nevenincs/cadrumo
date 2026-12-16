@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inventory.closing_authority_records import InventoryClosingAuthorityRecord
 from ...domain.contribuyente.inventory.records import InventoryLedger, InventoryLedgerDocument, MovementRecord
 from .movement_claim_checks import InventoryClaimLedgerReads
@@ -95,8 +96,8 @@ class InventoryServicePorts:
 class InventoryServicePortsFactory(Protocol):
     """Construct the complete inventory capability bundle for one bucket."""
 
-    def __call__(self, *, bucket_id: str) -> InventoryServicePorts:
-        """Return inventory capabilities bound to ``bucket_id``."""
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
+        """Return inventory capabilities bound to ``bucket_id``, reading the ledger under ``operation``."""
         ...
 
 

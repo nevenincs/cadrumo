@@ -173,7 +173,7 @@ class _LiveDocument:
                 counterparty_country="ES",
                 evidence_id=self.evidence_id,
                 settings=load_settings(),
-                catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=self.bucket_id),
+                catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=self.bucket_id, operation=operation),
                 invoice_confirmation_ports=build_invoice_confirmation_ports(bucket_id=self.bucket_id),
                 counterparty_establishment_repository=CounterpartyEstablishmentRepository(bucket_id=self.bucket_id),
                 evidence_ports=evidence_ports,

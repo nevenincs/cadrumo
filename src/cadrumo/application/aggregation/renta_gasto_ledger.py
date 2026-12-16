@@ -69,6 +69,8 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
@@ -303,12 +305,12 @@ def aggregate_renta_gasto_ledger_from_repositories(
     window = cumulative_year_to_date_window(period)
     left_out: OutOfWindowTransactionSummary | None = None
     if criteria is None or invoices is None:
-        partition = repository.partition_by_date_range(window.start, window.end)
+        partition = repository.partition_by_date_range(window.start, window.end, operation=operation)
         catalogue = partition.in_window
     else:
         # A row's date may be its invoice's, so a row banked outside the window can belong in it.
         partition = None
-        whole_catalogue = repository.load()
+        whole_catalogue = repository.load(operation=operation)
         catalogue = rows_touching_window(
             whole_catalogue,
             invoices,
@@ -317,6 +319,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
             start=window.start,
             end=window.end,
             criteria=criteria,
+            authority=operation,
         )
         left_out = rows_left_out_summary(whole_catalogue, catalogue)
     iva_deduction_ratio = resolve_iva_deduction_ratio(
@@ -462,21 +465,27 @@ def aggregate_renta_gasto_ledger(
                 window_start=window.start,
                 window_end=window.end,
                 criteria=criteria,
+                authority=operation,
             ).fractions,
         )
-    observations = _apply_statutory_cap_trims(observations, rules=rules, transactions=transactions, invoices=invoices)
+    observations = _apply_statutory_cap_trims(
+        observations, rules=rules, transactions=transactions, invoices=invoices, authority=operation
+    )
     casilla_aggregation = _gasto_casilla_aggregation(
         window.period,
         observations,
         modelo=modelo,
     )
-    return RentaGastoLedgerAggregation(
-        modelo=modelo,
-        period=window.period,
-        observations=tuple(observations),
-        issues=tuple(issues),
-        casilla_aggregation=casilla_aggregation,
-        advisories=tuple(advisories),
+    return validate_governed_model(
+        RentaGastoLedgerAggregation(
+            modelo=modelo,
+            period=window.period,
+            observations=tuple(observations),
+            issues=tuple(issues),
+            casilla_aggregation=casilla_aggregation,
+            advisories=tuple(advisories),
+        ),
+        authority=operation,
     )
 
 
@@ -525,7 +534,7 @@ def _classified_gasto_rows(
             issues.append(outcome.model_copy(update={"category_id": transaction.category_id}))
         else:
             observations.append(outcome)
-            advisory = accepted_row_advisory(transaction, rules=rules)
+            advisory = accepted_row_advisory(transaction, rules=rules, authority=operation)
             if advisory is not None:
                 advisories.append(advisory)
     return observations, issues, advisories
@@ -560,12 +569,15 @@ def classify_gasto_transaction(
     refunded = is_supplier_refund(transaction, invoices if invoices is not None else dict[str, Invoice]())
     regularization_refund = is_regularization_refund(transaction)
     proportion = _owned_gasto_proportion(
-        transaction, refunded=refunded or regularization_refund, accept_activity_marker=accept_activity_marker
+        transaction,
+        refunded=refunded or regularization_refund,
+        accept_activity_marker=accept_activity_marker,
+        authority=operation,
     )
     if proportion is None:
         return None
 
-    filing_date = _imputed_gasto_date(transaction, criteria=criteria, invoices=invoices)
+    filing_date = _imputed_gasto_date(transaction, criteria=criteria, invoices=invoices, authority=operation)
     if isinstance(filing_date, ImputationUnresolved):
         return _unplaced_gasto_issue(
             transaction,
@@ -573,16 +585,21 @@ def classify_gasto_transaction(
             cumulative_start=cumulative_start,
             cumulative_end=cumulative_end,
             rules=rules,
+            authority=operation,
         )
     if criteria is not None and not cumulative_start <= filing_date <= cumulative_end:
         return None
     refund = None
     if refunded:
-        refund = _refund_figures(transaction, invoices=invoices, bucket_id=bucket_id, netting=criteria is not None)
+        refund = _refund_figures(
+            transaction, invoices=invoices, bucket_id=bucket_id, netting=criteria is not None, authority=operation
+        )
         if refund is None or isinstance(refund, RentaGastoLedgerAggregationIssue):
             return refund
     linked_base = (
-        None if refund is not None else _linked_invoice_base(transaction, invoices=invoices, bucket_id=bucket_id)
+        None
+        if refund is not None
+        else _linked_invoice_base(transaction, invoices=invoices, bucket_id=bucket_id, authority=operation)
     )
     if isinstance(linked_base, RentaGastoLedgerAggregationIssue):
         return linked_base
@@ -615,6 +632,7 @@ def classify_gasto_transaction(
         invoices=invoices,
         linked_base=linked_base,
         outside_iva=outside_iva,
+        authority=operation,
     )
     if isinstance(evaluated, RentaGastoLedgerAggregationIssue):
         return evaluated
@@ -628,7 +646,7 @@ def classify_gasto_transaction(
 
 
 def _owned_gasto_proportion(
-    transaction: Transaction, *, refunded: bool, accept_activity_marker: bool
+    transaction: Transaction, *, refunded: bool, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """Return the business proportion of a row this expense pass owns, or ``None`` when it skips the row.
 
@@ -647,7 +665,7 @@ def _owned_gasto_proportion(
     if has_savings_link(posicion_ref=transaction.posicion_ref):
         # A savings-position expense belongs to the position's capital-mobiliario return.
         return None
-    return _gasto_business_proportion(transaction, accept_activity_marker=accept_activity_marker)
+    return _gasto_business_proportion(transaction, accept_activity_marker=accept_activity_marker, authority=authority)
 
 
 def _evaluated_gasto_deduction(
@@ -659,6 +677,7 @@ def _evaluated_gasto_deduction(
     invoices: InvoiceCatalogue | None,
     linked_base: Decimal | None = None,
     outside_iva: bool = False,
+    authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
     """Run the row through its category rule on the figures its refund, the invoice it pays, or the row states.
 
@@ -683,6 +702,7 @@ def _evaluated_gasto_deduction(
         rules=rules,
         refund=refund,
         linked_cuotas=None if refund is not None else linked_invoice_cuotas(transaction, invoices),
+        authority=authority,
     )
 
 
@@ -701,6 +721,7 @@ def _refund_figures(
     invoices: InvoiceCatalogue | None,
     bucket_id: str,
     netting: bool,
+    authority: GovernedFactSource,
 ) -> _RefundFigures | RentaGastoLedgerAggregationIssue | None:
     """Read a supplier's refund through the evidence check the annual pipeline applies.
 
@@ -710,9 +731,11 @@ def _refund_figures(
     invoice_id = transaction.purchase_invoice_evidence_id
     if invoices is None or invoice_id is None:
         return None
-    if netting and refund_left_to_correction_netting(transaction, invoices):
+    if netting and refund_left_to_correction_netting(transaction, invoices, authority=authority):
         return None
-    payload = purchase_invoice_evidence_payload(invoices=invoices, bucket_id=bucket_id, transaction=transaction)
+    payload = purchase_invoice_evidence_payload(
+        invoices=invoices, bucket_id=bucket_id, transaction=transaction, authority=authority
+    )
     if isinstance(payload, RentaLedgerAggregationIssue):
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction.transaction_id,
@@ -726,7 +749,7 @@ def _refund_figures(
 
 
 def _linked_invoice_base(
-    transaction: Transaction, *, invoices: InvoiceCatalogue | None, bucket_id: str
+    transaction: Transaction, *, invoices: InvoiceCatalogue | None, bucket_id: str, authority: GovernedFactSource
 ) -> Decimal | RentaGastoLedgerAggregationIssue | None:
     """Return the EUR base imponible of the received invoice a row with no base of its own pays.
 
@@ -738,7 +761,9 @@ def _linked_invoice_base(
     """
     if transaction.taxable_base is not None or invoices is None or received_invoice_reference(transaction) is None:
         return None
-    payload = purchase_invoice_evidence_payload(invoices=invoices, bucket_id=bucket_id, transaction=transaction)
+    payload = purchase_invoice_evidence_payload(
+        invoices=invoices, bucket_id=bucket_id, transaction=transaction, authority=authority
+    )
     if isinstance(payload, RentaLedgerAggregationIssue):
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction.transaction_id,
@@ -755,6 +780,7 @@ def _unplaced_gasto_issue(
     cumulative_start: date,
     cumulative_end: date,
     rules: RentaCategoryDeductionRules,
+    authority: GovernedFactSource,
 ) -> RentaGastoLedgerAggregationIssue:
     """Return the issue for a row no ejercicio can place: outside the window, category-refused, or unplaced."""
     transaction_id = transaction.transaction_id
@@ -767,7 +793,7 @@ def _unplaced_gasto_issue(
         )
     # RIRPF art. 110.1.a computes the payment on the annual rendimiento neto, and the annual
     # pipeline judges the category first: the row needs its category whichever year it lands in.
-    refusal = _category_refusal(transaction, rules=rules)
+    refusal = _category_refusal(transaction, rules=rules, authority=authority)
     if refusal is not None:
         return refusal
     return RentaGastoLedgerAggregationIssue(
@@ -799,9 +825,7 @@ def _eur_taxable_base_after_gate(transaction: Transaction) -> Decimal:
 
 
 def _category_refusal(
-    transaction: Transaction,
-    *,
-    rules: RentaCategoryDeductionRules,
+    transaction: Transaction, *, rules: RentaCategoryDeductionRules, authority: GovernedFactSource
 ) -> RentaGastoLedgerAggregationIssue | None:
     """Return the issue for a row whose category cannot answer for its expense, or ``None`` when it can."""
     resolved = resolve_category_rule(
@@ -810,6 +834,7 @@ def _category_refusal(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if not isinstance(resolved, CategoryRuleRefusal):
         return None
@@ -829,6 +854,7 @@ def _category_rule_deductible_amount(
     rules: RentaCategoryDeductionRules,
     refund: _RefundFigures | None = None,
     linked_cuotas: LinkedInvoiceCuotas | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
     """Run one categorised row through its category rule and return the deductible amount.
 
@@ -845,6 +871,7 @@ def _category_rule_deductible_amount(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return RentaGastoLedgerAggregationIssue(
@@ -873,7 +900,7 @@ def _category_rule_deductible_amount(
             reason=RentaGastoLedgerAggregationIssueReason.INVALID_LEDGER_FACT,
             detail=str(exc),
         )
-    result = evaluate_renta_deductibility(fact, profile, rules.context)
+    result = evaluate_renta_deductibility(fact, profile, rules.context, authority=authority)
     if result.status is not RentaDeductibilityStatus.ELIGIBLE:
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction_id,
@@ -927,6 +954,7 @@ def _apply_statutory_cap_trims(
     rules: RentaCategoryDeductionRules,
     transactions: TransactionCatalogue,
     invoices: InvoiceCatalogue | None,
+    authority: GovernedFactSource,
 ) -> list[RentaGastoObservation]:
     """Hold the cumulative-window observations that share one statutory cap to that cap together."""
     trims = statutory_cap_trims(
@@ -934,9 +962,11 @@ def _apply_statutory_cap_trims(
             StatutoryCapClaim(
                 claim_id=observation.transaction_id,
                 transaction_id=observation.transaction_id,
-                category=normalize_spending_category(observation.category_id),
+                category=normalize_spending_category(observation.category_id, authority=authority),
                 imputed_on=observation.filing_date,
-                incurred_on=expense_incurred_date(transactions.transactions[observation.transaction_id], invoices),
+                incurred_on=expense_incurred_date(
+                    transactions.transactions[observation.transaction_id], invoices, authority=authority
+                ),
                 deductible_amount=observation.deductible_amount,
             )
             for observation in observations
@@ -977,6 +1007,7 @@ def _imputed_gasto_date(
     *,
     criteria: ImputationCriteria | None,
     invoices: InvoiceCatalogue | None,
+    authority: GovernedFactSource,
 ) -> date | ImputationUnresolved:
     """Place one payment by the dated election, or by its bank date when no election is consulted."""
     cash = transaction.raw.value_date or transaction.raw.booked_date
@@ -984,7 +1015,7 @@ def _imputed_gasto_date(
         return cash
     invoice_id = received_invoice_reference(transaction)
     invoice = None if invoices is None or invoice_id is None else invoices.get(invoice_id)
-    return impute_ledger_row(transaction, invoice, kind=InvoiceKind.RECEIVED, criteria=criteria)
+    return impute_ledger_row(transaction, invoice, kind=InvoiceKind.RECEIVED, criteria=criteria, authority=authority)
 
 
 def _gasto_gate_issue(
@@ -1029,9 +1060,7 @@ def _gasto_gate_issue(
 
 
 def _gasto_business_proportion(
-    transaction: Transaction,
-    *,
-    accept_activity_marker: bool,
+    transaction: Transaction, *, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """Return the business-attributed gasto proportion, or None if not eligible.
 
@@ -1042,7 +1071,9 @@ def _gasto_business_proportion(
     choosing a category marker. Reviewed exclusions are short-circuited by the
     caller before reaching this helper.
     """
-    return renta_expense_business_proportion(transaction, accept_activity_marker=accept_activity_marker)
+    return renta_expense_business_proportion(
+        transaction, accept_activity_marker=accept_activity_marker, authority=authority
+    )
 
 
 def _gasto_casilla_aggregation(

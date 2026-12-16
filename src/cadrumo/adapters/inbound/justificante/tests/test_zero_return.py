@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....tests.aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
 from .....tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..parser import parse_justificante_bytes
@@ -33,7 +34,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.use
     ],
 )
 def test_zero_requires_the_printed_m130_result_and_negative_disposition(
-    modelo: str, disposition: str, result: str, expected: Decimal | None
+    modelo: str, disposition: str, result: str, expected: Decimal | None, operation: PinnedAuthorityOperation
 ) -> None:
     receipt = parse_justificante_bytes(
         multi_page_text_pdf_bytes(
@@ -47,7 +48,8 @@ def test_zero_requires_the_printed_m130_result_and_negative_disposition(
                 f"Tipo de declaracion: {disposition}",
             ),
             (f"Resultado de la autoliquidacion ([17] - [18]) ........ {result}",),
-        )
+        ),
+        authority=operation,
     )
 
     assert receipt.total_a_ingresar == expected

@@ -115,12 +115,12 @@ class _CatalogueReadOnce:
         self._catalogue: InvoiceCatalogue | None = None
         self._error: InvoiceSourcePersistenceError | None = None
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._error is not None:
             raise self._error
         if self._catalogue is None:
             try:
-                self._catalogue = self._reader.load()
+                self._catalogue = self._reader.load(operation=operation)
             except InvoiceSourcePersistenceError as exc:
                 self._error = exc
                 raise
@@ -133,7 +133,7 @@ class _CatalogueAlreadyRead:
     def __init__(self, catalogue: InvoiceCatalogue | None) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         if self._catalogue is None:
             raise InvoiceSourcePersistenceError("invoice_catalogue_unbound")
         return self._catalogue
@@ -207,14 +207,16 @@ def bind_filing_year_applicability_evidence(
     def project_profile(as_of: date) -> TaxpayerProfile:
         if active_profile_read_recorder() is not None:
             # A recorded read notes each date's projection, so each is projected.
-            return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
+            return projection_for_taxpayer(
+                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True, authority=operation
+            )
         # Dates whose facts in force are the same project the same taxpayer: each period end of a
         # year projects once per distinct set, not once per date.
         in_force = facts_in_force_on(record, as_of)
         projected = by_facts_in_force.get(in_force)
         if projected is None:
             projected = by_facts_in_force[in_force] = projection_for_taxpayer(
-                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True
+                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True, authority=operation
             )
         return projected
 
@@ -308,7 +310,7 @@ def derive_ledger_payer_facts(
         return derived
     year_ended = filing_year < today.year
     with validating_governed_facts(operation):
-        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31)):
+        for fact in resolve_payer_fact_catalogue(effective_date=date(filing_year, 12, 31), authority=operation):
             records = fact.records_source
             if records is not None:
                 if related_party_records is not None:

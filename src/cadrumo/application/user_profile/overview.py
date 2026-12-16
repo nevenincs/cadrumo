@@ -1049,12 +1049,15 @@ def _required_field_paths(
         # depends on which name parts are stated.
         baseline_missing = _declared_only(
             (
-                *modelo_work_profile_baseline_missing_paths(record),
-                *filer_identity_missing_paths(record, schema=resolved_schema),
+                *modelo_work_profile_baseline_missing_paths(record, authority=authority),
+                *filer_identity_missing_paths(record, schema=resolved_schema, authority=authority),
             ),
             declared,
         )
-        baseline_required = (*_declared_only(modelo_work_profile_baseline_paths(record), declared), *baseline_missing)
+        baseline_required = (
+            *_declared_only(modelo_work_profile_baseline_paths(record, authority=authority), declared),
+            *baseline_missing,
+        )
         conditionally_required = frozenset(
             (*conditional_profile_required_paths(values, authority=authority), *baseline_required)
         )
@@ -1107,7 +1110,7 @@ def _identity_document_applicability(
     schema: ProfileSchemaDefinition,
     values: Mapping[str, str],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Callable[[ProfileFieldView], bool]:
     """Decide which rows concern the holder of the document the profile's tax identifier names.
 
@@ -1147,7 +1150,7 @@ def build_profile_overview(
     flow: WizardFlow | None = None,
     code_lists: Mapping[ProfileFieldCodeList, tuple[str, ...]] = _NO_CODE_LISTS,
     registry_choices: Mapping[str, tuple[ProfileFieldChoice, ...]] = _NO_WIZARD_CHOICES,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProfileOverview:
     """Project ``record`` into the manager's landing-page view.
 
@@ -1192,11 +1195,6 @@ def build_profile_overview(
         operator change language must rebuild the overview rather than
         re-render the existing one, or the table keeps the old language.
     """
-    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-    selected_authority = (
-        authority if authority is not None else require_governed_fact_authority(None, subject="profile overview")
-    )
     resolved_schema = profile_schema_for_record(record, schema=schema)
     values = record_to_path_values(record)
     field_help = _NO_FIELD_HELP if flow is None else profile_field_help(flow)
@@ -1205,13 +1203,13 @@ def build_profile_overview(
     ejercicio_answers = _NO_EJERCICIO_ANSWERS if flow is None else profile_field_ejercicio_answers(flow, record.facts)
 
     missing_required, conditionally_required = _required_field_paths(
-        record, resolved_schema, values, authority=selected_authority
+        record, resolved_schema, values, authority=authority
     )
     # The same presence rule the completeness check reads, so the rows this
     # renders and the rows it reports missing fields for are one set.
     present = frozenset(path for path, value in values.items() if profile_value_is_present(value))
     applies, entity_type_stated = _entity_type_applicability(resolved_schema, values)
-    holds_document = _identity_document_applicability(resolved_schema, values, authority=selected_authority)
+    holds_document = _identity_document_applicability(resolved_schema, values, authority=authority)
     held_back = False
     sections: list[ProfileSectionView] = []
     for section in resolved_schema.sections:
@@ -1221,7 +1219,7 @@ def build_profile_overview(
             present,
             resolved_schema,
             field_help,
-            selected_authority,
+            authority,
             resolved_schema.derived_selectors,
             conditionally_required,
             code_lists,

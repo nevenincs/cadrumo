@@ -109,6 +109,7 @@ def _run(
         snapshot=snapshot,
         casilla_values=casilla_values,
         profile_decode_context=operation.profile_decode_context(),
+        authority=operation,
         profile_record=_profile(*facts),
     )
 
@@ -171,6 +172,7 @@ def test_non_m100_modelo_is_scoped_out(snapshot: RegistrySnapshot, operation: Pi
         snapshot=snapshot,
         casilla_values={},
         profile_decode_context=operation.profile_decode_context(),
+        authority=operation,
         profile_record=_profile(*_received_facts()),
     )
     assert findings == ()

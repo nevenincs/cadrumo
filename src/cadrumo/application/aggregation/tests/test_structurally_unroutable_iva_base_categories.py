@@ -30,6 +30,8 @@ import pytest
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_iva_bindings import structurally_unroutable_iva_base_categories
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -39,6 +41,14 @@ from ....domain.iva.schema import IvaCategory
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _Q1_2025 = Period.from_year_and_code(2025, "1T")
 _BUCKET_ID = "38383838-3838-4838-8838-383838383838"
@@ -55,7 +65,7 @@ def test_domestic_zero_is_structurally_unroutable_on_m303() -> None:
     registry's ``cuota_less_m303`` projection would wrongly suppress it. That is
     why this screen exists.
     """
-    unroutable = structurally_unroutable_iva_base_categories(_m303_revision())
+    unroutable = structurally_unroutable_iva_base_categories(_m303_revision(), authority=_pinned_operation())
 
     assert IvaCategory("domestic_zero") in unroutable, (
         "refutation, not a tuning target: if this ever fails, M303 has gained a base_amount_sum "
@@ -65,7 +75,7 @@ def test_domestic_zero_is_structurally_unroutable_on_m303() -> None:
 
 def test_a_fully_covered_category_is_not_reported() -> None:
     """Negative control: the domestic general tier IS routed on the committed revision."""
-    unroutable = structurally_unroutable_iva_base_categories(_m303_revision())
+    unroutable = structurally_unroutable_iva_base_categories(_m303_revision(), authority=_pinned_operation())
 
     assert IvaCategory("domestic_general") not in unroutable
 
@@ -81,9 +91,9 @@ def test_the_out_of_scope_declaration_is_not_a_re_export_of_cuota_less() -> None
     (settled from módulos, not the ledger at all) is NOT. If reusing CUOTA_LESS as the
     suppressor here, both would be silenced together.
     """
-    unroutable = set(structurally_unroutable_iva_base_categories(_m303_revision()))
+    unroutable = set(structurally_unroutable_iva_base_categories(_m303_revision(), authority=_pinned_operation()))
 
-    cuota_less = registry_category_projection("cuota_less_m303", effective_date=_ON_DATE)
+    cuota_less = registry_category_projection("cuota_less_m303", effective_date=_ON_DATE, authority=_pinned_operation())
     assert IvaCategory("domestic_zero") in cuota_less
     assert IvaCategory("regimen_simplificado") in cuota_less
     assert IvaCategory("domestic_zero") in unroutable

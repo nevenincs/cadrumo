@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from ...adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -43,7 +44,7 @@ FOREIGN_STATE = "DE"
 UNCATALOGUED_STATE = "QQ"
 
 
-def _ledger_without_links(*, profile_id: str) -> RentalLedgerReferences:
+def _ledger_without_links(*, profile_id: str, operation: PinnedAuthorityOperation) -> RentalLedgerReferences:
     return RentalLedgerReferences(leases={}, properties={})
 
 
@@ -82,7 +83,7 @@ class _World:
             authority=self.operation,
         ).changed
 
-    def remove(self, row: int) -> None:
+    def remove(self, row: int, *, authority: PinnedAuthorityOperation) -> None:
         decode = self.operation.profile_decode_context()
         remove_profile_repeatable_section_row(
             profile_id=self.profile_id,
@@ -91,6 +92,7 @@ class _World:
             schema=decode.schema,
             profile_decode_context=decode,
             rental_ledger_references=_ledger_without_links,
+            authority=authority,
         )
 
     def stored(self, row: int) -> dict[str, str]:
@@ -110,6 +112,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -240,7 +243,7 @@ def test_an_undeclared_leaf_is_refused(world: _World) -> None:
 
 def test_a_removed_position_is_never_given_to_the_next_one(world: _World) -> None:
     first = world.add(_position())
-    world.remove(first)
+    world.remove(first, authority=pinned_operation_for_tests())
 
     second = world.add(_position() | {"tipo": "valores_negociables"})
 

@@ -271,8 +271,8 @@ def build_recovery_for_overdue(
         A :class:`Recovery` carrying the resolved band and legal reference, or
         ``None`` when the modelo has a fixed refund disposition.
     """
-    if result_disposition_casilla_ids(modelo) is None:
-        disposition = derive_result_disposition(modelo, {}, period=period)
+    if result_disposition_casilla_ids(modelo, authority=operation) is None:
+        disposition = derive_result_disposition(modelo, {}, period=period, authority=operation)
         if disposition is not None and result_disposition_is_refund(disposition):
             return None
     band_table = bands if bands is not None else load_recargo_bands(operation=operation)

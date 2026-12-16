@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from ...core.casilla_id import CasillaId
 from ...core.irnr import M210GrossIncomeSourceMode
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ...domain.modelos.row_models import Modelo210AgrupacionRentaRow, ModeloDetailRow
 from .action_errors import ModeloAggregationInputConflictError
@@ -37,6 +38,7 @@ def validate_m210_official_tipo_renta_selection(
     mode: M210GrossIncomeSourceMode | None,
     m210_official_tipo_renta_code: str | None,
     text_casilla_inputs: Mapping[CasillaId, str],
+    authority: GovernedFactSource,
 ) -> None:
     """Keep raw M210 code and conceptual formula token coherent at the application boundary."""
     if m210_official_tipo_renta_code is None:
@@ -49,7 +51,7 @@ def validate_m210_official_tipo_renta_selection(
                 ),
             )
         return
-    expected_tipo_renta = m210_tipo_renta_code_projection().get(m210_official_tipo_renta_code)
+    expected_tipo_renta = m210_tipo_renta_code_projection(authority=authority).get(m210_official_tipo_renta_code)
     if expected_tipo_renta is None or text_casilla_inputs.get("tipo_renta") != expected_tipo_renta.value:
         raise ModeloAggregationInputConflictError(
             translated_message="application.modelo.errors.m210_official_tipo_renta_selection_mismatch",

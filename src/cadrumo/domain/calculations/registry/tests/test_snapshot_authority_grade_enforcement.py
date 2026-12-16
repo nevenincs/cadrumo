@@ -42,6 +42,7 @@ def _snapshot(
             catalogues,
             filing_year=_YEAR,
             period=_PERIOD,
+            authority=operation,
             grade=grade,
         )
 

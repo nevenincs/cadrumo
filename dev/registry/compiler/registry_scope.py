@@ -111,11 +111,15 @@ def _validate_dependency_classification_source_modelos(
 def _validate_binding_selector_shapes(modelos: Iterable[ModeloDefinition]) -> tuple[str, ...]:
     """Validate binding selector discriminators at registry-tree scope."""
     from cadrumo.domain.calculations.registry.bindings import validate_binding_selector_shape
+    from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 
+    authority = require_governed_fact_authority(None, subject="registry-scope binding selector shapes")
     failures: list[str] = []
     for modelo in modelos:
         for revision in modelo.revisions.values():
             prefix = f"modelo {modelo.id} revision {revision.id}"
             for binding in revision.bindings:
-                failures.extend(f"{prefix}: {fail}" for fail in validate_binding_selector_shape(binding))
+                failures.extend(
+                    f"{prefix}: {fail}" for fail in validate_binding_selector_shape(binding, authority=authority)
+                )
     return tuple(failures)

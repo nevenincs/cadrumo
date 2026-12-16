@@ -70,7 +70,7 @@ def _report(
     discarded_work_units: int = 0,
     unreadable_rows: int | None = 0,
     active_profile_name: str | None = "Test Persona",
-    unsupported_work_create_modelos: tuple[str, ...] = (),
+    sede_only_irnr_modelo: str | None = None,
 ) -> OverviewStatusReport:
     return OverviewStatusReport(
         active_profile_name=active_profile_name,
@@ -81,7 +81,8 @@ def _report(
         discarded_work_units=discarded_work_units,
         calculation_revisions=0,
         unreadable_rows=unreadable_rows,
-        unsupported_work_create_modelos=unsupported_work_create_modelos,
+        unsupported_work_create_modelos=() if sede_only_irnr_modelo is None else (sede_only_irnr_modelo,),
+        sede_only_irnr_modelo=sede_only_irnr_modelo,
     )
 
 
@@ -102,8 +103,8 @@ _EVERY_REAL_WORKSPACE_STATE = (
     _report(transactions=1),
     _report(invoices=1),
     _report(transactions=1, work_units=1),
-    _report(transactions=1, unsupported_work_create_modelos=("210",)),
-    _report(transactions=1, work_units=1, unsupported_work_create_modelos=("210",)),
+    _report(transactions=1, sede_only_irnr_modelo="210"),
+    _report(transactions=1, work_units=1, sede_only_irnr_modelo="210"),
     _report(transactions=1, unreadable_rows=4),
     _report(transactions=1, unreadable_rows=None),
 )
@@ -227,7 +228,7 @@ def test_next_step_not_import_once_ledger_has_transactions() -> None:
 def test_next_step_does_not_suggest_unsupported_m210_work_create() -> None:
     """IRNR profiles must not be steered toward unsupported Modelo 210 work units."""
     _, notices = overview_status_output(
-        _report(transactions=6, unsupported_work_create_modelos=("210",)),
+        _report(transactions=6, sede_only_irnr_modelo="210"),
     )
     steps = _steps(notices)
 

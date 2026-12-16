@@ -39,9 +39,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
     operation: PinnedAuthorityOperation,
 ) -> None:
     transaction_repository, event_repository, restore_row = create_manual_row(
-        secure_objects,
-        description="modelo source row stashed",
-        idempotency_key="restore-blocked",
+        secure_objects, description="modelo source row stashed", idempotency_key="restore-blocked", operation=operation
     )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -58,19 +56,13 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             occurred_at=datetime(2026, 5, 5, 9, 0, tzinfo=UTC),
         )
     _, _, remove_row = create_manual_row(
-        secure_objects,
-        description="modelo source row",
-        idempotency_key="remove-blocked",
+        secure_objects, description="modelo source row", idempotency_key="remove-blocked", operation=operation
     )
     _, _, lifecycle_row = create_manual_row(
-        secure_objects,
-        description="modelo source row",
-        idempotency_key="lifecycle-blocked",
+        secure_objects, description="modelo source row", idempotency_key="lifecycle-blocked", operation=operation
     )
     _, _, prior_source_row = create_manual_row(
-        secure_objects,
-        description="modelo source row",
-        idempotency_key="prior-id",
+        secure_objects, description="modelo source row", idempotency_key="prior-id", operation=operation
     )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -122,6 +114,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             actor="operator-A",
             ports=ports,
             occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
+            operation=operation,
         )
     dry_run_removal = remove_manual_transaction(
         bucket_id=BUCKET_ID,
@@ -197,7 +190,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             operation=operation,
         )
 
-    persisted = transaction_repository.load()
+    persisted = transaction_repository.load(operation=operation)
     persisted_restore_row = persisted.get(restore_row.ref.transaction_id)
     persisted_lifecycle_row = persisted.get(lifecycle_row.ref.transaction_id)
     assert persisted_restore_row is not None

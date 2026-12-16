@@ -31,6 +31,7 @@ import typer
 from typer.core import TyperGroup
 
 from ....core.i18n.render import tr
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.contribuyente.descendant_facts import parse_descendiente_flag
 from .cli_runner import cadrumo_click_command
 
@@ -142,7 +143,9 @@ def _rendered_option_tokens() -> set[str]:
 
 
 @pytest.mark.parametrize(("locale", "help_key"), _SURFACES)
-def test_every_advertised_key_is_honoured_by_the_parser(locale: str, help_key: str) -> None:
+def test_every_advertised_key_is_honoured_by_the_parser(
+    locale: str, help_key: str, authority_operation: PinnedAuthorityOperation
+) -> None:
     """No locale may advertise a token the parser drops.
 
     This is the Catalan-token regression: a mistranslated key parses without
@@ -158,10 +161,10 @@ def test_every_advertised_key_is_honoured_by_the_parser(locale: str, help_key: s
         "Key tokens are part of the parse contract and must not be translated."
     )
 
-    baseline = parse_descendiente_flag(_BIRTH)
+    baseline = parse_descendiente_flag(_BIRTH, authority=authority_operation)
     for token in sorted(advertised - {"NACIMIENTO"}):
         fragment, attribute = _PROBES[token]
-        parsed = parse_descendiente_flag(f"{_BIRTH},{fragment}")
+        parsed = parse_descendiente_flag(f"{_BIRTH},{fragment}", authority=authority_operation)
         assert getattr(parsed, attribute) != getattr(baseline, attribute), (
             f"{locale}/{help_key}: help advertises {token}= but the parser ignored it -- "
             f"{attribute} stayed at {getattr(baseline, attribute)!r}"

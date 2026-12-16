@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody import acceleration_keychain
 from cadrumo.adapters.persistence.storage.custody import acceleration_receipt as receipt
@@ -85,6 +86,7 @@ def registered(tmp_path: Path) -> Generator[tuple[Path, UUID]]:
                 passphrase=_PROFILE_CREDENTIAL,
                 profile_create_context=authority.profile_create_context(),
                 profile_decode_context=authority.profile_decode_context(),
+                authority=pinned_operation_for_tests(),
             )
         yield root, UUID(result.profile_id)
 

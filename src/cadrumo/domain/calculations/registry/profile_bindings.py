@@ -21,6 +21,7 @@ from .binding_value_contract import BindingValueChannel
 from .errors import RegistryValidationError
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition
 
 __all__ = ["ProfileProvider", "ProfileRowsSelector", "validate_profile_binding"]
@@ -145,7 +146,7 @@ def _require_paired_required_when(provider: ProfileProvider) -> None:
         )
 
 
-def validate_profile_binding(binding: BindingDefinition) -> list[str]:
+def validate_profile_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Return the build-time diagnostics for one profile binding.
 
     A repeating profile collection emits provider-native rows, so it must travel

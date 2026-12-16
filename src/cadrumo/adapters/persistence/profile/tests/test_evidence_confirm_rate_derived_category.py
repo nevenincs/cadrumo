@@ -34,6 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.confirmed_field_resolution import domestic_rate_tier_from_the_document
@@ -46,6 +47,8 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo.domain.invoices.decomposition import decompose_invoice
 from cadrumo.domain.iva.schema import IvaCategory
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .....domain.iva.schema import InvoiceKind
 from .confirm_from_evidence_support import confirm_invoice_draft_from_evidence
 from .invoice_confirmation_test_support import (
@@ -59,6 +62,14 @@ from .invoice_confirmation_test_support import (
 )
 from .invoice_confirmation_test_support import runtime_profile as runtime_profile
 from .invoice_confirmation_test_support import seeded_filer_profile as seeded_filer_profile
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -82,6 +93,7 @@ def _confirm(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     authority: InvoiceAuthorityFixture,
+    operation: PinnedAuthorityOperation,
 ):
     """Confirm *fixture* with no operator overrides at all."""
     source = tmp_path / fixture.name
@@ -94,7 +106,7 @@ def _confirm(
         kind=InvoiceKind.RECEIVED,
         evidence_id=record.evidence_id,
         settings=isolated_settings,
-        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority),
+        **invoice_confirmation_kwargs(bucket_id=BUCKET_ID, authority=authority, operation=operation),
     )
 
 
@@ -117,8 +129,9 @@ def test_a_plain_rated_document_grounds_through_the_decomposition_contract(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
-    verdict = decompose_invoice(result.invoice)
+    verdict = decompose_invoice(result.invoice, authority=_pinned_operation())
 
     assert result.invoice.iva_category == IvaCategory("domestic_general"), (
         f"the 21% tier was not resolved from the document: {result.invoice.iva_category!r}"
@@ -149,6 +162,7 @@ def test_a_two_rate_document_leaves_the_category_undeclared(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.iva_category is None
@@ -178,6 +192,7 @@ def test_a_recargo_document_leaves_the_category_undeclared(
         secure_objects=secure_objects,
         tmp_path=tmp_path,
         authority=invoice_authority,
+        operation=pinned_operation_for_tests(),
     )
 
     assert result.invoice.recargo_amount == Decimal("5.20")
@@ -214,7 +229,7 @@ def test_a_rate_unregistered_on_the_issue_date_resolves_to_nothing() -> None:
     with bundled_indexed_authority().operation() as operation:
         assert domestic_rate_tier_from_the_document(
             general, invoice_date=floor, operation=operation
-        ) == require_iva_rate_kind("general", effective_date=_ON_DATE)
+        ) == require_iva_rate_kind("general", effective_date=_ON_DATE, authority=pinned_operation_for_tests())
     with (
         pytest.raises(RegistryValidationError, match="outside the supported filing years"),
         bundled_indexed_authority().operation() as operation,

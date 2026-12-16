@@ -211,7 +211,7 @@ def compose_invoices_document_attach_operation(inputs: OperationCompositionInput
             evidence=build_ledger_evidence_ports(bucket_id=bucket_id),
             invoice_reader=lifecycle(bucket_id=bucket_id, operation=operation).read_ports.invoice_reader,
             attachment_store=attachments(bucket_id),
-            associate=build_catalogue_document_association(bucket_id=bucket_id),
+            associate=build_catalogue_document_association(bucket_id=bucket_id, operation=operation),
         )
 
     definition = build_invoice_document_attach_definition(ports, execution_caller_reader=inputs.execution_caller_reader)
@@ -598,7 +598,7 @@ def compose_ledger_classification_job_operation(inputs: OperationCompositionInpu
     jobs, reads = _classification_job_repository, inputs.ledger_reads()
 
     def movements(*, bucket_id: str, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
-        return reads(bucket_id=bucket_id, operation=operation).transaction_repository.load()
+        return reads(bucket_id=bucket_id, operation=operation).transaction_repository.load(operation=operation)
 
     enqueue = build_ledger_classify_job_enqueue_definition(
         ClassificationJobEnqueuePorts(

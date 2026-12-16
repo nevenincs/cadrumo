@@ -169,7 +169,7 @@ def _schema_provider(operation: PinnedAuthorityOperation, period: Period) -> Reg
         _M200, filing_year=period.filing_year, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
     )
     return RegistrySchemaAccessor(
-        collections={_M200: collection_from_snapshot(snapshot)},
+        collections={_M200: collection_from_snapshot(snapshot, authority=operation)},
         subviews={_M200: subview_from_snapshot(snapshot)},
         snapshots={_M200: snapshot},
         sources=snapshot.sources,
@@ -199,9 +199,9 @@ def _export(filing_year: int, sink: _PayloadSink, **facts: str) -> ModeloRevisio
         export_draft(
             draft,
             payload_consumer=sink,
-            producer_snapshot=_with_facts(scenario.producer_snapshot(), **facts),
+            producer_snapshot=_with_facts(scenario.producer_snapshot(operation), **facts),
             prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=None if identity is None else identity(),
+            product_software_identity=None if identity is None else identity(operation),
             schema_provider=provider,
             operation=operation,
         )

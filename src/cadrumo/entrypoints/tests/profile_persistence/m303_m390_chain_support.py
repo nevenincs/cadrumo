@@ -561,7 +561,9 @@ MANUAL_YEAR_DEDUCTIONS = Decimal("806.40")
 MANUAL_YEAR_INTERIORES_CORRIENTES_CUOTA = Decimal("1024.00")
 
 
-def save_general_prorrata_register(secure_objects: SecureObjectRepository) -> None:
+def save_general_prorrata_register(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
     """Declare the general prorrata with the provisional percentage carried from the prior year."""
     prior_year = YEAR - 1
     ProrrataRegisterRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
@@ -581,7 +583,8 @@ def save_general_prorrata_register(secure_objects: SecureObjectRepository) -> No
                     ),
                 ),
             ),
-        )
+        ),
+        operation=operation,
     )
 
 
@@ -705,7 +708,7 @@ def assert_verify_export_and_file_refused(
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
             operation=file_operation,
         )
-    assert not filing_repo.load().records
+    assert not filing_repo.load(operation=operation).records
 
 
 TIER_SCREEN_REASONS = frozenset(

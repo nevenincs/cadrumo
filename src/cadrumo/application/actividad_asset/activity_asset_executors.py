@@ -28,12 +28,14 @@ from ...domain.calculations.registry.actividad_asset_bindings import (
 from ...domain.calculations.registry.actividad_asset_form_options import resolve_activity_asset_class_labels
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryError
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
 )
 from ...domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     renta_gastos_pago_fraccionado_target_casilla,
 )
+from ...domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 from ...domain.renta.actividad_asset.election import WORKFORCE_CONDITIONED_METHODS
 from ...domain.renta.actividad_asset.errors import (
     ActividadAssetAcceleratedDa18DepreciationError,
@@ -53,6 +55,7 @@ from ...domain.transactions.tipo_actividad_partitions import tipo_actividad_code
 from ...domain.user_profile.plantilla_media import plantilla_media_years
 from ..aggregation.renta_ledger import resident_territory
 from ..calculations.actividad_asset_schedule import forecast_activity_asset_charge
+from ..ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
 from ..operations.refusal_evidence import OperationRefusalEvidence
@@ -254,6 +257,8 @@ def _activity_asset_operations(
             ),
             disposal_bounds=pinned_disposal_bounds(operation),
             legal_reference=operation.legal_reference,
+            form_for_role=lambda role: form_for_role(role, authority=operation),
+            input_classification=lambda value: resolve_input_classification_definition(value, authority=operation),
         ),
     )
 
@@ -700,16 +705,21 @@ class ActivityAssetSplitAcquisitionExecutor:
                         error=error,
                     )
                 await context.events.effect(OperationEffect.UNKNOWN)
-                split, history = await asyncio.to_thread(
-                    apply_acquisition_split,
-                    prepared,
-                    operations=operations,
-                    ledger_actions=ledger_actions,
-                    bucket_id=bucket_id,
-                    actor="operator",
-                    recorded_at=now(),
-                    origin=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
-                )
+                try:
+                    split, history = await asyncio.to_thread(
+                        apply_acquisition_split,
+                        prepared,
+                        operations=operations,
+                        ledger_actions=ledger_actions,
+                        bucket_id=bucket_id,
+                        actor="operator",
+                        recorded_at=now(),
+                        origin=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+                    )
+                except LedgerWriteRefusedBeforeWriteError:
+                    # The ledger refused a row before storing any byte of the split, the first write.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 result = ActivityAssetSplitAcquisitionResult(
                     profile_id=payload.profile_id,
                     authority=authority,

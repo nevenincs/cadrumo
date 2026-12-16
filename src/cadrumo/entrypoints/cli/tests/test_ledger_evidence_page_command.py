@@ -17,6 +17,7 @@ import pytest
 import typer
 from PIL import Image
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
@@ -163,7 +164,7 @@ def test_a_result_for_another_page_writes_nothing(monkeypatch: pytest.MonkeyPatc
 
 def test_a_structured_e_invoice_is_refused_and_writes_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     xml = _FACTURAE.read_bytes()
-    record = translate_parsed_einvoice(parse_einvoice_document(xml))
+    record = translate_parsed_einvoice(parse_einvoice_document(xml, authority=pinned_operation_for_tests()))
     assert record.invoice_number is not None
     digest = hashlib.sha256(xml).hexdigest()
     projection = LedgerEvidencePageProjection(

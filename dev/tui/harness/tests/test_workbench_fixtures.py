@@ -9,6 +9,7 @@ import pytest
 from textual.app import App
 from textual.widgets import DataTable
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tui.tests.frame import geometry_band, screen_text
 from cadrumo.entrypoints.tui.tests.workbench_fixtures import WORKBENCH_FIXTURES, WorkbenchFixtureScenario
 from cadrumo.tests.persona_identities import identity_catalogue
@@ -97,10 +98,12 @@ def test_fixture_catalogue_has_stable_ids_metadata_and_closed_state_coverage() -
     } <= surfaces
 
 
-def test_fixture_builds_are_deterministic_and_redacted_by_public_screen_output() -> None:
+def test_fixture_builds_are_deterministic_and_redacted_by_public_screen_output(
+    operation: PinnedAuthorityOperation,
+) -> None:
     for spec in WORKBENCH_FIXTURES:
-        first = spec.build()
-        second = spec.build()
+        first = spec.build(operation)
+        second = spec.build(operation)
         assert _projection_snapshot(first) == _projection_snapshot(second), spec.fixture_id
         rendered = _projection_snapshot(first)
         assert all(secret not in rendered for secret in _PROTECTED_SENTINELS), spec.fixture_id
@@ -108,9 +111,11 @@ def test_fixture_builds_are_deterministic_and_redacted_by_public_screen_output()
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("width", (80, 100, 120))
-async def test_every_production_fixture_mounts_at_supported_width_without_geometry_defects(width: int) -> None:
+async def test_every_production_fixture_mounts_at_supported_width_without_geometry_defects(
+    width: int, operation: PinnedAuthorityOperation
+) -> None:
     for spec in WORKBENCH_FIXTURES:
-        app = spec.build()
+        app = spec.build(operation)
         async with app.run_test(size=(width, 30)) as pilot:
             await pilot.pause()
             assert geometry_band(app, width) == [], spec.fixture_id

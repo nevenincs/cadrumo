@@ -51,7 +51,6 @@ from .row_parts import ProfileRowPartInput, packed_text_of_parts
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
-    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import ProfileSchemaDefinition, ProfileSectionDefinition
 
 
@@ -325,7 +324,6 @@ def add_profile_repeatable_section_row(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     _require_baseline(
         current,
@@ -388,7 +386,6 @@ def update_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(
@@ -480,7 +477,7 @@ def remove_profile_repeatable_section_row(
     schema: ProfileSchemaDefinition,
     profile_decode_context: ProfileDecodeContext,
     rental_ledger_references: RentalLedgerReferenceReader,
-    authority: GovernedFactSource | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ProfileRepeatableRowChangeOutcome:
     """Remove one stable row by publishing explicit clear tombstones for its values.
 
@@ -492,7 +489,6 @@ def remove_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(
@@ -507,12 +503,12 @@ def remove_profile_repeatable_section_row(
             section.key,
             row_key=_record_row_number(section.key, row_key),
             path_values=present,
-            ledger_references=rental_ledger_references(profile_id=profile_id),
+            ledger_references=rental_ledger_references(profile_id=profile_id, operation=authority),
         )
     elif is_posicion_section(section.key):
         require_posicion_row_removable(
             row_key=_record_row_number(section.key, row_key),
-            ledger_references=rental_ledger_references(profile_id=profile_id),
+            ledger_references=rental_ledger_references(profile_id=profile_id, operation=authority),
         )
     require_iae_rows_unreferencing(
         section.key, row_key=int(row_key) if row_key else 0, path_values=present, references=schema.row_references()

@@ -165,7 +165,7 @@ def _seed_invoice(context: ConformanceFamilyContext) -> Invoice:
         }
     )
     InvoiceCatalogueRepository(bucket_id=str(context.profile_id)).save(
-        InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice}), operation=context.operation
     )
     return invoice
 
@@ -187,10 +187,10 @@ def _prepare_link(context: ConformanceFamilyContext) -> ConformancePreparation:
         after = ledger_action_ports(context)
         # Linkage is reciprocal: the row cites the invoice and the invoice cites the row.
         # actions_manual.py `link_manual_transaction_invoice`.
-        transaction = after.transaction_repository.load().get(transaction_id)
+        transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.invoice_id == invoice.invoice_id
-        linked_invoice = after.invoice_repository.load().get(invoice.invoice_id)
+        linked_invoice = after.invoice_repository.load(operation=context.operation).get(invoice.invoice_id)
         assert linked_invoice is not None
         assert linked_invoice.linked_transaction_ids == (transaction_id,)
 
@@ -202,7 +202,8 @@ def _prepare_link(context: ConformanceFamilyContext) -> ConformancePreparation:
         assert event.payload["invoice_id"] == invoice.invoice_id
 
         canonical = ledger_transaction_result_payload(
-            build_manual_ledger_result(bucket_id, transaction, (event.event_id,))
+            build_manual_ledger_result(bucket_id, transaction, (event.event_id,)),
+            authority=context.operation,
         )
         expected = LedgerLinkOperationResult(
             profile_id=context.profile_id,
@@ -248,8 +249,9 @@ def _prepare_unlink(context: ConformanceFamilyContext) -> ConformancePreparation
         invoice_id=invoice.invoice_id,
         actor=SEED_ACTOR,
         ports=ports,
+        operation=context.operation,
     )
-    linked = ports.transaction_repository.load().get(transaction_id)
+    linked = ports.transaction_repository.load(operation=context.operation).get(transaction_id)
     assert linked is not None and linked.invoice_id == invoice.invoice_id
     events_before = frozenset(ports.bucket_event_repository.load().events)
     requested_prefix = transaction_id[:12]
@@ -258,10 +260,10 @@ def _prepare_unlink(context: ConformanceFamilyContext) -> ConformancePreparation
         after = ledger_action_ports(context)
         # Unlinking is reciprocal: neither the row nor the invoice cites the other afterwards.
         # invoice_unlink.py `unlink_manual_transaction_invoice`.
-        transaction = after.transaction_repository.load().get(transaction_id)
+        transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.invoice_id is None
-        unlinked_invoice = after.invoice_repository.load().get(invoice.invoice_id)
+        unlinked_invoice = after.invoice_repository.load(operation=context.operation).get(invoice.invoice_id)
         assert unlinked_invoice is not None
         assert unlinked_invoice.linked_transaction_ids == ()
 
@@ -283,7 +285,8 @@ def _prepare_unlink(context: ConformanceFamilyContext) -> ConformancePreparation
         assert result.invoice_linked_transaction_ids == ()
         assert result.bucket_event_ids == (event.event_id,)
         canonical = ledger_transaction_result_payload(
-            build_manual_ledger_result(bucket_id, transaction, (event.event_id,))
+            build_manual_ledger_result(bucket_id, transaction, (event.event_id,)),
+            authority=context.operation,
         )
         assert result.review_status == canonical.review_status
         assert result.transaction == LedgerTransactionProjection.from_payload(canonical.transaction)

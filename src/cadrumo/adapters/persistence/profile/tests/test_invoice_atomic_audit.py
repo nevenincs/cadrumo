@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
@@ -53,7 +54,7 @@ def test_create_and_update_reopen_with_their_durable_audit_events(
         invoice = _invoice()
         created = create_catalogue_invoice(
             invoice=invoice,
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation),
             occurred_at=_OCCURRED_AT,
             actor="operator",
         )
@@ -64,9 +65,12 @@ def test_create_and_update_reopen_with_their_durable_audit_events(
             ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             occurred_at=_OCCURRED_AT,
             actor="operator",
+            authority=operation,
         )
 
-        reloaded_invoice = InvoiceCatalogueRepository(objects=profile.repository).load().get(invoice.invoice_id)
+        reloaded_invoice = (
+            InvoiceCatalogueRepository(objects=profile.repository).load(operation=operation).get(invoice.invoice_id)
+        )
         events = BucketEventHistoryRepository(objects=profile.repository).load().events
 
     assert reloaded_invoice == updated.invoice
@@ -86,6 +90,7 @@ def test_mid_batch_event_conflict_leaves_neither_invoice_nor_event(tmp_path: Pat
         ports = _ports_with_stale_event_revision(
             invoice_repository=invoice_repository,
             event_repository=event_repository,
+            operation=pinned_operation_for_tests(),
         )
 
         with pytest.raises(CatalogueInvoicePersistenceError, match="commit_conflict"):
@@ -96,7 +101,9 @@ def test_mid_batch_event_conflict_leaves_neither_invoice_nor_event(tmp_path: Pat
                 actor="operator",
             )
 
-        reloaded_invoices = InvoiceCatalogueRepository(objects=profile.repository).load()
+        reloaded_invoices = InvoiceCatalogueRepository(objects=profile.repository).load(
+            operation=pinned_operation_for_tests()
+        )
         reloaded_events = BucketEventHistoryRepository(objects=profile.repository).load().events
 
     assert invoice.invoice_id not in reloaded_invoices
@@ -112,13 +119,12 @@ def test_a_competing_audit_append_stays_durable_alongside_the_invoice_event(tmp_
             InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository),
             events,
         )
-        base_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
+        base_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=pinned_operation_for_tests())
         ports = CatalogueCreationPorts(
             invoice_repository=base_ports.invoice_repository,
             event_repository=base_ports.event_repository,
             audit_commit=CatalogueCreationAuditCommitAdapter(
-                invoice_repository=invoice_repository,
-                event_repository=events,
+                invoice_repository=invoice_repository, event_repository=events, operation=pinned_operation_for_tests()
             ),
             rate_provider=base_ports.rate_provider,
             documents=base_ports.documents,
@@ -130,7 +136,9 @@ def test_a_competing_audit_append_stays_durable_alongside_the_invoice_event(tmp_
             occurred_at=_OCCURRED_AT,
             actor="operator",
         )
-        reloaded_invoices = InvoiceCatalogueRepository(objects=profile.repository).load()
+        reloaded_invoices = InvoiceCatalogueRepository(objects=profile.repository).load(
+            operation=pinned_operation_for_tests()
+        )
         reloaded_events = BucketEventHistoryRepository(objects=profile.repository).load().events
 
     assert reloaded_invoices.get(invoice.invoice_id) == invoice
@@ -142,13 +150,17 @@ def _ports_with_stale_event_revision(
     *,
     invoice_repository: InvoiceCatalogueRepository,
     event_repository: BucketEventHistoryRepository,
+    operation: PinnedAuthorityOperation,
 ) -> CatalogueCreationPorts:
     return CatalogueCreationPorts(
-        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(repository=invoice_repository),
+        invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(
+            repository=invoice_repository, operation=operation
+        ),
         event_repository=CatalogueCreationEventRepositoryAdapter(repository=event_repository),
         audit_commit=CatalogueCreationAuditCommitAdapter(
             invoice_repository=invoice_repository,
             event_repository=_StaleEventRevisionRepository(event_repository),
+            operation=operation,
         ),
         rate_provider=recorded_ecb_rate_provider(),
         documents=AttachmentStore(bucket_id=_BUCKET_ID),
@@ -177,11 +189,11 @@ class _EventInterleavingInvoiceRepository:
         self._events = events
         self._interleaved = False
 
-    def load_revisioned(self):
-        return self._delegate.load_revisioned()
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation):
+        return self._delegate.load_revisioned(operation=operation)
 
-    def load_by_ids(self, invoice_ids):
-        return self._delegate.load_by_ids(invoice_ids)
+    def load_by_ids(self, invoice_ids, *, operation: PinnedAuthorityOperation):
+        return self._delegate.load_by_ids(invoice_ids, operation=operation)
 
     def save_with_secure_object_writes(self, *args, **kwargs) -> None:
         self._delegate.save_with_secure_object_writes(*args, **kwargs)

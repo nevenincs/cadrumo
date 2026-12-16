@@ -31,13 +31,15 @@ import pytest
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import normalise_supported_language, output_language, tr
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, RectificationFact
-from ....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
+from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.invoices.rectification_modification import RectificationModificationRefusal
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
@@ -73,10 +75,10 @@ def _amount_words(amount: Decimal) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Screen invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _period() -> Period:
@@ -111,12 +113,14 @@ def _rectificativa(*, kind: InvoiceKind, **facts: object) -> Invoice:
         "payment_status": PaymentStatus.PENDING,
     }
     payload.update(facts)
-    return Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+    with bundled_indexed_authority().operation() as operation:
+        built = Invoice.model_validate(payload, context=authority_context(operation))
+        return validate_invoice(built, authority=operation, write_admission=True)
 
 
-def _issue(invoice: Invoice) -> LedgerPreflightIssue:
+def _issue(invoice: Invoice, *, authority: GovernedFactSource) -> LedgerPreflightIssue:
     """The one preflight issue the period's invoice side raises, through the real projection."""
-    window = TransactionCatalogue.from_transactions(())
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             (invoice,),
@@ -131,9 +135,9 @@ def _issue(invoice: Invoice) -> LedgerPreflightIssue:
     return issue
 
 
-def test_a_received_rectificativa_is_asked_for_four_facts() -> None:
+def test_a_received_rectificativa_is_asked_for_four_facts(_authority_operation: PinnedAuthorityOperation) -> None:
     """The recipient's period needs the reception date LIVA art. 114.Dos keys it on."""
-    issue = _issue(_rectificativa(kind=InvoiceKind.RECEIVED))
+    issue = _issue(_rectificativa(kind=InvoiceKind.RECEIVED), authority=_authority_operation)
 
     assert issue.reason is LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_MODIFICATION_UNMODELLED
     assert issue.missing_facts == (
@@ -147,9 +151,11 @@ def test_a_received_rectificativa_is_asked_for_four_facts() -> None:
         assert fact not in issue.detail
 
 
-def test_an_issued_rectificativa_is_asked_for_three_and_never_the_reception_date() -> None:
+def test_an_issued_rectificativa_is_asked_for_three_and_never_the_reception_date(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The issuer states no reception, so asking for one would be asking for a fact it lacks."""
-    issue = _issue(_rectificativa(kind=InvoiceKind.ISSUED))
+    issue = _issue(_rectificativa(kind=InvoiceKind.ISSUED), authority=_authority_operation)
 
     assert issue.missing_facts == (
         RectificationFact.RECTIFICATION_METHOD.value,
@@ -159,15 +165,19 @@ def test_an_issued_rectificativa_is_asked_for_three_and_never_the_reception_date
     assert _fact_words(RectificationFact.DOCUMENT_RECEIVED_ON.value) not in issue.detail
 
 
-def test_a_fact_the_record_already_states_is_not_asked_for_again() -> None:
+def test_a_fact_the_record_already_states_is_not_asked_for_again(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Only the gaps are named, so supplying one fact removes it from the list."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     invoice = _rectificativa(
         kind=InvoiceKind.ISSUED,
         rectification_method=str(catalogue.diferencia_token),
     )
 
-    issue = _issue(invoice)
+    issue = _issue(invoice, authority=_authority_operation)
 
     assert issue.missing_facts == (
         RectificationFact.RECTIFICATION_CAUSE.value,
@@ -175,7 +185,9 @@ def test_a_fact_the_record_already_states_is_not_asked_for_again() -> None:
     )
 
 
-def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures() -> None:
+def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The modification is derived, and the period rule names the one fact that places it.
 
     This record states an art. 80.Tres cause, which LIVA art. 114.Dos.2.º
@@ -184,7 +196,9 @@ def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures() -
     moves to the period reason, names that attestation, and carries the signed
     figures the document's method reads.
     """
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     invoice = _rectificativa(
         kind=InvoiceKind.RECEIVED,
         rectification_method=str(catalogue.diferencia_token),
@@ -193,7 +207,7 @@ def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures() -
         document_received_on=_ISSUED_AT + timedelta(days=5),
     )
 
-    issue = _issue(invoice)
+    issue = _issue(invoice, authority=_authority_operation)
 
     assert issue.reason is LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_PERIOD_NEEDS_FACT
     assert issue.missing_facts == (RectificationFact.ART_80_TRES_OBLIGATIONS_ATTESTED.value,)
@@ -207,9 +221,13 @@ def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures() -
     assert _amount_words(-_CUOTA) in issue.detail
 
 
-def test_a_substitution_with_no_original_says_so_in_its_own_sentence() -> None:
+def test_a_substitution_with_no_original_says_so_in_its_own_sentence(
+    _authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The refusal reaches the diagnostic, so the hold names the problem rather than the family."""
-    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT)
+    catalogue = resolve_invoice_legal_classification_catalogue(
+        effective_date=_ISSUED_AT, authority=_authority_operation
+    )
     invoice = _rectificativa(
         kind=InvoiceKind.ISSUED,
         rectification_method=str(catalogue.sustitucion_token),
@@ -217,7 +235,7 @@ def test_a_substitution_with_no_original_says_so_in_its_own_sentence() -> None:
         rectification_direction=str(catalogue.minoracion_token),
     )
 
-    issue = _issue(invoice)
+    issue = _issue(invoice, authority=_authority_operation)
 
     assert issue.reason is LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_MODIFICATION_UNMODELLED
     assert issue.missing_facts == ()

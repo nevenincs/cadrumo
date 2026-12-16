@@ -22,7 +22,7 @@ from cadrumo.application.ledger.counterparty_establishment import (
 )
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
 from cadrumo.core.classification.policies import SensitivityClass
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.iva.schema import EUMemberState
 
 from .....domain.iva.schema import IvaTerritorialScope
@@ -34,19 +34,20 @@ _ASSERTED_AT = datetime(2026, 4, 17, 11, 5, tzinfo=UTC)
 _CIF = "B00015016"
 
 
-def _confirm(repository: CounterpartyEstablishmentRepositoryProtocol) -> ConfirmedCounterpartyFacts:
-    with bundled_indexed_authority().operation() as operation:
-        return record_confirmed_counterparty_facts(
-            bucket_id=_BUCKET_ID,
-            tax_identifier=_CIF,
-            territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
-            asserted_by="operator@example.test",
-            identification_state=EUMemberState.from_registry("de"),
-            note="",
-            asserted_at=_ASSERTED_AT,
-            repository=repository,
-            operation=operation,
-        )
+def _confirm(
+    repository: CounterpartyEstablishmentRepositoryProtocol, *, operation: PinnedAuthorityOperation
+) -> ConfirmedCounterpartyFacts:
+    return record_confirmed_counterparty_facts(
+        bucket_id=_BUCKET_ID,
+        tax_identifier=_CIF,
+        territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
+        asserted_by="operator@example.test",
+        identification_state=EUMemberState.from_registry("de"),
+        note="",
+        asserted_at=_ASSERTED_AT,
+        repository=repository,
+        operation=operation,
+    )
 
 
 def test_a_dropped_identification_on_disk_does_not_reload_as_an_answer(tmp_path: Path) -> None:
@@ -58,10 +59,13 @@ def test_a_dropped_identification_on_disk_does_not_reload_as_an_answer(tmp_path:
     saved. A control re-saves the unmodified envelope through the same surgery
     first, so the inequality cannot be an artefact of that surgery.
     """
-    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as runtime:
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as runtime,
+        bundled_indexed_authority().operation() as operation,
+    ):
         objects = runtime.repository
         repository = CounterpartyEstablishmentRepository(objects=objects)
-        stored = _confirm(repository)
+        stored = _confirm(repository, operation=operation)
 
         record = objects.load(
             LEDGER_CONFIRMED_COUNTERPARTY_FACTS_NAMESPACE.namespace,
@@ -86,13 +90,17 @@ def test_a_dropped_identification_on_disk_does_not_reload_as_an_answer(tmp_path:
             )
 
         _rewrite(envelope)
-        control = CounterpartyEstablishmentRepository(objects=objects).load(stored.counterparty_key)
+        control = CounterpartyEstablishmentRepository(objects=objects).load(
+            stored.counterparty_key, operation=operation
+        )
         assert control == stored, "the surgery itself must be lossless, or the proof below is meaningless"
 
         del envelope["payload"]["identification_state"]
         _rewrite(envelope)
 
-        reloaded = CounterpartyEstablishmentRepository(objects=objects).load(stored.counterparty_key)
+        reloaded = CounterpartyEstablishmentRepository(objects=objects).load(
+            stored.counterparty_key, operation=operation
+        )
 
     assert reloaded != stored, "a dropped identification re-defaulted silently: the boundary is tautological"
     assert reloaded is not None

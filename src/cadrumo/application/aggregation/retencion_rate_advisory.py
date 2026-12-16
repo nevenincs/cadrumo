@@ -188,7 +188,7 @@ def _cached_art95_refs(authority: GovernedFactSource, *, effective_date: date) -
 def art95_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalRefId, ...]:
     """Return the governed activity-rate grounding, partitioned by authority generation.
 
@@ -203,7 +203,7 @@ def art95_refs(
 def administrador_refs(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalRefId, ...]:
     """Return the administrator-rate grounding, resolved once per process.
 
@@ -215,9 +215,7 @@ def administrador_refs(
 
 
 def administrador_retencion_rate_advisory_observations(
-    observations: Iterable[RetencionObservation],
-    *,
-    effective_date: date,
+    observations: Iterable[RetencionObservation], *, effective_date: date, authority: GovernedFactSource
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for administrator rows inconsistent with authority rates.
 
@@ -231,16 +229,17 @@ def administrador_retencion_rate_advisory_observations(
     Args:
         observations: The per-perceptor retención rows feeding the calculation.
         effective_date: Endpoint of the actual filing period whose legal rates apply.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         A tuple of non-blocking rate-mismatch diagnostics, in input order.
     """
-    treatments = registry_work_income_retencion_treatments(effective_date=effective_date)
+    treatments = registry_work_income_retencion_treatments(effective_date=effective_date, authority=authority)
     fixed_treatments = tuple(treatment for treatment in treatments.values() if treatment.is_fixed_rate)
     if len(fixed_treatments) != 1:
         raise ValueError("withholding treatment catalogue must declare exactly one fixed-rate scheme")
     fixed_scheme = fixed_treatments[0].scheme
-    rates = load_administrador_retencion_rates(effective_date=effective_date)
+    rates = load_administrador_retencion_rates(effective_date=effective_date, authority=authority)
     general_rate = rates.general_rate
     reduced_rate = rates.reduced_rate
     diagnostics: list[CalculationSourceDiagnostic] = []
@@ -272,16 +271,14 @@ def administrador_retencion_rate_advisory_observations(
                 # resolved rather than restating it here. The machine consumer
                 # routes on this field, while legal provenance moves with the
                 # selected registry revision instead of living in this layer.
-                legal_refs=administrador_refs(effective_date=effective_date),
+                legal_refs=administrador_refs(effective_date=effective_date, authority=authority),
             ),
         )
     return tuple(diagnostics)
 
 
 def load_profile_for_bucket(
-    bucket_id: str,
-    *,
-    profile_decode_context: ProfileDecodeContext,
+    bucket_id: str, *, profile_decode_context: ProfileDecodeContext, authority: GovernedFactSource
 ) -> TaxpayerProfile | None:
     """Load and project the active profile, treating unavailable state as unknown."""
     from ...domain.user_profile.errors import ProfileNotFoundError
@@ -302,19 +299,19 @@ def load_profile_for_bucket(
     # The repository raises on every failure path and never returns None, so the
     # former ``else {}`` fallback was unreachable. Failures arrive through the
     # except clause above, which is where the degraded-read handling lives.
-    return projection_for_taxpayer(record, schema=profile_decode_context.schema)
+    return projection_for_taxpayer(record, schema=profile_decode_context.schema, authority=authority)
 
 
-def _declared_activity_hint(profile: TaxpayerProfile) -> bool | None:
+def _declared_activity_hint(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool | None:
     """Resolve the explicit activity axis before considering weaker surrogates."""
     from ...domain.calculations.registry.activity_kind_catalogue import (
         is_irpf_activity_kind_profesional,
         is_irpf_activity_kind_sectorial,
     )
 
-    if is_irpf_activity_kind_sectorial(profile.irpf_activity_kind):
+    if is_irpf_activity_kind_sectorial(profile.irpf_activity_kind, authority=authority):
         return True
-    if is_irpf_activity_kind_profesional(profile.irpf_activity_kind):
+    if is_irpf_activity_kind_profesional(profile.irpf_activity_kind, authority=authority):
         return False
     return None
 
@@ -322,7 +319,7 @@ def _declared_activity_hint(profile: TaxpayerProfile) -> bool | None:
 def _profile_regime_hint(
     profile: TaxpayerProfile,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool | None:
     """Resolve the profile's weaker regime and prior-year activity signals."""
     from ...domain.calculations.registry.irpf_regimes import (
@@ -353,6 +350,7 @@ def profile_suggests_sectoral_activity(
     *,
     profile_decode_context: ProfileDecodeContext | None = None,
     profile: ModeloWorkProfile | None = None,
+    authority: GovernedFactSource,
 ) -> bool | None:
     """Return whether the active profile hints at a sectoral activity.
 
@@ -379,17 +377,21 @@ def profile_suggests_sectoral_activity(
     if profile is not None:
         from ..user_profile.projections import projection_for_taxpayer
 
-        taxpayer = projection_for_taxpayer(profile.record, schema=profile.profile_decode_context.schema)
+        taxpayer = projection_for_taxpayer(
+            profile.record, schema=profile.profile_decode_context.schema, authority=authority
+        )
     elif bucket_id is None or profile_decode_context is None:
         return None
     else:
-        taxpayer = load_profile_for_bucket(bucket_id, profile_decode_context=profile_decode_context)
+        taxpayer = load_profile_for_bucket(
+            bucket_id, profile_decode_context=profile_decode_context, authority=authority
+        )
     if taxpayer is None:
         return None
-    declared_hint = _declared_activity_hint(taxpayer)
+    declared_hint = _declared_activity_hint(taxpayer, authority=authority)
     if declared_hint is not None:
         return declared_hint
-    return _profile_regime_hint(taxpayer)
+    return _profile_regime_hint(taxpayer, authority=authority)
 
 
 def _sectoral_match_message(
@@ -458,7 +460,7 @@ def _sectoral_rate_diagnostic(
     sectoral_hint: bool | None,
     resolver_id: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic:
     """Build the weaker advisory for a sectoral-only rate product."""
     return CalculationSourceDiagnostic(
@@ -487,7 +489,7 @@ def _unmatched_rate_diagnostic(
     rendered_rates: str,
     resolver_id: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic:
     """Build the strong advisory for a shortfall matching no grounded rate."""
     amount = observation.withheld_amount
@@ -518,7 +520,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
     profile_decode_context: ProfileDecodeContext | None = None,
     resolver_id: str | None = None,
     profile: ModeloWorkProfile | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for inferred retención against governed activity rates.
 
@@ -588,9 +590,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
             # would justify suppression (see _profile_suggests_sectoral_activity).
             if sectoral_hint is _UNRESOLVED_HINT:
                 sectoral_hint = profile_suggests_sectoral_activity(
-                    bucket_id,
-                    profile_decode_context=profile_decode_context,
-                    profile=profile,
+                    bucket_id, profile_decode_context=profile_decode_context, profile=profile, authority=authority
                 )
             diagnostics.append(
                 _sectoral_rate_diagnostic(

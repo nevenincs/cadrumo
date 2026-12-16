@@ -22,9 +22,15 @@ from .classify_result_contracts import (
     LedgerClassifyValidationKind,
     LedgerClassifyValidationMessages,
 )
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .validation_messages import ledger_refusal_messages, registered_refusal_causes
 
-LEDGER_CLASSIFY_VALIDATION_ERRORS = (ValidationError, TransactionValidationError, RegistryValidationError)
+LEDGER_CLASSIFY_VALIDATION_ERRORS = (
+    ValidationError,
+    TransactionValidationError,
+    RegistryValidationError,
+    LedgerWriteRefusedBeforeWriteError,
+)
 
 NEEDS_WITHHOLDING_CATEGORY_CONDITION = "ledger.transaction.withholding_category.declared"
 """Failed-condition identity: a substrate above the cash needs a declared IRPF category."""

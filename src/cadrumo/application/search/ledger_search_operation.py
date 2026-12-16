@@ -33,6 +33,7 @@ from ...core.external_constants import OutputLanguage
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.period import Period, PeriodError, PeriodKind
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction
 from ..ledger.actions_common import display_decimal
@@ -198,8 +199,8 @@ def _iso_day(value: str | None) -> date | None:
         return None
 
 
-def _movement(transaction: Transaction) -> _Candidate:
-    row = LedgerTransactionProjection.from_payload(ledger_transaction_payload(transaction))
+def _movement(transaction: Transaction, *, authority: GovernedFactSource) -> _Candidate:
+    row = LedgerTransactionProjection.from_payload(ledger_transaction_payload(transaction, authority=authority))
     counterparty = _bounded(row.counterparty)
     description = _bounded(row.description)
     title = counterparty or description or row.date
@@ -303,11 +304,12 @@ def project_ledger_search(
     transactions: Iterable[Transaction],
     invoices: Iterable[Invoice],
     documents: Iterable[PurchaseInvoiceEvidence],
+    authority: GovernedFactSource,
 ) -> LedgerSearchResultV1:
     """Rank one profile's movements, invoices and documents against the query, best match first."""
     candidates = _order(
         [
-            *(_movement(transaction) for transaction in transactions),
+            *(_movement(transaction, authority=authority) for transaction in transactions),
             *(_invoice(invoice) for invoice in invoices),
             *(_document(record) for record in documents),
         ]
@@ -387,13 +389,14 @@ class LedgerSearchExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             return project_ledger_search(
                 payload,
-                transactions=ports.transaction_repository.load().transactions.values(),
+                transactions=ports.transaction_repository.load(operation=operation).transactions.values(),
                 invoices=(
                     invoice
-                    for invoice in ports.invoice_repository.load().values()
+                    for invoice in ports.invoice_repository.load(operation=operation).values()
                     if invoice.bucket_id in (None, bucket_id)
                 ),
                 documents=documents,
+                authority=operation,
             )
 
         return await capture_read_result(context, read, task_name="ledger-search")

@@ -69,6 +69,7 @@ from ..calculations.registry.bienes_inversion_catalogue import (
     require_bien_inversion_disposal_regime,
     require_bien_inversion_kind,
 )
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
 from .regularizacion_parameters import (
     BienesInversionParameterProvenance,
@@ -1008,6 +1009,7 @@ def validate_investment_asset_reciprocity(
     ledger_profile_id: str,
     asset_profile_id: str,
     filing_year: int,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate the one-to-one, same-profile/year/sector acquisition contract.
 
@@ -1023,7 +1025,7 @@ def validate_investment_asset_reciprocity(
     applicable_asset_ids = {record.identifier for record in register.records if record.acquisition_year == filing_year}
     seen_assets: set[str] = set()
     for observation in observations:
-        _validate_investment_observation(observation, records_by_id, filing_year, seen_assets)
+        _validate_investment_observation(observation, records_by_id, filing_year, seen_assets, authority=authority)
     missing_observations = sorted(applicable_asset_ids - seen_assets)
     if missing_observations:
         raise BienInversionValidationError(
@@ -1055,8 +1057,10 @@ def _validate_investment_observation(
     records_by_id: Mapping[str, BienInversionIvaRecord],
     filing_year: int,
     seen_assets: set[str],
+    *,
+    authority: GovernedFactSource,
 ) -> None:
-    if not _is_investment_acquisition_observation(observation):
+    if not _is_investment_acquisition_observation(observation, authority=authority):
         return
     asset_id = observation.investment_asset_id
     if asset_id is None or asset_id not in records_by_id:
@@ -1074,15 +1078,15 @@ def _validate_investment_observation(
     seen_assets.add(asset_id)
 
 
-def _is_investment_acquisition_observation(observation: _InvestmentAssetLink) -> bool:
+def _is_investment_acquisition_observation(observation: _InvestmentAssetLink, *, authority: GovernedFactSource) -> bool:
     kind = observation.deduction_fact_kind
     asset_id = observation.investment_asset_id
-    if kind is not None and is_iva_deduction_kind(kind, "kind.owner_only"):
+    if kind is not None and is_iva_deduction_kind(kind, "kind.owner_only", authority=authority):
         raise BienInversionValidationError(
             "regularisation is not a ledger acquisition observation",
             context=_reciprocity_context(observation),
         )
-    if kind is None or not is_iva_deduction_kind(kind, "kind.investment_acquisition"):
+    if kind is None or not is_iva_deduction_kind(kind, "kind.investment_acquisition", authority=authority):
         if asset_id is not None:
             raise BienInversionValidationError(
                 "non-investment observation cannot carry investment_asset_id",

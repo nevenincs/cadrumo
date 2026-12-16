@@ -149,7 +149,7 @@ def test_live_capture_creates_exact_immediately_amendable_baseline(
     assert len(work_units) == 1
     filing = (
         ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository)
-        .load()
+        .load(operation=operation)
         .current_for(
             bucket_id=_PROFILE_ID,
             modelo="130",
@@ -251,7 +251,9 @@ def test_m303_live_capture_stays_on_observation_path_without_baseline(
     assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
         operation=operation
     )
-    assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )
 
 
 def test_nonnumeric_live_capture_stays_on_observation_path_without_baseline(
@@ -286,4 +288,6 @@ def test_nonnumeric_live_capture_stays_on_observation_path_without_baseline(
     assert not CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
         operation=operation
     )
-    assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load()
+    assert not ModeloRecordCatalogueRepository(bucket_id=_PROFILE_ID, objects=runtime_profile.repository).load(
+        operation=operation
+    )

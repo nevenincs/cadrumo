@@ -140,7 +140,7 @@ def _observations(
 ) -> Sequence[IvaLedgerObservation]:
     pairs = tuple((purchase, _transaction(purchase, booked)) for purchase, booked in dated)
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(tuple(transaction for _, transaction in pairs)),
+        TransactionCatalogue.from_transactions(tuple(transaction for _, transaction in pairs), authority=operation),
         period=period,
         ledger_profile_id=_PROFILE_ID,
         investment_asset_register=_register(pairs, year=register_year),
@@ -287,7 +287,7 @@ def test_an_investment_row_without_its_register_record_reaches_no_box(*, operati
 
     with pytest.raises(BienInversionValidationError, match="no reciprocal bienes-inversion record"):
         aggregate_iva_ledger_observations(
-            TransactionCatalogue.from_transactions((transaction,)),
+            TransactionCatalogue.from_transactions((transaction,), authority=operation),
             period=Period.from_year_and_code(2025, "2T"),
             ledger_profile_id=_PROFILE_ID,
             investment_asset_register=BienesInversionIvaRegister(),

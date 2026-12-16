@@ -18,7 +18,6 @@ no stated rate is reported as in the next design.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, time, timedelta
@@ -30,6 +29,7 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -234,6 +234,7 @@ def _filing_facts(period: Period, operation: PinnedAuthorityOperation) -> M303Fi
         regimen_snapshot=resolve_m303_regimen_simplificado_snapshot(
             registry_snapshot=operation.snapshot(_MODELO, filing_year=period.filing_year, period=period.code),
             scope_decision=scope,
+            authority=operation,
         ),
         dana_eligibility=None,
         operation=operation,
@@ -283,16 +284,18 @@ def _rendered(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=_filing_facts(period, operation),
+        authority=operation,
     )
     layout = snapshot.revision.export_layouts[0]
     payload = render_filing_layout(
         layout,
         registry_snapshot=snapshot,
         draft=draft,
-        headers=filing_producer_values(producer_snapshot),
+        headers=filing_producer_values(producer_snapshot, authority=operation),
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=operation,
     )
     return payload, layout
 
@@ -422,12 +425,12 @@ def _calculated(
     inputs: Mapping[CasillaId | BindingId | RelationId, ModeloInputValue],
 ) -> RegistryCalculationResult:
     snapshot = _provider(period, operation).get_snapshot(_MODELO)
-    channels = draft_input_channels(snapshot, inputs)
+    channels = draft_input_channels(snapshot, inputs, authority=operation)
     return calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs=channels.casilla_inputs,
-        date_context={"filing_period": filing_period_date(period)},
+        date_context={"filing_period": filing_period_date(period, authority=operation)},
         binding_values=channels.binding_inputs,
         text_inputs=channels.text_casilla_inputs or None,
     )
@@ -462,7 +465,11 @@ def test_electricity_at_five_percent_shares_rows_01_to_03_and_box_02_states_the_
 
     assert values[_BOX_01] == Decimal(four[0]) + Decimal(five[0])
     assert values[_BOX_03] == Decimal(four[1]) + Decimal(five[1])
-    expected = _electricity_rate(start, authority=operation) if larger == "five" else _ordinary_rate(_BOX_02, period, operation)
+    expected = (
+        _electricity_rate(start, authority=operation)
+        if larger == "five"
+        else _ordinary_rate(_BOX_02, period, operation)
+    )
     assert values[_BOX_02] == expected
 
     payload, layout = _rendered(period, draft, operation)
@@ -551,7 +558,11 @@ def test_the_rate_stated_for_equal_cuotas_is_box_02_and_its_filed_rate(
 ) -> None:
     start = _electricity_track_start(operation)
     period = _quarter_of(start)
-    rate = _electricity_rate(start, authority=operation) if stated == "five" else _ordinary_rate(_BOX_02, period, operation)
+    rate = (
+        _electricity_rate(start, authority=operation)
+        if stated == "five"
+        else _ordinary_rate(_BOX_02, period, operation)
+    )
     inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
     inputs[_TIE_RATE] = rate
 
@@ -713,7 +724,10 @@ def _five_percent_observation(period: Period, *, recargo: str) -> IvaLedgerObser
         category=category,
         rate_kind=IvaRateKind("reduced"),
         flow_direction=derive_flow_for_classification(
-            category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+            category=category,
+            invoice_direction=InvoiceKind.ISSUED,
+            effective_date=period.start_date,
+            authority=pinned_operation_for_tests(),
         ),
         base_amount=Decimal("1400.00"),
         iva_amount=Decimal("70.00"),
@@ -740,7 +754,7 @@ def test_no_recargo_row_draws_a_five_percent_supplys_recargo_which_is_reported_u
     ]
     assert recargo_bindings
     assert all(values[binding_id] == Decimal("0") for binding_id in recargo_bindings)
-    (unrouted,) = unrouted_ledger_iva_quantities(revision, (observation,))
+    (unrouted,) = unrouted_ledger_iva_quantities(revision, (observation,), authority=operation)
     assert (unrouted.fact, unrouted.total) == ("recargo_amount_sum", Decimal("8.68"))
     assert unrouted.observations == (observation,)
 
@@ -783,7 +797,10 @@ def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(
             category=category,
             rate_kind=IvaRateKind("reduced"),
             flow_direction=derive_flow_for_classification(
-                category=category, invoice_direction=InvoiceKind.ISSUED, effective_date=period.start_date
+                category=category,
+                invoice_direction=InvoiceKind.ISSUED,
+                effective_date=period.start_date,
+                authority=operation,
             ),
             base_amount=Decimal("1000.00"),
             iva_amount=Decimal("100.00"),
@@ -792,4 +809,6 @@ def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(
         )
         revision = _provider(period, operation).get_snapshot(_MODELO).revision
 
-        assert unsupported_ledger_iva_observations(revision, (observation,)) == (observation,), period
+        assert unsupported_ledger_iva_observations(revision, (observation,), authority=operation) == (observation,), (
+            period
+        )

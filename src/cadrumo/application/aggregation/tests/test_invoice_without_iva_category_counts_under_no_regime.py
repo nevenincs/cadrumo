@@ -14,19 +14,20 @@ registry envelope. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ....core.operator_action_enums import OperatorActionAxis
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.invoices.enums import PaymentStatus, resolve_iva_rate_token
+from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_rate_token
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.models import TransactionCatalogue
@@ -50,7 +51,8 @@ def _invoice(
     kind: InvoiceKind,
     iva_category: IvaCategory | None,
     counterparty: tuple[str, str] = ("Cliente Nacional SL", "B00015016"),
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     on = date(year, 5, 12)
     line = InvoiceLine(
         description="Servicio",
@@ -63,6 +65,7 @@ def _invoice(
     name, tax_id = counterparty
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": _BUCKET_ID,
             "kind": kind,
             "invoice_number": f"F-{kind.value}-{'none' if iva_category is None else iva_category}",
@@ -100,8 +103,10 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
     return {str(key): value for key, value in resolved.items() if value}
 
 
-def _findings(invoices: tuple[Invoice, ...], year: int) -> tuple[InvoiceIvaFinding, ...]:
-    window = TransactionCatalogue.from_transactions(())
+def _findings(
+    invoices: tuple[Invoice, ...], year: int, *, authority: GovernedFactSource
+) -> tuple[InvoiceIvaFinding, ...]:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             invoices,
@@ -121,8 +126,8 @@ _UNRESOLVED = pytest.mark.parametrize("category", [None, IvaCategory("unknown")]
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
 @_UNRESOLVED
 def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
-    year: int, kind: InvoiceKind, category: IvaCategory | None
-, operation: GovernedFactSource) -> None:
+    year: int, kind: InvoiceKind, category: IvaCategory | None, operation: GovernedFactSource
+) -> None:
     """The registry's ``unknown`` states no more than an absent category, so both are refused alike."""
     invoice = _invoice(year, kind=kind, iva_category=category, authority=operation)
 
@@ -132,7 +137,7 @@ def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
     assert screened.invoice_ids == ()
     assert _declared_values(screened, year) == {}
     assert screened.iva_category_unresolved == (invoice,)
-    assert _findings((invoice,), year) == (
+    assert _findings((invoice,), year, authority=operation) == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
     )
 
@@ -150,14 +155,14 @@ def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int, oper
     ]
     assert {_BASE, _CUOTA} <= set(_declared_values(screened, year).values())
     assert screened.iva_category_unresolved == ()
-    assert _findings((invoice,), year) == ()
+    assert _findings((invoice,), year, authority=operation) == ()
 
 
 @pytest.mark.parametrize("year", _YEARS)
 @_UNRESOLVED
 def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
-    year: int, category: IvaCategory | None
-, operation: GovernedFactSource) -> None:
+    year: int, category: IvaCategory | None, operation: GovernedFactSource
+) -> None:
     """A filer selling to a customer in Canarias: a bare Spanish NIF and a 21 % slot prove no territory.
 
     Before the fix this sale reached the Modelo 303 general boxes as a peninsula
@@ -166,16 +171,22 @@ def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
     recorded keeps declaring.
     """
     canarian = _invoice(
-        year, kind=InvoiceKind.ISSUED, iva_category=category, counterparty=("Cliente Canario SL", "B35000009")
-    , authority=operation)
-    domestic = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"), authority=operation)
+        year,
+        kind=InvoiceKind.ISSUED,
+        iva_category=category,
+        counterparty=("Cliente Canario SL", "B35000009"),
+        authority=operation,
+    )
+    domestic = _invoice(
+        year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"), authority=operation
+    )
 
     screened = _screen((canarian, domestic), year)
 
     assert screened.invoice_ids == (domestic.invoice_id,)
     assert screened.iva_category_unresolved == (canarian,)
     assert sum(observation.base_amount for observation in screened.observations) == _BASE
-    assert _findings((canarian, domestic), year) == (
+    assert _findings((canarian, domestic), year, authority=operation) == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=canarian.invoice_id),
     )
 

@@ -30,6 +30,8 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from cadrumo.domain.iva.schema import IvaCashAccountingTreatment, IvaCategory, IvaRateKind
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ....domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
     unrouted_ledger_iva_quantities,
@@ -72,7 +74,7 @@ def _revision(modelo_id: str) -> ModeloRevision:
     ).revision
 
 
-def _row(category: IvaCategory) -> IvaLedgerObservation:
+def _row(category: IvaCategory, *, authority: PinnedAuthorityOperation) -> IvaLedgerObservation:
     """One purchase row of ``category``, with the flow direction PRODUCTION derives.
 
     ``derive_flow_for_classification`` routes every reverse-charge category to
@@ -81,46 +83,47 @@ def _row(category: IvaCategory) -> IvaLedgerObservation:
     findings from the fixture's own error — which is exactly what an earlier
     probe of this residue did.
     """
-    return IvaLedgerObservation(
-        ledger_id=f"residue-{category.value}",
-        transaction_date=date(2024, 6, 1),
-        category=category,
-        rate_kind=IvaRateKind("general"),
-        flow_direction=derive_flow_for_classification(
-            category=category, invoice_direction=InvoiceKind.RECEIVED, effective_date=_ON_DATE
-        ),
-        cash_accounting_treatment=IvaCashAccountingTreatment("none"),
-        base_amount=Decimal("1000.00"),
-        iva_amount=Decimal("210.00"),
-        recargo_amount=Decimal("0"),
-        deduction_fact_kind=(
-            IvaDeductionFactKind.from_registry("import_current")
-            if category == IvaCategory("import_third_country")
-            else IvaDeductionFactKind.from_registry("intra_eu_current")
-            if category
-            in {
-                IvaCategory("intra_community_acquisition_reverse_charge"),
-                IvaCategory("intra_community_service_acquisition_reverse_charge"),
-            }
-            else IvaDeductionFactKind.from_registry("domestic_current")
-        ),
-        deduction_provenance=IvaDeductionClassificationProvenance(
-            authority=(
-                IvaDeductionEvidenceAuthority.from_registry("customs_declaration")
+    with validating_governed_facts(authority):
+        return IvaLedgerObservation(
+            ledger_id=f"residue-{category.value}",
+            transaction_date=date(2024, 6, 1),
+            category=category,
+            rate_kind=IvaRateKind("general"),
+            flow_direction=derive_flow_for_classification(
+                category=category, invoice_direction=InvoiceKind.RECEIVED, effective_date=_ON_DATE, authority=authority
+            ),
+            cash_accounting_treatment=IvaCashAccountingTreatment("none"),
+            base_amount=Decimal("1000.00"),
+            iva_amount=Decimal("210.00"),
+            recargo_amount=Decimal("0"),
+            deduction_fact_kind=(
+                IvaDeductionFactKind.from_registry("import_current")
                 if category == IvaCategory("import_third_country")
-                else IvaDeductionEvidenceAuthority.from_registry("intra_eu_self_assessment")
+                else IvaDeductionFactKind.from_registry("intra_eu_current")
                 if category
                 in {
                     IvaCategory("intra_community_acquisition_reverse_charge"),
                     IvaCategory("intra_community_service_acquisition_reverse_charge"),
                 }
-                else IvaDeductionEvidenceAuthority.from_registry("invoice_evidence")
+                else IvaDeductionFactKind.from_registry("domestic_current")
             ),
-            source_locator=f"fixture:{category.value}",
-            evidence_digest="d" * 64,
-        ),
-        observation_role=IvaLedgerObservationRole.SETTLEMENT,
-    )
+            deduction_provenance=IvaDeductionClassificationProvenance(
+                authority=(
+                    IvaDeductionEvidenceAuthority.from_registry("customs_declaration")
+                    if category == IvaCategory("import_third_country")
+                    else IvaDeductionEvidenceAuthority.from_registry("intra_eu_self_assessment")
+                    if category
+                    in {
+                        IvaCategory("intra_community_acquisition_reverse_charge"),
+                        IvaCategory("intra_community_service_acquisition_reverse_charge"),
+                    }
+                    else IvaDeductionEvidenceAuthority.from_registry("invoice_evidence")
+                ),
+                source_locator=f"fixture:{category.value}",
+                evidence_digest="d" * 64,
+            ),
+            observation_role=IvaLedgerObservationRole.SETTLEMENT,
+        )
 
 
 def _sale(
@@ -170,10 +173,10 @@ def _sale(
     )
 
 
-def _observations(*transactions: Transaction) -> tuple[IvaLedgerObservation, ...]:
+def _observations(*transactions: Transaction, authority: GovernedFactSource) -> tuple[IvaLedgerObservation, ...]:
     """Project real transactions through the production IVA aggregation."""
     result = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=authority),
         period=_Q1_2025,
     )
     assert result.observations, "the projection emitted no declarable observation to screen"
@@ -224,14 +227,14 @@ def _revision_without_import_base(revision: ModeloRevision) -> ModeloRevision:
     return revision.model_copy(update={"bindings": tuple(kept)})
 
 
-def test_the_committed_revision_draws_every_quantity_its_rows_carry() -> None:
+def test_the_committed_revision_draws_every_quantity_its_rows_carry(operation: PinnedAuthorityOperation) -> None:
     """The real Modelo 303 revision routes base, cuota and recargo -- no advisory."""
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"), authority=operation)
 
-    assert unrouted_ledger_iva_quantities(_revision("303"), rows) == ()
+    assert unrouted_ledger_iva_quantities(_revision("303"), rows, authority=operation) == ()
 
 
-def test_a_revision_drawing_no_base_surfaces_the_whole_base() -> None:
+def test_a_revision_drawing_no_base_surfaces_the_whole_base(operation: PinnedAuthorityOperation) -> None:
     """A revision declaring no base binding at all reports the whole base.
 
     The simpler of the two shapes: the fact reaches no binding on the revision,
@@ -240,11 +243,10 @@ def test_a_revision_drawing_no_base_surfaces_the_whole_base() -> None:
     """
     revision = _revision_without_fact(_revision("303"), "base_amount_sum")
     rows = _observations(
-        _sale("s-1", base="1000.00", iva="210.00"),
-        _sale("s-2", base="2000.00", iva="420.00"),
+        _sale("s-1", base="1000.00", iva="210.00"), _sale("s-2", base="2000.00", iva="420.00"), authority=operation
     )
 
-    unrouted = unrouted_ledger_iva_quantities(revision, rows)
+    unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
 
     assert len(unrouted) == 1
     assert unrouted[0].fact == "base_amount_sum"
@@ -252,7 +254,7 @@ def test_a_revision_drawing_no_base_surfaces_the_whole_base() -> None:
     assert len(unrouted[0].observations) == 2
 
 
-def test_the_row_screen_stays_silent_on_the_same_defect() -> None:
+def test_the_row_screen_stays_silent_on_the_same_defect(operation: PinnedAuthorityOperation) -> None:
     """The blindness this screen exists for, proved rather than asserted.
 
     Same revision and rows as the test above. The row screen reports nothing,
@@ -260,13 +262,13 @@ def test_the_row_screen_stays_silent_on_the_same_defect() -> None:
     quantity screen the undrawn base imponible has a clean screen on both sides.
     """
     revision = _revision_without_fact(_revision("303"), "base_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
-    assert unsupported_ledger_iva_observations(revision, rows) == ()
-    assert unrouted_ledger_iva_quantities(revision, rows) != ()
+    assert unsupported_ledger_iva_observations(revision, rows, authority=operation) == ()
+    assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) != ()
 
 
-def test_a_quantity_the_rows_do_not_carry_raises_nothing() -> None:
+def test_a_quantity_the_rows_do_not_carry_raises_nothing(operation: PinnedAuthorityOperation) -> None:
     """A legitimate zero is not a modelling gap.
 
     Anti-false-fire control: the recargo bindings are absent AND the rows carry
@@ -274,9 +276,9 @@ def test_a_quantity_the_rows_do_not_carry_raises_nothing() -> None:
     sells to no recargo-regime retailer.
     """
     revision = _revision_without_fact(_revision("303"), "recargo_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
-    assert unrouted_ledger_iva_quantities(revision, rows) == ()
+    assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) == ()
 
 
 @pytest.mark.parametrize(
@@ -287,7 +289,9 @@ def test_a_quantity_the_rows_do_not_carry_raises_nothing() -> None:
         ("recargo_amount_sum", Decimal("52.00")),
     ],
 )
-def test_no_iva_fact_is_excluded_as_an_alternative_measure(fact: str, expected_total: Decimal) -> None:
+def test_no_iva_fact_is_excluded_as_an_alternative_measure(
+    fact: str, expected_total: Decimal, operation: PinnedAuthorityOperation
+) -> None:
     """The IVA exclusion set is empty, and that is a measured property.
 
     On the renta side three income measures ARE alternatives, so omitting two of
@@ -297,15 +301,15 @@ def test_no_iva_fact_is_excluded_as_an_alternative_measure(fact: str, expected_t
     every one of them must report.
     """
     revision = _revision_without_fact(_revision("303"), fact)
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00", recargo="52.00"), authority=operation)
 
-    unrouted = unrouted_ledger_iva_quantities(revision, rows)
+    unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
 
     assert [entry.fact for entry in unrouted] == [fact]
     assert unrouted[0].total == expected_total
 
 
-def test_the_screen_reads_the_revision_it_is_given() -> None:
+def test_the_screen_reads_the_revision_it_is_given(operation: PinnedAuthorityOperation) -> None:
     """Guards against a screen that hardcodes which facts M303 draws.
 
     An implementation asserting "the IVA family draws all three" would pass
@@ -314,10 +318,10 @@ def test_the_screen_reads_the_revision_it_is_given() -> None:
     """
     committed = _revision("303")
     stripped = _revision_without_fact(committed, "base_amount_sum")
-    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"))
+    rows = _observations(_sale("s-1", base="1000.00", iva="210.00"), authority=operation)
 
-    assert unrouted_ledger_iva_quantities(committed, rows) == ()
-    assert unrouted_ledger_iva_quantities(stripped, rows) != ()
+    assert unrouted_ledger_iva_quantities(committed, rows, authority=operation) == ()
+    assert unrouted_ledger_iva_quantities(stripped, rows, authority=operation) != ()
 
 
 def _reverse_charge_purchase() -> Transaction:
@@ -415,7 +419,7 @@ def _third_country_import() -> Transaction:
     )
 
 
-def test_a_partitioned_fact_is_screened_per_row_not_per_revision() -> None:
+def test_a_partitioned_fact_is_screened_per_row_not_per_revision(operation: PinnedAuthorityOperation) -> None:
     """The gap a flat coverage set cannot see.
 
     The stripped Modelo 303 still declares ``base_amount_sum`` bindings, so "is
@@ -430,9 +434,9 @@ def test_a_partitioned_fact_is_screened_per_row_not_per_revision() -> None:
     fact, never per fact alone.
     """
     revision = _revision_without_import_base(_revision("303"))
-    rows = _observations(_third_country_import())
+    rows = _observations(_third_country_import(), authority=operation)
 
-    unrouted = unrouted_ledger_iva_quantities(revision, rows)
+    unrouted = unrouted_ledger_iva_quantities(revision, rows, authority=operation)
 
     assert any(getattr(binding.provider, "fact", None) == "base_amount_sum" for binding in revision.bindings), (
         "the stripped revision must still declare the fact, or this is the no-binding shape"
@@ -444,7 +448,7 @@ def test_a_partitioned_fact_is_screened_per_row_not_per_revision() -> None:
     assert "iva_amount_sum" not in {entry.fact for entry in unrouted}
 
 
-def test_the_row_screen_is_silent_on_the_partitioned_gap() -> None:
+def test_the_row_screen_is_silent_on_the_partitioned_gap(operation: PinnedAuthorityOperation) -> None:
     """Proved, not asserted: the row screen cannot report the case above.
 
     The import row IS consumed -- by the cuota bindings that select its
@@ -452,13 +456,13 @@ def test_the_row_screen_is_silent_on_the_partitioned_gap() -> None:
     imponible reaches no binding.
     """
     revision = _revision_without_import_base(_revision("303"))
-    rows = _observations(_third_country_import())
+    rows = _observations(_third_country_import(), authority=operation)
 
-    assert unsupported_ledger_iva_observations(revision, rows) == ()
-    assert unrouted_ledger_iva_quantities(revision, rows) != ()
+    assert unsupported_ledger_iva_observations(revision, rows, authority=operation) == ()
+    assert unrouted_ledger_iva_quantities(revision, rows, authority=operation) != ()
 
 
-def test_an_ordinary_domestic_row_stays_silent_on_the_committed_revision() -> None:
+def test_an_ordinary_domestic_row_stays_silent_on_the_committed_revision(operation: PinnedAuthorityOperation) -> None:
     """Anti-false-fire control for the per-row coverage change.
 
     Per-row screening is strictly more sensitive than the flat set it replaced,
@@ -466,12 +470,14 @@ def test_an_ordinary_domestic_row_stays_silent_on_the_committed_revision() -> No
     operators to ignore the advisory. A domestic sale and a domestic purchase
     are both fully covered on the committed revision and must stay silent.
     """
-    sale = _observations(_sale("dom-sale", base="1000.00", iva="210.00"))
-    assert unrouted_ledger_iva_quantities(_revision("303"), sale) == ()
+    sale = _observations(_sale("dom-sale", base="1000.00", iva="210.00"), authority=operation)
+    assert unrouted_ledger_iva_quantities(_revision("303"), sale, authority=operation) == ()
 
 
 @pytest.mark.parametrize("modelo_id", ["303", "390"])
-def test_the_import_base_is_routed_on_both_modelos_and_its_loss_is_reported(modelo_id: str) -> None:
+def test_the_import_base_is_routed_on_both_modelos_and_its_loss_is_reported(
+    modelo_id: str, operation: PinnedAuthorityOperation
+) -> None:
     """The import base reaches a box on both modelos; losing it is reported on both.
 
     Modelo 303 box [32] ("importaciones de bienes corrientes", base) and Modelo
@@ -487,11 +493,16 @@ def test_the_import_base_is_routed_on_both_modelos_and_its_loss_is_reported(mode
     """
     revision = _revision(modelo_id)
     stripped = _revision_without_import_base(revision)
-    import_row = _row(IvaCategory("import_third_country"))
+    import_row = _row(IvaCategory("import_third_country"), authority=operation)
 
-    assert unrouted_ledger_iva_quantities(revision, [import_row]) == ()
+    assert unrouted_ledger_iva_quantities(revision, [import_row], authority=operation) == ()
     reported = {
-        category: [entry.fact for entry in unrouted_ledger_iva_quantities(stripped, [_row(category)])]
+        category: [
+            entry.fact
+            for entry in unrouted_ledger_iva_quantities(
+                stripped, [_row(category, authority=operation)], authority=operation
+            )
+        ]
         for category in (IvaCategory("import_third_country"),)
     }
 
@@ -500,14 +511,25 @@ def test_the_import_base_is_routed_on_both_modelos_and_its_loss_is_reported(mode
     # covered on the stripped copy, so the screen must be silent there. Without
     # this the test would pass on a screen that reports every row of every
     # category.
-    assert unrouted_ledger_iva_quantities(stripped, [_row(IvaCategory("domestic_general"))]) == ()
     assert (
-        unrouted_ledger_iva_quantities(stripped, [_row(IvaCategory("intra_community_acquisition_reverse_charge"))])
+        unrouted_ledger_iva_quantities(
+            stripped, [_row(IvaCategory("domestic_general"), authority=operation)], authority=operation
+        )
         == ()
     )
     assert (
         unrouted_ledger_iva_quantities(
-            stripped, [_row(IvaCategory("intra_community_service_acquisition_reverse_charge"))]
+            stripped,
+            [_row(IvaCategory("intra_community_acquisition_reverse_charge"), authority=operation)],
+            authority=operation,
+        )
+        == ()
+    )
+    assert (
+        unrouted_ledger_iva_quantities(
+            stripped,
+            [_row(IvaCategory("intra_community_service_acquisition_reverse_charge"), authority=operation)],
+            authority=operation,
         )
         == ()
     )

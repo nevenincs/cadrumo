@@ -43,6 +43,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.tests import prorrata_porcentaje_rounding_grounding_scenarios as scenarios
 from dev.registry.compiler.authority import compiled_bundled_authority
 
@@ -78,8 +79,8 @@ def test_both_live_m303_revisions_declare_the_round_up_code(filing_year: int) ->
     (*scenarios.DISCRIMINATING_VOLUMES, *scenarios.MANUAL_VOLUMES, scenarios.EXACT_VOLUMES),
 )
 def test_registry_and_domain_agree_on_the_prorrata_percentage(
-    filing_year: int, con_derecho: Decimal, total: Decimal
+    filing_year: int, con_derecho: Decimal, total: Decimal, governed_fact_scope: ValidatedRegistryAuthority
 ) -> None:
     scenarios.check_registry_and_domain_agree_on_the_prorrata_percentage(
-        compiled_bundled_authority().snapshot, filing_year, con_derecho, total
+        compiled_bundled_authority().snapshot, filing_year, con_derecho, total, authority=governed_fact_scope
     )

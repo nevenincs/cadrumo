@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.auth_provider import AuthProviderDescription, AuthProviderKind
 from ...core.errors.hierarchy import InternalInvariantError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..auth_credentials import ActiveCertificateCredentials
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .operator_scope_ports import OperatorScopePorts
@@ -26,15 +27,15 @@ class AuthProvider(Protocol):
 
     kind: AuthProviderKind
 
-    async def authenticate(self) -> AeatSession:
+    async def authenticate(self, *, authority: GovernedFactSource) -> AeatSession:
         """Establish an authenticated AEAT session."""
         ...
 
-    async def verify(self, session: AeatSession) -> AeatLoginAssertion:
+    async def verify(self, session: AeatSession, *, authority: GovernedFactSource) -> AeatLoginAssertion:
         """Verify an acquired AEAT session."""
         ...
 
-    def describe(self) -> AuthProviderDescription:
+    def describe(self, *, authority: GovernedFactSource) -> AuthProviderDescription:
         """Describe the provider without exposing secret material."""
         ...
 

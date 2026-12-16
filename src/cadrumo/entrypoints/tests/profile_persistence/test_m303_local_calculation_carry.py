@@ -130,7 +130,13 @@ class _Quarters:
         return self._work_units[filing_year, quarter]
 
     def calculate(
-        self, filing_year: int, quarter: str, *, repercutido: Decimal, soportado: Decimal
+        self,
+        filing_year: int,
+        quarter: str,
+        *,
+        repercutido: Decimal,
+        soportado: Decimal,
+        operation: PinnedAuthorityOperation,
     ) -> CalculationRevision:
         """Calculate ``quarter``, recording its cuotas where the ledger does not hold them yet."""
         work_repo, calc_repo, event_repo = self._repositories
@@ -155,7 +161,9 @@ class _Quarters:
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as ports:
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=repercutido, soportado=soportado)
+            seed_m303_period_cuotas(
+                work_unit.work_unit_id, repercutido=repercutido, soportado=soportado, operation=operation
+            )
             return calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -179,7 +187,9 @@ def test_a_calculated_prior_quarter_feeds_the_next_at_calculation_grade(
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
         revisions = {
-            quarter: quarters.calculate(filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO)
+            quarter: quarters.calculate(
+                filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
+            )
             for quarter in ("1T", "2T", "3T", "4T")
         }
         decision_4t = IvaWalletDecisionRepository(operation=operation).load_decision(
@@ -218,7 +228,9 @@ def test_an_unstated_redeme_inscription_refuses_before_any_carry_is_read(
         _store_profile(filing_year, without=("iva.redeme_enrolled",))
         quarters = _Quarters(operation=operation)
         with pytest.raises(ModeloProfileReadinessError) as refused:
-            quarters.calculate(filing_year, "1T", repercutido=Decimal("210.00"), soportado=_SOPORTADO)
+            quarters.calculate(
+                filing_year, "1T", repercutido=Decimal("210.00"), soportado=_SOPORTADO, operation=operation
+            )
 
     assert refused.value.translated_message == "application.modelo.errors.profile_readiness_setup_incomplete_missing"
     step = refused.value.operation_next_step(OutputLanguage.ES)
@@ -244,9 +256,11 @@ def test_a_negative_last_quarter_refuses_because_a_refund_is_allowed(
         # Activity starts in October, so the fourth quarter is the first.
         _store_profile(filing_year, activity_start=date(filing_year, 10, 1))
         quarters = _Quarters(operation=operation)
-        quarters.calculate(filing_year, "4T", repercutido=Decimal("210.00"), soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "4T", repercutido=Decimal("210.00"), soportado=_SOPORTADO, operation=operation)
         with pytest.raises(ModeloIvaWalletReconciliationBlocked, match="local_calculation_refund_undecided"):
-            quarters.calculate(filing_year + 1, "1T", repercutido=Decimal("840.00"), soportado=_SOPORTADO)
+            quarters.calculate(
+                filing_year + 1, "1T", repercutido=Decimal("840.00"), soportado=_SOPORTADO, operation=operation
+            )
 
 
 def test_a_positive_prior_quarter_carries_nothing(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
@@ -254,8 +268,10 @@ def test_a_positive_prior_quarter_carries_nothing(tmp_path: Path, *, operation: 
     with secure_backend(tmp_path):
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
-        quarters.calculate(filing_year, "1T", repercutido=_REPERCUTIDO["1T"], soportado=_SOPORTADO)
-        revision_2t = quarters.calculate(filing_year, "2T", repercutido=_REPERCUTIDO["2T"], soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "1T", repercutido=_REPERCUTIDO["1T"], soportado=_SOPORTADO, operation=operation)
+        revision_2t = quarters.calculate(
+            filing_year, "2T", repercutido=_REPERCUTIDO["2T"], soportado=_SOPORTADO, operation=operation
+        )
         decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             _TAXPAYER_NIF, period(filing_year, "2T")
         )
@@ -276,8 +292,12 @@ def test_checking_a_quarter_carried_from_a_calculation_refuses_with_the_iva_bala
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
         for quarter in ("1T", "2T", "3T"):
-            quarters.calculate(filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO)
-        revision_4t = quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO)
+            quarters.calculate(
+                filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
+            )
+        revision_4t = quarters.calculate(
+            filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation
+        )
         with pytest.raises(ModeloIvaWalletReconciliationBlocked, match="local_calculation_only") as refused:
             require_persisted_iva_compensation_decision_matches_revision(
                 quarters.work_unit(filing_year, "4T"),
@@ -306,13 +326,19 @@ def test_recalculating_the_prior_quarter_refreshes_the_carry(
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
         for quarter in ("1T", "2T"):
-            quarters.calculate(filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO)
+            quarters.calculate(
+                filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
+            )
         # 3T first holds only its purchase, so it leaves the whole 535.50 input cuota.
-        quarters.calculate(filing_year, "3T", repercutido=Decimal("0"), soportado=_SOPORTADO)
-        first_4t = quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "3T", repercutido=Decimal("0"), soportado=_SOPORTADO, operation=operation)
+        first_4t = quarters.calculate(
+            filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation
+        )
         # The 3T sale is then recorded and 3T recalculated, leaving 325.50.
-        quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
-        second_4t = quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO, operation=operation)
+        second_4t = quarters.calculate(
+            filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation
+        )
         decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             _TAXPAYER_NIF, period(filing_year, "4T")
         )
@@ -333,7 +359,10 @@ def _sealed(
         stamps |= {"filed_at": at, "filed_by": "operator"}
     repository = CalculationRevisionCatalogueRepository()
     repository.save(
-        upsert_calculation_revision(repository.load(operation=operation), revision.model_copy(update=stamps))
+        upsert_calculation_revision(
+            repository.load(operation=operation), revision.model_copy(update=stamps), authority=operation
+        ),
+        operation=operation,
     )
 
 
@@ -381,9 +410,9 @@ def test_checking_a_quarter_after_a_calculated_zero_names_the_cause_and_both_way
     with secure_backend(tmp_path):
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
-        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO, operation=operation)
         revision_2t = quarters.calculate(
-            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO, operation=operation
         )
         with pytest.raises(ModeloIvaWalletReconciliationBlocked) as refused:
             _check_carry(quarters.work_unit(filing_year, "2T"), revision_2t, operation)
@@ -425,9 +454,13 @@ def test_the_declared_amount_settles_a_carry_a_checked_unfiled_return_read(
     with secure_backend(tmp_path):
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
-        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
-        quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
-        revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO, operation=operation)
+        quarters.calculate(
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO, operation=operation
+        )
+        revision_3t = quarters.calculate(
+            filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO, operation=operation
+        )
         _sealed(
             revision_3t,
             CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -444,7 +477,7 @@ def test_the_declared_amount_settles_a_carry_a_checked_unfiled_return_read(
             operation=operation,
         )
         revision_2t = quarters.calculate(
-            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO, operation=operation
         )
         checked = _check_carry(quarters.work_unit(filing_year, "2T"), revision_2t, operation)
 
@@ -462,9 +495,13 @@ def test_the_declared_amount_is_refused_once_a_later_return_is_filed(
     with secure_backend(tmp_path):
         _store_profile(filing_year)
         quarters = _Quarters(operation=operation)
-        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO)
-        quarters.calculate(filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO)
-        revision_3t = quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
+        quarters.calculate(filing_year, "1T", repercutido=_SOPORTADO, soportado=_SOPORTADO, operation=operation)
+        quarters.calculate(
+            filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO, operation=operation
+        )
+        revision_3t = quarters.calculate(
+            filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO, operation=operation
+        )
         _sealed(
             revision_3t,
             CalculationRevisionState.PRESENTADO,

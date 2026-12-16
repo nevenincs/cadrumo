@@ -26,6 +26,7 @@ from cadrumo.domain.calculations.registry.bindings import (
     validate_binding_selector_shape,
     validate_iva_compensation_annual_partition_revision,
 )
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     ledger_renta_gastos_estimacion_directa_target_failures,
@@ -228,9 +229,10 @@ def validate_binding_section(
     bindings require layout-authority evidence, while other bindings require
     official-source guidance and source citations.
     """
+    authority = require_governed_fact_authority(None, subject="revision binding selector shapes")
     failures: list[str] = []
     for binding in revision.bindings:
-        failures.extend(f"{prefix}: {fail}" for fail in validate_binding_selector_shape(binding))
+        failures.extend(f"{prefix}: {fail}" for fail in validate_binding_selector_shape(binding, authority=authority))
     failures.extend(
         f"{prefix}: {failure}" for failure in validate_m303_regimen_simplificado_annual_summary_revision(revision)
     )

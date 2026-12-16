@@ -82,7 +82,7 @@ def test_the_refused_append_leaves_the_original_revision_intact() -> None:
         append_bucket_event(catalogue, _event(2))
 
     assert len(catalogue) == 1
-    assert next(iter(catalogue)).payload_version == 1
+    assert next(iter(catalogue.values())).payload_version == 1
 
 
 def test_an_identical_event_still_collapses_to_one_entry() -> None:

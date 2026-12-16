@@ -55,7 +55,7 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import CasillaDataType
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
@@ -435,9 +435,9 @@ def rendered_edition(request: pytest.FixtureRequest):
                 export_draft(
                     draft,
                     payload_consumer=sink,
-                    producer_snapshot=scenario.producer_snapshot(),
+                    producer_snapshot=scenario.producer_snapshot(operation),
                     prior_domiciliation_election=scenario.prior_domiciliation_election,
-                    product_software_identity=identity(),
+                    product_software_identity=identity(operation),
                     schema_provider=provider,
                     operation=operation,
                 )
@@ -711,7 +711,7 @@ def test_entity_flags_and_tax_adjustments_export_independently(filing_year: int,
                 _assert_design_prints_no_box(revision, "DP200012", number)
         marked = {f"DP200001:{number}" for number in numbers} - _REFUSED_REGIME_FLAGS
         for flag_id in sorted({f"DP200001:{number}" for number in numbers} & _REFUSED_REGIME_FLAGS):
-            _assert_marked_regime_refuses(provider, period, scenario, flag_id)
+            _assert_marked_regime_refuses(provider, period, scenario, flag_id, authority=pinned_operation_for_tests())
             amount_id = f"DP200012:{flag_id.split(':')[1]}"
             if amount_id in adjustments:
                 _assert_flag_cell_stands_alone(revision, flag_id, amount_id)
@@ -738,9 +738,9 @@ def test_entity_flags_and_tax_adjustments_export_independently(filing_year: int,
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity(),
+                product_software_identity=identity(operation),
                 schema_provider=provider,
                 operation=operation,
             )
@@ -787,9 +787,9 @@ def _export(
         export_draft(
             draft,
             payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
+            producer_snapshot=scenario.producer_snapshot(operation),
             prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity(),
+            product_software_identity=identity(operation),
             schema_provider=provider,
             operation=operation,
         )
@@ -797,17 +797,22 @@ def _export(
 
 
 def _assert_marked_regime_refuses(
-    provider: RegistrySchemaAccessor, period: Period, scenario: EditionExportScenario, flag_id: str
+    provider: RegistrySchemaAccessor,
+    period: Period,
+    scenario: EditionExportScenario,
+    flag_id: str,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Marking an unauthored régimen leaves 00558 under its typed reason, and the export refuses."""
     inputs: ModeloInputs = {**scenario.inputs, flag_id: Decimal("1")}
     snapshot = load_registry_snapshot(modelo=_MODELO, period=period, schema_provider=provider)
-    channels = draft_input_channels(snapshot, inputs)
+    channels = draft_input_channels(snapshot, inputs, authority=authority)
     result = calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs=channels.casilla_inputs,
-        date_context={"filing_period": filing_period_date(period)},
+        date_context={"filing_period": filing_period_date(period, authority=authority)},
         binding_values=channels.binding_inputs,
         enum_binding_values=channels.enum_binding_inputs or None,
         relation_values=channels.relation_inputs or None,
@@ -984,9 +989,9 @@ def _reused_box_renderer(
             export_draft(
                 draft,
                 payload_consumer=sink,
-                producer_snapshot=scenario.producer_snapshot(),
+                producer_snapshot=scenario.producer_snapshot(operation),
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity(),
+                product_software_identity=identity(operation),
                 schema_provider=provider,
                 operation=operation,
             )
@@ -1116,7 +1121,7 @@ def test_reused_flag_and_money_export_independently(
         zero_flag = b"0" * flag_design_field.length
         flag_id = f"DP200001:{number}"
         if flag_id in _REFUSED_REGIME_FLAGS:
-            _assert_marked_regime_refuses(provider, period, scenario, flag_id)
+            _assert_marked_regime_refuses(provider, period, scenario, flag_id, authority=pinned_operation_for_tests())
             _assert_flag_cell_stands_alone(revision, flag_id, f"DP200014B:{number}")
         else:
             _assert_money_and_flag_slots(

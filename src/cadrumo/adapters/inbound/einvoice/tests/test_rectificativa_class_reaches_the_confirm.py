@@ -35,6 +35,9 @@ from cadrumo.adapters.inbound.einvoice.parsers import FacturaeInvoiceClass, Pars
 from cadrumo.core.directory_scan import iter_directory
 from cadrumo.domain.calculations.registry.invoice_legal_classification import require_invoice_class
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
 
 #: A bundled Facturae 3.2 document that corrects invoice ``0028`` in its own
@@ -52,8 +55,8 @@ _CORRECTED_NUMBER = "0028"
 _OWN_NUMBER = "0031"
 
 
-def _parsed() -> ParsedEInvoice:
-    return parse_einvoice_document(_RECTIFICATIVA.read_bytes())
+def _parsed(*, authority: GovernedFactSource) -> ParsedEInvoice:
+    return parse_einvoice_document(_RECTIFICATIVA.read_bytes(), authority=authority)
 
 
 def test_the_bundled_document_really_corrects_another_one() -> None:
@@ -64,12 +67,12 @@ def test_the_bundled_document_really_corrects_another_one() -> None:
     assert _CORRECTED_NUMBER in raw
 
 
-def test_the_corrected_invoice_number_is_recovered() -> None:
+def test_the_corrected_invoice_number_is_recovered(operation: PinnedAuthorityOperation) -> None:
     """The measured discard: this number was read past and thrown away."""
-    assert _parsed().rectifies_invoice_number == _CORRECTED_NUMBER
+    assert _parsed(authority=operation).rectifies_invoice_number == _CORRECTED_NUMBER
 
 
-def test_the_documents_own_number_is_not_the_one_it_corrects() -> None:
+def test_the_documents_own_number_is_not_the_one_it_corrects(operation: PinnedAuthorityOperation) -> None:
     """The reason the direct-child scoping exists, still holding.
 
     Both numbers live in one ``InvoiceHeader`` subtree, so a reader that
@@ -77,14 +80,14 @@ def test_the_documents_own_number_is_not_the_one_it_corrects() -> None:
     invoice's own -- mislabelling the document rather than merely losing a
     field.
     """
-    parsed = _parsed()
+    parsed = _parsed(authority=operation)
 
     assert parsed.invoice_number == _OWN_NUMBER
     assert parsed.rectifies_invoice_number == _CORRECTED_NUMBER
     assert parsed.invoice_number != parsed.rectifies_invoice_number
 
 
-def test_an_ordinary_document_states_no_correction() -> None:
+def test_an_ordinary_document_states_no_correction(operation: PinnedAuthorityOperation) -> None:
     """The precision half: absence must stay absence.
 
     Deriving the class from this reference means a false positive here would
@@ -98,24 +101,26 @@ def test_an_ordinary_document_states_no_correction() -> None:
         if "<Corrective>" not in path.read_text(encoding="utf-8")
     )
 
-    assert parse_einvoice_document(ordinary.read_bytes()).rectifies_invoice_number is None
+    assert parse_einvoice_document(ordinary.read_bytes(), authority=operation).rectifies_invoice_number is None
 
 
-def test_the_class_follows_the_reference_in_both_directions() -> None:
+def test_the_class_follows_the_reference_in_both_directions(operation: PinnedAuthorityOperation) -> None:
     """The parser preserves both the declared class and its corrective reference.
 
     The domain ``InvoiceClass`` is intentionally distinct from Facturae's
     six-code adapter vocabulary, while the parsed record carries the declared
     ``OR`` code alongside the reference to ``0028``.
     """
-    parsed = _parsed()
+    parsed = _parsed(authority=operation)
 
-    assert require_invoice_class("ORDINARIA") != require_invoice_class("RECTIFICATIVA")
+    assert require_invoice_class("ORDINARIA", authority=operation) != require_invoice_class(
+        "RECTIFICATIVA", authority=operation
+    )
     assert parsed.facturae_invoice_class is FacturaeInvoiceClass.ORIGINAL_CORRECTIVE
     assert parsed.rectifies_invoice_number is not None
 
 
-def test_reading_the_corrective_block_preserves_the_reference() -> None:
+def test_reading_the_corrective_block_preserves_the_reference(operation: PinnedAuthorityOperation) -> None:
     """Mutation proof: without that read the corrective reference disappears.
 
     Re-runs the pre-change reading -- the invoice's own header fields only --
@@ -123,7 +128,7 @@ def test_reading_the_corrective_block_preserves_the_reference() -> None:
     class remains independently available. A suite asserting only the class
     would not show what the discarded reference used to cost.
     """
-    parsed = _parsed()
+    parsed = _parsed(authority=operation)
 
     def _without_the_corrective_read() -> str | None:
         return None

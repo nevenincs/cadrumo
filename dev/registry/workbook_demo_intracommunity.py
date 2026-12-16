@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.hashing import sha256_hex
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -68,7 +69,7 @@ def _demo_filing_date(snapshot: RegistrySnapshot) -> date:
     return snapshot.filing_period.end_date if snapshot.filing_period is not None else date(snapshot.filing_year, 12, 31)
 
 
-def intracommunity_summary(snapshot: RegistrySnapshot) -> dict[BindingId, Decimal]:
+def intracommunity_summary(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> dict[BindingId, Decimal]:
     """Let the registry decide grouping, counts and corrected-base totals."""
     if str(snapshot.modelo.id) != "349":
         raise ValueError("intracommunity example requires Modelo 349")
@@ -76,16 +77,20 @@ def intracommunity_summary(snapshot: RegistrySnapshot) -> dict[BindingId, Decima
         snapshot.revision,
         intracommunity_observations(snapshot.filing_year),
         effective_date=_demo_filing_date(snapshot),
+        authority=authority,
     )
 
 
-def intracommunity_records(snapshot: RegistrySnapshot) -> CalculationRevision:
+def intracommunity_records(snapshot: RegistrySnapshot, *, authority: GovernedFactSource) -> CalculationRevision:
     """Persist the same backend row projection consumed by filing replay."""
     if str(snapshot.modelo.id) != "349":
         raise ValueError("intracommunity example requires Modelo 349")
     bindings: dict[BindingId, dict[str, str]] = {}
     for (binding, index), value in resolve_invoice_binding_row_values(
-        snapshot.revision, intracommunity_observations(snapshot.filing_year), effective_date=_demo_filing_date(snapshot)
+        snapshot.revision,
+        intracommunity_observations(snapshot.filing_year),
+        effective_date=_demo_filing_date(snapshot),
+        authority=authority,
     ).items():
         bindings.setdefault(binding, {})[str(index)] = str(value)
     work_id = sha256_hex(f"fictional-349-{snapshot.revision.id}-{snapshot.filing_year}-4T".encode())

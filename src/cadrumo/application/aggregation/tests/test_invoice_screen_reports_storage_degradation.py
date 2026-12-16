@@ -27,6 +27,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from ....core.period import Period
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ...invoices.catalogue_reads_ports import (
@@ -61,7 +62,7 @@ class _UnreadableInvoiceCatalogue:
 
     bucket_id: str = BUCKET_ID
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load")
 
 
@@ -70,7 +71,7 @@ class _EmptyInvoiceCatalogue:
 
     bucket_id: str = BUCKET_ID
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return InvoiceCatalogue.model_validate({})
 
 

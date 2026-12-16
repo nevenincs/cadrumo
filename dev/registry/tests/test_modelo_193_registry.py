@@ -11,7 +11,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from cadrumo.core.aggregation import BindingAggregationOp, BindingSourceKind, RetencionClave
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.relations import (
@@ -331,7 +331,9 @@ def _perceptor_observation(
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_modelo_193_declarant_totals_count_and_sum_the_type_2_records() -> None:
+def test_modelo_193_declarant_totals_count_and_sum_the_type_2_records(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Positions 136-174 count and sum the perceptor records; modelo 123 is only a cross-check."""
     year = _RECORD_TOTALS_EDITION
     authority = compiled_bundled_authority()
@@ -350,7 +352,7 @@ def test_modelo_193_declarant_totals_count_and_sum_the_type_2_records() -> None:
         ),
         _perceptor_observation("b-1", base="10.00", withholding="1.90", transaction_date=date(year, 4, 1), clave="B"),
     )
-    binding_values = resolve_withholding_binding_values(snapshot.revision, observations)
+    binding_values = resolve_withholding_binding_values(snapshot.revision, observations, authority=governed_fact_scope)
     result = calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
@@ -378,7 +380,9 @@ def test_modelo_193_declarant_totals_count_and_sum_the_type_2_records() -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_modelo_193_perceptor_count_counts_type_2_records_in_every_supported_year() -> None:
+def test_modelo_193_perceptor_count_counts_type_2_records_in_every_supported_year(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Every design states positions 136-144 as the number of type-2 records, so no year counts distinct NIFs."""
     authority = compiled_bundled_authority()
     support = authority.catalogues.require_supported_filing_years()
@@ -394,5 +398,7 @@ def test_modelo_193_perceptor_count_counts_type_2_records_in_every_supported_yea
                 "b-1", base="10.00", withholding="1.90", transaction_date=date(year, 4, 1), clave="B"
             ),
         )
-        binding_values = resolve_withholding_binding_values(snapshot.revision, observations)
+        binding_values = resolve_withholding_binding_values(
+            snapshot.revision, observations, authority=governed_fact_scope
+        )
         assert binding_values[binding.id] == Decimal("2"), year

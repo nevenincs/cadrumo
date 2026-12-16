@@ -34,7 +34,11 @@ from cadrumo.core.aggregation import (
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.binding_selector_utils import selector_as_dict
 from cadrumo.domain.calculations.registry.ledger_binding_selector_support import LedgerIncomeFact
 from cadrumo.domain.calculations.registry.ledger_renta_income_bindings import (
@@ -55,10 +59,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 _INGRESOS_BINDING = "modelo-130-actividad-economica-ingresos-cumulative"
@@ -94,7 +98,7 @@ def _modelo_130_snapshot():
     )
 
 
-def test_committed_m130_casilla_01_binds_ingresos_integros_fact() -> None:
+def test_committed_m130_casilla_01_binds_ingresos_integros_fact(registry_authority: ValidatedRegistryAuthority) -> None:
     """The committed registry routes casilla 01 through ingresos_integros_sum."""
     revision = _modelo_130_snapshot().revision
 
@@ -104,7 +108,7 @@ def test_committed_m130_casilla_01_binds_ingresos_integros_fact() -> None:
     binding = next(binding for binding in revision.bindings if binding.id == _INGRESOS_BINDING)
     assert binding.source == "ledger_renta_income_aggregation"
     assert selector_as_dict(binding)["fact"] == "ingresos_integros_sum"
-    validate_ledger_renta_income_aggregation_binding_definition(binding)
+    validate_ledger_renta_income_aggregation_binding_definition(binding, authority=registry_authority)
 
 
 def test_ingresos_integros_sum_uses_base_when_tagged_and_gross_when_not() -> None:
@@ -150,7 +154,9 @@ def test_ingresos_integros_sum_uses_base_when_tagged_and_gross_when_not() -> Non
     assert resolved[_INGRESOS_BINDING] != tagged.taxable_base_amount, "untagged receipts must not vanish"
 
 
-def test_committed_m130_retenciones_binding_reads_withheld_amount_fact() -> None:
+def test_committed_m130_retenciones_binding_reads_withheld_amount_fact(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     revision = _modelo_130_snapshot().revision
 
     binding = next(binding for binding in revision.bindings if binding.id == _RETENCIONES_BINDING)
@@ -160,7 +166,7 @@ def test_committed_m130_retenciones_binding_reads_withheld_amount_fact() -> None
         "target_casilla_id": _M130_INGRESOS_CASILLA,
         "fact": "declared_withheld_amount_sum",
     }
-    validate_ledger_renta_income_aggregation_binding_definition(binding)
+    validate_ledger_renta_income_aggregation_binding_definition(binding, authority=registry_authority)
 
     net_paid = RentaIncomeObservation(
         transaction_id=_tx("2a"),

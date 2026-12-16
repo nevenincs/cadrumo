@@ -46,6 +46,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.money.rounding import round_to_cents
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.binding_targets import casillas_by_binding
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
@@ -183,7 +184,9 @@ def _m303_prorrata_percentage_from_manual_annual_volumes(payload: ManualWorkedEx
     return result.values[_PORCENTAJE_ID]
 
 
-def test_m303_prorrata_regularizacion_reproduces_aeat_manual_oracle() -> None:
+def test_m303_prorrata_regularizacion_reproduces_aeat_manual_oracle(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The real registry/domain chain reproduces the bundled AEAT manual figures.
 
     See Also:
@@ -207,6 +210,7 @@ def test_m303_prorrata_regularizacion_reproduces_aeat_manual_oracle() -> None:
         year=payload.filing_year - 1,
         kind=ProrrataKind.from_registry("provisional"),
         period="Q4",
+        authority=governed_fact_scope,
     )
     assert provisional.percentage == _MANUAL_PROVISIONAL_PERCENTAGE
 

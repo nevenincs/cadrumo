@@ -19,6 +19,7 @@ from .ids import BindingId
 from .nif_iva_catalogue import resolve_nif_iva_catalogue
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .invoice_bindings import InvoiceObservation
 
 InvoiceGrouping = Literal["operator_clave", "operator_clave_period", "contraparte_clave", "arrendamiento_inmueble"]
@@ -47,7 +48,7 @@ def invoice_party_reference(country_code: str, party_tax_id: str) -> str:
 
 
 def normalise_m349_nif_export_rows(
-    rows: dict[tuple[BindingId, int], Decimal | str],
+    rows: dict[tuple[BindingId, int], Decimal | str], *, authority: GovernedFactSource
 ) -> dict[tuple[BindingId, int], Decimal | str]:
     """Return Modelo 349 export rows with each NIF reduced to the number its country slot expects.
 
@@ -65,7 +66,7 @@ def normalise_m349_nif_export_rows(
         country_value = rows.get((country_binding, row_index))
         if not isinstance(value, str) or not isinstance(country_value, str):
             continue
-        normalised[(binding_id, row_index)] = _m349_export_nif_number(value, country_value)
+        normalised[(binding_id, row_index)] = _m349_export_nif_number(value, country_value, authority=authority)
     return normalised
 
 
@@ -74,6 +75,7 @@ def build_invoice_rows(
     observations: tuple[InvoiceObservation, ...],
     *,
     m347_threshold_filter: Callable[[tuple[InvoiceObservation, ...]], tuple[InvoiceObservation, ...]],
+    authority: GovernedFactSource,
 ) -> tuple[Mapping[str, Decimal | str], ...]:
     """Group invoice observations into ordered export rows for one declared grouping.
 
@@ -88,9 +90,11 @@ def build_invoice_rows(
     if grouping == "operator_clave_period":
         return _build_operator_clave_period_rows(observations)
     if grouping == "contraparte_clave":
-        return _build_contraparte_clave_rows(observations, m347_threshold_filter=m347_threshold_filter)
+        return _build_contraparte_clave_rows(
+            observations, m347_threshold_filter=m347_threshold_filter, authority=authority
+        )
     if grouping == "arrendamiento_inmueble":
-        return _build_arrendamiento_inmueble_rows(observations)
+        return _build_arrendamiento_inmueble_rows(observations, authority=authority)
     raise RegistryValidationError(f"unsupported invoice row grouping {grouping!r}")
 
 
@@ -233,6 +237,7 @@ def _build_contraparte_clave_rows(
     observations: tuple[InvoiceObservation, ...],
     *,
     m347_threshold_filter: Callable[[tuple[InvoiceObservation, ...]], tuple[InvoiceObservation, ...]],
+    authority: GovernedFactSource,
 ) -> tuple[Mapping[str, Decimal | str], ...]:
     """Group invoice observations into modelo 347 contraparte rows.
 
@@ -311,7 +316,7 @@ def _build_contraparte_clave_rows(
             "importe_total": bucket.importe_total,
             **_m347_quarter_amounts(bucket),
             **m347_declarado_identification(
-                bucket.party_tax_id, bucket.country_code, provincia_code=bucket.provincia_code
+                bucket.party_tax_id, bucket.country_code, provincia_code=bucket.provincia_code, authority=authority
             ),
             "cash_accounting_mark": _M347_ROW_MARK if bucket.cash_accounting_operation else "",
             "reverse_charge_mark": _M347_ROW_MARK if bucket.reverse_charge_recipient else "",
@@ -380,7 +385,7 @@ def _m347_quarter_amounts(bucket: _ContraparteClaveAccumulator) -> dict[str, Dec
 
 
 def m347_declarado_identification(
-    party_tax_id: str, country_code: str, *, provincia_code: str | None = None
+    party_tax_id: str, country_code: str, *, provincia_code: str | None = None, authority: GovernedFactSource
 ) -> dict[str, str]:
     """Project one counterparty onto the 347 declarado identification slots.
 
@@ -406,8 +411,8 @@ def m347_declarado_identification(
     return {
         "declarado_tax_id": "",
         "residence_country_code": country_code,
-        "community_iva_number": _community_iva_number(party_tax_id, country_code),
-        "provincia_code": resolve_form_codes("form-row-codes").code("m347.non_resident_provincia"),
+        "community_iva_number": _community_iva_number(party_tax_id, country_code, authority=authority),
+        "provincia_code": resolve_form_codes("form-row-codes", authority=authority).code("m347.non_resident_provincia"),
     }
 
 
@@ -429,6 +434,8 @@ _ArrendamientoInmuebleKey = tuple[str, str, str, str]
 
 def _build_arrendamiento_inmueble_rows(
     observations: tuple[InvoiceObservation, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[Mapping[str, Decimal | str], ...]:
     """Group the business-premises lease observations into modelo 347 inmueble rows.
 
@@ -476,9 +483,9 @@ def _build_arrendamiento_inmueble_rows(
     for key in sorted(grouped):
         bucket = grouped[key]
         row: dict[str, Decimal | str] = {
-            "declarado_tax_id": m347_declarado_identification(bucket.party_tax_id, bucket.country_code)[
-                "declarado_tax_id"
-            ],
+            "declarado_tax_id": m347_declarado_identification(
+                bucket.party_tax_id, bucket.country_code, authority=authority
+            )["declarado_tax_id"],
             "importe_total": bucket.importe_total,
             "situacion_inmueble": bucket.situacion_inmueble,
             "referencia_catastral": bucket.referencia_catastral,
@@ -493,8 +500,8 @@ def _build_arrendamiento_inmueble_rows(
 #: 77-78): "En el caso de no residentes sin establecimiento permanente se consignará 99."
 
 
-def _community_iva_number(party_tax_id: str, country_code: str) -> str:
-    catalogue = resolve_nif_iva_catalogue()
+def _community_iva_number(party_tax_id: str, country_code: str, *, authority: GovernedFactSource) -> str:
+    catalogue = resolve_nif_iva_catalogue(authority=authority)
     prefix = catalogue.prefix_for_country(country_code)
     if prefix is None:
         return ""
@@ -554,11 +561,11 @@ def _build_operator_clave_period_rows(
     )
 
 
-def _m349_export_nif_number(party_tax_id: str, country_code: str) -> str:
+def _m349_export_nif_number(party_tax_id: str, country_code: str, *, authority: GovernedFactSource) -> str:
     from ...modelos.row_models import m349_nif_number_for_export
 
     try:
-        return m349_nif_number_for_export(party_tax_id, country_code)
+        return m349_nif_number_for_export(party_tax_id, country_code, authority=authority)
     except ValueError as exc:
         raise RegistryValidationError(str(exc)) from exc
 

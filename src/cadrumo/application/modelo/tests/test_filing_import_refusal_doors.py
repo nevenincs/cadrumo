@@ -308,10 +308,11 @@ def test_a_spreadsheet_that_cannot_be_read_is_the_operators_decision(tmp_path: P
         _assert_no_action(error, NoRecoveryOutcome.OPERATOR_DECISION)
 
 
-@pytest.mark.usefixtures("operation")
-def test_a_303_filing_without_its_result_disposition_is_terminal() -> None:
-    work_unit = WorkUnit.model_construct(modelo=form_for_role("iva.periodic"), period=_PERIOD)
-    error = _local_refusal(lambda: require_filing_result_disposition(work_unit=work_unit, result_disposition=None))
+def test_a_303_filing_without_its_result_disposition_is_terminal(operation: PinnedAuthorityOperation) -> None:
+    work_unit = WorkUnit.model_construct(modelo=form_for_role("iva.periodic", authority=operation), period=_PERIOD)
+    error = _local_refusal(
+        lambda: require_filing_result_disposition(work_unit=work_unit, result_disposition=None, authority=operation)
+    )
 
     _assert_no_action(error, NoRecoveryOutcome.TERMINAL)
 

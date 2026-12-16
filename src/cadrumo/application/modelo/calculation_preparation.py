@@ -34,6 +34,7 @@ from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -140,12 +141,18 @@ def _validate_calculation_inputs(
 
 
 def _with_required_profile_bindings(
-    work_unit: WorkUnit, snapshot: RegistrySnapshot, profile: ModeloWorkProfile, channels: ResolvedCalculationChannels
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    profile: ModeloWorkProfile,
+    channels: ResolvedCalculationChannels,
+    *,
+    authority: GovernedFactSource,
 ) -> ResolvedCalculationChannels:
     required_profile_bindings = resolved_required_profile_binding_values(
         work_unit=work_unit,
         registry_revision=snapshot.revision,
         profile=profile,
+        authority=authority,
     )
     if required_profile_bindings:
         channels = _dataclass_replace(
@@ -249,8 +256,9 @@ def prepare_calculation(
         casilla_inputs=casilla_inputs,
         backend_casilla_inputs=backend_casilla_inputs,
         transaction_repository=ledger_preflight_transaction_repository,
+        authority=operation,
     )
-    period_date = filing_period_date or calculation_filing_date(work_unit.period)
+    period_date = filing_period_date or calculation_filing_date(work_unit.period, authority=operation)
     caller_binding_values = dict(binding_values or {})
     caller_enum_binding_values = dict(enum_binding_values or {})
     lower_precedence_binding_values = dict(backend_binding_values or {})
@@ -302,7 +310,13 @@ def prepare_calculation(
         profile=checked_profile,
         backend_source_provenance=backend_source_provenance,
     )
-    channels = _with_required_profile_bindings(work_unit, snapshot, checked_profile, channels)
+    channels = _with_required_profile_bindings(
+        work_unit,
+        snapshot,
+        checked_profile,
+        channels,
+        authority=operation,
+    )
     _require_calculation_binding_resolution(
         work_unit,
         snapshot,
@@ -372,11 +386,13 @@ def _resolved_binding_ids_for_required_binding_gate(
     return tuple(sorted(resolved.difference(unresolved_relation_targets).difference(unresolved_bindings)))
 
 
-def _iva_regime_from_path_values(profile_values: Mapping[str, str]) -> IVARegime | None:
+def _iva_regime_from_path_values(
+    profile_values: Mapping[str, str], *, authority: GovernedFactSource
+) -> IVARegime | None:
     value = profile_values.get("iva.regime")
     if value is None or not value.strip():
         return None
-    return require_iva_regime(value.strip())
+    return require_iva_regime(value.strip(), authority=authority)
 
 
 _LEDGER_PREFLIGHT_BINDING_SOURCES = frozenset(
@@ -544,14 +560,18 @@ def _hold_context(
 
 
 def _held_invoice(
-    issue: LedgerPreflightIssue, movement: Transaction | None, invoice_reader: InvoiceCatalogueReader
+    issue: LedgerPreflightIssue,
+    movement: Transaction | None,
+    invoice_reader: InvoiceCatalogueReader,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice | None:
     """The invoice the hold names: an invoice issue no movement anchors, or one put right on the invoice."""
     if issue.invoice_id is None:
         return None
     if movement is not None and str(issue.reason.value) not in _INVOICE_REMEDIED_PREFLIGHT_REASONS:
         return None
-    return invoice_reader.load().get(issue.invoice_id)
+    return invoice_reader.load(operation=operation).get(issue.invoice_id)
 
 
 def _hold_need_words(issue: LedgerPreflightIssue, language: OutputLanguage) -> str:
@@ -641,8 +661,8 @@ def ledger_preflight_hold(
     )
     if not ledger_preflight_sources:
         return None
-    iva_regime = _iva_regime_from_path_values(profile_values)
-    if iva_regime is not None and iva_regime == iva_regime_simplificado_token():
+    iva_regime = _iva_regime_from_path_values(profile_values, authority=operation)
+    if iva_regime is not None and iva_regime == iva_regime_simplificado_token(authority=operation):
         return None
     from ..ledger.preflight import preflight_ledger_tax_readiness
 
@@ -662,9 +682,11 @@ def ledger_preflight_hold(
     movement = (
         None
         if first_issue.transaction_id == PERIOD_ISSUE_ANCHOR
-        else transaction_repository.load_by_ids({first_issue.transaction_id}).get(first_issue.transaction_id)
+        else transaction_repository.load_by_ids({first_issue.transaction_id}, operation=operation).get(
+            first_issue.transaction_id
+        )
     )
-    invoice = _held_invoice(first_issue, movement, invoice_reader)
+    invoice = _held_invoice(first_issue, movement, invoice_reader, operation=operation)
     if invoice is not None:
         movement = None
     context = _hold_context(first_issue, report.period, movement, language, invoice=invoice)
@@ -827,17 +849,17 @@ def _raise_if_m200_ledger_requires_accounting_result_input(
     casilla_inputs: Mapping[CasillaId, Decimal],
     backend_casilla_inputs: Mapping[CasillaId, Decimal] | None,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    authority: PinnedAuthorityOperation,
 ) -> None:
     """Refuse Modelo 200 ledger-backed calculation without accounting-result input."""
-    if str(work_unit.modelo) != form_for_role("sociedades.annual"):
+    if str(work_unit.modelo) != form_for_role("sociedades.annual", authority=authority):
         return
     if _M200_ACCOUNTING_RESULT_CASILLA in casilla_inputs or (
         backend_casilla_inputs is not None and _M200_ACCOUNTING_RESULT_CASILLA in backend_casilla_inputs
     ):
         return
     ledger_transaction_count = _m200_accounting_ledger_transaction_count(
-        work_unit=work_unit,
-        transaction_repository=transaction_repository,
+        work_unit=work_unit, transaction_repository=transaction_repository, operation=authority
     )
     if ledger_transaction_count == 0:
         return
@@ -872,11 +894,12 @@ def _m200_accounting_ledger_transaction_count(
     *,
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> int:
     repository = transaction_repository
     period = work_unit.period
     count = 0
-    for transaction in repository.load():
+    for transaction in repository.load(operation=operation).values():
         if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
             continue
         if transaction.direction not in _M200_ACCOUNTING_LEDGER_DIRECTIONS:

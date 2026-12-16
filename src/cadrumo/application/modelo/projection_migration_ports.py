@@ -38,6 +38,8 @@ class ProjectionMigrationPort(Protocol):
         self,
         repository: CalculationRevisionCatalogueRepositoryProtocol,
         plan: ProjectionMigrationPlan,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Publish a changed plan with one guarded repository write."""
         ...

@@ -8,13 +8,15 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.core.aggregation import BindingSourceKind, IntracomOperationType
-from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import GovernedFactNotApplicableError, RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactPayload
 from cadrumo.domain.calculations.registry.facts.schema import GovernedFactCatalogue
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    CandidateFactAuthority,
+    validating_governed_facts,
+)
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     CollectibleInvoiceProvider,
     InvoiceObservation,
@@ -169,9 +171,11 @@ def test_candidate_revision_rejects_letters_outside_its_own_governed_catalogue(
     validator = RegistryValidator(catalogues)
     authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     with validating_governed_facts(authority):
-        assert not validator._validate_revision(modelo, _with_selector_clave(revision, valid))
+        assert not validator._validate_revision(modelo, _with_selector_clave(revision, valid), authority=authority)
         for invalid in (wrong_model, "Z", "Á"):
-            failures = validator._validate_revision(modelo, _with_selector_clave(revision, invalid))
+            failures = validator._validate_revision(
+                modelo, _with_selector_clave(revision, invalid), authority=authority
+            )
             assert any("unknown operation claves" in failure and invalid in failure for failure in failures)
 
 
@@ -205,8 +209,9 @@ def test_candidate_revision_uses_candidate_fact_not_the_installed_generation(can
         base_amount=Decimal("10"),
         intracommunity_clave="Z",
     )
-    with validating_governed_facts(CandidateFactAuthority(facts, candidate.require_supported_filing_years())):
-        values = resolve_invoice_binding_values(altered, (observation,), effective_date=_YEAR_END)
+    authority = CandidateFactAuthority(facts, candidate.require_supported_filing_years())
+    with validating_governed_facts(authority):
+        values = resolve_invoice_binding_values(altered, (observation,), effective_date=_YEAR_END, authority=authority)
     assert values[altered.bindings[0].id] == Decimal(1)
 
 
@@ -277,17 +282,18 @@ def test_calculation_input_refuses_cross_model_or_unknown_clave_at_filing_date(
     )
     with validating_governed_facts(authority):
         with pytest.raises(RegistryValidationError, match="undeclared"):
-            resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END)
+            resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END, authority=authority)
         with pytest.raises(RegistryValidationError, match="undeclared"):
-            resolve_invoice_binding_row_values(revision, (observation,), effective_date=_YEAR_END)
+            resolve_invoice_binding_row_values(revision, (observation,), effective_date=_YEAR_END, authority=authority)
         with pytest.raises(RegistryValidationError, match="filing-period date"):
-            resolve_invoice_binding_values(revision, (observation,))
-    with outside_governed_fact_validation(), pytest.raises(InternalInvariantError, match="explicit"):
-        resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END)
+            resolve_invoice_binding_values(revision, (observation,), authority=authority)
     if modelo_id == "349":
         unrelated = observation.model_copy(update={"source_kind": BindingSourceKind.PURCHASE_INVOICE_EVIDENCE})
         with outside_governed_fact_validation():
-            assert all(value == 0 for value in resolve_invoice_binding_values(revision, (unrelated,)).values())
+            assert all(
+                value == 0
+                for value in resolve_invoice_binding_values(revision, (unrelated,), authority=authority).values()
+            )
 
 
 def test_invoice_clave_shape_refuses_non_ascii_letters() -> None:
@@ -338,9 +344,11 @@ def test_generic_invoice_provider_cannot_emit_an_undeclared_operation_clave(
     authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     with validating_governed_facts(authority):
         with pytest.raises(RegistryValidationError, match="undeclared"):
-            resolve_invoice_binding_row_values(revision, (observation,), effective_date=_YEAR_END)
+            resolve_invoice_binding_row_values(revision, (observation,), effective_date=_YEAR_END, authority=authority)
         valid_observation = observation.model_copy(update={field: valid})
-        rows = resolve_invoice_binding_row_values(revision, (valid_observation,), effective_date=_YEAR_END)
+        rows = resolve_invoice_binding_row_values(
+            revision, (valid_observation,), effective_date=_YEAR_END, authority=authority
+        )
         assert valid in rows.values()
 
 
@@ -369,9 +377,14 @@ def test_generic_scalar_clave_filter_does_not_silently_drop_an_invalid_input(can
     authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     with validating_governed_facts(authority):
         with pytest.raises(RegistryValidationError, match="undeclared"):
-            resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END)
+            resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END, authority=authority)
         valid = observation.model_copy(update={"intracommunity_clave": "E"})
-        assert resolve_invoice_binding_values(revision, (valid,), effective_date=_YEAR_END)[binding.id] == 1
+        assert (
+            resolve_invoice_binding_values(revision, (valid,), effective_date=_YEAR_END, authority=authority)[
+                binding.id
+            ]
+            == 1
+        )
 
 
 def test_specialized_provider_checks_each_clave_channel_it_consumes(candidate_registry) -> None:
@@ -393,4 +406,4 @@ def test_specialized_provider_checks_each_clave_channel_it_consumes(candidate_re
     )
     authority = CandidateFactAuthority(catalogues.facts, catalogues.require_supported_filing_years())
     with validating_governed_facts(authority), pytest.raises(RegistryValidationError, match="undeclared 349"):
-        resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END)
+        resolve_invoice_binding_values(revision, (observation,), effective_date=_YEAR_END, authority=authority)

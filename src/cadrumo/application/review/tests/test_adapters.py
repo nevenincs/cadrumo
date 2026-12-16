@@ -31,7 +31,7 @@ from ....domain.filing.schema import (
     compute_modelo_draft_id,
     registry_schema_version,
 )
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.submission.models import ModeloDraftStatus
@@ -103,8 +103,8 @@ def _draft_items(
 def test_adapters_return_empty_when_source_missing(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     settings = build_settings(tmp_path)
     ports = draft_review_ports()
-    assert transactions_pending(ports=ports) == ()
-    assert invoices_pending(ports=ports) == ()
+    assert transactions_pending(ports=ports, operation=operation) == ()
+    assert invoices_pending(ports=ports, operation=operation) == ()
     assert drafts_pending(settings, bucket_id=PROFILE_ID, ports=ports, operation=operation) == ()
 
 
@@ -149,16 +149,15 @@ def _transaction(
     )
 
 
-def test_transactions_pending_filters_unclassified(tmp_path: Path) -> None:
+def test_transactions_pending_filters_unclassified(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = TransactionCatalogue.from_transactions(
         (
             _transaction(source_row_index=1),  # NOT_YET_PROCESSED
             _transaction(source_row_index=2, classification=BusinessClassification.BUSINESS),
         ),
+        authority=operation,
     )
-    items = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+    items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert len(items) == 1
     item = items[0]
     assert isinstance(item, TransactionReviewItem)
@@ -167,11 +166,11 @@ def test_transactions_pending_filters_unclassified(tmp_path: Path) -> None:
     assert item.source.business_classification is BusinessClassification.NOT_YET_PROCESSED
 
 
-def test_transactions_pending_drills_into_ledger_owned_review_command(tmp_path: Path) -> None:
-    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
-    items = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+def test_transactions_pending_drills_into_ledger_owned_review_command(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),), authority=operation)
+    items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
 
     assert len(items) == 1
     assert items[0].drill_command == f"aeat app ledger review {items[0].source.transaction_id}"
@@ -179,17 +178,19 @@ def test_transactions_pending_drills_into_ledger_owned_review_command(tmp_path: 
     assert "--set" not in items[0].drill_command
 
 
-def test_transactions_pending_reads_only_requested_bucket(tmp_path: Path) -> None:
-    other_bucket_catalogue = TransactionCatalogue.from_transactions((_transaction(source_row_index=1),))
+def test_transactions_pending_reads_only_requested_bucket(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
+    other_bucket_catalogue = TransactionCatalogue.from_transactions(
+        (_transaction(source_row_index=1),), authority=operation
+    )
     other_items = transactions_pending(
-        ports=draft_review_ports(transactions=other_bucket_catalogue),
+        ports=draft_review_ports(transactions=other_bucket_catalogue), operation=operation
     )
 
-    assert transactions_pending(ports=draft_review_ports()) == ()
+    assert transactions_pending(ports=draft_review_ports(), operation=operation) == ()
     assert len(other_items) == 1
 
 
-def test_transactions_pending_severity_mapping(tmp_path: Path) -> None:
+def test_transactions_pending_severity_mapping(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cases = (
         (BusinessClassification.NOT_YET_PROCESSED, ReviewSeverity.NORMAL),
         (BusinessClassification.PROCESSED_UNCLASSIFIED, ReviewSeverity.HIGH),
@@ -197,16 +198,14 @@ def test_transactions_pending_severity_mapping(tmp_path: Path) -> None:
     )
     for index, (state, expected_severity) in enumerate(cases, start=1):
         catalogue = TransactionCatalogue.from_transactions(
-            (_transaction(source_row_index=index, classification=state),),
+            (_transaction(source_row_index=index, classification=state),), authority=operation
         )
-        items = transactions_pending(
-            ports=draft_review_ports(transactions=catalogue),
-        )
+        items = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
         assert len(items) == 1
         assert items[0].severity is expected_severity
 
 
-def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path) -> None:
+def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """``SKIPPED_BY_RULE`` rows have a final disposition and must not appear."""
     catalogue = TransactionCatalogue.from_transactions(
         (
@@ -219,11 +218,12 @@ def test_transactions_pending_skips_skipped_by_rule(tmp_path: Path) -> None:
                 classification=BusinessClassification.BUSINESS,
             ),
         ),
+        authority=operation,
     )
-    assert transactions_pending(ports=draft_review_ports(transactions=catalogue)) == ()
+    assert transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation) == ()
 
 
-def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path) -> None:
+def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """``REVIEWED_EXCLUDED`` rows are a final disposition and must not resurface.
 
     The operator reviewed the row and deliberately excluded it from filing, so
@@ -240,10 +240,9 @@ def test_transactions_pending_skips_reviewed_excluded(tmp_path: Path) -> None:
                 classification=BusinessClassification.NOT_YET_PROCESSED,
             ),
         ),
+        authority=operation,
     )
-    pending = transactions_pending(
-        ports=draft_review_ports(transactions=catalogue),
-    )
+    pending = transactions_pending(ports=draft_review_ports(transactions=catalogue), operation=operation)
     assert [item.source.business_classification for item in pending] == [
         BusinessClassification.NOT_YET_PROCESSED,
     ]
@@ -272,6 +271,7 @@ def _invoice(
     line = _invoice_line()
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
             "issued_at": date(2026, 4, 1),
@@ -289,7 +289,7 @@ def _invoice(
     )
 
 
-def test_invoices_pending_severity_mapping(tmp_path: Path) -> None:
+def test_invoices_pending_severity_mapping(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     cases = (
         (PaymentStatus.PENDING, (), ReviewSeverity.HIGH),  # unmatched dominates
         (PaymentStatus.OVERDUE, ("a" * 64,), ReviewSeverity.HIGH),
@@ -306,14 +306,12 @@ def test_invoices_pending_severity_mapping(tmp_path: Path) -> None:
                 ),
             ),
         )
-        items = invoices_pending(
-            ports=draft_review_ports(invoices=catalogue),
-        )
+        items = invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation)
         assert len(items) == 1
         assert items[0].severity is expected_severity
 
 
-def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path) -> None:
+def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = build_invoice_catalogue(
         (
             _invoice(
@@ -328,32 +326,30 @@ def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path) -> None:
             ),
         ),
     )
-    assert invoices_pending(ports=draft_review_ports(invoices=catalogue)) == ()
+    assert invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation) == ()
 
 
-def test_invoices_pending_emits_invoice_review_item(tmp_path: Path) -> None:
+def test_invoices_pending_emits_invoice_review_item(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = build_invoice_catalogue((_invoice(),))
-    items = invoices_pending(
-        ports=draft_review_ports(invoices=catalogue),
-    )
+    items = invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation)
     assert len(items) == 1
     assert isinstance(items[0], InvoiceReviewItem)
 
 
-def test_invoices_pending_reads_only_requested_bucket(tmp_path: Path) -> None:
+def test_invoices_pending_reads_only_requested_bucket(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     other_catalogue = build_invoice_catalogue((_invoice(invoice_number="INV-OTHER"),))
-    other_items = invoices_pending(
-        ports=draft_review_ports(invoices=other_catalogue),
-    )
+    other_items = invoices_pending(ports=draft_review_ports(invoices=other_catalogue), operation=operation)
 
-    assert invoices_pending(ports=draft_review_ports()) == ()
+    assert invoices_pending(ports=draft_review_ports(), operation=operation) == ()
     assert len(other_items) == 1
 
 
-def test_invoices_pending_load_failure_context_omits_raw_storage_error(tmp_path: Path) -> None:
+def test_invoices_pending_load_failure_context_omits_raw_storage_error(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     ports = draft_review_ports(invoice_error=ValueError("not-json"))
     with pytest.raises(ReviewSourceLoadError) as exc_info:
-        invoices_pending(ports=ports)
+        invoices_pending(ports=ports, operation=operation)
 
     assert exc_info.value.translated_message == "review.adapters.errors.invoices_load_failed"
     assert exc_info.value.context == {"error_type": "ValueError"}

@@ -38,7 +38,9 @@ def test_the_transaction_payload_carries_each_link_field_with_the_value_the_row_
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     projection = LedgerTransactionProjection.from_payload(
-        ledger_transaction_payload(rental_row(provider_id="expense", inmueble_ref="finca-1")),
+        ledger_transaction_payload(
+            rental_row(provider_id="expense", inmueble_ref="finca-1"), authority=authority_operation
+        ),
         language=OutputLanguage.ES,
     )
 
@@ -56,7 +58,11 @@ def test_the_transaction_payload_carries_each_link_field_with_the_value_the_row_
 def test_the_list_row_payload_carries_the_link_fields_of_the_listed_row(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    row = ledger_list_row(rental_row(provider_id="income", arrendamiento_ref="lease-1"), language=OutputLanguage.EN)
+    row = ledger_list_row(
+        rental_row(provider_id="income", arrendamiento_ref="lease-1"),
+        language=OutputLanguage.EN,
+        operation=authority_operation,
+    )
 
     served = LedgerListRowPayload.model_validate(
         {

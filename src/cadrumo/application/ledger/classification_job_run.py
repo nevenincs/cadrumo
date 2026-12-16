@@ -377,9 +377,11 @@ def classification_failure_cause(error: LLMClassifierError) -> ClassificationIte
     return ClassificationItemFailureCause.LANE_REFUSED
 
 
-def _current_movement(reader: ClassificationJobReader, movement_id: str) -> Transaction | None:
+def _current_movement(
+    reader: ClassificationJobReader, movement_id: str, *, operation: PinnedAuthorityOperation
+) -> Transaction | None:
     """Return the movement as stored now, or ``None`` when it is gone or no longer active."""
-    transaction = reader.transactions.load_by_ids((movement_id,)).get(movement_id)
+    transaction = reader.transactions.load_by_ids((movement_id,), operation=operation).get(movement_id)
     if transaction is None or transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
         return None
     return transaction
@@ -395,7 +397,7 @@ def _read_movement(
 ) -> _Settled | _LaneRefused:
     """Read one movement through the classification reader and bind its proposal to the revision read."""
     with validating_governed_facts(operation):
-        transaction = _current_movement(reader, movement_id)
+        transaction = _current_movement(reader, movement_id, operation=operation)
         if transaction is None:
             return _Settled(position, cause=ClassificationItemFailureCause.MOVEMENT_NOT_FOUND)
         read_revision = movement_revision_id(transaction)
@@ -427,7 +429,7 @@ def _read_movement(
         )
         # The movement may have changed while the model read it: the proposal then
         # belongs to a revision that is gone, or to a movement that is.
-        after = _current_movement(reader, movement_id)
+        after = _current_movement(reader, movement_id, operation=operation)
     if after is None:
         return _Settled(position, cause=ClassificationItemFailureCause.MOVEMENT_NOT_FOUND)
     return _Settled(position, proposal=proposal, stale=movement_revision_id(after) != read_revision)

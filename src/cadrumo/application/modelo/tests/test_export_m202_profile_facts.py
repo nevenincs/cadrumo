@@ -40,6 +40,7 @@ from ....domain.calculations.registry.cnae_classification import (
     cnae_classification_names,
     required_cnae_classification,
 )
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.schema_formula import ParameterDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -188,12 +189,12 @@ def _micro_scale(operation: PinnedAuthorityOperation, year: int) -> tuple[str, .
     return tuple(dict.fromkeys(f"{int(row.marginal_rate * 100):02d}" for row in rows))
 
 
-def _filing_date(year: int) -> date:
-    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD))
+def _filing_date(year: int, *, authority: GovernedFactSource) -> date:
+    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
 
 
 def _required_classification(operation: PinnedAuthorityOperation, year: int) -> str:
-    return required_cnae_classification(effective_date=_filing_date(year), authority=operation)
+    return required_cnae_classification(effective_date=_filing_date(year, authority=operation), authority=operation)
 
 
 def _cited(records: tuple[ExportRecordDefinition, ...]) -> frozenset[FilingProducerKey]:
@@ -206,9 +207,9 @@ def _sociedad(turnover: Decimal | None = _TURNOVER) -> TaxpayerProfile:
     return TaxpayerProfile(tax_id=TAXPAYER_TAX_ID, iva_regime=IVARegime("GENERAL"), incn_prior_12_months=turnover)
 
 
-def _periodo(year: int, *, constitution: date | None = None) -> PeriodoImpositivo:
+def _periodo(year: int, *, constitution: date | None = None, authority: GovernedFactSource) -> PeriodoImpositivo:
     """The calendar período the year's 1P instalment is on account of, for an entity constituted long before."""
-    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD))
+    on = instalment_period_in_progress_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
     assert on is not None
     return periodo_impositivo_from_facts(
         modelo="202",
@@ -238,7 +239,7 @@ def _resolve(
         **({} if turnover is None else {_INCN_PATH: str(turnover)}),
         **values,
     }
-    periodo = periodo or _periodo(year)
+    periodo = periodo or _periodo(year, authority=operation)
     # Nothing is held of the preceding período unless a test holds its Modelo 200.
     reader: IncnPeriodoAnteriorReader = (
         nothing_held(operation, periodo.start.year)
@@ -249,7 +250,7 @@ def _resolve(
         workflow_profile=_sociedad(turnover),
         profile_values=stated,
         cited_producer_keys=_cited(records),
-        effective_date=_filing_date(year),
+        effective_date=_filing_date(year, authority=operation),
         periodo=periodo,
         filing_year=year,
         art_40_3_elected=False,
@@ -267,8 +268,9 @@ def _resolve(
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=operation,
     )
-    return filing_producer_values(snapshot)
+    return filing_producer_values(snapshot, authority=operation)
 
 
 def _rendered(
@@ -516,7 +518,7 @@ def test_a_first_periodo_has_no_preceding_turnover_so_it_is_no_microempresa(
     rate_years: tuple[int, ...],
 ) -> None:
     for year in rate_years:
-        periodo = _periodo(year, constitution=date(year, 1, 1))
+        periodo = _periodo(year, constitution=date(year, 1, 1), authority=operation)
         assert periodo.prior_start is None
         rendered = _render(operation, page_01_fields[year], year, _STATED, turnover=_MICRO_TURNOVER, periodo=periodo)
 
@@ -533,7 +535,7 @@ def test_a_shorter_preceding_periodo_with_nothing_held_or_stated_refuses_because
     for year in rate_years:
         records = page_01_fields[year]
         # Constituted mid-way through the year before, so that first período lasted under twelve months.
-        periodo = _periodo(year, constitution=date(year - 1, 7, 1))
+        periodo = _periodo(year, constitution=date(year - 1, 7, 1), authority=operation)
         assert periodo.prior_start == date(year - 1, 7, 1)
         assert not periodo.prior_lasted_twelve_months
 
@@ -569,7 +571,7 @@ def test_a_shorter_preceding_periodo_takes_its_turnover_from_its_held_modelo_200
     rate_years: tuple[int, ...],
 ) -> None:
     for year in rate_years:
-        periodo = _periodo(year, constitution=date(year - 1, 7, 1))
+        periodo = _periodo(year, constitution=date(year - 1, 7, 1), authority=operation)
         if not reads_preceding_turnover(operation, periodo.start.year):
             continue
         # The stated twelve-month turnover is the general one; the held short período's own is below the threshold.
@@ -587,7 +589,7 @@ def test_a_held_return_disagreeing_with_the_stated_twelve_month_turnover_refuses
 ) -> None:
     checked = 0
     for year in rate_years:
-        periodo = _periodo(year)
+        periodo = _periodo(year, authority=operation)
         assert periodo.prior_lasted_twelve_months
         if not reads_preceding_turnover(operation, periodo.start.year):
             continue
@@ -625,7 +627,7 @@ def test_a_held_return_agreeing_with_the_stated_twelve_month_turnover_selects_th
     rate_years: tuple[int, ...],
 ) -> None:
     for year in rate_years:
-        if not reads_preceding_turnover(operation, _periodo(year).start.year):
+        if not reads_preceding_turnover(operation, _periodo(year, authority=operation).start.year):
             continue
         rendered = _render(
             operation, page_01_fields[year], year, _STATED, turnover=_MICRO_TURNOVER, held=_MICRO_TURNOVER

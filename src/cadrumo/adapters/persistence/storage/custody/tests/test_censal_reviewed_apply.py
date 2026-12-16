@@ -11,6 +11,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.custody.kdf_supervision import unlock_profile_custody
@@ -44,6 +45,7 @@ from cadrumo.tests.aeat_literal_fixtures import aeat_url
 
 from ......application.user_profile.tests.censal_intent_support import censal_field_intents
 from ......application.user_profile.tests.record_session_scope import bound_profile_record_session
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -61,6 +63,7 @@ def _subject(tmp_path: Path) -> Generator[tuple[str, ProfileRecordSession]]:
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         material = load_committed_profile_password_material(UUID(outcome.profile_id), root=root)
         unlocked = unlock_profile_custody(material.envelope, _CREDENTIAL_INPUT, sentinel=material.sentinel)
@@ -102,7 +105,9 @@ def _proposal(record: object) -> CensalReviewedOperand:
     )
 
 
-def test_reviewed_proposal_applies_exact_effects_and_one_event(tmp_path: Path) -> None:
+def test_reviewed_proposal_applies_exact_effects_and_one_event(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
         repository = ProfileRecordRepository.for_current_session(
@@ -115,6 +120,7 @@ def test_reviewed_proposal_applies_exact_effects_and_one_event(tmp_path: Path) -
             WorkflowState(),
             reviewed_proposal=_proposal(before),
             profile_decode_context=_profile_decode_context_for_test,
+            authority=operation,
         )
 
         after = repository.load(profile_id)
@@ -131,7 +137,9 @@ def test_reviewed_proposal_applies_exact_effects_and_one_event(tmp_path: Path) -
 
 
 @pytest.mark.parametrize("stale_axis", ["revision", "digest"])
-def test_reviewed_proposal_refuses_stale_baseline_without_effect(tmp_path: Path, stale_axis: str) -> None:
+def test_reviewed_proposal_refuses_stale_baseline_without_effect(
+    tmp_path: Path, stale_axis: str, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
         repository = ProfileRecordRepository.for_current_session(
@@ -155,13 +163,16 @@ def test_reviewed_proposal_refuses_stale_baseline_without_effect(tmp_path: Path,
                 WorkflowState(),
                 reviewed_proposal=stale,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         assert repository.load(profile_id) == before
         assert ProfileRecordStore(session=session).history() == history_before
 
 
-def test_reviewed_proposal_refuses_tampered_intent_before_effect(tmp_path: Path) -> None:
+def test_reviewed_proposal_refuses_tampered_intent_before_effect(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
         repository = ProfileRecordRepository.for_current_session(
@@ -184,13 +195,16 @@ def test_reviewed_proposal_refuses_tampered_intent_before_effect(tmp_path: Path)
                 WorkflowState(),
                 reviewed_proposal=tampered,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         assert repository.load(profile_id) == before
         assert ProfileRecordStore(session=session).history() == history_before
 
 
-def test_reviewed_proposal_refuses_foreign_profile_baseline_without_effect(tmp_path: Path) -> None:
+def test_reviewed_proposal_refuses_foreign_profile_baseline_without_effect(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
         repository = ProfileRecordRepository.for_current_session(
@@ -211,6 +225,7 @@ def test_reviewed_proposal_refuses_foreign_profile_baseline_without_effect(tmp_p
                 WorkflowState(),
                 reviewed_proposal=foreign,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         assert repository.load(profile_id) == before
@@ -229,6 +244,7 @@ def test_incomplete_direct_mode_refuses_before_publication(
     tmp_path: Path,
     missing_effect: Literal["adopted", "divergences", "none"],
     message: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
@@ -244,17 +260,20 @@ def test_incomplete_direct_mode_refuses_before_publication(
                     WorkflowState(),
                     adopted=(),
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
             elif missing_effect == "divergences":
                 apply_cotejo(
                     WorkflowState(),
                     divergences=(),
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
             else:
                 apply_cotejo(
                     WorkflowState(),
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
 
         assert repository.load(profile_id) == before
@@ -265,6 +284,7 @@ def test_incomplete_direct_mode_refuses_before_publication(
 def test_reviewed_and_direct_mixed_mode_refuses_before_publication(
     tmp_path: Path,
     direct_effect: Literal["adopted", "divergences"],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with _subject(tmp_path) as (profile_id, session):
@@ -282,6 +302,7 @@ def test_reviewed_and_direct_mixed_mode_refuses_before_publication(
                     reviewed_proposal=proposal,
                     adopted=(),
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
             else:
                 apply_cotejo(
@@ -289,6 +310,7 @@ def test_reviewed_and_direct_mixed_mode_refuses_before_publication(
                     reviewed_proposal=proposal,
                     divergences=(),
                     profile_decode_context=_profile_decode_context_for_test,
+                    authority=operation,
                 )
 
         assert repository.load(profile_id) == before

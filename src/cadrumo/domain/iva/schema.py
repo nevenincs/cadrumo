@@ -14,11 +14,11 @@ locale-resolved form.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import ValuesView
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Protocol, Self, override
+from typing import TYPE_CHECKING, Annotated, Protocol, Self
 
 from pydantic import (
     BaseModel,
@@ -322,7 +322,7 @@ def require_eu_member_state(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EUMemberState:
     """Project one EU member-state token through fact 0131."""
     from ..calculations.registry.eu_member_state_catalogue import (
@@ -348,7 +348,7 @@ def require_registry_declared_eu_member_state(value: object, *, effective_date: 
 def spanish_eu_member_state(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EUMemberState:
     """Return the registry-declared Spain token for domestic IVA projections."""
     return require_eu_member_state("ES", effective_date=effective_date, authority=authority)
@@ -377,7 +377,7 @@ class IvaRateKind(str):
 def default_iva_cash_accounting_treatment(
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCashAccountingTreatment:
     """Return the registry-declared ordinary cash-accounting treatment."""
     from ..calculations.registry.iva_cash_accounting_vocabulary import (
@@ -391,7 +391,7 @@ def is_iva_cash_accounting_none(
     treatment: IvaCashAccountingTreatment,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a treatment is the registry-declared ordinary token.
 
@@ -415,7 +415,7 @@ def is_iva_cash_accounting_supplier_regime(
     treatment: IvaCashAccountingTreatment,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a treatment is the registry-declared supplier token.
 
@@ -806,10 +806,9 @@ class IvaCatalogue(_IvaStrictMutable):
                 )
         return self
 
-    @override
-    def __iter__(self) -> Iterator[IvaRegulation]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields IvaRegulation records, not BaseModel field-value tuples
-        """Iterate over every loaded :class:`IvaRegulation`."""
-        return iter(self.regulations.values())
+    def values(self) -> ValuesView[IvaRegulation]:
+        """Return a live view over every loaded :class:`IvaRegulation`."""
+        return self.regulations.values()
 
     def __len__(self) -> int:
         """Return the number of loaded :class:`IvaRegulation` records."""

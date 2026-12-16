@@ -61,6 +61,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.result_casillas import derive_result_disposition
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
@@ -139,13 +140,15 @@ def repos(tmp_path: Path) -> Generator[_Repos]:
         )
 
 
-def _correction_disposition(result: Decimal, period: Period) -> ResultDisposition:
+def _correction_disposition(result: Decimal, period: Period, *, authority: GovernedFactSource) -> ResultDisposition:
     """Derive the corrected return's disposition from its final result, as the filing boundary does.
 
     The baseline here is seeded without a recorded observation, so an
     amendment has no period disposition to carry forward and must state its own.
     """
-    disposition = derive_result_disposition(Modelo("303").value, {_M303_RESULT_CASILLA: result}, period=period)
+    disposition = derive_result_disposition(
+        Modelo("303").value, {_M303_RESULT_CASILLA: result}, period=period, authority=authority
+    )
     assert disposition is not None
     return disposition
 
@@ -231,7 +234,10 @@ def _seed_m303_external_baseline(
         filing_instance_evidence=filing_instance_evidence,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
 
     baseline_filing = ModeloRecord(
         filing_record_id=filing_id,
@@ -254,7 +260,7 @@ def _seed_m303_external_baseline(
             imported_at=_T1,
         ),
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), baseline_filing))
+    fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), baseline_filing), operation=operation)
     # A rectificativa targets the AEAT receipt the baseline's evidence names.
     persist_justificante_metadata(
         _BASELINE_JUSTIFICANTE_CSV,
@@ -322,7 +328,9 @@ def test_complementaria_permitted_for_pre_boundary_liability_increase(
             overrides={_M303_RESULT_CASILLA: Decimal("150.00")},
             amendment_kind=FilingDeclarationKind.COMPLEMENTARIA,
             reason="under-reported cuota discovered in audit",
-            result_disposition=_correction_disposition(Decimal("150.00"), Period.from_year_and_code(2024, "2T")),
+            result_disposition=_correction_disposition(
+                Decimal("150.00"), Period.from_year_and_code(2024, "2T"), authority=operation
+            ),
             actor="operator-A",
             clock=_T4,
             operation=operation,
@@ -423,7 +431,9 @@ def test_rectificativa_kind_permits_liability_decrease_post_boundary(
             amendment_kind=FilingDeclarationKind.RECTIFICATIVA,
             m303_rectificativa_motive=M303RectificativaMotive.RECTIFICACIONES,
             reason="lawful rectificativa lowering the declared result",
-            result_disposition=_correction_disposition(Decimal("40.00"), Period.from_year_and_code(2024, "3T")),
+            result_disposition=_correction_disposition(
+                Decimal("40.00"), Period.from_year_and_code(2024, "3T"), authority=operation
+            ),
             actor="operator-A",
             clock=_T4,
             operation=operation,
@@ -449,7 +459,9 @@ def test_sustitutiva_kind_permitted_at_every_period(repos: _Repos, *, operation:
             overrides={_M303_RESULT_CASILLA: Decimal("40.00")},
             amendment_kind=FilingDeclarationKind.SUSTITUTIVA,
             reason="material restatement, sustitutiva always permitted",
-            result_disposition=_correction_disposition(Decimal("40.00"), Period.from_year_and_code(2024, "2T")),
+            result_disposition=_correction_disposition(
+                Decimal("40.00"), Period.from_year_and_code(2024, "2T"), authority=operation
+            ),
             actor="operator-A",
             clock=_T4,
             operation=operation,
@@ -478,7 +490,9 @@ def test_an_amendment_cannot_be_filed_as_the_original(repos: _Repos, *, operatio
             overrides={_M303_RESULT_CASILLA: Decimal("150.00")},
             amendment_kind=FilingDeclarationKind.ORIGINAL,
             reason="an original is not an amendment",
-            result_disposition=_correction_disposition(Decimal("150.00"), Period.from_year_and_code(2024, "2T")),
+            result_disposition=_correction_disposition(
+                Decimal("150.00"), Period.from_year_and_code(2024, "2T"), authority=operation
+            ),
             actor="operator-A",
             clock=_T4,
             operation=operation,

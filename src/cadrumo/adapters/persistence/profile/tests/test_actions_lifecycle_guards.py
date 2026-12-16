@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_lifecycle import archive_manual_transaction, stash_manual_transaction
@@ -46,6 +47,7 @@ def test_update_manual_transaction_rejects_archived_row_without_reactivating_it(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         archived = archive_manual_transaction(
             bucket_id=BUCKET_ID,
@@ -80,7 +82,7 @@ def test_update_manual_transaction_rejects_archived_row_without_reactivating_it(
             occurred_at=datetime(2026, 5, 3, 10, 0, tzinfo=UTC),
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=pinned_operation_for_tests()).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
     assert persisted.lifecycle_lineage[-1].bucket_event_id == archived.bucket_event_ids[0]
@@ -109,6 +111,7 @@ def test_archive_and_stash_refuse_invalid_lifecycle_transitions(secure_objects: 
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         archive_manual_transaction(
             bucket_id=BUCKET_ID,

@@ -92,7 +92,10 @@ def _property_row(operation: PinnedAuthorityOperation, **lease_fields: object) -
     )
     facts = profile_facts((property_record,), (with_fields(lease(start=first_day), lease_fields),))
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(TransactionCatalogue.from_transactions(tuple(monthly_rent(_YEAR, amount=_MONTHLY_RENT))))
+    repository.save(
+        TransactionCatalogue.from_transactions(tuple(monthly_rent(_YEAR, amount=_MONTHLY_RENT)), authority=operation),
+        operation=operation,
+    )
     profile = ModeloWorkProfile(
         record=create_user_profile_record(
             setup_state=ProfileSetupState.COMPLETE,

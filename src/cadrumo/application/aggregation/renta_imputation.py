@@ -25,6 +25,7 @@ from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.cash_election_minimum_years import cash_election_minimum_years
 from ...domain.calculations.registry.errors import GovernedFactNotApplicableError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.invoice_legal_classification import advance_payment_received_role
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.categories.spending_category import SpendingCategory
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
     from ...domain.modelos.filing_record import ModeloRecordCatalogue
 
 
-def invoice_accrual_date(invoice: Invoice) -> date | None:
+def invoice_accrual_date(invoice: Invoice, *, authority: GovernedFactSource) -> date | None:
     """Return the date ``invoice`` accrues on, or ``None`` when its document does not state one.
 
     RD 1619/2012 art. 6.1.i records an operation date only when it differs from
@@ -61,7 +62,7 @@ def invoice_accrual_date(invoice: Invoice) -> date | None:
     """
     if invoice.operation_date is None:
         return invoice.issued_at
-    if invoice.operation_date_role == advance_payment_received_role():
+    if invoice.operation_date_role == advance_payment_received_role(authority=authority):
         return None
     return invoice.operation_date
 
@@ -74,21 +75,22 @@ def accruing_invoices(
     start: date,
     end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> tuple[Invoice, ...]:
     """Return the bucket's invoices of ``kind`` accruing in the window, or carried into it by a change of criterion.
 
     An unknown accrual is read at its issue date.
     """
 
-    def reaches_window(invoice: Invoice) -> bool:
-        accrual = invoice_accrual_date(invoice) or invoice.issued_at
-        entry = accrual_entry_date(accrual, criteria, through_year=end.year)
+    def reaches_window(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
+        accrual = invoice_accrual_date(invoice, authority=authority) or invoice.issued_at
+        entry = accrual_entry_date(accrual, criteria, through_year=end.year, authority=authority)
         return start <= accrual <= end or (entry is not None and start <= entry <= end)
 
     return tuple(
         invoice
         for invoice in invoices
-        if invoice.kind is kind and invoice.bucket_id == bucket_id and reaches_window(invoice)
+        if invoice.kind is kind and invoice.bucket_id == bucket_id and reaches_window(invoice, authority=authority)
     )
 
 
@@ -237,11 +239,11 @@ class ImputationCriteria:
         only = next(iter(values)) if len(values) == 1 else None
         return only if isinstance(only, bool) else None
 
-    def election_open(self, year: int) -> bool:
+    def election_open(self, year: int, *, authority: GovernedFactSource) -> bool:
         """Whether ``year``'s declared criterion is admissible under RIRPF art. 7.2."""
-        return self.refusal(year) is None
+        return self.refusal(year, authority=authority) is None
 
-    def refusal(self, year: int) -> str | None:
+    def refusal(self, year: int, *, authority: GovernedFactSource) -> str | None:
         """Name the provision that shuts ``year``'s declared criterion, or ``None`` when it is open.
 
         Cash needs a declared regime and a declared absence of Codigo de Comercio
@@ -252,12 +254,12 @@ class ImputationCriteria:
         declared = self.declared(year)
         if declared is None:
             return None
-        filed = self.filed_conflict(year)
+        filed = self.filed_conflict(year, authority=authority)
         if filed is not None:
             return filed
         if declared is ActivityImputationCriterion.COBROS_Y_PAGOS:
             return self._cash_refusal(year)
-        return self._return_to_accrual_refusal(year)
+        return self._return_to_accrual_refusal(year, authority=authority)
 
     def _cash_refusal(self, year: int) -> str | None:
         if not self._regime_declared(year):
@@ -274,13 +276,13 @@ class ImputationCriteria:
             )
         return None
 
-    def _return_to_accrual_refusal(self, year: int) -> str | None:
+    def _return_to_accrual_refusal(self, year: int, *, authority: GovernedFactSource) -> str | None:
         if self._commercial_accounting(year) is True:
             return None
-        first_cash_year = self._first_binding_cash_year(year)
+        first_cash_year = self._first_binding_cash_year(year, authority=authority)
         if first_cash_year is None:
             return None
-        minimum_years = cash_election_minimum_years(filing_year=year)
+        minimum_years = cash_election_minimum_years(filing_year=year, authority=authority)
         if year - first_cash_year >= minimum_years:
             return None
         return (
@@ -292,11 +294,11 @@ class ImputationCriteria:
         """Return the criterion a year ran under: its filed return's when captured, else the declared one."""
         return self.filings.stated.get(year) or self.declared(year)
 
-    def _first_binding_cash_year(self, year: int) -> int | None:
+    def _first_binding_cash_year(self, year: int, *, authority: GovernedFactSource) -> int | None:
         """Return the first year of the cash run reaching into the two years before ``year``, if any."""
         cash = ActivityImputationCriterion.COBROS_Y_PAGOS
         try:
-            minimum_years = cash_election_minimum_years(filing_year=year)
+            minimum_years = cash_election_minimum_years(filing_year=year, authority=authority)
         except GovernedFactNotApplicableError:
             return None
         for back in range(1, minimum_years):
@@ -307,7 +309,7 @@ class ImputationCriteria:
                 return first
         return None
 
-    def filed_conflict(self, year: int) -> str | None:
+    def filed_conflict(self, year: int, *, authority: GovernedFactSource) -> str | None:
         """Name the filed return that contradicts ``year``'s declaration, or the election it still binds.
 
         RIRPF art. 7.2.1 makes the statement in the return the election itself, so a
@@ -319,16 +321,18 @@ class ImputationCriteria:
         stated = self.filings.stated.get(year)
         if stated is not None and stated is not declared:
             return f"the filed return of {year} states {stated.value} but the profile declares {declared.value}"
-        return self._binding_cash_conflict(year, declared)
+        return self._binding_cash_conflict(year, declared, authority=authority)
 
-    def _binding_cash_conflict(self, year: int, declared: ActivityImputationCriterion) -> str | None:
+    def _binding_cash_conflict(
+        self, year: int, declared: ActivityImputationCriterion, *, authority: GovernedFactSource
+    ) -> str | None:
         """Name the filed cash return whose three-year election still binds a declared accrual ``year``."""
         if declared is not ActivityImputationCriterion.DEVENGO or self._commercial_accounting(year) is True:
             return None
-        first_cash_year = self._first_binding_cash_year(year)
+        first_cash_year = self._first_binding_cash_year(year, authority=authority)
         if first_cash_year is None:
             return None
-        minimum_years = cash_election_minimum_years(filing_year=year)
+        minimum_years = cash_election_minimum_years(filing_year=year, authority=authority)
         if year - first_cash_year >= minimum_years:
             return None
         filed = sorted(
@@ -344,9 +348,9 @@ class ImputationCriteria:
             f"{declared.value} for {year}"
         )
 
-    def usable(self, year: int) -> ActivityImputationCriterion | None:
+    def usable(self, year: int, *, authority: GovernedFactSource) -> ActivityImputationCriterion | None:
         """Return ``year``'s criterion when it is declared and admissible."""
-        return self.declared(year) if self.election_open(year) else None
+        return self.declared(year) if self.election_open(year, authority=authority) else None
 
 
 def declared_imputation_criteria(
@@ -432,7 +436,9 @@ def _criterion_stated_by(
     return ActivityImputationCriterion.DEVENGO
 
 
-def accrual_entry_date(accrual: date, criteria: ImputationCriteria, *, through_year: int) -> date | None:
+def accrual_entry_date(
+    accrual: date, criteria: ImputationCriteria, *, through_year: int, authority: GovernedFactSource
+) -> date | None:
     """Return when income accrued on ``accrual`` enters computation under accrual, looking up to ``through_year``.
 
     Under accrual that is the accrual date. Accrued under cash and still uncollected when
@@ -441,13 +447,13 @@ def accrual_entry_date(accrual: date, criteria: ImputationCriteria, *, through_y
     year that states no usable criterion, or a cash run reaching ``through_year``, gives
     ``None``.
     """
-    at_accrual = criteria.usable(accrual.year)
+    at_accrual = criteria.usable(accrual.year, authority=authority)
     if at_accrual is ActivityImputationCriterion.DEVENGO:
         return accrual
     if at_accrual is None:
         return None
     for year in range(accrual.year + 1, through_year + 1):
-        between = criteria.usable(year)
+        between = criteria.usable(year, authority=authority)
         if between is None:
             return None
         if between is ActivityImputationCriterion.DEVENGO:
@@ -486,13 +492,15 @@ def _impute_accrued_before_cash(
     criteria: ImputationCriteria,
     at_cash: ActivityImputationCriterion,
     at_accrual: ActivityImputationCriterion,
+    *,
+    authority: GovernedFactSource,
 ) -> date | ImputationUnresolved:
     if at_accrual is ActivityImputationCriterion.DEVENGO:
         return accrual
     if at_cash is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return cash
     for year in range(accrual.year + 1, cash.year + 1):
-        between = criteria.usable(year)
+        between = criteria.usable(year, authority=authority)
         if between is None:
             return ImputationUnresolved.CRITERION_UNDECLARED
         if between is ActivityImputationCriterion.DEVENGO:
@@ -500,7 +508,9 @@ def _impute_accrued_before_cash(
     return ImputationUnresolved.UNCOMPUTED_ACROSS_CHANGE
 
 
-def impute_row(cash: date, accrual: date | None, criteria: ImputationCriteria) -> date | ImputationUnresolved:
+def impute_row(
+    cash: date, accrual: date | None, criteria: ImputationCriteria, *, authority: GovernedFactSource
+) -> date | ImputationUnresolved:
     """Return the one date a banked row is computed on, or why no date can be given.
 
     One row answers with one date, so a row can land in one ejercicio at most,
@@ -509,18 +519,18 @@ def impute_row(cash: date, accrual: date | None, criteria: ImputationCriteria) -
     DGT V2024-16 and V4636-16 place it in the change year, and the first-quarter
     placement for Modelo 130 is the conservative reading no norm addresses.
     """
-    at_cash = criteria.usable(cash.year)
-    if not criteria.election_open(cash.year):
+    at_cash = criteria.usable(cash.year, authority=authority)
+    if not criteria.election_open(cash.year, authority=authority):
         return ImputationUnresolved.ELECTION_NOT_OPEN
     if accrual is None:
         return _impute_without_accrual(cash, at_cash)
     if accrual.year == cash.year:
         return _impute_within_year(cash, accrual, at_cash)
-    at_accrual = criteria.usable(accrual.year)
+    at_accrual = criteria.usable(accrual.year, authority=authority)
     if at_cash is None or at_accrual is None:
         return ImputationUnresolved.CRITERION_UNDECLARED
     if accrual < cash:
-        return _impute_accrued_before_cash(cash, accrual, criteria, at_cash, at_accrual)
+        return _impute_accrued_before_cash(cash, accrual, criteria, at_cash, at_accrual, authority=authority)
     if at_cash is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return cash
     if at_accrual is ActivityImputationCriterion.DEVENGO:
@@ -537,12 +547,12 @@ def received_invoice_reference(row: Transaction) -> str | None:
     return row.invoice_id if row.invoice_id is not None else row.purchase_invoice_evidence_id
 
 
-def linked_accrual_date(invoice: Invoice | None, *, kind: InvoiceKind) -> date | None:
+def linked_accrual_date(invoice: Invoice | None, *, kind: InvoiceKind, authority: GovernedFactSource) -> date | None:
     """Return the accrual of the invoice a row links to, when it links to one of ``kind``."""
-    return invoice_accrual_date(invoice) if invoice is not None and invoice.kind is kind else None
+    return invoice_accrual_date(invoice, authority=authority) if invoice is not None and invoice.kind is kind else None
 
 
-def _accrues_when_charged(row: Transaction, kind: InvoiceKind) -> bool:
+def _accrues_when_charged(row: Transaction, kind: InvoiceKind, *, authority: GovernedFactSource) -> bool:
     """Whether the row accrues on its own date, with no invoice to say otherwise.
 
     A received expense in a self-employed Seguridad Social cuota covers a calendar month and falls
@@ -555,12 +565,12 @@ def _accrues_when_charged(row: Transaction, kind: InvoiceKind) -> bool:
     if kind is InvoiceKind.RECEIVED:
         return row.category_id == SpendingCategory.from_registry("cuotas_autonomos_ss").value
     return row.direction is TransactionDirection.INCOMING and row.iva_category == require_iva_category(
-        "recargo_equivalencia", effective_date=transaction_operation_date(row)
+        "recargo_equivalencia", effective_date=transaction_operation_date(row), authority=authority
     )
 
 
 def row_accrual_date(
-    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind
+    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind, authority: GovernedFactSource
 ) -> date | ImputationUnresolved | None:
     """Return the date a row accrues on from its invoice or its stated date, ``None`` when neither gives one.
 
@@ -570,10 +580,10 @@ def row_accrual_date(
     linked invoice documents a different date neither is preferred, because the
     disagreement is the operator's to settle.
     """
-    linked = linked_accrual_date(invoice, kind=kind)
+    linked = linked_accrual_date(invoice, kind=kind, authority=authority)
     stated = row.accrual_date
     if stated is None:
-        if linked is None and _accrues_when_charged(row, kind):
+        if linked is None and _accrues_when_charged(row, kind, authority=authority):
             return row.raw.value_date or row.raw.booked_date
         return linked
     if linked is None or linked == stated:
@@ -581,7 +591,9 @@ def row_accrual_date(
     return ImputationUnresolved.ACCRUAL_CONFLICT
 
 
-def expense_incurred_date(row: Transaction, invoices: InvoiceCatalogue | None) -> date:
+def expense_incurred_date(
+    row: Transaction, invoices: InvoiceCatalogue | None, *, authority: GovernedFactSource
+) -> date:
     """Return the day an expense row happened: the day its invoice or the operator states, else the payment's.
 
     A daily limit (LIRPF art. 30.2.5.c, RIRPF art. 9.A.3.a) binds a day of meals, whichever
@@ -593,20 +605,25 @@ def expense_incurred_date(row: Transaction, invoices: InvoiceCatalogue | None) -
     """
     invoice_id = received_invoice_reference(row)
     invoice = None if invoices is None or invoice_id is None else invoices.get(invoice_id)
-    accrual = row_accrual_date(row, invoice, kind=InvoiceKind.RECEIVED)
+    accrual = row_accrual_date(row, invoice, kind=InvoiceKind.RECEIVED, authority=authority)
     if accrual is None or isinstance(accrual, ImputationUnresolved):
         return row.raw.value_date or row.raw.booked_date
     return accrual
 
 
 def impute_ledger_row(
-    row: Transaction, invoice: Invoice | None, *, kind: InvoiceKind, criteria: ImputationCriteria
+    row: Transaction,
+    invoice: Invoice | None,
+    *,
+    kind: InvoiceKind,
+    criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> date | ImputationUnresolved:
     """Place one ledger row by what it and its invoice state about its accrual."""
-    accrual = row_accrual_date(row, invoice, kind=kind)
+    accrual = row_accrual_date(row, invoice, kind=kind, authority=authority)
     if isinstance(accrual, ImputationUnresolved):
         return accrual
-    return impute_row(row.raw.value_date or row.raw.booked_date, accrual, criteria)
+    return impute_row(row.raw.value_date or row.raw.booked_date, accrual, criteria, authority=authority)
 
 
 def rows_touching_window(
@@ -618,6 +635,7 @@ def rows_touching_window(
     start: date,
     end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> TransactionCatalogue:
     """Keep the rows banked in the window or linked to an invoice accruing in it or carried into it.
 
@@ -631,23 +649,40 @@ def rows_touching_window(
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
 
-    def carried_in(accrual: date | None) -> bool:
-        entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=end.year)
+    def carried_in(accrual: date | None, *, authority: GovernedFactSource) -> bool:
+        entry = (
+            None
+            if accrual is None
+            else accrual_entry_date(accrual, criteria, through_year=end.year, authority=authority)
+        )
         return entry is not None and start <= entry <= end
 
-    def touches(row: Transaction) -> bool:
+    def touches(row: Transaction, *, authority: GovernedFactSource) -> bool:
         cash = row.raw.value_date or row.raw.booked_date
         if start <= cash <= end:
             return True
         if row.accrual_date is not None and start <= row.accrual_date <= end:
             return True
         invoice_id = invoice_id_of(row)
-        accrual = linked_accrual_date(None if invoice_id is None else invoices.get(invoice_id), kind=kind)
-        return (accrual is not None and start <= accrual <= end) or carried_in(accrual) or carried_in(row.accrual_date)
+        accrual = linked_accrual_date(
+            None if invoice_id is None else invoices.get(invoice_id), kind=kind, authority=authority
+        )
+        return (
+            (accrual is not None and start <= accrual <= end)
+            or carried_in(accrual, authority=authority)
+            or carried_in(row.accrual_date, authority=authority)
+        )
 
-    touching_invoices = {invoice_id_of(row) for row in transactions.values() if touches(row)} - {None}
+    touching_invoices = {invoice_id_of(row) for row in transactions.values() if touches(row, authority=authority)} - {
+        None
+    }
     return TransactionCatalogue.from_transactions(
-        tuple(row for row in transactions.values() if touches(row) or invoice_id_of(row) in touching_invoices)
+        tuple(
+            row
+            for row in transactions.values()
+            if touches(row, authority=authority) or invoice_id_of(row) in touching_invoices
+        ),
+        authority=authority,
     )
 
 
@@ -678,6 +713,7 @@ def criterion_dependent_invoices(
     bucket_id: str,
     start: date,
     end: date,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window leave unpaid.
 
@@ -689,7 +725,7 @@ def criterion_dependent_invoices(
     for invoice in invoices:
         if invoice.kind is not kind or invoice.bucket_id != bucket_id:
             continue
-        accrual = invoice_accrual_date(invoice)
+        accrual = invoice_accrual_date(invoice, authority=authority)
         if accrual is None or not start <= accrual <= end:
             continue
         banked = [
@@ -698,7 +734,7 @@ def criterion_dependent_invoices(
             if row.lifecycle_state is TransactionLifecycleState.ACTIVE
             and start <= (row.raw.value_date or row.raw.booked_date) <= end
         ]
-        comparison = settlement_comparison(invoice, banked)
+        comparison = settlement_comparison(invoice, banked, authority=authority)
         if comparison is None or not comparison.settled:
             found.append(
                 f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "
@@ -721,6 +757,7 @@ def imputation_blocking_diagnostics(
     routed_casillas: Mapping[BindingId, CasillaId] | None = None,
     unplaced_rows: Sequence[str] = (),
     unclassified_invoices: Sequence[str] = (),
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
 
@@ -743,7 +780,7 @@ def imputation_blocking_diagnostics(
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    refusal = criteria.refusal(year)
+    refusal = criteria.refusal(year, authority=authority)
     shut = activity_present and refusal is not None
     hinges = (
         *criterion_dependent,

@@ -26,6 +26,7 @@ from ....adapters.outbound.aeat.sede.schema import FiledDeclaracionArtefact, Fil
 from ....application.overview.calendar_evidence import calendar_filing_evidence_from_sources
 from ....application.user_profile.projections import projection_for_taxpayer
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....tests.aeat_literal_fixtures import FILED_ARTEFACT_PATH_FIXTURE, aeat_url
 
@@ -95,14 +96,16 @@ def test_a_wrong_declared_nif_still_filters_the_obligation() -> None:
     assert not _evidence_for("X0001502F"), "a mismatching declared NIF must still filter"
 
 
-def test_the_projection_placeholder_would_have_dropped_the_filed_obligation() -> None:
+def test_the_projection_placeholder_would_have_dropped_the_filed_obligation(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The defect, stated against the real projection rather than a copied literal.
 
     Asserts the placeholder the projection actually produces for an empty profile
     behaves as a wrong NIF here — so if that placeholder ever changes, this test
     keeps describing the real hazard instead of a stale constant.
     """
-    placeholder = projection_for_taxpayer({}).tax_id
+    placeholder = projection_for_taxpayer({}, authority=authority_operation).tax_id
 
     assert placeholder, "the projection is expected to substitute a non-empty placeholder"
     assert placeholder != _REAL_NIF

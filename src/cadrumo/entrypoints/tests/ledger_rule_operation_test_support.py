@@ -185,6 +185,7 @@ def prepare_ledger_rule_operation_conformance_case(
             ),
             ports=ports,
             occurred_at=_SEED_AT,
+            operation=operation,
         )
         apply_request = LedgerRuleApplyRequest(profile_id=profile_id, dry_run=dry_run, actor=_ACTOR)
         request = apply_request
@@ -193,6 +194,7 @@ def prepare_ledger_rule_operation_conformance_case(
             reaffirm=apply_request.reaffirm,
             ports=ports,
             rule_repository=repository,
+            operation=operation,
         )
         if (
             expected_plan.rules_evaluated != 1
@@ -242,7 +244,7 @@ def prepare_ledger_rule_operation_conformance_case(
             expected_effect = OperationEffect.UPDATED
 
     rules_before = repository.list_rules()
-    transactions_before = ports.transaction_repository.load()
+    transactions_before = ports.transaction_repository.load(operation=operation)
     history_before = ports.bucket_event_repository.load()
     return LedgerRuleOperationConformanceCase(
         definition_id=operation_id,
@@ -279,6 +281,7 @@ def assert_canonical_ledger_rule_update(
         actor=actor,
         source_command="aeat app ledger rule apply",
         classified_by_override=f"rule:{rule.rule_id}",
+        operation=ports.operation,
     )
     prepared = prepare_manual_transaction_update(
         current=before,
@@ -299,6 +302,8 @@ def _assert_rule_added(
     repository: LedgerClassificationRuleRepository,
     bucket_id: str,
     ports: LedgerActionPorts,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Check one added rule against the stored rules and untouched ledger."""
     assert isinstance(case.request, LedgerRuleAddRequest)
@@ -320,23 +325,32 @@ def _assert_rule_added(
     assert stored.actor == (case.request.actor or bucket_id)
     assert len(stored_rules) == len(case.rules_before) + 1
     assert all(by_id.get(str(rule.rule_id)) == rule for rule in case.rules_before)
-    assert ports.transaction_repository.load() == case.transactions_before
+    assert ports.transaction_repository.load(operation=operation) == case.transactions_before
     assert ports.bucket_event_repository.load() == case.history_before
 
 
 def _assert_rule_listed(
-    projection: BaseModel, case: LedgerRuleOperationConformanceCase, ports: LedgerActionPorts
+    projection: BaseModel,
+    case: LedgerRuleOperationConformanceCase,
+    ports: LedgerActionPorts,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Check the listed rules and untouched ledger."""
     assert isinstance(projection, LedgerRuleListProjection)
     assert projection.profile_id == case.profile_id
     assert projection.rules == tuple(LedgerRuleRowProjection.from_rule(rule) for rule in case.rules_before)
-    assert ports.transaction_repository.load() == case.transactions_before
+    assert ports.transaction_repository.load(operation=operation) == case.transactions_before
     assert ports.bucket_event_repository.load() == case.history_before
 
 
 def _assert_rules_applied(
-    projection: BaseModel, case: LedgerRuleOperationConformanceCase, bucket_id: str, ports: LedgerActionPorts
+    projection: BaseModel,
+    case: LedgerRuleOperationConformanceCase,
+    bucket_id: str,
+    ports: LedgerActionPorts,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Check an applied rule plan against the ledger and its events."""
     assert case.definition_id == LEDGER_RULE_APPLY_OPERATION_DEFINITION_ID
@@ -344,7 +358,7 @@ def _assert_rules_applied(
     assert isinstance(projection, LedgerRuleApplyProjection)
     plan = case.expected_plan
     assert plan is not None
-    after_catalogue = ports.transaction_repository.load()
+    after_catalogue = ports.transaction_repository.load(operation=operation)
     after_history = ports.bucket_event_repository.load()
     assert all(after_history.events.get(event_id) == event for event_id, event in case.history_before.events.items())
     new_events = tuple(
@@ -397,6 +411,7 @@ def assert_ledger_rule_operation_conformance_result(
     projection: BaseModel,
     *,
     operation_run_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Compare the public result against the exact-profile encrypted repositories."""
     assert len(operation_run_id) == 64
@@ -406,16 +421,16 @@ def assert_ledger_rule_operation_conformance_result(
     repository = LedgerClassificationRuleRepository(bucket_id=bucket_id)
 
     if case.definition_id == LEDGER_RULE_ADD_OPERATION_DEFINITION_ID:
-        _assert_rule_added(projection, case, repository, bucket_id, ports)
+        _assert_rule_added(projection, case, repository, bucket_id, ports, operation=operation)
         return
 
     assert projection == case.expected_projection
     assert repository.list_rules() == case.rules_before
     if case.definition_id == LEDGER_RULE_LIST_OPERATION_DEFINITION_ID:
-        _assert_rule_listed(projection, case, ports)
+        _assert_rule_listed(projection, case, ports, operation=operation)
         return
 
-    _assert_rules_applied(projection, case, bucket_id, ports)
+    _assert_rules_applied(projection, case, bucket_id, ports, operation=operation)
 
 
 __all__ = [

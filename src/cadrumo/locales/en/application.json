@@ -2542,6 +2542,7 @@
 "application.user_profile.errors.descendant_row_not_stored": "That descendant is no longer stored in this profile. Read the household again before removing anyone.",
 "application.user_profile.errors.descendant_rows_over_limit": "A declaration lists at most %{limit} descendants, and %{count} were given.",
 "application.user_profile.errors.descendant_value_invalid": "Descendant %{row} states a value the declaration cannot hold; check its dates, amounts and yes-or-no answers.",
+"application.user_profile.errors.field_value_governed_row": "The field %{field} can only be changed from the %{door} section, which saves each row whole and checked. Nothing was saved.",
 "application.user_profile.errors.field_value_invalid": "The field %{field} does not accept this value. Nothing was saved.",
 "application.user_profile.errors.field_value_outside_choices": "The field %{field} accepts only these values: %{choices}. Nothing was saved.",
 "application.user_profile.errors.field_value_tax_id_invalid": "The field %{field} does not hold a valid NIF, NIE or CIF: check its format and check letter. Nothing was saved.",
@@ -2780,5 +2781,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "601c8d7b0f860cb66b5b60842ab8dc9d217da9407174a46451738723ba6def74"
+"source_sha256": "ffe946109becc2ffaf8157301a382241a8ebaf2fc540c5a1751f66aaff44ce1f"
 }

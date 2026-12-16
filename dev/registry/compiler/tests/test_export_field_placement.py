@@ -21,7 +21,9 @@ from pathlib import Path
 import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition
 
 from ...conformance.stamp import bundled_registry_root
@@ -39,7 +41,7 @@ from ..validator import RegistryValidator
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
 
-def _placement_refusal_lines(modelo: ModeloDefinition) -> tuple[str, ...]:
+def _placement_refusal_lines(modelo: ModeloDefinition, *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the PLACEMENT lines the real validator accumulates for one modelo.
 
     The validator raises on its whole accumulated failure list, and the shared
@@ -59,7 +61,7 @@ def _placement_refusal_lines(modelo: ModeloDefinition) -> tuple[str, ...]:
         ],
     )
     try:
-        validator.validate_modelo(modelo)
+        validator.validate_modelo(modelo, authority=authority)
     except RegistryValidationError as refusal:
         return tuple(line for line in str(refusal).splitlines() if "OVERLAP:" in line or "GAP:" in line)
     return ()
@@ -80,7 +82,9 @@ def _placement_advisories(modelo: ModeloDefinition) -> tuple[str, ...]:
     )
 
 
-def test_a_planted_overlap_is_refused_naming_the_fields_and_the_positions(tmp_path: Path) -> None:
+def test_a_planted_overlap_is_refused_naming_the_fields_and_the_positions(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """Two positions claimed twice must refuse, and say which two.
 
     Lengthening the three-position literal at position 2 to five makes it run to
@@ -90,7 +94,7 @@ def test_a_planted_overlap_is_refused_naming_the_fields_and_the_positions(tmp_pa
     """
     modelo = load_modelo_directory(modelo_296_with_second_field_length(tmp_path, length=5))
 
-    refusals = _placement_refusal_lines(modelo)
+    refusals = _placement_refusal_lines(modelo, authority=governed_fact_scope)
 
     assert len(refusals) == 1
     assert "OVERLAP" in refusals[0]
@@ -122,14 +126,16 @@ def test_a_planted_gap_is_reported_naming_the_fields_and_the_positions(tmp_path:
     assert "leaving positions 3-4 unwritten" in planted[0]
 
 
-def test_the_shipped_perceptor_record_reports_neither_defect(tmp_path: Path) -> None:
+def test_the_shipped_perceptor_record_reports_neither_defect(
+    tmp_path: Path, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """The unmodified carrier is silent, so both teeth prove the plant and not the record."""
     modelo_dir = tmp_path / "296"
     shutil.copytree(bundled_registry_root() / "modelos" / "296", modelo_dir)
     modelo = load_modelo_directory(modelo_dir)
 
     assert _placement_advisories(modelo) == ()
-    assert _placement_refusal_lines(modelo) == ()
+    assert _placement_refusal_lines(modelo, authority=governed_fact_scope) == ()
 
 
 def test_a_casilla_split_across_two_consecutive_fields_passes() -> None:

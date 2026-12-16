@@ -25,6 +25,7 @@ from ....domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH, 
 from ....domain.user_profile.tests.schema_value_support import REQUIRED_PROFILE_PLACEHOLDERS
 from ...flows.errors import FlowAnswerError, FlowSubmitError
 from ...flows.scripted import run_scripted_flow
+from ...flows.validators import FlowValidatorChecks
 from ..commands import (
     answers_model_from_canonical,
     force_pages_visible,
@@ -72,10 +73,11 @@ def _drive_scripted(
             definition,
             tokens,
             mode=FlowMode.CREATE,
+            checks=FlowValidatorChecks.governed(authority=operation),
             defaults=default_tokens(registry_setup_flow=registry_setup_flow),
         )
         committed = dict(state.answers)
-        answers = answers_model_from_canonical(registry_setup_flow, committed)
+        answers = answers_model_from_canonical(registry_setup_flow, committed, authority=operation)
         assert isinstance(answers, SetupAnswers)
         return answers, committed
 
@@ -228,6 +230,7 @@ def test_scripted_driver_rejects_unconsumed_tokens(*, registry_setup_flow: Wizar
                 definition,
                 [*tokens, "orphan"],
                 mode=FlowMode.CREATE,
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
                 defaults=default_tokens(registry_setup_flow=registry_setup_flow),
             )
         assert excinfo.value.translated_message == "application.flows.errors.scripted_queue_overflow"

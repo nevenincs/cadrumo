@@ -776,15 +776,6 @@ def preflight_parsed_leaf(
             arguments=arguments,
         )
 
-    from .argument_only_refusals import refuse_on_arguments_alone
-
-    # A refusal the arguments alone settle precedes every route that depends
-    # on profile state: the profile-connection gate below, as much as the
-    # profile-bound write gate, would otherwise answer an unsupported modelo
-    # with "no active profile". Dispatch has already opened the invocation's
-    # governed-fact scope, so an argument-only parse reads the generation the
-    # command itself will.
-    refuse_on_arguments_alone(spec, arguments)
     if spec.key == "config_repair" and bind_optional_profile is not None:
         bind_optional_profile(ctx)
     if _activate_profile_connection_leaf(

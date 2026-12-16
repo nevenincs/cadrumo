@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.contribuyente.deduccion_maternidad import (
@@ -111,9 +112,7 @@ def resolve_maternidad_meses(
         schema = operation.profile_schema()
     fact_index = profile_fact_index(record, schema)
     return _resolve_maternidad_meses_from_fact_index(
-        fact_index,
-        snapshot,
-        context=family_fact_context(snapshot, operation=operation),
+        fact_index, snapshot, context=family_fact_context(snapshot, operation=operation), authority=operation
     )
 
 
@@ -199,6 +198,7 @@ def _resolve_maternidad_meses_from_fact_index(
     snapshot: RegistrySnapshot,
     *,
     context: FamilyFactResolutionContext,
+    authority: GovernedFactSource,
 ) -> MaternidadMesesResolution:
     """Resolve maternidad months from the canonical profile fact projection.
 
@@ -213,7 +213,7 @@ def _resolve_maternidad_meses_from_fact_index(
         return _maternidad_thresholds_unresolved_resolution(
             declares_meses=declares_meses,
         )
-    profile = renta_family_profile_from_facts(fact_index)
+    profile = renta_family_profile_from_facts(fact_index, authority=authority)
     # The pairing is the DOMAIN's, asked for rather than recomposed here.
     pairs = profile.meses_maternidad_por_descendiente(snapshot.filing_year, thresholds=thresholds, context=context)
     return _maternidad_resolved_resolution(
@@ -251,10 +251,14 @@ def descendant_rows_lacking_cotizaciones(
     context = family_fact_context(snapshot, operation=operation)
     rows: set[int] = set()
     if _DEDUCCION_MATERNIDAD_COTIZACIONES_KEY in selectors:
-        resolution = _resolve_maternidad_meses_from_fact_index(fact_index, snapshot, context=context)
+        resolution = _resolve_maternidad_meses_from_fact_index(
+            fact_index, snapshot, context=context, authority=operation
+        )
         rows.update(int(hijo_id) for hijo_id, figure in resolution.cotizaciones_por_hijo if figure is None)
     if _INCREMENTO_GUARDERIA_COTIZACIONES_KEY in selectors:
-        rows.update(incremento_guarderia_rows_lacking_cotizaciones(fact_index, snapshot, context=context))
+        rows.update(
+            incremento_guarderia_rows_lacking_cotizaciones(fact_index, snapshot, context=context, authority=operation)
+        )
     return tuple(sorted(rows))
 
 
@@ -295,9 +299,11 @@ def inject_derived_deduccion_maternidad_facts(
     if not consumers:
         return
 
-    resolution = _resolve_maternidad_meses_from_fact_index(fact_index, snapshot, context=context)
+    resolution = _resolve_maternidad_meses_from_fact_index(fact_index, snapshot, context=context, authority=operation)
     for key, limited in consumers:
-        deduccion = _deduccion_maternidad(resolution, filing_year=snapshot.filing_year, limited=limited)
+        deduccion = _deduccion_maternidad(
+            resolution, filing_year=snapshot.filing_year, limited=limited, authority=operation
+        )
         if deduccion is None:
             fact_index.pop(key, None)
         else:
@@ -305,10 +311,7 @@ def inject_derived_deduccion_maternidad_facts(
 
 
 def _deduccion_maternidad(
-    resolution: MaternidadMesesResolution,
-    *,
-    filing_year: int,
-    limited: bool,
+    resolution: MaternidadMesesResolution, *, filing_year: int, limited: bool, authority: GovernedFactSource
 ) -> Decimal | None:
     """The casilla 0611 figure under the plain or the cotizaciones-limited rule, or ``None`` when unresolved."""
     if not resolution.ceilings_resolved:
@@ -319,11 +322,13 @@ def _deduccion_maternidad(
             cotizaciones_por_hijo=dict(resolution.cotizaciones_por_hijo),
             filing_year=filing_year,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=authority,
         )
     return Decimal(
         compute_deduccion_maternidad_0611(
             list(resolution.pairs),
             filing_year=filing_year,
             alta_posterior_hijos=resolution.alta_posterior_hijos,
+            authority=authority,
         )
     )

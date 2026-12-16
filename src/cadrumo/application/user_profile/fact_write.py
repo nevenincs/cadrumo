@@ -171,7 +171,7 @@ def judge_profile_fact_changes(
     current: UserProfileRecord,
     changes: tuple[UserProfileFact, ...],
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     """Judge ``changes`` against ``current`` exactly as the write door does, opening no storage.
 
@@ -199,7 +199,7 @@ def _judge_candidate(
     facts: tuple[UserProfileFact, ...],
     *,
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     from .validation import reject_invalid_profile_facts
 
@@ -245,7 +245,7 @@ def publish_profile_fact_changes(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """CAS-publish a judged change set onto the record it was judged against.
 
@@ -267,14 +267,13 @@ def _publish_judged(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     from .profile_record_repository import ProfileRecordRepository
 
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = judged.current
     next_facts = judged.facts
@@ -294,7 +293,6 @@ def _publish_judged(
         expected_content_digest=current.content_digest,
         event_type=BucketEventType.PROFILE_VALUES_UPDATED,
         event_payload={"changed_fact_count": str(len(judged.changes)), "door": door.value},
-        authority=authority,
     )
     if PROFILE_OUTPUT_LANGUAGE_PATH in {fact.path for fact in judged.changes}:
         from .language_resolver import refresh_active_profile_output_language
@@ -311,7 +309,7 @@ def apply_profile_fact_changes(
     door: ProfileFactWriteDoor,
     expected_record: UserProfileRecord | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Publish an exact fact replacement through the active session.
 
@@ -351,7 +349,6 @@ def apply_profile_fact_changes(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     )
     current = expected_record if expected_record is not None else repository.load(profile_id)
     judged = judge_profile_fact_changes(
@@ -398,16 +395,22 @@ def judge_manager_profile_field_mutation(
     expected_content_digest: str | None = None,
     effective_window: ProfileFactEffectiveWindow | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
-    """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
+    """Judge the manager's one-field trim-or-clear change against the current record, writing nothing.
+
+    Raises:
+        ProfileFieldValueRefusedError: ``path`` lies in a row object (or is a
+            row count) that only its section's own registered operation writes;
+            nothing is read or written.
+    """
     from ...domain.user_profile.schema import normalize_nie_support_number
     from .profile_record_repository import ProfileRecordRepository
 
+    _refuse_governed_row_path(path)
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
-        authority=authority,
     ).load(profile_id)
     schema = profile_decode_context.schema
     if expected_revision is not None and expected_content_digest is not None:
@@ -435,6 +438,32 @@ def judge_manager_profile_field_mutation(
     )
 
 
+def _refuse_governed_row_path(path: str) -> None:
+    """Refuse a one-field write into a row its section's own operation alone admits.
+
+    The row operations judge a whole row against rules a single field cannot
+    see, so the generic door names the field and that section instead of
+    storing what the section would refuse.
+    """
+    from .governed_profile_rows import governed_row_object_path
+
+    object_path = governed_row_object_path(path)
+    if object_path is None:
+        return
+    from ...core.i18n.render import tr
+    from ...domain.user_profile.labels import profile_field_label_key
+    from .fact_reading import ProfileFieldValueRefusalKind, ProfileFieldValueRefusedError
+
+    section_key, _, rest = path.partition(".")
+    door_section, _, door_field = object_path.partition(".")
+    raise ProfileFieldValueRefusedError(
+        path=path,
+        field_label=tr(profile_field_label_key(section_key, rest.partition(".")[0])),
+        kind=ProfileFieldValueRefusalKind.GOVERNED_ROW,
+        door=tr(profile_field_label_key(door_section, door_field)),
+    )
+
+
 def _judge_bounded_field_change(
     profile_id: str,
     current: UserProfileRecord,
@@ -443,7 +472,7 @@ def _judge_bounded_field_change(
     window: ProfileFactEffectiveWindow,
     *,
     schema: ProfileSchemaDefinition,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> JudgedProfileFactChanges:
     if (
         path not in schema.field_paths
@@ -475,7 +504,7 @@ def publish_manager_profile_field_mutation(
     *,
     profile_id: str,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """CAS-publish a judged manager field change through the manager's door."""
     return publish_profile_fact_changes(
@@ -495,7 +524,7 @@ def apply_manager_profile_field_mutation(
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> UserProfileRecord:
     """Apply the manager's one-field trim-or-clear policy through the sole write door."""
     judged = judge_manager_profile_field_mutation(

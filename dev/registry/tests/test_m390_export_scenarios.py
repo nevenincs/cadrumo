@@ -41,19 +41,20 @@ def test_neutral_m390_scenario_exports_and_missing_election_still_refuses(revisi
     """Each real annual envelope exports, while unresolved election consumes nothing."""
     scenario = edition_export_scenarios("390")[revision_id]
     authority = compiled_bundled_authority()
+    pinned = pinned_operation_for_tests()
     with validating_governed_facts(authority):
         provider = schema_provider_from_authority(
             authority, modelos=("390",), filing_year=scenario.period.filing_year, period=scenario.period
         )
-        producer = scenario.producer_snapshot()
+        producer = scenario.producer_snapshot(pinned)
         assert scenario.inputs == {}
         assert producer.elections.result_disposition is ResultDisposition.NEGATIVA
         assert producer.elections.prior_domiciliation is PriorDomiciliationElection.KEEP
         assert producer.selected_account is None
         assert scenario.product_software_identity_factory is not None
-        software = scenario.product_software_identity_factory()
+        software = scenario.product_software_identity_factory(pinned)
         draft = build_draft(
-            operation=pinned_operation_for_tests(),
+            operation=pinned,
             modelo="390",
             period=scenario.period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Ejemplo ficticio"),

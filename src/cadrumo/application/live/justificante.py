@@ -716,8 +716,10 @@ def _validate_capture_justificante(
 def _current_filing_record_for_capture(
     snapshot: JustificanteCaptureSnapshot,
     ports: JustificanteRegistrationPorts,
+    *,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
-    catalogue = ports.filing.load()
+    catalogue = ports.filing.load(operation=authority_operation)
     current = catalogue.current_for(
         bucket_id=snapshot.bucket_id,
         modelo=snapshot.modelo,
@@ -835,7 +837,7 @@ def _register_and_confirm_capture(
         authority_operation=authority_operation,
     )
     settled = (
-        ports.filing.load().get(result.filing_record_id)
+        ports.filing.load(operation=authority_operation).get(result.filing_record_id)
         if result.outcome in {FilingReconciliationOutcome.CONFIRMED, FilingReconciliationOutcome.ALREADY_RECORDED}
         and result.filing_record_id is not None
         else None
@@ -884,7 +886,7 @@ def register_capture_as_filing_evidence(
             context={"snapshot_id": snapshot.snapshot_id, "state": snapshot.state.value},
         )
 
-    current = _current_filing_record_for_capture(snapshot, ports)
+    current = _current_filing_record_for_capture(snapshot, ports, authority_operation=authority_operation)
     justificante = parse_capture_to_justificante(snapshot, ports=ports)
     _require_receipt_csv_matches_capture(justificante, snapshot)
     expected_tax_id = _require_capture_matches_filing_record(
@@ -989,7 +991,7 @@ def stamp_capture_evidence_if_filed(
     """Best-effort filing-evidence registration for an already persisted capture."""
     from ...domain.justificante.errors import JustificanteParseError
 
-    catalogue = ports.filing.load()
+    catalogue = ports.filing.load(operation=authority_operation)
     current = catalogue.current_for(
         bucket_id=snapshot.bucket_id,
         modelo=snapshot.modelo,

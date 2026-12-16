@@ -21,6 +21,7 @@ from ...core.parsing.dates import parse_iso8601_date
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.irpf_categories import require_ledger_irpf_category
@@ -49,6 +50,7 @@ from .models import (
     ManualLedgerTransactionResult,
 )
 from .own_account_ports import OwnAccountRepositoryFactory
+from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
 from .update_contracts import (
@@ -67,7 +69,12 @@ _log = get_logger(__name__)
 
 # Input refusals the canonical action raises while it still holds nothing to write: the
 # replacement is validated in full before its atomic catalogue and event commit.
-_UPDATE_INPUT_REFUSALS = (ValidationError, TransactionValidationError, RegistryValidationError)
+_UPDATE_INPUT_REFUSALS = (
+    ValidationError,
+    TransactionValidationError,
+    RegistryValidationError,
+    LedgerWriteRefusedBeforeWriteError,
+)
 
 
 class LedgerUpdateExecutor:
@@ -120,7 +127,9 @@ def _prepare_update(
 ) -> tuple[LedgerActionPorts, TransactionCatalogue, str, ManualLedgerTransactionPatch]:
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
+    transaction_id, catalogue = open_stored_transaction(
+        payload.transaction_id, ports.transaction_repository, operation=operation
+    )
     patch_values = manual_patch_values(payload, operation=operation)
     patch = ManualLedgerTransactionPatch.model_validate(patch_values)
     return ports, catalogue, transaction_id, patch
@@ -215,6 +224,7 @@ async def _commit_update(
             transaction_id=transaction_id,
             current=current,
             language=payload.output_language,
+            authority=operation,
         )
         await context.events.effect(OperationEffect.UNKNOWN)
         try:
@@ -233,7 +243,12 @@ async def _commit_update(
             return await _refuse_invalid_update(payload, exc, context=context, after_unknown_effect=True)
         effect = eur_figures_effect(current, result.transaction, asked=_asks_about_eur_figures(payload))
         return await _finish_update(
-            payload, result, source_transaction_id=transaction_id, eur_effect=effect, context=context
+            payload,
+            result,
+            source_transaction_id=transaction_id,
+            eur_effect=effect,
+            context=context,
+            authority=operation,
         )
 
 
@@ -251,6 +266,7 @@ def _validate_update_projection(
     transaction_id: str,
     current: Transaction,
     language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> None:
     _operation_result(
         profile_id,
@@ -261,6 +277,7 @@ def _validate_update_projection(
         ),
         source_transaction_id=transaction_id,
         language=language,
+        authority=authority,
     )
 
 
@@ -293,9 +310,14 @@ async def _finish_update(
     source_transaction_id: str,
     eur_effect: EurFiguresEffect | None,
     context: OperationExecutorContext,
+    authority: GovernedFactSource,
 ) -> str:
     projected = _operation_result(
-        payload.profile_id, result, source_transaction_id=source_transaction_id, language=payload.output_language
+        payload.profile_id,
+        result,
+        source_transaction_id=source_transaction_id,
+        language=payload.output_language,
+        authority=authority,
     ).model_copy(update={"eur_figures_effect": eur_effect})
     await context.events.effect(OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE)
     result_ref = LedgerUpdateExecutionResult(outcome="updated", profile_id=payload.profile_id, result=projected)
@@ -303,10 +325,15 @@ async def _finish_update(
 
 
 def _operation_result(
-    profile_id: UUID, result: ManualLedgerTransactionResult, *, source_transaction_id: str, language: OutputLanguage
+    profile_id: UUID,
+    result: ManualLedgerTransactionResult,
+    *,
+    source_transaction_id: str,
+    language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> LedgerUpdateOperationResult:
     """Validate identity and the complete canonical display projection."""
-    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result)
+    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

@@ -108,6 +108,7 @@ def test_every_usage_ratio_category_is_ineligible_until_the_operator_declares(
             _fact(category),
             profiles[category],
             RentaDeductibilityContext(profile_year=_YEAR, usage_ratios={}),
+            authority=operation,
         )
         if result.status is not RentaDeductibilityStatus.INELIGIBLE or result.deductible_amount:
             deducted_anyway.append((category.value, result.deductible_amount))
@@ -135,6 +136,7 @@ def test_a_declared_proportion_is_still_deducted(operation: PinnedAuthorityOpera
                 # A sole owner: the dwelling-ownership categories also need the share.
                 ownership_share=Decimal("1"),
             ),
+            authority=operation,
         )
 
         assert result.status is RentaDeductibilityStatus.ELIGIBLE, (

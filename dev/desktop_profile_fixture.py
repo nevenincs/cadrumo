@@ -53,12 +53,15 @@ def render_fixture(root: Path) -> str:
             door=ProfileFactWriteDoor.MANAGER_FIELD,
             expected_record=load_profile_record(persona.world),
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         )
         schema = operation.profile_decode_context().schema
         flow = build_setup_flow(operation)
         for language in LANGUAGES:
             with override_settings(cadrumo_output_language=language):
-                overview = build_profile_overview(record, schema=schema, flow=flow, label=PROFILE_LABEL)
+                overview = build_profile_overview(
+                    record, schema=schema, flow=flow, label=PROFILE_LABEL, authority=operation
+                )
             data = overview.model_dump(mode="json")
             data.pop("label")
             data.update(profile_id=PROFILE_ID, name=overview.heading_name, valid=True, pages=1, content_digest="a" * 64)

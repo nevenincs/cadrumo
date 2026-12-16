@@ -17,6 +17,8 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_oss_bindings import (
     OssIossLedgerObservation,
@@ -76,6 +78,7 @@ def candidate_for_invoice_line(
     line_index: int,
     devengo_date: date,
     period_last_day: date,
+    operation: PinnedAuthorityOperation,
     effect: OssLineEffect = OssLineEffect.SUPPLY,
 ) -> OssIossLedgerCandidate | None:
     """Project one invoice line into an OSS/IOSS candidate, or ``None`` when not applicable.
@@ -92,7 +95,7 @@ def candidate_for_invoice_line(
     destination = invoice.counterparty_eu_member_state
     if destination is None:
         return None
-    rate_kind = line.oss_rate_kind or iva_rate_kind(line.iva_rate, devengo_date)
+    rate_kind = line.oss_rate_kind or iva_rate_kind(line.iva_rate, devengo_date, authority=operation)
     if rate_kind is None:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.invoice_line_rate_kind_unclassifiable"),
@@ -109,18 +112,21 @@ def candidate_for_invoice_line(
     # next day of publication when none is published that day), so the rate
     # stamped on the invoice at its operation date does not apply here.
     rate = _period_close_rate(invoice, line_index=line_index, last_day=period_last_day)
-    return OssIossLedgerCandidate(
-        ledger_id=f"{invoice.invoice_id}:{line_index}",
-        transaction_date=devengo_date,
-        regime=invoice.oss_ioss_regime,
-        destination_member_state=destination,
-        rate_kind=rate_kind,
-        invoice_direction=invoice.kind,
-        transaction_kind=invoice.oss_transaction_kind,
-        # Left unrounded: the return states totals per state and rate, so cents are taken at the row.
-        base_amount=line.subtotal if rate is None else line.subtotal * rate,
-        iva_amount=line.iva_amount if rate is None else line.iva_amount * rate,
-        effect=effect,
+    return validate_governed_model(
+        OssIossLedgerCandidate(
+            ledger_id=f"{invoice.invoice_id}:{line_index}",
+            transaction_date=devengo_date,
+            regime=invoice.oss_ioss_regime,
+            destination_member_state=destination,
+            rate_kind=rate_kind,
+            invoice_direction=invoice.kind,
+            transaction_kind=invoice.oss_transaction_kind,
+            # Left unrounded: the return states totals per state and rate, so cents are taken at the row.
+            base_amount=line.subtotal if rate is None else line.subtotal * rate,
+            iva_amount=line.iva_amount if rate is None else line.iva_amount * rate,
+            effect=effect,
+        ),
+        authority=operation,
     )
 
 
@@ -151,19 +157,26 @@ def _period_close_rate(invoice: Invoice, *, line_index: int, last_day: date) -> 
     return lookup.rate
 
 
-def _rectificativas_naming(target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period) -> list[Invoice]:
+def _rectificativas_naming(
+    target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period, *, authority: GovernedFactSource
+) -> list[Invoice]:
     """Return the rectificativas issued by the period's end that name ``target``."""
     return [
         other
         for other in catalogue.values()
-        if is_rectificativa(other)
+        if is_rectificativa(other, authority=authority)
         and other.issued_at <= projection_period.end_date
-        and target in rectified_invoices(other, catalogue)
+        and target in rectified_invoices(other, catalogue.values(), authority=authority)
     ]
 
 
 def _refuse_earlier_correction_it_cannot_state(
-    invoice: Invoice, target: Invoice, catalogue: InvoiceCatalogue, projection_period: Period
+    invoice: Invoice,
+    target: Invoice,
+    catalogue: InvoiceCatalogue,
+    projection_period: Period,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a correction of an earlier period with no sourced euro figure, or above what it names.
 
@@ -177,7 +190,7 @@ def _refuse_earlier_correction_it_cannot_state(
             tr("aggregation.oss_ioss.errors.correction_currency_unsourced"),
             context={**context, "currency": invoice.currency, "corrected_currency": target.currency},
         )
-    named = _rectificativas_naming(target, catalogue, projection_period)
+    named = _rectificativas_naming(target, catalogue, projection_period, authority=authority)
     base = sum((other.base_total for other in named), Decimal("0"))
     cuota = sum((other.iva_total for other in named), Decimal("0"))
     if base > target.base_total or cuota > target.iva_total:
@@ -193,11 +206,15 @@ def _refuse_earlier_correction_it_cannot_state(
 
 
 def _corrected_invoice_devengo(
-    invoice: Invoice, catalogue: InvoiceCatalogue, projection_period: Period
+    invoice: Invoice,
+    catalogue: InvoiceCatalogue,
+    projection_period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[date, Period | None]:
     """Return the devengo of the invoice a correction names and, when earlier, the period holding it."""
     context = {"invoice_id": invoice.invoice_id, "invoice_number": invoice.invoice_number}
-    candidates = rectified_invoices(invoice, catalogue)
+    candidates = rectified_invoices(invoice, catalogue.values(), authority=operation)
     if len(candidates) > 1:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.rectificativa_target_ambiguous"),
@@ -219,33 +236,37 @@ def _corrected_invoice_devengo(
             context=context,
         )
     devengo_date = resolve_invoice_devengo(target).devengo_date
-    if invoice_devengo_in_period(target, period=projection_period):
+    if invoice_devengo_in_period(target, period=projection_period, operation=operation):
         return devengo_date, None
     if devengo_date > projection_period.end_date:
         raise AggregationValidationError(
             tr("aggregation.oss_ioss.errors.rectificativa_target_later"),
             context=context,
         )
-    _refuse_earlier_correction_it_cannot_state(invoice, target, catalogue, projection_period)
+    _refuse_earlier_correction_it_cannot_state(invoice, target, catalogue, projection_period, authority=operation)
     return devengo_date, period_holding(devengo_date, projection_period)
 
 
 def _project_oss_invoice(
-    invoice: Invoice, projection_period: Period, catalogue: InvoiceCatalogue
+    invoice: Invoice,
+    projection_period: Period,
+    catalogue: InvoiceCatalogue,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> list[OssIossLedgerCandidate]:
     if invoice.kind is not InvoiceKind.ISSUED or invoice.oss_ioss_regime is None:
         return []
-    corrects = is_rectificativa(invoice)
+    corrects = is_rectificativa(invoice, authority=operation)
     # A correction is made when it is issued, whatever operation date it repeats.
     made_here = (
         projection_period.contains(invoice.issued_at)
         if corrects
-        else invoice_devengo_in_period(invoice, period=projection_period)
+        else invoice_devengo_in_period(invoice, period=projection_period, operation=operation)
     )
     if not made_here:
         return []
     devengo_date, corrected_period = (
-        _corrected_invoice_devengo(invoice, catalogue, projection_period)
+        _corrected_invoice_devengo(invoice, catalogue, projection_period, operation=operation)
         if corrects
         else (resolve_invoice_devengo(invoice).devengo_date, None)
     )
@@ -259,6 +280,7 @@ def _project_oss_invoice(
                 line_index=index,
                 devengo_date=devengo_date,
                 period_last_day=projection_period.end_date,
+                operation=operation,
                 effect=OssLineEffect.CORRECTION if corrects else OssLineEffect.SUPPLY,
             )
         )
@@ -270,6 +292,7 @@ def project_oss_ioss_invoices_from_repositories(
     *,
     period: Period,
     ports: InvoiceCatalogueReadPorts,
+    operation: PinnedAuthorityOperation,
 ) -> OssIossInvoiceProjection:
     """Project OSS/IOSS-tagged issued invoices into Modelo 369 ledger candidates.
 
@@ -283,6 +306,7 @@ def project_oss_ioss_invoices_from_repositories(
         period: Filing period whose date span filters issued invoices.
         ports: Required application-owned catalogue read capabilities for the
             composed profile bucket.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         The candidates for the period beside the invoices they were projected
@@ -293,9 +317,9 @@ def project_oss_ioss_invoices_from_repositories(
         return OssIossInvoiceProjection()
     candidates: list[OssIossLedgerCandidate] = []
     contributing: list[Invoice] = []
-    catalogue = ports.invoice_reader.load()
-    for invoice in catalogue:
-        projected = _project_oss_invoice(invoice, window, catalogue)
+    catalogue = ports.invoice_reader.load(operation=operation)
+    for invoice in catalogue.values():
+        projected = _project_oss_invoice(invoice, window, catalogue, operation=operation)
         if projected:
             candidates.extend(projected)
             contributing.append(invoice)
@@ -316,6 +340,7 @@ def oss_ioss_candidates_from_repositories(
     *,
     period: Period,
     ports: InvoiceCatalogueReadPorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[OssIossLedgerCandidate, ...]:
     """Return only the Modelo 369 candidates for the period.
 
@@ -328,6 +353,7 @@ def oss_ioss_candidates_from_repositories(
         period: Filing period whose date span filters issued invoices.
         ports: Required application-owned catalogue read capabilities for the
             composed profile bucket.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         A tuple of :class:`OssIossLedgerCandidate` rows projected from issued
@@ -336,6 +362,7 @@ def oss_ioss_candidates_from_repositories(
     return project_oss_ioss_invoices_from_repositories(
         period=period,
         ports=ports,
+        operation=operation,
     ).candidates
 
 
@@ -357,7 +384,7 @@ def aggregate_oss_ioss_from_repositories(
     """
     return aggregate_oss_ioss_bindings(
         revision,
-        oss_ioss_candidates_from_repositories(period=period, ports=ports),
+        oss_ioss_candidates_from_repositories(period=period, ports=ports, operation=operation),
         operation=operation,
     )
 
@@ -490,6 +517,7 @@ class OssIossLedgerSourceResolver:
                     project_oss_ioss_invoices_from_repositories(
                         period=context.period,
                         ports=self._ports,
+                        operation=indexed_operation,
                     )
                     if self._candidates is None
                     else OssIossInvoiceProjection(candidates=self._candidates)

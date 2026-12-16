@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import (
     BindingAggregation,
@@ -100,6 +101,7 @@ def test_percepcion_count_counts_two_claves_for_one_perceptor_twice() -> None:
     resolved = resolve_withholding_binding_values(
         _revision_with(binding),
         [_obs("00001500M", "A"), _obs("00001500M", "G")],
+        authority=pinned_operation_for_tests(),
     )
     assert resolved[binding.id] == Decimal(2)
 
@@ -110,6 +112,7 @@ def test_percepcion_count_counts_recurring_perceptor_clave_once() -> None:
     resolved = resolve_withholding_binding_values(
         _revision_with(binding),
         [_obs("00001501Y", "A"), _obs("00001501Y", "A")],
+        authority=pinned_operation_for_tests(),
     )
     assert resolved[binding.id] == Decimal(1)
 
@@ -120,6 +123,7 @@ def test_percepcion_count_subclave_distinguishes_percepciones() -> None:
     resolved = resolve_withholding_binding_values(
         _revision_with(binding),
         [_obs("00001502F", "B", "01"), _obs("00001502F", "B", "02")],
+        authority=pinned_operation_for_tests(),
     )
     assert resolved[binding.id] == Decimal(2)
 
@@ -130,6 +134,7 @@ def test_percepcion_count_exceeds_distinct_perceptor_count() -> None:
     resolved = resolve_withholding_binding_values(
         _revision_with(binding),
         [_obs("00001500M", "A"), _obs("00001500M", "G"), _obs("00001501Y", "A")],
+        authority=pinned_operation_for_tests(),
     )
     # Distinct perceptores would be 2; distinct percepciones is 3 — the figure
     # this fact must report for the M190 "numero total de percepciones" box.

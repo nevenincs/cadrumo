@@ -72,6 +72,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from ...core.period import Period
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.invoices.models import Invoice
 
 __all__ = [
@@ -146,14 +147,14 @@ def resolve_invoice_devengo(invoice: Invoice) -> InvoiceDevengo:
     )
 
 
-def _advance_payment_partially_collected(invoice: Invoice) -> bool:
+def _advance_payment_partially_collected(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> bool:
     """Whether a stored invoice claims a pago anticipado devengo on a partly collected price."""
     if invoice.operation_date_role is None or invoice.payment_status is not PaymentStatus.PARTIALLY_PAID:
         return False
-    return invoice.operation_date_role == advance_payment_received_role()
+    return invoice.operation_date_role == advance_payment_received_role(authority=operation)
 
 
-def invoice_devengo_in_period(invoice: Invoice, *, period: Period) -> bool:
+def invoice_devengo_in_period(invoice: Invoice, *, period: Period, operation: PinnedAuthorityOperation) -> bool:
     """Return whether *invoice* devengues inside *period*.
 
     The single period-attribution predicate for the invoice catalogue. It
@@ -164,6 +165,7 @@ def invoice_devengo_in_period(invoice: Invoice, *, period: Period) -> bool:
     Args:
         invoice: The invoice being attributed.
         period: The filing period, which must carry a calendar span.
+        operation: The pinned authority operation resolving the date-role vocabulary.
 
     Returns:
         Whether the resolved devengo date falls inside the period's inclusive
@@ -179,7 +181,7 @@ def invoice_devengo_in_period(invoice: Invoice, *, period: Period) -> bool:
             is unaffected: neither part can devengar there.
     """
     devengo_date = resolve_invoice_devengo(invoice).devengo_date
-    if devengo_date <= period.end_date and _advance_payment_partially_collected(invoice):
+    if devengo_date <= period.end_date and _advance_payment_partially_collected(invoice, operation=operation):
         raise AggregationValidationError(
             tr("aggregation.modelo_bindings.errors.invoice_advance_payment_partially_collected"),
             context={

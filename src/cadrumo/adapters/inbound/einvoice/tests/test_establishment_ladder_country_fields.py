@@ -47,7 +47,7 @@ def test_the_cross_industry_invoice_branch_states_a_country_before_postal_routin
   </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>
 """
-        parsed = parse_einvoice_document(specimen)
+        parsed = parse_einvoice_document(specimen, authority=_authority_operation_for_test)
 
         assert parsed.supplier_postal_code == "38001"
         assert parsed.supplier_country_code == "ES"

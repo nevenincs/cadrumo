@@ -17,6 +17,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence, ManualFactBasisEntry
 from ....domain.transactions.models import TransactionCatalogue
 from ..ledger_filing_snapshot import (
@@ -35,9 +36,9 @@ _LEGAL_REFS = ("ley-37-1992:art-99",)
 _SOURCE_REFS = ("boe-modelo-303-2025-form",)
 
 
-def test_capture_projects_tax_facts_and_binds_fingerprint() -> None:
+def test_capture_projects_tax_facts_and_binds_fingerprint(operation: PinnedAuthorityOperation) -> None:
     txn = filing_evidence_transaction()
-    catalogue = TransactionCatalogue.from_transactions((txn,))
+    catalogue = TransactionCatalogue.from_transactions((txn,), authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(txn.transaction_id,),
         catalogue=catalogue,
@@ -73,11 +74,11 @@ def test_capture_projects_tax_facts_and_binds_fingerprint() -> None:
     assert evidence.manual_entries[0].casilla_id == _MANUAL_FACT_CASILLA
 
 
-def test_no_silent_omission_guard_refuses_uncovered_evidence() -> None:
+def test_no_silent_omission_guard_refuses_uncovered_evidence(operation: PinnedAuthorityOperation) -> None:
     from ....domain.modelos.errors import ModeloError
 
     txn = filing_evidence_transaction()
-    catalogue = TransactionCatalogue.from_transactions((txn,))
+    catalogue = TransactionCatalogue.from_transactions((txn,), authority=operation)
     snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=(txn.transaction_id,),
         catalogue=catalogue,

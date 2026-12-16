@@ -56,6 +56,8 @@ from cadrumo.domain.modelos.participation_index import (
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .filing_report_support import seed_filing_gate_report
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -163,7 +165,10 @@ def seed_borrador(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     return revision, work_unit
 
 
@@ -175,6 +180,7 @@ def seed_verified_participation(
     participation_index_repository: TransactionParticipationIndexRepository,
     actor: str,
     now: datetime,
+    authority: GovernedFactSource,
 ) -> None:
     """Seed the verified state and prior index rows for the filing co-write proof."""
     with bundled_indexed_authority().operation() as operation:
@@ -187,7 +193,7 @@ def seed_verified_participation(
             "updated_at": now,
         },
     )
-    updated_catalogue = upsert_calculation_revision(revisions, verified)
+    updated_catalogue = upsert_calculation_revision(revisions, verified, authority=authority)
     participation_writes = []
     for transaction_id in verified.source_transaction_ids:
         index = participation_index_repository.load(transaction_id)
@@ -205,6 +211,7 @@ def seed_verified_participation(
         updated_catalogue,
         tuple(participation_writes),
         expected_revision_id=revisions_revision_id,
+        operation=operation,
     )
 
 
@@ -231,6 +238,7 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
                 work_unit=work_unit,
                 calculation_repository=cr_repo,
                 participation_index_repository=participation_repo,
+                authority=_authority_operation_for_test,
             )
 
             index_a = participation_repo.load(TX_A)
@@ -255,7 +263,7 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
             filed_at = verified_at + timedelta(hours=1)
             verification_repo = VerificationReportCatalogueRepository(bucket_id=BUCKET_ID)
             report_id = seed_filing_gate_report(verified_revision, verification_repo)
-            _, filing_baseline_revision_id = fr_repo.load_revisioned()
+            _, filing_baseline_revision_id = fr_repo.load_revisioned(operation=published_authority_operation())
             calculation_observation_repository, iva_compensation_history_repository = _iva_wallet_repositories()
             prorrata_repository = ProrrataRegisterRepository(bucket_id=BUCKET_ID)
             filing_record = persist_filed_revision(

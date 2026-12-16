@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
@@ -66,12 +67,18 @@ def test_load_round_trip_exposes_storage_changes(
 ) -> None:
     first_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     added_transaction = memoized_transaction("provider-row-2", date(2024, 2, 15))
-    repository.save(memoized_catalogue(first_transaction))
-    first_load = repository.load()
+    repository.save(
+        memoized_catalogue(first_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    first_load = repository.load(operation=pinned_operation_for_tests())
     assert memoized_transaction_ids(first_load) == {first_transaction.transaction_id}
 
-    _repository(runtime_profile).save(memoized_catalogue(first_transaction, added_transaction))
-    repeated_load = repository.load()
+    _repository(runtime_profile).save(
+        memoized_catalogue(first_transaction, added_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    repeated_load = repository.load(operation=pinned_operation_for_tests())
 
     assert memoized_transaction_ids(repeated_load) == {
         first_transaction.transaction_id,
@@ -86,19 +93,27 @@ def test_date_range_reads_honor_exact_window(
     january_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(2024, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(2024, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction))
+    repository.save(
+        memoized_catalogue(january_transaction, april_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
     january_window = (date(2024, 1, 1), date(2024, 1, 31))
 
-    first_january_load = repository.load_for_date_range(*january_window)
-    april_load = repository.load_for_date_range(date(2024, 4, 1), date(2024, 4, 30))
+    first_january_load = repository.load_for_date_range(*january_window, operation=pinned_operation_for_tests())
+    april_load = repository.load_for_date_range(
+        date(2024, 4, 1), date(2024, 4, 30), operation=pinned_operation_for_tests()
+    )
 
     assert memoized_transaction_ids(first_january_load) == {january_transaction.transaction_id}
     assert memoized_transaction_ids(april_load) == {april_transaction.transaction_id}
 
     _repository(runtime_profile).save(
-        memoized_catalogue(january_transaction, added_january_transaction, april_transaction),
+        memoized_catalogue(
+            january_transaction, added_january_transaction, april_transaction, authority=pinned_operation_for_tests()
+        ),
+        operation=pinned_operation_for_tests(),
     )
-    repeated_january_load = repository.load_for_date_range(*january_window)
+    repeated_january_load = repository.load_for_date_range(*january_window, operation=pinned_operation_for_tests())
 
     assert memoized_transaction_ids(repeated_january_load) == {
         january_transaction.transaction_id,
@@ -112,9 +127,14 @@ def test_full_and_date_range_reads_select_their_respective_rows(
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(2024, 2, 15))
-    repository.save(memoized_catalogue(january_transaction, february_transaction))
-    full_load = repository.load()
-    february_load = repository.load_for_date_range(date(2024, 2, 1), date(2024, 2, 29))
+    repository.save(
+        memoized_catalogue(january_transaction, february_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    full_load = repository.load(operation=pinned_operation_for_tests())
+    february_load = repository.load_for_date_range(
+        date(2024, 2, 1), date(2024, 2, 29), operation=pinned_operation_for_tests()
+    )
 
     assert memoized_transaction_ids(full_load) == {
         january_transaction.transaction_id,
@@ -130,13 +150,25 @@ def test_targeted_id_reads_are_canonical_and_independent(
     first_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     second_transaction = memoized_transaction("provider-row-2", date(2024, 2, 15))
     added_transaction = memoized_transaction("provider-row-3", date(2024, 3, 15))
-    repository.save(memoized_catalogue(first_transaction, second_transaction))
-    first = repository.load_by_ids((second_transaction.transaction_id, first_transaction.transaction_id))
+    repository.save(
+        memoized_catalogue(first_transaction, second_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    first = repository.load_by_ids(
+        (second_transaction.transaction_id, first_transaction.transaction_id), operation=pinned_operation_for_tests()
+    )
     assert memoized_transaction_ids(first) == {first_transaction.transaction_id, second_transaction.transaction_id}
 
-    _repository(runtime_profile).save(memoized_catalogue(first_transaction, second_transaction, added_transaction))
-    repeated = repository.load_by_ids((first_transaction.transaction_id, second_transaction.transaction_id))
-    added = repository.load_by_ids((added_transaction.transaction_id,))
+    _repository(runtime_profile).save(
+        memoized_catalogue(
+            first_transaction, second_transaction, added_transaction, authority=pinned_operation_for_tests()
+        ),
+        operation=pinned_operation_for_tests(),
+    )
+    repeated = repository.load_by_ids(
+        (first_transaction.transaction_id, second_transaction.transaction_id), operation=pinned_operation_for_tests()
+    )
+    added = repository.load_by_ids((added_transaction.transaction_id,), operation=pinned_operation_for_tests())
 
     assert memoized_transaction_ids(repeated) == {first_transaction.transaction_id, second_transaction.transaction_id}
     assert memoized_transaction_ids(added) == {added_transaction.transaction_id}
@@ -148,9 +180,14 @@ def test_targeted_id_reads_match_the_current_persisted_partition(
 ) -> None:
     january_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     february_transaction = memoized_transaction("provider-row-2", date(2024, 2, 15))
-    repository.save(memoized_catalogue(january_transaction, february_transaction))
-    partition = repository.partition_by_date_range(date(2024, 1, 1), date(2024, 3, 31))
-    targeted = repository.load_by_ids((january_transaction.transaction_id,))
+    repository.save(
+        memoized_catalogue(january_transaction, february_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    partition = repository.partition_by_date_range(
+        date(2024, 1, 1), date(2024, 3, 31), operation=pinned_operation_for_tests()
+    )
+    targeted = repository.load_by_ids((january_transaction.transaction_id,), operation=pinned_operation_for_tests())
 
     assert memoized_transaction_ids(partition.in_window) == {
         january_transaction.transaction_id,
@@ -160,12 +197,23 @@ def test_targeted_id_reads_match_the_current_persisted_partition(
 
     updated_january = january_transaction.model_copy(update={"group_label": "externally-updated"})
     external_repository = _repository(runtime_profile)
-    external_repository.save(memoized_catalogue(updated_january, february_transaction))
-    refreshed = repository.load_by_ids((january_transaction.transaction_id,))
+    external_repository.save(
+        memoized_catalogue(updated_january, february_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    refreshed = repository.load_by_ids((january_transaction.transaction_id,), operation=pinned_operation_for_tests())
     assert refreshed.transactions[january_transaction.transaction_id].group_label == "externally-updated"
 
-    external_repository.save(memoized_catalogue(february_transaction))
-    assert memoized_transaction_ids(repository.load_by_ids((january_transaction.transaction_id,))) == set()
+    external_repository.save(
+        memoized_catalogue(february_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    assert (
+        memoized_transaction_ids(
+            repository.load_by_ids((january_transaction.transaction_id,), operation=pinned_operation_for_tests())
+        )
+        == set()
+    )
 
 
 def test_partition_reads_honor_exact_window(
@@ -176,19 +224,31 @@ def test_partition_reads_honor_exact_window(
     january_transaction = memoized_transaction("provider-row-1", date(2024, 1, 15))
     added_january_transaction = memoized_transaction("provider-row-2", date(2024, 1, 25))
     april_transaction = memoized_transaction("provider-row-3", date(2024, 4, 10))
-    repository.save(memoized_catalogue(january_transaction, april_transaction))
+    repository.save(
+        memoized_catalogue(january_transaction, april_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
     january_window = (date(2024, 1, 1), date(2024, 1, 31))
 
-    first_january_partition = repository.partition_by_date_range(*january_window)
-    april_partition = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 4, 30))
+    first_january_partition = repository.partition_by_date_range(
+        *january_window, operation=pinned_operation_for_tests()
+    )
+    april_partition = repository.partition_by_date_range(
+        date(2024, 4, 1), date(2024, 4, 30), operation=pinned_operation_for_tests()
+    )
 
     assert memoized_transaction_ids(first_january_partition.in_window) == {january_transaction.transaction_id}
     assert memoized_transaction_ids(april_partition.in_window) == {april_transaction.transaction_id}
 
     _repository(runtime_profile).save(
-        memoized_catalogue(january_transaction, added_january_transaction, april_transaction),
+        memoized_catalogue(
+            january_transaction, added_january_transaction, april_transaction, authority=pinned_operation_for_tests()
+        ),
+        operation=pinned_operation_for_tests(),
     )
-    repeated_january_partition = repository.partition_by_date_range(*january_window)
+    repeated_january_partition = repository.partition_by_date_range(
+        *january_window, operation=pinned_operation_for_tests()
+    )
 
     assert memoized_transaction_ids(repeated_january_partition.in_window) == {
         january_transaction.transaction_id,
@@ -204,24 +264,60 @@ def test_exists_save_and_bucket_id_are_exposed_by_concrete_repository(
     replacement_transaction = memoized_transaction("provider-row-2", date(2024, 3, 15))
 
     assert repository.bucket_id == runtime_profile.bucket_id
-    assert repository.exists() is False
+    assert repository.exists(operation=pinned_operation_for_tests()) is False
 
-    repository.save(memoized_catalogue(first_transaction))
-    assert repository.exists() is True
+    repository.save(
+        memoized_catalogue(first_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
+    assert repository.exists(operation=pinned_operation_for_tests()) is True
 
     march_window = (date(2024, 3, 1), date(2024, 3, 31))
-    assert memoized_transaction_ids(repository.load()) == {first_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load_for_date_range(*march_window)) == set()
-    assert memoized_transaction_ids(repository.partition_by_date_range(*march_window).in_window) == set()
-    assert memoized_transaction_ids(repository.load_by_ids((first_transaction.transaction_id,))) == {
+    assert memoized_transaction_ids(repository.load(operation=pinned_operation_for_tests())) == {
+        first_transaction.transaction_id
+    }
+    assert (
+        memoized_transaction_ids(repository.load_for_date_range(*march_window, operation=pinned_operation_for_tests()))
+        == set()
+    )
+    assert (
+        memoized_transaction_ids(
+            repository.partition_by_date_range(*march_window, operation=pinned_operation_for_tests()).in_window
+        )
+        == set()
+    )
+    assert memoized_transaction_ids(
+        repository.load_by_ids((first_transaction.transaction_id,), operation=pinned_operation_for_tests())
+    ) == {
         first_transaction.transaction_id,
     }
 
-    repository.save(memoized_catalogue(replacement_transaction))
+    repository.save(
+        memoized_catalogue(replacement_transaction, authority=pinned_operation_for_tests()),
+        operation=pinned_operation_for_tests(),
+    )
 
     expected = {replacement_transaction.transaction_id}
-    assert memoized_transaction_ids(repository.load()) == expected
-    assert memoized_transaction_ids(repository.load_for_date_range(*march_window)) == expected
-    assert memoized_transaction_ids(repository.partition_by_date_range(*march_window).in_window) == expected
-    assert memoized_transaction_ids(repository.load_by_ids((replacement_transaction.transaction_id,))) == expected
-    assert memoized_transaction_ids(repository.load_by_ids((first_transaction.transaction_id,))) == set()
+    assert memoized_transaction_ids(repository.load(operation=pinned_operation_for_tests())) == expected
+    assert (
+        memoized_transaction_ids(repository.load_for_date_range(*march_window, operation=pinned_operation_for_tests()))
+        == expected
+    )
+    assert (
+        memoized_transaction_ids(
+            repository.partition_by_date_range(*march_window, operation=pinned_operation_for_tests()).in_window
+        )
+        == expected
+    )
+    assert (
+        memoized_transaction_ids(
+            repository.load_by_ids((replacement_transaction.transaction_id,), operation=pinned_operation_for_tests())
+        )
+        == expected
+    )
+    assert (
+        memoized_transaction_ids(
+            repository.load_by_ids((first_transaction.transaction_id,), operation=pinned_operation_for_tests())
+        )
+        == set()
+    )

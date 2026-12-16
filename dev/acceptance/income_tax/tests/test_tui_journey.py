@@ -13,8 +13,12 @@ from textual.app import App, ComposeResult
 from textual.pilot import Pilot
 from textual.widgets import Static
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGenerationPin
+from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_exports import ExportLayoutDefinition
+from cadrumo.domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.entrypoints.tui.tests.settling import settle
 
@@ -46,11 +50,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 @dataclass(frozen=True, slots=True)
-class _Support:
-    floor: int
-
-
-@dataclass(frozen=True, slots=True)
 class _Revision:
     id: str
     export_layouts: tuple[ExportLayoutDefinition, ...]
@@ -62,25 +61,35 @@ class _Snapshot:
 
 
 class _Operation:
+    """Synthetic coordinates over the real governed facts of the pinned authority."""
+
+    def __init__(self, authority: GovernedFactSource) -> None:
+        self._authority = authority
+
+    def resolve_governed_fact(self, query: GovernedFactQuery) -> ResolvedGovernedFact:
+        return self._authority.resolve_governed_fact(query)
+
     @property
     def generation(self) -> AuthorityGenerationPin:
         return AuthorityGenerationPin(logical_generation="a" * 64, reader_incarnation="b" * 64)
 
-    def supported_filing_years(self) -> _Support:
-        return _Support(floor=filing_year_envelope().floor)
+    def supported_filing_years(self) -> TemporalSupportEnvelope:
+        return self._authority.supported_filing_years()
 
     def snapshot(self, modelo: str, /, *, filing_year: int, period: str) -> _Snapshot:
         return _Snapshot(revision=_Revision(id=f"{modelo}-{filing_year}", export_layouts=()))
 
 
-def _resolution() -> IncomeTaxAuthorityResolution:
-    return resolve_income_tax_authority(_Operation(), as_of=date(filing_year_envelope().horizon, 9, 21))
+def _resolution(authority: GovernedFactSource) -> IncomeTaxAuthorityResolution:
+    return resolve_income_tax_authority(_Operation(authority), as_of=date(filing_year_envelope().horizon, 9, 21))
 
 
-def test_unavailable_tui_contract_is_blocked_without_claiming_submission() -> None:
+def test_unavailable_tui_contract_is_blocked_without_claiming_submission(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     evidence = blocked_tui_journey_evidence(
         contract=InstalledTuiContract(),
-        resolution=_resolution(),
+        resolution=_resolution(authority_operation),
         frontend_path="tui_to_cli",
     )
 
@@ -707,7 +716,9 @@ def _proven_case(acceptance_id: str) -> AcceptanceCaseEvidence:
     )
 
 
-def test_final_receipt_keeps_financial_readback_hashed_and_requires_validated_export() -> None:
+def test_final_receipt_keeps_financial_readback_hashed_and_requires_validated_export(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     contract = installed_lifecycle_contract(
         profile_selection_id="#manager-status",
         ledger_capture_id="#ledger-import-confirm",
@@ -730,7 +741,7 @@ def test_final_receipt_keeps_financial_readback_hashed_and_requires_validated_ex
     )
     evidence = build_tui_journey_evidence(
         contract=contract,
-        resolution=_resolution(),
+        resolution=_resolution(authority_operation),
         frontend_path="tui",
         source_state="installed_tui_public_controls",
         cases=tuple(_proven_case(f"A{number}") for number in range(1, 11)),
@@ -743,7 +754,7 @@ def test_final_receipt_keeps_financial_readback_hashed_and_requires_validated_ex
     with pytest.raises(TuiJourneyError, match="requires a successful local Modelo 100 XSD validation"):
         build_tui_journey_evidence(
             contract=contract,
-            resolution=_resolution(),
+            resolution=_resolution(authority_operation),
             frontend_path="tui",
             source_state="installed_tui_public_controls",
             cases=tuple(_proven_case(f"A{number}") for number in range(1, 11)),

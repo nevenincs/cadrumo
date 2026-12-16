@@ -129,18 +129,22 @@ def compose_aeat_sync_status_ports(
         history = (
             artefact.captured_at
             for observation in FiledDeclaracionObservationRepository(objects=objects()).iter_records()
-            if observation.modelo == form_for_role("iva.periodic")
+            if observation.modelo == form_for_role("iva.periodic", authority=operation)
             for artefact in observation.artefacts
         )
         return max((*wallet, *history), default=None)
 
     def filings():
-        return tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load_revisioned()[0].records.values())
+        return tuple(
+            ModeloRecordCatalogueRepository(bucket_id=bucket_id)
+            .load_revisioned(operation=operation)[0]
+            .records.values()
+        )
 
     def drafts():
         from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 
-        return tuple(WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects()).load())
+        return tuple(WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects()).load().values())
 
     def latest_notifications():
         return NotificationsService(ports=compose_notifications_ports(settings=settings)).latest(bucket_id=bucket_id)

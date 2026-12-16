@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -47,6 +48,9 @@ from ..terminology.unified_record import (
     to_search_record,
 )
 from .http_serve_support import serve_directory
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -187,8 +191,8 @@ def test_palette_ranks_exact_term_concept_first(tmp_path: Path) -> None:
 
     materialised = approved_concept_records()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     build_search_index(build, inject=inject)
 
@@ -250,8 +254,8 @@ def test_palette_casilla_outranks_cli_and_renders_class_icon(tmp_path: Path) -> 
 
     materialised = _casilla_and_cli_records()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     build_search_index(build, inject=inject)
 

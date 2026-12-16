@@ -20,10 +20,12 @@ from decimal import Decimal
 from typing import Annotated
 
 import pytest
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from ....core.irnr import M210PayerMode
 from ....core.models import STRICT_FROZEN_CONFIG
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.m156_rows import Modelo156AfiliadoRow, Modelo156MonthlyContribution
 from ....domain.modelos.row_models import (
@@ -274,27 +276,27 @@ def test_a_decimal_amount_crosses_the_wire_without_being_renormalised() -> None:
     assert translated.importe.as_tuple() == Decimal("10.50").as_tuple()
 
 
-def test_the_wire_and_direct_paths_refuse_the_same_malformed_registry_code() -> None:
+def test_the_wire_and_direct_paths_refuse_the_same_malformed_registry_code(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """One malformed M232 code is refused identically however it is supplied.
 
     The wire mirror accepts the raw characters, so the refusal must come from
-    the row type's own hydration during translation - the same hydration the
-    CLI path runs. If the wire ever grew its own copy, this is where the two
-    would start disagreeing.
+    the row type's own governed validation after translation - the same
+    validation the CLI path runs. If the wire ever grew its own copy, this is
+    where the two would start disagreeing.
     """
     malformed = "not-a-declared-code"
 
-    with pytest.raises(ValidationError) as direct:
-        Modelo232VinculadaRow(
-            nif="B00015016",
-            nombre="VINCULADA SL",
-            pais="ES",
-            tipo_vinculacion=malformed,
-            tipo_operacion="01",
-            metodo="1A",
-            importe=Decimal("1.00"),
-        )
-
+    direct_row = Modelo232VinculadaRow(
+        nif="B00015016",
+        nombre="VINCULADA SL",
+        pais="ES",
+        tipo_vinculacion=malformed,
+        tipo_operacion="01",
+        metodo="1A",
+        importe=Decimal("1.00"),
+    )
     mirror = Modelo232VinculadaRowWireV1(
         nif="B00015016",
         nombre="VINCULADA SL",
@@ -304,12 +306,15 @@ def test_the_wire_and_direct_paths_refuse_the_same_malformed_registry_code() -> 
         metodo="1A",
         importe="1.00",
     )
-    with pytest.raises(ValidationError) as through_wire:
-        mirror.to_row()
+    wire_row = mirror.to_row()
+    assert wire_row == direct_row
 
-    direct_errors = [(error["loc"], error["type"]) for error in direct.value.errors()]
-    wire_errors = [(error["loc"], error["type"]) for error in through_wire.value.errors()]
-    assert wire_errors == direct_errors
+    with pytest.raises(ValueError, match="tipo_vinculacion must be blank or one of") as direct:
+        validate_governed_model(direct_row, authority=operation)
+    with pytest.raises(ValueError, match="tipo_vinculacion must be blank or one of") as through_wire:
+        validate_governed_model(wire_row, authority=operation)
+
+    assert str(through_wire.value) == str(direct.value)
 
 
 def test_the_address_derives_the_exact_natural_key_the_domain_derives() -> None:

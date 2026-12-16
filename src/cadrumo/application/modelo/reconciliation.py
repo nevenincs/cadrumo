@@ -67,6 +67,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.time.clock import now
 from ...domain.calculations.registry.form_codes import forms_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.filing.reconciliation.errors import ReconciliationDeclaracionParseError
 from ...domain.justificante.errors import JustificanteParseError
@@ -420,6 +421,7 @@ def _require_declaration_enrolled_modelo(
     *,
     catalogue: WorkUnitCatalogue,
     bucket_id: str,
+    authority: GovernedFactSource,
 ) -> WorkUnit:
     """Refuse an unenrolled modelo before spending effort parsing its PDF.
 
@@ -438,12 +440,12 @@ def _require_declaration_enrolled_modelo(
         catalogue=catalogue,
         bucket_id=bucket_id,
     )
-    if str(work_unit.modelo) not in forms_for_role(DECLARATION_RECONCILE_ROLE):
+    if str(work_unit.modelo) not in forms_for_role(DECLARATION_RECONCILE_ROLE, authority=authority):
         raise ReconciliationDeclaracionSourceUnsupportedError(
             translated_message="application.modelo.errors.reconcile_declaration_unsupported",
             context={
                 "modelo": str(work_unit.modelo),
-                "enrolled_modelos": ",".join(sorted(forms_for_role(DECLARATION_RECONCILE_ROLE))),
+                "enrolled_modelos": ",".join(sorted(forms_for_role(DECLARATION_RECONCILE_ROLE, authority=authority))),
             },
             precondition_verdict=reconciliation_declaration_source_decision_verdict(str(work_unit.modelo)),
         )
@@ -482,6 +484,7 @@ def prepare_modelo_reconcile(
             command.work_unit_id,
             catalogue=catalogue,
             bucket_id=bucket_id,
+            authority=operation,
         )
 
         try:
@@ -515,7 +518,7 @@ def prepare_modelo_reconcile(
         )
 
     try:
-        justificante = reconciliation_evidence_parser().parse_justificante(command.source_path)
+        justificante = reconciliation_evidence_parser().parse_justificante(command.source_path, operation=operation)
     except JustificanteParseError as exc:
         raise _evidence_invalid_refusal(
             exc, source_ref=str(command.source_path), source_kind=command.source_kind
@@ -549,7 +552,9 @@ def prepare_modelo_reconcile_bytes(
         )
 
     try:
-        justificante = reconciliation_evidence_parser().parse_justificante_bytes(command.source_bytes)
+        justificante = reconciliation_evidence_parser().parse_justificante_bytes(
+            command.source_bytes, operation=operation
+        )
     except JustificanteParseError as exc:
         raise _evidence_invalid_refusal(exc, source_ref=command.source_ref, source_kind=command.source_kind) from exc
     catalogue, bucket_id = _active_reconciliation_catalogue()

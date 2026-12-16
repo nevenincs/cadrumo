@@ -32,6 +32,7 @@ import pytest
 
 from cadrumo.adapters.inbound.justificante.tests.parse_cache import parse_committed_justificante_fixture
 from cadrumo.core.directory_scan import scan_directory
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.inventory import FIXTURES_DIR
 
 from ..residual_identity import is_self_replacement
@@ -85,7 +86,7 @@ def synthetic_pool_of(sidecar: dict[str, Any]) -> set[str]:
     }
 
 
-def test_committed_fixtures_parse_and_match_sidecars() -> None:
+def test_committed_fixtures_parse_and_match_sidecars(operation: PinnedAuthorityOperation) -> None:
     """Every committed fixture parses and exposes synthetic CSV/NIF values.
 
     The synthetic-pool comparison is the half that matters: it proves the
@@ -99,7 +100,7 @@ def test_committed_fixtures_parse_and_match_sidecars() -> None:
     """
     checked = 0
     for pdf_path, sidecar_path in _FIXTURE_PAIRS:
-        parsed = parse_committed_justificante_fixture(pdf_path)
+        parsed = parse_committed_justificante_fixture(pdf_path, authority=operation)
         assert parsed.modelo, f"modelo is empty for {pdf_path}"
         assert parsed.period, f"period is empty for {pdf_path}"
         assert parsed.csv, f"csv is empty for {pdf_path}"
@@ -173,7 +174,9 @@ def _no_op_rewrite_sidecar() -> tuple[bytes, dict[str, Any]]:
     return result.output_bytes, {"replacements_applied": [row.model_dump() for row in result.replacements_applied]}
 
 
-def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing() -> None:
+def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing(
+    published_authority_scope: PinnedAuthorityOperation,
+) -> None:
     """Detector teeth: the cleartext must not be admitted by its own row.
 
     The empty-manifest control is what separates a real leak from a mere
@@ -189,7 +192,7 @@ def test_a_self_replacing_row_cannot_vouch_for_the_value_it_left_standing() -> N
         "the sanitiser recorded no row for the no-op rewrite, so these teeth bite on nothing"
     )
 
-    survived = scan_for_residual_identities(output, {"replacements_applied": []})
+    survived = scan_for_residual_identities(output, {"replacements_applied": []}, authority=published_authority_scope)
     assert ResidualKind.NIF_NIE in {finding.kind for finding in survived}, (
         "the cleartext NIF did not survive the no-op rewrite, so the pool membership below proves nothing"
     )

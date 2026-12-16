@@ -52,7 +52,7 @@ def test_classify_issued_invoice_at_each_rate_slot_resolves_to_repercutido(
 
     for iva_rate, expected_category, expected_kind in cases:
         classification = classify_invoice_line_for_iva(
-            iva_rate=iva_rate, invoice_kind=InvoiceKind.ISSUED, on_date=_ON_DATE, authority=authority_operation
+            iva_rate=iva_rate, invoice_kind=InvoiceKind.ISSUED, on_date=_ON_DATE, operation=authority_operation
         )
         assert classification.category == expected_category, iva_rate
         assert classification.rate_kind == expected_kind, iva_rate
@@ -69,7 +69,7 @@ def test_classify_received_invoice_resolves_to_soportado(authority_operation: Pi
         IvaRate.from_registry("EXEMPT"),
     ):
         classification = classify_invoice_line_for_iva(
-            iva_rate=iva_rate, invoice_kind=InvoiceKind.RECEIVED, on_date=_ON_DATE, authority=authority_operation
+            iva_rate=iva_rate, invoice_kind=InvoiceKind.RECEIVED, on_date=_ON_DATE, operation=authority_operation
         )
         assert classification.flow_direction == IvaFlowDirection.from_registry("soportado"), iva_rate
         assert classification.settlement_sides == frozenset({IvaSettlementSide.from_registry("deducible")}), iva_rate
@@ -84,7 +84,7 @@ def test_classify_invoice_rejects_not_subject_rate(authority_operation: PinnedAu
             iva_rate=IvaRate.from_registry("NOT_SUBJECT"),
             invoice_kind=InvoiceKind.ISSUED,
             on_date=_ON_DATE,
-            authority=authority_operation,
+            operation=authority_operation,
         )
 
 
@@ -109,7 +109,7 @@ def test_classification_record_is_frozen(authority_operation: PinnedAuthorityOpe
         iva_rate=IvaRate.from_registry("RATE_21"),
         invoice_kind=InvoiceKind.ISSUED,
         on_date=_ON_DATE,
-        authority=authority_operation,
+        operation=authority_operation,
     )
     with pytest.raises(ValidationError, match=r"frozen|Instance is frozen"):
         classification.flow_direction = IvaFlowDirection.from_registry("soportado")
@@ -147,7 +147,7 @@ def test_invoice_line_to_iva_observation_builds_repercutido_record_for_issued(
         issued_at=date(2025, 6, 15),
         invoice_kind=InvoiceKind.ISSUED,
         iva_rate=IvaRate.from_registry("RATE_21"),
-        authority=authority_operation,
+        operation=authority_operation,
         base_amount=Decimal("1000"),
         iva_amount=Decimal("210"),
         deduction_fact_kind=None,
@@ -190,7 +190,7 @@ def test_invoice_observation_carries_the_rate_the_line_charged_not_its_tier_defa
         issued_at=in_window,
         invoice_kind=InvoiceKind.ISSUED,
         iva_rate=IvaRate.from_registry("RATE_2"),
-        authority=authority_operation,
+        operation=authority_operation,
         base_amount=Decimal("100"),
         iva_amount=Decimal("2"),
         deduction_fact_kind=None,
@@ -201,7 +201,7 @@ def test_invoice_observation_carries_the_rate_the_line_charged_not_its_tier_defa
         issued_at=in_window,
         invoice_kind=InvoiceKind.ISSUED,
         iva_rate=IvaRate.from_registry("RATE_4"),
-        authority=authority_operation,
+        operation=authority_operation,
         base_amount=Decimal("100"),
         iva_amount=Decimal("4"),
         deduction_fact_kind=None,
@@ -278,7 +278,7 @@ def test_invoice_sourced_rows_reach_their_own_rate_specific_box(authority_operat
             issued_at=in_window,
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=slot,
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=base,
             iva_amount=Decimal("1"),
             deduction_fact_kind=None,
@@ -333,7 +333,7 @@ def test_invoice_line_to_iva_observation_builds_soportado_record_for_received(
         issued_at=date(2025, 7, 1),
         invoice_kind=InvoiceKind.RECEIVED,
         iva_rate=IvaRate.from_registry("RATE_10"),
-        authority=authority_operation,
+        operation=authority_operation,
         base_amount=Decimal("500"),
         iva_amount=Decimal("50"),
         deduction_fact_kind=IvaDeductionFactKind.from_registry("domestic_current"),
@@ -363,7 +363,7 @@ def test_invoice_line_to_iva_observation_refuses_received_input_without_exact_au
             issued_at=date(2025, 7, 1),
             invoice_kind=InvoiceKind.RECEIVED,
             iva_rate=IvaRate.from_registry("RATE_10"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=Decimal("500"),
             iva_amount=Decimal("50"),
         )
@@ -373,7 +373,7 @@ def test_invoice_line_to_iva_observation_refuses_received_input_without_exact_au
             issued_at=date(2025, 7, 1),
             invoice_kind=InvoiceKind.RECEIVED,
             iva_rate=IvaRate.from_registry("RATE_10"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=Decimal("500"),
             iva_amount=Decimal("50"),
             deduction_fact_kind=None,
@@ -395,7 +395,7 @@ def test_invoice_line_to_iva_observation_rejects_non_decimal_amounts(
             issued_at=date(2025, 6, 15),
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=IvaRate.from_registry("RATE_21"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount="1000",
             iva_amount="210",
             deduction_fact_kind=None,
@@ -426,7 +426,7 @@ def test_invoice_line_observation_feeds_modelo_303_binding_resolver_end_to_end(
             issued_at=date(2025, 1, 15),
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=IvaRate.from_registry("RATE_21"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=Decimal("1000"),
             iva_amount=Decimal("210"),
             deduction_fact_kind=None,
@@ -437,7 +437,7 @@ def test_invoice_line_observation_feeds_modelo_303_binding_resolver_end_to_end(
             issued_at=date(2025, 1, 20),
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=IvaRate.from_registry("RATE_10"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=Decimal("500"),
             iva_amount=Decimal("50"),
             deduction_fact_kind=None,
@@ -448,7 +448,7 @@ def test_invoice_line_observation_feeds_modelo_303_binding_resolver_end_to_end(
             issued_at=date(2025, 2, 10),
             invoice_kind=InvoiceKind.RECEIVED,
             iva_rate=IvaRate.from_registry("RATE_21"),
-            authority=authority_operation,
+            operation=authority_operation,
             base_amount=Decimal("400"),
             iva_amount=Decimal("84"),
             deduction_fact_kind=IvaDeductionFactKind.from_registry("domestic_current"),

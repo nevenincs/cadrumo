@@ -22,7 +22,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Final
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
@@ -32,22 +31,18 @@ _SCENARIO_YEAR_COUNT: Final = 4
 _SCENARIO_YEARS_CACHE: GovernedProjectionCache[str, tuple[int, ...]] = GovernedProjectionCache()
 
 
-def scenario_years(authority: GovernedFactSource | None = None) -> tuple[int, ...]:
+def scenario_years(*, authority: GovernedFactSource) -> tuple[int, ...]:
     """The consecutive years the scenario spans, starting at ``authority``'s first supported filing year."""
-    if authority is None:
-        with bundled_indexed_authority().operation() as operation:
-            return scenario_years(operation)
-    selected: GovernedFactSource = authority
     return _SCENARIO_YEARS_CACHE.get_or_compute(
-        selected,
+        authority,
         "years",
-        lambda: tuple(selected.supported_filing_years().floor + offset for offset in range(_SCENARIO_YEAR_COUNT)),
+        lambda: tuple(authority.supported_filing_years().floor + offset for offset in range(_SCENARIO_YEAR_COUNT)),
     )
 
 
-def activity_start(authority: GovernedFactSource | None = None) -> date:
+def activity_start(*, authority: GovernedFactSource) -> date:
     """The first day of the scenario's start year."""
-    return date(scenario_years(authority)[0], 1, 1)
+    return date(scenario_years(authority=authority)[0], 1, 1)
 
 
 QUARTERS = ("1T", "2T", "3T", "4T")
@@ -62,9 +57,11 @@ RETA_MONTHLY = Decimal("300.00")
 _QUARTER_MONTHS = {"1T": 2, "2T": 5, "3T": 8, "4T": 11}
 
 
-def _append_asset_purchase_invoices(received: list[ReceivedInvoice], year: int) -> None:
+def _append_asset_purchase_invoices(
+    received: list[ReceivedInvoice], year: int, *, authority: GovernedFactSource
+) -> None:
     """Append asset purchase invoices."""
-    for asset in scenario_assets():
+    for asset in scenario_assets(authority=authority):
         if asset.in_service.year == year:
             received.append(
                 ReceivedInvoice(
@@ -210,9 +207,9 @@ class ActivityAsset:
         return money(self.basis * self.coefficient * Decimal(service_days) / Decimal(year_days))
 
 
-def scenario_assets(authority: GovernedFactSource | None = None) -> tuple[ActivityAsset, ...]:
-    """Return the scenario's synthetic business assets keyed to ``scenario_years(authority)``."""
-    start_year, loss_year, software_year, machine_year = scenario_years(authority)
+def scenario_assets(*, authority: GovernedFactSource) -> tuple[ActivityAsset, ...]:
+    """Return the scenario's synthetic business assets keyed to ``scenario_years(authority=authority)``."""
+    start_year, loss_year, software_year, machine_year = scenario_years(authority=authority)
     return (
         ActivityAsset(
             f"laptop-{start_year}",
@@ -253,13 +250,13 @@ def scenario_assets(authority: GovernedFactSource | None = None) -> tuple[Activi
     )
 
 
-def _issued_bases(year: int) -> tuple[Decimal, ...]:
+def _issued_bases(year: int, *, authority: GovernedFactSource) -> tuple[Decimal, ...]:
     """Issued taxable bases per quarter; the scenario's second year is a loss year.
 
     The start year runs 3000 rising 500 a quarter; the loss year is fixed; each later year
     opens 1000 above the one before, from 5000, rising 200 a quarter.
     """
-    position = scenario_years().index(year)
+    position = scenario_years(authority=authority).index(year)
     if position == 0:
         return tuple(Decimal(3000 + 500 * quarter) for quarter in range(4))
     if position == 1:
@@ -267,9 +264,11 @@ def _issued_bases(year: int) -> tuple[Decimal, ...]:
     return tuple(Decimal(5000 + 1000 * (position - 2) + 200 * quarter) for quarter in range(4))
 
 
-def _withholding_rate(year: int) -> Decimal:
+def _withholding_rate(year: int, *, authority: GovernedFactSource) -> Decimal:
     """7% in the activity start year and the two following (RIRPF art. 101.5.a)."""
-    return NEW_ACTIVITY_WITHHOLDING if year <= activity_start().year + 2 else PROFESSIONAL_WITHHOLDING
+    if year <= activity_start(authority=authority).year + 2:
+        return NEW_ACTIVITY_WITHHOLDING
+    return PROFESSIONAL_WITHHOLDING
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,9 +293,9 @@ def _period_of(day: date) -> str:
     return QUARTERS[(day.month - 1) // 3]
 
 
-def build_year(year: int) -> YearScenario:
+def build_year(year: int, *, authority: GovernedFactSource) -> YearScenario:
     """Build the stable synthetic ledger facts for ``year``."""
-    years = scenario_years()
+    years = scenario_years(authority=authority)
     if year not in years:
         raise ValueError(f"year {year} is outside the scenario years {years}")
     issued = tuple(
@@ -306,9 +305,9 @@ def build_year(year: int) -> YearScenario:
             invoice_date=date(year, _QUARTER_MONTHS[period], 15),
             payment_date=date(year, _QUARTER_MONTHS[period], 20),
             base=base,
-            withholding_rate=_withholding_rate(year),
+            withholding_rate=_withholding_rate(year, authority=authority),
         )
-        for period, base in zip(QUARTERS, _issued_bases(year), strict=True)
+        for period, base in zip(QUARTERS, _issued_bases(year, authority=authority), strict=True)
     )
     received: list[ReceivedInvoice] = []
     for period in QUARTERS:
@@ -358,7 +357,7 @@ def build_year(year: int) -> YearScenario:
                 iva_rate=IVA_GENERAL,
             )
         )
-    _append_asset_purchase_invoices(received, year)
+    _append_asset_purchase_invoices(received, year, authority=authority)
     reta_months = tuple(date(year, month, 28) for month in range(1, 13))
     return YearScenario(year=year, issued=issued, received=tuple(received), reta_months=reta_months)
 
@@ -385,10 +384,10 @@ class M303QuarterOracle:
         return self.devengado - self.deducible
 
 
-def m303_quarter(year: int, period: str) -> M303QuarterOracle:
+def m303_quarter(year: int, period: str, *, authority: GovernedFactSource) -> M303QuarterOracle:
     """Output IVA on issued invoices less input IVA on received invoices of the quarter."""
-    scenario = build_year(year)
-    investment_ids = {asset.asset_id for asset in scenario_assets() if asset.is_iva_investment_good}
+    scenario = build_year(year, authority=authority)
+    investment_ids = {asset.asset_id for asset in scenario_assets(authority=authority) if asset.is_iva_investment_good}
     received = scenario.received_in(period)
     return M303QuarterOracle(
         period=period,
@@ -398,48 +397,54 @@ def m303_quarter(year: int, period: str) -> M303QuarterOracle:
     )
 
 
-def _m303_compensation_chain(year: int) -> tuple[tuple[Decimal, Decimal], ...]:
+def _m303_compensation_chain(year: int, *, authority: GovernedFactSource) -> tuple[tuple[Decimal, Decimal], ...]:
     """(result after compensation, cuotas left to compensate) for each quarter of ``year``.
 
     A negative quarter is compensated in later periods (LIVA art. 99.5). The
     activity start year opens with nothing to compensate; any later year opens
     with what the previous year's last quarter left pending.
     """
-    pending = Decimal("0") if year == activity_start().year else m303_compensation_pending_after(year - 1, QUARTERS[-1])
+    pending = (
+        Decimal("0")
+        if year == activity_start(authority=authority).year
+        else m303_compensation_pending_after(year - 1, QUARTERS[-1], authority=authority)
+    )
     chain: list[tuple[Decimal, Decimal]] = []
     for period in QUARTERS:
-        net = m303_quarter(year, period).quarter_result - pending
+        net = m303_quarter(year, period, authority=authority).quarter_result - pending
         pending = -net if net < 0 else Decimal("0")
         chain.append((max(net, Decimal("0")), pending))
     return tuple(chain)
 
 
-def m303_compensation_pending_after(year: int, period: str) -> Decimal:
+def m303_compensation_pending_after(year: int, period: str, *, authority: GovernedFactSource) -> Decimal:
     """Cuotas a compensar that quarter ``period`` of ``year`` leaves for later periods.
 
     A quarter whose result, after applying what earlier quarters left, is a
     result a ingresar leaves a proven zero, never an unknown.
     """
-    return _m303_compensation_chain(year)[QUARTERS.index(period)][1]
+    return _m303_compensation_chain(year, authority=authority)[QUARTERS.index(period)][1]
 
 
-def m303_results_with_compensation(year: int) -> tuple[Decimal, ...]:
+def m303_results_with_compensation(year: int, *, authority: GovernedFactSource) -> tuple[Decimal, ...]:
     """Quarter results after carrying negative results forward inside the year.
 
     A negative quarter is compensated in later quarters (LIVA art. 99.5). The
     scenario keeps every year's fourth quarter non-negative, so no carry crosses
     into the next year.
     """
-    chain = _m303_compensation_chain(year)
+    chain = _m303_compensation_chain(year, authority=authority)
     pending = chain[-1][1]
     if pending:
         raise ValueError(f"scenario year {year} leaves {pending} IVA to compensate across years")
     return tuple(result for result, _pending in chain)
 
 
-def withholding_practised(year: int, period: str, duty: WithholdingDuty) -> tuple[Decimal, Decimal, int]:
+def withholding_practised(
+    year: int, period: str, duty: WithholdingDuty, *, authority: GovernedFactSource
+) -> tuple[Decimal, Decimal, int]:
     """(base, withholding, recipients) the declarant practised in one quarter for one periodic return."""
-    items = tuple(item for item in build_year(year).received_in(period) if item.duty is duty)
+    items = tuple(item for item in build_year(year, authority=authority).received_in(period) if item.duty is duty)
     return (
         sum((item.base for item in items), Decimal("0")),
         sum((item.withholding for item in items), Decimal("0")),
@@ -463,14 +468,14 @@ class ActivityYearOracle:
         return self.income - self.invoiced_expenses - self.reta - self.amortization
 
 
-def activity_year(year: int) -> ActivityYearOracle:
+def activity_year(year: int, *, authority: GovernedFactSource) -> ActivityYearOracle:
     """Activity income and deductible expenses of ``year`` (assets amortized, not expensed)."""
-    scenario = build_year(year)
+    scenario = build_year(year, authority=authority)
     return ActivityYearOracle(
         income=sum((item.base for item in scenario.issued), Decimal("0")),
         invoiced_expenses=sum((item.base for item in scenario.received if item.asset_id is None), Decimal("0")),
         reta=RETA_MONTHLY * len(scenario.reta_months),
-        amortization=sum((asset.charge_for(year) for asset in scenario_assets()), Decimal("0")),
+        amortization=sum((asset.charge_for(year) for asset in scenario_assets(authority=authority)), Decimal("0")),
         withholding_suffered=sum((item.withholding for item in scenario.issued), Decimal("0")),
     )
 

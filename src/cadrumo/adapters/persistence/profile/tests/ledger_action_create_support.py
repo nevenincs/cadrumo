@@ -176,7 +176,9 @@ class CreateManualOutcome:
     purchase_invoice_evidence_id: str
 
 
-def drive_create_manual_transaction(secure_objects: SecureObjectRepository) -> CreateManualOutcome:
+def drive_create_manual_transaction(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> CreateManualOutcome:
     """Build and execute the canonical create-action scenario."""
     transaction_repository, event_repository = repositories(secure_objects)
     # The runtime bucket already carries its own creation event; the outcome
@@ -184,7 +186,7 @@ def drive_create_manual_transaction(secure_objects: SecureObjectRepository) -> C
     prior_event_ids = {event.event_id for event in event_repository.load().for_bucket(BUCKET_ID)}
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
         booked_date=date(2026, 5, 2),
@@ -212,11 +214,9 @@ def drive_create_manual_transaction(secure_objects: SecureObjectRepository) -> C
         invoice_repository=invoice_repository,
     ) as ports:
         result = create_manual_transaction(
-            command,
-            ports=ports,
-            occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=_UTC),
+            command, ports=ports, occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=_UTC), operation=operation
         )
-    reloaded = transaction_repository.load()
+    reloaded = transaction_repository.load(operation=operation)
     persisted = reloaded.get(result.ref.transaction_id)
     assert persisted is not None
     assert tuple(reloaded.transactions) == (result.ref.transaction_id,)

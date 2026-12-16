@@ -22,6 +22,7 @@ from ...core.operations import (
 from ...core.period import Period
 from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from ...domain.iva_compensation.errors import IvaCompensationSeedConflictError
 from ..calculations.iva_compensation_history import is_stated_boundary_period
@@ -145,10 +146,11 @@ def _projection_from_state(
     period: Period,
     state: IvaCompensationPeriodState,
     expected_amount: Decimal,
+    authority: GovernedFactSource,
 ) -> ModeloIvaWalletSeedProjection:
     """Select and validate the small public result from the persisted seed state."""
     _require_seed_target(state, period)
-    _require_seed_authority(state, period, expected_amount)
+    _require_seed_authority(state, period, expected_amount, authority=authority)
     return ModeloIvaWalletSeedProjection(
         profile_id=profile_id,
         period=PublicPeriod.from_period(period),
@@ -168,6 +170,8 @@ def _require_seed_authority(
     state: IvaCompensationPeriodState,
     period: Period,
     expected_amount: Decimal,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     reference = state.registry_snapshot_ref
     if (
@@ -178,7 +182,7 @@ def _require_seed_authority(
         or (
             reference is not None
             and (
-                reference.modelo != form_for_role("iva.periodic")
+                reference.modelo != form_for_role("iva.periodic", authority=authority)
                 or reference.modelo_year != period.filing_year
                 or reference.period != period.registry_token
             )
@@ -241,6 +245,7 @@ class ModeloIvaWalletSeedExecutor:
                     period=period,
                     state=state,
                     expected_amount=Decimal(payload.amount),
+                    authority=operation,
                 )
                 await context.events.phase(_RESULT_PHASE)
                 report = ModeloIvaWalletSeedReport(projection=projection, local_write_performed=True)

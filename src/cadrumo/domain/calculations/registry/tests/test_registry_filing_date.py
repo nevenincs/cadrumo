@@ -44,11 +44,13 @@ def test_registry_filing_date_matches_the_engine_default_date_context(
     snapshot = registry_snapshot("130", filing_year, period, grade=grade)
     assert snapshot.filing_period is not None, "M130 snapshot must carry a typed filing period"
 
-    assert registry_filing_date(filing_year, period) == calculation_filing_date(snapshot.filing_period)
+    assert registry_filing_date(filing_year, period, authority=registry_authority) == calculation_filing_date(
+        snapshot.filing_period, authority=registry_authority
+    )
 
 
 @pytest.mark.parametrize("period", ("1T", "2T", "3T", "4T"))
-def test_registry_filing_date_stays_inside_the_filing_year(period: str) -> None:
+def test_registry_filing_date_stays_inside_the_filing_year(period: str, operation: PinnedAuthorityOperation) -> None:
     """A quarterly context must never fall in the following calendar year.
 
     DISCRIMINATING for 4T only, and SUPPORTING for 1T/2T/3T: the retired map
@@ -64,4 +66,4 @@ def test_registry_filing_date_stays_inside_the_filing_year(period: str) -> None:
     """
     filing_year = filing_year_envelope().horizon
 
-    assert registry_filing_date(filing_year, period).year == filing_year
+    assert registry_filing_date(filing_year, period, authority=operation).year == filing_year

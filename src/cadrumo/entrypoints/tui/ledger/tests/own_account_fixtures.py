@@ -18,6 +18,7 @@ from .....application.ledger.own_account_operation import (
     apply_own_account_request,
 )
 from .....core.errors.hierarchy import RecordedRegisteredError
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.own_accounts import OwnAccountRegister
 from ...account import AccountSessionExpiredError
 
@@ -43,8 +44,9 @@ class _MemoryRegister:
 class MemoryOwnAccountDoor:
     """Apply requests through the application's own action logic; refuse removal as the worker does."""
 
-    def __init__(self) -> None:
-        """Start with an empty register and no recorded requests."""
+    def __init__(self, *, authority: PinnedAuthorityOperation) -> None:
+        """Start with an empty register and no recorded requests, applied under ``authority``."""
+        self._authority = authority
         self.repository = _MemoryRegister()
         self.requests: list[LedgerOwnAccountRequest] = []
         self.expired = False
@@ -65,7 +67,9 @@ class MemoryOwnAccountDoor:
 
     def apply(self, request: LedgerOwnAccountRequest) -> LedgerOwnAccountResult:
         """Apply one request synchronously, for seeding a register before a screen opens."""
-        return apply_own_account_request(request, bucket_id=str(OWN_ACCOUNT_PROFILE_ID), repository=self.repository)
+        return apply_own_account_request(
+            request, bucket_id=str(OWN_ACCOUNT_PROFILE_ID), repository=self.repository, authority=self._authority
+        )
 
 
 __all__ = [

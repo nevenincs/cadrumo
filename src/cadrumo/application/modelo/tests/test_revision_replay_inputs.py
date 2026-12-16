@@ -557,6 +557,7 @@ def _annual_export_snapshot(modelo: str):
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 

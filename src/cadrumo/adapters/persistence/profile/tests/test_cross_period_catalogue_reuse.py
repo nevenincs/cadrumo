@@ -44,9 +44,9 @@ def test_reused_catalogue_preserves_complete_verdict_and_standalone_reads(
             reads[0] += 1
             return load(operation=operation)
 
-        def counted_filings() -> ModeloRecordCatalogue:
+        def counted_filings(*, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
             reads[1] += 1
-            return load_filings()
+            return load_filings(operation=operation)
 
         def counted_reports(*, operation: PinnedAuthorityOperation | None = None) -> VerificationReportCatalogue:
             reads[2] += 1
@@ -57,7 +57,7 @@ def test_reused_catalogue_preserves_complete_verdict_and_standalone_reads(
         monkeypatch.setattr(reports, "load", counted_reports)
         with bundled_indexed_authority().operation() as operation:
             catalogue = calculations.load(operation=operation)
-            filing_catalogue = filings.load()
+            filing_catalogue = filings.load(operation=operation)
             verification_catalogue = reports.load(operation=operation)
             assert reads == [1, 1, 1]
 

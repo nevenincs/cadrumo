@@ -586,7 +586,7 @@ def _haven_fields() -> dict[str, object]:
 
 
 class _EmptyCatalogue:
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return build_invoice_catalogue(())
 
 
@@ -693,7 +693,7 @@ def test_a_derived_no_from_a_none_statement_carries_the_same_records_basis_wordi
     year = filing_year_envelope().horizon
     label = next(
         item.label
-        for item in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31))
+        for item in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31), authority=operation)
         if item.token == _PAYER_FACT
     )
     with isolated_runtime_profile(tmp_path=tmp_path):

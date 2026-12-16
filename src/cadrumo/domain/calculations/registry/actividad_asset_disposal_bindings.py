@@ -30,6 +30,7 @@ from .ledger_binding_validation import (
 from .schema_base import coerce_enum_member
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -154,7 +155,7 @@ def _validate_definition(binding: BindingDefinition) -> None:
     require_ledger_fact(binding, selector.fact, _AMOUNT_FACTS)
 
 
-def validate_activity_asset_disposal_binding(binding: BindingDefinition) -> list[str]:
+def validate_activity_asset_disposal_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate an ``activity_asset_disposal`` binding at registry-build time.
 
     Returns:

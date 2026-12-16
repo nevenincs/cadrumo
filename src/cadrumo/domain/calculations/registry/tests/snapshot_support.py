@@ -14,6 +14,7 @@ from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.hashing import content_hash_hex
 from ..authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from ..authority_component_codec import json_value
+from ..governed_fact_scope import GovernedFactSource
 from ..ids import RevisionId
 from ..schema import ModeloDefinition, RegistrySnapshot
 from ..schema_catalogues import RegistryCatalogues
@@ -106,12 +107,13 @@ def _graded_snapshot(
             revision_id=revision_id,
             grade=grade,
         )
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         return snapshot_build_validated_snapshot(
             modelo,
             catalogues,
             filing_year=filing_year,
             period=period,
+            authority=operation,
             on=on,
             revision_id=revision_id,
             grade=grade,
@@ -145,6 +147,7 @@ def build_snapshot_for_validated_modelo(
     *,
     filing_year: int,
     period: str,
+    authority: GovernedFactSource,
     on: date | None = None,
     revision_id: RevisionId | None = None,
     grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
@@ -155,6 +158,7 @@ def build_snapshot_for_validated_modelo(
         catalogues,
         filing_year=filing_year,
         period=period,
+        authority=authority,
         on=on,
         revision_id=revision_id,
         grade=grade,

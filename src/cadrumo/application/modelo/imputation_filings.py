@@ -31,7 +31,7 @@ def imputation_filings_from_repositories(
         annual_form=form_for_role("renta.annual", authority=authority),
         annual_period_code=StandardPeriodCode.ANNUAL.value,
         load_observation=load_filed,
-        filing_records=filing_repository.load(),
+        filing_records=filing_repository.load(operation=authority),
         authority=authority,
     )
 

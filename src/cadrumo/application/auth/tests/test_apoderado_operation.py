@@ -296,7 +296,9 @@ def _run_real_apoderado(
     with bundled_indexed_authority().operation() as operation:
         repository.records[str(_PROFILE)] = ApoderadoService(
             repository_factory=repository, operation=operation, settings=load_settings()
-        ).prepare_configuration(bucket_id=str(_PROFILE), represented_nif="12345678Z", scope_tokens=("ALL",))
+        ).prepare_configuration(
+            bucket_id=str(_PROFILE), represented_nif="12345678Z", scope_tokens=("ALL",), authority=operation
+        )
 
         def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ApoderadoOperationPorts:
             return ApoderadoOperationPorts(

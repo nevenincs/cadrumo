@@ -250,7 +250,7 @@ def _catalogue(entries: Mapping[str, str]) -> CcaaCatalogue:
 def resolve_ccaa_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CcaaCatalogue:
     """Resolve the selected dated CCAA tax-residence fact."""
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
@@ -260,7 +260,7 @@ def require_ccaa(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CCAA:
     """Project a common-regime CCAA token through the selected facts."""
     return resolve_ccaa_catalogue(effective_date=effective_date, authority=authority).require(value)
@@ -269,7 +269,7 @@ def require_ccaa(
 def ccaa_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[CCAA, ...]:
     """Return the registry-authored CCAA choices in authored order."""
     return resolve_ccaa_catalogue(effective_date=effective_date, authority=authority).choices
@@ -278,7 +278,7 @@ def ccaa_choices(
 def default_ccaa(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CCAA:
     """Return the profile default declared by the CCAA catalogue."""
     return resolve_ccaa_catalogue(effective_date=effective_date, authority=authority).default_token

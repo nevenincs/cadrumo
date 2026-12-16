@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, overload
 from ...core.decimal.constants import ZERO
 from ...core.period import Period
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
@@ -79,6 +80,7 @@ def resolve_category_rule(
     region_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]],
     context: RentaDeductibilityContext,
     profile_year: int,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, CategoryProfile] | CategoryRuleRefusal:
     """Resolve a ledger category and the profile selected for the taxpayer's residence.
 
@@ -98,7 +100,7 @@ def resolve_category_rule(
             "business expense has no spending category; assign it so its deduction rule can run",
         )
     try:
-        category = normalize_spending_category(category_id)
+        category = normalize_spending_category(category_id, authority=authority)
     except RegistryValidationError:
         return CategoryRuleRefusal(
             shared_issue_reasons.UNKNOWN_CATEGORY,
@@ -142,6 +144,7 @@ def classify_renta_transaction(
     activity_key: str,
     criteria: ImputationCriteria | None = None,
     definitive_prorrata_pending: bool = False,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
     """Filter + classify one ledger transaction against the Renta-expense pipeline.
 
@@ -174,7 +177,7 @@ def classify_renta_transaction(
     # Use the EUR projection after rejecting unconverted non-EUR rows, so converted
     # rows contribute their EUR equivalent while EUR rows retain their raw amount.
     eur_amount = effective_eur_amount(transaction)
-    proportion = _renta_business_proportion_or_issue(transaction)
+    proportion = _renta_business_proportion_or_issue(transaction, authority=authority)
     if isinstance(proportion, RentaLedgerAggregationIssue):
         return proportion
     category_profile = _renta_category_profile_or_issue(
@@ -183,6 +186,7 @@ def classify_renta_transaction(
         region_overrides=region_overrides,
         context=context,
         profile_year=resolved_profile_year,
+        authority=authority,
     )
     if isinstance(category_profile, RentaLedgerAggregationIssue):
         return category_profile
@@ -197,6 +201,7 @@ def classify_renta_transaction(
         activity_key=activity_key,
         eur_amount=eur_amount,
         proportion=proportion,
+        authority=authority,
     )
     if isinstance(fact, RentaLedgerAggregationIssue):
         return fact
@@ -213,21 +218,23 @@ def classify_renta_transaction(
             None if fact.invoice_id is None else invoices.get(fact.invoice_id),
             kind=InvoiceKind.RECEIVED,
             criteria=criteria,
+            authority=authority,
         ),
         definitive_prorrata_pending=definitive_prorrata_pending,
+        authority=authority,
     )
 
 
 def _renta_business_proportion_or_issue(
-    transaction: Transaction,
+    transaction: Transaction, *, authority: GovernedFactSource
 ) -> Decimal | RentaLedgerAggregationIssue:
     """Return the annual filing business proportion or its precise refusal."""
     # Annual filing deliberately refuses the actividad marker that quarterly M130
     # accepts, through the shared predicate rather than a second policy copy.
-    proportion = renta_expense_business_proportion(transaction, accept_activity_marker=False)
+    proportion = renta_expense_business_proportion(transaction, accept_activity_marker=False, authority=authority)
     if proportion is not None:
         return proportion
-    if relies_on_activity_marker(transaction):
+    if relies_on_activity_marker(transaction, authority=authority):
         return _renta_transaction_issue(
             transaction,
             RentaLedgerAggregationIssueReason.ACTIVITY_MARKED_PENDING_ANNUAL_REVIEW,
@@ -250,6 +257,7 @@ def _renta_category_profile_or_issue(
     region_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]],
     context: RentaDeductibilityContext,
     profile_year: int,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, CategoryProfile] | RentaLedgerAggregationIssue:
     """Resolve the first-slice category and the profile selected for residence."""
     resolved = resolve_category_rule(
@@ -258,6 +266,7 @@ def _renta_category_profile_or_issue(
         region_overrides=region_overrides,
         context=context,
         profile_year=profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return _renta_transaction_issue(
@@ -278,12 +287,14 @@ def _renta_expense_fact_or_issue(
     activity_key: str,
     eur_amount: Decimal,
     proportion: Decimal,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseFact | RentaLedgerAggregationIssue:
     """Enrich a transaction with invoice evidence and construct its expense fact."""
     evidence_payload = purchase_invoice_evidence_payload(
         invoices=invoices,
         bucket_id=bucket_id,
         transaction=transaction,
+        authority=authority,
     )
     if isinstance(evidence_payload, RentaLedgerAggregationIssue):
         return evidence_payload
@@ -340,6 +351,7 @@ def _renta_observation_or_issue(
     period: Period,
     imputed: date | ImputationUnresolved | None = None,
     definitive_prorrata_pending: bool = False,
+    authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
     """Apply filing-period and deductibility gates to one validated fact."""
     if isinstance(imputed, ImputationUnresolved):
@@ -358,7 +370,7 @@ def _renta_observation_or_issue(
             f"the definitive IVA prorrata of {period.filing_year} is not registered, "
             "so the part of this row's IVA that joins the expense is not known",
         )
-    result = evaluate_renta_deductibility(fact, profile, context)
+    result = evaluate_renta_deductibility(fact, profile, context, authority=authority)
     if result.status is not RentaDeductibilityStatus.ELIGIBLE:
         return _renta_transaction_issue(
             transaction,
@@ -366,7 +378,9 @@ def _renta_observation_or_issue(
             result.reason,
         )
     try:
-        return build_renta_deductible_expense_observation(fact, result, tax_year=period.filing_year, imputed_on=imputed)
+        return build_renta_deductible_expense_observation(
+            fact, result, tax_year=period.filing_year, imputed_on=imputed, authority=authority
+        )
     except RentaRegularizationUnroutedError as exc:
         return _renta_transaction_issue(
             transaction,

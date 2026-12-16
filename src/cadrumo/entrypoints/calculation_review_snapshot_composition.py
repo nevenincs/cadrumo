@@ -86,7 +86,7 @@ def load_calculation_review_snapshot(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     selection = _review_selection(revision, profile_id, operation)
     filing_record = _selected_filing_record(
-        bundle.filing.load().records.values(), revision, unit.work_unit_id, filing_record_id
+        bundle.filing.load(operation=operation).records.values(), revision, unit.work_unit_id, filing_record_id
     )
     return build_calculation_review_snapshot(
         selection=selection,

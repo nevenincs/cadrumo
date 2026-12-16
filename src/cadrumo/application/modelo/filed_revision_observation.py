@@ -58,6 +58,7 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.calculation_revision_amendment import filing_declaration_kind_for_amendment
@@ -118,6 +119,7 @@ def require_filing_result_disposition(
     *,
     work_unit: WorkUnit,
     result_disposition: ResultDisposition | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a Modelo 303 filing whose result disposition was never resolved.
 
@@ -134,7 +136,7 @@ def require_filing_result_disposition(
     copies of the condition would be two authorities on when a filing is
     under-declared, and they would drift.
     """
-    if work_unit.modelo == form_for_role("iva.periodic") and result_disposition is None:
+    if work_unit.modelo == form_for_role("iva.periodic", authority=authority) and result_disposition is None:
         raise local_observation_refusal(
             FilingImportRefusalCause.RESULT_DISPOSITION,
             translated_message="errors.error.error_modelos",
@@ -198,7 +200,7 @@ def prepare_filed_revision_observation(
         if projects_iva_history
         else None
     )
-    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition)
+    require_filing_result_disposition(work_unit=work_unit, result_disposition=result_disposition, authority=operation)
     local_filing_locator = f"local-filing:{filing_record_id or key}"
     disposition_projection = (
         ResultDispositionProjection(

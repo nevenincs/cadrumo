@@ -86,6 +86,7 @@ def _state(persona: MaterialisedPersona, statements: tuple[tuple[str, int, str |
         door=ProfileFactWriteDoor.MANAGER_IMPUTATION_ELECTION,
         expected_record=load_profile_record(persona.world),
         profile_decode_context=persona.world.operation.profile_decode_context(),
+        authority=persona.world.operation,
     )
 
 

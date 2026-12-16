@@ -14,6 +14,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_profile_facts
 from cadrumo.application.user_profile.validation import reject_invalid_profile_facts
@@ -115,6 +117,7 @@ def seed_persona_profile(
                 merged,
                 require_complete=True,
                 schema=operation.profile_decode_context().schema,
+                authority=pinned_operation_for_tests(),
             )
         record = create_user_profile_record(
             setup_state=ProfileSetupState.COMPLETE if complete else ProfileSetupState.INCOMPLETE,

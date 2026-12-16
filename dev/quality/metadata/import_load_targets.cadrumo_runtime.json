@@ -143,6 +143,7 @@
         "cadrumo_runtime.host.door_key_sessions",
         "cadrumo_runtime.host.enrollment_connections",
         "cadrumo_runtime.host.enrollment_offer",
+        "cadrumo_runtime.host.first_operation_models",
         "cadrumo_runtime.host.frontend",
         "cadrumo_runtime.host.frontend.cli",
         "cadrumo_runtime.host.frontend.cli.app",

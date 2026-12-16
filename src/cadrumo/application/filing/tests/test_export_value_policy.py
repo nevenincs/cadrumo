@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -188,6 +189,7 @@ def test_verifier_projects_expected_values_by_record_and_field_identity() -> Non
         draft=_draft(checkbox=True, year=2026),
         payload=b"126",
         schema_provider=_filing_schema_provider(),
+        authority=pinned_operation_for_tests(),
     )
 
     assert mismatched == ()
@@ -201,6 +203,7 @@ def test_verifier_detects_transformed_value_drift(payload: bytes, expected_misma
         draft=_draft(checkbox=True, year=2026),
         payload=payload,
         schema_provider=_filing_schema_provider(),
+        authority=pinned_operation_for_tests(),
     )
 
     assert mismatched == (expected_mismatch,)

@@ -17,7 +17,7 @@ from ....core.decimal.grammar import try_parse_canonical_decimal
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ....core.i18n.render import tr
 from ....core.parsing.dates import require_iso8601_date_unless_blank
-from ....domain.invoices.business_premises import SituacionInmueble, require_situacion_inmueble
+from ....domain.invoices.business_premises import SituacionInmueble
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
@@ -220,7 +220,8 @@ def _entry_amounts(values: dict[str, str]) -> tuple[dict[str, Decimal | None], l
 
 
 def _situacion_choice(value: object) -> SituacionInmueble | None:
-    return require_situacion_inmueble(value) if isinstance(value, str) else None
+    # The select offers the enum's own values, so the member is chosen without reading the registry.
+    return SituacionInmueble(value) if isinstance(value, str) else None
 
 
 def _build_invoice_entry(

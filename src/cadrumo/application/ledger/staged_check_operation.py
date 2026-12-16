@@ -14,6 +14,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -38,12 +39,14 @@ from .staged_check_contracts import (
 from .transaction_repository import transaction_catalogue_repository
 
 
-def _named_rows(request: LedgerStagedCheckRequest, *, bucket_id: str) -> TransactionCatalogue | None:
+def _named_rows(
+    request: LedgerStagedCheckRequest, *, bucket_id: str, operation: PinnedAuthorityOperation
+) -> TransactionCatalogue | None:
     """Decrypt only the rows the request names; an unknown id is simply absent."""
     if not request.rows:
         return None
     repository = transaction_catalogue_repository(bucket_id=bucket_id)
-    return repository.load_by_ids(row.transaction_id for row in request.rows)
+    return repository.load_by_ids((row.transaction_id for row in request.rows), operation=operation)
 
 
 class LedgerStagedCheckExecutor:
@@ -73,7 +76,7 @@ class LedgerStagedCheckExecutor:
         await context.events.phase(LEDGER_STAGED_CHECK_OPERATION_DEFINITION_ID)
 
         def answer() -> LedgerStagedCheckResult:
-            catalogue = _named_rows(payload, bucket_id=bucket_id)
+            catalogue = _named_rows(payload, bucket_id=bucket_id, operation=context.authority_operation)
             transactions = dict(catalogue.transactions) if catalogue is not None else {}
             return check_staged_work(
                 payload,
@@ -96,7 +99,7 @@ class LedgerStagedCheckExecutor:
         ports = self._ports(bucket_id=bucket_id, operation=operation)
         if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        return ports.invoice_repository.load()
+        return ports.invoice_repository.load(operation=operation)
 
 
 def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

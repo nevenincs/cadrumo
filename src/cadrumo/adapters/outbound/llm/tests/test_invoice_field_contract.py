@@ -21,7 +21,6 @@ See Also:
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 import re
@@ -111,7 +110,11 @@ class TestCompiledEnumerationsComeFromTheRegistry:
             }
             # The zero slot is a permanent registry declaration rather than a dated
             # schedule row, so it is read from the slot catalogue.
-            zero = iva_rate_percentage(resolve_iva_rate_slot(Decimal("0"), period.end_date, authority=operation), period.end_date, authority=operation)
+            zero = iva_rate_percentage(
+                resolve_iva_rate_slot(Decimal("0"), period.end_date, authority=operation),
+                period.end_date,
+                authority=operation,
+            )
             if zero is not None:
                 expected_rates.add(zero * Decimal("100"))
             expected = sorted(expected_rates)
@@ -127,7 +130,7 @@ class TestCompiledEnumerationsComeFromTheRegistry:
 
         expected = sorted(
             rate * Decimal("100")
-            for rate in statutory_activity_retencion_rates(effective_date=_HORIZON_ANNUAL.end_date)
+            for rate in statutory_activity_retencion_rates(effective_date=_HORIZON_ANNUAL.end_date, authority=operation)
         )
 
         assert list(compiled.retencion_rate_pcts) == expected
@@ -242,7 +245,7 @@ class TestTheNoPrintedTaxLineAsksThePaperQuestion:
         self, category: IvaCategory, *, operation: PinnedAuthorityOperation
     ) -> None:
         """Fixture anchor: pinned by member, so a rename cannot pass this vacuously."""
-        assert category in registry_category_projection("no_printed_tax", effective_date=_ON_DATE)
+        assert category in registry_category_projection("no_printed_tax", effective_date=_ON_DATE, authority=operation)
         assert category.value.replace("_", " ") in _compiled(operation=operation)
 
     def test_the_line_enumerates_the_derived_set_exactly(self, *, operation: PinnedAuthorityOperation) -> None:
@@ -252,7 +255,8 @@ class TestTheNoPrintedTaxLineAsksThePaperQuestion:
         rendered = text[text.index(opening) + len(opening) : text.index(").")]
 
         assert set(rendered.split(", ")) == {
-            c.value.replace("_", " ") for c in registry_category_projection("no_printed_tax", effective_date=_ON_DATE)
+            c.value.replace("_", " ")
+            for c in registry_category_projection("no_printed_tax", effective_date=_ON_DATE, authority=operation)
         }
 
 

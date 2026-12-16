@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
 from cadrumo.domain.calculations.registry.queries import RegistryQueryService
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, latest_period_end
@@ -29,11 +29,11 @@ _DEVENGO_DATE = latest_period_end()
 _FILING_PERIOD = latest_period_end()
 
 
-@pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    """The authority operation the runtime holds, passed to code that reads a form fact."""
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _registry_target_for(observation: CasillaObservation) -> str:
@@ -61,11 +61,12 @@ class TestCalculateArt7pExemption:
         waters_type="international",
     )
 
-    def test_observation_targets_renta_exenta_casilla(self) -> None:
+    def test_observation_targets_renta_exenta_casilla(self, pinned_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_art_7p_exemption(
             annual_salary=Decimal("36500"),
             qualifying_days=100,
             facts=self._BASE_FACTS,
+            authority=pinned_operation,
             filing_period=_FILING_PERIOD,
         )
         assert obs.casilla_id == _registry_target_for(obs)
@@ -79,10 +80,11 @@ class TestCalculateRebecaExemption:
         vessel_registry="REBECA",
     )
 
-    def test_observation_targets_renta_exenta_casilla(self) -> None:
+    def test_observation_targets_renta_exenta_casilla(self, pinned_operation: PinnedAuthorityOperation) -> None:
         obs = calculate_rebeca_exemption(
             gross_navigation_income=Decimal("30000"),
             facts=self._REBECA_FACTS,
+            authority=pinned_operation,
             devengo_date=_DEVENGO_DATE,
         )
         assert obs.casilla_id == _registry_target_for(obs)

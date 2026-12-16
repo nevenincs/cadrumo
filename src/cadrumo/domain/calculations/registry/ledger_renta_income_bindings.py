@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING, Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel, model_validator
@@ -48,6 +49,7 @@ from .ledger_binding_validation import (
 from .quantity_screen_enrolment import assert_quantity_readers_cover_independent_facts, independent_quantity_facts
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 
@@ -139,14 +141,16 @@ class LedgerRentaIncomeProvider(BaseModel):
 _RENTA_INCOME_ROLE = "renta_income_ledger.modelos"
 
 
-def validate_ledger_renta_income_aggregation_binding_definition(binding: BindingDefinition) -> None:
+def validate_ledger_renta_income_aggregation_binding_definition(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> None:
     """Validate a ``ledger_renta_income_aggregation`` binding definition."""
     selector = ledger_binding_selector(
         binding,
         BindingSourceKind.LEDGER_RENTA_INCOME_AGGREGATION,
         LedgerRentaIncomeProvider,
     )
-    allowed = forms_for_role(_RENTA_INCOME_ROLE)
+    allowed = forms_for_role(_RENTA_INCOME_ROLE, authority=authority)
     if selector.modelo not in allowed:
         raise RegistryValidationError(
             f"binding {binding.id!r}: ledger_renta_income_aggregation modelo must be one of {sorted(allowed)!r}",
@@ -713,7 +717,9 @@ def ledger_renta_withholding_value_outcomes(
     return outcomes
 
 
-def validate_ledger_renta_income_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_renta_income_aggregation_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``ledger_renta_income_aggregation`` binding at registry-build time.
 
     Accumulating ``list[str]`` validator over :class:`LedgerRentaIncomeProvider`;
@@ -724,7 +730,7 @@ def validate_ledger_renta_income_aggregation_binding(binding: BindingDefinition)
     return ledger_binding_build_diagnostics(
         binding,
         LedgerRentaIncomeProvider,
-        validate_ledger_renta_income_aggregation_binding_definition,
+        partial(validate_ledger_renta_income_aggregation_binding_definition, authority=authority),
     )
 
 

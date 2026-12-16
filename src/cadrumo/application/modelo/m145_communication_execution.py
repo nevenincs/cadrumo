@@ -540,11 +540,13 @@ class M145CommunicationExecutor:
         effect: OperationEffect,
     ) -> str:
         if isinstance(value, M145CommunicationRecord):
-            projected: M145CommunicationOutputProjection = M145CommunicationRecordProjection.from_record(value)
+            projected: M145CommunicationOutputProjection = M145CommunicationRecordProjection.from_record(
+                value, authority=context.authority_operation
+            )
         elif isinstance(value, M145CommunicationValidationResult):
-            projected = M145CommunicationValidationProjection.from_result(value)
+            projected = M145CommunicationValidationProjection.from_result(value, authority=context.authority_operation)
         else:
-            projected = M145CommunicationExportProjection.from_result(value)
+            projected = M145CommunicationExportProjection.from_result(value, authority=context.authority_operation)
         require_m145_communication_projection_kind(operation_id, projected)
         result = M145CommunicationOperationResult(
             profile_id=profile_id,

@@ -335,7 +335,9 @@ def _load_clean_state_repositories(
 ) -> _CleanStateRepositories:
     """Load all persistence inputs once for a clean-state evaluation."""
     return _CleanStateRepositories(
-        filing_catalogue=filing_repository.load() if filing_catalogue is None else filing_catalogue,
+        filing_catalogue=(
+            filing_repository.load(operation=operation) if filing_catalogue is None else filing_catalogue
+        ),
         calculation_catalogue=(
             calculation_repository.load(operation=operation) if calculation_catalogue is None else calculation_catalogue
         ),

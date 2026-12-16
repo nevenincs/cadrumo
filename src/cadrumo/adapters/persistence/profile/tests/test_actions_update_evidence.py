@@ -31,6 +31,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.errors import TransactionValidationError
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     purchase_invoice,
@@ -41,9 +42,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 
 def _seed_transaction_and_invoice(
-    secure_objects: SecureObjectRepository,
-    *,
-    idempotency_key: str,
+    secure_objects: SecureObjectRepository, *, idempotency_key: str, operation: PinnedAuthorityOperation
 ):
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
@@ -54,7 +53,7 @@ def _seed_transaction_and_invoice(
         bucket_event_repository=event_repository,
     ) as ports:
         purchase_evidence = purchase_invoice()
-        invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+        invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
@@ -66,12 +65,13 @@ def _seed_transaction_and_invoice(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
     return transaction_repository, event_repository, invoice_repository, purchase_evidence, created
 
 
 def test_attach_manual_transaction_evidence_attaches_and_emits_event(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     (
         transaction_repository,
@@ -79,7 +79,7 @@ def test_attach_manual_transaction_evidence_attaches_and_emits_event(
         invoice_repository,
         purchase_evidence,
         created,
-    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="attach-emits")
+    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="attach-emits", operation=authority_operation)
 
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -95,6 +95,7 @@ def test_attach_manual_transaction_evidence_attaches_and_emits_event(
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
 
     assert attached.transaction.purchase_invoice_evidence_id == purchase_evidence.invoice_id
@@ -112,7 +113,7 @@ def test_attach_manual_transaction_evidence_attaches_and_emits_event(
 
 
 def test_update_manual_transaction_refuses_direct_evidence_change(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     (
         transaction_repository,
@@ -120,7 +121,9 @@ def test_update_manual_transaction_refuses_direct_evidence_change(
         invoice_repository,
         purchase_evidence,
         created,
-    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="direct-evidence-refused")
+    ) = _seed_transaction_and_invoice(
+        secure_objects, idempotency_key="direct-evidence-refused", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError) as exc_info,
@@ -151,7 +154,7 @@ def test_update_manual_transaction_refuses_direct_evidence_change(
 
     assert "aeat app ledger attach" in str(exc_info.value)
     # On-disk state unchanged: still evidence-free, no attach event emitted.
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     events = event_repository.load().for_bucket(BUCKET_ID)
@@ -159,7 +162,7 @@ def test_update_manual_transaction_refuses_direct_evidence_change(
 
 
 def test_update_manual_transaction_fields_refuses_evidence_patch(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     (
         transaction_repository,
@@ -167,7 +170,9 @@ def test_update_manual_transaction_fields_refuses_evidence_patch(
         _invoice_repository,
         purchase_evidence,
         created,
-    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="patch-evidence-refused")
+    ) = _seed_transaction_and_invoice(
+        secure_objects, idempotency_key="patch-evidence-refused", operation=authority_operation
+    )
 
     with (
         pytest.raises(TransactionValidationError) as exc_info,
@@ -189,13 +194,13 @@ def test_update_manual_transaction_fields_refuses_evidence_patch(
         )
 
     assert "aeat app ledger attach" in str(exc_info.value)
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
 
 
 def test_generic_field_edit_preserves_existing_evidence(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     # A non-evidence edit on a row that already carries evidence must succeed and
     # preserve the evidence verbatim (the guard fires only on an evidence change).
@@ -205,7 +210,9 @@ def test_generic_field_edit_preserves_existing_evidence(
         invoice_repository,
         purchase_evidence,
         created,
-    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="edit-preserves-evidence")
+    ) = _seed_transaction_and_invoice(
+        secure_objects, idempotency_key="edit-preserves-evidence", operation=authority_operation
+    )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -220,6 +227,7 @@ def test_generic_field_edit_preserves_existing_evidence(
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
 
     with ledger_ports_for_test(
@@ -239,7 +247,7 @@ def test_generic_field_edit_preserves_existing_evidence(
         )
 
     assert edited.transaction.purchase_invoice_evidence_id == purchase_evidence.invoice_id
-    persisted = transaction_repository.load().get(edited.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(edited.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id == purchase_evidence.invoice_id
 
@@ -257,7 +265,7 @@ def test_bulk_classify_columns_never_carry_evidence_fields() -> None:
 
 
 def test_invoice_linkage_does_not_mutate_evidence(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     # link_manual_transaction_invoice establishes an invoice-only relationship;
     # it must leave the transaction's evidence link untouched.
@@ -267,7 +275,9 @@ def test_invoice_linkage_does_not_mutate_evidence(
         invoice_repository,
         purchase_evidence,
         created,
-    ) = _seed_transaction_and_invoice(secure_objects, idempotency_key="link-no-evidence-mutation")
+    ) = _seed_transaction_and_invoice(
+        secure_objects, idempotency_key="link-no-evidence-mutation", operation=authority_operation
+    )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -282,6 +292,7 @@ def test_invoice_linkage_does_not_mutate_evidence(
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
     events_before = [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)]
 
@@ -298,11 +309,12 @@ def test_invoice_linkage_does_not_mutate_evidence(
             invoice_id=purchase_evidence.invoice_id,
             actor="operator-B",
             ports=ports,
+            operation=authority_operation,
         )
 
     assert linked.invoice_id == purchase_evidence.invoice_id
     assert created.ref.transaction_id in linked.invoice.linked_transaction_ids
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     # Evidence preserved verbatim.
     assert persisted.purchase_invoice_evidence_id == purchase_evidence.invoice_id
@@ -316,7 +328,7 @@ def test_invoice_linkage_does_not_mutate_evidence(
 
 
 def test_failed_attach_leaves_transaction_and_history_unchanged(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     # An attach naming an unknown evidence id must refuse BEFORE any write: the
     # transaction stays evidence-free, provenance stays empty, and no attach event
@@ -339,6 +351,7 @@ def test_failed_attach_leaves_transaction_and_history_unchanged(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
 
     with (
@@ -357,9 +370,10 @@ def test_failed_attach_leaves_transaction_and_history_unchanged(
             actor="operator-B",
             ports=ports,
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     assert persisted.evidence_provenance == ()
@@ -368,7 +382,7 @@ def test_failed_attach_leaves_transaction_and_history_unchanged(
 
 
 def test_failed_invoice_link_leaves_transaction_and_history_unchanged(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     # A link naming an unknown invoice must refuse BEFORE any catalogue write.
     transaction_repository, event_repository = repositories(secure_objects)
@@ -390,6 +404,7 @@ def test_failed_invoice_link_leaves_transaction_and_history_unchanged(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 1, 8, 0, tzinfo=UTC),
+            operation=authority_operation,
         )
 
     with (
@@ -408,9 +423,10 @@ def test_failed_invoice_link_leaves_transaction_and_history_unchanged(
             invoice_id="unknown-invoice-id",
             actor="operator-B",
             ports=ports,
+            operation=authority_operation,
         )
 
-    persisted = transaction_repository.load().get(created.ref.transaction_id)
+    persisted = transaction_repository.load(operation=authority_operation).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.purchase_invoice_evidence_id is None
     events = event_repository.load().for_bucket(BUCKET_ID)

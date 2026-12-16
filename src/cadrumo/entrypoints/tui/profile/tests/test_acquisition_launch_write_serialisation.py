@@ -21,6 +21,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 from textual.widgets import Button
 
 from .....adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -62,7 +63,7 @@ def _persist_not_exercised(path: str, value: str, revision: int, digest: str) ->
 
 def _build_overview() -> ProfileOverview:
     # Registration and the overview both validate facts against registry authority.
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
         enrolled = register_profile_with_credentials(
             label="Acquisition serialisation subject",
@@ -70,6 +71,7 @@ def _build_overview() -> ProfileOverview:
             facts=(),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=enrolled.profile_id,
@@ -79,7 +81,7 @@ def _build_overview() -> ProfileOverview:
         record = ProfileRecordRepository.for_current_session(
             UUID(enrolled.profile_id), profile_decode_context=_profile_decode_context_for_test
         ).load(UUID(enrolled.profile_id))
-        return build_profile_overview(record, schema=profile_authority_contexts()[1].schema)
+        return build_profile_overview(record, schema=profile_authority_contexts()[1].schema, authority=operation)
 
 
 def _screen(launch: _LaunchRecord) -> ProfileManagerScreen:

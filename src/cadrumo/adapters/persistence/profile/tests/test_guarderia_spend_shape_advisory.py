@@ -36,6 +36,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
 from .....application.modelo.calculation_diagnostics import collect_bucket_aggregation_advisory_diagnostics
@@ -44,6 +45,7 @@ from .....application.modelo.tests.advisory_diagnostic_repositories import advis
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.contribuyente.descendant import DescendantInfo
 from .....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -93,8 +95,10 @@ def _revision(modelo: str = Modelo("100").value, period_token: str = _ANNUAL_PER
     return published_authority_operation().snapshot(modelo, filing_year=_FILING_YEAR, period=period_token).revision
 
 
-def _write(*descendants: DescendantInfo) -> None:
-    facts = [UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants))]
+def _write(*descendants: DescendantInfo, authority: GovernedFactSource) -> None:
+    facts = [
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants), authority=authority)
+    ]
     set_active_test_profile_facts(tuple(facts))
 
 
@@ -132,7 +136,7 @@ def _monthly(raw: str) -> tuple[GuarderiaMonthSpend, ...]:
 
 
 def test_fires_for_an_annual_only_figure_in_the_turning_three_period() -> None:
-    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     diagnostics = _collect()
 
@@ -149,7 +153,7 @@ def test_the_message_names_the_descendant_the_key_and_the_certificate() -> None:
     the ones on the certificate they already hold, because those are what the
     centre determined and reported.
     """
-    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     message = operator_text(_collect()[0])
 
@@ -164,7 +168,7 @@ def test_it_reaches_the_operator_through_the_coordinator() -> None:
     This drives the coordinator rather than the collector, so removing the
     wiring line fails here — which is what the direct cases above cannot catch.
     """
-    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
     with bundled_indexed_authority().operation() as operation:
@@ -206,6 +210,7 @@ def test_silent_when_the_monthly_detail_is_already_on_record() -> None:
             gastos_guarderia_mensuales=_monthly("5-8:210"),
             segundo_ciclo_infantil_inicio_mes=9,
         ),
+        authority=pinned_operation_for_tests(),
     )
 
     assert _collect() == ()
@@ -213,14 +218,14 @@ def test_silent_when_the_monthly_detail_is_already_on_record() -> None:
 
 def test_silent_for_a_child_under_three_for_the_whole_period() -> None:
     """No birthday to apportion across, so an annual total is sufficient."""
-    _write(DescendantInfo(birth_date=_UNDER_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_UNDER_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     assert _collect() == ()
 
 
 def test_silent_for_a_child_past_the_extension() -> None:
     """Nothing counts for them in any shape, so no shape would help."""
-    _write(DescendantInfo(birth_date=_PAST_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_PAST_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     assert _collect() == ()
 
@@ -231,7 +236,7 @@ def test_silent_when_no_guarderia_spend_was_declared_at_all() -> None:
     This is the majority household. Firing here would make the message ordinary
     noise, which is how an advisory stops being read.
     """
-    _write(DescendantInfo(birth_date=_TURNS_THREE))
+    _write(DescendantInfo(birth_date=_TURNS_THREE), authority=pinned_operation_for_tests())
 
     assert _collect() == ()
 
@@ -244,6 +249,7 @@ def test_silent_for_a_non_cohabiting_child() -> None:
             convive_con_contribuyente=False,
             gastos_guarderia_euros=2400,
         ),
+        authority=pinned_operation_for_tests(),
     )
 
     assert _collect() == ()
@@ -251,7 +257,7 @@ def test_silent_for_a_non_cohabiting_child() -> None:
 
 def test_silent_for_another_modelo() -> None:
     """Only Modelo 100 declares the Art. 81.2 increase."""
-    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400))
+    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400), authority=pinned_operation_for_tests())
 
     assert _collect(modelo=Modelo("303").value, period_token=_QUARTERLY_PERIOD) == ()
 
@@ -261,6 +267,7 @@ def test_it_names_every_affected_child_in_a_mixed_household() -> None:
     _write(
         DescendantInfo(birth_date=_UNDER_THREE, gastos_guarderia_euros=600),
         DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400),
+        authority=pinned_operation_for_tests(),
     )
 
     message = _collect()[0].message
@@ -283,7 +290,10 @@ def test_the_undeclared_second_cycle_month_reaches_the_operator() -> None:
     recoverable rather than silent, and it is the one the domain predicate alone
     does not give: a predicate nothing emits reaches nobody.
     """
-    _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_mensuales=_monthly("5-8:210")))
+    _write(
+        DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_mensuales=_monthly("5-8:210")),
+        authority=pinned_operation_for_tests(),
+    )
 
     kinds = {diagnostic.source_kind for diagnostic in _collect()}
 
@@ -298,6 +308,7 @@ def test_the_month_advisory_is_silent_once_the_month_is_declared() -> None:
             gastos_guarderia_mensuales=_monthly("5-8:210"),
             segundo_ciclo_infantil_inicio_mes=9,
         ),
+        authority=pinned_operation_for_tests(),
     )
 
     kinds = {diagnostic.source_kind for diagnostic in _collect()}
@@ -311,7 +322,10 @@ def test_the_month_advisory_is_silent_for_a_child_who_never_turns_three() -> Non
     Pins the advisory against the noise failure: a guardería question asked on
     every filing is what teaches operators to stop reading the channel.
     """
-    _write(DescendantInfo(birth_date=_UNDER_THREE, gastos_guarderia_mensuales=_monthly("5-8:210")))
+    _write(
+        DescendantInfo(birth_date=_UNDER_THREE, gastos_guarderia_mensuales=_monthly("5-8:210")),
+        authority=pinned_operation_for_tests(),
+    )
 
     kinds = {diagnostic.source_kind for diagnostic in _collect()}
 

@@ -132,11 +132,13 @@ from .third_party_declaration_roles import resolve_third_party_declaration_role_
 def _hydrate_applicability_exclusion(
     fragment: ApplicabilityExclusionDefinition,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicabilityExclusion:
     """Hydrate one exclusion, refusing a declared-no reading of a fact that cannot tell no from unanswered."""
     selected = require_governed_fact_authority(authority, subject="applicability rule exclusion hydration")
-    payer_fact = resolve_payer_fact(fragment.payer_fact) if fragment.payer_fact is not None else None
+    payer_fact = (
+        resolve_payer_fact(fragment.payer_fact, authority=selected) if fragment.payer_fact is not None else None
+    )
     three_state = payer_fact is not None and payer_fact_is_three_state(payer_fact)
     if payer_fact is not None and not three_state and not fragment.payer_fact_declared:
         raise RegistryValidationError(
@@ -168,7 +170,7 @@ def hydrate_applicability_rule(
     modelo: Modelo,
     fragment: ApplicabilityRuleDefinition,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ModeloApplicabilityRule:
     """Hydrate a registry-authored applicability fragment into the runtime rule.
 
@@ -216,7 +218,7 @@ def hydrate_applicability_rule(
             applicable_iva_regimes=frozenset(
                 require_iva_regime(value, authority=selected) for value in fragment.applicable_iva_regimes
             ),
-            required_payer_fact=resolve_payer_fact(fragment.required_payer_fact)
+            required_payer_fact=resolve_payer_fact(fragment.required_payer_fact, authority=selected)
             if fragment.required_payer_fact is not None
             else None,
             applicable_reason=fragment.applicable_reason,
@@ -457,7 +459,7 @@ def modelo_requires_iva_regime(modelo: str, *, operation: PinnedAuthorityOperati
 def taxpayer_model_required_facts(
     entity_type: str | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[TaxpayerModelFact, ...]:
     """Return every fact the taxpayer model needs, given the declared entity type.
 
@@ -480,7 +482,7 @@ def undeclared_taxpayer_model_facts(
     entity_type: str | None,
     irpf_income_categories: Collection[object],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[TaxpayerModelFact, ...]:
     """Return the taxpayer-model facts the profile has not stated, all of them, in profile order."""
     stated = {
@@ -493,7 +495,7 @@ def undeclared_taxpayer_model_facts(
 def taxpayer_model_is_declared(
     profile: TaxpayerProfile,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the profile carries a usable taxpayer model.
 
@@ -514,7 +516,7 @@ def taxpayer_model_is_declared(
     )
 
 
-def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
+def derive_tax_route(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> TaxRoute:
     """Return the tax branch ``profile`` routes to.
 
     The routing contract: the ``entity_type`` axis selects the tax. A
@@ -529,6 +531,7 @@ def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
     Args:
         profile: The :class:`TaxpayerProfile` whose ``entity_type``
             axis selects the tax branch.
+        authority: The governed-fact authority declaring the entity tokens.
 
     Returns:
         The :class:`TaxRoute` branch the profile's ``entity_type``
@@ -537,7 +540,7 @@ def derive_tax_route(profile: TaxpayerProfile) -> TaxRoute:
     """
     if profile.entity_type is None:
         return TaxRoute.INCOMPLETE
-    return tax_route_for_entity_type(profile.entity_type)
+    return tax_route_for_entity_type(profile.entity_type, authority=authority)
 
 
 def derive_modelo_applicability(
@@ -593,7 +596,7 @@ def derive_modelo_applicability(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
     """
-    beckham_window_active = profile.beckham_window_active(reference_date)
+    beckham_window_active = profile.beckham_window_active(reference_date, authority=operation)
     if verdicts is None or modelo == form_for_role(_IS_INSTALMENT_ROLE, authority=operation):
         return _derived_modelo_applicability(
             profile,
@@ -691,7 +694,7 @@ def _derived_modelo_applicability(
     return applicability
 
 
-def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile) -> bool | None:
+def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool | None:
     """Whether the taxpayer files actividad-económica pagos fraccionados (130/131).
 
     Reads the :class:`TaxpayerProfile` income-category declarations. ``True``
@@ -703,7 +706,7 @@ def derive_taxpayer_files_economic_activity(profile: TaxpayerProfile) -> bool | 
     """
     if not profile.irpf_income_categories:
         return None
-    return irpf_income_category_actividad_economica_token() in profile.irpf_income_categories
+    return irpf_income_category_actividad_economica_token(authority=authority) in profile.irpf_income_categories
 
 
 __all__ = [

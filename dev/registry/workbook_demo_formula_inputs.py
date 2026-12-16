@@ -2,22 +2,31 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from decimal import Decimal
 
 from cadrumo.application.storage.calc_sheets.records import (
     OperatorInput,
     OperatorInputs,
 )
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.schema import RegistrySnapshot
 
 from .workbook_demo_cases import DemoCase, demonstrates_sector_deductions, newest_edition_id, oldest_edition_id
 from .workbook_demo_formula_graph import scenario_leaves
 
 InputValues = dict[str, Decimal | str | bool | None]
+FormulaSeed = Callable[[RegistrySnapshot, DemoCase, InputValues, dict[str, Decimal], set[str]], None]
 
 
 def _seed_130(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update(
         {
@@ -38,7 +47,11 @@ def text_bindings(snapshot: RegistrySnapshot, case: DemoCase) -> dict[str, str]:
 
 
 def _seed_303(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
 ) -> None:
     if case.period == "4T" and any(formula.target_casilla_id == "88" for formula in snapshot.revision.formulas):
         annual_leaves, annual_bindings = scenario_leaves(snapshot, "88")
@@ -57,9 +70,15 @@ def _seed_303(
 
 
 def _seed_390(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
-    if demonstrates_sector_deductions(case):
+    if demonstrates_sector_deductions(case, authority=authority):
         for group in range(1, 4):
             target = f"iva.anual.sector-diferenciado-{group}.suma-deducciones"
             group_leaves, group_bindings = scenario_leaves(snapshot, target)
@@ -88,7 +107,13 @@ def _seed_390(
 
 
 def _seed_222(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update(
         {
@@ -105,13 +130,13 @@ def _seed_222(
     )
     if case.modelo == "222":
         values["decl.ejercicio"] = Decimal(case.filing_year)
-        if case.revision != newest_edition_id(case.modelo):
+        if case.revision != newest_edition_id(case.modelo, authority=authority):
             # Historical 222 derives both the total base and second tier.
             # Supply their upstream accounting result, not computed boxes.
             values.pop("19")
             values.pop("23")
             values["04"] = Decimal("30000")
-    if case.revision == newest_edition_id(case.modelo):
+    if case.revision == newest_edition_id(case.modelo, authority=authority):
         values.update(
             {
                 "19": Decimal("100000"),
@@ -126,7 +151,13 @@ def _seed_222(
 
 
 def _seed_122(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     for family in ("descendientes", "ascendientes", "conyuge", "familia-numerosa", "ascendiente-dos-hijos"):
         values[f"{family}.deduccion"] = Decimal("0")
@@ -143,7 +174,13 @@ def _seed_122(
 
 
 def _seed_136(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update({"01": Decimal("100000"), "02": Decimal("100000"), "03": Decimal("40000"), "06": Decimal("0")})
     values.update(
@@ -165,15 +202,27 @@ def _seed_136(
 
 
 def _seed_131(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update({"01": Decimal("20000"), "02": Decimal("400"), "03": Decimal("10000"), "08": Decimal("20")})
 
 
 def _seed_123(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
-    if case.revision == oldest_edition_id("123"):
+    if case.revision == oldest_edition_id("123", authority=authority):
         values.update({"01": Decimal("3"), "02": Decimal("10000"), "03": Decimal("1900"), "04": Decimal("0")})
     else:
         values.update(
@@ -190,9 +239,15 @@ def _seed_123(
 
 
 def _seed_216(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
-    if case.revision == oldest_edition_id("216"):
+    if case.revision == oldest_edition_id("216", authority=authority):
         values.update(
             {
                 "1": Decimal("3"),
@@ -222,7 +277,13 @@ def _seed_216(
 
 
 def _seed_117(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update(
         {
@@ -240,7 +301,13 @@ def _seed_117(
 
 
 def _seed_128(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update(
         {"01": Decimal("2"), "02": Decimal("10000"), "03": Decimal("1900"), "04": Decimal("0"), "05": Decimal("0")}
@@ -248,20 +315,38 @@ def _seed_128(
 
 
 def _seed_126(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update({"01": Decimal("10000"), "02": Decimal("1900")})
     values.update(dict.fromkeys(("03", "04", "05", "07", "08", "09"), Decimal("0")))
 
 
 def _seed_115(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update({"01": Decimal("2"), "02": Decimal("10000"), "03": Decimal("1900")})
 
 
 def _seed_111(
-    snapshot: RegistrySnapshot, case: DemoCase, values: InputValues, bindings: dict[str, Decimal], binding_ids: set[str]
+    snapshot: RegistrySnapshot,
+    case: DemoCase,
+    values: InputValues,
+    bindings: dict[str, Decimal],
+    binding_ids: set[str],
+    *,
+    authority: ValidatedRegistryAuthority,
 ) -> None:
     values.update(
         {
@@ -277,7 +362,6 @@ def _seed_111(
 
 _SEEDERS = {
     "130": _seed_130,
-    "303": _seed_303,
     "390": _seed_390,
     "222": _seed_222,
     "202": _seed_222,
@@ -305,18 +389,47 @@ def _validate_formula_inputs(
         raise ValueError("demonstration inputs cannot override calculated casillas")
 
 
-def formula_inputs(snapshot: RegistrySnapshot, case: DemoCase) -> tuple[OperatorInputs, dict[str, Decimal]]:
-    """Seed one registered result branch, retaining unknown unrelated inputs."""
+def seeded_formula_inputs(
+    snapshot: RegistrySnapshot, case: DemoCase, seed: FormulaSeed | None
+) -> tuple[OperatorInputs, dict[str, Decimal]]:
+    """Zero one registered result branch, let ``seed`` set its figures, then validate and assemble.
+
+    Everything here reads the snapshot only, so every demonstration path shares it.
+    """
     if case.result_casilla is None:
         return OperatorInputs(), {}
     leaves, binding_ids = scenario_leaves(snapshot, case.result_casilla)
     values: InputValues = dict.fromkeys(leaves, Decimal("0"))
     text_ids = {str(b.id) for b in snapshot.revision.bindings if b.value.channel == "text"}
     bindings = dict.fromkeys(binding_ids - text_ids, Decimal("0"))
-    seed = _SEEDERS.get(case.modelo)
     if seed is not None:
         seed(snapshot, case, values, bindings, binding_ids)
     _validate_formula_inputs(snapshot, values, bindings, binding_ids - text_ids)
     return OperatorInputs(
         values=tuple(OperatorInput(casilla_id=k, value=v) for k, v in sorted(values.items()))
     ), bindings
+
+
+def formula_inputs(
+    snapshot: RegistrySnapshot, case: DemoCase, *, authority: ValidatedRegistryAuthority
+) -> tuple[OperatorInputs, dict[str, Decimal]]:
+    """Seed one registered result branch, retaining unknown unrelated inputs."""
+    seeder = _SEEDERS.get(case.modelo)
+    if seeder is None:
+        return seeded_formula_inputs(snapshot, case, None)
+
+    def seed(
+        seeded: RegistrySnapshot,
+        seeded_case: DemoCase,
+        values: InputValues,
+        bindings: dict[str, Decimal],
+        binding_ids: set[str],
+    ) -> None:
+        seeder(seeded, seeded_case, values, bindings, binding_ids, authority=authority)
+
+    return seeded_formula_inputs(snapshot, case, seed)
+
+
+def m303_formula_inputs(snapshot: RegistrySnapshot, case: DemoCase) -> tuple[OperatorInputs, dict[str, Decimal]]:
+    """Seed the Modelo 303 branch from its snapshot alone."""
+    return seeded_formula_inputs(snapshot, case, _seed_303)

@@ -23,7 +23,6 @@ implementations and unauthorised CLI surfaces.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -32,18 +31,25 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.tests.published_authority import published_revision
 
 from ....core.directory_scan import scan_directory
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.ledger_oss_bindings import OssIossLedgerObservation
 from ....domain.calculations.registry.manual_input_selector import ManualInputProvider
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.invoices import enums as invoice_enums
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role, resolve_iva_rate_slot
+from ....domain.invoices.enums import (
+    IvaRate,
+    PaymentStatus,
+    invoice_class_ordinaria,
+    operation_performed_role,
+    resolve_iva_rate_slot,
+)
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.errors import IvaRateNotFoundError
@@ -134,19 +140,23 @@ class _OneInvoiceReader:
     def __init__(self, invoice: Invoice) -> None:
         self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
 class _EmptyTransactionReader:
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
-def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: GovernedFactSource) -> tuple[Invoice, IvaRate]:
+def _historical_two_percent_oss_invoice(
+    *, devengo_date: date, authority: GovernedFactSource
+) -> tuple[Invoice, IvaRate]:
     rate = resolve_iva_rate_slot(Decimal("2"), devengo_date, authority=authority)
     line = InvoiceLine(
         description="Bien OSS de tasa temporal",
@@ -172,6 +182,7 @@ def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: Govern
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_goods_distance_sale"),
         },
@@ -181,9 +192,8 @@ def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: Govern
 
 @pytest.mark.parametrize("observation_date", [date(2024, 9, 30), date(2025, 1, 1)])
 def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
-    monkeypatch: pytest.MonkeyPatch,
-    observation_date: date,
- operation: GovernedFactSource) -> None:
+    monkeypatch: pytest.MonkeyPatch, observation_date: date, operation: PinnedAuthorityOperation
+) -> None:
     """Pass the invoice devengo to the real tier classifier as the observation clock changes."""
     devengo_date = date(2024, 10, 1)
     invoice, rate = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
@@ -198,9 +208,9 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     classified_dates: list[date] = []
     real_iva_rate_kind = invoice_enums.iva_rate_kind
 
-    def classify_at_date(rate: IvaRate, on_date: date) -> IvaRateKind | None:
+    def classify_at_date(rate: IvaRate, on_date: date, *, authority: GovernedFactSource) -> IvaRateKind | None:
         classified_dates.append(on_date)
-        return real_iva_rate_kind(rate, on_date)
+        return real_iva_rate_kind(rate, on_date, authority=authority)
 
     # Observe the boundary while preserving the actual published resolver.
     # Dropping the devengo argument makes this assertion fail, even though the
@@ -213,6 +223,7 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
             invoice_reader=_OneInvoiceReader(invoice),
             transaction_reader=_EmptyTransactionReader(),
         ),
+        operation=operation,
     )
 
     (candidate,) = projection.candidates
@@ -220,6 +231,42 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     assert candidate.transaction_date == devengo_date
     assert candidate.rate_kind == IvaRateKind("super_reduced")
     assert classified_dates == [devengo_date]
+
+
+def test_a_line_stating_a_rate_tier_the_authority_does_not_know_is_refused_at_the_candidate(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Build the candidate through the governed boundary, so an unknown stated tier is refused.
+
+    The line states its own OSS rate tier, which is taken as given; only the
+    operation's pinned authority can say whether that tier exists.
+    """
+    devengo_date = date(2024, 10, 1)
+    invoice, _ = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
+    (line,) = invoice.lines
+    known = line.model_copy(update={"oss_rate_kind": IvaRateKind("general")})
+    unknown = line.model_copy(update={"oss_rate_kind": IvaRateKind("not_a_registry_tier")})
+
+    candidate = oss_ioss_module.candidate_for_invoice_line(
+        invoice,
+        known,
+        line_index=1,
+        devengo_date=devengo_date,
+        period_last_day=date(2024, 12, 31),
+        operation=operation,
+    )
+    assert candidate is not None
+    assert candidate.rate_kind == IvaRateKind("general")
+
+    with pytest.raises(RegistryValidationError, match="not_a_registry_tier"):
+        oss_ioss_module.candidate_for_invoice_line(
+            invoice,
+            unknown,
+            line_index=1,
+            devengo_date=devengo_date,
+            period_last_day=date(2024, 12, 31),
+            operation=operation,
+        )
 
 
 # ---------------------------------------------------------------------------

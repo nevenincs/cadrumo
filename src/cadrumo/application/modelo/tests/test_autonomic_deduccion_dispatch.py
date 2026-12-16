@@ -70,6 +70,7 @@ def _dispatch(
         schema=published_profile_schema(),
         context=family_fact_context(snapshot, operation=operation),
         bucket_id=_BUCKET,
+        authority=operation,
     )
 
 

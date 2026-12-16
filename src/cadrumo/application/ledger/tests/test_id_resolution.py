@@ -10,6 +10,7 @@ import pytest
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.i18n.render import tr
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.errors import TransactionIdPrefixError
 from ....domain.transactions.lineage_models import TransactionEditLineageEntry
@@ -206,14 +207,14 @@ def _lineage_entry(previous_transaction_id: str) -> TransactionEditLineageEntry:
     )
 
 
-def test_lineage_resolver_passes_live_id_through_unchanged() -> None:
+def test_lineage_resolver_passes_live_id_through_unchanged(operation: PinnedAuthorityOperation) -> None:
     """A current id resolves directly, exactly like the base resolver."""
     live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,))
+    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
     assert resolve_lineage_transaction_id(live.transaction_id, catalogue) == live.transaction_id
 
 
-def test_lineage_resolver_resolves_a_superseded_old_id_to_the_heir() -> None:
+def test_lineage_resolver_resolves_a_superseded_old_id_to_the_heir(operation: PinnedAuthorityOperation) -> None:
     """An id that names no live row but is a previous_transaction_id on a live
     row's edit lineage resolves to that live row's current id.
     """
@@ -225,12 +226,12 @@ def test_lineage_resolver_resolves_a_superseded_old_id_to_the_heir() -> None:
         edit_lineage=(_lineage_entry(original.transaction_id),),
     )
     # Only the heir is in the catalogue (the update removed the original id).
-    catalogue = TransactionCatalogue.from_transactions((heir,))
+    catalogue = TransactionCatalogue.from_transactions((heir,), authority=operation)
     assert original.transaction_id not in {t.transaction_id for t in catalogue.values()}
     assert resolve_lineage_transaction_id(original.transaction_id, catalogue) == heir.transaction_id
 
 
-def test_lineage_resolver_walks_a_two_edit_chain() -> None:
+def test_lineage_resolver_walks_a_two_edit_chain(operation: PinnedAuthorityOperation) -> None:
     """The oldest handle in a two-edit chain still resolves to the latest row."""
     v0 = _transaction(provider_id="row-1", amount="100.00", description="v0")
     v1 = _transaction(
@@ -245,30 +246,30 @@ def test_lineage_resolver_walks_a_two_edit_chain() -> None:
         description="v2",
         edit_lineage=(_lineage_entry(v0.transaction_id), _lineage_entry(v1.transaction_id)),
     )
-    catalogue = TransactionCatalogue.from_transactions((v2,))
+    catalogue = TransactionCatalogue.from_transactions((v2,), authority=operation)
     assert resolve_lineage_transaction_id(v0.transaction_id, catalogue) == v2.transaction_id
     assert resolve_lineage_transaction_id(v1.transaction_id, catalogue) == v2.transaction_id
 
 
-def test_lineage_resolver_refuses_an_id_with_no_live_row_and_no_lineage() -> None:
+def test_lineage_resolver_refuses_an_id_with_no_live_row_and_no_lineage(operation: PinnedAuthorityOperation) -> None:
     """An id that names neither a live row nor any lineage handle is refused."""
     live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,))
+    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
     with pytest.raises(TransactionIdPrefixError):
         resolve_lineage_transaction_id("deadbeef" + "0" * 56, catalogue)
 
 
-def test_lineage_resolver_keeps_malformed_prefix_refusal() -> None:
+def test_lineage_resolver_keeps_malformed_prefix_refusal(operation: PinnedAuthorityOperation) -> None:
     """Empty / non-hex prefixes are refused before lineage resolution runs."""
     live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,))
+    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
     with pytest.raises(TransactionIdPrefixError):
         resolve_lineage_transaction_id("", catalogue)
     with pytest.raises(TransactionIdPrefixError):
         resolve_lineage_transaction_id("xyz", catalogue)
 
 
-def test_lineage_resolver_refuses_an_ambiguous_lineage_prefix() -> None:
+def test_lineage_resolver_refuses_an_ambiguous_lineage_prefix(operation: PinnedAuthorityOperation) -> None:
     """A prefix naming no live row, but a lineage handle on two live rows, is
     ambiguous -- not silently resolved to whichever row happens first.
 
@@ -290,7 +291,7 @@ def test_lineage_resolver_refuses_an_ambiguous_lineage_prefix() -> None:
         description="v1",
         edit_lineage=(_lineage_entry(other_old_id),),
     )
-    catalogue = TransactionCatalogue.from_transactions((live_a, live_b))
+    catalogue = TransactionCatalogue.from_transactions((live_a, live_b), authority=operation)
     with pytest.raises(TransactionIdPrefixError) as exc_info:
         resolve_lineage_transaction_id("cfcf", catalogue)
     err = exc_info.value

@@ -8,6 +8,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -16,11 +17,21 @@ from cadrumo.application.ledger.actions_export import export_ledger_transactions
 from cadrumo.application.ledger.models import LedgerExportCommand, LedgerSourceImportCommand
 from cadrumo.domain.transactions.enums import TransactionDirection
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     import_ledger_source,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -42,15 +53,17 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
         ports=build_ledger_import_ports(),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=pinned_operation_for_tests(),
     )
     exported = export_ledger_transactions(
         LedgerExportCommand(bucket_id=BUCKET_ID, export_format=ExportSerializationFormat.CSV),
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
+        operation=_pinned_operation(),
     )
 
     assert imported.imported == 1
-    (stored,) = transaction_repository.load().values()
+    (stored,) = transaction_repository.load(operation=pinned_operation_for_tests()).values()
     assert stored.raw.amount == Decimal("48.40")
     assert stored.direction is TransactionDirection.OUTGOING
     assert stored.source_jurisdiction == "FR"

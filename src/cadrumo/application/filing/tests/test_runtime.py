@@ -318,7 +318,7 @@ def _modelo_999_snapshot(revision: ModeloRevision) -> RegistrySnapshot:
     )
 
 
-def test_runtime_projection_rejects_ambiguous_revision_casilla_identity() -> None:
+def test_runtime_projection_rejects_ambiguous_revision_casilla_identity(operation: PinnedAuthorityOperation) -> None:
     revision = ModeloRevision.model_validate(
         {
             "id": "2025",
@@ -351,7 +351,7 @@ def test_runtime_projection_rejects_ambiguous_revision_casilla_identity() -> Non
     snapshot = _modelo_999_snapshot(revision)
 
     with pytest.raises(ModeloBuilderError) as exc_info:
-        collection_from_snapshot(snapshot)
+        collection_from_snapshot(snapshot, authority=operation)
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.ambiguous_casilla_schema"
     assert exc_info.value.context is not None
@@ -363,7 +363,7 @@ def test_runtime_projection_rejects_ambiguous_revision_casilla_identity() -> Non
     assert "casilla reference token '01' is ambiguous" in str(exc_info.value.context["casilla_ids"])
 
 
-def test_runtime_projection_rejects_casilla_binding_id_collision() -> None:
+def test_runtime_projection_rejects_casilla_binding_id_collision(operation: PinnedAuthorityOperation) -> None:
     revision = ModeloRevision.model_validate(
         {
             "id": "2025",
@@ -406,7 +406,7 @@ def test_runtime_projection_rejects_casilla_binding_id_collision() -> None:
     snapshot = _modelo_999_snapshot(revision)
 
     with pytest.raises(ModeloBuilderError) as exc_info:
-        collection_from_snapshot(snapshot)
+        collection_from_snapshot(snapshot, authority=operation)
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.ambiguous_casilla_schema"
     assert exc_info.value.context is not None

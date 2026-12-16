@@ -12,6 +12,7 @@ from ...domain.calculations.registry.casilla_membership import (
     row_field_template_records_by_casilla,
 )
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
 )
@@ -72,6 +73,7 @@ def append_required_casilla_findings(
     resolved_casilla_ids: list[CasillaId],
     missing_required_casilla_ids: list[CasillaId],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    authority: GovernedFactSource,
     clave_scope: PerceptorClaveScope | None = None,
 ) -> None:
     """Append required-value findings and exact preconditions in registry casilla order.
@@ -104,6 +106,7 @@ def append_required_casilla_findings(
             value_binding,
             scoped,
             clave_scope,
+            authority=authority,
         ):
             resolved_casilla_ids.append(casilla.id)
             continue
@@ -132,6 +135,7 @@ def detail_row_template_casilla_is_satisfied(
     target: CalculationRevision,
     casilla: CasillaDefinition,
     revision: ModeloRevision,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a per-row template casilla is answered by its row source.
 
@@ -148,7 +152,7 @@ def detail_row_template_casilla_is_satisfied(
     if not casilla.section:
         return False
     section = casilla.section[0]
-    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary"):
+    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary", authority=authority):
         return casilla.id in row_field_template_records_by_casilla(revision)
     if section == "operador":
         return any(getattr(row, "row_type", None) == "operador" for row in target.detail_rows)
@@ -204,6 +208,8 @@ def required_manual_casilla_resolved(
     value_binding: BindingId | None,
     scoped: bool,
     clave_scope: PerceptorClaveScope | None,
+    *,
+    authority: GovernedFactSource,
 ) -> bool:
     """Resolve scoped rows exclusively, then ordinary template and scalar values.
 
@@ -216,7 +222,7 @@ def required_manual_casilla_resolved(
         )
     return (
         detail_row_template_casilla_is_satisfied(
-            work_unit=work_unit, target=target, casilla=casilla, revision=snapshot.revision
+            work_unit=work_unit, target=target, casilla=casilla, revision=snapshot.revision, authority=authority
         )
         or casilla.id in revision_keys
     )

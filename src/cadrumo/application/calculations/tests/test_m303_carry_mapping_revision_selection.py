@@ -63,8 +63,12 @@ def test_shared_end_date_retains_the_exact_monthly_or_quarterly_mapping(
     revision_id: str,
     variant_id: str,
 ) -> None:
-    effective_date = period_end_date(2026, period)
-    assert effective_date == period_end_date(2026, "1T") == period_end_date(2026, "03")
+    effective_date = period_end_date(2026, period, authority=authority_operation)
+    assert (
+        effective_date
+        == period_end_date(2026, "1T", authority=authority_operation)
+        == period_end_date(2026, "03", authority=authority_operation)
+    )
     revision = authority_operation.revision_for_context("303", filing_year=2026, period=period, on=effective_date)
     resolved = authority_operation.resolve_governed_fact(
         MappingFactQuery(
@@ -102,7 +106,7 @@ def test_carry_mapping_refuses_an_absent_or_unsupported_period_coordinate(
             MappingFactQuery(
                 fact_id="modelo-303-carry-disposition-verification-mapping",
                 date_axis=DateAxis.FILING_PERIOD,
-                effective_date=period_end_date(2026, "4T"),
+                effective_date=period_end_date(2026, "4T", authority=authority_operation),
                 filing_year=2026 if period is not None else None,
                 period=period,
             ),
@@ -116,7 +120,7 @@ def test_future_periods_use_late_mapping_after_the_2026_override(
 ) -> None:
     filing_year = 2027
     support = authority_operation.supported_filing_years()
-    effective_date = period_end_date(filing_year, period)
+    effective_date = period_end_date(filing_year, period, authority=authority_operation)
     assert filing_year > support.horizon
     assert support.admits_filing_year(filing_year)
 

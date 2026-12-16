@@ -53,6 +53,7 @@ from .source_mesh import CalculationSourceDiagnostic
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
     from ...domain.user_profile.values import UserProfileRecord
     from .modelo_bindings_invoice_iva import ScreenedInvoiceIva, ScreenedRectificativa
@@ -61,7 +62,9 @@ if TYPE_CHECKING:
 class TransactionCatalogueByIdReader(Protocol):
     """Read named movements of one bucket by id."""
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         """Return the stored movements among ``transaction_ids``."""
         ...
 
@@ -266,12 +269,18 @@ def refuse_contradicting_linked_movements(contradicted: Sequence[Invoice]) -> No
         )
 
 
-def _outside_window_ids(invoices: Sequence[Invoice], *, period: Period, window_ids: set[str]) -> set[str]:
+def _outside_window_ids(
+    invoices: Sequence[Invoice],
+    *,
+    period: Period,
+    window_ids: set[str],
+    operation: PinnedAuthorityOperation,
+) -> set[str]:
     """Return the movement ids that invoices accruing in ``period`` name outside the window."""
     return {
         transaction_id
         for invoice in invoices
-        if invoice_devengo_in_period(invoice, period=period)
+        if invoice_devengo_in_period(invoice, period=period, operation=operation)
         for transaction_id in invoice.linked_transaction_ids
         if transaction_id not in window_ids
     }
@@ -283,6 +292,7 @@ def linked_movements_for_period(
     period: Period,
     window: TransactionCatalogue,
     repository: TransactionCatalogueByIdReader,
+    operation: PinnedAuthorityOperation,
 ) -> TransactionCatalogue:
     """Read the movements an invoice names that this period needs.
 
@@ -294,11 +304,15 @@ def linked_movements_for_period(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     named = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
-    in_window = [transaction for transaction in window if transaction.transaction_id in named]
-    outside = _outside_window_ids(invoices, period=period, window_ids={t.transaction_id for t in in_window})
+    in_window = [transaction for transaction in window.values() if transaction.transaction_id in named]
+    outside = _outside_window_ids(
+        invoices, period=period, window_ids={t.transaction_id for t in in_window}, operation=operation
+    )
     if not outside:
-        return TransactionCatalogue.from_transactions(in_window)
-    return TransactionCatalogue.from_transactions((*in_window, *repository.load_by_ids(outside)))
+        return TransactionCatalogue.from_transactions(in_window, authority=operation)
+    return TransactionCatalogue.from_transactions(
+        (*in_window, *repository.load_by_ids(outside, operation=operation).values()), authority=operation
+    )
 
 
 def with_movement_side_links(invoices: Sequence[Invoice], *, window: TransactionCatalogue) -> tuple[Invoice, ...]:
@@ -312,7 +326,7 @@ def with_movement_side_links(invoices: Sequence[Invoice], *, window: Transaction
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     named: dict[str, set[str]] = {}
-    for movement in window:
+    for movement in window.values():
         if movement.invoice_id is not None:
             named.setdefault(movement.invoice_id, set()).add(movement.transaction_id)
     return tuple(
@@ -384,6 +398,7 @@ def rectification_evidence_grounding_invoices(
     *,
     documented: frozenset[str],
     window: TransactionCatalogue,
+    authority: GovernedFactSource,
 ) -> tuple[Invoice, ...]:
     """The received facturas rectificativas that ground the ``rectification_evidence`` authority.
 
@@ -402,7 +417,7 @@ def rectification_evidence_grounding_invoices(
         invoice
         for invoice in linked
         if invoice.kind is InvoiceKind.RECEIVED
-        and is_rectificativa(invoice)
+        and is_rectificativa(invoice, authority=authority)
         and invoice.document_received_on is not None
         and _holds_its_received_document(invoice, documented=documented, window=window)
     )
@@ -484,11 +499,18 @@ def period_invoice_iva_side(
     payments = partition_invoice_payments(
         invoices,
         bucket_id=bucket_id,
-        linked_movements=linked_movements_for_period(invoices, period=period, window=window, repository=repository),
+        linked_movements=linked_movements_for_period(
+            invoices, period=period, window=window, repository=repository, operation=operation
+        ),
         operation=operation,
     )
     unpaid_window = TransactionCatalogue.from_transactions(
-        transaction for transaction in window if transaction.transaction_id not in payments.paid_transaction_ids
+        (
+            transaction
+            for transaction in window.values()
+            if transaction.transaction_id not in payments.paid_transaction_ids
+        ),
+        authority=operation,
     )
     return PeriodInvoiceIvaSide(
         payments=payments,
@@ -497,7 +519,7 @@ def period_invoice_iva_side(
             payments,
             bucket_id=bucket_id,
             period=period,
-            unlinked_movements=tuple(unpaid_window),
+            unlinked_movements=tuple(unpaid_window.values()),
             operation=operation,
         ),
         contradicted=contradicting_linked_invoices(payments),
@@ -513,7 +535,9 @@ class InvoiceIvaSource:
     screen: ScreenedInvoiceIva
 
 
-def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding | None:
+def _rectificativa_finding(
+    screened: ScreenedRectificativa, *, authority: GovernedFactSource
+) -> InvoiceIvaFinding | None:
     """Hold one rectificativa, or answer ``None`` when nothing about it blocks this period.
 
     Four blocking outcomes, each naming a different thing the person does: a
@@ -533,7 +557,7 @@ def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding
         return InvoiceIvaFinding(
             reason=InvoiceIvaFindingReason.RECTIFICATIVA_MODIFICATION_UNMODELLED,
             invoice_id=screened.invoice.invoice_id,
-            missing_rectification_facts=missing_rectification_facts(screened.invoice),
+            missing_rectification_facts=missing_rectification_facts(screened.invoice, authority=authority),
             rectification_refusal=(
                 None if derived.refusal is RectificationModificationRefusal.FACTS_NOT_STATED else derived.refusal
             ),
@@ -562,7 +586,7 @@ def _rectificativa_finding(screened: ScreenedRectificativa) -> InvoiceIvaFinding
     return None
 
 
-def _screen_findings(screen: ScreenedInvoiceIva) -> list[InvoiceIvaFinding]:
+def _screen_findings(screen: ScreenedInvoiceIva, *, authority: GovernedFactSource) -> list[InvoiceIvaFinding]:
     """Return the findings the invoice screen itself raises, in their reported order."""
     findings = [
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.DEDUCTION_FAMILY_UNRESOLVED, invoice_id=invoice.invoice_id)
@@ -581,7 +605,9 @@ def _screen_findings(screen: ScreenedInvoiceIva) -> list[InvoiceIvaFinding]:
         for invoice in screen.recargo_not_declarable
     )
     findings.extend(
-        finding for screened in screen.rectificativas if (finding := _rectificativa_finding(screened)) is not None
+        finding
+        for screened in screen.rectificativas
+        if (finding := _rectificativa_finding(screened, authority=authority)) is not None
     )
     findings.extend(
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.USED_GOODS_MARGIN_UNMODELLED, invoice_id=invoice.invoice_id)
@@ -600,6 +626,7 @@ def _double_count_findings(
     bucket_id: str,
     period: Period,
     unlinked_movements: Sequence[Transaction],
+    operation: PinnedAuthorityOperation,
 ) -> list[InvoiceIvaFinding]:
     """Return a finding per unlinked self-figured movement the matcher pairs with an in-period invoice."""
     from .modelo_bindings_invoice_iva import invoice_iva_in_period
@@ -607,7 +634,7 @@ def _double_count_findings(
     in_period = tuple(
         invoice
         for invoice in partition.source_invoices
-        if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period)
+        if invoice_iva_in_period(invoice, bucket_id=bucket_id, period=period, operation=operation)
     )
     self_figured = tuple(
         movement
@@ -621,7 +648,7 @@ def _double_count_findings(
             invoice_id=suggestion.pair.invoice.invoice_id,
             transaction_id=suggestion.pair.transaction.transaction_id,
         )
-        for suggestion in suggest_payments(self_figured, in_period)
+        for suggestion in suggest_payments(self_figured, in_period, authority=operation)
     ]
 
 
@@ -643,9 +670,15 @@ def invoice_iva_source(
         linked_movements=partition.linked_movements,
         operation=operation,
     )
-    findings = _screen_findings(screen)
+    findings = _screen_findings(screen, authority=operation)
     findings.extend(
-        _double_count_findings(partition, bucket_id=bucket_id, period=period, unlinked_movements=unlinked_movements)
+        _double_count_findings(
+            partition,
+            bucket_id=bucket_id,
+            period=period,
+            unlinked_movements=unlinked_movements,
+            operation=operation,
+        )
     )
     return InvoiceIvaSource(observations=screen.observations, findings=tuple(findings), screen=screen)
 

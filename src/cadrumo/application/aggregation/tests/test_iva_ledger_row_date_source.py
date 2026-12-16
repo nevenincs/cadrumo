@@ -107,7 +107,7 @@ def _sale(
 def _aggregate(transaction: Transaction, period: Period) -> IvaLedgerAggregation:
     with bundled_indexed_authority().operation() as operation:
         return aggregate_iva_ledger_observations(
-            TransactionCatalogue.from_transactions((transaction,)),
+            TransactionCatalogue.from_transactions((transaction,), authority=operation),
             period=period,
             ledger_profile_id="test-profile",
             operation=operation,

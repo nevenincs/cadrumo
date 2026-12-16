@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from pydantic import TypeAdapter
@@ -58,6 +59,9 @@ from ..terminology.unified_record import (
     normalise_display_class_weight,
 )
 from .http_serve_support import serve_directory
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -172,8 +176,8 @@ def shared_index_site(tmp_path_factory: pytest.TempPathFactory) -> Path:
         (static / "cadrumo-docs.js").write_bytes((_DOCS / "_static" / "cadrumo-docs.js").read_bytes())
     materialised = _shared_record()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     outcome = build_shared_search_index(
         [

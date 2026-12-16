@@ -45,7 +45,6 @@ from ...application.invoices.simplificada_advisory import (
     resolve_simplificada_tax_id_advisory,
     resolve_simplificada_tax_id_legal_refs,
 )
-from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
 from ...application.operator_actions.served_actions import ACTION_WORDS_LOCALE_KEYS
 from ...core.aggregation import IntracomOperationType
@@ -384,22 +383,10 @@ def invoice_add(
     name where it does not hold.
     """
     bucket_id = active_bucket_id_or_refuse()
-    # An explicitly stated treatment WINS over the one derived from the M349
-    # clave. The derivation exists so an intracomunitaria is not left
-    # ungrounded when the operator only states the clave; it is a fallback, and
-    # silently overriding a value the operator did state would be the reverse.
-    resolved_iva_category = iva_category or (
-        None
-        if operation_type is None
-        else iva_category_for_operation_type(
-            operation_type,
-            effective_date=parse_iso_date(operation_date or invoice_date, label="invoice-date"),
-        )
-    )
     try:
         request = _invoice_add_request(
             bucket_id=bucket_id,
-            resolved_iva_category=resolved_iva_category,
+            iva_category=iva_category,
             kind=kind,
             counterparty_name=counterparty_name,
             invoice_number=invoice_number,
@@ -1056,7 +1043,7 @@ def _submit_invoice_update(
 def _invoice_add_request(
     *,
     bucket_id: str,
-    resolved_iva_category: IvaCategory | None,
+    iva_category: IvaCategory | None,
     kind: InvoiceKind,
     counterparty_name: str,
     invoice_number: str,
@@ -1119,7 +1106,7 @@ def _invoice_add_request(
         iva_rate=None if parsed_iva_rate is None else PublicDecimal(decimal=str(parsed_iva_rate)),
         currency=invoice_currency(currency),
         notes=notes,
-        iva_category=None if resolved_iva_category is None else str(resolved_iva_category),
+        iva_category=None if iva_category is None else str(iva_category),
         operation_type=operation_type,
         operation_date=(None if operation_date is None else parse_iso_date(operation_date, label="operation-date")),
         retention_rate=public_amount(retention_rate, label="retention-rate"),

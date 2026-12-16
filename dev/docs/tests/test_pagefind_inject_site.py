@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -30,6 +31,9 @@ from ..terminology.concept_card_projection import project_concept_cards
 from .built_site import built_documentation_site
 from .http_serve_support import serve_built_page_assets_locally, serve_directory
 from .pagefind_inject_support import concept_records
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -79,8 +83,8 @@ def test_injection_lands_one_record_per_concept_reachable_from_every_language(
     materialised = concept_records()
     captured: list[InjectionStats] = []
 
-    async def inject(index: object) -> None:
-        stats = await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        stats = await inject_records(index, materialised, {})
         captured.append(stats)
 
     result = build_search_index(site, inject=inject)
@@ -114,8 +118,8 @@ def test_sorted_by_weight_returns_only_injected_cards(tmp_path: Path) -> None:
     site = _fixture_site(tmp_path, pages=3)
     materialised = concept_records()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     build_search_index(site, inject=inject)
 
@@ -195,8 +199,8 @@ def test_compile_search_index_wires_the_real_injector_over_built_html(
     site = _fixture_site(tmp_path, pages=3)
     materialised = concept_records()
 
-    async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, materialised, {})
 
     compile_search_index(site, _REPO_ROOT, injector=inject)
 

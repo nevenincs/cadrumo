@@ -5,6 +5,7 @@ from __future__ import annotations
 from ...core.modelo import Modelo
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from .errors import ModeloApplicationError
@@ -21,6 +22,7 @@ def validate_m303_export_applicability(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate canonical M303 facts against the already-selected snapshot.
 
@@ -28,9 +30,9 @@ def validate_m303_export_applicability(
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
     """
     _validate_producer_snapshot_shape(period, producer_snapshot)
-    _require_m303_producer_snapshot(producer_snapshot)
+    _require_m303_producer_snapshot(producer_snapshot, authority=authority)
     filing_facts = _require_m303_filing_facts(period, producer_snapshot)
-    _validate_snapshot_selection(period, registry_snapshot, layout)
+    _validate_snapshot_selection(period, registry_snapshot, layout, authority=authority)
     _validate_m303_regularisation(period, filing_facts)
 
 
@@ -49,8 +51,10 @@ def _validate_producer_snapshot_shape(period: Period, producer_snapshot: FilingP
         ) from exc
 
 
-def _require_m303_producer_snapshot(producer_snapshot: FilingProducerSnapshot) -> None:
-    if producer_snapshot.modelo != form_for_role("iva.periodic"):
+def _require_m303_producer_snapshot(
+    producer_snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource
+) -> None:
+    if producer_snapshot.modelo != form_for_role("iva.periodic", authority=authority):
         raise ModeloApplicationError(
             translated_message="application.filing.m303_export_applicability.errors.producer_snapshot_wrong_modelo",
             context={
@@ -88,9 +92,11 @@ def _validate_snapshot_selection(
     period: Period,
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     if (
-        registry_snapshot.modelo.id != form_for_role("iva.periodic")
+        registry_snapshot.modelo.id != form_for_role("iva.periodic", authority=authority)
         or registry_snapshot.filing_year != period.filing_year
         or registry_snapshot.period != period.registry_token
     ):

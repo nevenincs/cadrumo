@@ -90,6 +90,8 @@ from cadrumo.domain.iva.schema import IvaCategory
 from ....core.aggregation import LedgerIncomeGrounding
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_income_bindings import (
     resolve_ledger_renta_income_aggregation_binding_values,
     ungrounded_ledger_renta_income_observations,
@@ -112,6 +114,14 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..renta_income_ledger import aggregate_renta_m100_income_ledger
 from .renta_income_aggregation_support import m130_activity_category_matcher, m130_employment_category_matcher
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 
@@ -307,6 +317,7 @@ def _aggregated(
     *,
     honorarios_declares_substrate: bool = True,
     honorarios_amount: Decimal = _HONORARIOS,
+    authority: GovernedFactSource,
 ):
     """Drive the example's two income lines through the production aggregation."""
     catalogue = TransactionCatalogue.from_transactions(
@@ -319,6 +330,7 @@ def _aggregated(
             ),
             _income_row("conferencias-y-publicaciones", _CONFERENCIAS, date(_FILING_YEAR, 11, 15)),
         ),
+        authority=authority,
     )
     return aggregate_renta_m100_income_ledger(
         catalogue,
@@ -328,6 +340,7 @@ def _aggregated(
         target_casilla_id=_CASILLA_INGRESOS_EXPLOTACION,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
 
@@ -416,13 +429,15 @@ def test_the_manual_states_the_activity_is_iva_exempt() -> None:
     operation has no cuota" from "nobody recorded one", and the whole exempt
     case rests on that distinction.
     """
-    assert category_cuota_is_zero_by_law(IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    assert category_cuota_is_zero_by_law(
+        IvaCategory("domestic_exempt"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
+    )
     assert not category_cuota_is_zero_by_law(
-        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE
+        IvaCategory("domestic_general"), InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=_pinned_operation()
     )
 
 
-def test_the_two_printed_income_lines_fold_into_the_bound_casilla() -> None:
+def test_the_two_printed_income_lines_fold_into_the_bound_casilla(operation: PinnedAuthorityOperation) -> None:
     """The chain resolves 0171 from the manual's two ingresos lines.
 
     Both links run for real: the classifier sets the grounding marker, and the
@@ -432,7 +447,7 @@ def test_the_two_printed_income_lines_fold_into_the_bound_casilla() -> None:
     rather than about a published total — the published totals come next.
     """
     revision = _modelo_100_revision()
-    aggregation = _aggregated()
+    aggregation = _aggregated(authority=operation)
 
     assert aggregation.issues == ()
     assert len(aggregation.observations) == 2
@@ -448,7 +463,7 @@ def test_the_two_printed_income_lines_fold_into_the_bound_casilla() -> None:
     assert resolved[_INGRESOS_BINDING] == _HONORARIOS + _CONFERENCIAS
 
 
-def test_the_chain_reaches_the_manuals_printed_total_ingresos() -> None:
+def test_the_chain_reaches_the_manuals_printed_total_ingresos(operation: PinnedAuthorityOperation) -> None:
     """0180 = 138.400, the manual's own "Total ingresos" in the fiscal column.
 
     This is the first figure the manual states on its own account rather than
@@ -461,7 +476,9 @@ def test_the_chain_reaches_the_manuals_printed_total_ingresos() -> None:
     itself.
     """
     revision = _modelo_100_revision()
-    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, _aggregated().observations)
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(
+        revision, _aggregated(authority=operation).observations
+    )
 
     report = _run(
         _scenario(
@@ -479,7 +496,7 @@ def test_the_chain_reaches_the_manuals_printed_total_ingresos() -> None:
     assert values[_CASILLA_TOTAL_GASTOS] == _TOTAL_GASTOS
 
 
-def test_the_chain_reaches_the_manuals_printed_rendimiento_neto() -> None:
+def test_the_chain_reaches_the_manuals_printed_rendimiento_neto(operation: PinnedAuthorityOperation) -> None:
     """0226 = 58.100 with the ingresos side supplied by the ledger chain.
 
     The manual prints 58.100 three times — "Rendimiento neto", "Rendimiento
@@ -490,7 +507,9 @@ def test_the_chain_reaches_the_manuals_printed_rendimiento_neto() -> None:
     two links it previously stepped over.
     """
     revision = _modelo_100_revision()
-    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, _aggregated().observations)
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(
+        revision, _aggregated(authority=operation).observations
+    )
 
     report = _run(
         _scenario(
@@ -503,7 +522,7 @@ def test_the_chain_reaches_the_manuals_printed_rendimiento_neto() -> None:
     assert_registry_scenario_matches(report)
 
 
-def test_moving_one_invoice_moves_both_published_totals() -> None:
+def test_moving_one_invoice_moves_both_published_totals(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology: the change must enter at the INVOICE and survive both links.
 
     Every assertion above compares the engine against a constant the manual
@@ -524,8 +543,10 @@ def test_moving_one_invoice_moves_both_published_totals() -> None:
     """
     revision = _modelo_100_revision()
 
-    def totals(scenario_id: str, honorarios_amount: Decimal) -> tuple[Decimal, Decimal]:
-        aggregation = _aggregated(honorarios_amount=honorarios_amount)
+    def totals(
+        scenario_id: str, honorarios_amount: Decimal, *, authority: GovernedFactSource
+    ) -> tuple[Decimal, Decimal]:
+        aggregation = _aggregated(honorarios_amount=honorarios_amount, authority=authority)
         resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
         values = _run(
             _scenario(
@@ -537,12 +558,10 @@ def test_moving_one_invoice_moves_both_published_totals() -> None:
         return values[_CASILLA_TOTAL_INGRESOS], values[_CASILLA_RENDIMIENTO_NETO_REDUCIDO]
 
     baseline_ingresos, baseline_rendimiento = totals(
-        "m100-2024-exempt-worked-example-anti-tautology-baseline",
-        _HONORARIOS,
+        "m100-2024-exempt-worked-example-anti-tautology-baseline", _HONORARIOS, authority=operation
     )
     nudged_ingresos, nudged_rendimiento = totals(
-        "m100-2024-exempt-worked-example-anti-tautology-nudged",
-        _HONORARIOS + Decimal("1.00"),
+        "m100-2024-exempt-worked-example-anti-tautology-nudged", _HONORARIOS + Decimal("1.00"), authority=operation
     )
 
     assert baseline_ingresos == _TOTAL_INGRESOS
@@ -550,7 +569,7 @@ def test_moving_one_invoice_moves_both_published_totals() -> None:
     assert nudged_rendimiento - baseline_rendimiento == Decimal("1.00")
 
 
-def test_the_fully_declared_example_raises_no_ungrounded_advisory() -> None:
+def test_the_fully_declared_example_raises_no_ungrounded_advisory(operation: PinnedAuthorityOperation) -> None:
     """The manual's own scenario must not fire the screen.
 
     An advisory that reported the textbook case would fire on the ordinary
@@ -559,12 +578,14 @@ def test_the_fully_declared_example_raises_no_ungrounded_advisory() -> None:
     """
     revision = _modelo_100_revision()
 
-    screened = ungrounded_ledger_renta_income_observations(revision, _aggregated().observations)
+    screened = ungrounded_ledger_renta_income_observations(revision, _aggregated(authority=operation).observations)
 
     assert screened.observations == ()
 
 
-def test_an_unrecorded_base_is_surfaced_and_leaves_the_published_total_intact() -> None:
+def test_an_unrecorded_base_is_surfaced_and_leaves_the_published_total_intact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Losing the base sends the row to cash and fires the screen, without moving the euros.
 
     Both halves matter and neither is the other. The row degrades — its
@@ -580,7 +601,7 @@ def test_an_unrecorded_base_is_surfaced_and_leaves_the_published_total_intact() 
     not produce.
     """
     revision = _modelo_100_revision()
-    degraded = _aggregated(honorarios_declares_substrate=False)
+    degraded = _aggregated(honorarios_declares_substrate=False, authority=operation)
 
     groundings = {observation.grounding for observation in degraded.observations}
     assert groundings == {LedgerIncomeGrounding.CASH_FALLBACK, LedgerIncomeGrounding.SUBSTRATE_DECLARED}

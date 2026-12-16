@@ -24,7 +24,7 @@ from .. import snapshot_proof as snapshot_proof_module
 from ..authority import PinnedAuthorityOperation
 from ..authority_store import SQLiteAuthorityReader
 from ..errors import RegistryValidationError
-from ..governed_fact_scope import validating_governed_facts
+from ..governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ..ids import RevisionId
 from ..schema import ModeloDefinition, RegistrySnapshot
 from ..schema_catalogues import RegistryCatalogues
@@ -106,6 +106,7 @@ class _ValidatorInputs:
     period: str
     grade: RegistryAuthorityGrade
     revision_directory: ModeloRevisionDirectory | None
+    authority: GovernedFactSource
 
     def build(
         self,
@@ -119,6 +120,7 @@ class _ValidatorInputs:
             self.catalogues,
             filing_year=self.filing_year,
             period=self.period,
+            authority=self.authority,
             on=on,
             revision_id=revision_id,
             grade=self.grade,
@@ -142,18 +144,20 @@ def _captured_inputs(
         *,
         filing_year: int,
         period: str,
+        authority: GovernedFactSource,
         on: date | None = None,
         revision_id: RevisionId | None = None,
         grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
         revision_directory: ModeloRevisionDirectory | None = None,
         proof: SnapshotCrossCheckProof | None = None,
     ) -> RegistrySnapshot:
-        captured.append(_ValidatorInputs(modelo, catalogues, filing_year, period, grade, revision_directory))
+        captured.append(_ValidatorInputs(modelo, catalogues, filing_year, period, grade, revision_directory, authority))
         return real(
             modelo,
             catalogues,
             filing_year=filing_year,
             period=period,
+            authority=authority,
             on=on,
             revision_id=revision_id,
             grade=grade,

@@ -36,6 +36,7 @@ from ....application.user_profile.repository import user_profile_snapshot_object
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.hashing import sha256_hex
 from ....core.storage_taxonomy import StorageCustodyProfile
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.evidence_consent.record import EvidenceConsentLedgerEntry, evidence_consent_ledger_entry_object_key
 from ....domain.transactions.classification_rule import LedgerClassificationRule
 from ....domain.user_profile.errors import ProfileExportError
@@ -157,12 +158,16 @@ def _envelope_payload[T: BaseModel](
     ).payload
 
 
-def _bound_resolver[T: BaseModel](repo_factory: Callable[[], _BoundPayloadRepository[T]]) -> NaturalKeyResolver:
+def _bound_resolver[T: BaseModel](
+    repo_factory: Callable[[], _BoundPayloadRepository[T]],
+    *,
+    validation_context: object | None = None,
+) -> NaturalKeyResolver:
     """Parse one bound repository payload and recover its natural identifier."""
 
     def _resolve(record: SecureObjectRecord, _bucket_id: str) -> str:
         repository = repo_factory()
-        payload = _envelope_payload(record, repository.payload_model())
+        payload = _envelope_payload(record, repository.payload_model(), validation_context=validation_context)
         return repository.extract_identifier(payload)
 
     return _resolve
@@ -381,7 +386,7 @@ def _natural_key_resolvers(
     resolvers.update(_live_snapshot_natural_key_resolvers(profile_decode_context=profile_decode_context))
     resolvers.update(_modelo_natural_key_resolvers())
     resolvers.update(_sede_natural_key_resolvers())
-    resolvers.update(_ledger_extraction_natural_key_resolvers())
+    resolvers.update(_ledger_extraction_natural_key_resolvers(operation=operation))
     return resolvers
 
 
@@ -506,7 +511,7 @@ def _sede_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
     }
 
 
-def _ledger_extraction_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
+def _ledger_extraction_natural_key_resolvers(*, operation: PinnedAuthorityOperation) -> dict[str, NaturalKeyResolver]:
     resolvers: dict[str, NaturalKeyResolver] = {}
 
     def _extraction_draft_key(record: SecureObjectRecord, bucket_id: str) -> str:
@@ -526,6 +531,7 @@ def _ledger_extraction_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
 
     resolvers["cadrumo.application.ledger.confirmed_counterparty_facts"] = _bound_resolver(
         _confirmed_counterparty_facts_repo,
+        validation_context=authority_context(operation),
     )
 
     def _evidence_consent_ledger_key(record: SecureObjectRecord, _bucket_id: str) -> str:

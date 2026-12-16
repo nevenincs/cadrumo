@@ -27,6 +27,7 @@ SUPPORT_CENSUSES: Final = (
     "dev/quality/metadata/import_load_targets.cadrumo_runtime.json",
     "dev/quality/metadata/import_load_targets.dev.json",
     "dev/quality/metadata/import_load_targets.docs.json",
+    "dev/quality/metadata/import_load_targets.test_support.json",
 )
 
 

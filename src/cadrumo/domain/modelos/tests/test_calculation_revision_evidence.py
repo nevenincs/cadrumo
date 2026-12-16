@@ -16,6 +16,7 @@ from ....core.casilla_id import validated_casilla_id
 from ....core.directory_scan import scan_directory
 from ....core.irnr import M210GrossIncomeSourceMode
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.schema_references import RegistrySnapshotRef
 from ...calculations.row_source_identity import RowSourceIdentity
 from ...filing_evidence import FilingEvidenceReference
@@ -53,8 +54,10 @@ _REGISTRY_SNAPSHOT_REF = RegistrySnapshotRef(
 )
 
 
-def test_m303_filing_evidence_requires_an_explicit_nullable_insolvency_fact() -> None:
-    evidence = general_m303_filing_evidence(Period.from_year_and_code(2026, "1T"))
+def test_m303_filing_evidence_requires_an_explicit_nullable_insolvency_fact(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    evidence = general_m303_filing_evidence(Period.from_year_and_code(2026, "1T"), authority=operation)
     payload = evidence.model_dump(mode="python")
     del payload["insolvency"]
 
@@ -321,7 +324,7 @@ def test_revision_id_is_stable_across_equal_inputs() -> None:
     assert first == first.lower()
 
 
-def test_revision_id_changes_with_immutable_m303_filing_instance_evidence() -> None:
+def test_revision_id_changes_with_immutable_m303_filing_instance_evidence(operation: PinnedAuthorityOperation) -> None:
     """Different filing-instance facts must create different revisions, never mutate one."""
 
     def revision_id_for(evidence: FilingInstanceEvidence) -> str:
@@ -335,7 +338,7 @@ def test_revision_id_changes_with_immutable_m303_filing_instance_evidence() -> N
         )
 
     period = Period.from_year_and_code(2026, "1T")
-    joint_m303 = general_m303_filing_evidence(period)
+    joint_m303 = general_m303_filing_evidence(period, authority=operation)
     joint = FilingInstanceEvidence(m303=joint_m303)
     insolvent = FilingInstanceEvidence(
         m303=joint_m303.model_copy(
@@ -354,8 +357,8 @@ def test_revision_id_changes_with_immutable_m303_filing_instance_evidence() -> N
 
     reference = FilingEvidenceReference(reference="test:revision-id:exonerado-activity")
 
-    def annual_evidence(codigo_actividad: str) -> FilingInstanceEvidence:
-        annual_m303 = general_m303_filing_evidence(Period.from_year_and_code(2026, "4T"))
+    def annual_evidence(codigo_actividad: str, *, authority: PinnedAuthorityOperation) -> FilingInstanceEvidence:
+        annual_m303 = general_m303_filing_evidence(Period.from_year_and_code(2026, "4T"), authority=authority)
         return FilingInstanceEvidence(
             m303=annual_m303.model_copy(
                 update={
@@ -399,7 +402,9 @@ def test_revision_id_changes_with_immutable_m303_filing_instance_evidence() -> N
             ),
         )
 
-    assert revision_id_for(annual_evidence("A01")) != revision_id_for(annual_evidence("B01"))
+    assert revision_id_for(annual_evidence("A01", authority=operation)) != revision_id_for(
+        annual_evidence("B01", authority=operation)
+    )
 
 
 def test_exonerado_evidence_rejects_legacy_marker_surface() -> None:

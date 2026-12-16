@@ -46,7 +46,9 @@ def _values(*, economic_activity: bool) -> dict[str, str]:
         category = (
             activity
             if economic_activity
-            else next(choice.value for choice in irpf_income_category_choices() if choice.value != activity)
+            else next(
+                choice.value for choice in irpf_income_category_choices(authority=auth_op) if choice.value != activity
+            )
         )
         return {
             TaxpayerModelFact.ENTITY_TYPE.value: entity_type_natural_person_token(authority=auth_op).value,

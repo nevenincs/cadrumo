@@ -53,7 +53,7 @@ def _import(
         ports=ports,
         operation=operation,
     )
-    stored = {invoice.invoice_number: invoice for invoice in ports.invoice_repository.load()}
+    stored = {invoice.invoice_number: invoice for invoice in ports.invoice_repository.load().values()}
     return result, stored
 
 

@@ -75,24 +75,31 @@ def test_election_is_asked_after_the_regime_and_offers_the_schema_criteria_with_
 
 
 @pytest.mark.parametrize("raw", ["25", "20250", "20x5", "٢٠٢٥", "0000", "-202", "2 25"])
-def test_the_ejercicio_must_be_four_digits(registry_setup_flow: WizardFlow, raw: str) -> None:
+def test_the_ejercicio_must_be_four_digits(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow, raw: str
+) -> None:
     with pytest.raises(WizardValidationError):
-        validate_widget_answer(_question(registry_setup_flow, YEAR_QUESTION_ID), raw)
+        validate_widget_answer(_question(registry_setup_flow, YEAR_QUESTION_ID), raw, authority=operation)
     with pytest.raises(ValueError, match="four-digit"):
         SetupAnswers.model_validate({"tax_id": "x", "irpf_activity_income_imputation_year": raw})
 
 
-def test_a_blank_or_four_digit_ejercicio_is_accepted(registry_setup_flow: WizardFlow) -> None:
+def test_a_blank_or_four_digit_ejercicio_is_accepted(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow
+) -> None:
     question = _question(registry_setup_flow, YEAR_QUESTION_ID)
-    assert validate_widget_answer(question, " ") == ""
-    assert validate_widget_answer(question, f" {_YEAR} ") == str(_YEAR)
+    assert validate_widget_answer(question, " ", authority=operation) == ""
+    assert validate_widget_answer(question, f" {_YEAR} ", authority=operation) == str(_YEAR)
     assert SetupAnswers.model_validate({"tax_id": "x", "irpf_activity_income_imputation_year": str(_YEAR)})
 
 
-def test_election_answers_become_facts_dated_to_the_whole_ejercicio(registry_setup_flow: WizardFlow) -> None:
+def test_election_answers_become_facts_dated_to_the_whole_ejercicio(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow
+) -> None:
     changes = election_changes(
         registry_setup_flow,
         {CRITERION_QUESTION_ID: "devengo", YEAR_QUESTION_ID: str(_YEAR), ACCOUNTING_QUESTION_ID: "true"},
+        authority=operation,
     )
 
     assert {(fact.path, fact.value, fact.valid_from, fact.valid_to) for fact in changes} == {
@@ -101,33 +108,39 @@ def test_election_answers_become_facts_dated_to_the_whole_ejercicio(registry_set
     }
 
 
-def test_a_blank_answer_is_a_dated_clear_and_a_missing_answer_is_nothing(registry_setup_flow: WizardFlow) -> None:
-    cleared = election_changes(registry_setup_flow, {CRITERION_QUESTION_ID: " ", YEAR_QUESTION_ID: str(_YEAR)})
+def test_a_blank_answer_is_a_dated_clear_and_a_missing_answer_is_nothing(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow
+) -> None:
+    cleared = election_changes(
+        registry_setup_flow, {CRITERION_QUESTION_ID: " ", YEAR_QUESTION_ID: str(_YEAR)}, authority=operation
+    )
 
     assert [(fact.path, fact.value, fact.valid_from) for fact in cleared] == [
         (CRITERION_PROFILE_PATH, None, date(_YEAR, 1, 1))
     ]
-    assert election_changes(registry_setup_flow, {}) == ()
-    assert election_changes(registry_setup_flow, {YEAR_QUESTION_ID: str(_YEAR)}) == ()
+    assert election_changes(registry_setup_flow, {}, authority=operation) == ()
+    assert election_changes(registry_setup_flow, {YEAR_QUESTION_ID: str(_YEAR)}, authority=operation) == ()
 
 
 @pytest.mark.parametrize(
     "supplied",
     [{CRITERION_QUESTION_ID: "devengo"}, {ACCOUNTING_QUESTION_ID: "false"}, {CRITERION_QUESTION_ID: ""}],
 )
-def test_an_answer_without_its_ejercicio_is_refused(registry_setup_flow: WizardFlow, supplied: dict[str, str]) -> None:
+def test_an_answer_without_its_ejercicio_is_refused(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow, supplied: dict[str, str]
+) -> None:
     with pytest.raises(WizardMissingFlagError):
-        election_changes(registry_setup_flow, supplied)
+        election_changes(registry_setup_flow, supplied, authority=operation)
 
 
 @pytest.mark.parametrize("language", ["es", "ca", "en", "hu"])
 def test_the_undated_refusal_names_the_election_operation_and_the_year_answer_on_every_surface(
-    registry_setup_flow: WizardFlow, language: str
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow, language: str
 ) -> None:
     # The detail is what a refused operation records for another process to show,
     # so its words carry no command-line flag and do not fall back to a generic text.
     with pytest.raises(WizardMissingFlagError) as refused:
-        election_changes(registry_setup_flow, {CRITERION_QUESTION_ID: "devengo"})
+        election_changes(registry_setup_flow, {CRITERION_QUESTION_ID: "devengo"}, authority=operation)
     with override_settings(cadrumo_output_language=language):
         detail = build_operation_error_detail(refused.value)
     assert detail is not None
@@ -139,16 +152,29 @@ def test_the_undated_refusal_names_the_election_operation_and_the_year_answer_on
     assert "--" not in detail.refusal_words
 
 
-def test_an_unknown_criterion_and_a_malformed_accounting_answer_are_refused(registry_setup_flow: WizardFlow) -> None:
+def test_an_unknown_criterion_and_a_malformed_accounting_answer_are_refused(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow
+) -> None:
     with pytest.raises(WizardValidationError):
-        election_changes(registry_setup_flow, {CRITERION_QUESTION_ID: "caja", YEAR_QUESTION_ID: str(_YEAR)})
+        election_changes(
+            registry_setup_flow, {CRITERION_QUESTION_ID: "caja", YEAR_QUESTION_ID: str(_YEAR)}, authority=operation
+        )
     with pytest.raises(WizardValidationError):
-        election_changes(registry_setup_flow, {ACCOUNTING_QUESTION_ID: "maybe", YEAR_QUESTION_ID: str(_YEAR)})
+        election_changes(
+            registry_setup_flow, {ACCOUNTING_QUESTION_ID: "maybe", YEAR_QUESTION_ID: str(_YEAR)}, authority=operation
+        )
 
 
-def test_the_undated_projections_never_carry_the_election(registry_setup_flow: WizardFlow) -> None:
+def test_the_undated_projections_never_carry_the_election(
+    operation: PinnedAuthorityOperation, registry_setup_flow: WizardFlow
+) -> None:
     supplied = {question_id: "" for question_id in ELECTION_QUESTION_IDS}
-    assert profile_values_from_patch(registry_setup_flow, {**supplied, CRITERION_QUESTION_ID: "devengo"}) == {}
+    assert (
+        profile_values_from_patch(
+            registry_setup_flow, {**supplied, CRITERION_QUESTION_ID: "devengo"}, authority=operation
+        )
+        == {}
+    )
     assert cleared_profile_paths(registry_setup_flow, supplied) == ()
 
 

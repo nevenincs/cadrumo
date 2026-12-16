@@ -7,6 +7,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
@@ -27,6 +28,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.modelos.row_models import Modelo349CountryPrefixContextError
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.m347_fixture import resolve_m347_counterparty_annual_threshold
 from .....domain.iva.schema import InvoiceKind
 from .source_resolver_test_support import (
@@ -94,7 +96,9 @@ def test_invoice_catalogue_source_resolver_emits_scalar_values_and_provenance(
         base_total=Decimal("250.00"),
         iva_category=IvaCategory("domestic_zero"),
     )
-    repository.save(build_invoice_catalogue((declarable, other_bucket, domestic)))
+    repository.save(
+        build_invoice_catalogue((declarable, other_bucket, domestic)), operation=pinned_operation_for_tests()
+    )
     resolution = m349_resolution(repository)
 
     assert resolution.owned_sources == (
@@ -127,7 +131,7 @@ def test_invoice_catalogue_source_resolver_counts_received_acquisition_for_m349(
         iva_category=IvaCategory("intra_community_acquisition_reverse_charge"),
         linked_transaction_ids=("2" * 64,),
     )
-    repository.save(build_invoice_catalogue((acquisition,)))
+    repository.save(build_invoice_catalogue((acquisition,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
@@ -181,7 +185,9 @@ def test_invoice_catalogue_source_resolver_projects_domestic_m347_summary_from_i
         iva_total=Decimal("521.54"),
     )
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
-    repository.save(build_invoice_catalogue((collectible, payable, floor_control)))
+    repository.save(
+        build_invoice_catalogue((collectible, payable, floor_control)), operation=pinned_operation_for_tests()
+    )
     resolver = source_resolver(repository)
     m347_revision = modelo_revision("347", "2011-2024")
 
@@ -256,6 +262,7 @@ def test_invoice_catalogue_source_resolver_refuses_payable_consignment_transfer_
                 ),
             ),
         ),
+        operation=pinned_operation_for_tests(),
     )
     _modelos, _catalogues = bundled_registry_tree()
     _modelo_349 = next(candidate for candidate in _modelos if candidate.id == "349")
@@ -290,7 +297,7 @@ def test_invoice_catalogue_source_resolver_accepts_xi_goods_for_m349(
         base_total=Decimal("3000.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((declarable,)))
+    repository.save(build_invoice_catalogue((declarable,)), operation=pinned_operation_for_tests())
     resolution = m349_resolution(repository)
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
@@ -311,7 +318,7 @@ def test_invoice_catalogue_source_resolver_rejects_gb_ordinary_goods_for_m349(
         base_total=Decimal("3000.00"),
         iva_category=IvaCategory("intra_community_supply"),
     )
-    repository.save(build_invoice_catalogue((declarable,)))
+    repository.save(build_invoice_catalogue((declarable,)), operation=pinned_operation_for_tests())
     _modelos, _catalogues = bundled_registry_tree()
     _modelo_349 = next(candidate for candidate in _modelos if candidate.id == "349")
     snapshot = SimpleNamespace(revision=select_revision(_modelo_349, filing_year=2026, period="1T"))
@@ -339,7 +346,7 @@ def test_invoice_catalogue_source_resolver_rejects_gb_ordinary_goods_for_m349(
 
 def test_invoice_catalogue_source_resolver_reports_a_degraded_catalogue_read() -> None:
     class DegradedReader:
-        def load(self) -> InvoiceCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
             raise InvoiceSourcePersistenceError("invoice_catalogue_load")
 
     resolution = m349_resolution(DegradedReader())

@@ -14,6 +14,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -89,6 +90,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -266,6 +268,7 @@ def test_two_statements_in_force_for_one_ejercicio_read_contradictory(world: _Wo
         door=ProfileFactWriteDoor.PATCH,
         expected_record=current,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
 
     assert declared_imputation_criteria(world.record()).declared(_SECOND) is None

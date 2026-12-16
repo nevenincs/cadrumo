@@ -13,7 +13,8 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.renta.ledger_expenses import RentaDeductibilityContext
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -34,13 +35,21 @@ from .capital_mobiliario_position_support import (
     savings_boxes,
 )
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _business(row: Transaction, *, linked: bool) -> Transaction:
@@ -65,6 +74,7 @@ def _activity_income(row: Transaction) -> object:
         target_casilla_id=validated_casilla_id("0171", surface="activity income target"),
         activity_category_matcher=lambda _transaction: True,
         employment_category_matcher=lambda _transaction: False,
+        authority=_pinned_operation(),
     )
 
 
@@ -82,10 +92,13 @@ def _activity_expense(row: Transaction) -> object:
             region_overrides={},
             context=RentaDeductibilityContext(profile_year=YEAR),
         ),
+        operation=_pinned_operation(),
     )
 
 
-def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interest_box() -> None:
+def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interest_box(
+    _pinned_authority: PinnedAuthorityOperation,
+) -> None:
     linked = _business(linked_row("i1", DEPOSIT, "intereses", "324.00"), linked=True)
     unlinked = _business(linked, linked=False)
 
@@ -94,7 +107,11 @@ def test_a_business_interest_row_linked_to_a_position_counts_once_in_the_interes
     assert not isinstance(twin, RentaIncomeLedgerAggregationIssue)
     assert _activity_income(linked) is None
 
-    resolution = resolve_savings((linked,), records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),))
+    resolution = resolve_savings(
+        (linked,),
+        records=(payer_record(DEPOSIT_PAYER, integro="400.00", retencion="76.00"),),
+        operation=_pinned_authority,
+    )
     assert savings_boxes(resolution)[INTEREST] == Decimal("400.00")
 
 

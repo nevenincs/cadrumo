@@ -173,20 +173,27 @@ def test_external_import_revision_requires_matching_confirmed_filing_receipt(
         def __init__(self, catalogue: ModeloRecordCatalogue) -> None:
             self.catalogue = catalogue
 
-        def load(self) -> ModeloRecordCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> ModeloRecordCatalogue:
+            del operation
             return self.catalogue
 
     repository = FilingRepository(ModeloRecordCatalogue(records={filing_id: record}))
     bundle = cast(VerificationRepositoryBundle, cast(object, SimpleNamespace(filing=repository)))
-    assert revision_selection_operation_filed_external_without_report(revision, unit, bundle, profile_id=_PROFILE)
+    assert revision_selection_operation_filed_external_without_report(
+        revision, unit, bundle, profile_id=_PROFILE, operation=operation
+    )
 
     repository.catalogue = ModeloRecordCatalogue()
-    assert not revision_selection_operation_filed_external_without_report(revision, unit, bundle, profile_id=_PROFILE)
+    assert not revision_selection_operation_filed_external_without_report(
+        revision, unit, bundle, profile_id=_PROFILE, operation=operation
+    )
 
     repository.catalogue = ModeloRecordCatalogue(records={filing_id: record})
     repository.bucket_id = str(_OTHER_PROFILE)
     with pytest.raises(ProfileAccessRefusedError) as refused:
-        revision_selection_operation_filed_external_without_report(revision, unit, bundle, profile_id=_PROFILE)
+        revision_selection_operation_filed_external_without_report(
+            revision, unit, bundle, profile_id=_PROFILE, operation=operation
+        )
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 

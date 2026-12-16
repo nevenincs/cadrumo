@@ -64,7 +64,7 @@ def _aggregate(
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregation:
     return aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=operation),
         period=_PERIOD,
         ledger_profile_id=_PROFILE_ID,
         investment_asset_register=BienesInversionIvaRegister(),
@@ -307,7 +307,7 @@ def test_the_observation_contract_the_gate_front_runs_still_refuses(*, operation
             exemption_article=IvaExemptionArticle("art_20_other"),
             rate_kind=IvaRateKind("exempt"),
             applied_rate=Decimal("0"),
-            flow_direction=received_flow_direction(effective_date=_ON_DATE),
+            flow_direction=received_flow_direction(effective_date=_ON_DATE, authority=operation),
             base_amount=Decimal("100.00"),
             iva_amount=Decimal("0.00"),
             observation_role=IvaLedgerObservationRole.SETTLEMENT,

@@ -155,19 +155,23 @@ def _export(authority: ValidatedRegistryAuthority, revision_id: str, rows: Model
         provider = schema_provider_from_authority(
             staged, modelos=(_M200,), filing_year=period.filing_year, period=period
         )
+        pinned = pinned_operation_for_tests()
         draft = build_draft(
-            operation=pinned_operation_for_tests(),
+            operation=pinned,
             modelo=_M200,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 page 002 slots"),
             inputs=scenario.inputs,
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
-        producer_snapshot = scenario.producer_snapshot()
+        producer_snapshot = scenario.producer_snapshot(pinned)
         registry_snapshot = provider.get_snapshot(_M200)
         layout = _fixed_width_layout(registry_snapshot.revision)
         plan = build_m200_filing_projection_plan(
-            registry_snapshot=registry_snapshot, layout=layout, producer_snapshot=producer_snapshot
+            registry_snapshot=registry_snapshot,
+            layout=layout,
+            producer_snapshot=producer_snapshot,
+            authority=pinned,
         )
         identity_factory = scenario.product_software_identity_factory
         assert identity_factory is not None
@@ -178,7 +182,7 @@ def _export(authority: ValidatedRegistryAuthority, revision_id: str, rows: Model
                 payload_consumer=sink,
                 producer_snapshot=producer_snapshot,
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=identity_factory(),
+                product_software_identity=identity_factory(pinned),
                 schema_provider=provider,
                 operation=operation,
             )

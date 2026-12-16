@@ -87,6 +87,7 @@ class TestEveryReportedCategoryIsMintedByADeclaringBranch:
                 iva_category_for_operation_type(
                     IntracomOperationType(catalogue.operation_type(operation_key)),
                     effective_date=_ON_DATE,
+                    authority=operation,
                 ),
             )
             if category is not None

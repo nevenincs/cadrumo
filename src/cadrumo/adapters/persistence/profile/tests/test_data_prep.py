@@ -175,7 +175,7 @@ def _walkthrough(
 ):
     invoice_repository = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID)
     if invoice_catalogue is not None:
-        invoice_repository.save(invoice_catalogue)
+        invoice_repository.save(invoice_catalogue, operation=operation)
     preflight_report = preflight_ledger_tax_readiness(
         bucket_id=_BUCKET_ID,
         period=_PERIOD_1T_2026,
@@ -193,6 +193,7 @@ def _walkthrough(
         evidence_records=evidence_records,
         preflight_report=preflight_report,
         work_unit_catalogue=build_work_unit_catalogue(work_units),
+        operation=operation,
     )
 
 
@@ -234,7 +235,9 @@ def test_import_step_advances_once_a_transaction_is_recorded(
     requested period, step 1 flips from pending to done - it must not keep
     telling the operator to import when data already exists."""
 
-    _tx_repository.save(TransactionCatalogue.from_transactions((_transaction("row-1"),)))
+    _tx_repository.save(
+        TransactionCatalogue.from_transactions((_transaction("row-1"),), authority=operation), operation=operation
+    )
 
     walkthrough = _walkthrough(_tx_repository, operation=operation)
     steps_by_id = {step.step_id: step for step in walkthrough.steps}
@@ -257,7 +260,10 @@ def test_out_of_period_transaction_does_not_satisfy_import_step(
     falsely mark the import step done for that scope."""
 
     _tx_repository.save(
-        TransactionCatalogue.from_transactions((_transaction("row-q3", booked_date=date(2026, 8, 1)),)),
+        TransactionCatalogue.from_transactions(
+            (_transaction("row-q3", booked_date=date(2026, 8, 1)),), authority=operation
+        ),
+        operation=operation,
     )
 
     walkthrough = _walkthrough(_tx_repository, operation=operation)
@@ -277,7 +283,7 @@ def test_classify_step_done_once_all_period_transactions_classified(
         iva_amount=Decimal("21.00"),
         purchase_invoice_evidence_id="ev-001",
     )
-    _tx_repository.save(TransactionCatalogue.from_transactions((classified,)))
+    _tx_repository.save(TransactionCatalogue.from_transactions((classified,), authority=operation), operation=operation)
 
     walkthrough = _walkthrough(_tx_repository, evidence_records=(_evidence(),), operation=operation)
     steps_by_id = {step.step_id: step for step in walkthrough.steps}
@@ -299,7 +305,9 @@ def test_evidence_step_flags_business_expense_with_no_attached_evidence(
         iva_amount=Decimal("21.00"),
         purchase_invoice_evidence_id=None,
     )
-    _tx_repository.save(TransactionCatalogue.from_transactions((expense_without_evidence,)))
+    _tx_repository.save(
+        TransactionCatalogue.from_transactions((expense_without_evidence,), authority=operation), operation=operation
+    )
 
     walkthrough = _walkthrough(_tx_repository, operation=operation)
     evidence_step = next(s for s in walkthrough.steps if s.step_id is DataPrepStepId.ATTACH_EVIDENCE)
@@ -318,7 +326,7 @@ def test_evidence_step_does_not_count_incoming_business_income_as_expense(
         business_classification=BusinessClassification.BUSINESS,
         direction=TransactionDirection.INCOMING,
     )
-    _tx_repository.save(TransactionCatalogue.from_transactions((income,)))
+    _tx_repository.save(TransactionCatalogue.from_transactions((income,), authority=operation), operation=operation)
 
     walkthrough = _walkthrough(_tx_repository, operation=operation)
     evidence_step = next(s for s in walkthrough.steps if s.step_id is DataPrepStepId.ATTACH_EVIDENCE)
@@ -365,7 +373,9 @@ def test_ready_for_calculation_true_only_when_every_step_is_done(
         iva_amount=Decimal("21.00"),
         purchase_invoice_evidence_id="ev-001",
     )
-    _tx_repository.save(TransactionCatalogue.from_transactions((fully_ready_row,)))
+    _tx_repository.save(
+        TransactionCatalogue.from_transactions((fully_ready_row,), authority=operation), operation=operation
+    )
     catalogue = build_invoice_catalogue((_invoice(),))
 
     not_ready = _walkthrough(

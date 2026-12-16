@@ -32,7 +32,7 @@ def test_a_recorded_filing_carries_a_receipt_the_parser_reads_as_its_return(
         year = filing.year.resolve(envelope)
         held = recorded_filing(persona, filing, envelope=envelope, operation=operation)
         (artefact,) = held.observation.artefacts
-        receipt = parse_justificante_bytes(held.justificante)
+        receipt = parse_justificante_bytes(held.justificante, authority=operation)
 
         assert artefact.kind == "justificante_pdf"
         assert (artefact.byte_count, artefact.sha256) == (len(held.justificante), sha256_hex(held.justificante))
@@ -64,7 +64,7 @@ def test_a_receipt_of_another_taxpayer_does_not_match_the_return(operation: Pinn
         presented_at=datetime.combine(filing.presented.resolve(envelope), PRESENTED_TIME),
     )
 
-    receipt = parse_justificante_bytes(body)
+    receipt = parse_justificante_bytes(body, authority=operation)
 
     assert not receipt.matches_filing_target(
         modelo=filing.modelo,

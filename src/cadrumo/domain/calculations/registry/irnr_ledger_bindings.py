@@ -42,6 +42,7 @@ from .ledger_binding_validation import (
 )
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
@@ -132,7 +133,9 @@ def validate_ledger_irnr_income_aggregation_binding_definition(binding: BindingD
     require_ledger_aggregation_op(binding)
 
 
-def validate_ledger_irnr_income_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_irnr_income_aggregation_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``ledger_irnr_income_aggregation`` binding at registry-build time."""
     return ledger_binding_build_diagnostics(
         binding,

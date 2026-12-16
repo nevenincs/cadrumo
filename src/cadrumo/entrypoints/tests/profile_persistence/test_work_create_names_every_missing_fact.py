@@ -25,6 +25,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.operations.tests.supervision_support import run_to_settlement
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
@@ -116,6 +117,7 @@ class _Filer:
                 tuple(self.stated.values()),
                 require_complete=True,
                 schema=self._operation.profile_decode_context().schema,
+                authority=pinned_operation_for_tests(),
             )
         except ProfileSchemaValidationError:
             return

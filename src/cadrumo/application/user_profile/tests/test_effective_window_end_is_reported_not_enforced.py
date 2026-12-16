@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
@@ -45,7 +46,9 @@ _PROFILE_ID = "00000000-0000-4000-8000-000000000000"
 
 
 def _warned_paths(*facts: UserProfileFact) -> set[str | None]:
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(_PROFILE_ID, facts)
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_PROFILE_ID, facts)
     return {issue.path for issue in report.issues if issue.code == EXPIRY_NOT_ENFORCED}
 
 
@@ -137,7 +140,9 @@ def test_the_message_names_the_declared_end_and_the_way_to_supersede_it() -> Non
     """
 
     expired = UserProfileFact(path=_PATH, value="28001", valid_from=date(2019, 1, 1), valid_to=date(2020, 12, 31))
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(_PROFILE_ID, (expired,))
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_PROFILE_ID, (expired,))
 
     message = next(issue.message for issue in report.issues if issue.code == EXPIRY_NOT_ENFORCED)
 

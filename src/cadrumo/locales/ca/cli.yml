@@ -2126,9 +2126,6 @@ cli:
           existent sense canvis.'
         file_internal_disambiguation: Aquesta presentació és només interna i no s'envia
           a l'AEAT.
-        filing_evidence_option_other_modelo: 'El model %{modelo} no admet cap d''aquestes
-          opcions: %{options}. Són exclusives del model %{applies_to}. Treu-les i
-          torna a calcular; no s''ha calculat res.'
         form_help: 'Mostra els registres repetits desats del formulari d''una declaració,
           com ara una fila per immoble arrendat, tal com els mostra l''àrea de treball:
           una línia per valor amb el bloc, el número de fila del registre, la casella

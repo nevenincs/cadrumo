@@ -27,6 +27,7 @@ from cadrumo.application.invoices.catalogue_add_contracts import INVOICE_ADD_OPE
 from cadrumo.application.ledger.preflight import HeldTransactionCatalogue
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -73,8 +74,10 @@ def _add(session: NativeApiCliSession[None], *extra: str, number: str, issued_on
     return line_value(result.output, "invoice_id")
 
 
-def _period_casillas(invoices: tuple[Invoice, ...], bucket_id: str, period: Period) -> dict[str, Decimal]:
-    window = TransactionCatalogue.from_transactions(())
+def _period_casillas(
+    invoices: tuple[Invoice, ...], bucket_id: str, period: Period, *, authority: GovernedFactSource
+) -> dict[str, Decimal]:
+    window = TransactionCatalogue.from_transactions((), authority=authority)
     with bundled_indexed_authority().operation() as operation:
         side = period_invoice_iva_side(
             invoices,
@@ -104,7 +107,9 @@ def test_a_rectifying_purchase_invoice_reduces_the_303_deduction_of_its_period(
         tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=frozenset({INVOICE_ADD_OPERATION_DEFINITION_ID})
     ) as session:
         issued_on = date(_YEAR, 5, 12)
-        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=issued_on)
+        catalogue = resolve_invoice_legal_classification_catalogue(
+            effective_date=issued_on, authority=authority_operation
+        )
         original_id = _add(session, number=_ORIGINAL_NUMBER, issued_on=date(_YEAR, 2, 10))
         rectificativa_id = _add(
             session,
@@ -122,6 +127,6 @@ def test_a_rectifying_purchase_invoice_reduces_the_303_deduction_of_its_period(
         stored = catalogue_after_password_login(session.profile_id, authority_operation).invoices
         invoices = (stored[original_id], stored[rectificativa_id])
 
-    values = _period_casillas(invoices, str(session.profile_id), _Q2)
+    values = _period_casillas(invoices, str(session.profile_id), _Q2, authority=authority_operation)
     assert values[_CASILLA_BASE] == -_BASE
     assert values[_CASILLA_CUOTA] == -_CUOTA

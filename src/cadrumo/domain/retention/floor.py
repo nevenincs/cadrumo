@@ -37,7 +37,7 @@ _RETENTION_FLOOR_FACT_ID = "lgt-tax-record-retention-floor-years"
 def retention_floor_years(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int:
     """Resolve the dated retention scalar through the registry authority."""
     authority = require_governed_fact_authority(authority, subject="retention-floor resolution")
@@ -162,7 +162,7 @@ def assess_retention_floor(
     records: Iterable[RetainableFilingRecord],
     *,
     as_of: datetime,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> RetentionFloorAssessment:
     """Assess ``records`` against the registry-resolved retention floor.
 

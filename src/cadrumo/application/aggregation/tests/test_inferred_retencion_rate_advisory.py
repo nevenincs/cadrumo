@@ -47,6 +47,8 @@ from cadrumo.domain.iva.schema import IvaCategory
 
 from ....core.aggregation import LedgerWithholdingDerivation
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -68,6 +70,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 
@@ -109,7 +119,7 @@ def _income_row(
     )
 
 
-def _observations(*rows: Transaction) -> tuple[RentaIncomeObservation, ...]:
+def _observations(*rows: Transaction, authority: GovernedFactSource) -> tuple[RentaIncomeObservation, ...]:
     """Run rows through the REAL aggregation, so the figures are production's.
 
     Constructing observations by hand would let the test assert against amounts
@@ -117,18 +127,19 @@ def _observations(*rows: Transaction) -> tuple[RentaIncomeObservation, ...]:
     runs. These come out of ``aggregate_renta_income_ledger``.
     """
     aggregation = aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(rows),
+        TransactionCatalogue.from_transactions(rows, authority=authority),
         bucket_id="test",
         period=Period.from_year_and_code(_YEAR, "1T"),
         modelo=M130_MODELO,
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     return tuple(aggregation.observations)
 
 
-def test_the_registry_grounds_every_art_95_rate() -> None:
+def test_the_registry_grounds_every_art_95_rate(operation: PinnedAuthorityOperation) -> None:
     """The screen compares against the whole grounded set, read not restated.
 
     Pinned per apartado because the discrimination is only as good as the rate
@@ -141,7 +152,7 @@ def test_the_registry_grounds_every_art_95_rate() -> None:
     parameters collapse to four figures because 95.4.2.º/95.5 both fix 2 % and
     95.4.1.º/95.6.1.º both fix 1 %.
     """
-    rates = load_retencion_actividades_rates(effective_date=_EFFECTIVE_DATE)
+    rates = load_retencion_actividades_rates(effective_date=_EFFECTIVE_DATE, authority=operation)
 
     assert rates.general_rate == Decimal("0.15")
     assert rates.inicio_actividad_rate == Decimal("0.07")
@@ -149,7 +160,7 @@ def test_the_registry_grounds_every_art_95_rate() -> None:
     assert rates.ganadera_engorde_rate == Decimal("0.01")
     assert rates.forestal_rate == Decimal("0.02")
     assert rates.estimacion_objetiva_rate == Decimal("0.01")
-    assert statutory_activity_retencion_rates(effective_date=_EFFECTIVE_DATE) == {
+    assert statutory_activity_retencion_rates(effective_date=_EFFECTIVE_DATE, authority=operation) == {
         Decimal("0.15"),
         Decimal("0.07"),
         Decimal("0.02"),
@@ -167,10 +178,7 @@ def test_the_registry_grounds_every_art_95_rate() -> None:
     ],
 )
 def test_a_genuine_sectoral_rate_never_raises_the_unmatched_advisory(
-    provider_id: str,
-    cash: str,
-    withheld: Decimal,
-    apartado: str,
+    provider_id: str, cash: str, withheld: Decimal, apartado: str, operation: PinnedAuthorityOperation
 ) -> None:
     """A sectoral rate is a real rate: it must never be called unmatched.
 
@@ -184,17 +192,20 @@ def test_a_genuine_sectoral_rate_never_raises_the_unmatched_advisory(
     assert _GROSS - Decimal(cash) == withheld
     assert apartado
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == withheld
     reasons = {
-        diagnostic.reason for diagnostic in inferred_actividad_retencion_rate_advisory_observations(observations)
+        diagnostic.reason
+        for diagnostic in inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
     }
     assert "inferred_retencion_rate_unmatched" not in reasons
 
 
-def test_a_shortfall_coinciding_with_a_sectoral_rate_raises_the_soft_advisory() -> None:
+def test_a_shortfall_coinciding_with_a_sectoral_rate_raises_the_soft_advisory(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The €20 catch, recovered as a weaker claim instead of as silence.
 
     A 20,00 EUR correspondent-bank fee on a 2.000,00 base is exactly 1 % — the
@@ -206,11 +217,11 @@ def test_a_shortfall_coinciding_with_a_sectoral_rate_raises_the_soft_advisory() 
     Keyed on the reason, not the prose: the operator is an autonomous automation that
     routes on fields, so the two advisories must be separable structurally.
     """
-    observations = _observations(_income_row("swift-fee-coincides-with-1pct", cash="2400.00"))
+    observations = _observations(_income_row("swift-fee-coincides-with-1pct", cash="2400.00"), authority=operation)
 
     assert observations[0].withheld_amount == Decimal("20.00")
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_sectoral_rate_unconfirmed"
@@ -225,10 +236,7 @@ def test_a_shortfall_coinciding_with_a_sectoral_rate_raises_the_soft_advisory() 
     ],
 )
 def test_a_percentage_quoted_discount_still_speaks_through_the_sectoral_reason(
-    provider_id: str,
-    cash: str,
-    shortfall: Decimal,
-    quoted_on: str,
+    provider_id: str, cash: str, shortfall: Decimal, quoted_on: str, operation: PinnedAuthorityOperation
 ) -> None:
     """The class the rate set absorbs wholesale, pinned as audible.
 
@@ -245,17 +253,17 @@ def test_a_percentage_quoted_discount_still_speaks_through_the_sectoral_reason(
     assert quoted_on == "base"
     assert _GROSS - Decimal(cash) == shortfall
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert observations[0].withheld_amount == shortfall
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_sectoral_rate_unconfirmed"
 
 
-def test_a_discount_quoted_on_the_invoice_total_raises_the_strong_advisory() -> None:
+def test_a_discount_quoted_on_the_invoice_total_raises_the_strong_advisory(operation: PinnedAuthorityOperation) -> None:
     """Quoted on the gross, the same discount collides with nothing.
 
     2 % of the 2.420,00 invoice total is 48,40, which is 2,42 % of the base and
@@ -264,17 +272,19 @@ def test_a_discount_quoted_on_the_invoice_total_raises_the_strong_advisory() -> 
     because the two differ only by the 1,21 IVA factor, and a reader who saw
     only one would draw the wrong conclusion about which discounts are audible.
     """
-    observations = _observations(_income_row("pronto-pago-2pct-of-gross", cash="2371.60"))
+    observations = _observations(_income_row("pronto-pago-2pct-of-gross", cash="2371.60"), authority=operation)
 
     assert observations[0].withheld_amount == Decimal("48.40")
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_rate_unmatched"
 
 
-def test_a_professional_rate_match_stays_silent_while_a_sectoral_one_speaks() -> None:
+def test_a_professional_rate_match_stays_silent_while_a_sectoral_one_speaks(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The severity split, asserted as one comparison rather than two beliefs.
 
     300,00 is 15 % of the base and 20,00 is 1 %; both are statutory products, and
@@ -282,40 +292,42 @@ def test_a_professional_rate_match_stays_silent_while_a_sectoral_one_speaks() ->
     accident and cannot reach 15 %. If a later edit collapsed the two branches,
     one side of this assertion fails whichever way it collapsed.
     """
-    professional = _observations(_income_row("prof-15pct", cash="2120.00"))
-    sectoral = _observations(_income_row("sect-1pct", cash="2400.00"))
+    professional = _observations(_income_row("prof-15pct", cash="2120.00"), authority=operation)
+    sectoral = _observations(_income_row("sect-1pct", cash="2400.00"), authority=operation)
 
-    assert inferred_actividad_retencion_rate_advisory_observations(professional) == ()
-    assert len(inferred_actividad_retencion_rate_advisory_observations(sectoral)) == 1
+    assert inferred_actividad_retencion_rate_advisory_observations(professional, authority=operation) == ()
+    assert len(inferred_actividad_retencion_rate_advisory_observations(sectoral, authority=operation)) == 1
 
 
-def test_the_sectoral_advisory_fires_even_when_no_profile_is_available() -> None:
+def test_the_sectoral_advisory_fires_even_when_no_profile_is_available(operation: PinnedAuthorityOperation) -> None:
     """Absent profile changes the WORDING and never suppresses the diagnostic.
 
     This is the gate against the obvious future "improvement": promoting the
     profile hint into a filter. With no bucket the hint is unavailable, and the
     advisory must still fire, saying only that it could not be checked.
     """
-    observations = _observations(_income_row("sect-no-profile", cash="2400.00"))
+    observations = _observations(_income_row("sect-no-profile", cash="2400.00"), authority=operation)
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, bucket_id=None)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(
+        observations, bucket_id=None, authority=operation
+    )
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_sectoral_rate_unconfirmed"
     assert "could not be checked" in diagnostics[0].message
 
 
-def test_a_genuine_fifteen_percent_retencion_raises_no_advisory() -> None:
+def test_a_genuine_fifteen_percent_retencion_raises_no_advisory(operation: PinnedAuthorityOperation) -> None:
     """2.420,00 invoiced, 2.120,00 banked: the 300,00 gap IS 15 % of the base."""
-    observations = _observations(_income_row("genuine-15", cash="2120.00"))
+    observations = _observations(_income_row("genuine-15", cash="2120.00"), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == _BASE * Decimal("0.15")
     assert observations[0].withheld_derivation is LedgerWithholdingDerivation.INFERRED_FROM_DECLARED_CUOTA
-    assert inferred_actividad_retencion_rate_advisory_observations(observations) == ()
+    assert inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation) == ()
 
 
-def test_a_genuine_seven_percent_inicio_retencion_raises_no_advisory() -> None:
+def test_a_genuine_seven_percent_inicio_retencion_raises_no_advisory(operation: PinnedAuthorityOperation) -> None:
     """The reduced inicio-de-actividades rate is equally conforming.
 
     2.420,00 invoiced, 2.280,00 banked: the 140,00 gap is 7 % of the base. The
@@ -323,11 +335,11 @@ def test_a_genuine_seven_percent_inicio_retencion_raises_no_advisory() -> None:
     figure must pass — screening only the general rate would false-fire on every
     filer in their first three years of activity.
     """
-    observations = _observations(_income_row("genuine-07", cash="2280.00"))
+    observations = _observations(_income_row("genuine-07", cash="2280.00"), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == _BASE * Decimal("0.07")
-    assert inferred_actividad_retencion_rate_advisory_observations(observations) == ()
+    assert inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation) == ()
 
 
 @pytest.mark.parametrize(
@@ -340,9 +352,7 @@ def test_a_genuine_seven_percent_inicio_retencion_raises_no_advisory() -> None:
     ],
 )
 def test_a_non_rate_shortfall_raises_exactly_one_advisory(
-    provider_id: str,
-    cash: str,
-    shortfall: Decimal,
+    provider_id: str, cash: str, shortfall: Decimal, operation: PinnedAuthorityOperation
 ) -> None:
     """Each phantom credit is disclosed, and names the row an operator must fix.
 
@@ -352,12 +362,12 @@ def test_a_non_rate_shortfall_raises_exactly_one_advisory(
     """
     assert _GROSS - Decimal(cash) == shortfall
 
-    observations = _observations(_income_row(provider_id, cash=cash))
+    observations = _observations(_income_row(provider_id, cash=cash), authority=operation)
 
     assert len(observations) == 1
     assert observations[0].withheld_amount == shortfall
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_rate_unmatched"
@@ -366,7 +376,7 @@ def test_a_non_rate_shortfall_raises_exactly_one_advisory(
     assert diagnostics[0].remedy is not None
 
 
-def test_a_cuota_less_exempt_row_is_screened_on_the_same_rate_basis() -> None:
+def test_a_cuota_less_exempt_row_is_screened_on_the_same_rate_basis(operation: PinnedAuthorityOperation) -> None:
     """The zero-cuota route reaches the screen too, not only the declared-cuota one.
 
     An IVA-exempt professional service (LIVA art. 20) has no cuota to record, so
@@ -376,19 +386,20 @@ def test_a_cuota_less_exempt_row_is_screened_on_the_same_rate_basis() -> None:
     """
     observations = _observations(
         _income_row("exempt-swift-fee", cash="1981.50", iva_amount=None, iva_category=IvaCategory("domestic_exempt")),
+        authority=operation,
     )
 
     assert len(observations) == 1
     assert observations[0].withheld_derivation is LedgerWithholdingDerivation.INFERRED_FROM_CATEGORY_ZERO_CUOTA
     assert observations[0].withheld_amount == Decimal("18.50")
 
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
 
     assert len(diagnostics) == 1
     assert diagnostics[0].reason == "inferred_retencion_rate_unmatched"
 
 
-def test_the_advisory_splits_one_mixed_aggregation_three_ways() -> None:
+def test_the_advisory_splits_one_mixed_aggregation_three_ways(operation: PinnedAuthorityOperation) -> None:
     """All three outcomes in one pass, keyed on reason rather than on count.
 
     The per-scenario gates above could each pass with a screen that keyed on
@@ -407,6 +418,7 @@ def test_the_advisory_splits_one_mixed_aggregation_three_ways() -> None:
         _income_row("mixed-rounding-short-pay", cash="2419.50"),
         _income_row("mixed-pronto-pago-discount", cash="2371.60"),
         _income_row("mixed-disputed-line", cash="2170.00"),
+        authority=operation,
     )
 
     assert len(observations) == 7
@@ -415,7 +427,7 @@ def test_the_advisory_splits_one_mixed_aggregation_three_ways() -> None:
     # a derived hash, and the amount is both stable and the quantity the screen
     # actually reasons about.
     amount_by_id = {observation.transaction_id: observation.withheld_amount for observation in observations}
-    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations)
+    diagnostics = inferred_actividad_retencion_rate_advisory_observations(observations, authority=operation)
     by_reason: dict[str, set[Decimal]] = {}
     for diagnostic in diagnostics:
         named = {amount for transaction_id, amount in amount_by_id.items() if transaction_id in diagnostic.message}

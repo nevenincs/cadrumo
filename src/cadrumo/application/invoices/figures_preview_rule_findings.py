@@ -13,7 +13,7 @@ from ...core.identity.tax_id import tax_id_identity_token
 from ...core.parsing.codes import normalise_iso_4217_currency
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.business_premises import (
     lease_reference_fit_finding,
     lease_reference_situation_finding,
@@ -132,13 +132,17 @@ def _valid_country(country: str | None) -> tuple[str | None, tuple[InvoiceRuleFi
         )
 
 
-def _counterparty_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[InvoiceRuleFinding, ...]:
+def _counterparty_rule_findings(
+    request: InvoiceFiguresPreviewRequest, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     """Judge the country and the tax id as the invoice's own normaliser judges them."""
     country, findings = _valid_country(request.counterparty_country)
     if request.counterparty_tax_id is None:
         return findings
     try:
-        validate_counterparty_tax_id(tax_id_identity_token(request.counterparty_tax_id), country=country)
+        validate_counterparty_tax_id(
+            tax_id_identity_token(request.counterparty_tax_id), country=country, authority=authority
+        )
     except RegistryValidationError:
         raise
     except (InvoiceValidationError, IdentityError, CoreValidationError) as refused:
@@ -168,7 +172,9 @@ def _stated_class(
     operation: PinnedAuthorityOperation,
 ) -> InvoiceClass | InvoiceRuleFinding:
     try:
-        return declared_invoice_class(request.invoice_class) or default_invoice_class(authority=operation)
+        return declared_invoice_class(request.invoice_class, authority=operation) or default_invoice_class(
+            authority=operation
+        )
     except InvoiceValidationError as refused:
         return InvoiceRuleFinding(InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED, str(refused), ("invoice_class",))
 
@@ -210,9 +216,13 @@ def _class_rule_findings(
     )
 
 
-def _lease_situation_findings(situacion_inmueble: str | None, reference: str | None) -> tuple[InvoiceRuleFinding, ...]:
+def _lease_situation_findings(
+    situacion_inmueble: str | None, reference: str | None, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     try:
-        situation = None if situacion_inmueble is None else require_situacion_inmueble(situacion_inmueble)
+        situation = (
+            None if situacion_inmueble is None else require_situacion_inmueble(situacion_inmueble, authority=authority)
+        )
     except InvoiceValidationError as refused:
         return (
             InvoiceRuleFinding(
@@ -223,7 +233,9 @@ def _lease_situation_findings(situacion_inmueble: str | None, reference: str | N
     return () if finding is None else (finding,)
 
 
-def _lease_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[InvoiceRuleFinding, ...]:
+def _lease_rule_findings(
+    request: InvoiceFiguresPreviewRequest, *, authority: GovernedFactSource
+) -> tuple[InvoiceRuleFinding, ...]:
     lease = request.business_premises_lease
     if lease is None:
         return ()
@@ -235,8 +247,8 @@ def _lease_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[Invoice
     )
     return (
         *(() if kind_finding is None else (kind_finding,)),
-        *_lease_situation_findings(lease.situacion_inmueble, reference),
-        *(fit for fit in (lease_reference_fit_finding(reference),) if fit is not None),
+        *_lease_situation_findings(lease.situacion_inmueble, reference, authority=authority),
+        *(fit for fit in (lease_reference_fit_finding(reference, authority=authority),) if fit is not None),
     )
 
 
@@ -292,10 +304,10 @@ def draft_rule_findings(
                 ),
                 *_name_length_findings(request.counterparty_name),
                 *_blank_finding(request.invoice_number, InvoiceRuleFindingCode.INVOICE_NUMBER_BLANK, "invoice_number"),
-                *_counterparty_rule_findings(request),
+                *_counterparty_rule_findings(request, authority=operation),
                 *_currency_rule_findings(request),
                 *_class_rule_findings(request, on_date, operation),
-                *_lease_rule_findings(request),
+                *_lease_rule_findings(request, authority=operation),
                 *_operation_date_rule_findings(request),
             )
     except RegistryValidationError:

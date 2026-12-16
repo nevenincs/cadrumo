@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from cadrumo.core.revision_review import RevisionReviewStatus
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import LegalRefId
 from cadrumo.domain.calculations.registry.lorca_reduction import resolve_lorca_reduction
 from cadrumo.domain.calculations.registry.m303_orden_constants import EXTRACTOR_VERSION
@@ -46,9 +47,7 @@ from .m303_orden_source import (
 
 
 def compile_annual_orden_legal_references(
-    census: M303AnnualOrdenSourceCensus,
-    *,
-    source: SourceReference,
+    census: M303AnnualOrdenSourceCensus, *, source: SourceReference, authority: GovernedFactSource
 ) -> dict[str, LegalReference]:
     """Generate exact legal provisions for every annual-Orden IVA authority axis."""
     validate_pinned_boe_orden_source(source, ejercicio=census.ejercicio)
@@ -135,6 +134,7 @@ def compile_annual_orden_legal_references(
             document_id=document_id,
             effective_from=effective_from,
             effective_to=effective_to,
+            authority=authority,
         )
     return output
 
@@ -318,8 +318,9 @@ def _compile_lorca_reduction_legal_reference(
     document_id: str,
     effective_from: date,
     effective_to: date,
+    authority: GovernedFactSource,
 ) -> None:
-    declared = resolve_lorca_reduction(effective_date=effective_from)
+    declared = resolve_lorca_reduction(effective_date=effective_from, authority=authority)
     if source.id != declared.source_ref or source.sha256 != declared.source_content_digest:
         raise RegistryValidationError("annual Orden municipal reduction legal source disagrees with facts authority")
     _add_annual_orden_legal_reference(

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.export.registry_record_renderer import RegistryFixedWidthRecordRenderer
 from cadrumo.application.filing.producer_snapshot import (
@@ -83,6 +84,7 @@ def _typed_producer_snapshot(*, complementaria: bool = False) -> FilingProducerS
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -224,6 +226,7 @@ def _application_bytes(record: ExportRecordDefinition, values: Mapping[CasillaId
         row=RecordRenderRow(row_index=None, active_binding_ids=frozenset()),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     return rendered.encode(record.encoding)
 
@@ -301,6 +304,7 @@ def test_real_amendment_header_internal_boolean_spelling_emits_exact_wire_byte(
         row=RecordRenderRow(row_index=None, active_binding_ids=frozenset()),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     ).encode(record.encoding)
 
     assert len(rendered) == 538

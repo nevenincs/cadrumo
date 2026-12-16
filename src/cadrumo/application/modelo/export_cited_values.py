@@ -116,7 +116,7 @@ def current_export_cited_values_digest(
     except (CadrumoError, ValueError):
         # The export would refuse these inputs now, so no file made from them can be said to match.
         return None
-    return export_cited_values_digest(inputs, draft)
+    return export_cited_values_digest(inputs, draft, authority=operation)
 
 
 def _command_from_export(revision: CalculationRevision, exported: Mapping[str, str], actor: str) -> ModeloExportCommand:

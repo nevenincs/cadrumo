@@ -17,6 +17,8 @@ from ......core.auth_session_keys import aeat_auth_session_storage_state_path
 from ......core.config import Settings
 from ......core.config_support import AEAT_CERTIFICATE_PROTECTED_URL
 from ......core.errors.hierarchy import AeatLoginAssertionError
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......tests.log_records import delivered_records
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...browser.factory import DefaultBrowserSession
@@ -65,10 +67,7 @@ def _settings(tmp_path: Path) -> Settings:
 
 
 def _seed_certificate_state(
-    *,
-    settings: Settings,
-    storage_state_path: Path,
-    expired: bool = False,
+    *, settings: Settings, storage_state_path: Path, expired: bool = False, authority: GovernedFactSource
 ) -> None:
     authenticator = AeatAuthenticator(
         settings,
@@ -80,7 +79,7 @@ def _seed_certificate_state(
     metadata = PersistedSessionMetadata(
         certificate_thumbprint=certificate.sha256_thumbprint,
         certificate_subject=certificate.subject,
-        certificate_nif=extract_nif_from_subject(certificate),
+        certificate_nif=extract_nif_from_subject(certificate, authority=authority),
         authenticated_at=current,
         idle_deadline=(current - timedelta(seconds=1)) if expired else (current + timedelta(hours=1)),
         storage_state_sha256=session_store.storage_state_sha256(storage_state),
@@ -187,12 +186,16 @@ async def test_navigation_failure_redacts_redirect_payload_from_assertion_and_lo
 
 
 @pytest.mark.asyncio
-async def test_authenticate_replaces_stale_encrypted_state_through_real_browser(tmp_path: Path) -> None:
+async def test_authenticate_replaces_stale_encrypted_state_through_real_browser(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The public path rejects stale state and completes one fresh browser proof."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         settings = _settings(tmp_path)
         storage_state_path = aeat_auth_session_storage_state_path(_BUCKET_ID, "storage")
-        _seed_certificate_state(settings=settings, storage_state_path=storage_state_path, expired=True)
+        _seed_certificate_state(
+            settings=settings, storage_state_path=storage_state_path, expired=True, authority=operation
+        )
         async with opened_http_boundary() as boundary:
             authenticator = AeatAuthenticator(
                 settings,
@@ -203,22 +206,24 @@ async def test_authenticate_replaces_stale_encrypted_state_through_real_browser(
                 ),
             )
             async with authenticator:
-                session = await authenticator.authenticate()
+                session = await authenticator.authenticate(authority=operation)
 
         persisted = session_store.load(storage_state_path)
         assert persisted is not None
-        assert session.identity_nif == extract_nif_from_subject(authenticator.load_certificate())
+        assert session.identity_nif == extract_nif_from_subject(authenticator.load_certificate(), authority=operation)
         assert persisted.metadata["certificate_thumbprint"] == session.certificate_thumbprint
         assert persisted.metadata["idle_deadline"] != persisted.metadata["authenticated_at"]
 
 
 @pytest.mark.asyncio
-async def test_failed_live_resume_is_deleted_before_single_fresh_fallback(tmp_path: Path) -> None:
+async def test_failed_live_resume_is_deleted_before_single_fresh_fallback(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """One failed real resume probe is invalidated before fresh authentication."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         settings = _settings(tmp_path)
         storage_state_path = aeat_auth_session_storage_state_path(_BUCKET_ID, "storage")
-        _seed_certificate_state(settings=settings, storage_state_path=storage_state_path)
+        _seed_certificate_state(settings=settings, storage_state_path=storage_state_path, authority=operation)
         async with opened_http_boundary() as boundary:
             boundary.configure("first-failure-then-success")
             authenticator = AeatAuthenticator(
@@ -230,7 +235,7 @@ async def test_failed_live_resume_is_deleted_before_single_fresh_fallback(tmp_pa
                 ),
             )
             async with authenticator:
-                session = await authenticator.authenticate()
+                session = await authenticator.authenticate(authority=operation)
 
         persisted = session_store.load(storage_state_path)
         assert boundary.navigation_count == 2
@@ -242,7 +247,9 @@ async def test_failed_live_resume_is_deleted_before_single_fresh_fallback(tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_close_then_authenticate_succeeds_and_propagates_a_real_probe_failure(tmp_path: Path) -> None:
+async def test_close_then_authenticate_succeeds_and_propagates_a_real_probe_failure(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Reusing the closed provider leaves no failed persisted authentication proof."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         settings = _settings(tmp_path)
@@ -257,21 +264,23 @@ async def test_close_then_authenticate_succeeds_and_propagates_a_real_probe_fail
                 ),
             )
             async with authenticator:
-                first = await authenticator.authenticate()
+                first = await authenticator.authenticate(authority=operation)
                 await authenticator.close()
-                refreshed = await authenticator.authenticate()
+                refreshed = await authenticator.authenticate(authority=operation)
                 assert refreshed is not first
                 assert refreshed.authenticated_at >= first.authenticated_at
                 boundary.configure("failure")
                 await authenticator.close()
                 with pytest.raises(AeatLoginAssertionError, match=r"authentication|verification"):
-                    await authenticator.authenticate()
+                    await authenticator.authenticate(authority=operation)
 
         assert not session_store.exists(storage_state_path)
 
 
 @pytest.mark.asyncio
-async def test_authenticator_context_exit_reaps_real_browser_under_body_cancellation(tmp_path: Path) -> None:
+async def test_authenticator_context_exit_reaps_real_browser_under_body_cancellation(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A cancelled context body cannot interrupt authenticator-owned teardown."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         settings = _settings(tmp_path)
@@ -291,7 +300,7 @@ async def test_authenticator_context_exit_reaps_real_browser_under_body_cancella
             async def cancelled_owner() -> None:
                 nonlocal driver_pid
                 async with authenticator:
-                    await authenticator.authenticate()
+                    await authenticator.authenticate(authority=operation)
                     browser = authenticator._browser_session
                     assert isinstance(browser, DefaultBrowserSession)
                     driver_pid = playwright_driver_pid(browser._playwright)
@@ -323,7 +332,9 @@ async def test_authenticator_context_exit_reaps_real_browser_under_body_cancella
 
 
 @pytest.mark.asyncio
-async def test_authenticate_cancellation_retains_real_provider_owners_until_close(tmp_path: Path) -> None:
+async def test_authenticate_cancellation_retains_real_provider_owners_until_close(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Cancellation during a blocked proof leaves every live handle close-reachable."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         settings = _settings(tmp_path)
@@ -342,7 +353,7 @@ async def test_authenticate_cancellation_retains_real_provider_owners_until_clos
             )
             driver_pid = 0
             async with authenticator:
-                authenticate_task = asyncio.create_task(authenticator.authenticate())
+                authenticate_task = asyncio.create_task(authenticator.authenticate(authority=operation))
                 try:
                     await wait_for_task_readiness(
                         boundary.wait_until_blocked(timeout_seconds=readiness_budget_s),

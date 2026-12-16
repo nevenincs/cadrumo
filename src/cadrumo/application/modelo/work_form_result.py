@@ -32,6 +32,7 @@ from typing import Final
 from ...core.casilla_id import CasillaId
 from ...core.period import Period
 from ...core.result_disposition import ResultDisposition
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.result_casillas import derive_result_disposition
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.filing.schema import ModeloValueKind
@@ -84,6 +85,8 @@ def _declared_type_result(
     values: Mapping[str, Decimal | None],
     period: Period,
     redeme: RedemeEnrolmentState,
+    *,
+    authority: GovernedFactSource,
 ) -> ModeloFormResult | None:
     """The result by the modelo's declared "tipo de declaración" rule, over the result boxes this revision has."""
     if not _has_declared_result_value(result_ids, values):
@@ -93,7 +96,7 @@ def _declared_type_result(
     settling = _settling_result_casilla(present, known)
     if len(known) != len(present):
         return _unknown_declared_result(settling)
-    disposition = derive_result_disposition(modelo, known, period=period)
+    disposition = derive_result_disposition(modelo, known, period=period, authority=authority)
     value = sum(known.values(), Decimal("0"))
     direction = _declared_result_direction(disposition, value)
     eligibility = _refund_eligibility(disposition, period, redeme)
@@ -156,6 +159,7 @@ def settlement_result(
     period: Period,
     *,
     redeme: RedemeEnrolmentState = RedemeEnrolmentState.UNSTATED,
+    authority: GovernedFactSource,
 ) -> ModeloFormResult | None:
     """Return the settlement box of ``revision`` with its value and direction in ``period``, or ``None``.
 
@@ -178,7 +182,7 @@ def settlement_result(
             The registry declaration supplying casillas, formulas, bindings and layout metadata.
     """
     return settlement_result_values(
-        modelo, revision, {key: _amount(row) for key, row in rows.items()}, period, redeme=redeme
+        modelo, revision, {key: _amount(row) for key, row in rows.items()}, period, redeme=redeme, authority=authority
     )
 
 
@@ -189,6 +193,7 @@ def settlement_result_values(
     period: Period,
     *,
     redeme: RedemeEnrolmentState = RedemeEnrolmentState.UNSTATED,
+    authority: GovernedFactSource,
 ) -> ModeloFormResult | None:
     """Read the same settlement contract from already-loaded calculation values.
 
@@ -203,11 +208,11 @@ def settlement_result_values(
         :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`
             The registry declaration supplying casillas, formulas, bindings and layout metadata.
     """
-    selected = declaration_result_casillas(modelo, revision)
+    selected = declaration_result_casillas(modelo, revision, authority=authority)
     if selected is None:
         return None
     if selected.by_declared_type:
-        return _declared_type_result(modelo, selected.casilla_ids, values, period, redeme)
+        return _declared_type_result(modelo, selected.casilla_ids, values, period, redeme, authority=authority)
     role_casilla = selected.casilla_ids[0]
     if role_casilla not in values:
         return None

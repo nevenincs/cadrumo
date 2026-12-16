@@ -12,7 +12,9 @@ from ....core.filing_producer_key import FilingProducerKey
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....domain.calculations import registry
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.export_semantics import ExportComputedKey, ExportDraftAttribute
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.schema_exports import (
     FilingEnvelopeDefinition,
     FilingEnvelopePrefixFieldDeclaration,
@@ -112,7 +114,11 @@ def _m303_envelope_definition() -> FilingEnvelopeDefinition:
 
 def test_filing_envelope_defining_module_exposes_one_closed_request() -> None:
     assert render_filing_envelope is export_module.render_filing_envelope
-    assert tuple(inspect.signature(render_filing_envelope).parameters) == ("request",)
+    parameters = inspect.signature(render_filing_envelope).parameters
+    assert tuple(parameters) == ("request", "authority")
+    assert parameters["request"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert parameters["authority"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["authority"].annotation == "GovernedFactSource"
     assert set(FilingEnvelopeRenderRequest.model_fields) == {
         "registry_snapshot",
         "layout",
@@ -215,3 +221,28 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
             payload_sha256=sha256(payload).hexdigest(),
             total_length=len(payload),
         )
+
+
+def test_m303_envelope_result_closer_is_validated_against_the_pinned_authority(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    period = Period.from_year_and_code(2023, "4T")
+    prefix = b" " * 328
+    payload = prefix + b"</T303020231T0000>"
+    foreign_closer = FilingEnvelopeRenderResult(
+        draft_id="draft-303",
+        revision_id="2023",
+        layout_id="generated-modelo-303-2023-fichero",
+        modelo=Modelo("303"),
+        period=period,
+        envelope=_m303_envelope_definition(),
+        occurrences=(),
+        prefix=prefix,
+        closer=b"</T303020231T0000>",
+        payload=payload,
+        payload_sha256=sha256(payload).hexdigest(),
+        total_length=len(payload),
+    )
+
+    with pytest.raises(ValueError, match="closer must be derived"):
+        validate_governed_model(foreign_closer, authority=operation)

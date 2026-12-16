@@ -1024,10 +1024,6 @@ errors:
     filing_export_modelo100_declarations_not_mapping: Les declaracions XML del model
       100 seleccionades no són un fet de tipus mapa. L'aplicació ho deriva del seu
       propi disseny d'exportació, així que cap canvi a les teves dades ho corregeix.
-    filing_export_modelo100_declarations_unpinned: Les declaracions d'exportació XML
-      del model 100 necessiten una operació fixada a una generació de l'autoritat.
-      L'aplicació ho deriva del seu propi disseny d'exportació, així que cap canvi
-      a les teves dades ho corregeix.
     filing_export_modelo100_declarations_unresolved: No es van resoldre les declaracions
       XML del model 100. L'aplicació ho deriva del seu propi disseny d'exportació,
       així que cap canvi a les teves dades ho corregeix.
@@ -2064,6 +2060,8 @@ errors:
       així que no s'ha importat.
     refused_ledger_own_account_register_validation: Un compte bancari propi o la seva
       designació no ha superat la validació.
+    refused_ledger_write_invalid: Aquest moviment incompleix una regla del llibre,
+      així que no s'ha desat res. Corregeix-lo i torna-ho a provar.
     refused_live_borrador_snapshot_not_found: No existeix cap instantània de l'esborrany
       del Model 100 amb l'identificador indicat.
     refused_live_expedientes_snapshot_not_found: No existeix cap instantània d'expedients

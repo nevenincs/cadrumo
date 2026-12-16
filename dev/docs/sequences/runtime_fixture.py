@@ -37,7 +37,6 @@ from cadrumo.core.time.clock import frozen_clock
 from cadrumo.domain.calculations.registry.authority import (
     IndexedRegistryAuthority,
     PinnedAuthorityOperation,
-    bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.authority_location import bundled_authority_descriptor_path
 from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DESCRIPTOR_FILENAME
@@ -60,6 +59,7 @@ from cadrumo_client.contracts.contracts import (
 )
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
+from cadrumo_runtime.adapters.server import RuntimeListener
 from cadrumo_runtime.adapters.tests.retained_server import RetainedRuntimeTransportServer
 from cadrumo_runtime.host.profile_connections import RuntimeProfileConnections
 from cadrumo_runtime.host.worker import run
@@ -77,41 +77,34 @@ from dev.docs.sequences.receipt_fixture import RECEIPT_FIXTURE_DIRECTORY, Sequen
 _SANDBOX_INSTANT_CACHE: GovernedProjectionCache[str, datetime] = GovernedProjectionCache()
 
 
-def sandbox_instant(authority: GovernedFactSource | None = None) -> datetime:
-    """The frozen instant: 1 April, 09:00 UTC, of the newest filing year ``authority`` supports.
-
-    The isolated worker child carries no authority setting, so it reads the
-    generation the sandbox published beside its storage; every other caller
-    reads the authority the parent process selected. It is read on first use,
-    not at import, so the child's argument parser answers before that
-    generation exists.
-    """
-    if authority is not None:
-        selected: GovernedFactSource = authority
-        return _SANDBOX_INSTANT_CACHE.get_or_compute(
-            selected,
-            "sandbox_instant",
-            lambda: datetime(selected.supported_filing_years().horizon, 4, 1, 9, 0, 0, tzinfo=UTC),
-        )
-    if __name__ != "__main__":
-        with bundled_indexed_authority().operation() as operation:
-            return sandbox_instant(operation)
-    published = IndexedRegistryAuthority(
-        Path(load_settings().cadrumo_storage_root).parent / "docs-authority" / AUTHORITY_DESCRIPTOR_FILENAME
+def sandbox_instant(*, authority: GovernedFactSource) -> datetime:
+    """The frozen instant: 1 April, 09:00 UTC, of the newest filing year ``authority`` supports."""
+    return _SANDBOX_INSTANT_CACHE.get_or_compute(
+        authority,
+        "sandbox_instant",
+        lambda: datetime(authority.supported_filing_years().horizon, 4, 1, 9, 0, 0, tzinfo=UTC),
     )
-    try:
-        with published.operation() as operation:
-            return sandbox_instant(operation)
-    finally:
-        published.close()
 
 
 class _SequenceRuntimeTransportServer(RetainedRuntimeTransportServer):
     """Pin the fixture clock in the host's separate connection threads too."""
 
+    def __init__(
+        self,
+        listener: RuntimeListener,
+        *,
+        product_version: str,
+        stop: Event,
+        profiles: RuntimeProfileConnections,
+        boot_id: UUID,
+        frozen_instant: datetime,
+    ) -> None:
+        super().__init__(listener, product_version=product_version, stop=stop, profiles=profiles, boot_id=boot_id)
+        self._frozen_instant = frozen_instant
+
     @override
     def _connection(self, channel: ByteChannel) -> None:
-        with frozen_clock(sandbox_instant()):
+        with frozen_clock(self._frozen_instant):
             super()._connection(channel)
 
 
@@ -141,7 +134,7 @@ class _RecordedExportVersion(BaseModel):
         require_explicit_authority(authority, subject="_RecordedExportVersion")
         with pytest.MonkeyPatch.context() as selected:
             selected.setattr(software_identity, "PACKAGE_VERSION", self.package_version)
-            software_identity.aeat_aux_version()
+            software_identity.aeat_aux_version(authority=authority)
         return self
 
 
@@ -220,6 +213,15 @@ class SequenceLoginObservation:
 def _worker_composition() -> Generator[None]:
     """Compose recorded dependencies after the canonical worker verifies its parent."""
     root = Path(load_settings().cadrumo_storage_root)
+    # The isolated child carries no authority setting: it reads the generation the
+    # sandbox published beside its storage, here at its composition entry rather
+    # than at import, so its argument parser answers before that generation exists.
+    published = IndexedRegistryAuthority(root.parent / "docs-authority" / AUTHORITY_DESCRIPTOR_FILENAME)
+    try:
+        with published.operation() as operation:
+            instant = sandbox_instant(authority=operation)
+    finally:
+        published.close()
     previous_backend = keyring.core._keyring_backend
     receipt_root = root / RECEIPT_FIXTURE_DIRECTORY
     keyring.set_keyring(
@@ -234,7 +236,7 @@ def _worker_composition() -> Generator[None]:
                 cadrumo_live_tests_google="",
             ),
             recorded_export_version(root.parent),
-            frozen_clock(sandbox_instant()),
+            frozen_clock(instant),
             bind_exchange_rate_provider_factory(recorded_ecb_rate_provider),
             profile_adapter_composition(automation_secrets_store=_UnavailableSecretStore()),
         ):
@@ -244,8 +246,10 @@ def _worker_composition() -> Generator[None]:
 
 
 @contextmanager
-def sequence_runtime(root: Path, *, signed_in_profile: UUID | None = None) -> Generator[RetainedRuntimeTransportServer]:
-    """Serve the sandbox's exact endpoint before any installed frontend connects."""
+def sequence_runtime(
+    root: Path, *, frozen_instant: datetime, signed_in_profile: UUID | None = None
+) -> Generator[RetainedRuntimeTransportServer]:
+    """Serve the sandbox's exact endpoint, its connections at ``frozen_instant``, before any frontend connects."""
     from cadrumo_runtime.adapters.tests.profile_worker_support import NativeRuntimeFixtureOwner
 
     # The parent carries a published authority in its Python settings context.
@@ -290,6 +294,7 @@ def sequence_runtime(root: Path, *, signed_in_profile: UUID | None = None) -> Ge
             stop=stop,
             profiles=profiles,
             boot_id=boot,
+            frozen_instant=frozen_instant,
         )
         context = copy_context()
 

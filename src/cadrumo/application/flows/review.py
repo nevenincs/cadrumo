@@ -20,7 +20,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from .definition import FlowDefinition
 from .engine import FlowState, page_status, visible_sequence
 from .errors import FlowSubmitError
-from .validators import ValidationVerdict, resolve_cross_field_validator
+from .validators import FlowValidatorChecks, ValidationVerdict
 
 """Static declaration of the required/optional badge catalogue keys.
 
@@ -102,7 +102,7 @@ def _validate_blocking_state(projection: ReviewProjection) -> None:
         raise ValueError("review projection submit_eligible must match blocking verdicts")
 
 
-def review(definition: FlowDefinition, state: FlowState) -> ReviewProjection:
+def review(definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks) -> ReviewProjection:
     """Project the current state onto the review surface.
 
     Visible pages appear in walk order; committed answers whose page is
@@ -136,7 +136,7 @@ def review(definition: FlowDefinition, state: FlowState) -> ReviewProjection:
             ),
         )
 
-    flow_verdicts = _run_flow_validators(definition, state)
+    flow_verdicts = _run_flow_validators(definition, state, checks=checks)
     blocking = _blocking_verdicts(rows, flow_verdicts)
     answered = sum(1 for row in rows if row.status is PageStatus.ANSWERED)
     required_remaining = sum(
@@ -153,7 +153,9 @@ def review(definition: FlowDefinition, state: FlowState) -> ReviewProjection:
     )
 
 
-def assert_submit_eligible(definition: FlowDefinition, state: FlowState) -> ReviewProjection:
+def assert_submit_eligible(
+    definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks
+) -> ReviewProjection:
     """Return the review projection, refusing loudly when submission is blocked.
 
     The domain flow calls this immediately before handing the typed
@@ -161,7 +163,7 @@ def assert_submit_eligible(definition: FlowDefinition, state: FlowState) -> Revi
     blocking verdict so the operator (or the driving automation) sees the
     complete remaining-work list, never a bare denial.
     """
-    projection = review(definition, state)
+    projection = review(definition, state, checks=checks)
     if not projection.submit_eligible:
         raise FlowSubmitError(
             translated_message="application.flows.errors.submit_blocked",
@@ -174,10 +176,12 @@ def assert_submit_eligible(definition: FlowDefinition, state: FlowState) -> Revi
     return projection
 
 
-def _run_flow_validators(definition: FlowDefinition, state: FlowState) -> tuple[ValidationVerdict, ...]:
+def _run_flow_validators(
+    definition: FlowDefinition, state: FlowState, *, checks: FlowValidatorChecks
+) -> tuple[ValidationVerdict, ...]:
     failures: list[ValidationVerdict] = []
     for validator_id in definition.flow_validator_ids:
-        for verdict in resolve_cross_field_validator(validator_id)(state.answers):
+        for verdict in checks.run_cross_field(validator_id, state.answers):
             if not verdict.ok:
                 failures.append(verdict)
     return tuple(failures)

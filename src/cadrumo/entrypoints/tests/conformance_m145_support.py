@@ -335,7 +335,7 @@ def _verify(
             result=expected_record,
         )
         stored = _read(case, expected_record.communication_record_id)
-        assert M145CommunicationRecordProjection.from_record(stored) == expected_record
+        assert M145CommunicationRecordProjection.from_record(stored, authority=case.operation) == expected_record
         _assert_store(case, record=stored, event_type=_TRANSITION_EVENT[case.definition_id])
 
     return verify

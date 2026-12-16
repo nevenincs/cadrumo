@@ -1082,7 +1082,9 @@ def _undeclared_taxpayer_calendar(
     readiness reads, so answering one never reveals another that was owed all
     along.
     """
-    undeclared = undeclared_taxpayer_model_facts(profile.entity_type, profile.irpf_income_categories)
+    undeclared = undeclared_taxpayer_model_facts(
+        profile.entity_type, profile.irpf_income_categories, authority=operation
+    )
     # An undeclared taxpayer model yields an explicit
     # incomplete answer — never a confident wrong obligation. The
     # engine does not fall back to the autónomo guess. The profile's own
@@ -1162,7 +1164,7 @@ def build_overview_calendar(
     ``profile`` is a :class:`TaxpayerProfile`.
     """
     started_by = today if include_started_periods else None
-    if not taxpayer_model_is_declared(profile):
+    if not taxpayer_model_is_declared(profile, authority=operation):
         return _undeclared_taxpayer_calendar(
             profile,
             calendar_range,

@@ -126,14 +126,14 @@ def _plain_path(entry: XmlDictionaryEntry) -> str:
     return "/" + entry.path.strip("/").removeprefix("Declaracion/")
 
 
-def _row(provider: RegistrySchemaAccessor, *, xsd_type: str) -> XmlDictionaryEntry:
+def _row(operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, *, xsd_type: str) -> XmlDictionaryEntry:
     """Find a row on ``xsd_type`` outside the comunidad branches this draft does not file."""
     types = _types_by_path()
     entries = _entries(provider)
     unfiled = modelo_100_unfiled_comunidad_paths(
         entries,
         {value.casilla_id: value.value for value in _draft(provider).values},
-        declarations=registry_modelo_100_xml_declarations(),
+        declarations=registry_modelo_100_xml_declarations(authority=operation),
     )
     for entry in entries:
         if types.get(_plain_path(entry)) == xsd_type and entry.path not in unfiled:
@@ -171,7 +171,9 @@ def _draft(provider: RegistrySchemaAccessor, inputs: Mapping[str, ModeloInputVal
     return _ZERO_DRAFT[0]
 
 
-def _render_row(provider: RegistrySchemaAccessor, entry: XmlDictionaryEntry, value: object) -> bytes:
+def _render_row(
+    operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, entry: XmlDictionaryEntry, value: object
+) -> bytes:
     """Render with this row's value as the only one it can take: a box's own value outranks a dictionary value."""
     draft = _draft(provider)
     return render_xml_dictionary_layout(
@@ -181,6 +183,7 @@ def _render_row(provider: RegistrySchemaAccessor, entry: XmlDictionaryEntry, val
         aux_version="001",
         dictionary_values={entry.field_id: value},
         schema_provider=provider,
+        authority=operation,
     )
 
 
@@ -196,9 +199,11 @@ def _written(payload: bytes, entry: XmlDictionaryEntry) -> str | None:
     return None if node is None else node.text
 
 
-def _refused(provider: RegistrySchemaAccessor, entry: XmlDictionaryEntry, value: object) -> ModeloApplicationError:
+def _refused(
+    operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, entry: XmlDictionaryEntry, value: object
+) -> ModeloApplicationError:
     with pytest.raises(ModeloApplicationError) as refused:
-        _render_row(provider, entry, value)
+        _render_row(operation, provider, entry, value)
     return refused.value
 
 
@@ -228,9 +233,9 @@ def test_a_maximum_length_admits_its_limit_and_refuses_one_more(
     limit = int(_facet(declared, "maxLength"))
     at_limit = _fitting_text(declared, limit)
 
-    assert _written(_render_row(provider, entry, at_limit), entry) == at_limit
+    assert _written(_render_row(operation, provider, entry, at_limit), entry) == at_limit
 
-    error = _refused(provider, entry, at_limit + at_limit[0])
+    error = _refused(operation, provider, entry, at_limit + at_limit[0])
     assert _message(error) == "xml_value_too_long"
     assert error.context == {"box": _box(entry), "field_id": field_id, "limit": str(limit), "observed": limit + 1}
 
@@ -251,10 +256,10 @@ def test_an_exact_length_refuses_one_less_and_one_more(operation: PinnedAuthorit
     required = int(_facet("tipo_Nif", "length"))
     exact = "1" * (required - 1) + "Z"
 
-    assert _written(_render_row(provider, entry, exact), entry) == exact
+    assert _written(_render_row(operation, provider, entry, exact), entry) == exact
 
     for wrong in (exact[1:], "1" + exact):
-        error = _refused(provider, entry, wrong)
+        error = _refused(operation, provider, entry, wrong)
         assert _message(error) == "xml_value_wrong_length"
         assert error.context == {
             "box": _box(entry),
@@ -278,13 +283,14 @@ def test_a_comunidad_row_is_held_to_its_limit_only_on_the_comunidad_filed(operat
             headers={},
             aux_version="001",
             schema_provider=provider,
+            authority=operation,
         )
 
     assert _written(render("1" * limit), entry) == "1" * limit
     with pytest.raises(ModeloApplicationError) as refused:
         render("1" * (limit + 1))
     assert _message(refused.value) == "xml_value_too_long"
-    assert _written(_render_row(provider, entry, "1" * (limit + 1)), entry) is None
+    assert _written(_render_row(operation, provider, entry, "1" * (limit + 1)), entry) is None
 
 
 def test_a_taxpayer_name_is_held_to_its_limit(operation: PinnedAuthorityOperation) -> None:
@@ -295,9 +301,9 @@ def test_a_taxpayer_name_is_held_to_its_limit(operation: PinnedAuthorityOperatio
     declared = _types_by_path()[_plain_path(entry)]
     limit = int(_facet(declared, "maxLength"))
 
-    assert _written(_render_row(provider, entry, "A" * limit), entry) == "A" * limit
+    assert _written(_render_row(operation, provider, entry, "A" * limit), entry) == "A" * limit
 
-    error = _refused(provider, entry, "A" * (limit + 1))
+    error = _refused(operation, provider, entry, "A" * (limit + 1))
     assert _message(error) == "xml_value_too_long"
     assert error.context is not None
     assert error.context["box"] == "DP_APENOM_D"
@@ -308,13 +314,13 @@ def test_a_maximum_admits_its_limit_and_refuses_the_next_value(
     operation: PinnedAuthorityOperation, xsd_type: str
 ) -> None:
     provider = _provider(operation)
-    entry = _row(provider, xsd_type=xsd_type)
+    entry = _row(operation, provider, xsd_type=xsd_type)
     limit = Decimal(_facet(xsd_type, "maxInclusive"))
     step = Decimal(1) if limit == limit.to_integral_value() and "." not in str(limit) else Decimal("0.01")
 
-    assert Decimal(str(_written(_render_row(provider, entry, limit), entry))) == limit
+    assert Decimal(str(_written(_render_row(operation, provider, entry, limit), entry))) == limit
 
-    error = _refused(provider, entry, limit + step)
+    error = _refused(operation, provider, entry, limit + step)
     assert _message(error) == "xml_value_above_maximum"
     assert error.context is not None
     assert error.context["limit"] == _facet(xsd_type, "maxInclusive")
@@ -326,15 +332,15 @@ def test_a_minimum_admits_its_limit_and_refuses_the_next_value(
     operation: PinnedAuthorityOperation, xsd_type: str
 ) -> None:
     provider = _provider(operation)
-    entry = _row(provider, xsd_type=xsd_type)
+    entry = _row(operation, provider, xsd_type=xsd_type)
     limit = Decimal(_facet(xsd_type, "minInclusive"))
     step = Decimal(1) if "." not in str(limit) else Decimal("0.01")
 
-    assert Decimal(str(_written(_render_row(provider, entry, limit), entry))) == limit
+    assert Decimal(str(_written(_render_row(operation, provider, entry, limit), entry))) == limit
 
     # Below a minimum of one the next value is zero, which an optional branch prunes.
     below = limit - step if limit - step != 0 else limit - 2 * step
-    error = _refused(provider, entry, below)
+    error = _refused(operation, provider, entry, below)
     assert _message(error) == "xml_value_below_minimum"
     assert error.context is not None
     assert error.context["limit"] == _facet(xsd_type, "minInclusive")
@@ -343,9 +349,9 @@ def test_a_minimum_admits_its_limit_and_refuses_the_next_value(
 def test_a_figure_beyond_decimal_working_precision_is_refused_by_its_box(operation: PinnedAuthorityOperation) -> None:
     """Rendering it used to raise a raw arithmetic error instead of a refusal."""
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_ImpPositivo")
+    entry = _row(operation, provider, xsd_type="tipo_ImpPositivo")
 
-    assert _message(_refused(provider, entry, Decimal("1E+40"))) == "xml_value_above_maximum"
+    assert _message(_refused(operation, provider, entry, Decimal("1E+40"))) == "xml_value_above_maximum"
 
 
 def test_characters_outside_the_declared_pattern_are_refused(operation: PinnedAuthorityOperation) -> None:
@@ -354,8 +360,8 @@ def test_characters_outside_the_declared_pattern_are_refused(operation: PinnedAu
     assert re.fullmatch(_facet("tipo_Iban", "pattern"), "ES12") is not None
     assert re.fullmatch(_facet("tipo_Iban", "pattern"), "ES-12") is None
 
-    assert _written(_render_row(provider, entry, "ES12"), entry) == "ES12"
-    assert _message(_refused(provider, entry, "ES-12")) == "xml_value_illegal_characters"
+    assert _written(_render_row(operation, provider, entry, "ES12"), entry) == "ES12"
+    assert _message(_refused(operation, provider, entry, "ES-12")) == "xml_value_illegal_characters"
 
 
 def test_ordinary_text_is_capitalized_where_the_type_admits_only_capitals(
@@ -384,7 +390,7 @@ def test_a_value_capitals_cannot_make_valid_is_refused_unchanged(operation: Pinn
     entry = _named_row(provider, "C1ICRC")
     for typed in ("calle 5ª", "precio 5€"):
         assert re.fullmatch(_facet("tipo_ReferenciaCatastral", "pattern"), typed.upper()) is None
-        assert _message(_refused(provider, entry, typed)) == "xml_value_illegal_characters"
+        assert _message(_refused(operation, provider, entry, typed)) == "xml_value_illegal_characters"
 
 
 def test_capitalizing_does_not_escape_the_length_limit(operation: PinnedAuthorityOperation) -> None:
@@ -393,7 +399,7 @@ def test_capitalizing_does_not_escape_the_length_limit(operation: PinnedAuthorit
     entry = _named_row(provider, "C1ICRC")
     limit = int(_facet("tipo_ReferenciaCatastral", "maxLength"))
 
-    error = _refused(provider, entry, "ß" * limit)
+    error = _refused(operation, provider, entry, "ß" * limit)
 
     assert _message(error) == "xml_value_too_long"
     assert error.context is not None
@@ -404,14 +410,14 @@ def test_a_taxpayer_name_is_capitalized_only_by_its_type(operation: PinnedAuthor
     provider = _provider(operation)
     entry = _named_row(provider, "DP_APENOM_D")
 
-    assert _written(_render_row(provider, entry, "Pérez Núñez, José"), entry) == "PÉREZ NÚÑEZ, JOSÉ"
+    assert _written(_render_row(operation, provider, entry, "Pérez Núñez, José"), entry) == "PÉREZ NÚÑEZ, JOSÉ"
 
 
 def test_a_listed_code_typed_in_lowercase_takes_the_listed_form(operation: PinnedAuthorityOperation) -> None:
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_SINO_Exclusivo")
+    entry = _row(operation, provider, xsd_type="tipo_SINO_Exclusivo")
 
-    assert _written(_render_row(provider, entry, "si"), entry) == "SI"
+    assert _written(_render_row(operation, provider, entry, "si"), entry) == "SI"
 
 
 def test_a_file_from_elsewhere_in_lowercase_is_not_excused_by_normalization(
@@ -437,7 +443,7 @@ def test_a_character_xml_cannot_carry_is_refused_by_its_box(operation: PinnedAut
     provider = _provider(operation)
     entry = _named_row(provider, "IDENTCCVH1")
 
-    error = _refused(provider, entry, "ES\x0112")
+    error = _refused(operation, provider, entry, "ES\x0112")
 
     assert _message(error) == "xml_value_illegal_characters"
     assert error.context is not None
@@ -446,7 +452,7 @@ def test_a_character_xml_cannot_carry_is_refused_by_its_box(operation: PinnedAut
 
 def test_a_value_the_type_does_not_list_is_refused(operation: PinnedAuthorityOperation) -> None:
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_SINO_Exclusivo")
+    entry = _row(operation, provider, xsd_type="tipo_SINO_Exclusivo")
     listed = {
         node.get("value")
         for simple_type in _bundled_xsd().iter(f"{_XSD}simpleType")
@@ -456,18 +462,18 @@ def test_a_value_the_type_does_not_list_is_refused(operation: PinnedAuthorityOpe
     assert "SI" in listed
     assert "QUIZA" not in listed
 
-    assert _written(_render_row(provider, entry, "SI"), entry) == "SI"
-    assert _message(_refused(provider, entry, "QUIZA")) == "xml_value_not_listed"
+    assert _written(_render_row(operation, provider, entry, "SI"), entry) == "SI"
+    assert _message(_refused(operation, provider, entry, "QUIZA")) == "xml_value_not_listed"
 
 
 def test_text_on_a_numeric_type_is_refused(operation: PinnedAuthorityOperation) -> None:
     """A year row is declared as dictionary text, so only the XSD knows it must be a number."""
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_Anno")
+    entry = _row(operation, provider, xsd_type="tipo_Anno")
     first_year = _facet("tipo_Anno", "minInclusive")
 
-    assert _written(_render_row(provider, entry, first_year), entry) == first_year
-    assert _message(_refused(provider, entry, "ABCD")) == "xml_value_not_a_number"
+    assert _written(_render_row(operation, provider, entry, first_year), entry) == first_year
+    assert _message(_refused(operation, provider, entry, "ABCD")) == "xml_value_not_a_number"
 
 
 def test_zero_placeholders_of_a_type_starting_at_one_do_not_reach_the_check(
@@ -475,10 +481,10 @@ def test_zero_placeholders_of_a_type_starting_at_one_do_not_reach_the_check(
 ) -> None:
     """A calculated zero on an optional branch is pruned, so it is not refused for a file that never holds it."""
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_Integer1a365")
+    entry = _row(operation, provider, xsd_type="tipo_Integer1a365")
     assert Decimal(_facet("tipo_Integer1a365", "minInclusive")) > 0
 
-    assert _written(_render_row(provider, entry, Decimal("0")), entry) is None
+    assert _written(_render_row(operation, provider, entry, Decimal("0")), entry) is None
 
 
 def _export(provider: RegistrySchemaAccessor, draft: ModeloDraft, output_path: Path) -> None:
@@ -573,10 +579,10 @@ def test_verification_refuses_more_decimals_than_the_type_declares(
 ) -> None:
     """The renderer quantizes, so only a file from elsewhere can carry these digits."""
     provider = _provider(operation)
-    entry = _row(provider, xsd_type="tipo_ImpPositivo")
+    entry = _row(operation, provider, xsd_type="tipo_ImpPositivo")
     allowed = int(_facet("tipo_ImpPositivo", "fractionDigits"))
     good = "1." + "5" * allowed
-    payload = _render_row(provider, entry, Decimal(good))
+    payload = _render_row(operation, provider, entry, Decimal(good))
     assert _written(payload, entry) == good
     held = tmp_path / "decimals.xml"
     held.write_bytes(payload.replace(f">{good}<".encode(), f">{good}5<".encode(), 1))
@@ -610,6 +616,7 @@ def test_every_box_refused_is_listed(operation: PinnedAuthorityOperation) -> Non
             aux_version="001",
             dictionary_values={first.field_id: "1" * 300, second.field_id: "1" * 300},
             schema_provider=provider,
+            authority=operation,
         )
 
     assert refused.value.context is not None
@@ -656,7 +663,7 @@ def test_the_operator_reads_which_box_and_which_limit_and_never_the_value(
     entry = _named_row(provider, "C1ICRC")
     limit = int(_facet("tipo_ReferenciaCatastral", "maxLength"))
     secret = "7" * (limit + 1)
-    failure = _refused(provider, entry, secret)
+    failure = _refused(operation, provider, entry, secret)
 
     assert isinstance(failure, ModeloApplicationError)
     message = resolve_error_message(failure, locale=locale)

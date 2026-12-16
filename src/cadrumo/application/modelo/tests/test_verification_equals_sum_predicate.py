@@ -16,6 +16,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import wor
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_verification import (
     VerificationPredicateDefinition,
     VerificationPredicateOperator,
@@ -58,49 +59,84 @@ def _values(total: str, first: str, second: str, third: str) -> dict[CasillaId, 
     return {_TOTAL: Decimal(total), _FIRST: Decimal(first), _SECOND: Decimal(second), _THIRD: Decimal(third)}
 
 
-def test_holds_only_when_the_total_is_the_exact_sum_of_its_addends() -> None:
+def test_holds_only_when_the_total_is_the_exact_sum_of_its_addends(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     profile = workflow_profile()
 
-    assert evaluate_predicate_expression(_EXPRESSION, _values("31.00", "1.00", "20.00", "10.00"), profile) is True
-    assert evaluate_predicate_expression(_EXPRESSION, _values("31.01", "1.00", "20.00", "10.00"), profile) is False
-    assert evaluate_predicate_expression(_EXPRESSION, _values("30.99", "1.00", "20.00", "10.00"), profile) is False
+    assert (
+        evaluate_predicate_expression(
+            _EXPRESSION, _values("31.00", "1.00", "20.00", "10.00"), profile, authority=authority_operation
+        )
+        is True
+    )
+    assert (
+        evaluate_predicate_expression(
+            _EXPRESSION, _values("31.01", "1.00", "20.00", "10.00"), profile, authority=authority_operation
+        )
+        is False
+    )
+    assert (
+        evaluate_predicate_expression(
+            _EXPRESSION, _values("30.99", "1.00", "20.00", "10.00"), profile, authority=authority_operation
+        )
+        is False
+    )
 
 
-def test_a_missing_addend_reads_as_zero_and_a_missing_total_does_too() -> None:
+def test_a_missing_addend_reads_as_zero_and_a_missing_total_does_too(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     profile = workflow_profile()
 
-    assert evaluate_predicate_expression(_EXPRESSION, {_TOTAL: Decimal("20.00"), _SECOND: Decimal("20.00")}, profile)
-    assert not evaluate_predicate_expression(_EXPRESSION, {_SECOND: Decimal("20.00")}, profile)
-    assert not evaluate_predicate_expression(_EXPRESSION, {_TOTAL: Decimal("20.00")}, profile)
-    assert evaluate_predicate_expression(_EXPRESSION, {}, profile)
+    assert evaluate_predicate_expression(
+        _EXPRESSION, {_TOTAL: Decimal("20.00"), _SECOND: Decimal("20.00")}, profile, authority=authority_operation
+    )
+    assert not evaluate_predicate_expression(
+        _EXPRESSION, {_SECOND: Decimal("20.00")}, profile, authority=authority_operation
+    )
+    assert not evaluate_predicate_expression(
+        _EXPRESSION, {_TOTAL: Decimal("20.00")}, profile, authority=authority_operation
+    )
+    assert evaluate_predicate_expression(_EXPRESSION, {}, profile, authority=authority_operation)
 
 
-def test_a_negative_addend_is_summed_with_its_sign() -> None:
+def test_a_negative_addend_is_summed_with_its_sign(authority_operation: PinnedAuthorityOperation) -> None:
     """Modification boxes such as [15] may be negative and still add into the total."""
-    assert evaluate_predicate_expression(_EXPRESSION, _values("15.00", "0", "20.00", "-5.00"), workflow_profile())
+    assert evaluate_predicate_expression(
+        _EXPRESSION, _values("15.00", "0", "20.00", "-5.00"), workflow_profile(), authority=authority_operation
+    )
 
 
-def test_the_advisory_reading_fires_exactly_when_the_blocking_reading_fails() -> None:
+def test_the_advisory_reading_fires_exactly_when_the_blocking_reading_fails(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     profile = workflow_profile()
     for values in (
         _values("31.00", "1.00", "20.00", "10.00"),
         _values("231.00", "1.00", "20.00", "10.00"),
         {_TOTAL: Decimal("5.00")},
     ):
-        assert evaluate_advisory_predicate_fires(_EXPRESSION, values) is not evaluate_predicate_expression(
-            _EXPRESSION, values, profile
-        )
+        assert evaluate_advisory_predicate_fires(
+            _EXPRESSION, values, authority=authority_operation
+        ) is not evaluate_predicate_expression(_EXPRESSION, values, profile, authority=authority_operation)
 
 
-def test_fewer_than_two_addends_refuses_on_both_routes() -> None:
+def test_fewer_than_two_addends_refuses_on_both_routes(authority_operation: PinnedAuthorityOperation) -> None:
     """A total with a single addend is a malformed predicate, refused on every call of either route."""
     malformed = 'equals_sum(["27", "09"])'
     values = {_TOTAL: Decimal("5.00"), _SECOND: Decimal("1.00")}
     profile = workflow_profile()
 
     for route, evaluate in (
-        (VerificationPredicateRoute.BLOCKING, lambda: evaluate_predicate_expression(malformed, values, profile)),
-        (VerificationPredicateRoute.ADVISORY, lambda: evaluate_advisory_predicate_fires(malformed, values)),
+        (
+            VerificationPredicateRoute.BLOCKING,
+            lambda: evaluate_predicate_expression(malformed, values, profile, authority=authority_operation),
+        ),
+        (
+            VerificationPredicateRoute.ADVISORY,
+            lambda: evaluate_advisory_predicate_fires(malformed, values, authority=authority_operation),
+        ),
     ):
         for _ in range(3):
             with pytest.raises(ModeloVerificationPredicateMalformedError) as raised:

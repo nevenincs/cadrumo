@@ -46,7 +46,7 @@ def test_cash_payment_fragments_never_duplicate_annual_output_volume(operation: 
         ),
     )
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions((sale,)),
+        TransactionCatalogue.from_transactions((sale,), authority=operation),
         period=Period.from_year_and_code(2026, "0A"),
         ledger_profile_id="test-volume",
         investment_asset_register=BienesInversionIvaRegister(),
@@ -67,7 +67,7 @@ def test_cash_payment_fragments_never_duplicate_annual_output_volume(operation: 
 
 def test_a_quarter_cannot_impersonate_complete_annual_reconciliation(operation: PinnedAuthorityOperation) -> None:
     aggregation = aggregate_iva_ledger_observations(
-        TransactionCatalogue.from_transactions(()),
+        TransactionCatalogue.from_transactions((), authority=operation),
         period=Period.from_year_and_code(2026, "1T"),
         ledger_profile_id="test-volume",
         investment_asset_register=BienesInversionIvaRegister(),

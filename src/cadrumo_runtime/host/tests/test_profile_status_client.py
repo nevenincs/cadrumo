@@ -86,7 +86,7 @@ def _assert_canonical_status(
     else:
         assert isinstance(verdict, ProfileViewPreconditionVerdict)
         assert verdict.to_verdict() == canonical.precondition_verdict
-    assert status.baseline_ready == (not modelo_work_profile_baseline_missing_paths(record))
+    assert status.baseline_ready == (not modelo_work_profile_baseline_missing_paths(record, authority=operation))
     expected_facts = {
         path: str(value) for path, value in record_to_path_values(record).items() if path in _STATUS_FACT_PATHS
     }
@@ -123,11 +123,12 @@ def test_native_status_reports_incomplete_and_ready_profiles_with_exact_page_pin
                     ready_id,
                     expected_revision=populated.record_revision,
                     expected_content_digest=populated.content_digest,
+                    authority=authority_operation,
                 )
         finally:
             close_active_bucket_session()
         assert ready.setup_state is ProfileSetupState.COMPLETE
-        assert modelo_work_profile_baseline_missing_paths(ready) == ()
+        assert modelo_work_profile_baseline_missing_paths(ready, authority=authority_operation) == ()
 
         endpoint = WindowsEndpoint(storage_root=root)
         installation(storage_root=root, os_owner_id=owner_id(), storage_identity=endpoint.storage_identity)

@@ -255,7 +255,11 @@ class _DocumentFacts:
 
 
 def _page_document_facts(
-    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, references: Sequence[str]
+    ports: LedgerEvidenceFollowupOperationPorts,
+    bucket_id: str,
+    references: Sequence[str],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> Mapping[str, _DocumentFacts]:
     """Learn, for one page's evidence references, what each names and whether it still waits for review.
 
@@ -283,7 +287,7 @@ def _page_document_facts(
         ports.confirmation_record_repository_factory(bucket_id=bucket_id, settings=ports.settings).confirmed_references(
             wanted
         )
-        | ports.ledger_held_references(bucket_id, wanted)
+        | ports.ledger_held_references(bucket_id, wanted, operation=operation)
         | {
             reference
             for reference, digest in documents.items()
@@ -602,7 +606,7 @@ def _read_review_view(
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    known = known_party_names(ports.invoice_catalogue_factory(bucket_id), draft)
+    known = known_party_names(ports.invoice_catalogue_factory(bucket_id, operation=operation), draft)
     return result if known is None else result.model_copy(update={"known_party_names": known})
 
 
@@ -760,7 +764,12 @@ class LedgerEvidenceReviewListExecutor:
 
             def select(batch: Sequence[StoredExtractionDraft]) -> tuple[EvidenceReviewQueueRowProjection | None, ...]:
                 _require_bounded_draft_metadata(batch)
-                facts = _page_document_facts(self._ports, bucket_id, [stored.evidence_reference for stored in batch])
+                facts = _page_document_facts(
+                    self._ports,
+                    bucket_id,
+                    [stored.evidence_reference for stored in batch],
+                    operation=context.authority_operation,
+                )
                 with validating_governed_facts(context.authority_operation):
                     return tuple(
                         None

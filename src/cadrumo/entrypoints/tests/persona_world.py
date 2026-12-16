@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ...adapters.persistence.operations.journal import OperationJournalRepository
 from ...adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
 from ...adapters.persistence.operations.secure_references import operation_secure_reference_repository
@@ -196,6 +198,7 @@ def _registered_world(persona: Persona, as_of: datetime) -> SealedProfileWorld:
             passphrase=PERSONA_PROFILE_CREDENTIAL,
             profile_create_context=create_context,
             profile_decode_context=decode_context,
+            authority=pinned_operation_for_tests(),
         ).profile_id
 
     key = ("persona world", str(profile_id), str(create_context.generation), as_of.isoformat())

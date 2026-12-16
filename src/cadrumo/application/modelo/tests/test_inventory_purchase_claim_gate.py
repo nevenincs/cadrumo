@@ -20,6 +20,7 @@ from ....core.errors.error_codes import get_registered_error_code
 from ....core.operator_action_enums import ActionArgumentStatus, ActionConditionality
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionState,
@@ -49,13 +50,15 @@ _ACTIONS = {"verify": "modelo.work.verify", "file": "modelo.work.file", "export"
 _DOOR = "operator.ledger.inventory.movement.claim"
 
 
-def _diagnostics(amount: str, *, claiming: bool) -> tuple[CalculationSourceDiagnostic, ...]:
+def _diagnostics(
+    amount: str, *, claiming: bool, authority: GovernedFactSource
+) -> tuple[CalculationSourceDiagnostic, ...]:
     """What the inventory resolver says about one purchase and the ledger entry beside it."""
     row = expense_row(base=amount)
     ledger = inventory_ledger("comercio")
     if claiming:
         ledger = claim_ledger_row(ledger, row.transaction_id)
-    return resolve_book(ledger, row).diagnostics
+    return resolve_book(ledger, row, authority=authority).diagnostics
 
 
 def _work_unit(operation: PinnedAuthorityOperation) -> WorkUnit:
@@ -125,7 +128,7 @@ def _gate(operation: PinnedAuthorityOperation, revision: CalculationRevision, ac
 def test_a_purchase_without_a_standing_ledger_entry_refuses_every_action_with_the_claim_command(
     operation: PinnedAuthorityOperation, amount: str, claiming: bool, scenario: str
 ) -> None:
-    revision = _revision(operation, _issues(operation, _diagnostics(amount, claiming=claiming)))
+    revision = _revision(operation, _issues(operation, _diagnostics(amount, claiming=claiming, authority=operation)))
 
     assert [issue.reason for issue in blocking_calculation_issues(revision)] == ["source_domain_not_ready"]
     for action, leaf in _ACTIONS.items():
@@ -151,8 +154,8 @@ def test_a_purchase_without_a_standing_ledger_entry_refuses_every_action_with_th
 
 
 @pytest.mark.usefixtures("operation")
-def test_the_calculation_names_the_same_door_on_the_note_it_shows() -> None:
-    (diagnostic,) = _diagnostics("100.00", claiming=False)
+def test_the_calculation_names_the_same_door_on_the_note_it_shows(operation: PinnedAuthorityOperation) -> None:
+    (diagnostic,) = _diagnostics("100.00", claiming=False, authority=operation)
 
     verdict = note_record_verdict(diagnostic.reason, diagnostic.fact)
 
@@ -168,7 +171,9 @@ def test_the_door_is_the_inventory_claim_command() -> None:
 
 def test_a_standing_claim_raises_no_note_and_no_refusal(operation: PinnedAuthorityOperation) -> None:
     row = expense_row(base="100.00")
-    diagnostics = resolve_book(claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row).diagnostics
+    diagnostics = resolve_book(
+        claim_ledger_row(inventory_ledger("comercio"), row.transaction_id), row, authority=operation
+    ).diagnostics
 
     revision = _revision(operation, _issues(operation, diagnostics))
 

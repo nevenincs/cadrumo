@@ -8,11 +8,13 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingAggregation, BindingAggregationOp
 from cadrumo.core.identity.documents import IdentityError
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.export_semantics import ExportDraftAttribute
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
@@ -87,7 +89,12 @@ def test_validator_rejects_invalid_invoice_binding_shapes() -> None:
         claves=committed.claves,
         rectification_scope=committed.rectification_scope,
     )
-    validate_revision(modelo, catalogues, with_provider(rebuilt, BindingAggregationOp.COUNT_DISTINCT))
+    validate_revision(
+        modelo,
+        catalogues,
+        with_provider(rebuilt, BindingAggregationOp.COUNT_DISTINCT),
+        authority=pinned_operation_for_tests(),
+    )
 
     M349IntracommunityOperationProvider.model_validate_json(
         json.dumps({"fact": "operator_count", "claves": list(committed.claves)})
@@ -128,7 +135,7 @@ def test_validator_rejects_invalid_invoice_binding_shapes() -> None:
 
     for case_id, provider, op, match in cases:
         with pytest.raises(RegistryValidationError, match=match) as excinfo:
-            validate_revision(modelo, catalogues, with_provider(provider, op))
+            validate_revision(modelo, catalogues, with_provider(provider, op), authority=pinned_operation_for_tests())
         assert excinfo.type is RegistryValidationError, case_id
 
 
@@ -140,7 +147,7 @@ def test_validator_rejects_profile_binding_selector_missing_from_user_profile_sc
         for item in revision.bindings
         if isinstance(item.provider, ProfileProvider) and item.provider.profile_key is not None
     )
-    validate_revision(modelo, catalogues, revision)
+    validate_revision(modelo, catalogues, revision, authority=pinned_operation_for_tests())
 
     unknown_key = ProfileProvider.model_validate_json(
         json.dumps({**binding.provider.model_dump(mode="json"), "profile_key": "unknown.profile"}),
@@ -151,7 +158,7 @@ def test_validator_rejects_profile_binding_selector_missing_from_user_profile_sc
         RegistryValidationError,
         match=r"user-profile schema .* selector 'unknown\.profile'",
     ):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_export_fields_can_reference_structured_bindings() -> None:
@@ -181,7 +188,7 @@ def test_export_fields_can_reference_structured_bindings() -> None:
     new_field = bound_revision.export_layouts[0].records[0].fields[0]
     assert new_field.kind is CasillaFieldKind.BINDING
     assert new_field.binding == revision.bindings[0].id
-    validate_revision(modelo, catalogues, bound_revision)
+    validate_revision(modelo, catalogues, bound_revision, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_export_field_with_unknown_binding() -> None:
@@ -209,7 +216,7 @@ def test_validator_rejects_export_field_with_unknown_binding() -> None:
     )
 
     with pytest.raises(RegistryValidationError, match="unknown binding"):
-        validate_revision(modelo, catalogues, bound_revision)
+        validate_revision(modelo, catalogues, bound_revision, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_literal_export_field_longer_than_declared_length() -> None:
@@ -231,7 +238,7 @@ def test_validator_rejects_literal_export_field_longer_than_declared_length() ->
     mutated = revision.model_copy(update={"export_layouts": layouts})
 
     with pytest.raises(RegistryValidationError, match=r"literal length .* exceeds declared length"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 #: The Modelo 200 page 001B slot the diseño reserves for the mercantile group's
@@ -298,7 +305,9 @@ def _with_replaced_export_field(
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces() -> None:
+def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The declared identifier width must still be the one the validator refuses around.
 
     The export slot-width check asserts a ``profile_tax_id`` slot is exactly
@@ -308,14 +317,14 @@ def test_spanish_tax_id_width_is_the_width_the_identifier_validator_enforces() -
     a canonical identifier of that width validates, and padding or truncating it
     by one character is refused.
     """
-    canonical = validate_runtime_spanish_tax_id("B00015016")
+    canonical = validate_runtime_spanish_tax_id("B00015016", authority=governed_fact_scope)
 
-    width = runtime_tax_id_format().width
+    width = runtime_tax_id_format(authority=governed_fact_scope).width
     assert len(canonical) == width
     with pytest.raises(IdentityError, match=rf"exactly {width} characters"):
-        validate_runtime_spanish_tax_id(f"{canonical}0")
+        validate_runtime_spanish_tax_id(f"{canonical}0", authority=governed_fact_scope)
     with pytest.raises(IdentityError, match=rf"exactly {width} characters"):
-        validate_runtime_spanish_tax_id(canonical[:-1])
+        validate_runtime_spanish_tax_id(canonical[:-1], authority=governed_fact_scope)
 
 
 def test_draft_attribute_width_ruling_covers_every_declarable_attribute() -> None:
@@ -349,11 +358,13 @@ def test_validator_rejects_declarant_nif_draft_field_bound_to_a_wider_slot() -> 
     mutated = with_first_export_field(revision, field)
 
     with pytest.raises(RegistryValidationError, match="profile_tax_id"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_validator_accepts_declarant_nif_draft_field_at_the_identifier_width() -> None:
+def test_validator_accepts_declarant_nif_draft_field_at_the_identifier_width(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Deleted profile draft authority is refused even at the identifier width."""
     modelo, catalogues = committed_modelo("131")
     revision = modelo.revisions[str(open_ended_revision("131").id)]
@@ -366,14 +377,14 @@ def test_validator_accepts_declarant_nif_draft_field_at_the_identifier_width() -
                 "kind": CasillaFieldKind.DRAFT,
                 "draft_attribute": "profile_tax_id",
                 "literal": None,
-                "length": runtime_tax_id_format().width,
+                "length": runtime_tax_id_format(authority=governed_fact_scope).width,
             },
         )
     )
     mutated = with_first_export_field(revision, field)
 
     with pytest.raises(RegistryValidationError, match="profile_tax_id"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=governed_fact_scope)
 
 
 def _committed_export_field(revision: ModeloRevision) -> ExportFieldDefinition:
@@ -453,7 +464,9 @@ def test_validator_rejects_the_modelo_200_envelope_open_tag_collapsed_onto_one_d
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_declarant() -> None:
+def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_declarant(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Re-binding M200's foreign-parent-TIN slot to the declarant must be refused.
 
     The real-site proof for the width check, and the standing regression against
@@ -493,7 +506,8 @@ def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_de
         for layout in revision.export_layouts
         for record in layout.records
         for field in record.fields
-        if field.kind is CasillaFieldKind.DRAFT and field.length == runtime_tax_id_format().width
+        if field.kind is CasillaFieldKind.DRAFT
+        and field.length == runtime_tax_id_format(authority=governed_fact_scope).width
     )
     assert declarant_bound_slots == (), f"a draft field is bound at the Spanish tax id's width: {declarant_bound_slots}"
 
@@ -503,11 +517,11 @@ def test_validator_rejects_the_grupo_mercantil_parent_tin_slot_rebound_to_the_de
             "draft_attribute": ExportDraftAttribute.FILING_YEAR,
             "casilla_id": None,
             "literal": None,
-            "length": runtime_tax_id_format().width,
+            "length": runtime_tax_id_format(authority=governed_fact_scope).width,
         },
     )
     failures = validate_draft_field_slot_width(prefix=f"modelo 200 revision {revision.id}", field=misbound)
-    width = runtime_tax_id_format().width
+    width = runtime_tax_id_format(authority=governed_fact_scope).width
     assert any(f"to a slot of length {width}" in failure for failure in failures), failures
 
 
@@ -523,7 +537,7 @@ def test_validator_rejects_parameter_without_official_source_guidance() -> None:
     mutated = revision.model_copy(update={"parameters": parameters})
 
     with pytest.raises(RegistryValidationError, match="requires official_source_guidance source evidence"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_modelo_file_rejects_static_cross_reference_as_executable_parity(tmp_path: Path) -> None:
@@ -544,7 +558,7 @@ def test_validator_rejects_cross_reference_source_tier_mismatch() -> None:
     mutated = revision.model_copy(update={"live_cross_references": (cross_reference,)})
 
     with pytest.raises(RegistryValidationError, match="requires official_source_guidance source evidence"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_modelo_file_rejects_runner_without_formula_workbook(tmp_path: Path) -> None:
@@ -568,7 +582,7 @@ def test_validator_rejects_missing_legal_reference() -> None:
             missing_legal,
             source_root=bundled_path(),
             user_profile_schema=load_user_profile_schema(),
-        ).validate_modelo(modelo)
+        ).validate_modelo(modelo, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_extraction_profile_unknown_casilla() -> None:
@@ -588,7 +602,7 @@ def test_validator_rejects_extraction_profile_unknown_casilla() -> None:
     mutated = revision.model_copy(update={"extraction_profiles": (profile,)})
 
     with pytest.raises(RegistryValidationError, match=r"extraction profile .* unknown casilla"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_validator_rejects_extraction_profile_artefact_surface_mismatch() -> None:
@@ -598,7 +612,7 @@ def test_validator_rejects_extraction_profile_artefact_surface_mismatch() -> Non
     mutated = revision.model_copy(update={"extraction_profiles": (profile,)})
 
     with pytest.raises(RegistryValidationError, match="surface 'declaracion_pdf' requires"):
-        validate_revision(modelo, catalogues, mutated)
+        validate_revision(modelo, catalogues, mutated, authority=pinned_operation_for_tests())
 
 
 def test_extraction_target_definition_roundtrip() -> None:

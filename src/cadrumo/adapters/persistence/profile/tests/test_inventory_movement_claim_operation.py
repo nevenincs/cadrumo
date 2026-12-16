@@ -59,7 +59,7 @@ def _runner(
 ]:
     bucket = profile.bucket_id
 
-    def ports(*, bucket_id: str) -> InventoryServicePorts:
+    def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         del bucket_id
         return InventoryServicePorts(
             inventory_repository_factory=lambda inner: InventoryLedgerRepository(
@@ -67,7 +67,7 @@ def _runner(
             ),
             document_file_name=lambda _digest: None,
             bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-            claim_reads_factory=lambda inner: claim_reads(profile, inner),
+            claim_reads_factory=lambda inner: claim_reads(profile, inner, operation=operation),
         )
 
     events, operands = RecordingEvents(), RecordingOperands("d" * 64)
@@ -108,9 +108,9 @@ def _request(
     )
 
 
-def _book(profile: TestRuntimeProfile, *rows: Transaction) -> InventoryService:
-    svc = make_svc(profile)
-    book_rows(profile, *rows)
+def _book(profile: TestRuntimeProfile, *rows: Transaction, operation: PinnedAuthorityOperation) -> InventoryService:
+    svc = make_svc(profile, operation=operation)
+    book_rows(profile, *rows, operation=operation)
     create_book(svc, profile.bucket_id)
     svc.movement_add(
         bucket_id=profile.bucket_id,
@@ -136,7 +136,7 @@ def test_the_operation_links_a_purchase_to_its_ledger_row_and_the_statement_pers
     operation: PinnedAuthorityOperation,
 ) -> None:
     row = ledger_row_of("row-1")
-    svc = _book(secure_engine, row)
+    svc = _book(secure_engine, row, operation=operation)
     execute, events, operands = _runner(secure_engine, operation)
 
     reference = execute(_request(secure_engine, "claim-1", PurchaseLedgerRow.CLAIMED, row))
@@ -158,7 +158,7 @@ def test_a_replay_changes_nothing_and_a_clear_returns_the_purchase_to_unstated(
     operation: PinnedAuthorityOperation,
 ) -> None:
     row = ledger_row_of("row-1")
-    svc = _book(secure_engine, row)
+    svc = _book(secure_engine, row, operation=operation)
     execute, events, operands = _runner(secure_engine, operation)
     execute(_request(secure_engine, "claim-1", PurchaseLedgerRow.CLAIMED, row))
 
@@ -178,7 +178,7 @@ def test_a_replay_changes_nothing_and_a_clear_returns_the_purchase_to_unstated(
 def test_the_operation_states_that_no_ledger_row_books_the_purchase(
     secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
-    svc = _book(secure_engine)
+    svc = _book(secure_engine, operation=operation)
     execute, _events, _operands = _runner(secure_engine, operation)
 
     execute(_request(secure_engine, "none-1", PurchaseLedgerRow.NONE))
@@ -203,7 +203,7 @@ def test_a_refused_claim_settles_as_a_typed_refusal_with_served_words_and_writes
     reason: str,
 ) -> None:
     booked = ledger_row_of("row-1", base=book_base)
-    svc = _book(secure_engine, booked)
+    svc = _book(secure_engine, booked, operation=operation)
     execute, events, operands = _runner(secure_engine, operation)
     target = ledger_row_of("row-unbooked") if claim_unbooked_row else booked
 
@@ -226,7 +226,7 @@ def test_a_second_book_cannot_claim_a_row_the_first_book_claims(
     secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
     row = ledger_row_of("row-1")
-    svc = _book(secure_engine, row)
+    svc = _book(secure_engine, row, operation=operation)
     execute, _events, operands = _runner(secure_engine, operation)
     execute(_request(secure_engine, "claim-1", PurchaseLedgerRow.CLAIMED, row))
     svc.create(

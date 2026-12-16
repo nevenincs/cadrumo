@@ -87,7 +87,7 @@ _ENTRIES_FACT = StringMappingFact(
 def resolve_proportionality_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProportionalityCatalogue:
     """Resolve and validate the dated proportionality vocabulary."""
     coordinate = effective_date or today_madrid()
@@ -144,7 +144,7 @@ def require_proportionality_kind(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ProportionalityKind:
     """Return one registry-declared proportionality kind or refuse it."""
     return resolve_proportionality_catalogue(
@@ -157,7 +157,7 @@ def require_statutory_cap_period(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> StatutoryCapPeriod:
     """Return one registry-declared cap period or refuse it."""
     return resolve_proportionality_catalogue(

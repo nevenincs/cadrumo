@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.producer_snapshot import (
     AmendmentEvidence,
@@ -31,6 +32,7 @@ from cadrumo.core.refund_election import RefundElection
 from cadrumo.core.result_disposition import ResultDisposition
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
 from cadrumo.domain.calculations.registry import form_context
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.export import derive_export_layouts_from_bindings
 from cadrumo.domain.calculations.registry.export_semantics import ExportComputedKey, ExportDraftAttribute
@@ -76,6 +78,7 @@ def _producer(*, modelo: str = "111", complementaria: bool = False) -> FilingPro
         m303_filing_facts=None,
         refund_account=None,
         charge_account=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -135,17 +138,23 @@ def test_real_111_context_selects_exact_eight_export_semantics(snapshot):
             assert field.draft_attribute is semantic
 
 
-def test_absent_producer_leaves_identity_unknown_but_keeps_snapshot_coordinate(snapshot):
-    values = {name: form_context_value(snapshot, block) for name, block in _blocks(snapshot).items()}
+def test_absent_producer_leaves_identity_unknown_but_keeps_snapshot_coordinate(
+    snapshot, operation: PinnedAuthorityOperation
+):
+    values = {
+        name: form_context_value(snapshot, block, authority=operation) for name, block in _blocks(snapshot).items()
+    }
     assert values.pop("ejercicio") == _YEAR
     assert values.pop("periodo") == "1T"
     assert all(value is None for value in values.values())
 
 
-def test_typed_producer_selects_identity_and_amendment_without_presenter_leak(snapshot):
+def test_typed_producer_selects_identity_and_amendment_without_presenter_leak(
+    snapshot, operation: PinnedAuthorityOperation
+):
     producer = _producer(complementaria=True)
     values = {
-        name: form_context_value(snapshot, block, producer_snapshot=producer)
+        name: form_context_value(snapshot, block, producer_snapshot=producer, authority=operation)
         for name, block in _blocks(snapshot).items()
     }
     assert values == {
@@ -163,9 +172,13 @@ def test_typed_producer_selects_identity_and_amendment_without_presenter_leak(sn
 
 
 @pytest.mark.parametrize("name", ("nif", "ejercicio", "periodo"))
-def test_other_modelo_producer_is_refused_even_for_filing_coordinates(snapshot, name):
+def test_other_modelo_producer_is_refused_even_for_filing_coordinates(
+    snapshot, name, operation: PinnedAuthorityOperation
+):
     with pytest.raises(RegistryValidationError, match="another modelo"):
-        form_context_value(snapshot, _blocks(snapshot)[name], producer_snapshot=_producer(modelo="131"))
+        form_context_value(
+            snapshot, _blocks(snapshot)[name], producer_snapshot=_producer(modelo="131"), authority=operation
+        )
 
 
 @pytest.mark.parametrize("attribute", ("export_layout_id", "export_record_id", "export_field_id"))
@@ -251,10 +264,14 @@ def test_repeated_context_display_uses_same_fact_without_ambiguity(snapshot):
 
 
 @pytest.mark.parametrize("include_producer", (False, True))
-def test_real_workbook_shows_only_selected_context_and_known_coordinate(snapshot, include_producer):
+def test_real_workbook_shows_only_selected_context_and_known_coordinate(
+    snapshot, include_producer, operation: PinnedAuthorityOperation
+):
     producer = _producer(complementaria=True) if include_producer else None
     with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
-        plan = add_form_workbook(build_export_plan(snapshot), snapshot, producer_snapshot=producer)
+        plan = add_form_workbook(
+            build_export_plan(snapshot, authority=operation), snapshot, producer_snapshot=producer, authority=operation
+        )
     cells = {
         (cell.address.row, cell.address.column): cell.value
         for cell in plan.value_cells
@@ -274,7 +291,7 @@ def test_real_workbook_shows_only_selected_context_and_known_coordinate(snapshot
         elif name == "declaracion-complementaria":
             assert shown == "Sí"
         else:
-            assert shown == form_context_value(snapshot, block, producer_snapshot=producer)
+            assert shown == form_context_value(snapshot, block, producer_snapshot=producer, authority=operation)
     if producer:
         all_values = [cell.value for cell in plan.value_cells]
         assert producer.presenter.tax_id not in all_values

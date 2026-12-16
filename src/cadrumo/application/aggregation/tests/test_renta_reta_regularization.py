@@ -31,7 +31,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.resources.bundled_data import bundled_path
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     resolve_ledger_renta_gastos_estimacion_directa_aggregation_binding_values,
 )
@@ -51,6 +52,14 @@ from .renta_income_aggregation_support import (
     renta_income_aggregation_period,
 )
 from .renta_ledger_support import ledger_expense_transaction
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -85,7 +94,7 @@ def _regularization(
 def _annual(rows: tuple[Transaction, ...], year: int) -> RentaLedgerExpenseAggregation:
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             build_invoice_catalogue(()),
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(year, "0A"),
@@ -125,7 +134,7 @@ def _year_rows(year: int) -> tuple[Transaction, ...]:
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
 def test_a_regularisation_lands_where_the_years_edition_places_it(year: int) -> None:
     year_end = date(year, 12, 31)
-    routes = renta_first_slice_regularization_routing(effective_date=year_end)
+    routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
     result = _annual(_year_rows(year), year)
 
     if not routes:
@@ -135,7 +144,7 @@ def test_a_regularisation_lands_where_the_years_edition_places_it(year: int) -> 
         return
 
     assert result.issues == ()
-    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
     payment_box = routes[(_RETA, RegularizationFlow.PAYMENT)]
     refund_box = routes[(_RETA, RegularizationFlow.REFUND)]
     boxes = _box_values(_revision(year), result)
@@ -150,12 +159,12 @@ def test_the_envelope_holds_a_year_of_every_kind_of_route() -> None:
     kinds: set[str] = set()
     for year in _ENVELOPE_YEARS:
         year_end = date(year, 12, 31)
-        routes = renta_first_slice_regularization_routing(effective_date=year_end)
+        routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
         if not routes:
             kinds.add("refused")
         elif (
             routes[(_RETA, RegularizationFlow.PAYMENT)]
-            == renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+            == renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
         ):
             kinds.add("shared")
         else:
@@ -183,7 +192,7 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
     year: int, refunds: tuple[Decimal, ...], lowered: Decimal, yielded: Decimal
 ) -> None:
     year_end = date(year, 12, 31)
-    routes = renta_first_slice_regularization_routing(effective_date=year_end)
+    routes = renta_first_slice_regularization_routing(effective_date=year_end, authority=_pinned_operation())
     rows = tuple(_refund(f"reta-reg-exceso-{year}-{n}", year, amount, 6 + n) for n, amount in enumerate(refunds))
 
     result = _annual((*_ordinary(year), *rows), year)
@@ -192,7 +201,7 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
         assert {issue.reason for issue in result.issues} == {RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED}
         return
     assert result.issues == ()
-    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end, authority=_pinned_operation())[_RETA]
     refund_box = routes[(_RETA, RegularizationFlow.REFUND)]
     excess_box = routes[(_RETA, RegularizationFlow.REFUND_EXCESS)]
     assert excess_box not in {ordinary_box, refund_box}
@@ -204,14 +213,16 @@ def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_income(year: int) -> None:
+def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_income(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     """Box 02 of Modelo 130 takes the year's cuotas less the refund; the refund never enters box 01.
 
     Hand figure: 1.000,00 of cuotas and a refund of 40,00 in the first half make 960,00.
     """
     ordinary = tuple(_cuota(f"reta-{year}-{month}", year, month) for month in (1, 2, 3, 4))
     refunded = _regularization(f"reta-reg-devolucion-{year}", year, _REFUNDED, TransactionDirection.INCOMING)
-    catalogue = TransactionCatalogue.from_transactions((*ordinary, refunded))
+    catalogue = TransactionCatalogue.from_transactions((*ordinary, refunded), authority=operation)
     period = renta_income_aggregation_period(year, "2T")
 
     with bundled_indexed_authority().operation() as operation:
@@ -232,6 +243,7 @@ def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_
         target_casilla_id=validated_casilla_id("01"),
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
 
     assert expenses.issues == ()

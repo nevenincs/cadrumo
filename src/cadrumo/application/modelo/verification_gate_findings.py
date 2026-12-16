@@ -27,6 +27,7 @@ from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.casilla_membership import (
     casillas_by_id,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_PENDING_PRIOR_CASILLA as M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA,
 )
@@ -178,7 +179,7 @@ def cuota_less_without_base_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     registry_source_refs = optional_observation_refs(target.observations, "source_refs")
 
     findings: list[ModeloVerificationFinding] = []
@@ -246,7 +247,7 @@ def missing_evidence_findings(
     """
     if not target.source_transaction_ids:
         return []
-    catalogue = transaction_repository.load()
+    catalogue = transaction_repository.load(operation=operation)
     transactions = [
         transaction
         for transaction_id in target.source_transaction_ids
@@ -309,6 +310,8 @@ def _append_cross_period_findings(
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
     door_of: Callable[[CrossPeriodDependencyEvidence], CrossPeriodDoor],
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     def _observe_cross_period_finding(
         finding: ModeloVerificationFinding,
@@ -356,6 +359,7 @@ def _append_cross_period_findings(
             iva_compensation_decision=iva_compensation_decision,
             activity_start_date=workflow_profile.activity_start_date,
             blocking_finding_observer=_observe_cross_period_finding,
+            authority=authority,
         ),
     )
 
@@ -367,6 +371,7 @@ def invoice_source_document_findings(
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     attachment_store: AttachmentStoreProtocol,
     registry_revision: ModeloRevision,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Block a deduction a declared received invoice claims without its factura.
 
@@ -389,14 +394,18 @@ def invoice_source_document_findings(
     """
     fingerprint = target.invoice_fingerprint
     revision_date = registry_revision.valid_from
-    deducts = _declares_iva_flow(registry_revision, lambda flow: is_deducible_flow(flow, effective_date=revision_date))
-    accrues = _declares_iva_flow(registry_revision, lambda flow: is_devengada_flow(flow, effective_date=revision_date))
+    deducts = _declares_iva_flow(
+        registry_revision, lambda flow: is_deducible_flow(flow, effective_date=revision_date, authority=operation)
+    )
+    accrues = _declares_iva_flow(
+        registry_revision, lambda flow: is_devengada_flow(flow, effective_date=revision_date, authority=operation)
+    )
     if fingerprint is None or not fingerprint.rows or not (deducts or accrues):
         return []
-    catalogue = invoice_repository.load()
+    catalogue = invoice_repository.load(operation=operation)
     declared = tuple(invoice for row in fingerprint.rows if (invoice := catalogue.get(row.invoice_id)) is not None)
     documented = documented_invoice_ids(attachment_store)
-    window = transaction_repository.load()
+    window = transaction_repository.load(operation=operation)
     received = _when(deducts, lambda: invoices_missing_source_document(declared, documented=documented, window=window))
     issued = _when(
         accrues, lambda: issued_invoices_missing_source_document(declared, documented=documented, window=window)
@@ -412,6 +421,7 @@ def rectification_evidence_is_recordable(
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     attachment_store: AttachmentStoreProtocol,
+    authority: PinnedAuthorityOperation,
 ) -> bool:
     """Whether the records hold a factura rectificativa grounding ``rectification_evidence``.
 
@@ -422,9 +432,10 @@ def rectification_evidence_is_recordable(
     """
     return bool(
         rectification_evidence_grounding_invoices(
-            tuple(invoice_repository.load().invoices.values()),
+            tuple(invoice_repository.load(operation=authority).invoices.values()),
             documented=documented_invoice_ids(attachment_store),
-            window=transaction_repository.load(),
+            window=transaction_repository.load(operation=authority),
+            authority=authority,
         )
     )
 
@@ -498,6 +509,7 @@ def _append_invoice_source_document_findings(
             filing_year=work_unit.filing_year,
             period=work_unit.period.registry_token,
         ).revision,
+        operation=operation,
     ):
         findings.append(finding)
         if finding.kind is not ModeloVerificationFindingKind.BLOCKING_RULE:
@@ -678,6 +690,7 @@ def _ledger_snapshot_findings(
                 provenance=ActionEvidenceProvenance.PERSISTED_STATE,
             ),
         ),
+        operation=operation,
     )
     undetermined_mixed_use = undetermined_mixed_use_contributor_finding(
         target=target,
@@ -750,6 +763,7 @@ def _ledger_snapshot_findings(
                     provenance=ActionEvidenceProvenance.PERSISTED_STATE,
                 ),
             ),
+            authority=operation,
         ),
     ]
 
@@ -943,6 +957,7 @@ def collect_verification_gate_findings(
                 invoice_repository=invoice_repository,
                 transaction_repository=transaction_repository,
                 attachment_store=attachment_store,
+                authority=operation,
             ),
             operation=operation,
             work_profile=work_profile,
@@ -983,10 +998,9 @@ def collect_verification_gate_findings(
         taxpayer_tax_id=workflow_profile.tax_id,
         activity_start_date=workflow_profile.activity_start_date,
         modelo_202_modality=derive_modelo_202_modality(
-            workflow_profile,
-            effective_date=date(work_unit.filing_year, 12, 31),
+            workflow_profile, effective_date=date(work_unit.filing_year, 12, 31), authority=operation
         ).modality,
-        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile),
+        taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(workflow_profile, authority=operation),
         workflow_profile=workflow_profile,
         zero_value_previous_filing_binding_ids=zero_value_previous_filing_binding_ids(target),
         operator_value_attestations=operator_value_attestations(target),
@@ -1012,6 +1026,7 @@ def collect_verification_gate_findings(
             operation=operation,
             target=work_unit,
         ),
+        authority=operation,
     )
     _append_ledger_evidence_findings(
         target, work_unit, transaction_repository, operation, findings, failures_by_finding_id
@@ -1077,7 +1092,7 @@ def iva_wallet_error_verification_finding(
     }
     # The earlier declaration the refusal opens first travels with the finding, so the check line opens it too.
     earlier = error.operation_next_step(OutputLanguage.ES)
-    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period)
+    source_period = prior_compensation_source_period(snapshot.revision, work_unit.period, authority=operation)
     if isinstance(earlier, OperationOpenWorkStepV1) and source_period is not None:
         facts["source_work_unit_id"] = earlier.work_unit_id
         facts["source_modelo"] = str(work_unit.modelo)

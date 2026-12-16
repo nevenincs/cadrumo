@@ -141,7 +141,7 @@ def _revision(
 
 def test_ledger_fed_modelo_carries_nonempty_snapshot(*, operation: PinnedAuthorityOperation) -> None:
     a, b = _tx("row-a"), _tx("row-b")
-    cat = TransactionCatalogue.from_transactions((a, b))
+    cat = TransactionCatalogue.from_transactions((a, b), authority=operation)
     ids = (a.transaction_id, b.transaction_id)
     snap = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_NOW)
     rev = _revision("303", source_ids=ids, snapshot=snap, operation=operation)
@@ -152,7 +152,7 @@ def test_ledger_fed_modelo_carries_nonempty_snapshot(*, operation: PinnedAuthori
 def test_non_ledger_modelo_carries_empty_uniform_snapshot(*, operation: PinnedAuthorityOperation) -> None:
     snap = compute_ledger_filing_snapshot(
         source_transaction_ids=(),
-        catalogue=TransactionCatalogue.from_transactions(()),
+        catalogue=TransactionCatalogue.from_transactions((), authority=operation),
         captured_at=_NOW,
     )
     rev = _revision("347", source_ids=(), snapshot=snap, operation=operation)
@@ -163,7 +163,7 @@ def test_non_ledger_modelo_carries_empty_uniform_snapshot(*, operation: PinnedAu
 
 def test_snapshot_is_excluded_from_revision_id(*, operation: PinnedAuthorityOperation) -> None:
     a = _tx("row-a")
-    cat = TransactionCatalogue.from_transactions((a,))
+    cat = TransactionCatalogue.from_transactions((a,), authority=operation)
     ids = (a.transaction_id,)
     snap = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_NOW)
     with_snap = _revision("130", source_ids=ids, snapshot=snap, operation=operation)
@@ -175,7 +175,7 @@ def test_snapshot_is_excluded_from_revision_id(*, operation: PinnedAuthorityOper
 
 def test_filed_revision_snapshot_is_immutable(*, operation: PinnedAuthorityOperation) -> None:
     a = _tx("row-a")
-    cat = TransactionCatalogue.from_transactions((a,))
+    cat = TransactionCatalogue.from_transactions((a,), authority=operation)
     ids = (a.transaction_id,)
     snap = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_NOW)
     rev = _revision("100", source_ids=ids, snapshot=snap, operation=operation)
@@ -209,7 +209,7 @@ def _verified_revision(
 
 def test_stale_filed_revisions_flags_only_drifted_finalized_revisions(*, operation: PinnedAuthorityOperation) -> None:
     original = _tx("row-a", taxable_base=Decimal("100.00"), iva_amount=Decimal("21.00"))
-    cat = TransactionCatalogue.from_transactions((original,))
+    cat = TransactionCatalogue.from_transactions((original,), authority=operation)
     ids = (original.transaction_id,)
     snap = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_NOW)
     rev = _verified_revision("303", source_ids=ids, snapshot=snap, operation=operation)
@@ -226,7 +226,7 @@ def test_stale_filed_revisions_flags_only_drifted_finalized_revisions(*, operati
     )
     # A material edit to a contributor -> the filed revision is flagged stale.
     edited = _tx("row-a", category_id="software")
-    drifted = TransactionCatalogue.from_transactions((edited,))
+    drifted = TransactionCatalogue.from_transactions((edited,), authority=operation)
     flagged = stale_filed_revisions(
         revisions=revisions,
         catalogue=drifted,
@@ -238,13 +238,13 @@ def test_stale_filed_revisions_flags_only_drifted_finalized_revisions(*, operati
     assert flagged[0][1].changed == ids
 
 
-def test_drift_in_contributor_is_detected_for_ledger_fed_modelo() -> None:
+def test_drift_in_contributor_is_detected_for_ledger_fed_modelo(operation: PinnedAuthorityOperation) -> None:
     original = _tx("row-a", taxable_base=Decimal("100.00"), iva_amount=Decimal("21.00"))
-    cat = TransactionCatalogue.from_transactions((original,))
+    cat = TransactionCatalogue.from_transactions((original,), authority=operation)
     ids = (original.transaction_id,)
     snap = compute_ledger_filing_snapshot(source_transaction_ids=ids, catalogue=cat, captured_at=_NOW)
     edited = _tx("row-a", category_id="software")
-    drifted = TransactionCatalogue.from_transactions((edited,))
+    drifted = TransactionCatalogue.from_transactions((edited,), authority=operation)
     verdict = evaluate_ledger_filing_staleness(snap, drifted)
     assert verdict.is_stale is True
     assert verdict.changed == (original.transaction_id,)

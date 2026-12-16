@@ -111,7 +111,7 @@ def test_wallet_only_modelo_303_can_be_locally_filed_with_real_clave_provider_pr
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_97:
-            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit.work_unit_id,
                 actor="operator",
@@ -183,7 +183,7 @@ def test_wallet_only_modelo_303_can_be_locally_filed_with_real_clave_provider_pr
         assert stored_work_unit is not None
         assert stored_work_unit.filed_calculation_revision_id == revision.calculation_revision_id
         assert (
-            filing_repo.load().current_for(
+            filing_repo.load(operation=operation).current_for(
                 bucket_id=BUCKET_ID,
                 modelo="303",
                 filing_year=TARGET_YEAR,
@@ -230,7 +230,7 @@ def _calculate_verify_and_file_303_with_wallet_credit(
         calculation_repository=calc_repo,
         bucket_event_repository=event_repo,
     ) as calculation_ports:
-        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+        seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,
             actor="operator",
@@ -306,7 +306,7 @@ def _assert_refiling_settlements(
     assert first_filing.aeat_accepted is False
     assert second_filing.aeat_accepted is False
 
-    catalogue = filing_repo.load()
+    catalogue = filing_repo.load(operation=operation)
     retired = catalogue.get(first_filing.filing_record_id)
     current = catalogue.current_for(
         bucket_id=BUCKET_ID,
@@ -444,7 +444,7 @@ def test_local_filed_303_compensation_updates_wallet_balance_but_next_period_sti
             calculation_repository=calc_repo,
             bucket_event_repository=event_repo,
         ) as _calculation_ports_210:
-            seed_m303_period_cuotas(work_unit_1t.work_unit_id, soportado=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_1t.work_unit_id, soportado=M303_LEDGER_CUOTA, operation=operation)
             revision_1t = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_1t.work_unit_id,
                 actor="operator",
@@ -530,7 +530,7 @@ def test_local_filed_303_compensation_updates_wallet_balance_but_next_period_sti
                 bucket_event_repository=event_repo,
             ) as _calculation_ports_279,
         ):
-            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA)
+            seed_m303_period_cuotas(work_unit_2t.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                 work_unit_2t.work_unit_id,
                 actor="operator",

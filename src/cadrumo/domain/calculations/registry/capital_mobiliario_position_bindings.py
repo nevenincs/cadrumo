@@ -34,6 +34,7 @@ from .ledger_binding_validation import ledger_binding_build_diagnostics, ledger_
 from .schema_base import coerce_enum_member
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .ids import BindingId
     from .schema import BindingDefinition, ModeloRevision
 
@@ -125,7 +126,9 @@ def _validate_definition(binding: BindingDefinition) -> None:
         )
 
 
-def validate_capital_mobiliario_position_binding(binding: BindingDefinition) -> list[str]:
+def validate_capital_mobiliario_position_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate a ``capital_mobiliario_position`` binding at registry-build time.
 
     Returns:

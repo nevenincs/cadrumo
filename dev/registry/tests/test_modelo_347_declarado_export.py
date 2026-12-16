@@ -1,4 +1,4 @@
-"""Modelo 347 type 1 totals and declarado identification, resolved from the compiled authored registry.
+"""Modelo 347 type 1 totals and declarado identification, exported through the published authority.
 
 Both record designs (aeat-dr-347-2011 and aeat-dr-347-2025) fill the type 1
 NÚMERO TOTAL DE PERSONAS Y ENTIDADES (136-144) and IMPORTE TOTAL ANUAL (145-160)
@@ -8,10 +8,13 @@ bindings directly and no manual casilla stands in for them. The declarado NIF
 permanent establishment is declared by its país de residencia (79-80), and the
 2025 design adds the NIF OPERADOR COMUNITARIO (264-280), "incompatible
 (excluyente)" with the Spanish NIF, under RD 1065/2007 art. 34.1.b.
+
+A test that exports runs wholly under the session's published authority pin;
+a test that checks an authored invariant reads the compiled authored registry
+and exports nothing.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -24,7 +27,7 @@ from cadrumo.application.invoices.source_resolver_ports import InvoiceSourceReso
 from cadrumo.application.modelo.work_profile import ModeloWorkProfile
 from cadrumo.core.aggregation import BindingSourceKind, ThirdPartyDeclarationRole
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
 from cadrumo.domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -36,7 +39,7 @@ from cadrumo.domain.calculations.registry.schema_exports import ExportFieldDefin
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, revision_last_exercise
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_rectificativa
+from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, invoice_class_rectificativa
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
@@ -46,7 +49,7 @@ from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFac
 from ..compiler.authority import compiled_bundled_authority
 from ..compiler.validate_revision_rules import validate_informative_class_invariant
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _AUTHORED = authored_revisions("347")
 _EARLIER_ID, _LATER_ID = (str(revision.id) for revision in _AUTHORED)
@@ -61,7 +64,8 @@ _COMMUNITY_VAT = "modelo-347-contraparte-row-nif-operador-comunitario"
 _NAME = "modelo-347-contraparte-row-nombre"
 
 
-def _revision(revision_id: str) -> ModeloRevision:
+def _compiled_revision(revision_id: str) -> ModeloRevision:
+    """An authored revision, for the tests that check the authored registry and export nothing."""
     return next(
         revision
         for _modelo, revision in RegistryQueryService(compiled_bundled_authority()).iter_modelo_revisions(
@@ -69,6 +73,11 @@ def _revision(revision_id: str) -> ModeloRevision:
         )
         if revision.id == revision_id
     )
+
+
+def _pinned_revision(operation: PinnedAuthorityOperation, revision_id: str) -> ModeloRevision:
+    """The published revision with its export layouts, for the tests that export under ``operation``."""
+    return operation.revision_with_export_layouts("347", revision_id)
 
 
 def _record(revision: ModeloRevision, record_id: str) -> ExportRecordDefinition:
@@ -81,7 +90,7 @@ def _field(record: ExportRecordDefinition, offset: int) -> ExportFieldDefinition
 
 @pytest.mark.parametrize("revision_id", (_EARLIER_ID, _LATER_ID))
 def test_type_1_totals_are_export_fields_reading_the_summary_bindings(revision_id: str) -> None:
-    revision = _revision(revision_id)
+    revision = _compiled_revision(revision_id)
     declarante = _record(revision, "m347-declarante")
     count, total = _field(declarante, 136), _field(declarante, 145)
 
@@ -123,17 +132,21 @@ _PARTIES = (
 )
 
 
-def _rows(revision: ModeloRevision) -> dict[str, dict[str, object]]:
-    values = resolve_invoice_binding_row_values(revision, _PARTIES, effective_date=date(_LATER_FIRST, 12, 31))
+def _rows(revision: ModeloRevision, operation: PinnedAuthorityOperation) -> dict[str, dict[str, object]]:
+    values = resolve_invoice_binding_row_values(
+        revision, _PARTIES, effective_date=date(_LATER_FIRST, 12, 31), authority=operation
+    )
     by_index: dict[int, dict[str, object]] = {}
     for (binding_id, row_index), value in values.items():
         by_index.setdefault(row_index, {})[str(binding_id)] = value
     return {str(row[_NAME]): row for row in by_index.values()}
 
 
-def test_declarado_rows_identify_residents_by_nif_and_non_residents_by_country_and_nif_iva() -> None:
-    revision = _revision(_LATER_ID)
-    rows = _rows(revision)
+def test_declarado_rows_identify_residents_by_nif_and_non_residents_by_country_and_nif_iva(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    revision = _pinned_revision(operation, _LATER_ID)
+    rows = _rows(revision, operation)
     declarado = _record(revision, "m347-declarado")
     nif, country, community = _field(declarado, 18), _field(declarado, 79), _field(declarado, 264)
 
@@ -155,10 +168,13 @@ def test_declarado_rows_identify_residents_by_nif_and_non_residents_by_country_a
     assert render_fixed_width_export_field(community, community_operator[_COMMUNITY_VAT]) == "DE123456789      "
 
 
-def test_a_malformed_community_identifier_is_declared_by_country_alone() -> None:
-    revision = _revision(_LATER_ID)
+def test_a_malformed_community_identifier_is_declared_by_country_alone(operation: PinnedAuthorityOperation) -> None:
+    revision = _pinned_revision(operation, _LATER_ID)
     values = resolve_invoice_binding_row_values(
-        revision, (_observation("DE12", "DE", "KUNDE GMBH"),), effective_date=date(_LATER_FIRST, 12, 31)
+        revision,
+        (_observation("DE12", "DE", "KUNDE GMBH"),),
+        effective_date=date(_LATER_FIRST, 12, 31),
+        authority=operation,
     )
     row = {str(binding_id): value for (binding_id, _index), value in values.items()}
 
@@ -166,7 +182,7 @@ def test_a_malformed_community_identifier_is_declared_by_country_alone() -> None
 
 
 def test_the_2011_design_has_no_community_identifier_slot() -> None:
-    revision = _revision(_EARLIER_ID)
+    revision = _compiled_revision(_EARLIER_ID)
 
     assert _COMMUNITY_VAT not in {str(binding.id) for binding in revision.bindings}
     assert str(_field(_record(revision, "m347-declarado"), 18).binding) == _NIF
@@ -181,14 +197,18 @@ _PROVINCIA = "modelo-347-contraparte-row-provincia-codigo"
 
 
 @pytest.mark.parametrize(("revision_id", "year"), ((_EARLIER_ID, _EARLIER_LAST), (_LATER_ID, _LATER_FIRST)))
-def test_provincia_export_reads_each_declared_row_binding(revision_id: str, year: int) -> None:
-    revision = _revision(revision_id)
+def test_provincia_export_reads_each_declared_row_binding(
+    revision_id: str, year: int, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _pinned_revision(operation, revision_id)
     field = _field(_record(revision, "m347-declarado"), 77)
     assert str(field.binding) == _PROVINCIA and field.casilla_id is None
     observations = tuple(
         observation.model_copy(update={"transaction_date": date(year, 5, 12)}) for observation in _PARTIES
     )
-    values = resolve_invoice_binding_row_values(revision, observations, effective_date=date(year, 12, 31))
+    values = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(year, 12, 31), authority=operation
+    )
     foreign_provinces = [value for (binding_id, _index), value in values.items() if str(binding_id) == _PROVINCIA]
     assert foreign_provinces.count("99") == 2
     assert all(render_fixed_width_export_field(field, value) == "99" for value in foreign_provinces if value == "99")
@@ -228,6 +248,7 @@ def _operation(
     issued_at: date,
     base: str,
     *,
+    authority: PinnedAuthorityOperation,
     iva: str = "0",
     kind: InvoiceKind = InvoiceKind.ISSUED,
     tax_id: str = "C0001502D",
@@ -269,6 +290,7 @@ def _operation(
                 ),
             ),
             "payment_status": PaymentStatus.PAID,
+            "invoice_class": invoice_class_ordinaria(authority=authority),
             **facts,
         },
     )
@@ -278,7 +300,7 @@ class _CatalogueReader:
     def __init__(self, invoices: tuple[Invoice, ...]) -> None:
         self._catalogue = build_invoice_catalogue(invoices)
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -303,17 +325,16 @@ class _StatedFilingNames:
         return None if name is None else DeclaredPartyFilingName(kind=DeclaredPartyKind.ENTITY, razon_social=name)
 
 
-def _resolve_later(invoices: tuple[Invoice, ...], profile: ModeloWorkProfile):
-    with bundled_indexed_authority().operation() as operation:
-        context = CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="347",
-            filing_year=_LATER_FIRST,
-            period=Period.from_year_and_code(_LATER_FIRST, "0A"),
-            revision=_revision(_LATER_ID),
-            profile=profile,
-            operation=operation,
-        )
+def _resolve_later(invoices: tuple[Invoice, ...], profile: ModeloWorkProfile, operation: PinnedAuthorityOperation):
+    context = CalculationSourceContext(
+        bucket_id=_BUCKET_ID,
+        modelo="347",
+        filing_year=_LATER_FIRST,
+        period=Period.from_year_and_code(_LATER_FIRST, "0A"),
+        revision=_pinned_revision(operation, _LATER_ID),
+        profile=profile,
+        operation=operation,
+    )
     return InvoiceCatalogueSourceResolver(
         ports=InvoiceSourceResolverPorts(
             catalogue_reader=_CatalogueReader(invoices),
@@ -334,33 +355,36 @@ def _render(record: ExportRecordDefinition, offset: int, row: dict[str, object])
     return render_fixed_width_export_field(field, row[str(field.binding)])
 
 
-def test_a_net_negative_declarado_renders_the_n_sign_in_the_2025_record(operation: GovernedFactSource) -> None:
+def test_a_net_negative_declarado_renders_the_n_sign_in_the_2025_record(operation: PinnedAuthorityOperation) -> None:
     """RD 1065/2007 art. 34.4 nets the rectificativas; the 2025 design signs a negative amount with "N".
 
     aeat-dr-347-2025 pos. 83: "Se consignará una "N" cuando el importe anual de las
     operaciones sea menor que 0 (cero)", and the same for each quarter (pos. 136, 168,
     200, 232). A public administration's 1,000 subvención (clave E, related whatever its
     amount) and its 1,500 rectificativa net to -500 through the real resolver, and the
-    compiled 2025 declarado record renders that row as "N" plus the unsigned amount.
+    published 2025 declarado record renders that row as "N" plus the unsigned amount.
     """
-    with bundled_indexed_authority().operation() as operation:
-        subvencion = _operation("E-2025-001", date(_LATER_FIRST, 2, 3), "1000.00", is_subvencion_ayuda=True)
-        correction = _operation(
-            "E-2025-001R",
-            date(_LATER_FIRST, 5, 5),
-            "1500.00",
-            is_subvencion_ayuda=True,
-            invoice_class=invoice_class_rectificativa(authority=operation),
-            series="R",
-            rectifies_invoice_number="E-2025-001",
-        )
-        resolution = _resolve_later(
-            (subvencion, correction),
-            _filer_profile(operation, _role("public_administration_entity")),
-        )
+    subvencion = _operation(
+        "E-2025-001", date(_LATER_FIRST, 2, 3), "1000.00", is_subvencion_ayuda=True, authority=operation
+    )
+    correction = _operation(
+        "E-2025-001R",
+        date(_LATER_FIRST, 5, 5),
+        "1500.00",
+        is_subvencion_ayuda=True,
+        invoice_class=invoice_class_rectificativa(authority=operation),
+        series="R",
+        rectifies_invoice_number="E-2025-001",
+        authority=operation,
+    )
+    resolution = _resolve_later(
+        (subvencion, correction),
+        _filer_profile(operation, _role("public_administration_entity")),
+        operation,
+    )
 
     (row,) = _declarado_rows(resolution)
-    declarado = _record(_revision(_LATER_ID), "m347-declarado")
+    declarado = _record(_pinned_revision(operation, _LATER_ID), "m347-declarado")
     assert row["modelo-347-contraparte-row-clave"] == "E"
     assert _render(declarado, 83, row) == "N000000000050000"
     assert _render(declarado, 136, row) == " 000000000100000"
@@ -376,7 +400,9 @@ def _source_refs(resolution) -> set[str | None]:
     return {item.source_ref for item in resolution.diagnostics}
 
 
-def test_criterio_de_caja_and_reverse_charge_operations_are_separate_records_with_their_own_marks() -> None:
+def test_criterio_de_caja_and_reverse_charge_operations_are_separate_records_with_their_own_marks(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """RD 1065/2007 art. 34.1.j and k: these operations "se harán constar separadamente".
 
     One customer buys 4,000 ordinarily and 5,000 under the criterio de caja (the
@@ -388,37 +414,41 @@ def test_criterio_de_caja_and_reverse_charge_operations_are_separate_records_wit
     136-151: "Este campo no tendrá contenido ... sujetos pasivos destinatarios"),
     the others keep theirs.
     """
-    with bundled_indexed_authority().operation() as operation:
-        invoices = (
-            _operation("V-1", date(_LATER_FIRST, 2, 10), "4000.00", tax_id="C0001502D", name="CLIENTE CAJA SL"),
-            _operation(
-                "V-2",
-                date(_LATER_FIRST, 5, 10),
-                "4132.23",
-                iva="867.77",
-                tax_id="C0001502D",
-                name="CLIENTE CAJA SL",
-                legal_mentions=("CASH_ACCOUNTING_REGIME",),
-            ),
-            _operation(
-                "C-1",
-                date(_LATER_FIRST, 8, 1),
-                "6000.00",
-                kind=InvoiceKind.RECEIVED,
-                tax_id="B00015057",
-                name="SUBCONTRATA OBRA SL",
-                iva_category="domestic_reverse_charge",
-            ),
-            _operation(
-                "C-2",
-                date(_LATER_FIRST, 11, 1),
-                "4000.00",
-                kind=InvoiceKind.RECEIVED,
-                tax_id="B00015057",
-                name="SUBCONTRATA OBRA SL",
-            ),
-        )
-        resolution = _resolve_later(invoices, _filer_profile(operation))
+    invoices = (
+        _operation(
+            "V-1", date(_LATER_FIRST, 2, 10), "4000.00", tax_id="C0001502D", name="CLIENTE CAJA SL", authority=operation
+        ),
+        _operation(
+            "V-2",
+            date(_LATER_FIRST, 5, 10),
+            "4132.23",
+            iva="867.77",
+            tax_id="C0001502D",
+            name="CLIENTE CAJA SL",
+            legal_mentions=("CASH_ACCOUNTING_REGIME",),
+            authority=operation,
+        ),
+        _operation(
+            "C-1",
+            date(_LATER_FIRST, 8, 1),
+            "6000.00",
+            kind=InvoiceKind.RECEIVED,
+            tax_id="B00015057",
+            name="SUBCONTRATA OBRA SL",
+            iva_category="domestic_reverse_charge",
+            authority=operation,
+        ),
+        _operation(
+            "C-2",
+            date(_LATER_FIRST, 11, 1),
+            "4000.00",
+            kind=InvoiceKind.RECEIVED,
+            tax_id="B00015057",
+            name="SUBCONTRATA OBRA SL",
+            authority=operation,
+        ),
+    )
+    resolution = _resolve_later(invoices, _filer_profile(operation), operation)
 
     rows = _by_name(_declarado_rows(resolution))
     assert set(rows) == {
@@ -439,7 +469,7 @@ def test_criterio_de_caja_and_reverse_charge_operations_are_separate_records_wit
     ]
     reverse_charge = rows[("SUBCONTRATA OBRA SL", "", "X")]
     assert (reverse_charge[_IMPORTE], reverse_charge[_QUARTERS[2]]) == (Decimal("6000.00"), Decimal("6000.00"))
-    declarado = _record(_revision(_LATER_ID), "m347-declarado")
+    declarado = _record(_pinned_revision(operation, _LATER_ID), "m347-declarado")
     cash_field, reverse_field = _field(declarado, 281), _field(declarado, 282)
     assert str(cash_field.binding) == _CRITERIO_CAJA and cash_field.casilla_id is None
     assert str(reverse_field.binding) == _INVERSION_SUJETO_PASIVO and reverse_field.casilla_id is None
@@ -457,18 +487,20 @@ def test_criterio_de_caja_and_reverse_charge_operations_are_separate_records_wit
         pytest.param(UserProfileFact(path="iva.cash_accounting_regime_enrolled", value=True), id="criterio-de-caja"),
     ],
 )
-def test_an_annual_basis_filer_reports_no_quarterly_amounts(filer_fact: UserProfileFact) -> None:
+def test_an_annual_basis_filer_reports_no_quarterly_amounts(
+    filer_fact: UserProfileFact, operation: PinnedAuthorityOperation
+) -> None:
     """RD 1065/2007 art. 33.1: these filers "suministrarán toda la información ... sobre una base de cómputo anual"."""
-    with bundled_indexed_authority().operation() as operation:
-        purchase = _operation(
-            "C-4",
-            date(_LATER_FIRST, 6, 1),
-            "5000.00",
-            kind=InvoiceKind.RECEIVED,
-            tax_id="B00015057",
-            name="PROVEEDOR SL",
-        )
-        resolution = _resolve_later((purchase,), _filer_profile(operation, filer_fact))
+    purchase = _operation(
+        "C-4",
+        date(_LATER_FIRST, 6, 1),
+        "5000.00",
+        kind=InvoiceKind.RECEIVED,
+        tax_id="B00015057",
+        name="PROVEEDOR SL",
+        authority=operation,
+    )
+    resolution = _resolve_later((purchase,), _filer_profile(operation, filer_fact), operation)
 
     (row,) = _declarado_rows(resolution)
     assert row[_IMPORTE] == Decimal("5000.00")
@@ -476,16 +508,30 @@ def test_an_annual_basis_filer_reports_no_quarterly_amounts(filer_fact: UserProf
     assert row[_CRITERIO_CAJA] == ""
 
 
-def test_a_non_resident_declarado_carries_provincia_99_and_a_spanish_one_is_disclosed() -> None:
+def test_a_non_resident_declarado_carries_provincia_99_and_a_spanish_one_is_disclosed(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Both designs, pos. 77-78: "En el caso de no residentes sin establecimiento permanente se consignará 99"."""
-    with bundled_indexed_authority().operation() as operation:
-        invoices = (
-            _operation(
-                "V-4", date(_LATER_FIRST, 2, 1), "8000.00", tax_id="DE123456789", name="KUNDE GMBH", country="DE"
-            ),
-            _operation("V-5", date(_LATER_FIRST, 2, 1), "8000.00", tax_id="C0001502D", name="CLIENTE NACIONAL SL"),
-        )
-        resolution = _resolve_later(invoices, _filer_profile(operation))
+    invoices = (
+        _operation(
+            "V-4",
+            date(_LATER_FIRST, 2, 1),
+            "8000.00",
+            tax_id="DE123456789",
+            name="KUNDE GMBH",
+            country="DE",
+            authority=operation,
+        ),
+        _operation(
+            "V-5",
+            date(_LATER_FIRST, 2, 1),
+            "8000.00",
+            tax_id="C0001502D",
+            name="CLIENTE NACIONAL SL",
+            authority=operation,
+        ),
+    )
+    resolution = _resolve_later(invoices, _filer_profile(operation), operation)
 
     provincia = {str(row[_NAME]): row[_PROVINCIA] for row in _declarado_rows(resolution)}
     assert provincia == {"KUNDE GMBH": "99", "CLIENTE NACIONAL SL": ""}
@@ -499,20 +545,22 @@ def test_a_non_resident_declarado_carries_provincia_99_and_a_spanish_one_is_disc
     assert "US000000001" not in advisory.message
 
 
-def test_declared_sales_disclose_that_cash_collections_are_not_recorded() -> None:
+def test_declared_sales_disclose_that_cash_collections_are_not_recorded(operation: PinnedAuthorityOperation) -> None:
     """Art. 34.1.h: no invoice records a cash collection, so the metálico amount is disclosed, not guessed."""
-    with bundled_indexed_authority().operation() as operation:
-        sale = _operation("V-6", date(_LATER_FIRST, 9, 1), "8000.00", tax_id="C0001502D", name="CLIENTE EFECTIVO SL")
-        purchase = _operation(
-            "C-5",
-            date(_LATER_FIRST, 9, 1),
-            "8000.00",
-            kind=InvoiceKind.RECEIVED,
-            tax_id="B00015057",
-            name="PROVEEDOR SL",
-        )
-        with_sale = _resolve_later((sale, purchase), _filer_profile(operation))
-        purchases_only = _resolve_later((purchase,), _filer_profile(operation))
+    sale = _operation(
+        "V-6", date(_LATER_FIRST, 9, 1), "8000.00", tax_id="C0001502D", name="CLIENTE EFECTIVO SL", authority=operation
+    )
+    purchase = _operation(
+        "C-5",
+        date(_LATER_FIRST, 9, 1),
+        "8000.00",
+        kind=InvoiceKind.RECEIVED,
+        tax_id="B00015057",
+        name="PROVEEDOR SL",
+        authority=operation,
+    )
+    with_sale = _resolve_later((sale, purchase), _filer_profile(operation), operation)
+    purchases_only = _resolve_later((purchase,), _filer_profile(operation), operation)
 
     advisory = next(item for item in with_sale.diagnostics if item.source_ref == "m347-record:metalico-not-recorded")
     assert advisory.asserted_legal_refs == ("rd-1065-2007:art-34.1.h",)

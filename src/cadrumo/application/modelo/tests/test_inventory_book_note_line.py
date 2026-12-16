@@ -114,6 +114,7 @@ def _issue_line(operation: PinnedAuthorityOperation, year: int, diagnostic: Calc
         overridden_binding_ids=frozenset(),
         language=OutputLanguage.ES,
         calculation_diagnostics=(diagnostic,),
+        authority=operation,
     )
     (line,) = [line for line in form_issue_lines(form, OutputLanguage.ES) if line.from_calculation]
     return line

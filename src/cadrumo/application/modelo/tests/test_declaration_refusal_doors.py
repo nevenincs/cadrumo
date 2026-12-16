@@ -12,8 +12,11 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.operator_action_enums import NoRecoveryOutcome
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 from ....domain.modelos.dt12_reduccion import compute_dt12_reduccion_plan_pensiones
@@ -116,28 +119,36 @@ def test_a_finding_without_its_disagreement_is_terminal() -> None:
 
 
 class _RemovalRepository:
-    def load(self) -> Modelo360SolicitudRegister:
+    def load(self, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         return Modelo360SolicitudRegister()
 
-    def declare(self, entry: object) -> Modelo360SolicitudRegister:
+    def declare(self, entry: object, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         return pytest.fail("a refused removal declares nothing")
 
-    def remove(self, period: object) -> Modelo360SolicitudRegister:
+    def remove(self, period: object, *, authority: GovernedFactSource) -> Modelo360SolicitudRegister:
+        del authority
         return pytest.fail("a refused removal removes nothing")
 
 
-def test_removing_an_undeclared_solicitud_is_the_operators_decision() -> None:
+def test_removing_an_undeclared_solicitud_is_the_operators_decision(operation: PinnedAuthorityOperation) -> None:
     request = Modelo360SolicitudRequest(profile_id=uuid4(), action="remove", filing_year=newest_authored_edition("360"))
 
     with pytest.raises(Modelo360SolicitudRefusedError) as raised:
-        apply_solicitud_request(request, repository=_RemovalRepository(), own_accounts=lambda: pytest.fail("unread"))
+        apply_solicitud_request(
+            request,
+            repository=_RemovalRepository(),
+            own_accounts=lambda: pytest.fail("unread"),
+            authority=operation,
+        )
 
     assert _outcome(_verdict(raised.value)) is NoRecoveryOutcome.OPERATOR_DECISION
 
 
 def test_a_grouped_renta_set_the_rules_refuse_is_the_operators_decision() -> None:
     with pytest.raises(Modelo210AgrupacionRentaRowsError) as raised:
-        validate_m210_agrupacion_renta_rows((), effective_date=date.today())
+        validate_m210_agrupacion_renta_rows((), effective_date=date.today(), authority=pinned_operation_for_tests())
 
     assert _outcome(_verdict(raised.value)) is NoRecoveryOutcome.OPERATOR_DECISION
 

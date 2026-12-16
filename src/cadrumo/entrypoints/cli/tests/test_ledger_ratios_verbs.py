@@ -19,6 +19,7 @@ from collections.abc import Sequence
 import pytest
 from click.testing import Result
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.categories.proportionality_catalogue import require_proportionality_kind
 from ....domain.categories.spending_category import SpendingCategory
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
@@ -107,8 +108,9 @@ def test_ledger_ratios_unset_refuses_when_no_override_exists() -> None:
     assert result.exit_code != 0, result.output
 
 
-@pytest.mark.usefixtures("authority_operation")
-def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tokens() -> None:
+def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tokens(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The worker validates meaning; frontend rendering preserves its pinned tokens."""
     from pydantic import ValidationError
 
@@ -118,10 +120,10 @@ def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tok
     from ..ledger_ratios_results import RatiosEligibleRowPayload, RatiosRowPayload
 
     with pytest.raises(RegistryValidationError, match="is not declared"):
-        require_spending_category("unknown-category")
+        require_spending_category("unknown-category", authority=authority_operation)
 
     with pytest.raises(RegistryValidationError, match="is not declared"):
-        require_proportionality_kind("bogus")
+        require_proportionality_kind("bogus", authority=authority_operation)
 
     for category in ("", "x" * 129):
         with pytest.raises(ValidationError):
@@ -154,7 +156,7 @@ def test_ratio_keys_are_grounded_before_the_frontend_projects_bounded_worker_tok
         category=SpendingCategory.from_registry("suministros_home_office_luz"),
         label="Home-office electricity",
         notes="Deductible in proportion to the home's business-use floor area.",
-        proportionality_kind=require_proportionality_kind("usage_ratio_home_area").value,
+        proportionality_kind=require_proportionality_kind("usage_ratio_home_area", authority=authority_operation).value,
         override_present=False,
     )
     assert eligible.model_dump(mode="json")["proportionality_kind"] == "usage_ratio_home_area"

@@ -26,7 +26,7 @@ from cadrumo.core.filing_projection_ref import (
 )
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -58,10 +58,10 @@ _ORACLE_EXERCISE, _CURRENT_EXERCISE = newest_authored_editions("200", 2)
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _m200_casilla(value: object, *, surface: str = "test_modelo_200_registry.casilla") -> CasillaId:
@@ -814,8 +814,9 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
             filing_year=period.filing_year,
             period=period,
         )
+        pinned = pinned_operation_for_tests()
         draft = build_draft(
-            operation=pinned_operation_for_tests(),
+            operation=pinned,
             modelo="200",
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 projection pages"),
@@ -823,14 +824,14 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
             schema_provider=provider,
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         sink = _ScenarioPayloadSink()
-        producer_snapshot = scenario.producer_snapshot()
+        producer_snapshot = scenario.producer_snapshot(pinned)
         with bundled_indexed_authority().operation() as operation:
             export_draft(
                 draft,
                 payload_consumer=sink,
                 producer_snapshot=producer_snapshot,
                 prior_domiciliation_election=scenario.prior_domiciliation_election,
-                product_software_identity=scenario.product_software_identity_factory(),
+                product_software_identity=scenario.product_software_identity_factory(pinned),
                 schema_provider=provider,
                 operation=operation,
             )

@@ -57,8 +57,8 @@ def test_m100_places_a_stated_expense_once_in_the_year_its_criterion_names(
     profile = renta_imputation_criterion_profile(operation, declared((EARLIER, criterion), (LATER, criterion)))
     history = ActivityAssetHistory()
 
-    first = resolve_m100(history, rows=(row,), profile=profile, year=EARLIER)
-    second = resolve_m100(history, rows=(row,), profile=profile, year=LATER)
+    first = resolve_m100(history, rows=(row,), profile=profile, year=EARLIER, operation=operation)
+    second = resolve_m100(history, rows=(row,), profile=profile, year=LATER, operation=operation)
 
     assert sum(first.binding_values.values(), ZERO) == first_year
     assert sum(second.binding_values.values(), ZERO) == second_year
@@ -72,7 +72,7 @@ def test_m130_accumulates_a_stated_expense_from_the_quarter_it_accrues(
     row = _stating(expense_row(date(_M130_YEAR, 7, 10), evidence_id=None), date(_M130_YEAR, 4, 1))
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 
-    resolution = resolve_m130(ActivityAssetHistory(), period, rows=(row,), profile=profile)
+    resolution = resolve_m130(ActivityAssetHistory(), period, rows=(row,), profile=profile, operation=operation)
 
     assert m130_box(resolution) == expected
 
@@ -84,7 +84,7 @@ def test_an_operation_date_is_not_a_stated_accrual(operation: PinnedAuthorityOpe
     )
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 
-    resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile)
+    resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile, operation=operation)
 
     assert m130_box(resolution) == ZERO
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
@@ -104,22 +104,26 @@ def test_a_stated_receipt_lands_in_its_accrual_year_and_not_its_bank_year(operat
 
 
 def test_a_stated_date_that_disagrees_with_the_invoice_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10))
+    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10), operation=operation)
     stated = _stating(row, date(_M130_YEAR, 5, 1))
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 
-    resolution = resolve_m130(ActivityAssetHistory(), "3T", rows=(stated,), profile=profile, invoices=invoices)
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "3T", rows=(stated,), profile=profile, invoices=invoices, operation=operation
+    )
 
     assert m130_box(resolution) == ZERO
     assert any(ImputationUnresolved.ACCRUAL_CONFLICT.value in item.message for item in resolution.diagnostics)
 
 
 def test_a_stated_date_that_agrees_with_the_invoice_counts_once(operation: PinnedAuthorityOperation) -> None:
-    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10))
+    row, invoices = expense_ledger(date(_M130_YEAR, 4, 1), date(_M130_YEAR, 7, 10), operation=operation)
     stated = _stating(row, date(_M130_YEAR, 4, 1))
     profile = renta_imputation_criterion_profile(operation, declared((_M130_YEAR, DEVENGO)))
 
-    resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(stated,), profile=profile, invoices=invoices)
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "2T", rows=(stated,), profile=profile, invoices=invoices, operation=operation
+    )
 
     assert m130_box(resolution) == _BASE
-    assert row_accrual_date(stated, None, kind=InvoiceKind.RECEIVED) == date(_M130_YEAR, 4, 1)
+    assert row_accrual_date(stated, None, kind=InvoiceKind.RECEIVED, authority=operation) == date(_M130_YEAR, 4, 1)

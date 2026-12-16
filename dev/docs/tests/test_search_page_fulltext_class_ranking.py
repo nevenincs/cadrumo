@@ -33,6 +33,7 @@ seconds, ``integration`` marked.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -44,6 +45,9 @@ from ..pagefind_inject import Materialised, inject_records
 from ..terminology.search_record import ResultDisplayClass, SearchRecordKind
 from ..terminology.unified_record import RankingTier, SearchRecord, SearchRecordMetadata, normalise_display_class_weight
 from .http_serve_support import serve_directory
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -143,8 +147,8 @@ def test_fulltext_user_doc_ranks_above_dev_machinery(tmp_path: Path) -> None:
     # carries the `weight` sort key that makes the card pass drop full-text pages.
     # The anchor does not match the query, so the query still returns only the two
     # pages, whose ordering is then decided purely by the page-band class rank.
-    async def inject(index: object) -> None:
-        await inject_records(index, Materialised(records=[_ANCHOR_CARD], concepts=1), {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+    async def inject(index: PagefindIndex) -> None:
+        await inject_records(index, Materialised(records=[_ANCHOR_CARD], concepts=1), {})
 
     build_search_index(build, inject=inject)
 

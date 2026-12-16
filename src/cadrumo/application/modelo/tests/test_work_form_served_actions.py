@@ -25,9 +25,9 @@ _COMMAND_FORMS = ("aeat ", "--", "<", "`")
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _names_a_command(text: str) -> bool:

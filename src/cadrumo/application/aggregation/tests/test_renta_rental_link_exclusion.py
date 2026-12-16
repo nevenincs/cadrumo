@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -78,7 +79,7 @@ def _unlinked_expense() -> Transaction:
 def _annual(*rows: Transaction):
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             InvoiceCatalogue(),
             bucket_id=_BUCKET_ID,
             period=renta_income_aggregation_period(_year(), "0A"),
@@ -90,7 +91,7 @@ def _annual(*rows: Transaction):
 def _quarterly(*rows: Transaction):
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             bucket_id=_BUCKET_ID,
             period=renta_income_aggregation_period(_year(), "1T"),
             modelo="130",
@@ -124,7 +125,9 @@ def test_the_rental_resolver_counts_the_linked_expense() -> None:
         path_values=profile_facts((inmueble(ejercicio=year),), (lease(start=date(year - 1, 9, 1)),)),
         transactions=(_linked_expense(),),
         ejercicio=year,
-        concepts=resolve_gasto_capital_inmobiliario_catalogue(effective_date=date(year, 12, 31)),
+        concepts=resolve_gasto_capital_inmobiliario_catalogue(
+            effective_date=date(year, 12, 31), authority=pinned_operation_for_tests()
+        ),
         terms=_terms(year),
     )
 

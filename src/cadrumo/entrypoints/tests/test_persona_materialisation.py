@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ...application.inventory.registered_projections import InventoryInspectProjection
 from ...application.inventory.registered_requests import (
@@ -51,6 +52,7 @@ from ...application.wizard.catalogue import build_setup_flow
 from ...application.wizard.imputation_election import YEAR_QUESTION_ID
 from ...core.i18n.render import tr
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_recargo_equivalencia_token
 from ...domain.contribuyente.inmueble_facts import arrendamientos_from_facts, inmuebles_from_facts
 from ...domain.contribuyente.inmueble_record import AdquisicionTitulo
@@ -108,7 +110,7 @@ def test_a_persona_replays_through_production_operations(
         record = load_profile_record(world)
         stored = compose_ledger_action_ports(
             bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
         withholding = [
             row
             for ejercicio in {item.ejercicio.resolve(world.envelope) for item in persona.withholding_certificates}
@@ -218,7 +220,11 @@ def test_a_persona_replays_through_production_operations(
         )
         for activity, ledger in books.items()
     } == {
-        book.activity: (book.opening_stock, sorted(_expected_movements(persona, book, world.envelope)), True)
+        book.activity: (
+            book.opening_stock,
+            sorted(_expected_movements(persona, book, world.envelope, authority=operation)),
+            True,
+        )
         for book in persona.inventory
     }
     _assert_rentals_recorded(materialised, values, stored)
@@ -297,7 +303,7 @@ def _assert_rentals_recorded(
 
 
 def _expected_movements(
-    persona: Persona, book: InventoryBook, envelope: YearEnvelope
+    persona: Persona, book: InventoryBook, envelope: YearEnvelope, *, authority: GovernedFactSource
 ) -> list[tuple[MovementKind, str, Decimal]]:
     """The movements a book's stated purchases and closing imply, each quantity derived from euros.
 
@@ -313,7 +319,9 @@ def _expected_movements(
     """
     year = book.year.resolve(envelope)
     regime = next((answer.value for answer in persona.profile if answer.question_id == "iva-regime"), None)
-    bears_tax = regime == iva_regime_recargo_equivalencia_token(effective_date=date(year, 12, 31)).value
+    bears_tax = (
+        regime == iva_regime_recargo_equivalencia_token(effective_date=date(year, 12, 31), authority=authority).value
+    )
     rows = {row.ref: row for row in persona.ledger}
     movements: list[tuple[MovementKind, str, Decimal]] = []
     for ref in book.purchases:
@@ -349,7 +357,7 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
         setup_state = load_profile_record(world).setup_state
         stored = compose_ledger_action_ports(
             bucket_id=str(world.profile_id), operation=world.operation
-        ).transaction_repository.load()
+        ).transaction_repository.load(operation=operation)
         withholding = run_operation(
             world,
             RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
@@ -394,7 +402,9 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
 def test_a_reused_replay_gives_each_consumer_an_isolated_profile(tmp_path: Path) -> None:
     marker = "Marker written to one consumer's copy only"
 
-    def open_and_read(directory: Path, *, write: bool) -> tuple[dict[str, str], MaterialisedPersona, float]:
+    def open_and_read(
+        directory: Path, *, write: bool, operation: PinnedAuthorityOperation
+    ) -> tuple[dict[str, str], MaterialisedPersona, float]:
         started = time.perf_counter()
         with materialised_persona("autonomo-fontanero", directory, ReplayScope.FULL, reuse=True) as materialised:
             opened = time.perf_counter() - started
@@ -414,12 +424,12 @@ def test_a_reused_replay_gives_each_consumer_an_isolated_profile(tmp_path: Path)
                 )
             stored = compose_ledger_action_ports(
                 bucket_id=str(world.profile_id), operation=world.operation
-            ).transaction_repository.load()
+            ).transaction_repository.load(operation=operation)
             assert set(stored.transactions) >= set(materialised.transactions.values())
             return _profile_values(world), materialised, opened
 
-    first_values, first, miss = open_and_read(tmp_path / "first", write=True)
-    second_values, second, hit = open_and_read(tmp_path / "second", write=False)
+    first_values, first, miss = open_and_read(tmp_path / "first", write=True, operation=pinned_operation_for_tests())
+    second_values, second, hit = open_and_read(tmp_path / "second", write=False, operation=pinned_operation_for_tests())
     print(f"reused replay: miss {miss:.1f}s, hit {hit:.1f}s")
 
     persona = first.persona

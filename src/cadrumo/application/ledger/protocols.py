@@ -135,6 +135,8 @@ class TransactionCatalogueCoCommitWriterProtocol(TransactionCatalogueRepositoryP
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Persist the catalogue and related secure objects atomically.
 
@@ -148,6 +150,8 @@ class TransactionCatalogueCoCommitWriterProtocol(TransactionCatalogueRepositoryP
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit one baseline-guarded replacement and its related objects."""
         ...
@@ -160,7 +164,7 @@ class RevisionGuardedTransactionCatalogueCoCommitWriterProtocol(
 ):
     """Optional whole-catalogue snapshot/CAS capability for multi-row mutations."""
 
-    def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
         """Return one decoded catalogue bounded by a stable whole-catalogue revision."""
         ...
 
@@ -170,6 +174,7 @@ class RevisionGuardedTransactionCatalogueCoCommitWriterProtocol(
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Atomically persist only if the full loaded snapshot still matches.
 
@@ -187,12 +192,19 @@ class TransactionInsertWriterProtocol(Protocol):
     holds. A repository without it is written through a loaded catalogue.
     """
 
-    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+    def find_by_provider_transaction_id(
+        self, provider_transaction_id: str, *, operation: PinnedAuthorityOperation
+    ) -> Transaction | None:
         """Return the stored transaction carrying ``provider_transaction_id``, if any."""
         ...
 
     def stored_import_keys(
-        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+        self,
+        transaction_ids: Collection[str],
+        fingerprints: Collection[str],
+        day_keys: Collection[str],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> StoredImportKeys:
         """Return the ones among an import batch's keys that a stored movement carries, without reading the ledger."""
         ...
@@ -204,6 +216,7 @@ class TransactionInsertWriterProtocol(Protocol):
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
         absent_import_fingerprints: tuple[str, ...] = (),
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Add new transactions and related secure objects atomically.
 
@@ -227,11 +240,13 @@ class TransactionRowWriterProtocol(Protocol):
     through a loaded catalogue.
     """
 
-    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
         """Return, in order, the stored transaction ids that start with ``prefix``."""
         ...
 
-    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+    def transaction_ids_superseding_prefix(
+        self, prefix: str, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``."""
         ...
 
@@ -240,6 +255,8 @@ class TransactionRowWriterProtocol(Protocol):
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Replace one opened row whose invoice association changes, with the invoice side in ``extra_writes``.
 
@@ -254,6 +271,8 @@ class TransactionRowWriterProtocol(Protocol):
         opened: Sequence[Transaction],
         written: Sequence[Transaction],
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Make the stored rows of ``opened`` those of ``written`` as one unit, touching no other row.
 
@@ -267,9 +286,7 @@ class TransactionRowWriterProtocol(Protocol):
         ...
 
     def remove_if_current_with_secure_object_writes(
-        self,
-        current: Transaction,
-        extra_writes: tuple[SecureObjectWrite, ...],
+        self, current: Transaction, extra_writes: tuple[SecureObjectWrite, ...], *, operation: PinnedAuthorityOperation
     ) -> None:
         """Remove one opened row and commit its related objects atomically.
 
@@ -293,7 +310,9 @@ class RevisionGuardedTransactionRowWriterProtocol(
 class InvoiceCitingMovementsReaderProtocol(Protocol):
     """Capability of a ledger repository that finds the movements citing an invoice without reading the ledger."""
 
-    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+    def transaction_ids_citing_invoices(
+        self, invoice_ids: Sequence[str], *, operation: PinnedAuthorityOperation
+    ) -> Mapping[str, tuple[str, ...]]:
         """Return, for each of ``invoice_ids``, the ordered stored ids of the transactions that cite it."""
         ...
 
@@ -301,11 +320,11 @@ class InvoiceCitingMovementsReaderProtocol(Protocol):
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 
-    def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Load the catalogue with the secure-object revision observed."""
         ...
 
-    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+    def load_by_ids(self, invoice_ids: Iterable[str], /, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Load the stored invoices among ``invoice_ids``, reading only those."""
         ...
 
@@ -318,7 +337,7 @@ class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol,
         ...
 
     def guarded_row_writes(
-        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+        self, opened: Sequence[Invoice], written: Sequence[Invoice], *, operation: PinnedAuthorityOperation
     ) -> tuple[SecureObjectWrite, ...]:
         """Build the uncommitted writes turning the ``opened`` invoices into ``written``.
 

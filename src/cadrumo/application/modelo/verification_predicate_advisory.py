@@ -11,6 +11,7 @@ from decimal import Decimal
 from types import MappingProxyType
 
 from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_verification import VerificationPredicateOperator
 from ...domain.deadlines.models import TaxpayerProfile
 from .verification_predicate_operands import (
@@ -28,6 +29,7 @@ AdvisoryPredicateEvaluator = Callable[
         Mapping[CasillaId, str],
         TaxpayerProfile | None,
         _date | None,
+        GovernedFactSource,
     ],
     bool,
 ]
@@ -39,6 +41,7 @@ def _advisory_ratio_ge_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     num_id, den_id = predicate.casilla_ids
     threshold = predicate.threshold
@@ -56,10 +59,11 @@ def _advisory_profile_flag_fires(
     _text_values: Mapping[CasillaId, str],
     profile: TaxpayerProfile | None,
     fact_date: _date | None,
+    authority: GovernedFactSource,
 ) -> bool:
     if profile is None:
         return False
-    return profile_flag(profile, predicate.parsed.profile_field, fact_date)
+    return profile_flag(profile, predicate.parsed.profile_field, fact_date, authority=authority)
 
 
 def _advisory_positive_fires(
@@ -68,6 +72,7 @@ def _advisory_positive_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     (casilla_id,) = predicate.casilla_ids
     return casilla_values.get(casilla_id, Decimal(0)) > Decimal(0)
@@ -79,6 +84,7 @@ def _advisory_at_most_one_positive_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return sum(1 for cid in predicate.casilla_ids if casilla_values.get(cid, Decimal(0)) > Decimal(0)) > 1
 
@@ -89,6 +95,7 @@ def _advisory_implies_nonzero_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, consequent_id = predicate.casilla_ids
     antecedent = casilla_values.get(antecedent_id, Decimal(0))
@@ -102,6 +109,7 @@ def _advisory_implies_any_nonzero_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, *consequent_ids = predicate.casilla_ids
     antecedent = casilla_values.get(antecedent_id, Decimal(0))
@@ -116,6 +124,7 @@ def _advisory_roll_forward_balances_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     return not roll_forward_balance_reconciles(predicate.casilla_ids, casilla_values)
 
@@ -126,6 +135,7 @@ def _advisory_equals_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     lhs, rhs = (casilla_values.get(cid, Decimal(0)) for cid in predicate.casilla_ids)
     return lhs != rhs
@@ -137,6 +147,7 @@ def _advisory_equals_sum_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     _total_id, total, addend_sum = equals_sum_operands(predicate, casilla_values)
     return total != addend_sum
@@ -148,6 +159,7 @@ def _advisory_casilla_equals_implies_nonzero_fires(
     text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, consequent_id = predicate.casilla_ids
     if text_values.get(antecedent_id) != predicate.parsed.literal:
@@ -161,6 +173,7 @@ def _advisory_casilla_equals_implies_zero_fires(
     text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent, consequent = predicate.casilla_ids
     return text_values.get(antecedent) == predicate.parsed.literal and (
@@ -174,13 +187,14 @@ def _advisory_casilla_equals_implies_profile_flag_fires(
     text_values: Mapping[CasillaId, str],
     profile: TaxpayerProfile | None,
     fact_date: _date | None,
+    authority: GovernedFactSource,
 ) -> bool:
     (antecedent_id,) = predicate.casilla_ids
     if text_values.get(antecedent_id) != predicate.parsed.literal:
         return False
     if profile is None:
         return False
-    return not profile_flag(profile, predicate.parsed.profile_field, fact_date)
+    return not profile_flag(profile, predicate.parsed.profile_field, fact_date, authority=authority)
 
 
 def _advisory_casilla_equals_implies_diverges_fires(
@@ -189,6 +203,7 @@ def _advisory_casilla_equals_implies_diverges_fires(
     text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     antecedent_id, casilla_a_id, casilla_b_id = predicate.casilla_ids
     if text_values.get(antecedent_id) != predicate.parsed.literal:
@@ -204,6 +219,7 @@ def _advisory_deduccion_requires_adquisicion_before_fires(
     text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     amount_id, acquisition_date_id, construction_date_id = predicate.casilla_ids
     cutoff = predicate.cutoff
@@ -223,6 +239,7 @@ def _advisory_computed_diverges_fires(
     _text_values: Mapping[CasillaId, str],
     _profile: TaxpayerProfile | None,
     _fact_date: _date | None,
+    _authority: GovernedFactSource,
 ) -> bool:
     declared_id, computed_id = predicate.casilla_ids
     computed = casilla_values.get(computed_id, Decimal(0))

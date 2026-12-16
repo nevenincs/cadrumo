@@ -45,6 +45,9 @@ from cadrumo.domain.modelos.filing_repository import upsert_filing_record
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 Repos = tuple[
     WorkUnitCatalogueRepository,
     CalculationRevisionCatalogueRepository,
@@ -225,6 +228,7 @@ def seed_local_filing_record(
     filing_repository: ModeloRecordCatalogueRepository,
     filed_at: datetime,
     filed_by: str,
+    authority: GovernedFactSource,
 ) -> ModeloRecord:
     with bundled_indexed_authority().operation() as operation:
         calculation_ports = replace(
@@ -241,7 +245,10 @@ def seed_local_filing_record(
         },
     )
     calculation_repository.save(
-        upsert_calculation_revision(calculation_repository.load(operation=operation), filed_revision)
+        upsert_calculation_revision(
+            calculation_repository.load(operation=operation), filed_revision, authority=authority
+        ),
+        operation=operation,
     )
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
@@ -263,5 +270,8 @@ def seed_local_filing_record(
         confirmation=AeatConfirmationState.PENDIENTE,
         declaration_kind=FilingDeclarationKind.ORIGINAL,
     )
-    filing_repository.save(upsert_filing_record(filing_repository.load(), filing))
+    filing_repository.save(
+        upsert_filing_record(filing_repository.load(operation=published_authority_operation()), filing),
+        operation=published_authority_operation(),
+    )
     return filing

@@ -18,6 +18,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.identity.digest import ContentDigest
 from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.currency.models import EurRateLookup
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
@@ -148,8 +149,8 @@ class CatalogueCreationPorts:
 class CatalogueCreationPortsFactory(Protocol):
     """Construct the complete creation bundle for one profile bucket."""
 
-    def __call__(self, *, bucket_id: str) -> CatalogueCreationPorts:
-        """Return all creation authorities bound to ``bucket_id``."""
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
+        """Return all creation authorities bound to ``bucket_id`` and validating under ``operation``."""
         ...
 
 

@@ -29,6 +29,7 @@ from pydantic import BaseModel
 from ....adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ....adapters.persistence.profile.tests.governed_rule_breaking_support import rule_breaking_serialiser
 from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from ....adapters.persistence.profile.tests.ledger_action_persistence_support import (
     persist_verified_revision_citing_transaction,
@@ -67,6 +68,7 @@ from ....application.ledger.actions_manual import link_manual_transaction_invoic
 from ....application.ledger.invoice_unlink import unlink_manual_transaction_invoice
 from ....application.ledger.list_operation import ledger_list_row
 from ....application.ledger.models import ManualLedgerTransactionCommand
+from ....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
@@ -82,6 +84,7 @@ from ....application.tests.operation_host_fakes import (
     RecordingOperands,
     executor_context,
 )
+from ....core.errors.error_codes import get_registered_error_code
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....core.time.clock import now
 from ....domain.attachments.enums import AttachmentKind, AttachmentSource
@@ -122,6 +125,7 @@ def _invoice(
     *,
     status: PaymentStatus = PaymentStatus.PENDING,
     base: str = "1000.00",
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Store an invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
     with bundled_indexed_authority().operation() as operation:
@@ -141,12 +145,22 @@ def _invoice(
         )
     invoice = built.model_copy(update={"payment_status": status})
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    held = repository.load()
-    repository.save(InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}))
+    held = repository.load(operation=operation)
+    repository.save(
+        InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}),
+        operation=operation,
+    )
     return invoice
 
 
-def _movement(objects: SecureObjectRepository, amount: str, direction: TransactionDirection, key: str) -> str:
+def _movement(
+    objects: SecureObjectRepository,
+    amount: str,
+    direction: TransactionDirection,
+    key: str,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> str:
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -159,20 +173,27 @@ def _movement(objects: SecureObjectRepository, amount: str, direction: Transacti
                 idempotency_key=key,
             ),
             ports=ports,
+            operation=operation,
         )
     return created.ref.transaction_id
 
 
-def _link(objects: SecureObjectRepository, transaction_id: str, invoice_id: str) -> None:
+def _link(
+    objects: SecureObjectRepository, transaction_id: str, invoice_id: str, *, operation: PinnedAuthorityOperation
+) -> None:
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
         link_manual_transaction_invoice(
-            bucket_id=_BUCKET, transaction_id=transaction_id, invoice_id=invoice_id, ports=ports
+            bucket_id=_BUCKET, transaction_id=transaction_id, invoice_id=invoice_id, ports=ports, operation=operation
         )
 
 
-def _unlink(objects: SecureObjectRepository, transaction_id: str, invoice_id: str) -> None:
-    movement = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().get(transaction_id)
-    invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().get(invoice_id)
+def _unlink(
+    objects: SecureObjectRepository, transaction_id: str, invoice_id: str, *, operation: PinnedAuthorityOperation
+) -> None:
+    movement = (
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).get(transaction_id)
+    )
+    invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).get(invoice_id)
     assert movement is not None
     assert invoice is not None
     with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
@@ -185,6 +206,7 @@ def _unlink(objects: SecureObjectRepository, transaction_id: str, invoice_id: st
             actor="synthetic-person",
             source_command="desktop ledger",
             ports=ports,
+            operation=operation,
         )
 
 
@@ -229,8 +251,10 @@ def _payment(invoice_id: str, operation: PinnedAuthorityOperation) -> InvoiceLin
     return found.linked_payment
 
 
-def _stored_status(objects: SecureObjectRepository, invoice_id: str) -> PaymentStatus:
-    invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().get(invoice_id)
+def _stored_status(
+    objects: SecureObjectRepository, invoice_id: str, *, operation: PinnedAuthorityOperation
+) -> PaymentStatus:
+    invoice = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).get(invoice_id)
     assert invoice is not None
     return invoice.payment_status
 
@@ -282,8 +306,8 @@ def _apply_status(invoice_id: str, status: PaymentStatus, operation: PinnedAutho
 def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_change(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-014")
-    transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "cobro")
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-014", operation=operation)
+    transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "cobro", operation=operation)
 
     before = _payment(invoice.invoice_id, operation)
     assert (before.coverage, before.covered, before.offer, before.movements) == (
@@ -293,10 +317,10 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
         (),
     )
 
-    _link(objects, transfer, invoice.invoice_id)
+    _link(objects, transfer, invoice.invoice_id, operation=operation)
 
     linked = _payment(invoice.invoice_id, operation)
-    assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PENDING
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
     assert linked.coverage == "whole"
     assert Decimal(linked.covered.decimal) == Decimal("1210.00")
     assert linked.offer is PaymentStatus.PAID
@@ -311,7 +335,7 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
 
     _apply_status(invoice.invoice_id, PaymentStatus.PAID, operation)
 
-    assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PAID
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
     events = BucketEventHistoryRepository(objects=objects).load().events.values()
     assert any(
         event.object_id == invoice.invoice_id and event.event_type is BucketEventType.COLLECTIBLE_INVOICE_UPDATED
@@ -324,43 +348,58 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
 def test_a_partial_payment_shows_what_it_covers_and_offers_partly_paid(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-015")
-    _link(objects, _movement(objects, "500.00", TransactionDirection.INCOMING, "anticipo"), invoice.invoice_id)
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-015", operation=operation)
+    _link(
+        objects,
+        _movement(objects, "500.00", TransactionDirection.INCOMING, "anticipo", operation=operation),
+        invoice.invoice_id,
+        operation=operation,
+    )
 
     found = _payment(invoice.invoice_id, operation)
 
     assert found.coverage == "partial"
     assert Decimal(found.covered.decimal) == Decimal("500.00")
     assert found.offer is PaymentStatus.PARTIALLY_PAID
-    assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PENDING
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
 
 
 def test_a_status_set_by_hand_is_kept_and_offered_nothing_it_already_states(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-016", status=PaymentStatus.PAID)
-    _link(objects, _movement(objects, "500.00", TransactionDirection.INCOMING, "parte"), invoice.invoice_id)
-    cancelled = _invoice(objects, InvoiceKind.ISSUED, "2026-017", status=PaymentStatus.CANCELLED)
-    _link(objects, _movement(objects, "1210.00", TransactionDirection.INCOMING, "anulada"), cancelled.invoice_id)
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-016", status=PaymentStatus.PAID, operation=operation)
+    _link(
+        objects,
+        _movement(objects, "500.00", TransactionDirection.INCOMING, "parte", operation=operation),
+        invoice.invoice_id,
+        operation=operation,
+    )
+    cancelled = _invoice(objects, InvoiceKind.ISSUED, "2026-017", status=PaymentStatus.CANCELLED, operation=operation)
+    _link(
+        objects,
+        _movement(objects, "1210.00", TransactionDirection.INCOMING, "anulada", operation=operation),
+        cancelled.invoice_id,
+        operation=operation,
+    )
 
     partly = _payment(invoice.invoice_id, operation)
     voided = _payment(cancelled.invoice_id, operation)
 
     assert (partly.coverage, partly.offer) == ("partial", None)
     assert (voided.coverage, voided.offer) == ("whole", None)
-    assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PAID
-    assert _stored_status(objects, cancelled.invoice_id) is PaymentStatus.CANCELLED
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
+    assert _stored_status(objects, cancelled.invoice_id, operation=operation) is PaymentStatus.CANCELLED
 
 
 def test_removing_the_link_takes_the_offer_away(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-018")
-    transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "deshecho")
-    _link(objects, transfer, invoice.invoice_id)
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-018", operation=operation)
+    transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "deshecho", operation=operation)
+    _link(objects, transfer, invoice.invoice_id, operation=operation)
     assert _payment(invoice.invoice_id, operation).offer is PaymentStatus.PAID
 
-    _unlink(objects, transfer, invoice.invoice_id)
+    _unlink(objects, transfer, invoice.invoice_id, operation=operation)
 
     found = _payment(invoice.invoice_id, operation)
     assert (found.coverage, found.offer, found.movements) == ("none", None, ())
@@ -369,21 +408,20 @@ def test_removing_the_link_takes_the_offer_away(
 def test_the_collection_of_an_issued_invoice_is_offered_the_business_classification(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    del operation
-    issued = _invoice(objects, InvoiceKind.ISSUED, "2026-019")
-    received = _invoice(objects, InvoiceKind.RECEIVED, "P-0042")
-    collection = _movement(objects, "1210.00", TransactionDirection.INCOMING, "cliente")
-    payment = _movement(objects, "1210.00", TransactionDirection.OUTGOING, "proveedor")
-    unlinked = _movement(objects, "1210.00", TransactionDirection.INCOMING, "suelto")
-    _link(objects, collection, issued.invoice_id)
-    _link(objects, payment, received.invoice_id)
-    rows = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
-    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    issued = _invoice(objects, InvoiceKind.ISSUED, "2026-019", operation=operation)
+    received = _invoice(objects, InvoiceKind.RECEIVED, "P-0042", operation=operation)
+    collection = _movement(objects, "1210.00", TransactionDirection.INCOMING, "cliente", operation=operation)
+    payment = _movement(objects, "1210.00", TransactionDirection.OUTGOING, "proveedor", operation=operation)
+    unlinked = _movement(objects, "1210.00", TransactionDirection.INCOMING, "suelto", operation=operation)
+    _link(objects, collection, issued.invoice_id, operation=operation)
+    _link(objects, payment, received.invoice_id, operation=operation)
+    rows = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
 
     def reading(transaction_id: str) -> tuple[str, BusinessClassification | None] | None:
         stored = rows.get(transaction_id)
         assert stored is not None
-        found = ledger_list_row(stored, invoices=invoices).linked_invoice_classification
+        found = ledger_list_row(stored, invoices=invoices, operation=operation).linked_invoice_classification
         return None if found is None else (found.cause, found.offered)
 
     assert reading(collection) == ("issued_invoice_collected", BusinessClassification.BUSINESS)
@@ -433,12 +471,12 @@ def _figure_update(
     asyncio.run(InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, context))
 
 
-def _linked_payments(objects: SecureObjectRepository) -> tuple[str, str, str]:
-    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-CORRECTION")
-    first = _movement(objects, "600.00", TransactionDirection.OUTGOING, "synthetic-first")
-    second = _movement(objects, "610.00", TransactionDirection.OUTGOING, "synthetic-second")
-    _link(objects, first, invoice.invoice_id)
-    _link(objects, second, invoice.invoice_id)
+def _linked_payments(objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation) -> tuple[str, str, str]:
+    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-CORRECTION", operation=operation)
+    first = _movement(objects, "600.00", TransactionDirection.OUTGOING, "synthetic-first", operation=operation)
+    second = _movement(objects, "610.00", TransactionDirection.OUTGOING, "synthetic-second", operation=operation)
+    _link(objects, first, invoice.invoice_id, operation=operation)
+    _link(objects, second, invoice.invoice_id, operation=operation)
     return invoice.invoice_id, first, second
 
 
@@ -464,12 +502,12 @@ def _store_correction_document(store: AttachmentStore, invoice_id: str, *, data:
 def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_history(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    old_id, first, second = _linked_payments(objects)
+    old_id, first, second = _linked_payments(objects, operation=operation)
     store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
     original_document = _store_correction_document(store, old_id)
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     history = BucketEventHistoryRepository(objects=objects)
-    before_rows = transactions.load()
+    before_rows = transactions.load(operation=operation)
     before_events = history.load().events
     displayed = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=old_id), operation)
     assert isinstance(displayed, InvoiceViewResult)
@@ -495,7 +533,7 @@ def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_histo
     assert isinstance(readback, InvoiceViewResult)
     assert isinstance(readback.outcome, InvoiceViewSuccess)
     assert readback.outcome.invoice == corrected
-    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert set(invoices.invoices) == {corrected.invoice_id}
     after_events = history.load().events
     assert {event_id: after_events[event_id] for event_id in before_events} == before_events
@@ -510,7 +548,7 @@ def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_histo
         )
     ]
     assert all(event.payload["invoice_correction_event_id"] == correction.event_id for event in link_changes)
-    after_rows = transactions.load()
+    after_rows = transactions.load(operation=operation)
     for movement_id in (first, second):
         assert after_rows.transactions[movement_id] == before_rows.transactions[movement_id].model_copy(
             update={"invoice_id": corrected.invoice_id, "modified_at": correction.occurred_at}
@@ -529,7 +567,7 @@ def test_figure_update_refuses_a_movement_cited_by_a_finalized_calculation(
     monkeypatch: pytest.MonkeyPatch,
     concurrent: bool,
 ) -> None:
-    old_id, first, _ = _linked_payments(objects)
+    old_id, first, _ = _linked_payments(objects, operation=operation)
     before: str | None = None
 
     def seal() -> None:
@@ -564,12 +602,12 @@ def test_figure_update_refuses_a_movement_cited_by_a_finalized_calculation(
 def test_figure_update_refuses_when_the_displayed_invoice_has_new_links(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-STALE-BASELINE")
+    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-STALE-BASELINE", operation=operation)
     shown = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=invoice.invoice_id), operation)
     assert isinstance(shown, InvoiceViewResult)
     assert isinstance(shown.outcome, InvoiceViewSuccess)
-    payment = _movement(objects, "100.00", TransactionDirection.OUTGOING, "synthetic-new-payment")
-    _link(objects, payment, invoice.invoice_id)
+    payment = _movement(objects, "100.00", TransactionDirection.OUTGOING, "synthetic-new-payment", operation=operation)
+    _link(objects, payment, invoice.invoice_id, operation=operation)
     before = objects.content_epoch()
     events, operands = RecordingEvents(), RecordingOperands("correction")
 
@@ -587,16 +625,17 @@ def test_figure_update_refuses_when_the_displayed_invoice_has_new_links(
 def test_update_compares_payment_facts_even_when_invoice_and_link_ids_did_not_change(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, figure_patch: bool
 ) -> None:
-    old_id, first, _ = _linked_payments(objects)
+    old_id, first, _ = _linked_payments(objects, operation=operation)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    invoice = invoices.load().invoices[old_id].model_copy(update={"payment_id": first})
-    invoices.save(InvoiceCatalogue(invoices={old_id: invoice}))
+    invoice = invoices.load(operation=operation).invoices[old_id].model_copy(update={"payment_id": first})
+    invoices.save(InvoiceCatalogue(invoices={old_id: invoice}), operation=operation)
     movements = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    complete = movements.load()
+    complete = movements.load(operation=operation)
     movements.save(
         complete.model_copy(
             update={"transactions": {key: value for key, value in complete.transactions.items() if key != first}}
-        )
+        ),
+        operation=operation,
     )
     shown = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=old_id), operation)
     assert isinstance(shown, InvoiceViewResult)
@@ -605,7 +644,7 @@ def test_update_compares_payment_facts_even_when_invoice_and_link_ids_did_not_ch
     assert shown.outcome.invoice.linked_payment.missing == (first,)
     assert shown.outcome.invoice.payment_reference is not None
     assert shown.outcome.invoice.payment_reference.state == "missing"
-    movements.save(complete)
+    movements.save(complete, operation=operation)
     before = objects.content_epoch()
     request = _figure_request(old_id, baseline=shown.outcome.invoice)
     if not figure_patch:
@@ -642,13 +681,16 @@ def test_update_compares_payment_facts_even_when_invoice_and_link_ids_did_not_ch
 def test_figure_update_refuses_reverse_only_links_and_duplicate_identities(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, duplicate: bool
 ) -> None:
-    old_id, _, _ = _linked_payments(objects)
+    old_id, _, _ = _linked_payments(objects, operation=operation)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-    existing = invoices.load().invoices[old_id]
+    existing = invoices.load(operation=operation).invoices[old_id]
     if duplicate:
-        _invoice(objects, existing.kind, existing.invoice_number, base="1200.00")
+        _invoice(objects, existing.kind, existing.invoice_number, base="1200.00", operation=operation)
     else:
-        invoices.save(InvoiceCatalogue(invoices={old_id: existing.model_copy(update={"linked_transaction_ids": ()})}))
+        invoices.save(
+            InvoiceCatalogue(invoices={old_id: existing.model_copy(update={"linked_transaction_ids": ()})}),
+            operation=operation,
+        )
     before = objects.content_epoch()
     events, operands = RecordingEvents(), RecordingOperands("correction")
 
@@ -668,7 +710,7 @@ def test_figure_update_refuses_reverse_only_links_and_duplicate_identities(
 def test_a_rejected_figure_batch_rolls_back_every_row_and_reports_no_effect(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    old_id, _, _ = _linked_payments(objects)
+    old_id, _, _ = _linked_payments(objects, operation=operation)
     store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
     _store_correction_document(store, old_id)
     before = objects.content_epoch()
@@ -698,7 +740,7 @@ def test_registered_figure_update_replays_its_exact_encrypted_commit_projection(
     operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    old_id, _, _ = _linked_payments(objects)
+    old_id, _, _ = _linked_payments(objects, operation=operation)
     store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
     original = _store_correction_document(store, old_id)
     definition = build_invoice_update_definition(build_invoice_lifecycle_ports)
@@ -721,7 +763,9 @@ def test_registered_figure_update_replays_its_exact_encrypted_commit_projection(
         nonlocal late_document
         apply(self, writes, deletions, **guards)
         if guards.get("expected_content_epoch") is not None:
-            (corrected_id,) = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().invoices
+            (corrected_id,) = (
+                InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation).invoices
+            )
             late_document = _store_correction_document(
                 store, corrected_id, data=b"%PDF-1.4 synthetic later invoice attachment"
             )
@@ -765,11 +809,50 @@ def test_registered_figure_update_replays_its_exact_encrypted_commit_projection(
     asyncio.run(submit_twice())
 
 
+def test_a_linked_movement_the_write_boundary_refuses_settles_the_shared_refusal_and_corrects_nothing(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old_id, first, _ = _linked_payments(objects, operation=operation)
+    definition = build_invoice_update_definition(build_invoice_lifecycle_ports)
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_invoice_update_registration(definition),)
+    )
+    rig = build_supervised_operation(
+        tmp_path=tmp_path, objects=objects, authority=operation, registry=registry, now=now()
+    )
+    transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    rows_before, invoices_before = transactions.load(operation=operation), invoices.load(operation=operation)
+    monkeypatch.setattr(
+        TransactionCatalogueRepository,
+        "_serialise_transaction",
+        rule_breaking_serialiser(TransactionCatalogueRepository._serialise_transaction, {first}),
+    )
+
+    async def settle() -> None:
+        operation_id = await rig.supervisor.submit(_figure_request(old_id))
+        terminal = await run_to_terminal(rig.supervisor, operation_id)
+        receipt = terminal.terminal_receipt
+        assert receipt is not None
+        assert receipt.condition is OperationTerminalCondition.REFUSED
+        assert receipt.effect is OperationEffect.NONE
+        assert receipt.refusal_ref == get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
+
+    asyncio.run(settle())
+
+    monkeypatch.undo()
+    assert transactions.load(operation=operation) == rows_before
+    assert invoices.load(operation=operation) == invoices_before
+
+
 @pytest.mark.parametrize("cancel", [True, False], ids=["cancel-after-commit", "operand-write-failure"])
 def test_committed_effect_survives_cancellation_or_a_failed_receipt_write(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation, cancel: bool
 ) -> None:
-    old_id, _, _ = _linked_payments(objects)
+    old_id, _, _ = _linked_payments(objects, operation=operation)
     request = _figure_request(old_id)
     events = RecordingEvents()
 
@@ -808,5 +891,5 @@ def test_committed_effect_survives_cancellation_or_a_failed_receipt_write(
         assert len(operands.stored) == int(cancel)
 
     asyncio.run(exercise())
-    assert old_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    assert old_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]

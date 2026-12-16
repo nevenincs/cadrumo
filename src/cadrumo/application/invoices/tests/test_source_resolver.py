@@ -20,6 +20,8 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingSourceKind, IntracomOperationType
 from ....core.period import Period
 from ....domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.schema import BindingDefinition
 from ....domain.calculations.registry.temporal import select_revision
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -28,7 +30,7 @@ from ....domain.filing.declared_party_name import DeclaredPartyFilingName, Decla
 from ....domain.filing.declared_party_name_filing import DECLARED_PARTY_NAME_DOOR_ACTION_ID
 from ....domain.invoices.business_premises import BusinessPremisesLease
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
@@ -51,6 +53,14 @@ from ..source_resolver import (
 )
 from ..source_resolver_ports import InvoiceSourcePersistenceError, InvoiceSourceResolverPorts
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _BUCKET_ID = "24242424-2424-4242-8242-242424242424"
@@ -62,7 +72,7 @@ class _InMemoryCatalogueReader:
     def __init__(self, catalogue: InvoiceCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -139,6 +149,7 @@ def _invoice(
                 iva_amount=Decimal("0"),
             ),
         ),
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         payment_status=PaymentStatus.PENDING,
         iva_category=category,
         operation_type=operation_type,
@@ -161,7 +172,7 @@ class TestInvoiceDirectionToSourceKind:
 
 def test_source_resolver_translates_reader_failure_to_diagnostic() -> None:
     class DegradedReader:
-        def load(self) -> InvoiceCatalogue:
+        def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
             raise InvoiceSourcePersistenceError("invoice_catalogue_load")
 
     resolver = InvoiceCatalogueSourceResolver(
@@ -339,8 +350,8 @@ def test_service_categories_resolve_directional_m349_claves_without_storage() ->
         category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
     )
 
-    assert intracommunity_clave(issued) == "S"
-    assert intracommunity_clave(received) == "I"
+    assert intracommunity_clave(issued, authority=_pinned_operation()) == "S"
+    assert intracommunity_clave(received, authority=_pinned_operation()) == "I"
 
 
 def _domestic_invoice(
@@ -385,6 +396,7 @@ def _domestic_invoice(
                 iva_amount=iva_total,
             ),
         ),
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         payment_status=PaymentStatus.PAID,
     )
 
@@ -655,7 +667,12 @@ def _lease(number: str, tenant_tax_id: str, base: str, **premises: object) -> In
         iva_total=(Decimal(base) * Decimal("0.21")).quantize(Decimal("0.01")),
     )
     return Invoice.model_validate(
-        {**invoice.model_dump(), "business_premises_lease": BusinessPremisesLease.model_validate(premises)},
+        {
+            **invoice.model_dump(),
+            "business_premises_lease": BusinessPremisesLease.model_validate(
+                premises, context=authority_context(_pinned_operation())
+            ),
+        },
     )
 
 
@@ -753,6 +770,7 @@ def test_m347_a_withheld_lease_stays_declared_because_art_34_1_d_has_the_landlor
     lease = _lease("ALQ-1", "B00015016", "4000.00", situacion_inmueble="1", referencia_catastral="9872023VH5797S0001WX")
     withheld_lease = Invoice.model_validate(
         {**lease.model_dump(), "retention_rate": Decimal("0.19"), "retention_amount": Decimal("760.00")},
+        context=authority_context(_pinned_operation()),
     )
 
     resolution = _resolver(build_invoice_catalogue([withheld_lease])).resolve(_m347_context(2025))
@@ -819,6 +837,7 @@ def _zero_iva_eu_invoice(
                 iva_amount=iva_total,
             ),
         ),
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         payment_status=PaymentStatus.PENDING,
         operation_type=operation_type,
     )

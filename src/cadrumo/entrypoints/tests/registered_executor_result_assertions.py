@@ -68,7 +68,7 @@ def assert_ledger_track_result(
     assert isinstance(track, LedgerTrackProjection)
     transaction_id = resolve_lineage_transaction_id(
         payload.transaction_prefix,
-        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(),
+        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
     )
     assert track.profile_id == profile_id
     assert track.transaction_prefix == payload.transaction_prefix
@@ -104,6 +104,7 @@ def assert_ledger_participation_lookup_result(
     payload: LedgerParticipationRequest,
     operation_id: str,
     terminal_revision: int,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     participation_result = resolve_result_projection(
         driver,
@@ -116,7 +117,7 @@ def assert_ledger_participation_lookup_result(
     assert isinstance(participation_result, LedgerParticipationLookupProjection)
     transaction_id = resolve_lineage_transaction_id(
         payload.transaction_prefix,
-        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(),
+        TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation),
     )
     assert participation_result.profile_id == profile_id
     assert participation_result.transaction_prefix == payload.transaction_prefix
@@ -153,7 +154,7 @@ def assert_ledger_participation_rebuild_result(
     persisted_revisions = CalculationRevisionCatalogueRepository().load(operation=operation).revisions
     assert rebuild_result.revision_count == len(persisted_revisions) > 0
     assert rebuild_result.stale_removed_count == 0
-    transactions = tuple(TransactionCatalogueRepository(bucket_id=str(profile_id)).load())
+    transactions = tuple(TransactionCatalogueRepository(bucket_id=str(profile_id)).load(operation=operation).values())
     assert len(transactions) == 1
     index = TransactionParticipationIndexRepository(bucket_id=str(profile_id)).load(transactions[0].transaction_id)
     assert len(index.participations) == 1
@@ -179,6 +180,7 @@ def assert_canonical_bulk_classification_update(
         patch=patch,
         actor=actor,
         source_command="aeat app ledger classify --file",
+        operation=operation,
     )
     prepared = prepare_manual_transaction_update(
         current=before,

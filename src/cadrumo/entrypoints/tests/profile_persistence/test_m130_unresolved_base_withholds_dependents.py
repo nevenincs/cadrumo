@@ -22,7 +22,6 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -47,7 +46,8 @@ from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
@@ -63,6 +63,8 @@ from cadrumo.entrypoints.tests.profile_persistence.test_verify_accrued_invoice_d
     _facts,
     _record_prior_year_renta,
 )
+
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
@@ -88,9 +90,12 @@ _EXPENSE_DEPENDENTS = (
 )
 
 
-def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: str, authority: GovernedFactSource) -> Invoice:
+def _invoice(
+    kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: str, authority: GovernedFactSource
+) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice(
+        invoice_class=InvoiceClass.from_registry("ORDINARIA"),
         invoice_id=derive_invoice_id(
             kind=kind,
             invoice_number=number,
@@ -127,11 +132,25 @@ def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: 
 
 
 def _issued(authority: GovernedFactSource) -> Invoice:
-    return _invoice(InvoiceKind.ISSUED, "V-001", on=date(_YEAR, 8, 1), base=Decimal("2000.00"), party="B00015016", authority=authority)
+    return _invoice(
+        InvoiceKind.ISSUED,
+        "V-001",
+        on=date(_YEAR, 8, 1),
+        base=Decimal("2000.00"),
+        party="B00015016",
+        authority=authority,
+    )
 
 
 def _received(authority: GovernedFactSource) -> Invoice:
-    return _invoice(InvoiceKind.RECEIVED, "R-001", on=date(_YEAR, 8, 2), base=Decimal("100.00"), party=_SUPPLIER, authority=authority)
+    return _invoice(
+        InvoiceKind.RECEIVED,
+        "R-001",
+        on=date(_YEAR, 8, 2),
+        base=Decimal("100.00"),
+        party=_SUPPLIER,
+        authority=authority,
+    )
 
 
 @dataclass(frozen=True)
@@ -149,7 +168,15 @@ class _Quarter:
         }
 
 
-def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_states_base: bool = True, authority: GovernedFactSource) -> _Quarter:
+def _calculate(
+    tmp_path: Path,
+    *,
+    criterion: str | None,
+    expense_row: bool,
+    row_states_base: bool = True,
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
+) -> _Quarter:
     facts = _facts(criterion or "devengo", "directa_simplificada")
     if criterion is None:
         facts = tuple(fact for fact in facts if fact.path != _CRITERION)
@@ -181,10 +208,10 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_
                 update={"linked_transaction_ids": (row.transaction_id,), "payment_status": PaymentStatus.PAID}
             )
             TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-                TransactionCatalogue.from_transactions((row,))
+                TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation
             )
         InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-            build_invoice_catalogue((_issued(authority=authority), received))
+            build_invoice_catalogue((_issued(authority=authority), received)), operation=operation
         )
         with bundled_indexed_authority().operation() as operation:
             revision_id = operation.snapshot("130", filing_year=_YEAR, period="3T").revision.id
@@ -212,9 +239,16 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_
 
 
 @pytest.fixture(params=[True, False], ids=["movement-states-base", "base-from-linked-invoice"])
-def placed(request: pytest.FixtureRequest, tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Quarter]:
+def placed(request: pytest.FixtureRequest, tmp_path: Path, operation: PinnedAuthorityOperation) -> Iterator[_Quarter]:
     """The received invoice's payment either states its base, or only links the invoice that states it."""
-    yield _calculate(tmp_path, criterion="devengo", expense_row=True, row_states_base=request.param, authority=operation)
+    yield _calculate(
+        tmp_path,
+        criterion="devengo",
+        expense_row=True,
+        row_states_base=request.param,
+        authority=operation,
+        operation=operation,
+    )
 
 
 def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed: _Quarter) -> None:
@@ -228,8 +262,10 @@ def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed
     assert placed.box("19") == Decimal("361.00")
 
 
-def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: Path, operation: GovernedFactSource) -> None:
-    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation)
+def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation, operation=operation)
 
     assert quarter.flagged_bindings() == {_EXPENSE_BINDING: "gastos-deducibles-previos"}
     assert quarter.box("01") == Decimal("2000.00")
@@ -241,8 +277,10 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: 
     assert unworked.issuperset(_EXPENSE_DEPENDENTS)
 
 
-def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(tmp_path: Path, operation: GovernedFactSource) -> None:
-    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation)
+def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation, operation=operation)
 
     flagged = quarter.flagged_bindings()
     assert flagged[_INCOME_BINDING] == "01"

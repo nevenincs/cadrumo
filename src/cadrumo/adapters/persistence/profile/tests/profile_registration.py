@@ -19,6 +19,7 @@ from uuid import UUID
 import keyring
 import pytest
 from keyring.backends.null import Keyring as NullKeyring
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from .....core.hashing import sha256_hex
@@ -63,7 +64,7 @@ def _distinct_valid_nif(profile_id: str, *, operation: PinnedAuthorityOperation)
     digest = sha256_hex(profile_id.encode("utf-8"))
     number = int(digest, 16) % 100_000_000
     with validating_governed_facts(operation):
-        return f"{number:08d}{runtime_nif_check_letter(number)}"
+        return f"{number:08d}{runtime_nif_check_letter(number, authority=operation)}"
 
 
 def register_minimal_profile(
@@ -160,6 +161,7 @@ def register_cli_profile(
                     ),
                     profile_create_context=create_context,
                     profile_decode_context=decode_context,
+                    authority=pinned_operation_for_tests(),
                 ).profile_id
             if complete:
                 identity = UUID(profile_id)
@@ -169,6 +171,7 @@ def register_cli_profile(
                         identity,
                         expected_revision=current.record_revision,
                         expected_content_digest=current.content_digest,
+                        authority=operation,
                     )
             return profile_id
 
@@ -266,6 +269,7 @@ def live_clave_movil_profile_scope(base: Path) -> Generator[LiveAeatProfile]:
                         provider=AuthProviderKind.CLAVE_MOVIL,
                         route=None,
                         profile_decode_context=operation.profile_decode_context(),
+                        authority=operation,
                     )
                 yield LiveAeatProfile(storage_root=storage_root, label=_LIVE_PROFILE_LABEL, profile_id=profile_id)
             finally:

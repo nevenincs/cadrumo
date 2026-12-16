@@ -111,7 +111,7 @@ def validate_cash_accounting_axis(
     iva_amount: Decimal | None,
     recargo_amount: Decimal | None,
     direction: TransactionDirection,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate timing, direction, substrate, and settlement evidence coupling.
 

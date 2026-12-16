@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -51,6 +52,7 @@ def test_a_freshly_registered_profile_passes_the_deletion_preflight(tmp_path: Pa
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
 
         with bundled_indexed_authority().operation() as authority_operation:
@@ -81,6 +83,7 @@ def test_the_profile_the_operator_is_signed_into_can_be_deleted(tmp_path: Path) 
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

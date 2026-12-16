@@ -480,7 +480,7 @@ def _load_profile_facts(
     resolved_schema = schema
     fact_index = RecordingFactIndex(profile_fact_index(record, resolved_schema))
     family_context = family_fact_context(snapshot, operation=operation)
-    inject_derived_marriage_facts(fact_index, snapshot.filing_year)
+    inject_derived_marriage_facts(fact_index, snapshot.filing_year, authority=operation)
     inject_ordinary_work_maritime_facts(fact_index)
     decided_derived_paths = frozenset(
         (
@@ -517,11 +517,7 @@ def _load_profile_facts(
         bucket_id=bucket_id,
     )
     autonomicas = inject_autonomic_deduccion_facts(
-        fact_index,
-        snapshot,
-        schema=resolved_schema,
-        context=family_context,
-        bucket_id=bucket_id,
+        fact_index, snapshot, schema=resolved_schema, context=family_context, bucket_id=bucket_id, authority=operation
     )
     inject_derived_incremento_guarderia_facts(
         fact_index,
@@ -875,7 +871,9 @@ def current_profile_read_fingerprint(
         recorded,
         fact_index=fact_index,
         record_facts=record.facts,
-        projection_fingerprint=lambda selector: taxpayer_projection_read_fingerprint(record, selector, schema=schema),
+        projection_fingerprint=lambda selector: taxpayer_projection_read_fingerprint(
+            record, selector, schema=schema, authority=operation
+        ),
     )
 
 

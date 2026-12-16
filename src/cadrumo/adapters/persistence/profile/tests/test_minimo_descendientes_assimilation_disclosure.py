@@ -30,6 +30,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
 from .....application.modelo.calculation_diagnostics import collect_bucket_aggregation_advisory_diagnostics
@@ -38,6 +39,7 @@ from .....core.casilla_id import CasillaId
 from .....core.descendant_relacion import DescendantRelacion
 from .....core.modelo import Modelo
 from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.contribuyente.descendant import DescendantInfo
 from .....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -88,14 +90,16 @@ def _revision() -> ModeloRevision:
     return published_authority_operation().snapshot("100", filing_year=_FILING_YEAR, period=_ANNUAL_PERIOD).revision
 
 
-def _write(*descendants: DescendantInfo) -> None:
+def _write(*descendants: DescendantInfo, authority: GovernedFactSource) -> None:
     """Write descendant rows and NO anualidades fact.
 
     An absent anualidades figure is what makes the assimilation available, so
     this is the household the omission silently excluded. Writing a positive
     figure here would suppress the assimilation and make both cases vacuous.
     """
-    facts = tuple(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants)))
+    facts = tuple(
+        UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants), authority=authority)
+    )
     set_active_test_profile_facts(facts)
 
 
@@ -158,7 +162,7 @@ def test_the_over_claim_disclosure_covers_an_assimilated_descendant() -> None:
     This descendant contributes a full tranche on a figure nobody entered. The
     advisory that exists to catch exactly that dropped them.
     """
-    _write(_assimilated_child())
+    _write(_assimilated_child(), authority=pinned_operation_for_tests())
 
     diagnostics = _rentas_advisories()
 
@@ -178,6 +182,7 @@ def test_the_under_grant_disclosure_covers_an_assimilated_descendant() -> None:
             relacion=DescendantRelacion.from_registry("adoptado"),
             inscripcion_registro_civil_date=None,
         ),
+        authority=pinned_operation_for_tests(),
     )
 
     diagnostics = _entry_date_advisories()
@@ -201,7 +206,10 @@ def test_a_suppressed_household_is_still_excluded_from_both_disclosures() -> Non
         ),
     )
     facts = [
-        *(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list(list(descendants))),
+        *(
+            UserProfileFact(path=p, value=v)
+            for p, v in descendant_facts_from_list(list(descendants), authority=pinned_operation_for_tests())
+        ),
         UserProfileFact(path="renta_family.anualidades_alimentos_euros", value="1200"),
     ]
     set_active_test_profile_facts(tuple(facts))
@@ -216,7 +224,7 @@ def _kinds() -> set[str]:
 
 def test_a_granted_assimilation_is_disclosed_and_not_reported_as_suppressed() -> None:
     """The mínimo rests on a declared dependency, so the operator is shown the judgement."""
-    _write(_assimilated_child())
+    _write(_assimilated_child(), authority=pinned_operation_for_tests())
 
     kinds = _kinds()
 
@@ -227,7 +235,10 @@ def test_a_granted_assimilation_is_disclosed_and_not_reported_as_suppressed() ->
 def test_a_suppressed_assimilation_is_disclosed_and_not_reported_as_granted() -> None:
     """Declared anualidades withhold the assimilation for every descendant; that narrowing is shown."""
     facts = [
-        *(UserProfileFact(path=p, value=v) for p, v in descendant_facts_from_list([_assimilated_child()])),
+        *(
+            UserProfileFact(path=p, value=v)
+            for p, v in descendant_facts_from_list([_assimilated_child()], authority=pinned_operation_for_tests())
+        ),
         UserProfileFact(path="renta_family.anualidades_alimentos_euros", value="1200"),
     ]
     set_active_test_profile_facts(tuple(facts))
@@ -240,7 +251,10 @@ def test_a_suppressed_assimilation_is_disclosed_and_not_reported_as_granted() ->
 
 def test_a_cohabiting_descendant_raises_neither_dependency_disclosure() -> None:
     """Cohabitation satisfies the household limb outright; no dependency judgement is involved."""
-    _write(DescendantInfo(birth_date=date(_FILING_YEAR - 10, 5, 1), dependencia_economica=True))
+    _write(
+        DescendantInfo(birth_date=date(_FILING_YEAR - 10, 5, 1), dependencia_economica=True),
+        authority=pinned_operation_for_tests(),
+    )
 
     kinds = _kinds()
 

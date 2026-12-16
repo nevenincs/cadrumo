@@ -26,7 +26,7 @@ from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.renta.ledger_expenses import StatutoryCapClaim, statutory_cap_trims
@@ -95,10 +95,13 @@ def _invoice(transaction_id: str, *, amount: str, issued: date, number: str) -> 
         iva_rate=IvaRate.from_registry("RATE_0"),
         iva_amount=_NO_IVA,
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     return Invoice.model_validate(
         {
             "bucket_id": _BUCKET,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": number,
             "issued_at": issued,
             "counterparty_name": "Proveedor SL",
@@ -128,7 +131,7 @@ def _annual_total(
 ) -> Decimal:
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_ledger_expenses(
-            TransactionCatalogue.from_transactions(rows),
+            TransactionCatalogue.from_transactions(rows, authority=operation),
             invoices,
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(_DECLARED, "0A"),
@@ -248,7 +251,7 @@ def test_the_modelo_130_expense_path_counts_a_meal_on_its_own_day_under_cash() -
 
     with bundled_indexed_authority().operation() as operation:
         result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((first, second)),
+            TransactionCatalogue.from_transactions((first, second), authority=operation),
             bucket_id=_BUCKET,
             period=renta_income_aggregation_period(_DECLARED, "1T"),
             modelo="130",

@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.core.toml import freeze_toml
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
 from cadrumo.domain.calculations.registry.record_design_coverage import calculation_closure_casilla_ids
@@ -58,7 +59,7 @@ _MISSING_LEGAL_ID = "ley-35-2006:art-9999"
 _MISSING_SOURCE_ID = "aeat-missing-source"
 
 
-def test_segment_qualified_reference_resolves_across_segments() -> None:
+def test_segment_qualified_reference_resolves_across_segments(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A formula naming a casilla by its segment-qualified id resolves cleanly.
 
     With number 00562 reused across two segments, a formula expression
@@ -101,7 +102,7 @@ def test_segment_qualified_reference_resolves_across_segments() -> None:
     ).model_copy(
         update={"completeness_manifest": manifest},
     )
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
     unknown_casilla_failures = [f for f in failures if "unknown casilla" in f]
     assert unknown_casilla_failures == [], (
         f"a segment-qualified casilla reference must resolve; got: {unknown_casilla_failures}"
@@ -196,7 +197,9 @@ def test_segmented_casilla_survives_strict_load_cycle_roundtrip() -> None:
     assert round_tripped.semantic_role == "is_liquidacion_iii_cuota_integra"
 
 
-def test_revision_without_calculation_closure_passes_without_completeness_manifest() -> None:
+def test_revision_without_calculation_closure_passes_without_completeness_manifest(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A revision with no calculation closure does not need a completeness manifest.
 
     Informative/no-calculation revisions remain valid without a
@@ -207,10 +210,14 @@ def test_revision_without_calculation_closure_passes_without_completeness_manife
     revision = minimal_revision(casillas=(minimal_casilla(NUMERIC_CASILLA_01),))
     modelo = minimal_modelo(revision)
     # A clean return proves no-calculation revisions are not forced to author an empty manifest.
-    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+        modelo, authority=governed_fact_scope
+    )
 
 
-def test_calculation_bearing_revision_without_manifest_fails_closed() -> None:
+def test_calculation_bearing_revision_without_manifest_fails_closed(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A revision with a calculation closure must declare a completeness manifest."""
     from cadrumo.domain.calculations.registry.schema import FormulaDefinition
     from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
@@ -233,10 +240,14 @@ def test_calculation_bearing_revision_without_manifest_fails_closed() -> None:
         RegistryValidationError,
         match="calculation-bearing revision declares no calculation-completeness manifest",
     ):
-        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+            modelo, authority=governed_fact_scope
+        )
 
 
-def test_bundled_manifest_rejects_omitted_non_internal_closure_casilla() -> None:
+def test_bundled_manifest_rejects_omitted_non_internal_closure_casilla(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A bundled-corpus manifest cannot omit one of its non-internal closure casillas."""
     modelos, catalogues = committed_registry_tree()
     modelo = next(item for item in modelos if item.id == "200")
@@ -267,7 +278,7 @@ def test_bundled_manifest_rejects_omitted_non_internal_closure_casilla() -> None
         pytest.raises(RegistryValidationError) as caught,
     ):
         RegistryValidator(catalogues, user_profile_schema=load_user_profile_schema()).validate_modelo(
-            malformed_modelo,
+            malformed_modelo, authority=governed_fact_scope
         )
 
     assert (
@@ -295,7 +306,9 @@ def _subtracted_temporary_reductions(revision: ModeloRevision) -> frozenset[str]
     return _formula_operand_casillas(formula.expression) & _TEMPORARY_REDUCTION_CASILLAS
 
 
-def test_modelo_100_temporary_reductions_are_in_each_edition_closure_and_remain_required() -> None:
+def test_modelo_100_temporary_reductions_are_in_each_edition_closure_and_remain_required(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """The resolved E5AF formulas and reviewed manifests agree for each edition that subtracts a temporary reduction."""
     modelos, catalogues = committed_registry_tree()
     modelo = next(item for item in modelos if item.id == "100")
@@ -332,7 +345,7 @@ def test_modelo_100_temporary_reductions_are_in_each_edition_closure_and_remain_
         pytest.raises(RegistryValidationError) as caught,
     ):
         RegistryValidator(catalogues, user_profile_schema=load_user_profile_schema()).validate_modelo(
-            malformed_modelo,
+            malformed_modelo, authority=governed_fact_scope
         )
 
     failure = str(caught.value)
@@ -341,7 +354,9 @@ def test_modelo_100_temporary_reductions_are_in_each_edition_closure_and_remain_
         assert ", ".join(repr(casilla_id) for casilla_id in sorted(expected)) in failure
 
 
-def test_bundled_manifest_refuses_internal_only_closure_casillas() -> None:
+def test_bundled_manifest_refuses_internal_only_closure_casillas(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Internal calculation nodes cannot become official manifest denominator rows."""
     modelos, catalogues = committed_registry_tree()
     modelo = next(item for item in modelos if item.id == "200")
@@ -374,10 +389,14 @@ def test_bundled_manifest_refuses_internal_only_closure_casillas() -> None:
     )
 
     with pytest.raises(RegistryValidationError, match="manifest includes internal-only"):
-        RegistryValidator(catalogues, user_profile_schema=load_user_profile_schema()).validate_modelo(malformed_modelo)
+        RegistryValidator(catalogues, user_profile_schema=load_user_profile_schema()).validate_modelo(
+            malformed_modelo, authority=governed_fact_scope
+        )
 
 
-def test_completeness_gate_passes_when_manifest_required_subset_of_declared() -> None:
+def test_completeness_gate_passes_when_manifest_required_subset_of_declared(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A revision whose declared casillas cover the manifest's required set validates.
 
     The manifest enumerates a single required canonical casilla id; the
@@ -390,10 +409,14 @@ def test_completeness_gate_passes_when_manifest_required_subset_of_declared() ->
     )
     revision = minimal_revision(casillas=(casilla,)).model_copy(update={"completeness_manifest": manifest})
     modelo = minimal_modelo(revision)
-    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+        modelo, authority=governed_fact_scope
+    )
 
 
-def test_completeness_gate_passes_when_revision_declares_extra_accounting_casilla() -> None:
+def test_completeness_gate_passes_when_revision_declares_extra_accounting_casilla(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A declared casilla absent from the calculation manifest is not a failure.
 
     The refocused gate enforces `manifest-required ⊆ declared`, not
@@ -413,10 +436,12 @@ def test_completeness_gate_passes_when_revision_declares_extra_accounting_casill
     )
     modelo = minimal_modelo(revision)
     # A clean return proves the extra accounting casilla does not fail.
-    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+    RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+        modelo, authority=governed_fact_scope
+    )
 
 
-def test_completeness_gate_fails_on_missing_required_casilla() -> None:
+def test_completeness_gate_fails_on_missing_required_casilla(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A manifest requiring a casilla the revision omits hard-fails the gate.
 
     The manifest requires calculation-closure casilla ids '01' and '02'
@@ -440,10 +465,12 @@ def test_completeness_gate_fails_on_missing_required_casilla() -> None:
             r"but the revision does not declare it"
         ),
     ):
-        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(modelo)
+        RegistryValidator(minimal_catalogues(), user_profile_schema=load_user_profile_schema()).validate_modelo(
+            modelo, authority=governed_fact_scope
+        )
 
 
-def test_completeness_gate_fails_on_manifest_metadata_mismatch() -> None:
+def test_completeness_gate_fails_on_manifest_metadata_mismatch(governed_fact_scope: ValidatedRegistryAuthority) -> None:
     """A manifest whose metadata disagrees with its casilla id hard-fails the gate.
 
     The manifest resolves by canonical casilla id DP200014:00562, then
@@ -463,7 +490,7 @@ def test_completeness_gate_fails_on_manifest_metadata_mismatch() -> None:
     )
     revision = minimal_revision(casillas=(declared,)).model_copy(update={"completeness_manifest": manifest})
     modelo = minimal_modelo(revision)
-    failures = modelo_validation_failures(modelo)
+    failures = modelo_validation_failures(modelo, authority=governed_fact_scope)
     mismatch = [
         f
         for f in failures
@@ -476,7 +503,9 @@ def test_completeness_gate_fails_on_manifest_metadata_mismatch() -> None:
     assert not missing, f"the manifest id resolves, so this must not be reported as missing; got: {failures}"
 
 
-def test_completeness_gate_fails_on_ungrounded_required_casilla() -> None:
+def test_completeness_gate_fails_on_ungrounded_required_casilla(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """A required casilla declared without legal/source grounding hard-fails the gate.
 
     The manifest requires calculation-closure casilla '01'. The revision
@@ -507,14 +536,16 @@ def test_completeness_gate_fails_on_ungrounded_required_casilla() -> None:
         update={"completeness_manifest": manifest, "casillas": (ungrounded,)},
     )
     modelo = minimal_modelo(revision)
-    failures = modelo_validation_failures(modelo)
+    failures = modelo_validation_failures(modelo, authority=governed_fact_scope)
     legal = [f for f in failures if "casilla.id '01'" in f and "without legal_refs" in f]
     source = [f for f in failures if "casilla.id '01'" in f and "without source_refs" in f]
     assert legal, f"ungrounded required casilla must be reported without legal_refs; got: {failures}"
     assert source, f"ungrounded required casilla must be reported without source_refs; got: {failures}"
 
 
-def test_completeness_manifest_refs_must_resolve_in_registry_validation() -> None:
+def test_completeness_manifest_refs_must_resolve_in_registry_validation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Manifest-level legal/source refs are load-blocking catalogue references."""
     manifest = completeness_manifest(
         (CalculationCompletenessCasilla(casilla_id=NUMERIC_CASILLA_01, number="01"),),
@@ -529,7 +560,7 @@ def test_completeness_manifest_refs_must_resolve_in_registry_validation() -> Non
         update={"completeness_manifest": manifest},
     )
 
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
 
     assert any(
         "calculation-completeness manifest references unknown legal id 'ley-35-2006:art-9999'" in failure
@@ -541,7 +572,9 @@ def test_completeness_manifest_refs_must_resolve_in_registry_validation() -> Non
     ), f"manifest source_refs must be checked against the source catalogue; got: {failures}"
 
 
-def test_modelo_validation_rejects_manifest_sourced_only_by_executable_parity() -> None:
+def test_modelo_validation_rejects_manifest_sourced_only_by_executable_parity(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     manifest = completeness_manifest(
         (CalculationCompletenessCasilla(casilla_id=NUMERIC_CASILLA_01, number="01"),),
     ).model_copy(
@@ -560,10 +593,12 @@ def test_modelo_validation_rejects_manifest_sourced_only_by_executable_parity() 
     ):
         RegistryValidator(
             catalogues_with_executable_parity_source(), user_profile_schema=load_user_profile_schema()
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=governed_fact_scope)
 
 
-def test_casilla_continuidad_evolution_refs_must_resolve_in_registry_validation() -> None:
+def test_casilla_continuidad_evolution_refs_must_resolve_in_registry_validation(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """Continuity-evolution legal/source refs are load-blocking catalogue references."""
     evolution = CasillaContinuidadEvolutionDefinition(
         id="test-continuidad-2024-2025",
@@ -578,7 +613,7 @@ def test_casilla_continuidad_evolution_refs_must_resolve_in_registry_validation(
         update={"casilla_continuidad_evolutions": (evolution,)},
     )
 
-    failures = modelo_validation_failures(minimal_modelo(revision))
+    failures = modelo_validation_failures(minimal_modelo(revision), authority=governed_fact_scope)
 
     assert any(
         "casilla continuidad evolution 'test-continuidad-2024-2025' "
@@ -592,7 +627,9 @@ def test_casilla_continuidad_evolution_refs_must_resolve_in_registry_validation(
     ), f"continuity evolution source_refs must be checked against the source catalogue; got: {failures}"
 
 
-def test_modelo_validation_rejects_continuity_evolution_sourced_only_by_executable_parity() -> None:
+def test_modelo_validation_rejects_continuity_evolution_sourced_only_by_executable_parity(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     evolution = CasillaContinuidadEvolutionDefinition(
         id="test-continuidad-2024-2025",
         continuidad_id="test-continuidad",
@@ -615,7 +652,7 @@ def test_modelo_validation_rejects_continuity_evolution_sourced_only_by_executab
     ):
         RegistryValidator(
             catalogues_with_executable_parity_source(), user_profile_schema=load_user_profile_schema()
-        ).validate_modelo(minimal_modelo(revision))
+        ).validate_modelo(minimal_modelo(revision), authority=governed_fact_scope)
 
 
 def test_snapshot_carries_manifest_and_continuity_refs() -> None:
@@ -648,7 +685,7 @@ def test_snapshot_carries_manifest_and_continuity_refs() -> None:
     assert_extra_catalogue_ids_resolve(revision)
 
 
-def test_snapshot_integrity_checks_completeness_manifest_refs() -> None:
+def test_snapshot_integrity_checks_completeness_manifest_refs(registry_authority: ValidatedRegistryAuthority) -> None:
     """Snapshot integrity rejects manifest refs missing from the slice catalogue."""
     cases = (
         (
@@ -674,10 +711,12 @@ def test_snapshot_integrity_checks_completeness_manifest_refs() -> None:
         snapshot = snapshot_builder(revision, missing_ref)
 
         with pytest.raises(RegistryValidationError, match=match):
-            check_all_id_references(snapshot)
+            check_all_id_references(snapshot, authority=registry_authority)
 
 
-def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs() -> None:
+def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs(
+    registry_authority: ValidatedRegistryAuthority,
+) -> None:
     """Snapshot integrity rejects continuity-evolution refs missing from the slice catalogue."""
     evolution = CasillaContinuidadEvolutionDefinition(
         id="test-continuidad-2024-2025",
@@ -694,7 +733,7 @@ def test_snapshot_integrity_checks_casilla_continuidad_evolution_refs() -> None:
     snapshot = build_snapshot_with_missing_legal(revision, _MISSING_LEGAL_ID)
 
     with pytest.raises(RegistryValidationError, match=r"casilla_continuidad_evolution test-continuidad-2024-2025"):
-        check_all_id_references(snapshot)
+        check_all_id_references(snapshot, authority=registry_authority)
 
 
 def test_filing_modelo_with_formula_passes_invariant() -> None:

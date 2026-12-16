@@ -16,10 +16,12 @@ from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.directory_scan import scan_directory
 from ....core.resources.bundled_data import bundled_path
-from ..ccaa import CCAA
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ..ccaa import CCAA, ccaa_choices, ccaa_member
 from ..renta_codes import modelo100_ccaa_codigo, renta_modelo100_ccaa_codigos
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -141,18 +143,24 @@ def _mismatches_against_xsd(table: Mapping[CCAA, str], documented: Mapping[str, 
     return found
 
 
-def test_production_codigos_match_the_xsd_documented_table() -> None:
+def test_production_codigos_match_the_xsd_documented_table(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Each community's código equals the one AEAT documents under its name."""
-    assert _mismatches_against_xsd(renta_modelo100_ccaa_codigos(), _authoritative_table()) == []
+    assert (
+        _mismatches_against_xsd(renta_modelo100_ccaa_codigos(authority=governed_fact_scope), _authoritative_table())
+        == []
+    )
 
 
-def test_the_accessor_and_the_table_agree() -> None:
+def test_the_accessor_and_the_table_agree(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The exported accessor returns exactly what the grounded table holds."""
-    for community in CCAA:
-        assert modelo100_ccaa_codigo(community) == renta_modelo100_ccaa_codigos()[community]
+    for community in ccaa_choices(authority=governed_fact_scope):
+        assert (
+            modelo100_ccaa_codigo(community, authority=governed_fact_scope)
+            == renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[community]
+        )
 
 
-def test_the_grounding_detects_a_swapped_codigo() -> None:
+def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Proof the grounding above has teeth rather than passing vacuously.
 
     Madrid and Murcia are the pair the competing numberings actually confuse --
@@ -162,10 +170,12 @@ def test_the_grounding_detects_a_swapped_codigo() -> None:
     the wrong comunidad.
     """
     documented = _authoritative_table()
-    swapped = dict(renta_modelo100_ccaa_codigos())
-    swapped[CCAA.MADRID], swapped[CCAA.MURCIA] = (
-        renta_modelo100_ccaa_codigos()[CCAA.MURCIA],
-        renta_modelo100_ccaa_codigos()[CCAA.MADRID],
+    madrid = ccaa_member("MADRID", authority=governed_fact_scope)
+    murcia = ccaa_member("MURCIA", authority=governed_fact_scope)
+    swapped = dict(renta_modelo100_ccaa_codigos(authority=governed_fact_scope))
+    swapped[madrid], swapped[murcia] = (
+        renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[murcia],
+        renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[madrid],
     )
 
     reported = _mismatches_against_xsd(swapped, documented)
@@ -175,22 +185,25 @@ def test_the_grounding_detects_a_swapped_codigo() -> None:
     assert any(message.startswith("murcia:") for message in reported)
 
 
-def test_every_ccaa_member_carries_a_codigo() -> None:
+def test_every_ccaa_member_carries_a_codigo(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """No community may fall out of the table and export as a default."""
-    assert set(renta_modelo100_ccaa_codigos()) == set(CCAA)
-    assert set(_AEAT_NOMBRE) == set(CCAA)
+    choices = set(ccaa_choices(authority=governed_fact_scope))
+    assert set(renta_modelo100_ccaa_codigos(authority=governed_fact_scope)) == choices
+    assert set(_AEAT_NOMBRE) == choices
 
 
-def test_production_codigos_are_accepted_by_the_xsd_enumeration() -> None:
+def test_production_codigos_are_accepted_by_the_xsd_enumeration(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """Every exported código passes the constraint AEAT's validator applies."""
     enumeration, _ = _tipo_ccaa(
         _M100_FILES / "29-100-esquema-xsd-ejercicio-2024-actualizado-19-01-2026-747-kb-ejecutable.xsd",
     )
 
-    assert set(renta_modelo100_ccaa_codigos().values()) <= enumeration
+    assert set(renta_modelo100_ccaa_codigos(authority=governed_fact_scope).values()) <= enumeration
 
 
-def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not() -> None:
+def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not(
+    governed_fact_scope: PinnedAuthorityOperation,
+) -> None:
     """18 and 19 are claimed by the two ciudades autónomas; 20 is claimed by nothing.
 
     Ceuta and Melilla are territorio común for IRPF and file Modelo 100, so their
@@ -198,7 +211,7 @@ def test_the_two_ciudades_autonomas_are_reachable_and_no_residente_is_not() -> N
     this catalogue records, so no member may claim it.
     """
     documented = _authoritative_table()
-    exported = renta_modelo100_ccaa_codigos()
+    exported = renta_modelo100_ccaa_codigos(authority=governed_fact_scope)
 
     assert documented["18"] == "CIUDAD DE CEUTA"
     assert documented["19"] == "CIUDAD DE MELILLA"
@@ -227,17 +240,19 @@ def test_modelo100_ccaa_codigo_refuses_a_territory_with_no_codigo() -> None:
     naming the wrong territory still validates against AEAT's schema.
     """
     with pytest.raises(ValueError, match="no Modelo 100 CCAA código is assigned"):
-        modelo100_ccaa_codigo(_TerritoryWithoutCodigo.NO_RESIDENTE)
+        modelo100_ccaa_codigo(_TerritoryWithoutCodigo.NO_RESIDENTE, authority=pinned_operation_for_tests())
 
 
 @pytest.mark.parametrize("token", ["pais_vasco", "navarra", "no_residente", "", "MADRID"])
 def test_modelo100_ccaa_codigo_refuses_tokens_outside_the_catalogue(token: str) -> None:
     """Foral regimes and non-canonical spellings refuse."""
     with pytest.raises(ValueError, match="no Modelo 100 CCAA código is assigned"):
-        modelo100_ccaa_codigo(token)
+        modelo100_ccaa_codigo(token, authority=pinned_operation_for_tests())
 
 
-def test_canonical_tokens_resolve_the_same_as_their_enum_member() -> None:
+def test_canonical_tokens_resolve_the_same_as_their_enum_member(governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The join may hold either the member or its canonical token."""
-    for community in CCAA:
-        assert modelo100_ccaa_codigo(community.value) == modelo100_ccaa_codigo(community)
+    for community in ccaa_choices(authority=governed_fact_scope):
+        assert modelo100_ccaa_codigo(community.value, authority=governed_fact_scope) == modelo100_ccaa_codigo(
+            community, authority=governed_fact_scope
+        )

@@ -14,6 +14,7 @@ from ...domain.calculations.record_row_membership import ClosedRecordRowSet
 from ...domain.calculations.registry.binding_provider_registration import BINDING_PROVIDER_REGISTRATIONS
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
 )
@@ -46,6 +47,7 @@ def require_m303_regimen_simplificado_annual_summary_handoff(
     revision: ModeloRevision,
     profile: ModeloWorkProfile,
     handoff: M303RegimenSimplificadoAnnualSummaryHandoff | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Keep the 303/4T annual handoff on its one mesh-owned arrival path.
 
@@ -62,7 +64,7 @@ def require_m303_regimen_simplificado_annual_summary_handoff(
         binding.source is BindingSourceKind.M303_REGIMEN_SIMPLIFICADO_ANNUAL_SUMMARY for binding in revision.bindings
     )
     expects_handoff = declares_handoff and m303_regimen_simplificado_annual_summary_applies_to_profile(
-        taxpayer_profile_for_work(profile),
+        taxpayer_profile_for_work(profile, authority=authority), authority=authority
     )
     if expects_handoff == (handoff is not None):
         return
@@ -282,9 +284,11 @@ def reject_caller_overrides_of_source_bindings(
 def m210_gross_source_mode(
     work_unit: WorkUnit,
     mode: M210GrossIncomeSourceMode | None,
+    *,
+    authority: GovernedFactSource,
 ) -> M210GrossIncomeSourceMode | None:
     """Resolve the persisted M210 [5] authority without affecting other modelos."""
-    if str(work_unit.modelo) == form_for_role("irnr.income"):
+    if str(work_unit.modelo) == form_for_role("irnr.income", authority=authority):
         return mode or M210GrossIncomeSourceMode.MANUAL
     if mode is M210GrossIncomeSourceMode.LEDGER:
         raise ModeloAggregationInputConflictError(
@@ -301,10 +305,13 @@ def validate_m210_agrupacion_renta_detail_rows(
     work_unit: WorkUnit,
     detail_rows: tuple[ModeloDetailRow, ...],
     m210_official_tipo_renta_code: str | None,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Run M210 annual legal-evidence validation before formula evaluation."""
     validate_m210_agrupacion_renta_rows_for_calculation(
         work_unit=work_unit,
         detail_rows=detail_rows,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
+        authority=authority,
     )

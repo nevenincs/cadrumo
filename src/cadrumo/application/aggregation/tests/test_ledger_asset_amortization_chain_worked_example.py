@@ -29,6 +29,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_LET_PROPERTY_BINDINGS
 from ....domain.calculations.registry.tests.scenarios import (
     RegistryCalculationScenario,
@@ -73,10 +74,12 @@ def _casilla(code: str) -> CasillaId:
     return validated_casilla_id(code, surface=code)
 
 
-def _chain(claim_amount: Decimal = _CLAIM, *, expected: Decimal = _RENDIMIENTO_NETO) -> RegistryScenarioRunReport:
+def _chain(
+    claim_amount: Decimal = _CLAIM, *, expected: Decimal = _RENDIMIENTO_NETO, operation: PinnedAuthorityOperation
+) -> RegistryScenarioRunReport:
     asset = register_asset("furniture", transaction_id="c" * 64)
     claim = register_claim(asset, amount=claim_amount)
-    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset,), claims=(claim,)))
+    resolution = resolve_m100(ActivityAssetHistory(revisions=(asset,), claims=(claim,)), operation=operation)
     material = resolution.binding_values[
         renta_expense_binding_id(ledger_source_mesh_revision("100", str(_FILING_YEAR)), "0208")
     ]
@@ -139,9 +142,9 @@ def _chain(claim_amount: Decimal = _CLAIM, *, expected: Decimal = _RENDIMIENTO_N
     )
 
 
-def test_the_register_claim_reaches_0208_and_the_rendimiento_neto() -> None:
+def test_the_register_claim_reaches_0208_and_the_rendimiento_neto(operation: PinnedAuthorityOperation) -> None:
     """The 1.200,00 charge lands in 0208, in the total of gastos, and out of the rendimiento neto."""
-    report = _chain()
+    report = _chain(operation=operation)
     assert_registry_scenario_matches(report)
     values = report.calculation.values
 
@@ -152,9 +155,11 @@ def test_the_register_claim_reaches_0208_and_the_rendimiento_neto() -> None:
     assert values[_casilla("0226")] == _RENDIMIENTO_NETO
 
 
-def test_a_smaller_registered_charge_raises_the_rendimiento_neto_by_the_difference() -> None:
+def test_a_smaller_registered_charge_raises_the_rendimiento_neto_by_the_difference(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A 600,00 charge instead of 1.200,00 leaves 30.000,00 - 600,00 = 29.400,00."""
-    report = _chain(Decimal("600.00"), expected=Decimal("29400.00"))
+    report = _chain(Decimal("600.00"), expected=Decimal("29400.00"), operation=operation)
     assert_registry_scenario_matches(report)
 
     values = report.calculation.values

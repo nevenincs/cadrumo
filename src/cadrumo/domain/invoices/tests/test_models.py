@@ -595,12 +595,12 @@ def test_invoice_number_is_uppercased_for_identity(operation: GovernedFactSource
     assert lower.invoice_number == "INV-001"
 
 
-def test_catalogue_iteration_yields_invoices(operation: GovernedFactSource) -> None:
-    """Iteration yields invoices, not model fields."""
+def test_catalogue_values_yield_invoices(operation: GovernedFactSource) -> None:
+    """``values()`` yields the catalogue invoices in insertion order."""
     first = _valid_invoice(invoice_number="INV-001", authority=operation)
     second = _valid_invoice(invoice_number="INV-002", authority=operation)
     catalogue = build_invoice_catalogue([first, second])
-    assert [invoice.invoice_id for invoice in catalogue] == [first.invoice_id, second.invoice_id]
+    assert [invoice.invoice_id for invoice in catalogue.values()] == [first.invoice_id, second.invoice_id]
     assert first.invoice_id in catalogue
     assert len(catalogue) == 2
 

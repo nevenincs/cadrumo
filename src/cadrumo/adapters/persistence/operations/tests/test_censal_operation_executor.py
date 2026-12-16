@@ -11,6 +11,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.browser.factory import default_browser_session_factory
 from cadrumo.adapters.outbound.aeat.sede.censal_datos import fetch_censal_datos
@@ -123,6 +124,7 @@ def subject(tmp_path: Path) -> Generator[tuple[str, SecureObjectRepository, Prof
             facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
             profile_create_context=_profile_create_context_for_test,
             profile_decode_context=_profile_decode_context_for_test,
+            authority=pinned_operation_for_tests(),
         )
         material = load_committed_profile_password_material(UUID(outcome.profile_id), root=root)
         unlocked = unlock_profile_custody(material.envelope, _CREDENTIAL_INPUT, sentinel=material.sentinel)
@@ -395,7 +397,9 @@ def test_censal_executor_acquires_once_recovers_review_and_applies_exact_operand
         assert record.record_revision == request.payload.baseline.record_revision + 1
 
 
-def test_censal_executor_rejects_none_and_post_commit_failure_stays_unknown(tmp_path: Path) -> None:
+def test_censal_executor_rejects_none_and_post_commit_failure_stays_unknown(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
 
     async def acquire() -> CensalObservation:
@@ -474,11 +478,13 @@ def test_censal_executor_rejects_none_and_post_commit_failure_stays_unknown(tmp_
                 adopted=(),
                 divergences=(),
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
             apply_cotejo(
                 None,
                 reviewed_proposal=operand,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
 
         async def stale_race_run() -> None:
@@ -526,6 +532,7 @@ def test_censal_executor_rejects_none_and_post_commit_failure_stays_unknown(tmp_
                 None,
                 reviewed_proposal=operand,
                 profile_decode_context=_profile_decode_context_for_test,
+                authority=operation,
             )
             raise RuntimeError("synthetic repository acknowledgement loss")
 
@@ -766,7 +773,9 @@ def test_stored_observation_review_refuses_without_effect_when_the_named_capture
         )
 
 
-def test_default_review_request_preserves_a_path_with_an_open_divergence(tmp_path: Path) -> None:
+def test_default_review_request_preserves_a_path_with_an_open_divergence(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
     with subject(tmp_path) as (profile_id, _objects, _session):
         repository = ProfileRecordRepository.for_current_session(
@@ -781,6 +790,7 @@ def test_default_review_request_preserves_a_path_with_an_open_divergence(tmp_pat
             adopted=(),
             divergences=(CensoDivergence(axis="contact.postcode", artefact_value="28013", source=CENSO_SOURCE_TAG),),
             profile_decode_context=_profile_decode_context_for_test,
+            authority=operation,
         )
         decided = {
             item.path: item.intent for item in build_censal_operation_request(repository.load(profile_id)).field_intents

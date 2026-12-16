@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.aggregation.tests.unroutable_iva_base_support import domestic_general_sale, domestic_zero_sale
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -15,6 +16,7 @@ from .....application.aggregation.source_mesh import CalculationSourceContext
 from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from .....core.period import Period
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.transactions.date_partition import LedgerDatePartition
@@ -34,7 +36,7 @@ class _EmptyInvoiceCatalogueReader:
     def __init__(self, catalogue: InvoiceCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         return self._catalogue
 
 
@@ -42,10 +44,12 @@ class _EmptyTransactionCatalogueReader:
     def __init__(self, catalogue: TransactionCatalogue) -> None:
         self._catalogue = catalogue
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return self._catalogue
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         return LedgerDatePartition(in_window=self._catalogue, index_complete=True)
 
 
@@ -92,7 +96,10 @@ def test_the_advisory_fires_live_for_a_present_unroutable_category(tmp_path: Pat
     """Positive control end to end: live wiring, scoped to this ledger's own categories."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((domestic_zero_sale(),)))
+        repository.save(
+            TransactionCatalogue.from_transactions((domestic_zero_sale(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        )
         resolution = _resolve_q1_2025(repository)
 
     advisories = [
@@ -110,7 +117,10 @@ def test_the_advisory_stays_silent_when_the_category_never_appears(tmp_path: Pat
     """Negative control: an unroutable category not present in this ledger must not fire."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
-        repository.save(TransactionCatalogue.from_transactions((domestic_general_sale(),)))
+        repository.save(
+            TransactionCatalogue.from_transactions((domestic_general_sale(),), authority=pinned_operation_for_tests()),
+            operation=pinned_operation_for_tests(),
+        )
         resolution = _resolve_q1_2025(repository)
 
     assert not [

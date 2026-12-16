@@ -240,7 +240,7 @@ class ModeloDependencyExecutor:
             )
             # The modality is the one verification reads, at the close of the target's year.
             modelo_202_modality = derive_modelo_202_modality(
-                ports.profile, effective_date=date(payload.filing_year, 12, 31)
+                ports.profile, effective_date=date(payload.filing_year, 12, 31), authority=operation
             ).modality
             attestations = operator_value_attestations(declaration)
             verdict = evaluate_cross_period_clean_state(
@@ -255,7 +255,9 @@ class ModeloDependencyExecutor:
                 expected_member_sets=cross_period_expected_member_sets_from_profile(ports.profile),
                 taxpayer_tax_id=ports.profile.tax_id,
                 activity_start_date=ports.profile.activity_start_date,
-                taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(ports.profile),
+                taxpayer_files_economic_activity=derive_taxpayer_files_economic_activity(
+                    ports.profile, authority=operation
+                ),
                 m111_no_retenciones_periods=ports.m111_no_retenciones_periods,
                 operator_value_attestations=attestations,
                 work_catalogue=work_catalogue,

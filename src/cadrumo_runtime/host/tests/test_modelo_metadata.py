@@ -117,7 +117,7 @@ def seed_periods(profile_id: UUID) -> tuple[WorkUnit, WorkUnit]:
     for unit in units:
         catalogue = upsert_work_unit(catalogue, unit)
     repository.save(catalogue)
-    assert {unit.period for unit in repository.load()} == {_FIRST, _SECOND}
+    assert {unit.period for unit in repository.load().values()} == {_FIRST, _SECOND}
     return units
 
 

@@ -56,7 +56,11 @@ def _rows(language: OutputLanguage, *facts: UserProfileFact) -> dict[str, Profil
             ),
         )
         overview = build_profile_overview(
-            record, label="Perfil", schema=operation.profile_schema(), flow=build_setup_flow(operation)
+            record,
+            label="Perfil",
+            schema=operation.profile_schema(),
+            flow=build_setup_flow(operation),
+            authority=operation,
         )
     return {field.path: field for section in overview.sections for field in section.fields}
 

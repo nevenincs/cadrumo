@@ -29,7 +29,7 @@ from .binding_selector_utils import (
 )
 from .errors import RegistryValidationError
 from .form_codes import exceeds_form_bound, require_form_fit, require_form_width
-from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope, require_governed_fact_authority
 from .ids import BindingId
 from .invoice_row_materialization import invoice_party_reference
 from .party_name_rows import RowValues, file_party_names
@@ -437,7 +437,11 @@ class WithholdingObservation(BaseModel):
             effective_date = info.data.get("transaction_date")
             if not isinstance(effective_date, date):
                 raise RegistryValidationError("retencion clave requires a validated transaction date")
-            return resolve_retencion_clave(value, effective_date)
+            return resolve_retencion_clave(
+                value,
+                effective_date,
+                authority=require_governed_fact_authority(None, subject="withholding observation clave"),
+            )
         return value
 
     @field_validator(
@@ -490,7 +494,9 @@ class WithholdingObservation(BaseModel):
     def _declared_form_codes(self) -> WithholdingObservation:
         """Refuse a code or count the published record design does not declare."""
         populated = {name: getattr(self, name) for name in OBSERVATION_CODE_FIELDS}
-        validate_observation_form_codes(populated, self.financial_asset_origin, self.clave_codigo)
+        validate_observation_form_codes(
+            populated, self.financial_asset_origin, self.clave_codigo, authority=governed_facts_in_scope()
+        )
         return self
 
     @model_validator(mode="after")
@@ -503,6 +509,7 @@ class WithholdingObservation(BaseModel):
             self.financial_asset_disposal_value,
             self.base_retenciones,
             self.retencion_practicada,
+            authority=governed_facts_in_scope(),
         )
         return self
 
@@ -582,7 +589,9 @@ def _withholding_selector(binding: BindingDefinition) -> WithholdingProvider:
     return provider_member(binding, WithholdingProvider)
 
 
-def validate_withholding_binding_selector_shape(binding: BindingDefinition) -> list[str]:
+def validate_withholding_binding_selector_shape(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Validate the withholding fact/op invariants for snapshot build.
 
     The provider shape itself is the union member's own gate, already enforced
@@ -758,7 +767,7 @@ def percibido_total(observations: Iterable[WithholdingObservation]) -> Decimal:
 def withholding_role_declarations(
     effective_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[str, tuple[str, ...]]:
     """Resolve the selected withholding role mapping without Python facts."""
     from .facts.resolution import MappingFactQuery, ResolvedMappingFact
@@ -857,7 +866,7 @@ def resolve_withholding_binding_values(
     revision: ModeloRevision,
     observations: Iterable[WithholdingObservation],
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, Decimal]:
     """Resolve scalar withholding-source bindings into Decimal aggregates.
 
@@ -892,7 +901,7 @@ def _resolve_scalar_withholding_fact(
     *,
     binding_id: BindingId,
     revision: ModeloRevision,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
     role_declarations: dict[str, tuple[str, ...]] | None,
 ) -> tuple[Decimal, dict[str, tuple[str, ...]] | None]:
     if selector.fact == "perceptor_count":

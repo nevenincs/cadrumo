@@ -34,6 +34,7 @@ from ...domain.calculations.registry.applicability_models import ApplicabilityVe
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     BindingId,
     RelationId,
@@ -107,7 +108,10 @@ def revision_filing_replay_inputs(
     detail_binding_inputs: dict[BindingId, dict[str, ModeloInputScalar]] = {}
     for record in ("operador", "rectificacion"):
         projected = revision_detail_record_binding_inputs(
-            revision=revision, modelo=str(work_unit.modelo), binding_record=record
+            revision=revision,
+            modelo=str(work_unit.modelo),
+            binding_record=record,
+            authority=operation,
         )
         if projected is not None:
             detail_binding_inputs.update(projected)
@@ -273,6 +277,7 @@ def revision_detail_record_binding_inputs(
     revision: CalculationRevision,
     modelo: str,
     binding_record: str,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, dict[str, ModeloInputScalar]] | None:
     """Project one supported record's saved :class:`CalculationRevision` detail rows.
 
@@ -285,24 +290,23 @@ def revision_detail_record_binding_inputs(
     assessing completeness must also establish that ``detail_rows`` was
     explicitly recorded, rather than supplied by a missing-field default.
     """
-    if modelo != form_for_role("iva.intracommunity_summary"):
+    if modelo != form_for_role("iva.intracommunity_summary", authority=authority):
         return None
     if binding_record == "operador":
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo349OperadorRow))
-        return _m349_row_binding_replay_inputs(rows, _M349_OPERADOR_ROW_BINDINGS)
+        return _m349_row_binding_replay_inputs(rows, _M349_OPERADOR_ROW_BINDINGS, authority=authority)
     if binding_record == "rectificacion":
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo349RectificacionRow))
-        return _m349_row_binding_replay_inputs(rows, _M349_RECTIFICACION_ROW_BINDINGS)
+        return _m349_row_binding_replay_inputs(rows, _M349_RECTIFICACION_ROW_BINDINGS, authority=authority)
     return None
 
 
 def _m349_row_binding_value(
-    row: Modelo349OperadorRow | Modelo349RectificacionRow,
-    attr: str,
+    row: Modelo349OperadorRow | Modelo349RectificacionRow, attr: str, *, authority: GovernedFactSource
 ) -> ModeloInputScalar | None:
     """Return the row's value for a binding, or ``None`` for a party name not yet declared."""
     if attr == "nif_comunitario":
-        return m349_nif_number_for_export(row.nif_comunitario, row.codigo_pais)
+        return m349_nif_number_for_export(row.nif_comunitario, row.codigo_pais, authority=authority)
     value = getattr(row, attr)
     if value is None and attr == "razon_social":
         return None
@@ -319,13 +323,15 @@ def _m349_row_binding_value(
 def _m349_row_binding_replay_inputs(
     rows: tuple[Modelo349OperadorRow | Modelo349RectificacionRow, ...],
     binding_attributes: dict[BindingId, str],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[BindingId, dict[str, ModeloInputScalar]]:
     replay_inputs: dict[BindingId, dict[str, ModeloInputScalar]] = {}
     for binding_id, attr in binding_attributes.items():
         values = {
             str(index): value
             for index, row in enumerate(rows, start=1)
-            if (value := _m349_row_binding_value(row, attr)) is not None
+            if (value := _m349_row_binding_value(row, attr, authority=authority)) is not None
         }
         if values:
             replay_inputs[binding_id] = values

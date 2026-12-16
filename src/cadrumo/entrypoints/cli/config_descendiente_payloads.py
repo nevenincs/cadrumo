@@ -34,7 +34,7 @@ not make its consumer re-implement a parser to read a month.
 
 from __future__ import annotations
 
-from typing import Annotated, Self, override
+from typing import Annotated
 
 from pydantic import AfterValidator, NonNegativeInt, StringConstraints, field_validator, model_validator
 
@@ -43,12 +43,6 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.json_contract import OutputSchema
 from ...core.text_bounds import is_canonical_month_set
 from ...core.time.clock import today_madrid
-from ...domain.calculations.registry.descendant_relacion_catalogue import (
-    descendant_relacion_adoption_token,
-    descendant_relacion_entitling_tokens,
-)
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tax_id_format import require_spanish_tax_id_width
 from ...domain.contribuyente.descendant_record import DescendantRecordFields
 
@@ -134,28 +128,6 @@ class ProfileDescendientePayload(DescendantRecordFields, OutputSchema):
             if value > today:
                 raise ValueError(f"{field_name} {value} must not be in the future (today={today})")
         return self
-
-    @override
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate relación coherence rules against ``authority``."""
-        selected = require_explicit_authority(authority, subject="ProfileDescendientePayload")
-        validated = super().validate_governed_facts(selected)
-        relacion_value = validated.relacion.value if validated.relacion is not None else None
-        if (
-            validated.inscripcion_registro_civil_date is not None
-            and validated.relacion != descendant_relacion_adoption_token(authority=selected)
-        ):
-            raise ValueError(
-                f"inscripcion_registro_civil_date cannot be carried by relacion={relacion_value!r}",
-            )
-        if (
-            validated.acogimiento_resolucion_date is not None
-            and validated.relacion not in descendant_relacion_entitling_tokens(authority=selected)
-        ):
-            raise ValueError(
-                f"acogimiento_resolucion_date cannot be carried by relacion={relacion_value!r}",
-            )
-        return validated
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

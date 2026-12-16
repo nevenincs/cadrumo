@@ -21,17 +21,13 @@ from cadrumo.application.filing.export_parity import assert_xml_declaration_aux_
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGenerationPin
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from cadrumo.domain.filing.errors import FilingExportError
 from cadrumo.domain.filing.software_identity import aeat_aux_version
 
 _M130_PERIODS = ("1T", "4T")
 _M100_PERIOD = "0A"
-
-
-class _SupportEnvelope(Protocol):
-    @property
-    def floor(self) -> int: ...
 
 
 class _CoordinateRevision(Protocol):
@@ -47,13 +43,11 @@ class _CoordinateSnapshot(Protocol):
     def revision(self) -> _CoordinateRevision: ...
 
 
-class _AuthorityOperation(Protocol):
-    """The generation-pinned authority reads this resolver performs."""
+class _AuthorityOperation(GovernedFactSource, Protocol):
+    """The generation-pinned authority reads this resolver performs, governed facts included."""
 
     @property
     def generation(self) -> AuthorityGenerationPin: ...
-
-    def supported_filing_years(self) -> _SupportEnvelope: ...
 
     def snapshot(self, modelo_id: str, /, *, filing_year: int, period: str) -> _CoordinateSnapshot: ...
 
@@ -170,11 +164,11 @@ def _resolve_coordinate(
         modelo=modelo,
         period=period,
         revision=revision.id,
-        exports=tuple(_admit_layout(layout) for layout in revision.export_layouts),
+        exports=tuple(_admit_layout(layout, authority=operation) for layout in revision.export_layouts),
     )
 
 
-def _admit_layout(layout: ExportLayoutDefinition) -> ExportAdmission:
+def _admit_layout(layout: ExportLayoutDefinition, *, authority: GovernedFactSource) -> ExportAdmission:
     renderability = export_layout_renderability_reason_code(layout)
     if renderability is not None:
         return ExportAdmission(
@@ -189,7 +183,7 @@ def _admit_layout(layout: ExportLayoutDefinition) -> ExportAdmission:
         # ``Aux/VERSION`` is producer identity, not selected-authority data.
         # The canonical domain contract owns normalization and fails closed for
         # package versions that cannot occupy AEAT's four-character field.
-        assert_xml_declaration_aux_declared(layout, aux_version=aeat_aux_version())
+        assert_xml_declaration_aux_declared(layout, aux_version=aeat_aux_version(authority=authority))
     except FilingExportError as exc:
         context = exc.context or {}
         raw_fields = context.get("undeclared_fields", ())

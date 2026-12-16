@@ -12,6 +12,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction
@@ -125,7 +126,7 @@ class _EmptyTransactionRepository:
         self.bucket_id = bucket_id
         self.load_calls = 0
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         self.load_calls += 1
         return TransactionCatalogue()
 
@@ -509,31 +510,39 @@ class _ConflictThenWriteProbe:
         self.mutated = False
         self.bucket_id = str(_PROFILE)
 
-    def exists(self) -> bool:
+    def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
         return False
 
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue()
 
-    def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
+    def load_for_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         _ = start, end
         return TransactionCatalogue()
 
-    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         _ = tuple(transaction_ids)
         return TransactionCatalogue()
 
-    def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
+    def partition_by_date_range(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> LedgerDatePartition:
         _ = start, end
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         raise AssertionError(f"unexpected standalone transaction save: {catalogue!r}")
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         assert self._fence.active, "the co-commit must run inside the operation fence"
         _ = catalogue, extra_writes
@@ -549,6 +558,8 @@ class _ConflictThenWriteProbe:
         current: Transaction,
         replacement: Transaction,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         _ = current, replacement, extra_writes
         raise AssertionError("unexpected baseline-guarded transaction write")
@@ -584,6 +595,7 @@ def test_canonical_co_commit_retries_outside_fence_and_preserves_uncertain_write
             event_repository=cast(BucketEventHistoryCoCommitWriterProtocol, event_repository),
             catalogue=TransactionCatalogue(),
             events=(),
+            operation=pinned_operation_for_tests(),
         )
 
     if fail_after_mutation:

@@ -28,12 +28,14 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.casilla_membership import (
     reject_row_field_template_scalar_inputs,
     row_field_template_records_by_casilla,
 )
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.calculation_revision import (
@@ -142,22 +144,25 @@ def _revision(*source_transaction_ids: str):
     )
 
 
-def test_a_revision_with_no_contributors_anchors_to_nothing_and_says_so() -> None:
+def test_a_revision_with_no_contributors_anchors_to_nothing_and_says_so(operation: PinnedAuthorityOperation) -> None:
     """``None`` rather than an empty snapshot, which would read as a checked ledger."""
     snapshot, evidence = amendment_ledger_anchor(
         amendment_draft=_revision(),
         work_unit=_work_unit(),
         transaction_repository=CatalogueTransactionRepository(
-            bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions(())
+            bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((), authority=operation)
         ),
         now=_AMENDED_AT,
+        operation=operation,
     )
 
     assert snapshot is None
     assert evidence is None
 
 
-def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time() -> None:
+def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The freshness claim, asserted against a row that moved after the baseline.
 
     The contributing purchase is restated after the baseline revision exists.
@@ -177,7 +182,7 @@ def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time() ->
     )
     revision = _revision(purchase.transaction_id)
     tx_repo = CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase), authority=operation)
     )
 
     # Base and cuota restated against the SAME gross, because the catalogue
@@ -185,13 +190,14 @@ def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time() ->
     restated = purchase.model_copy(
         update={"taxable_base": Decimal("210.00"), "iva_amount": Decimal("32.00")},
     )
-    tx_repo.save(TransactionCatalogue.from_transactions((sale, restated)))
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, restated), authority=operation), operation=operation)
 
     snapshot, evidence = amendment_ledger_anchor(
         amendment_draft=revision,
         work_unit=_work_unit(),
         transaction_repository=tx_repo,
         now=_AMENDED_AT,
+        operation=operation,
     )
 
     assert snapshot is not None
@@ -202,7 +208,9 @@ def test_the_anchor_describes_the_ledger_at_amend_time_not_at_baseline_time() ->
     assert fingerprints[purchase.transaction_id] != row_fingerprint(purchase)
 
 
-def test_the_anchor_bundles_evidence_covering_every_fingerprinted_contributor() -> None:
+def test_the_anchor_bundles_evidence_covering_every_fingerprinted_contributor(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Snapshot and evidence must describe the same rows or neither explains the filing."""
     sale = _iva_transaction(
         "irene-sale-no-evidence",
@@ -216,7 +224,7 @@ def test_the_anchor_bundles_evidence_covering_every_fingerprinted_contributor() 
     )
     revision = _revision(purchase.transaction_id)
     tx_repo = CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((sale, purchase), authority=operation)
     )
 
     snapshot, evidence = amendment_ledger_anchor(
@@ -224,6 +232,7 @@ def test_the_anchor_bundles_evidence_covering_every_fingerprinted_contributor() 
         work_unit=_work_unit(),
         transaction_repository=tx_repo,
         now=_AMENDED_AT,
+        operation=operation,
     )
 
     assert snapshot is not None
@@ -308,30 +317,29 @@ def _m193_revision(
     )
 
 
-def _contributing_purchase() -> tuple[Transaction, CatalogueTransactionRepository]:
+def _contributing_purchase(*, authority: GovernedFactSource) -> tuple[Transaction, CatalogueTransactionRepository]:
     purchase = _iva_transaction(
         "irene-purchase-no-evidence",
         direction=TransactionDirection.OUTGOING,
         taxable_base=Decimal("200.00"),
     )
     return purchase, CatalogueTransactionRepository(
-        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((purchase,))
+        bucket_id=_WORK_BUCKET, catalogue=TransactionCatalogue.from_transactions((purchase,), authority=authority)
     )
 
 
-def test_an_amendment_of_a_revision_without_row_field_inputs_bundles_every_manual_fact() -> None:
+def test_an_amendment_of_a_revision_without_row_field_inputs_bundles_every_manual_fact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A declarant scalar keeps its observation, so the amend-time capture explains it."""
-    purchase, tx_repo = _contributing_purchase()
+    purchase, tx_repo = _contributing_purchase(authority=operation)
     work_unit, draft = _m193_revision(
         casilla_inputs={_M193_DECLARED_EXPENSES: Decimal("250")},
         source_transaction_ids=(purchase.transaction_id,),
     )
 
     snapshot, evidence = amendment_ledger_anchor(
-        amendment_draft=draft,
-        work_unit=work_unit,
-        transaction_repository=tx_repo,
-        now=_AMENDED_AT,
+        amendment_draft=draft, work_unit=work_unit, transaction_repository=tx_repo, now=_AMENDED_AT, operation=operation
     )
 
     assert snapshot is not None
@@ -344,7 +352,9 @@ def test_an_amendment_of_a_revision_without_row_field_inputs_bundles_every_manua
     assert set(entry.source_refs) == {str(ref) for ref in observation.source_refs}
 
 
-def test_a_row_field_scalar_input_is_refused_at_calculate_before_any_amendment_could_carry_it() -> None:
+def test_a_row_field_scalar_input_is_refused_at_calculate_before_any_amendment_could_carry_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The amend-time capture rightly refuses an input with no observation; calculate refuses it first.
 
     A draft holding a scalar ``perc.retenciones`` input is the shape calculate
@@ -353,7 +363,7 @@ def test_a_row_field_scalar_input_is_refused_at_calculate_before_any_amendment_c
     The refusal calculate now applies names that same input, so no draft of
     this shape reaches an amendment.
     """
-    purchase, tx_repo = _contributing_purchase()
+    purchase, tx_repo = _contributing_purchase(authority=operation)
     inputs = {_M193_DECLARED_EXPENSES: Decimal("250"), _M193_PERCEPTOR_RETENCIONES: Decimal("40")}
     work_unit, draft = _m193_revision(casilla_inputs=inputs, source_transaction_ids=(purchase.transaction_id,))
     assert _M193_PERCEPTOR_RETENCIONES in draft.input_values_by_casilla_id
@@ -365,6 +375,7 @@ def test_a_row_field_scalar_input_is_refused_at_calculate_before_any_amendment_c
             work_unit=work_unit,
             transaction_repository=tx_repo,
             now=_AMENDED_AT,
+            operation=operation,
         )
     assert capture_refusal.value.context == {"field_name": "legal_refs", "observation_present": False}
 

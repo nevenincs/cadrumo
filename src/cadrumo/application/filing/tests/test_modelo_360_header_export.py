@@ -28,6 +28,7 @@ from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.refund_election import RefundElection
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import RefundAccount
 from ....domain.filing.protocols import ModeloInputValue
@@ -195,7 +196,7 @@ def _pagina_1(snapshot: FilingProducerSnapshot, *, extra_inputs: dict[str, Model
     pagina_1 = render_record(
         record,
         draft=draft,
-        producer_values=filing_producer_values(snapshot),
+        producer_values=filing_producer_values(snapshot, authority=pinned_operation_for_tests()),
         producer_snapshot=snapshot,
         casilla_values=casilla_values,
         binding_values={},
@@ -207,6 +208,7 @@ def _pagina_1(snapshot: FilingProducerSnapshot, *, extra_inputs: dict[str, Model
             occurrence=1,
         ),
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     assert len(pagina_1.encode(record.encoding)) == _PAGINA_1_LENGTH
     assert pagina_1.startswith("<T360010>")
@@ -240,7 +242,13 @@ def test_pagina_2_campo_2_marks_a_continuation_page_never_an_amendment(occurrenc
         occurrence=occurrence,
     )
     rendered = format_field(
-        field, continuation_page_marker(_draft_stub(provider), _snapshot(_minimal_profile()), context)
+        field,
+        continuation_page_marker(
+            _draft_stub(provider),
+            _snapshot(_minimal_profile()),
+            context,
+            authority=pinned_operation_for_tests(),
+        ),
     )
     assert rendered == marker
 
@@ -282,6 +290,7 @@ def _snapshot(
         charge_account=None,
         m303_filing_facts=None,
         account_page_refund_account=account_page_refund_account,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -519,7 +528,9 @@ def test_the_solicitud_account_renders_under_the_export_paths_fallback_dispositi
     }
 
 
-def test_an_account_page_account_is_refused_on_a_modelo_that_carries_none() -> None:
+def test_an_account_page_account_is_refused_on_a_modelo_that_carries_none(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Outside 303 Nota 3 and modelo 360, a non-refund disposition must not retain an account."""
     with pytest.raises(FilingProducerSnapshotError, match="must not retain one"):
         build_filing_producer_snapshot(
@@ -541,6 +552,7 @@ def test_an_account_page_account_is_refused_on_a_modelo_that_carries_none() -> N
             charge_account=None,
             m303_filing_facts=None,
             account_page_refund_account=True,
+            authority=operation,
         )
 
 
@@ -602,8 +614,13 @@ def test_another_modelo_resolves_every_m360_key_to_nothing() -> None:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
-    m360 = {key: value for key, value in filing_producer_values(snapshot).items() if key.value.startswith("m360.")}
+    m360 = {
+        key: value
+        for key, value in filing_producer_values(snapshot, authority=pinned_operation_for_tests()).items()
+        if key.value.startswith("m360.")
+    }
 
     assert len(m360) == 70
     assert set(m360.values()) == {None}

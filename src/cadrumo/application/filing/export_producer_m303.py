@@ -13,6 +13,7 @@ from typing import Final
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import FormCodes, resolve_form_codes
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_export_code,
     m303_tax_territory_exclusively_foral_mark,
@@ -101,6 +102,8 @@ M303_LEXICAL_PRODUCER_KEYS: Final = frozenset(
 def m303_context_producer_values(
     m303_profile: M303ProfileLexicals,
     m303_filing: M303FilingLexicals,
+    *,
+    authority: GovernedFactSource,
 ) -> dict[FilingProducerKey, object]:
     """Resolve the Modelo 303 producer values exactly as the export renders them, foral override included.
 
@@ -108,21 +111,23 @@ def m303_context_producer_values(
     A lexical they do not hold stays ``None``, never a default answer.
     """
     values = _m303_lexical_producer_values(m303_profile, m303_filing)
-    _apply_foral_m303_overrides(values, m303_profile)
+    _apply_foral_m303_overrides(values, m303_profile, authority=authority)
     return values
 
 
 def _apply_foral_m303_overrides(
     values: dict[FilingProducerKey, object],
     m303_profile: M303ProfileLexicals,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     if not m303_profile.is_foral:
         return
-    codes = _m303_form_codes()
+    codes = _m303_form_codes(authority=authority)
     not_answered = codes.code("answer.no")
     # DP30301 Nota 5: a filer taxed exclusively by a foral administration prints the election fields' "2" in
     # every period, whatever the register says.
-    election_blank = _m303_blank_outside_final_period()
+    election_blank = _m303_blank_outside_final_period(authority=authority)
     values.update(
         {
             FilingProducerKey.M303_REDEME_ENROLLED: not_answered,
@@ -147,14 +152,16 @@ def _apply_foral_m303_overrides(
 def m303_profile_lexicals(
     iva_profile: ModeloIVAProfile | None,
     period: Period | None,
+    *,
+    authority: GovernedFactSource,
 ) -> M303ProfileLexicals:
     """Project the Modelo 303 IVA profile into rendered lexicals dated by the filing ``period``, when known."""
     if iva_profile is None:
         return M303ProfileLexicals()
     a30 = (
-        _answered_yes_no(iva_profile.hydrocarbon_deposit_advance_payment_deduction_entitled)
-        if period is not None and m303_a30_entitlement_applicable(period)
-        else _m303_outside_period()
+        _answered_yes_no(iva_profile.hydrocarbon_deposit_advance_payment_deduction_entitled, authority=authority)
+        if period is not None and m303_a30_entitlement_applicable(period, authority=authority)
+        else _m303_outside_period(authority=authority)
         if period is not None
         else None
     )
@@ -162,42 +169,48 @@ def m303_profile_lexicals(
         # The territory and the regime composition are read on the filing's own date; with no
         # period they stay unanswered rather than being read on another date.
         return M303ProfileLexicals(
-            redeme_enrolled=_answered_yes_no(iva_profile.redeme_enrolled),
-            cash_accounting_regime_enrolled=_answered_yes_no(iva_profile.cash_accounting_regime_enrolled),
-            voluntary_sii_enrolled=_answered_yes_no(iva_profile.voluntary_sii_enrolled),
+            redeme_enrolled=_answered_yes_no(iva_profile.redeme_enrolled, authority=authority),
+            cash_accounting_regime_enrolled=_answered_yes_no(
+                iva_profile.cash_accounting_regime_enrolled, authority=authority
+            ),
+            voluntary_sii_enrolled=_answered_yes_no(iva_profile.voluntary_sii_enrolled, authority=authority),
             hydrocarbon_deposit_advance_payment_deduction_entitled=a30,
         )
     territory_date = date(period.filing_year, 1, 1)
     is_foral = m303_tax_territory_is_foral(
-        iva_profile.tax_territory,
-        effective_date=territory_date,
+        iva_profile.tax_territory, effective_date=territory_date, authority=authority
     )
     exclusively_foral = m303_tax_territory_exclusively_foral_mark(
-        iva_profile.tax_territory,
-        effective_date=territory_date,
+        iva_profile.tax_territory, effective_date=territory_date, authority=authority
     )
     return M303ProfileLexicals(
-        redeme_enrolled=_answered_yes_no(iva_profile.redeme_enrolled),
+        redeme_enrolled=_answered_yes_no(iva_profile.redeme_enrolled, authority=authority),
         exclusively_foral=exclusively_foral,
         regime_composition_code=(
-            m303_regime_composition_export_code(iva_profile.regime_composition, effective_date=territory_date)
+            m303_regime_composition_export_code(
+                iva_profile.regime_composition, effective_date=territory_date, authority=authority
+            )
             if iva_profile.regime_composition is not None
             else None
         ),
-        cash_accounting_regime_enrolled=_answered_yes_no(iva_profile.cash_accounting_regime_enrolled),
-        voluntary_sii_enrolled=_answered_yes_no(iva_profile.voluntary_sii_enrolled),
+        cash_accounting_regime_enrolled=_answered_yes_no(
+            iva_profile.cash_accounting_regime_enrolled, authority=authority
+        ),
+        voluntary_sii_enrolled=_answered_yes_no(iva_profile.voluntary_sii_enrolled, authority=authority),
         hydrocarbon_deposit_advance_payment_deduction_entitled=a30,
         is_foral=is_foral,
     )
 
 
-def m303_filing_lexicals(m303_facts: M303FilingFacts | None) -> M303FilingLexicals:
+def m303_filing_lexicals(m303_facts: M303FilingFacts | None, *, authority: GovernedFactSource) -> M303FilingLexicals:
     """Project the Modelo 303 filing facts into their rendered period-specific lexicals."""
     if m303_facts is None:
         return M303FilingLexicals()
     transition = m303_facts.prorrata_transition
     transition_applicable = transition.is_applicable
-    special_option, special_revocation = _m303_prorrata_election_lexicals(transition, transition_applicable)
+    special_option, special_revocation = _m303_prorrata_election_lexicals(
+        transition, transition_applicable, authority=authority
+    )
     return replace(
         _m303_evidence_lexicals(
             period=m303_facts.period,
@@ -205,9 +218,11 @@ def m303_filing_lexicals(m303_facts: M303FilingFacts | None) -> M303FilingLexica
             annual_volume_nonzero=m303_facts.annual_volume_nonzero,
             insolvency=m303_facts.insolvency,
             exonerado_390=m303_facts.exonerado_390,
+            authority=authority,
         ),
         recipient_of_cash_accounting_operations=yes_no(
             m303_facts.supplier_regime.recipient_of_cash_accounting_operations,
+            authority=authority,
         ),
         prorrata_special_option=special_option,
         prorrata_special_revocation=special_revocation,
@@ -215,7 +230,9 @@ def m303_filing_lexicals(m303_facts: M303FilingFacts | None) -> M303FilingLexica
     )
 
 
-def m303_evidence_lexicals(evidence: M303FilingInstanceEvidence) -> M303FilingLexicals:
+def m303_evidence_lexicals(
+    evidence: M303FilingInstanceEvidence, *, authority: GovernedFactSource
+) -> M303FilingLexicals:
     """Project the operator-selected filing evidence alone; the ledger and register arrivals stay unknown."""
     return _m303_evidence_lexicals(
         period=evidence.period,
@@ -223,6 +240,7 @@ def m303_evidence_lexicals(evidence: M303FilingInstanceEvidence) -> M303FilingLe
         annual_volume_nonzero=evidence.annual_volume_nonzero,
         insolvency=evidence.insolvency,
         exonerado_390=evidence.exonerado_390,
+        authority=authority,
     )
 
 
@@ -233,54 +251,65 @@ def _m303_evidence_lexicals(
     annual_volume_nonzero: bool | None,
     insolvency: M303InsolvencyFilingFact | None,
     exonerado_390: M303Exonerado390FilingEvidence | None,
+    authority: GovernedFactSource,
 ) -> M303FilingLexicals:
     # DP30301 Nota 4: the exemption is a question only in the last period; every other period prints "0".
     final_exonerado = exonerado_390 if is_last_filing_period_of_year(period) else None
-    insolvency_declared, insolvency_date, insolvency_subtype = _m303_insolvency_lexicals(insolvency)
+    insolvency_declared, insolvency_date, insolvency_subtype = _m303_insolvency_lexicals(
+        insolvency, authority=authority
+    )
     return M303FilingLexicals(
-        joint_return_elected=yes_no(joint_return_elected),
+        joint_return_elected=yes_no(joint_return_elected, authority=authority),
         # DP30301 Nota 3: the art. 121 answer is printed only by a filer exempt from Modelo 390, and only in the
         # last period; every other filing carries "0" whatever the operator answered.
-        annual_volume_nonzero=_m303_annual_volume_lexical(annual_volume_nonzero, final_exonerado),
+        annual_volume_nonzero=_m303_annual_volume_lexical(annual_volume_nonzero, final_exonerado, authority=authority),
         insolvency_declared=insolvency_declared,
         insolvency_judicial_order_date=insolvency_date,
         insolvency_filing_subtype=insolvency_subtype,
-        exonerado_390_applicable=_m303_outside_period()
+        exonerado_390_applicable=_m303_outside_period(authority=authority)
         if final_exonerado is None
-        else yes_no(final_exonerado.applicable),
+        else yes_no(final_exonerado.applicable, authority=authority),
     )
 
 
 def _m303_annual_volume_lexical(
     annual_volume_nonzero: bool | None,
     final_exonerado: M303Exonerado390FilingEvidence | None,
+    *,
+    authority: GovernedFactSource,
 ) -> str:
     if final_exonerado is None or not final_exonerado.applicable or annual_volume_nonzero is None:
-        return _m303_outside_period()
-    return yes_no(annual_volume_nonzero)
+        return _m303_outside_period(authority=authority)
+    return yes_no(annual_volume_nonzero, authority=authority)
 
 
 def _m303_prorrata_election_lexicals(
     transition: M303ProrrataTransitionArrival,
     applicable: bool,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[str | None, str | None]:
     if not applicable:
         # DP30301 Nota 6: outside the last period both election fields print "2" (blank), never Nota 3's "0".
-        blank = _m303_blank_outside_final_period()
+        blank = _m303_blank_outside_final_period(authority=authority)
         return blank, blank
     return (
-        yes_no(transition.transition == opcion_prorrata_transition()),
-        yes_no(transition.transition == revocacion_prorrata_transition()),
+        yes_no(transition.transition == opcion_prorrata_transition(authority=authority), authority=authority),
+        yes_no(transition.transition == revocacion_prorrata_transition(authority=authority), authority=authority),
     )
 
 
 def _m303_insolvency_lexicals(
     insolvency: M303InsolvencyFilingFact | None,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[str, str | None, str | None]:
     if insolvency is None:
-        return yes_no(False), None, None
-    subtype = _m303_form_codes().code(f"insolvency_subtype.{_M303_INSOLVENCY_SUBTYPE_KEYS[insolvency.subtype]}")
-    return yes_no(True), insolvency.judicial_order_date.strftime("%d%m%Y"), subtype
+        return yes_no(False, authority=authority), None, None
+    subtype = _m303_form_codes(authority=authority).code(
+        f"insolvency_subtype.{_M303_INSOLVENCY_SUBTYPE_KEYS[insolvency.subtype]}"
+    )
+    return yes_no(True, authority=authority), insolvency.judicial_order_date.strftime("%d%m%Y"), subtype
 
 
 _M303_FORM_CODES_FACT = "modelo-303-identification-form-codes"
@@ -290,32 +319,34 @@ _M303_INSOLVENCY_SUBTYPE_KEYS = {
 }
 
 
-def _m303_form_codes() -> FormCodes:
-    return resolve_form_codes(_M303_FORM_CODES_FACT)
+def _m303_form_codes(*, authority: GovernedFactSource) -> FormCodes:
+    return resolve_form_codes(_M303_FORM_CODES_FACT, authority=authority)
 
 
-def _m303_outside_period() -> str:
+def _m303_outside_period(*, authority: GovernedFactSource) -> str:
     """Return the code a question not asked in this period prints."""
-    return _m303_form_codes().code("answer.outside_period")
+    return _m303_form_codes(authority=authority).code("answer.outside_period")
 
 
-def _m303_blank_outside_final_period() -> str:
+def _m303_blank_outside_final_period(*, authority: GovernedFactSource) -> str:
     """Return the Nota 6 code an election field prints outside the last period, and a foral filer always prints."""
-    return _m303_form_codes().code("answer.blank_outside_final_period")
+    return _m303_form_codes(authority=authority).code("answer.blank_outside_final_period")
 
 
-def yes_no(value: bool) -> str:
-    return _m303_form_codes().code("answer.yes" if value else "answer.no")
+def yes_no(value: bool, *, authority: GovernedFactSource) -> str:
+    return _m303_form_codes(authority=authority).code("answer.yes" if value else "answer.no")
 
 
-def _answered_yes_no(value: bool | None) -> str | None:
+def _answered_yes_no(value: bool | None, *, authority: GovernedFactSource) -> str | None:
     """Render an answered yes/no fact; an unanswered one stays unanswered rather than becoming a no."""
-    return None if value is None else yes_no(value)
+    return None if value is None else yes_no(value, authority=authority)
 
 
-def m303_a30_entitlement_applicable(period: Period) -> bool:
+def m303_a30_entitlement_applicable(period: Period, *, authority: GovernedFactSource) -> bool:
     """Whether the period asks the hydrocarbon deposit advance payment deduction question."""
-    return period.registry_token in _m303_form_codes().codes("hydrocarbon_entitlement.applicable_periods")
+    return period.registry_token in _m303_form_codes(authority=authority).codes(
+        "hydrocarbon_entitlement.applicable_periods"
+    )
 
 
 __all__ = [

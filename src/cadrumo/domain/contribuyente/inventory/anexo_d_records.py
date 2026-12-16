@@ -36,9 +36,7 @@ if TYPE_CHECKING:
     from .valuation import InventoryAnexoDDerivation
 
 
-def _resolve_anexo_d_registry_declarations(
-    *, filing_year: int, authority: GovernedFactSource
-) -> tuple[object, object]:
+def _resolve_anexo_d_registry_declarations(*, filing_year: int, authority: GovernedFactSource) -> tuple[object, object]:
     """Resolve the selected M100 record and inventory-binding surfaces."""
     # Deferred: the ledger records load this module, and a command that only
     # parses inventory arguments must not import the registry authority.

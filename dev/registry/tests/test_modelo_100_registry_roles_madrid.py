@@ -132,6 +132,7 @@ def test_madrid_nacimiento_adopcion_count_binding_declares_a_non_monetary_decima
             _REVIEWED_EDITION,
             following_periods=context.integer("madrid-birth-adoption-following-periods"),
             context=context,
+            authority=_authority_operation_for_test,
         )
 
         assert weighted_count == Decimal("0.5")

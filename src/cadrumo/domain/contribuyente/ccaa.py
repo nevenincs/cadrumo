@@ -7,7 +7,6 @@ the dated vocabulary is resolved by :mod:`ccaa_catalogue`.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import date
 from typing import TYPE_CHECKING, Self
 
@@ -21,48 +20,28 @@ if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
-class _CCAAType(type):
-    """Expose registry-projected choices through the historical type surface."""
-
-    def __iter__(cls: _CCAAType) -> Iterator[CCAA]:
-        from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-
-        return iter(resolve_ccaa_catalogue().choices)
-
-    def __getattr__(cls, name: str) -> CCAA:
-        if name.startswith("__") and name.endswith("__"):
-            raise AttributeError(name)
-        from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-
-        try:
-            return resolve_ccaa_catalogue().require_member_name(name)
-        except (KeyError, ValueError) as exc:
-            raise AttributeError(name) from exc
-
-
-class CCAA(str, metaclass=_CCAAType):
+class CCAA(str):
     """Registry-projected ordinary common-regime CCAA token.
 
-    Instantiation is deliberately fail-closed: arbitrary strings cannot become
-    CCAA values without passing through the selected dated facts catalogue.
-    ``from_registry`` is private to the typed projection module.
+    Instantiation is deliberately fail-closed: arbitrary text becomes a CCAA
+    value only through :func:`require_ccaa`, and members and choices come from
+    :func:`ccaa_member` and :func:`ccaa_choices`, each against an explicit
+    authority. ``from_registry`` is private to the typed projection module.
     """
 
     __slots__ = ()
 
     def __new__(cls, value: object, *, _registry_validated: bool = False) -> Self:
         """Construct only registry-projected CCAA tokens."""
-        if _registry_validated:
-            if not isinstance(value, str) or not value:
-                raise ValueError("CCAA token must be a non-empty string")
-            return str.__new__(cls, value)
-        from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-        from ..calculations.registry.errors import RegistryValidationError
+        if not _registry_validated:
+            raise ValueError("a CCAA token is resolved through require_ccaa against an explicit authority")
+        if not isinstance(value, str) or not value:
+            raise ValueError("CCAA token must be a non-empty string")
+        return str.__new__(cls, value)
 
-        try:
-            return cls.from_registry(str(resolve_ccaa_catalogue().require(value)))
-        except RegistryValidationError as exc:
-            raise ValueError(str(exc)) from exc
+    def __getnewargs_ex__(self) -> tuple[tuple[str], dict[str, bool]]:
+        """Copy and unpickle an already projected token as itself."""
+        return (str(self),), {"_registry_validated": True}
 
     @classmethod
     def from_registry(cls, value: str) -> Self:
@@ -86,10 +65,16 @@ class CCAA(str, metaclass=_CCAAType):
         *,
         effective_date: date | None = None,
     ) -> Self:
-        """Validate this CCAA token against ``authority``."""
+        """Validate this CCAA token against ``authority`` and return its canonical form.
+
+        The structural validator admits any text, so a display label or ISO
+        alias reaches here before its owning model can canonicalize it. Leaf
+        validation runs first, so it resolves the text the way the catalogue
+        reads operator input instead of refusing the label.
+        """
         selected = require_explicit_authority(authority, subject="CCAA catalogue")
-        require_ccaa(self, effective_date=effective_date, authority=selected)
-        return self
+        resolved = require_ccaa(str(self), effective_date=effective_date, authority=selected)
+        return self if resolved == self else self.from_registry(str(resolved))
 
     @classmethod
     def __get_pydantic_core_schema__(
@@ -111,7 +96,7 @@ class CCAA(str, metaclass=_CCAAType):
         code: str,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Resolve one of the registry-declared three-letter aliases."""
         from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
@@ -126,7 +111,7 @@ class CCAA(str, metaclass=_CCAAType):
         label: str,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Resolve a canonical token, normalized label, or ISO alias."""
         from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue

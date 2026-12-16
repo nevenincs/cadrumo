@@ -161,7 +161,7 @@ def export_archive_summary(
     )
     rows = calculation_report_rows(casillas, form=form, language=language)
     entered = frozenset(entered_casilla_ids(revision, rows))
-    result = declaration_result_casillas(modelo, snapshot.revision)
+    result = declaration_result_casillas(modelo, snapshot.revision, authority=operation)
     stated = entered if result is None else entered | frozenset(result.casilla_ids)
     lines.extend(_casilla_lines(rows, stated=stated, language=language))
     lines.append("")

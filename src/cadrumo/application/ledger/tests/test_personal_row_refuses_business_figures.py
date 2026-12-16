@@ -80,7 +80,7 @@ def test_adding_a_personal_row_with_a_business_figure_is_refused_with_the_served
     field: str, value: str, operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(TransactionFiguresWithoutBusinessError) as refusal:
-        prepare_ledger_add_command(_add_request(**{field: value}), operation, actor="operator")
+        prepare_ledger_add_command(_add_request(**{field: value}), operation=operation, actor="operator")
 
     assert refusal.value.context is not None
     assert refusal.value.context["fields"] == field
@@ -111,7 +111,9 @@ def test_allocating_a_share_keeps_the_category_and_allocating_nothing_writes_a_p
     assert "category_id" not in personal.model_fields_set
 
 
-def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() -> None:
+def test_reclassifying_a_business_row_as_personal_drops_every_business_figure(
+    operation: PinnedAuthorityOperation,
+) -> None:
     business = _row(
         BusinessClassification.BUSINESS,
         category_id="material_oficina",
@@ -128,6 +130,7 @@ def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() 
         patch=ManualLedgerTransactionPatch.model_validate({"business_classification": BusinessClassification.PERSONAL}),
         actor="operator",
         source_command="aeat app ledger classify",
+        operation=operation,
     )
 
     assert command.business_classification is BusinessClassification.PERSONAL
@@ -139,7 +142,9 @@ def test_reclassifying_a_business_row_as_personal_drops_every_business_figure() 
     assert command.irpf_category is None
 
 
-def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refused() -> None:
+def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refused(
+    operation: PinnedAuthorityOperation,
+) -> None:
     personal = _row(BusinessClassification.PERSONAL)
 
     with pytest.raises(ValidationError) as caught:
@@ -149,6 +154,7 @@ def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refuse
             patch=ManualLedgerTransactionPatch.model_validate({"category_id": "material_oficina"}),
             actor="operator",
             source_command="aeat app ledger update",
+            operation=operation,
         )
 
     translated = caught.value.errors()[0].get("ctx", {}).get("error")
@@ -156,7 +162,7 @@ def test_naming_a_category_for_a_personal_row_without_reclassifying_it_is_refuse
     assert isinstance(translated.__cause__, TransactionFiguresWithoutBusinessError)
 
 
-def test_a_personal_row_still_holding_figures_is_projected_without_them() -> None:
+def test_a_personal_row_still_holding_figures_is_projected_without_them(operation: PinnedAuthorityOperation) -> None:
     held = _row(BusinessClassification.PERSONAL).model_copy(
         update={
             "category_id": "material_oficina",
@@ -167,7 +173,7 @@ def test_a_personal_row_still_holding_figures_is_projected_without_them() -> Non
         }
     )
 
-    payload = ledger_transaction_payload(held)
+    payload = ledger_transaction_payload(held, authority=operation)
 
     assert payload.business_classification == "PERSONAL"
     assert payload.category_id is None
@@ -179,10 +185,10 @@ def test_a_personal_row_still_holding_figures_is_projected_without_them() -> Non
     assert payload.amount == "121"
 
 
-def test_a_business_row_is_projected_with_its_figures() -> None:
+def test_a_business_row_is_projected_with_its_figures(operation: PinnedAuthorityOperation) -> None:
     business = _row(BusinessClassification.BUSINESS, category_id="material_oficina", taxable_base=Decimal("100.00"))
 
-    payload = ledger_transaction_payload(business)
+    payload = ledger_transaction_payload(business, authority=operation)
 
     assert payload.category_id == "material_oficina"
     assert payload.taxable_base == "100"

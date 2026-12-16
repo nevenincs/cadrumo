@@ -34,6 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -63,7 +64,7 @@ def test_positive_actividad_economica_income_yields_non_negative_base_imponible(
     negative base imponible general."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         secure_objects: SecureObjectRepository = profile.repository
-        persist_autonoma_style_ledger(secure_objects)
+        persist_autonoma_style_ledger(secure_objects, operation=pinned_operation_for_tests())
         seed_prior_year_m100(secure_objects)
 
         annual = calculate_m100_annual(secure_objects)

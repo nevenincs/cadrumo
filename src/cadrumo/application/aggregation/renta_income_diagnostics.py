@@ -19,6 +19,7 @@ from typing import NamedTuple
 from ...core.aggregation import LedgerWithholdingDerivation
 from ...core.casilla_id import CasillaId
 from ...core.money.rounding import round_to_cents
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE
@@ -55,6 +56,7 @@ def accrued_unpaid_income(
     window_end: date,
     target_casilla_id: CasillaId,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> tuple[AccruedUnpaidIncome, ...]:
     """Return what the issued invoices accruing in the window leave unsettled by their active receipts.
 
@@ -62,7 +64,7 @@ def accrued_unpaid_income(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if criteria.usable(window_end.year) is not ActivityImputationCriterion.DEVENGO:
+    if criteria.usable(window_end.year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     active = {
         transaction.transaction_id: transaction
@@ -71,11 +73,16 @@ def accrued_unpaid_income(
     }
     found: list[AccruedUnpaidIncome] = []
     for invoice in invoices.values():
-        if is_rectificativa(invoice) or not _accrues_in_window(
-            invoice, bucket_id=bucket_id, window_start=window_start, window_end=window_end, criteria=criteria
+        if is_rectificativa(invoice, authority=authority) or not _accrues_in_window(
+            invoice,
+            bucket_id=bucket_id,
+            window_start=window_start,
+            window_end=window_end,
+            criteria=criteria,
+            authority=authority,
         ):
             continue
-        remainder = _unsettled_remainder(invoice, active, target_casilla_id=target_casilla_id)
+        remainder = _unsettled_remainder(invoice, active, target_casilla_id=target_casilla_id, authority=authority)
         if remainder is not None:
             found.append(remainder)
     return tuple(found)
@@ -89,17 +96,24 @@ def invoice_enters_window(
     window_start: date,
     window_end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether this bucket's invoice of ``kind`` accrues inside the window or is carried into it."""
-    accrual = invoice_accrual_date(invoice)
+    accrual = invoice_accrual_date(invoice, authority=authority)
     if invoice.kind is not kind or invoice.bucket_id != bucket_id or accrual is None:
         return False
-    entry = accrual_entry_date(accrual, criteria, through_year=window_end.year)
+    entry = accrual_entry_date(accrual, criteria, through_year=window_end.year, authority=authority)
     return entry is not None and window_start <= entry <= window_end
 
 
 def _accrues_in_window(
-    invoice: Invoice, *, bucket_id: str, window_start: date, window_end: date, criteria: ImputationCriteria
+    invoice: Invoice,
+    *,
+    bucket_id: str,
+    window_start: date,
+    window_end: date,
+    criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether this bucket's issued invoice, with a EUR value, enters the window."""
     return invoice.base_total_eur is not None and invoice_enters_window(
@@ -109,25 +123,28 @@ def _accrues_in_window(
         window_start=window_start,
         window_end=window_end,
         criteria=criteria,
+        authority=authority,
     )
 
 
-def _payment_shares(invoice: Invoice, receipts: Sequence[Transaction]) -> list[Decimal] | None:
+def _payment_shares(
+    invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource
+) -> list[Decimal] | None:
     """Return each settling receipt's share of the invoice, or ``None`` when one cannot be stated."""
     payments = [row for row in receipts if renta_income_evidence.row_settles_invoice(invoice, row)]
-    shares = [renta_income_evidence.part_payment_share(invoice, receipt) for receipt in payments]
+    shares = [renta_income_evidence.part_payment_share(invoice, receipt, authority=authority) for receipt in payments]
     settled = [share for share in shares if share is not None]
     return settled if len(settled) == len(shares) else None
 
 
 def _unsettled_remainder(
-    invoice: Invoice, active: Mapping[str, Transaction], *, target_casilla_id: CasillaId
+    invoice: Invoice, active: Mapping[str, Transaction], *, target_casilla_id: CasillaId, authority: GovernedFactSource
 ) -> AccruedUnpaidIncome | None:
     """Return the base and retencion the invoice's receipts leave unpaid, or ``None`` when nothing remains."""
     receipts = [active[row] for row in invoice.linked_transaction_ids if row in active]
-    if renta_income_evidence.invoice_settled_in_parts(invoice, receipts):
+    if renta_income_evidence.invoice_settled_in_parts(invoice, receipts, authority=authority):
         return None
-    settled = _payment_shares(invoice, receipts)
+    settled = _payment_shares(invoice, receipts, authority=authority)
     base_total = invoice.base_total_eur
     if settled is None or base_total is None:
         return None
@@ -144,14 +161,16 @@ def _unsettled_remainder(
     )
 
 
-def _receipts_settle_unrated(invoice: Invoice, transactions: TransactionCatalogue) -> bool:
+def _receipts_settle_unrated(
+    invoice: Invoice, transactions: TransactionCatalogue, *, authority: GovernedFactSource
+) -> bool:
     """Return whether the invoice's active receipts exist and settle it."""
     receipts = [
         row
         for row in (transactions.get(row_id) for row_id in invoice.linked_transaction_ids)
         if row is not None and row.lifecycle_state is TransactionLifecycleState.ACTIVE
     ]
-    comparison = renta_income_evidence.settlement_comparison(invoice, receipts)
+    comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
     return bool(receipts) and comparison is not None and comparison.settled
 
 
@@ -163,6 +182,7 @@ def accrued_without_eur_value(
     window_start: date,
     window_end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Name the unrated foreign invoices accruing in the window that their active receipts do not settle.
 
@@ -172,11 +192,11 @@ def accrued_without_eur_value(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if criteria.usable(window_end.year) is not ActivityImputationCriterion.DEVENGO:
+    if criteria.usable(window_end.year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     found: list[str] = []
     for invoice in invoices.values():
-        if invoice.grand_total_eur is not None or is_rectificativa(invoice):
+        if invoice.grand_total_eur is not None or is_rectificativa(invoice, authority=authority):
             continue
         if not invoice_enters_window(
             invoice,
@@ -185,9 +205,10 @@ def accrued_without_eur_value(
             window_start=window_start,
             window_end=window_end,
             criteria=criteria,
+            authority=authority,
         ):
             continue
-        if not _receipts_settle_unrated(invoice, transactions):
+        if not _receipts_settle_unrated(invoice, transactions, authority=authority):
             found.append(invoice.invoice_number)
     return tuple(found)
 
@@ -236,6 +257,7 @@ def _cash_refund_refusals(
     bucket_id: str,
     window_start: date,
     window_end: date,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Refuse each correction with money returned in the window: under cash no source says what it nets against.
 
@@ -243,7 +265,11 @@ def _cash_refund_refusals(
     """
     refused: list[str] = []
     for invoice in invoices.values():
-        if invoice.kind is not kind or invoice.bucket_id != bucket_id or not is_rectificativa(invoice):
+        if (
+            invoice.kind is not kind
+            or invoice.bucket_id != bucket_id
+            or not is_rectificativa(invoice, authority=authority)
+        ):
             continue
         if any(
             not renta_income_evidence.row_settles_invoice(invoice, row)
@@ -256,12 +282,14 @@ def _cash_refund_refusals(
 
 
 def _correction_refusal(
-    invoice: Invoice, candidates: Sequence[Invoice], *, window_end: date
+    invoice: Invoice, candidates: Sequence[Invoice], *, window_end: date, authority: GovernedFactSource
 ) -> ImputationUnresolved | None:
     """Return why the correction cannot be placed on the invoice it names, or ``None``."""
     if len(candidates) > 1:
         return ImputationUnresolved.RECTIFICATIVA_TARGET_AMBIGUOUS
-    return _rectificativa_refusal(invoice, candidates[0] if candidates else None, window_end=window_end)
+    return _rectificativa_refusal(
+        invoice, candidates[0] if candidates else None, window_end=window_end, authority=authority
+    )
 
 
 def _admit_corrections(
@@ -288,6 +316,7 @@ def _read_corrections(
     window_start: date,
     window_end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> _ReadCorrections:
     """Read which corrections of ``kind`` accruing in the window reduce an invoice of the same year.
 
@@ -301,16 +330,22 @@ def _read_corrections(
     targets: dict[str, Invoice] = {}
     refused: list[str] = []
     for invoice in invoices.values():
-        if not is_rectificativa(invoice) or not invoice_enters_window(
-            invoice, kind=kind, bucket_id=bucket_id, window_start=window_start, window_end=window_end, criteria=criteria
+        if not is_rectificativa(invoice, authority=authority) or not invoice_enters_window(
+            invoice,
+            kind=kind,
+            bucket_id=bucket_id,
+            window_start=window_start,
+            window_end=window_end,
+            criteria=criteria,
+            authority=authority,
         ):
             continue
-        candidates = rectified_invoices(invoice, invoices)
+        candidates = rectified_invoices(invoice, invoices.values(), authority=authority)
         target = candidates[0] if candidates else None
-        refusal = _correction_refusal(invoice, candidates, window_end=window_end)
+        refusal = _correction_refusal(invoice, candidates, window_end=window_end, authority=authority)
         if refusal is not None:
             refused.append(f"{refusal.value}: rectificativa {invoice.invoice_number}")
-        elif target is not None and _accrues_by(target, window_end):
+        elif target is not None and _accrues_by(target, window_end, authority=authority):
             targets[target.invoice_id] = target
             corrected.setdefault(target.invoice_id, []).append(invoice)
     admitted = _admit_corrections(corrected, targets, refused)
@@ -326,6 +361,7 @@ def rectificativa_reading(
     window_end: date,
     target_casilla_id: CasillaId,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> RectificativaReading:
     """Read what the issued rectificativas of the window do to its income under the year's criterion.
 
@@ -333,7 +369,7 @@ def rectificativa_reading(
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
     """
-    usable = criteria.usable(window_end.year)
+    usable = criteria.usable(window_end.year, authority=authority)
     if usable is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return RectificativaReading(
             refused=_cash_refund_refusals(
@@ -343,6 +379,7 @@ def rectificativa_reading(
                 bucket_id=bucket_id,
                 window_start=window_start,
                 window_end=window_end,
+                authority=authority,
             ),
         )
     if usable is not ActivityImputationCriterion.DEVENGO:
@@ -354,6 +391,7 @@ def rectificativa_reading(
         window_start=window_start,
         window_end=window_end,
         criteria=criteria,
+        authority=authority,
     )
     corrections = tuple(
         RectificativaCorrection(
@@ -399,6 +437,7 @@ def received_rectificativa_reading(
     window_start: date,
     window_end: date,
     criteria: ImputationCriteria,
+    authority: GovernedFactSource,
 ) -> ReceivedRectificativaReading:
     """Read what the received rectificativas of the window do to its expense under the year's criterion.
 
@@ -409,7 +448,7 @@ def received_rectificativa_reading(
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
     """
-    usable = criteria.usable(window_end.year)
+    usable = criteria.usable(window_end.year, authority=authority)
     if usable is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return ReceivedRectificativaReading(
             fractions={},
@@ -420,6 +459,7 @@ def received_rectificativa_reading(
                 bucket_id=bucket_id,
                 window_start=window_start,
                 window_end=window_end,
+                authority=authority,
             ),
         )
     if usable is not ActivityImputationCriterion.DEVENGO:
@@ -431,14 +471,17 @@ def received_rectificativa_reading(
         window_start=window_start,
         window_end=window_end,
         criteria=criteria,
+        authority=authority,
     )
     return _net_received_corrections(read, transactions)
 
 
-def _within_window_year(rectificativa: Invoice, target: Invoice, *, window_end: date) -> bool:
+def _within_window_year(
+    rectificativa: Invoice, target: Invoice, *, window_end: date, authority: GovernedFactSource
+) -> bool:
     """Return whether the correction and its invoice both accrue in the window's year."""
-    corrected_on = invoice_accrual_date(rectificativa)
-    target_on = invoice_accrual_date(target)
+    corrected_on = invoice_accrual_date(rectificativa, authority=authority)
+    target_on = invoice_accrual_date(target, authority=authority)
     return (
         corrected_on is not None
         and target_on is not None
@@ -448,14 +491,14 @@ def _within_window_year(rectificativa: Invoice, target: Invoice, *, window_end: 
 
 
 def _rectificativa_refusal(
-    rectificativa: Invoice, target: Invoice | None, *, window_end: date
+    rectificativa: Invoice, target: Invoice | None, *, window_end: date, authority: GovernedFactSource
 ) -> ImputationUnresolved | None:
     """Return why the correction's effect on the window cannot be stated, or ``None`` when it can."""
     if rectificativa.base_total_eur is None:
         return ImputationUnresolved.EUR_VALUE_UNKNOWN
     if target is None:
         return ImputationUnresolved.RECTIFICATIVA_TARGET_UNKNOWN
-    if not _within_window_year(rectificativa, target, window_end=window_end):
+    if not _within_window_year(rectificativa, target, window_end=window_end, authority=authority):
         return ImputationUnresolved.RECTIFICATIVA_ACROSS_YEARS
     if rectificativa.retention_amount is not None and rectificativa.retention_amount != Decimal("0"):
         return ImputationUnresolved.RECTIFICATIVA_RETENCION_STATED
@@ -464,9 +507,9 @@ def _rectificativa_refusal(
     return None
 
 
-def _accrues_by(invoice: Invoice, window_end: date) -> bool:
+def _accrues_by(invoice: Invoice, window_end: date, *, authority: GovernedFactSource) -> bool:
     """Return whether the invoice has accrued by the window's end, so a correction has something to reduce."""
-    accrual = invoice_accrual_date(invoice)
+    accrual = invoice_accrual_date(invoice, authority=authority)
     return accrual is not None and accrual <= window_end
 
 
@@ -528,7 +571,7 @@ def _settled_by_shares(amount: Decimal, shares: Sequence[Decimal]) -> Decimal:
 
 
 def overpaid_invoice_issues(
-    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str
+    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
 ) -> tuple[RentaIncomeLedgerAggregationIssue, ...]:
     """Refuse to place receipts that together exceed what their invoice leaves to be paid.
 
@@ -545,15 +588,17 @@ def overpaid_invoice_issues(
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
             continue
-        if _receipts_within_invoice(invoice, receipts):
+        if _receipts_within_invoice(invoice, receipts, authority=authority):
             continue
         issues.extend(_overpaid_receipt_issues(invoice, receipts))
     return tuple(issues)
 
 
-def _receipts_within_invoice(invoice: Invoice, receipts: Sequence[Transaction]) -> bool:
+def _receipts_within_invoice(
+    invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource
+) -> bool:
     """Return whether the receipts cannot be compared or stay within the invoice's net cash, past the tolerance."""
-    comparison = renta_income_evidence.settlement_comparison(invoice, receipts)
+    comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
     return comparison is None or comparison.cash - comparison.owed <= INVOICE_MATCH_TOLERANCE
 
 
@@ -675,6 +720,7 @@ def rectification_diagnostics(
     year: int,
     criteria: ImputationCriteria,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Name each retencion paid after the return of its accrual year was filed.
 
@@ -691,7 +737,9 @@ def rectification_diagnostics(
         invoice = _retention_bearing_invoice(transaction, invoices, bucket_id=bucket_id)
         if invoice is None:
             continue
-        finding = _late_retention_finding(transaction, invoice, year=year, criteria=criteria, resolver_id=resolver_id)
+        finding = _late_retention_finding(
+            transaction, invoice, year=year, criteria=criteria, resolver_id=resolver_id, authority=authority
+        )
         if finding is not None:
             findings.append(finding)
     return tuple(findings)
@@ -722,17 +770,20 @@ def _late_retention_finding(
     year: int,
     criteria: ImputationCriteria,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic | None:
     """Report the retencion this receipt paid after the return of its accrual year was filed."""
-    accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED)
+    accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=authority)
     cash = transaction.raw.value_date or transaction.raw.booked_date
-    entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cash.year)
+    entry = (
+        None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cash.year, authority=authority)
+    )
     if entry is None:
         return None
     filed_on = criteria.filings.filed_on.get(entry.year)
     if filed_on is None or cash <= filed_on or year not in {entry.year, cash.year}:
         return None
-    share = renta_income_evidence.part_payment_share(invoice, transaction)
+    share = renta_income_evidence.part_payment_share(invoice, transaction, authority=authority)
     stated_eur = invoice.retention_amount_eur
     if stated_eur is None:
         what = f"a retencion of {invoice.retention_amount} {invoice.currency}, with no EUR value,"

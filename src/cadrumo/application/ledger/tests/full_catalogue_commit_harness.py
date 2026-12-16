@@ -79,28 +79,36 @@ class FullCatalogueCommitHarness:
         class TransactionRepository:
             bucket_id = str(profile_id)
 
-            def exists(self) -> bool:
+            def exists(self, *, operation: PinnedAuthorityOperation) -> bool:
                 return True
 
-            def load(self) -> TransactionCatalogue:
+            def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
                 return catalogue
 
-            def load_for_date_range(self, _start: date, _end: date) -> TransactionCatalogue:
+            def load_for_date_range(
+                self, _start: date, _end: date, *, operation: PinnedAuthorityOperation
+            ) -> TransactionCatalogue:
                 return catalogue
 
-            def load_by_ids(self, _transaction_ids: object) -> TransactionCatalogue:
+            def load_by_ids(
+                self, _transaction_ids: object, *, operation: PinnedAuthorityOperation
+            ) -> TransactionCatalogue:
                 return catalogue
 
-            def partition_by_date_range(self, _start: date, _end: date) -> object:
+            def partition_by_date_range(
+                self, _start: date, _end: date, *, operation: PinnedAuthorityOperation
+            ) -> object:
                 raise AssertionError(f"{verb} should use the full revisioned catalogue")
 
-            def save(self, _catalogue: TransactionCatalogue) -> None:
+            def save(self, _catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
                 raise AssertionError(f"{verb} must use its full-catalogue revision guard")
 
             def save_with_secure_object_writes(
                 self,
                 _catalogue: TransactionCatalogue,
                 _extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                operation: PinnedAuthorityOperation,
             ) -> None:
                 raise AssertionError(f"{verb} must use its full-catalogue revision guard")
 
@@ -109,10 +117,12 @@ class FullCatalogueCommitHarness:
                 _current: Transaction,
                 _replacement: Transaction,
                 _extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                operation: PinnedAuthorityOperation,
             ) -> None:
                 raise AssertionError(f"{verb} must use its full-catalogue revision guard")
 
-            def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
+            def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
                 assert harness.in_commit
                 harness.revision_calls.append(catalogue)
                 return catalogue, "revision-one"
@@ -123,6 +133,7 @@ class FullCatalogueCommitHarness:
                 *,
                 expected_revision_id: str,
                 extra_writes: tuple[SecureObjectWrite, ...],
+                operation: PinnedAuthorityOperation,
             ) -> None:
                 assert harness.in_commit
                 assert extra_writes == ()
@@ -130,20 +141,18 @@ class FullCatalogueCommitHarness:
 
         return TransactionRepository()
 
-    def exercise_pinned_commit(self, ports: LedgerActionPorts) -> None:
+    def exercise_pinned_commit(self, ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation) -> None:
         """Assert the action received a pinned guard and commit through it once."""
         assert self.in_commit
         pinned = cast(RevisionGuardedTransactionCatalogueCoCommitWriterProtocol, ports.transaction_repository)
         assert pinned is not self.repository
-        pinned_catalogue, pinned_revision = pinned.load_revisioned()
+        pinned_catalogue, pinned_revision = pinned.load_revisioned(operation=operation)
         assert pinned_catalogue is self.catalogue
         assert pinned_revision == "revision-one"
         with pytest.raises(LedgerPersistenceConflictError):
-            pinned.save(self.catalogue)
+            pinned.save(self.catalogue, operation=operation)
         pinned.save_if_revision_with_secure_object_writes(
-            self.catalogue,
-            expected_revision_id=pinned_revision,
-            extra_writes=(),
+            self.catalogue, expected_revision_id=pinned_revision, extra_writes=(), operation=operation
         )
 
     def context(self, definition_id: str) -> OperationExecutorContext:

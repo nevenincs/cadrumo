@@ -165,7 +165,7 @@ def apply_censal_file_facts(
     profile_id: str,
     facts: tuple[CensalFileImportFact, ...],
     profile_decode_context: ProfileDecodeContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CensalFileImportOperationResult:
     """Apply the complete file fact set through the one cotejo authority."""
     from ..workflow.persistence import workflow_state_repository

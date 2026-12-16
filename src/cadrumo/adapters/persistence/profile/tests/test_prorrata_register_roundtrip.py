@@ -205,8 +205,8 @@ def test_register_survives_encrypted_storage_roundtrip(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="49a879c9-dab5-473a-a049-15d04aa31404"):
         repo = ProrrataRegisterRepository()
         original = _populated_register()
-        repo.save(original)
-        loaded = repo.load()
+        repo.save(original, operation=published_authority_operation())
+        loaded = repo.load(operation=published_authority_operation())
 
         assert loaded == original
         _assert_carried_settled_entry(loaded)
@@ -230,7 +230,7 @@ def test_register_outer_v2_row_carries_the_v3_document(tmp_path: Path) -> None:
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="f9d6d231-3774-48bb-a542-0a4bb1d1f5a6") as profile:
         engine = get_engine(profile.settings)
-        ProrrataRegisterRepository().save(_populated_register())
+        ProrrataRegisterRepository().save(_populated_register(), operation=published_authority_operation())
 
         with session_scope(engine) as session:
             row = session.execute(
@@ -268,7 +268,7 @@ def test_register_v2_document_reads_unchanged_and_resaves_as_v3(tmp_path: Path) 
         engine = get_engine(profile.settings)
         repo = ProrrataRegisterRepository()
         written = _populated_register()
-        repo.save(written)
+        repo.save(written, operation=published_authority_operation())
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == PROFILE_PRORRATA_REGISTER_NAMESPACE.namespace,
             secure_objects_table.c.object_key == PROFILE_PRORRATA_REGISTER_NAMESPACE.require_default_object_key(),
@@ -282,14 +282,14 @@ def test_register_v2_document_reads_unchanged_and_resaves_as_v3(tmp_path: Path) 
 
         mutate_encrypted_secure_object_json(engine, row_statement=stmt, mutate=as_v2)
 
-        legacy = repo.load()
+        legacy = repo.load(operation=published_authority_operation())
         assert legacy.schema_version == "3"
         assert legacy.gross_declarations == ()
         assert legacy.entries == written.entries
         assert legacy.sector_definitions == written.sector_definitions
 
-        repo.save(legacy)
-        assert repo.load() == legacy
+        repo.save(legacy, operation=published_authority_operation())
+        assert repo.load(operation=published_authority_operation()) == legacy
         with session_scope(engine) as session:
             row = session.execute(stmt).one()
             plaintext = decrypt_secure_object_payload(
@@ -318,7 +318,7 @@ def test_register_outer_v1_row_refuses_without_a_tolerant_read(tmp_path: Path) -
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="c791265a-e7b5-4dcb-af93-d28e011972ca") as profile:
         engine = get_engine(profile.settings)
         repo = ProrrataRegisterRepository()
-        repo.save(_populated_register())
+        repo.save(_populated_register(), operation=published_authority_operation())
 
         with session_scope(engine) as session:
             row = session.execute(
@@ -345,7 +345,7 @@ def test_register_outer_v1_row_refuses_without_a_tolerant_read(tmp_path: Path) -
             )
 
         with pytest.raises(ProrrataRegisterError, match="unable to load prorrata register") as exc_info:
-            repo.load()
+            repo.load(operation=published_authority_operation())
         assert isinstance(exc_info.value.__cause__, EnvelopeVersionError)
 
 
@@ -361,7 +361,7 @@ def test_register_upsert_replaces_entry_by_key(tmp_path: Path) -> None:
             provisional_provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
             source_registry_snapshot_refs=(_m303_snapshot_ref(2023),),
         )
-        repository.upsert_entry(first)
+        repository.upsert_entry(first, operation=published_authority_operation())
         settled = first.model_copy(
             update={
                 "definitive_percentage": Decimal("77"),
@@ -369,7 +369,7 @@ def test_register_upsert_replaces_entry_by_key(tmp_path: Path) -> None:
                 "definitive_volume_sin_derecho": Decimal("46000.00"),
             }
         )
-        register = repository.upsert_entry(settled)
+        register = repository.upsert_entry(settled, operation=published_authority_operation())
         assert len(register.entries_for_ejercicio(2024)) == 1
         assert register.entry_for(2024) == settled
 
@@ -379,7 +379,7 @@ def test_register_upserts_retain_encrypted_activity_rows(tmp_path: Path) -> None
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="474448e1-88e9-469a-bba5-b1fc9f007dbd"):
         repo = ProrrataRegisterRepository()
         retail = _activity_row(activity_id="retail", slot=1)
-        upsert_activity_row(repo, retail)
+        upsert_activity_row(repo, retail, operation=published_authority_operation())
         repo.upsert_entry(
             ProrrataRegisterEntry(
                 ejercicio=2024,
@@ -387,6 +387,7 @@ def test_register_upserts_retain_encrypted_activity_rows(tmp_path: Path) -> None
                 especial_transition=None,
                 source_registry_snapshot_refs=(),
             ),
+            operation=published_authority_operation(),
         )
         repo.upsert_sector_definition(
             SectorDefinition(
@@ -394,12 +395,13 @@ def test_register_upserts_retain_encrypted_activity_rows(tmp_path: Path) -> None
                 letra=SectorDiferenciadoLetra.from_registry("a"),
                 member_activity_codes=("471",),
             ),
+            operation=published_authority_operation(),
         )
         replacement = retail.model_copy(update={"operaciones_total": Decimal("1250.00")})
-        saved = upsert_activity_row(repo, replacement)
+        saved = upsert_activity_row(repo, replacement, operation=published_authority_operation())
 
         assert saved.activity_rows_for_ejercicio(2024) == (replacement,)
-        loaded = repo.load()
+        loaded = repo.load(operation=published_authority_operation())
         assert loaded.activity_rows_for_ejercicio(2024) == (replacement,)
         assert loaded.entry_for(2024) is not None
         assert loaded.sector_definition_for("retail") is not None
@@ -409,13 +411,13 @@ def test_register_secure_object_write_keeps_a_conflicted_batch_atomic(tmp_path: 
     """The prorrata write remains composable in the real secure-object transaction."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="a757428a-41a7-4da8-8018-28d3190a434a") as profile:
         repository = ProrrataRegisterRepository()
-        write = repository.to_secure_object_write(_populated_register())
+        write = repository.to_secure_object_write(_populated_register(), operation=published_authority_operation())
         conflicting = write.model_copy(update={"expected_revision_id": ABSENT_SECURE_OBJECT_REVISION_ID})
 
         with pytest.raises(SecureObjectRevisionConflictError):
             profile.repository.save_many((write, conflicting))
 
-        assert repository.load() == ProrrataRegister()
+        assert repository.load(operation=published_authority_operation()) == ProrrataRegister()
 
 
 def test_register_corrupted_percentage_surfaces_at_load(tmp_path: Path) -> None:
@@ -435,7 +437,7 @@ def test_register_corrupted_percentage_surfaces_at_load(tmp_path: Path) -> None:
         engine = get_engine(profile.settings)
         repo = ProrrataRegisterRepository()
         original = _populated_register()
-        repo.save(original)
+        repo.save(original, operation=published_authority_operation())
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == PROFILE_PRORRATA_REGISTER_NAMESPACE.namespace,
@@ -448,7 +450,7 @@ def test_register_corrupted_percentage_surfaces_at_load(tmp_path: Path) -> None:
 
         mutate_encrypted_secure_object_json(engine, row_statement=stmt, mutate=mutate)
 
-        reloaded = repo.load()
+        reloaded = repo.load(operation=published_authority_operation())
         assert reloaded != original
         assert reloaded.entries[0].provisional_percentage == Decimal("55")
 
@@ -469,7 +471,7 @@ def test_register_missing_regime_surfaces_at_load(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="3db70f92-5cec-4355-a65b-62dc53f15ada") as profile:
         engine = get_engine(profile.settings)
         repo = ProrrataRegisterRepository()
-        repo.save(_populated_register())
+        repo.save(_populated_register(), operation=published_authority_operation())
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == PROFILE_PRORRATA_REGISTER_NAMESPACE.namespace,
@@ -483,7 +485,7 @@ def test_register_missing_regime_surfaces_at_load(tmp_path: Path) -> None:
         mutate_encrypted_secure_object_json(engine, row_statement=stmt, mutate=mutate)
 
         with pytest.raises(pydantic.ValidationError, match="regime"):
-            repo.load()
+            repo.load(operation=published_authority_operation())
 
 
 def test_register_v1_document_refuses_at_encrypted_load(tmp_path: Path) -> None:
@@ -496,7 +498,7 @@ def test_register_v1_document_refuses_at_encrypted_load(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="91ee6d98-f877-42b0-8e13-c783a6209b37") as profile:
         engine = get_engine(profile.settings)
         repo = ProrrataRegisterRepository()
-        repo.save(_populated_register())
+        repo.save(_populated_register(), operation=published_authority_operation())
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == PROFILE_PRORRATA_REGISTER_NAMESPACE.namespace,
@@ -509,4 +511,4 @@ def test_register_v1_document_refuses_at_encrypted_load(tmp_path: Path) -> None:
         mutate_encrypted_secure_object_json(engine, row_statement=stmt, mutate=mutate)
 
         with pytest.raises(pydantic.ValidationError, match="unsupported ProrrataRegister schema_version '1'"):
-            repo.load()
+            repo.load(operation=published_authority_operation())

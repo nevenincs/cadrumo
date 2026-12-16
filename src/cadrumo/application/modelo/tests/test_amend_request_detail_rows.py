@@ -31,6 +31,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.filing_record import FilingDeclarationKind
 from ....domain.modelos.row_models import Modelo232VinculadaRow
@@ -66,9 +67,9 @@ def _request(**overrides: object) -> ModeloWorkAmendRequest:
     return ModeloWorkAmendRequest.model_validate({**valid.model_dump(), **overrides})
 
 
-def test_the_domain_still_names_the_three_modelos_this_field_exists_for() -> None:
+def test_the_domain_still_names_the_three_modelos_this_field_exists_for(operation: PinnedAuthorityOperation) -> None:
     """The premise: rows are the declaration for exactly these three."""
-    assert detail_row_declaration_modelos(effective_date=_EFFECTIVE_DATE) == _EXPECTED_BEARING
+    assert detail_row_declaration_modelos(effective_date=_EFFECTIVE_DATE, authority=operation) == _EXPECTED_BEARING
 
 
 def test_an_amendment_that_declares_nothing_about_rows_is_the_default() -> None:

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import profile_authority_contexts
 from cadrumo.adapters.persistence.storage.tests.profile_session_setup import reset_test_profile_session
@@ -60,6 +61,7 @@ def _register(label: str) -> UUID:
         passphrase=_CURRENT,
         profile_create_context=create_context,
         profile_decode_context=decode_context,
+        authority=pinned_operation_for_tests(),
     )
     return UUID(outcome.profile_id)
 

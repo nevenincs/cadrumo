@@ -24,7 +24,6 @@ from ..calculations.registry.governed_fact_boundary import (
     require_explicit_authority,
     validate_governed_model,
 )
-from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from .ccaa import CCAA
 from .constants import SUPPORTED_PROFILE_SCHEMA_VERSION, ProfileSchemaVersion
 from .errors import ForalRegimeError, TaxResidenceProfileError
@@ -150,11 +149,10 @@ def load_tax_residence_profile_json(
     return load_governed_model_json(TaxResidenceProfile, payload, authority=authority, strict=strict)
 
 
-def parse_tax_region(raw: str, *, authority: GovernedFactSource | None = None) -> CCAA:
+def parse_tax_region(raw: str, *, authority: GovernedFactSource) -> CCAA:
     """Parse a CLI/user tax-region token through the dated CCAA catalogue."""
     normalized = _normalize_region_token(raw)
-    selected = require_governed_fact_authority(authority, subject="CCAA catalogue")
-    catalogue = resolve_ccaa_catalogue(authority=selected)
+    catalogue = resolve_ccaa_catalogue(authority=authority)
     if catalogue.is_foral_alias(normalized):
         raise ForalRegimeError(raw)
     try:
@@ -177,7 +175,7 @@ class ResidenceTerritory(StrEnum):
     """A residence is recorded, but no recorded fact is in force on the date asked about."""
 
 
-def classify_tax_region(raw: str | None, *, authority: GovernedFactSource | None = None) -> ResidenceTerritory:
+def classify_tax_region(raw: str | None, *, authority: GovernedFactSource) -> ResidenceTerritory:
     """Classify a recorded tax-region token as common, foral or unresolved.
 
     An absent reading is common: nothing was recorded that could place the

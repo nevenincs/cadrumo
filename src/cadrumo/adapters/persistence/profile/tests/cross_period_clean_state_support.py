@@ -83,6 +83,8 @@ from cadrumo.domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 
+from .....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+
 _PROFILE_ID = "39039039-0390-4390-8390-390390390390"
 _BUCKET_ID = _PROFILE_ID
 _M390_YEAR = 2025
@@ -317,6 +319,7 @@ def _seed_member_322_filing(
     calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
+        operation=operation,
     )
 
     evidence_reference_id = f"JUST322{member_nif}"
@@ -334,7 +337,7 @@ def _seed_member_322_filing(
         member_nif=member_nif,
     )
     filing_repository = ModeloRecordCatalogueRepository()
-    filing_catalogue = filing_repository.load()
+    filing_catalogue = filing_repository.load(operation=operation)
     filing_repository.save(
         ModeloRecordCatalogue(
             records={
@@ -361,6 +364,7 @@ def _seed_member_322_filing(
                 ),
             },
         ),
+        operation=operation,
     )
     _save_member_322_observation(
         observation_repository,
@@ -575,7 +579,9 @@ def _source_observation_metadata(
         imported_record = next(
             (
                 record
-                for record in ModeloRecordCatalogueRepository().load().records.values()
+                for record in ModeloRecordCatalogueRepository()
+                .load(operation=published_authority_operation())
+                .records.values()
                 if record.work_unit_id == work_unit.work_unit_id and record.status is ModeloRecordStatus.VIGENTE
             ),
             None,
@@ -714,6 +720,7 @@ def _seed_source_filing_record_without_import_flow(
     calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
+        operation=operation,
     )
 
     filing_id = derive_filing_record_id(
@@ -722,7 +729,7 @@ def _seed_source_filing_record_without_import_flow(
         filed_by="aeat-import-test",
     )
     filing_repository = ModeloRecordCatalogueRepository()
-    filing_catalogue = filing_repository.load()
+    filing_catalogue = filing_repository.load(operation=operation)
     filing_repository.save(
         ModeloRecordCatalogue(
             records={
@@ -749,6 +756,7 @@ def _seed_source_filing_record_without_import_flow(
                 ),
             },
         ),
+        operation=operation,
     )
 
 

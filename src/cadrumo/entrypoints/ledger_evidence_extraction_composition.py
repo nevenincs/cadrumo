@@ -63,6 +63,7 @@ from ..application.ledger.structured_invoice_ports import StructuredInvoiceRecor
 from ..core.config import Settings
 from ..core.operator_action_enums import ActionEvidenceProvenance
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 def evidence_text_layer_ports() -> EvidenceTextLayerPorts:
@@ -116,6 +117,7 @@ def invoice_draft_extraction_ports(
             settings,
             evidence_ports=evidence_ports,
             evidence_input_ports=evidence_input_ports,
+            operation=operation,
         )
 
     def read_text(
@@ -178,6 +180,7 @@ def _invoice_resolve_evidence_input(
     *,
     evidence_ports: LedgerEvidencePorts,
     evidence_input_ports: EvidenceInputPorts,
+    operation: PinnedAuthorityOperation,
 ) -> EvidenceInput:
     store = AttachmentStore(objects=secure_object_repository_for_bucket(bucket_id, settings))
     if evidence_id is not None:
@@ -187,7 +190,7 @@ def _invoice_resolve_evidence_input(
             evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
                 bucket_id=bucket_id, evidence_id=evidence_id
             ),
-            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(),
+            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(operation=operation),
         )
         if reference.outcome is EvidenceReferenceOutcome.UNRESOLVED:
             raise refuse_unresolved_evidence_reference(evidence_id)
@@ -199,10 +202,10 @@ def _invoice_resolve_evidence_input(
     return resolve_attachment_evidence_input(attachment_id, store=store, ports=evidence_input_ports)
 
 
-def read_structured_invoice_record(data: bytes) -> StructuredInvoiceRecord:
+def read_structured_invoice_record(data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
     """Read a structured e-invoice's record, refusing one the e-invoice reader cannot read."""
     try:
-        return translate_parsed_einvoice(parse_einvoice_document(data))
+        return translate_parsed_einvoice(parse_einvoice_document(data, authority=authority))
     except EInvoiceXmlParseError as exc:
         raise StructuredInvoiceReadError() from exc
 

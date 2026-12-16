@@ -27,7 +27,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.renta.maritime_exemption import MaritimeWorkerFacts, ProfileCompletenessError
 from ...calculations.maritime_exemption_service import (
@@ -41,11 +41,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _DEVENGO = latest_period_end()
 
 
-@pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
-    """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def pinned_operation() -> Iterator[PinnedAuthorityOperation]:
+    """Hold the generation-pinned operation the runtime holds and hand it to the service."""
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 #: A registered taxpayer whose profile is missing what the resolution needs.
@@ -57,7 +57,7 @@ _REGISTERED_BUT_INCOMPLETE = MaritimeWorkerFacts(
 )
 
 
-def _preview_as_the_warning_path_builds_it() -> ModeloMaritimeExemptionPreview:
+def _preview_as_the_warning_path_builds_it(authority: PinnedAuthorityOperation) -> ModeloMaritimeExemptionPreview:
     """Reproduce the preview the incomplete-profile branch constructs.
 
     Built through the real resolution rather than a stub, so the result carries
@@ -70,6 +70,7 @@ def _preview_as_the_warning_path_builds_it() -> ModeloMaritimeExemptionPreview:
             annual_salary=None,
             qualifying_days=None,
             gross_navigation_income=None,
+            authority=authority,
         )
 
     cleared = MaritimeWorkerFacts(
@@ -83,13 +84,14 @@ def _preview_as_the_warning_path_builds_it() -> ModeloMaritimeExemptionPreview:
             annual_salary=None,
             qualifying_days=None,
             gross_navigation_income=None,
+            authority=authority,
             devengo_date=_DEVENGO,
         ),
         retmar_warning_error=excinfo.value,
     )
 
 
-def test_the_rerun_result_understates_mandatory_filing() -> None:
+def test_the_rerun_result_understates_mandatory_filing(pinned_operation: PinnedAuthorityOperation) -> None:
     """The rerun result is false for a registered taxpayer, by construction.
 
     Pinned so the rest of this file is not asserting a property that happens to
@@ -97,21 +99,23 @@ def test_the_rerun_result_understates_mandatory_filing() -> None:
     flag this would fail, and the preview's property would become redundant
     rather than load-bearing -- a fact worth learning from a failure.
     """
-    preview = _preview_as_the_warning_path_builds_it()
+    preview = _preview_as_the_warning_path_builds_it(pinned_operation)
 
     assert preview.result.retmar_mandatory_filing is False
 
 
-def test_the_preview_reports_mandatory_filing_from_the_original_facts() -> None:
+def test_the_preview_reports_mandatory_filing_from_the_original_facts(
+    pinned_operation: PinnedAuthorityOperation,
+) -> None:
     """The preview answers true where its own result says false."""
-    preview = _preview_as_the_warning_path_builds_it()
+    preview = _preview_as_the_warning_path_builds_it(pinned_operation)
 
     assert preview.facts.retmar_registered is True
     assert preview.retmar_mandatory_filing is True
     assert preview.retmar_mandatory_filing != preview.result.retmar_mandatory_filing
 
 
-def test_the_preview_defers_to_the_service_determination() -> None:
+def test_the_preview_defers_to_the_service_determination(pinned_operation: PinnedAuthorityOperation) -> None:
     """The preview does not restate the rule, it asks for it.
 
     Guards the shape rather than the value: the answer must agree with the
@@ -129,6 +133,7 @@ def test_the_preview_defers_to_the_service_determination() -> None:
                 annual_salary=None,
                 qualifying_days=None,
                 gross_navigation_income=None,
+                authority=pinned_operation,
                 devengo_date=_DEVENGO,
             ),
         )

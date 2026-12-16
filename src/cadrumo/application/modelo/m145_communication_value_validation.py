@@ -9,6 +9,7 @@ from decimal import InvalidOperation
 from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.errors.error_codes import resolve_error_message
 from ...core.identity.documents import IdentityError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 
@@ -18,9 +19,9 @@ _AEAT_DATE_PATTERN = re.compile(r"^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])\d{4}$")
 M145_COMPLEMENTARY_PAGE_ROLE = "modelo_145_pagina_complementaria"
 
 
-def _nif_value_shape_issue(value: str) -> str | None:
+def _nif_value_shape_issue(value: str, *, authority: GovernedFactSource) -> str | None:
     try:
-        validate_runtime_spanish_tax_id(value)
+        validate_runtime_spanish_tax_id(value, authority=authority)
     except IdentityError as exc:
         return resolve_error_message(exc)
     return None
@@ -59,7 +60,6 @@ def _money_value_shape_issue(value: str) -> str | None:
 
 
 _VALUE_SHAPE_VALIDATORS: Mapping[str, Callable[[str], str | None]] = {
-    "nif": _nif_value_shape_issue,
     "year": _year_value_shape_issue,
     "date": _date_value_shape_issue,
     "integer": _integer_value_shape_issue,
@@ -67,7 +67,7 @@ _VALUE_SHAPE_VALIDATORS: Mapping[str, Callable[[str], str | None]] = {
 }
 
 
-def m145_value_shape_issue(casilla: CasillaDefinition, value: str) -> str | None:
+def m145_value_shape_issue(casilla: CasillaDefinition, value: str, *, authority: GovernedFactSource) -> str | None:
     """Return the registry field's primitive shape refusal, preserving optional blanks."""
     stripped = value.strip()
     if not stripped:
@@ -76,6 +76,8 @@ def m145_value_shape_issue(casilla: CasillaDefinition, value: str) -> str | None
         if casilla.data_type == "text" and not casilla.required:
             return None
         return "value must not be blank"
+    if casilla.data_type == "nif":
+        return _nif_value_shape_issue(stripped, authority=authority)
     validator = _VALUE_SHAPE_VALIDATORS.get(casilla.data_type)
     return None if validator is None else validator(stripped)
 

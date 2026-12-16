@@ -344,7 +344,7 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
     assert revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert (
         ModeloRecordCatalogueRepository()
-        .load()
+        .load(operation=operation)
         .current_for(bucket_id=bucket_id, modelo="303", filing_year=2026, period=Period.from_year_and_code(2026, "2T"))
         is None
     )

@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .parser_boundary_support import MODELO_115_SYNTHETIC_FIXTURE, specimen_period
 from .verification_chain_support import (
     COMPUTED_CASILLAS_M115,
@@ -33,7 +34,7 @@ _M115_REQUIRED_CASILLAS: tuple[CasillaId, ...] = (
 _M115_CLOSURE_CASILLAS: tuple[CasillaId, ...] = (_M115_RESULTADO_CASILLA,)
 
 
-def test_verification_chain_m115_engine_recomputes_resultado() -> None:
+def test_verification_chain_m115_engine_recomputes_resultado(operation: PinnedAuthorityOperation) -> None:
     """Engine recomputes casilla 05 (resultado) from leaf inputs, casilla 03 among them.
 
     FIXTURE, NOT ORACLE: the specimen at
@@ -78,6 +79,7 @@ def test_verification_chain_m115_engine_recomputes_resultado() -> None:
         period=_SPECIMEN.code,
         label=_LABEL,
         inputs=inputs,
+        authority=operation,
     )
 
     for closure_id in _M115_CLOSURE_CASILLAS:

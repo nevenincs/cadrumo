@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from ...core.aggregation import BindingSourceKind
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     LegalRefId,
     SourceRefId,
@@ -85,7 +86,7 @@ def m369_source_issue_finding(
     return missing_oss_evidence_finding(legal_refs=legal_refs, source_refs=source_refs)
 
 
-def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision) -> bool:
+def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision, *, authority: GovernedFactSource) -> bool:
     """Read the operator's own answer on the return's no-activity row through the dated fact."""
     period = work_unit.period
     # An Exterior token such as EXT-1T files the calendar quarter it names, which carries the date.
@@ -96,7 +97,7 @@ def _declares_no_activity(work_unit: WorkUnit, target: CalculationRevision) -> b
         effective_date = period.end_date
     else:
         effective_date = date(period.filing_year, 12, 31)
-    declaration = resolve_oss_ioss_regime_catalogue(effective_date=effective_date).no_activity
+    declaration = resolve_oss_ioss_regime_catalogue(effective_date=effective_date, authority=authority).no_activity
     if declaration is None:
         return False
     for binding_id, entered in target.binding_overrides.items():
@@ -117,6 +118,7 @@ def m369_unresolved_oss_source_finding(
     work_unit: WorkUnit,
     target: CalculationRevision,
     snapshot: RegistrySnapshot,
+    authority: GovernedFactSource,
 ) -> ModeloVerificationFinding | None:
     """Block Modelo 369 verification when its OSS source remained unresolved.
 
@@ -131,7 +133,7 @@ def m369_unresolved_oss_source_finding(
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`),
     ``snapshot`` (:class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`).
     """
-    if str(work_unit.modelo) != form_for_role("iva.one_stop_shop"):
+    if str(work_unit.modelo) != form_for_role("iva.one_stop_shop", authority=authority):
         return None
     oss_bindings = m369_oss_bindings(snapshot)
     if not oss_bindings:
@@ -141,7 +143,7 @@ def m369_unresolved_oss_source_finding(
         target=target,
         legal_refs=legal_refs,
         source_refs=source_refs,
-        declares_no_activity=_declares_no_activity(work_unit, target),
+        declares_no_activity=_declares_no_activity(work_unit, target, authority=authority),
     )
 
 

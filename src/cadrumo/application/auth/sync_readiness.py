@@ -11,6 +11,7 @@ from ...core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from ...core.config import Settings, load_settings
 from ...core.identity.tax_id import same_tax_identifier
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..user_profile.projections import record_to_path_values
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .credentials import ActiveAuthProjectionSnapshot, active_auth_projection_span
@@ -75,7 +76,7 @@ def build_auth_sync_readiness(
             else {}
         )
         return project_auth_sync_readiness(
-            snapshot, values=values, settings=resolved, operator_probe_ports=operator_probe_ports
+            snapshot, values=values, settings=resolved, operator_probe_ports=operator_probe_ports, authority=operation
         )
 
 
@@ -85,6 +86,7 @@ def project_auth_sync_readiness(
     values: Mapping[str, str],
     settings: Settings,
     operator_probe_ports: OperatorProbePorts,
+    authority: GovernedFactSource,
 ) -> AuthSyncReadiness:
     """Evaluate witnessed profile facts with the same credential rules used by login."""
     resolved = settings
@@ -101,7 +103,7 @@ def project_auth_sync_readiness(
     if kind is AuthProviderKind.CERTIFICATE:
         _certificate_readiness(snapshot, resolved, operator_probe_ports, require)
     elif kind is AuthProviderKind.CLAVE_MOVIL or kind is AuthProviderKind.CLAVE_PERMANENTE:
-        route = _clave_readiness(snapshot, kind, facts, resolved, operator_probe_ports, require)
+        route = _clave_readiness(snapshot, kind, facts, resolved, operator_probe_ports, require, authority=authority)
     return AuthSyncReadiness(
         provider=kind.value if kind is not None else "",
         route=route,
@@ -147,12 +149,14 @@ def _clave_readiness(
     resolved: Settings,
     operator_probe_ports: OperatorProbePorts,
     require: _RequirementSink,
+    *,
+    authority: GovernedFactSource,
 ) -> str:
     route = ""
     credentials = resolve_clave_credentials(kind, settings=resolved, facts=facts)
     if credentials is None:
         raise ValueError("Cl@ve credential resolver returned no credentials")
-    classification = operator_probe_ports.clave_identity.classify(credentials.dni_nie)
+    classification = operator_probe_ports.clave_identity.classify(credentials.dni_nie, authority=authority)
     valid_identity = bool(credentials.dni_nie) and not isinstance(classification, ClaveIdentityFailure)
     # The Cl@ve identity is the profile's tax identifier, so an absent identity
     # is the missing tax identifier already required above and is not asked for

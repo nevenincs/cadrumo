@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.auth.credentials import resolve_active_provider_kind
 from .....application.auth.operator import configure_operator_auth
@@ -35,6 +36,7 @@ def profile_operation(tmp_path: Path) -> Iterator[PinnedAuthorityOperation]:
             passphrase=_CREDENTIAL_INPUT,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         yield operation
 
@@ -138,6 +140,7 @@ def test_profile_intent_cannot_fall_through_to_another_operational_method(profil
         path="auth.provider",
         value="clave_permanente",
         profile_decode_context=profile_operation.profile_decode_context(),
+        authority=profile_operation,
     )
     assert workflow_state_repository().load().auth.provider == "certificate"
     assert (
@@ -194,6 +197,7 @@ def test_a_deliberately_cleared_route_is_not_repopulated(profile_operation) -> N
         path="auth.clave_movil_route",
         value="",
         profile_decode_context=profile_operation.profile_decode_context(),
+        authority=profile_operation,
     )
     configure_operator_auth(
         "clave_movil", operator_scope_ports=build_operator_scope_ports(), operation=profile_operation

@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -31,6 +32,7 @@ from ....application.modelo.edit_models import (
 )
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.renta_inmueble_bindings import renta_inmueble_columns
@@ -103,7 +105,7 @@ def _facts(year: int, *, vigor: int | None) -> tuple[UserProfileFact, ...]:
     )
 
 
-def _calculated(renta: SeededOperatorWork, year: int) -> CalculationRevision:
+def _calculated(renta: SeededOperatorWork, year: int, *, operation: PinnedAuthorityOperation) -> CalculationRevision:
     ledger = renta.ports.transaction_repository
     assert isinstance(ledger, TransactionCatalogueRepository)
     ledger.save(
@@ -116,8 +118,10 @@ def _calculated(renta: SeededOperatorWork, year: int) -> CalculationRevision:
                     business_classification=BusinessClassification.PERSONAL,
                 )
                 for month in range(4, 13)
-            )
-        )
+            ),
+            authority=operation,
+        ),
+        operation=operation,
     )
     # The negative bases and savings balances pending from earlier years are other carries; stating them opens
     # the calculation.
@@ -155,7 +159,7 @@ def test_the_flat_at_disposal_before_its_lease_imputes_the_manual_amount_on_its_
             tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_facts(year, vigor=year)
         ) as renta,
     ):
-        head = _calculated(renta, year)
+        head = _calculated(renta, year, operation=pinned_operation_for_tests())
         days = (date(year, 3, 31) - date(year, 1, 1)).days + 1
         expected = (_VALUE * _REDUCED * days / _YEAR_DAYS).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -180,7 +184,7 @@ def test_an_unstated_valuation_year_withholds_the_imputed_income_with_a_note(tmp
             tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_facts(year, vigor=None)
         ) as renta,
     ):
-        head = _calculated(renta, year)
+        head = _calculated(renta, year, operation=pinned_operation_for_tests())
 
         assert _row_value(head, _column(renta, RentaInmuebleRowField.RENTA_IMPUTADA)) is None
         assert any(

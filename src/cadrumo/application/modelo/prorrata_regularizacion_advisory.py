@@ -363,7 +363,7 @@ def _missing_carry_diagnostics(
 
     try:
         register = require_prorrata_register_coordinates_current(
-            prorrata_register_repository.load(),
+            prorrata_register_repository.load(operation=operation),
             operation=operation,
         )
     except ProrrataRegisterError as exc:
@@ -375,10 +375,11 @@ def _missing_carry_diagnostics(
         ledger_rollup=ledger_rollup,
         declared_volume_total=declared_volume_total if declarations_present else None,
         declared_volume_con_derecho=declared_volume_con_derecho if declarations_present else None,
+        authority=operation,
     )
     diagnostic = build_prorrata_missing_provisional_advisory(
         applicability=applicability,
-        provisional_resolution=register.resolve_provisional(filing_year),
+        provisional_resolution=register.resolve_provisional(filing_year, authority=operation),
         ejercicio=filing_year,
         revision=revision,
     )

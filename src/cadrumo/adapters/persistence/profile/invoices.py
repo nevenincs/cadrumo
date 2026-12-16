@@ -42,8 +42,9 @@ from ....core.secure_object_write import (
 )
 from ....core.time.clock import now
 from ....core.type_guards import is_object_mapping
-from ....domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo, require_explicit_authority
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.catalogue import (
     InvoiceCatalogue,
     StoredInvoiceCatalogue,
@@ -199,7 +200,6 @@ class InvoiceCatalogueRepository:
         *,
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
-        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind to a profile bucket's secure-object store, or an injected one.
 
@@ -207,10 +207,8 @@ class InvoiceCatalogueRepository:
             bucket_id: Profile bucket whose encrypted store backs this repository;
                 resolved from the active session when ``None``.
             objects: Optional injected secure-object repository (testing seam).
-            authority: Optional explicit governed-fact source bound to this repository.
         """
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
-        self._authority = authority
         if bucket_id is not None and not (self._bucket_id is not None and self._bucket_id):
             raise InvoicePersistenceError(
                 translated_message="application.workflow.errors.no_active_profile_bucket",
@@ -224,12 +222,6 @@ class InvoiceCatalogueRepository:
         # The catalogue of the newest whole read and the revision it was read at:
         # the base a whole-catalogue write derived from that read is diffed against.
         self._read: tuple[str, InvoiceCatalogue] | None = None
-
-    def _resolve_authority(self, authority: GovernedFactSource | None = None) -> GovernedFactSource:
-        selected = authority if authority is not None else self._authority
-        if selected is not None:
-            return require_explicit_authority(selected, subject="InvoiceCatalogueRepository")
-        return require_governed_fact_authority(None, subject="InvoiceCatalogueRepository")
 
     @property
     def bucket_id(self) -> str | None:
@@ -298,7 +290,7 @@ class InvoiceCatalogueRepository:
                 context={"bucket_id": bound, "foreign_bucket_ids": ",".join(foreign), "direction": direction},
             )
 
-    def load(self, *, authority: GovernedFactSource | None = None) -> InvoiceCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
         """Return the persisted catalogue, assembled from the stored invoice rows.
 
         Every invoice is validated in full. An empty catalogue is returned when
@@ -311,19 +303,18 @@ class InvoiceCatalogueRepository:
             :class:`~adapters.persistence.storage.errors.EnvelopeVersionError`:
                 If a row's envelope schema version is not the current one.
         """
-        selected = self._resolve_authority(authority)
         invoice_ids = self._stored_invoice_ids()
-        with invoice_validation_pass(selected) as memo:
-            rows = self._stored_rows(invoice_ids, authority=selected, memo=memo)
+        with invoice_validation_pass(operation) as memo:
+            rows = self._stored_rows(invoice_ids, authority=operation, memo=memo)
             catalogue = _catalogue_of(
                 _in_index_order(invoice_ids, {key: row[0] for key, row in rows.items()}),
-                authority=selected,
+                authority=operation,
                 memo=memo,
             )
         self._assert_catalogue_bucket(catalogue, direction="read from")
         return catalogue
 
-    def load_authenticated(self, *, authority: GovernedFactSource | None = None) -> StoredInvoiceCatalogue:
+    def load_authenticated(self, *, operation: PinnedAuthorityOperation) -> StoredInvoiceCatalogue:
         """Return the stored invoices for a read that validates only what it returns.
 
         The read-only inspection path. Invariants that make it sound, each
@@ -348,13 +339,13 @@ class InvoiceCatalogueRepository:
             InvoicePersistenceError: A stored invoice is attributed to another
                 bucket.
         """
-        return self._authenticated(self._stored_invoice_ids(), authority=authority)
+        return self._authenticated(self._stored_invoice_ids(), operation=operation)
 
     def load_authenticated_by_ids(
         self,
         invoice_ids: Iterable[str],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> StoredInvoiceCatalogue:
         """Return the stored invoices among ``invoice_ids`` for a read that validates only what it returns.
 
@@ -363,7 +354,7 @@ class InvoiceCatalogueRepository:
         does not hold is absent from the result.
         """
         self.require_row_layout()
-        return self._authenticated(tuple(dict.fromkeys(invoice_ids)), named_by_index=False, authority=authority)
+        return self._authenticated(tuple(dict.fromkeys(invoice_ids)), named_by_index=False, operation=operation)
 
     def invoice_page(
         self,
@@ -386,14 +377,13 @@ class InvoiceCatalogueRepository:
         invoice_ids: Sequence[str],
         *,
         named_by_index: bool = True,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> StoredInvoiceCatalogue:
         """Decode the rows of ``invoice_ids`` as authenticated records, in the order given.
 
         Ids the index named must each have a row. Ids a caller named are
         answered with the rows held: one removed since it was named is absent.
         """
-        selected = self._resolve_authority(authority)
         records: dict[str, Mapping[str, object]] = {}
         for record in self._stored_records(invoice_ids):
             document = decode_governed_envelope_payload(
@@ -403,7 +393,7 @@ class InvoiceCatalogueRepository:
                 expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
                 expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
                 model_type=_AuthenticatedInvoiceRecord,
-                authority=selected,
+                authority=operation,
                 recursive=False,
             ).root
             invoice_id = document.get("invoice_id")
@@ -415,7 +405,7 @@ class InvoiceCatalogueRepository:
             if named_by_index
             else {invoice_id: records[invoice_id] for invoice_id in invoice_ids if invoice_id in records}
         )
-        catalogue = decode_authenticated_invoice_catalogue(ordered, authority=selected)
+        catalogue = decode_authenticated_invoice_catalogue(ordered, authority=operation)
         self._refuse_foreign_buckets(catalogue.attributed_bucket_ids(), direction="read from")
         return catalogue
 
@@ -423,7 +413,7 @@ class InvoiceCatalogueRepository:
         self,
         invoice_ids: Iterable[str],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> InvoiceCatalogue:
         """Return the stored invoices among ``invoice_ids``, reading only their rows.
 
@@ -431,13 +421,12 @@ class InvoiceCatalogueRepository:
         hold is simply absent from the result.
         """
         self.require_row_layout()
-        selected = self._resolve_authority(authority)
         named = sorted(set(invoice_ids))
-        with invoice_validation_pass(selected) as memo:
-            rows = self._stored_rows(named, authority=selected, memo=memo)
+        with invoice_validation_pass(operation) as memo:
+            rows = self._stored_rows(named, authority=operation, memo=memo)
             catalogue = _catalogue_of(
                 {key: rows[key][0] for key in named if key in rows},
-                authority=selected,
+                authority=operation,
                 memo=memo,
             )
         self._assert_catalogue_bucket(catalogue, direction="read from")
@@ -477,7 +466,7 @@ class InvoiceCatalogueRepository:
         with self._objects.guarded_session_scope() as session:
             return indexed_invoice_ids_with_prefix(session, prefix)
 
-    def save(self, catalogue: InvoiceCatalogue, *, authority: GovernedFactSource | None = None) -> None:
+    def save(self, catalogue: InvoiceCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Make the stored invoices exactly those of ``catalogue``, in one transaction.
 
         Only the rows that differ from what is stored are written or removed.
@@ -486,13 +475,12 @@ class InvoiceCatalogueRepository:
 
         Args:
             catalogue: The :class:`InvoiceCatalogue` to persist.
-            authority: Optional explicit governed-fact source.
+            operation: Pinned operation whose authority validates the invoices.
         """
-        selected = self._resolve_authority(authority)
-        self._ensure_row_layout(authority=selected)
+        self._ensure_row_layout(operation=operation)
         self._assert_catalogue_bucket(catalogue, direction="saved through")
         self._apply(
-            self._diff(self.load(authority=selected), catalogue, expected_revision_id=None, authority=selected),
+            self._diff(self.load(operation=operation), catalogue, expected_revision_id=None, authority=operation),
             (),
         )
         _log.debug("saved invoice catalogue (%d invoices)", len(catalogue.invoices))
@@ -501,7 +489,7 @@ class InvoiceCatalogueRepository:
         self,
         mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> InvoiceCatalogue:
         """Apply ``mutation`` to the stored catalogue as one guarded unit of work.
 
@@ -517,7 +505,7 @@ class InvoiceCatalogueRepository:
         Args:
             mutation: Builds the next catalogue from the current one. Raising
                 refuses the whole mutation, unretried.
-            authority: Optional explicit governed-fact source.
+            operation: Pinned operation whose authority validates the invoices.
 
         Returns:
             The catalogue as written.
@@ -525,15 +513,14 @@ class InvoiceCatalogueRepository:
         Core types:
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-        selected = self._resolve_authority(authority)
         attempts = 4
         for attempt in range(attempts):
-            current, revision_id = self.load_revisioned(authority=selected)
+            current, revision_id = self.load_revisioned(operation=operation)
             updated = mutation(current)
             self._assert_catalogue_bucket(updated, direction="saved through")
             try:
                 self._apply(
-                    self._diff(current, updated, expected_revision_id=revision_id, authority=selected),
+                    self._diff(current, updated, expected_revision_id=revision_id, authority=operation),
                     (),
                 )
             except SecureObjectRevisionConflictError:
@@ -544,7 +531,7 @@ class InvoiceCatalogueRepository:
             return updated
         raise AssertionError("invoice mutation made no attempt")
 
-    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[InvoiceCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
         """Return the catalogue and the revision it was read at.
 
         The revision changes whenever any invoice row is added, rewritten or
@@ -552,10 +539,9 @@ class InvoiceCatalogueRepository:
         read prove no row changed while the catalogue was assembled. A
         changing catalogue is read again, then refused.
         """
-        selected = self._resolve_authority(authority)
         for _attempt in range(3):
             before = self.load_revision()
-            catalogue = self.load(authority=selected)
+            catalogue = self.load(operation=operation)
             if before == self.load_revision():
                 self._read = (before, catalogue)
                 return catalogue, before
@@ -586,7 +572,7 @@ class InvoiceCatalogueRepository:
         catalogue: InvoiceCatalogue,
         *,
         expected_revision_id: str,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> InvoiceRowBatch:
         """Return what turns the catalogue read at ``expected_revision_id`` into ``catalogue``, uncommitted.
 
@@ -595,13 +581,12 @@ class InvoiceCatalogueRepository:
 
         Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-        selected = self._resolve_authority(authority)
         self._assert_catalogue_bucket(catalogue, direction="saved through")
         return self._diff(
-            self._read_at(expected_revision_id, authority=selected),
+            self._read_at(expected_revision_id, operation=operation),
             catalogue,
             expected_revision_id=expected_revision_id,
-            authority=selected,
+            authority=operation,
         )
 
     def save_with_secure_object_writes(
@@ -610,7 +595,7 @@ class InvoiceCatalogueRepository:
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit a guarded catalogue change and sibling writes together.
 
@@ -621,9 +606,8 @@ class InvoiceCatalogueRepository:
         Core types:
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-        selected = self._resolve_authority(authority)
         self._apply(
-            self.row_batch(catalogue, expected_revision_id=expected_revision_id, authority=selected),
+            self.row_batch(catalogue, expected_revision_id=expected_revision_id, operation=operation),
             extra_writes,
         )
         _log.debug(
@@ -637,7 +621,7 @@ class InvoiceCatalogueRepository:
         opened: Sequence[Invoice],
         written: Sequence[Invoice],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[SecureObjectWrite, ...]:
         """Return the uncommitted writes turning the ``opened`` invoices into ``written``, each guarded on its row.
 
@@ -651,13 +635,12 @@ class InvoiceCatalogueRepository:
                 stored as it was opened.
             InvoicePersistenceError: ``written`` adds, drops or re-dates an invoice.
         """
-        selected = self._resolve_authority(authority)
-        self._ensure_row_layout(authority=selected)
+        self._ensure_row_layout(operation=operation)
         opened_by_id = {invoice.invoice_id: invoice for invoice in opened}
         if len(opened_by_id) != len(opened) or {invoice.invoice_id for invoice in written} != set(opened_by_id):
             raise InvoicePersistenceError("a row edit must write back exactly the invoices it opened")
         self._refuse_foreign_buckets((invoice.bucket_id for invoice in written), direction="saved through")
-        stored = self._stored_rows(sorted(opened_by_id), authority=selected)
+        stored = self._stored_rows(sorted(opened_by_id), authority=operation)
         changed: list[tuple[Invoice, str | None]] = []
         for invoice in written:
             held = stored.get(invoice.invoice_id)
@@ -668,14 +651,14 @@ class InvoiceCatalogueRepository:
             if invoice.issued_at != held[0].issued_at:
                 raise InvoicePersistenceError("a row edit must keep the issue date of the invoice it opened")
             changed.append((invoice, held[1]))
-        return _row_writes(changed, authority=selected)
+        return _row_writes(changed, authority=operation)
 
     def insert_with_secure_object_writes(
         self,
         invoices: Sequence[Invoice],
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Add new invoices and sibling writes in one transaction, without reading the catalogue.
 
@@ -688,11 +671,10 @@ class InvoiceCatalogueRepository:
         """
         if not invoices:
             raise InvoicePersistenceError("an invoice insert requires at least one invoice")
-        selected = self._resolve_authority(authority)
-        self._ensure_row_layout(authority=selected)
+        self._ensure_row_layout(operation=operation)
         self._refuse_foreign_buckets((invoice.bucket_id for invoice in invoices), direction="saved through")
         added = tuple(invoices)
-        writes = _row_writes(((invoice, ABSENT_SECURE_OBJECT_REVISION_ID) for invoice in added), authority=selected)
+        writes = _row_writes(((invoice, ABSENT_SECURE_OBJECT_REVISION_ID) for invoice in added), authority=operation)
 
         def index_rows(session: Connection) -> None:
             insert_invoice_index_rows(session, added)
@@ -707,7 +689,7 @@ class InvoiceCatalogueRepository:
         opened: Invoice,
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Remove one invoice and commit sibling writes in one transaction, reading only its row.
 
@@ -715,9 +697,8 @@ class InvoiceCatalogueRepository:
             SecureObjectRevisionConflictError: The invoice is no longer stored
                 as it was opened.
         """
-        selected = self._resolve_authority(authority)
-        self._ensure_row_layout(authority=selected)
-        held = self._stored_rows((opened.invoice_id,), authority=selected).get(opened.invoice_id)
+        self._ensure_row_layout(operation=operation)
+        held = self._stored_rows((opened.invoice_id,), authority=operation).get(opened.invoice_id)
         if held is None or held[0] != opened:
             raise _changed_since_read("an invoice changed since it was opened")
 
@@ -751,7 +732,7 @@ class InvoiceCatalogueRepository:
         self,
         revision_id: str,
         *,
-        authority: GovernedFactSource | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> InvoiceCatalogue:
         """Return the catalogue as it stood at ``revision_id``, or as it stands now when that is not held.
 
@@ -760,7 +741,7 @@ class InvoiceCatalogueRepository:
         """
         if self._read is not None and self._read[0] == revision_id:
             return self._read[1]
-        catalogue, _current_revision_id = self.load_revisioned(authority=authority)
+        catalogue, _current_revision_id = self.load_revisioned(operation=operation)
         return catalogue
 
     def _diff(
@@ -838,7 +819,7 @@ class InvoiceCatalogueRepository:
                 rows[invoice.invoice_id] = (invoice, str(record.revision_id))
         return rows
 
-    def _ensure_row_layout(self, *, authority: GovernedFactSource | None = None) -> None:
+    def _ensure_row_layout(self, *, operation: PinnedAuthorityOperation) -> None:
         """Give a store whose invoices have no index rows its rows and index, once.
 
         A store that already has index rows needs nothing, which one index
@@ -851,14 +832,14 @@ class InvoiceCatalogueRepository:
             return
         if self._holds_unindexed_objects():
             try:
-                self._adopt_stored_objects(authority=authority)
+                self._adopt_stored_objects(operation=operation)
             except (SecureObjectRevisionConflictError, IntegrityError):
                 # Another writer gave the store its rows first; anything else is still unindexed.
                 if self._holds_unindexed_objects():
                     raise
         self._row_layout_ready = True
 
-    def adopt_stored_layout(self, *, authority: GovernedFactSource | None = None) -> None:
+    def adopt_stored_layout(self, *, operation: PinnedAuthorityOperation) -> None:
         """Bring the stored invoices to the current layout: one row and one index entry each.
 
         One transaction that commits only when the index names exactly the
@@ -866,15 +847,14 @@ class InvoiceCatalogueRepository:
         before the number lookup its lookups. A store already adopted costs
         one probe per part.
         """
-        self._ensure_row_layout(authority=authority)
+        self._ensure_row_layout(operation=operation)
         if self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP,))[_NUMBERS_BUILT_LOOKUP]:
             return
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
-        selected = self._resolve_authority(authority)
         with self._objects.guarded_session_scope() as session:
             stored = sorted(indexed_invoice_ids(session))
-        invoices = [invoice for invoice, _ in self._stored_rows(stored, authority=selected).values()]
+        invoices = [invoice for invoice, _ in self._stored_rows(stored, authority=operation).values()]
 
         def write_lookups(session: Connection) -> None:
             # The rows were read before this transaction began: one removed since is
@@ -919,7 +899,7 @@ class InvoiceCatalogueRepository:
             held = select(secure_objects_table.c.id).where(secure_objects_table.c.namespace == _NAMESPACE).limit(1)
             return session.execute(held).first() is not None
 
-    def _adopt_stored_objects(self, *, authority: GovernedFactSource | None = None) -> None:
+    def _adopt_stored_objects(self, *, operation: PinnedAuthorityOperation) -> None:
         """Turn the stored catalogue document into invoice rows and index every stored invoice, in one transaction.
 
         The document is removed in the transaction that writes its invoices as
@@ -931,10 +911,9 @@ class InvoiceCatalogueRepository:
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_records import SecureObjectDeletion
 
-        selected = self._resolve_authority(authority)
         document: InvoiceCatalogue | None = None
         rows: dict[str, Invoice] = {}
-        with invoice_validation_pass(selected) as memo:
+        with invoice_validation_pass(operation) as memo:
             for record in self._objects.list_records(
                 _NAMESPACE,
                 expected_class=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
@@ -948,7 +927,7 @@ class InvoiceCatalogueRepository:
                         expected_classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
                         expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
                         model_type=InvoiceCatalogue,
-                        authority=selected,
+                        authority=operation,
                         validator=lambda catalogue, auth: validate_invoice_catalogue(
                             catalogue,
                             authority=auth,
@@ -957,7 +936,7 @@ class InvoiceCatalogueRepository:
                         recursive=False,
                     )
                 else:
-                    invoice = _decode_invoice(record.payload, authority=selected, memo=memo)
+                    invoice = _decode_invoice(record.payload, authority=operation, memo=memo)
                     rows[invoice.invoice_id] = invoice
         listed = dict(document.invoices) if document is not None else {}
         for invoice_id, invoice in listed.items():
@@ -967,7 +946,7 @@ class InvoiceCatalogueRepository:
         self._refuse_foreign_buckets((invoice.bucket_id for invoice in ordered), direction="read from")
         expected_digest = invoice_membership_digest(invoice.invoice_id for invoice in ordered)
         writes = tuple(
-            _row_write(invoice, expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID, authority=selected)
+            _row_write(invoice, expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID, authority=operation)
             for invoice_id, invoice in listed.items()
             if invoice_id not in rows
         )

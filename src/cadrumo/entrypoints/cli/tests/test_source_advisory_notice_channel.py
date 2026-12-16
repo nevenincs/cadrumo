@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
-from ....application.actividad_asset.tests.ledger_support import MemoryLedger, acquisition_transaction
+from ....application.actividad_asset.tests.ledger_support import acquisition_transaction
 from ....application.aggregation.iva_ledger import IvaLedgerAggregationIssue, IvaLedgerAggregationIssueReason
 from ....application.aggregation.modelo_bindings_iva import selected_scope_iva_evidence_diagnostics
 from ....application.aggregation.source_mesh import CalculationSourceDiagnostic, CalculationSourceRow
+from ....application.aggregation.tests.ledger_source_mesh_support import InMemoryTransactionCatalogueRepository
 from ....application.aggregation.tests.received_invoice_withholding_support import InvoiceReader
 from ....application.modelo.diagnostic_row_subjects import with_row_subjects
 from ....application.modelo.value_presentation import format_casilla_value
@@ -19,13 +20,12 @@ from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation, tr
 from ....core.json_contract import NoticeSeverity
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..modelo_rendering import source_diagnostic_notice
 from ..modelo_work_calculate_cli import work_calculate_source_advisory_output
-
-if TYPE_CHECKING:
-    from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -35,6 +35,14 @@ _MESSAGE = (
     "'iva.anual.repercutido.super-reducido' (420.00) reaches no rate box"
 )
 _REMEDY = "Record the IVA rate on the ledger rows that lack one, then recalculate"
+
+
+def _ledger(*rows: Transaction, authority: GovernedFactSource) -> InMemoryTransactionCatalogueRepository:
+    ledger = InMemoryTransactionCatalogueRepository(bucket_id="source-advisory-notice")
+    ledger.save(
+        TransactionCatalogue.from_transactions(rows, authority=authority), operation=pinned_operation_for_tests()
+    )
+    return ledger
 
 
 def _rate_box_diagnostic() -> CalculationSourceDiagnostic:
@@ -198,8 +206,9 @@ def test_ten_movements_without_an_invoice_are_one_advisory_naming_each_movement(
     )
     diagnostics = with_row_subjects(
         selected_scope_iva_evidence_diagnostics(issues, resolver_id="ledger_iva"),
-        transactions=cast("TransactionCatalogueRepositoryProtocol", MemoryLedger(*movements)),
+        transactions=_ledger(*movements, authority=pinned_operation_for_tests()),
         invoices=InvoiceReader(InvoiceCatalogue(invoices={})),
+        operation=pinned_operation_for_tests(),
     )
 
     with override_settings(cadrumo_output_language="es"):

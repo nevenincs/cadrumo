@@ -17,7 +17,8 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.form_codes import form_for_role
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.schema import RegistrySnapshot
 from ..calculations.registry.schema_references import SourceReference
 from ..justificante.schema import Justificante
@@ -60,13 +61,13 @@ def validate_calculation_revision_aggregate(
     revision: CalculationRevision,
     *,
     context: CalculationRevisionAggregateContext,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ValidatedM303RectificativaEvidence | None:
     """Validate one amendment :class:`~CalculationRevision` against its parent and evidence chain."""
     identity = _rectificativa_identity(revision)
     if identity is None:
         return None
-    selected_authority = require_governed_fact_authority(authority, subject="M303 rectificativa revision validation")
+    selected_authority = require_explicit_authority(authority, subject="M303 rectificativa revision validation")
     work_unit = _require_parent_work_unit(revision, context)
     if work_unit.modelo != form_for_role("iva.periodic", authority=selected_authority):
         if identity.m303_rectificativa_motive is not None:

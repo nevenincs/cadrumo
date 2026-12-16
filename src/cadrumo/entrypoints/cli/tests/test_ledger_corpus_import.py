@@ -7,6 +7,7 @@ import pytest
 from click.testing import Result
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.models import TransactionCatalogue
 from ...tests.ledger_corpus_support import (
     LEDGER_CORPUS_FILES,
@@ -88,9 +89,9 @@ def test_an_imported_file_never_reads_the_whole_ledger(
     loads: list[str] = []
     load = TransactionCatalogueRepository.load
 
-    def counting(self: TransactionCatalogueRepository) -> TransactionCatalogue:
+    def counting(self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         loads.append(self.bucket_id)
-        return load(self)
+        return load(self, operation=operation)
 
     monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
     result = invoke_corpus_cli(

@@ -222,8 +222,8 @@ def test_the_support_matrix_has_one_entry_per_modelo(operation: PinnedAuthorityO
     assert all(entry.supported_revision_ids for entry in result.entries)
 
 
-def test_the_ledger_categories_are_the_catalogued_vocabularies() -> None:
-    result = catalogue.read_ledger_categories()
+def test_the_ledger_categories_are_the_catalogued_vocabularies(operation: PinnedAuthorityOperation) -> None:
+    result = catalogue.read_ledger_categories(operation=operation)
 
     assert result.income_requires_category is False
     assert result.families and all(family.category_ids for family in result.families)

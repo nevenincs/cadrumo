@@ -11,22 +11,24 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..engine import build_export_plan
 from ..records import TabName
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-def _m130_plan():
+def _m130_plan(*, authority: GovernedFactSource):
     snapshot = published_snapshot("130", filing_year=2025, period="1T", on=date(2025, 4, 1))
-    return build_export_plan(snapshot)
+    return build_export_plan(snapshot, authority=authority)
 
 
 def test_engine_emits_section_headers_and_start_final_anchors() -> None:
-    plan = _m130_plan()
+    plan = _m130_plan(authority=pinned_operation_for_tests())
 
     # Section headers: at least one, each pointing at a column-A label cell.
     assert plan.section_headers

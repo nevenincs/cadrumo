@@ -33,9 +33,13 @@ def _label(path: str) -> str:
     return tr(profile_field_label_key(section_key, field_key))
 
 
-def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it() -> None:
+def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
-        projection_for_taxpayer({"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF)
+        projection_for_taxpayer(
+            {"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF, authority=operation
+        )
 
     detail = build_operation_error_detail(raised.value)
 
@@ -54,11 +58,14 @@ def test_a_stored_wrong_nif_refuses_the_read_naming_the_field_and_offering_it() 
     assert label in detail.refusal_words
 
 
-def test_a_stored_label_in_a_closed_vocabulary_refuses_the_read_naming_that_field() -> None:
+def test_a_stored_label_in_a_closed_vocabulary_refuses_the_read_naming_that_field(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
         projection_for_taxpayer(
             {"identity.tax_id": _VALID_NIF, "taxpayer_type.irpf_income_categories": "Actividad económica"},
             tax_id_default=_VALID_NIF,
+            authority=operation,
         )
 
     detail = build_operation_error_detail(raised.value)
@@ -81,7 +88,7 @@ def test_an_edit_its_question_refuses_is_refused_with_a_typed_reason(
     operation: PinnedAuthorityOperation, path: str, value: str, kind: ProfileFieldValueRefusalKind
 ) -> None:
     with pytest.raises(ProfileFieldValueRefusedError) as raised:
-        validate_profile_field_answer(build_setup_flow(operation), path=path, value=value)
+        validate_profile_field_answer(build_setup_flow(operation), path=path, value=value, authority=operation)
 
     assert raised.value.kind is kind
     assert raised.value.path == path
@@ -97,7 +104,10 @@ def test_an_edit_its_question_refuses_is_refused_with_a_typed_reason(
 def test_the_choice_refusal_lists_the_answers_in_words(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileFieldValueRefusedError) as raised:
         validate_profile_field_answer(
-            build_setup_flow(operation), path="taxpayer_type.irpf_income_categories", value="Actividad económica"
+            build_setup_flow(operation),
+            path="taxpayer_type.irpf_income_categories",
+            value="Actividad económica",
+            authority=operation,
         )
 
     detail = build_operation_error_detail(raised.value)
@@ -113,20 +123,26 @@ def test_the_choice_refusal_lists_the_answers_in_words(operation: PinnedAuthorit
 def test_admitted_answers_return_their_canonical_form(operation: PinnedAuthorityOperation) -> None:
     flow = build_setup_flow(operation)
 
-    assert validate_profile_field_answer(flow, path="identity.tax_id", value=_VALID_NIF) == _VALID_NIF
+    assert (
+        validate_profile_field_answer(flow, path="identity.tax_id", value=_VALID_NIF, authority=operation) == _VALID_NIF
+    )
     assert (
         validate_profile_field_answer(
-            flow, path="taxpayer_type.irpf_income_categories", value="trabajo, actividad_economica"
+            flow, path="taxpayer_type.irpf_income_categories", value="trabajo, actividad_economica", authority=operation
         )
         == "actividad_economica,trabajo"
     )
-    assert validate_profile_field_answer(flow, path="identity.tax_id", value="  ") == "  "
-    assert validate_profile_field_answer(flow, path="contact.contact_person_phone", value="x") == "x"
+    assert validate_profile_field_answer(flow, path="identity.tax_id", value="  ", authority=operation) == "  "
+    assert (
+        validate_profile_field_answer(flow, path="contact.contact_person_phone", value="x", authority=operation) == "x"
+    )
 
 
-def test_the_step_is_worded_in_the_language_it_is_asked_for() -> None:
+def test_the_step_is_worded_in_the_language_it_is_asked_for(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileFactUnreadableFieldError) as raised:
-        projection_for_taxpayer({"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF)
+        projection_for_taxpayer(
+            {"identity.tax_id": _WRONG_CHECK_LETTER_NIF}, tax_id_default=_VALID_NIF, authority=operation
+        )
 
     step = raised.value.operation_next_step(OutputLanguage.ES)
 

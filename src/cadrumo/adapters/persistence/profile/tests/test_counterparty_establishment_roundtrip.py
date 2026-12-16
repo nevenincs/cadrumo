@@ -76,7 +76,7 @@ def _fully_populated_fact(*, operation: PinnedAuthorityOperation) -> ConfirmedCo
         tax_identifier="B00015016",
         territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
         asserted_by="operator@example.test",
-        identification_state=require_eu_member_state("FR"),
+        identification_state=require_eu_member_state("FR", authority=operation),
         note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
         asserted_at=_ASSERTED_AT,
         operation=operation,
@@ -93,13 +93,15 @@ def test_establishment_fact_roundtrips_through_encrypted_storage(
 
     # A fresh repository handle: the record is genuinely re-read from storage
     # rather than returned from state the writing handle still held.
-    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
 
     assert loaded == original
     assert loaded is not None
     assert loaded.territorial_scope == IvaTerritorialScope.from_registry("es_canarias")
     assert loaded.source is ClassifierInputSource.OPERATOR_ASSERTION
-    assert loaded.identification_state == require_eu_member_state("FR")
+    assert loaded.identification_state == require_eu_member_state("FR", authority=operation)
     # The two axes survived as the DIFFERENT facts they are: nothing collapsed
     # the registration onto the territory beside it.
     assert loaded.territorial_scope != IvaTerritorialScope.from_registry("eu_member")
@@ -157,12 +159,17 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
     # surgery must still load, or a refusal below could come from the surgery
     # rather than from the missing field.
     _rewrite(envelope)
-    assert CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key) is not None
+    assert (
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
+        is not None
+    )
 
     # A record narrowed to its identification is legitimate and must survive.
     del stored["territorial_scope"]
     _rewrite(envelope)
-    narrowed = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+    narrowed = CounterpartyEstablishmentRepository(objects=secure_objects).load(
+        original.counterparty_key, operation=operation
+    )
     assert narrowed is not None, "a record answering only the identification is legitimate"
     assert narrowed.territorial_scope is None
     assert narrowed.identification_state is not None
@@ -172,7 +179,7 @@ def test_persisted_fact_answering_neither_question_is_refused_at_load(
     _rewrite(envelope)
 
     with pytest.raises(CounterpartyEstablishmentPersistenceError) as refusal:
-        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
     assert isinstance(refusal.value.__cause__, ValidationError)
 
 
@@ -211,7 +218,7 @@ def test_persisted_fact_relabelled_as_document_evidence_is_refused_at_load(
     )
 
     with pytest.raises(CounterpartyEstablishmentPersistenceError) as refusal:
-        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
+        CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key, operation=operation)
     assert isinstance(refusal.value.__cause__, ValidationError)
 
 

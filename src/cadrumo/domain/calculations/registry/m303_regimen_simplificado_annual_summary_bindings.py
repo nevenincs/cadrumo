@@ -21,6 +21,7 @@ from .schema_input_kind import InputKind
 from .schema_surfaces import CasillaDefinition
 
 if TYPE_CHECKING:
+    from .governed_fact_scope import GovernedFactSource
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
@@ -171,7 +172,9 @@ def _source_read_count_failure(selector: M303RegimenSimplificadoAnnualSummaryPro
     )
 
 
-def validate_m303_regimen_simplificado_annual_summary_binding(binding: BindingDefinition) -> list[str]:
+def validate_m303_regimen_simplificado_annual_summary_binding(
+    binding: BindingDefinition, *, authority: GovernedFactSource
+) -> list[str]:
     """Return the build-time diagnostics for one annual-summary binding.
 
     Each binding is held to the selector length the assembler pairs against the

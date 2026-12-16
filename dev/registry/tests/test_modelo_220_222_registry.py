@@ -25,6 +25,7 @@ import pytest
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from dev.registry.compiler.authority import compiled_bundled_authority
 from dev.registry.tests.profile_schema_support import load_user_profile_schema
 
@@ -77,7 +78,9 @@ _CASES = (
 
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("case", _CASES, ids=[case.modelo_id for case in _CASES])
-def test_modelo_220_222_validators_accept_committed_definitions(case: _ModeloCase) -> None:
+def test_modelo_220_222_validators_accept_committed_definitions(
+    case: _ModeloCase, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     modelo, catalogues = committed_modelo(case.modelo_id)
     assert modelo.id == case.modelo_id
     assert modelo.revisions, f"{case.modelo_id} must declare at least one revision"
@@ -85,7 +88,7 @@ def test_modelo_220_222_validators_accept_committed_definitions(case: _ModeloCas
         catalogues,
         source_root=bundled_path(),
         user_profile_schema=load_user_profile_schema(),
-    ).validate_modelo(modelo)
+    ).validate_modelo(modelo, authority=governed_fact_scope)
 
 
 @pytest.mark.parametrize("case", _CASES, ids=[case.modelo_id for case in _CASES])

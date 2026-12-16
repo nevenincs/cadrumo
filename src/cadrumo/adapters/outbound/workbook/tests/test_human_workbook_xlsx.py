@@ -4,6 +4,7 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.storage.calc_sheets.engine import build_export_plan
 from cadrumo.application.storage.calc_sheets.human_workbook import human_workbook
@@ -16,7 +17,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 def test_human_workbook_has_no_technical_custom_properties_or_notes():
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=pinned_operation_for_tests())
     plan = human_workbook(source, snapshot)
     with ZipFile(BytesIO(materialize_export_plan(plan))) as archive:
         payload = "\n".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.endswith(".xml"))

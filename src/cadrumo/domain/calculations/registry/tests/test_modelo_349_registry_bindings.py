@@ -12,6 +12,8 @@ from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, D
 
 from .....core.aggregation import BindingSourceKind, IntracomOperationType
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ..binding_selector_utils import selector_as_dict
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
 from ..invoice_bindings import (
@@ -32,6 +34,14 @@ from .modelo_349_registry_support import (
     load_modelo_349,
     modelo_349_revision,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
@@ -158,7 +168,9 @@ def test_committed_modelo_349_invoice_binding_resolver_aggregates_synthetic_ledg
     observations = _mixed_invoice_observations()
     *non_rect_obs, rect_obs = observations
 
-    resolved = resolve_invoice_binding_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    resolved = resolve_invoice_binding_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     assert set(resolved) == {
         "iva-349-declarante-numero-operadores",
@@ -197,7 +209,9 @@ def test_committed_modelo_349_invoice_binding_resolver_counts_payable_service_ac
         ),
     )
 
-    resolved = resolve_invoice_binding_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    resolved = resolve_invoice_binding_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     assert resolved["iva-349-declarante-numero-operadores"] == Decimal("1")
     assert resolved["iva-349-declarante-importe-operaciones"] == Decimal("3000.00")
@@ -242,7 +256,9 @@ def test_committed_modelo_349_row_resolver_reads_both_directions_into_one_record
         ),
     )
 
-    rows = resolve_invoice_binding_row_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    rows = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     assert rows[("iva-349-operador-row-clave", 1)] == "E"
     assert rows[("iva-349-operador-row-nif", 1)] == "111111111"
@@ -274,8 +290,12 @@ def test_committed_modelo_349_triangular_operation_from_both_directions_is_one_r
         )
     )
 
-    rows = resolve_invoice_binding_row_values(revision, observations, effective_date=date(_YEAR, 3, 31))
-    values = resolve_invoice_binding_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    rows = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
+    values = resolve_invoice_binding_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     assert rows[("iva-349-operador-row-clave", 1)] == "T"
     assert rows[("iva-349-operador-row-base", 1)] == Decimal("650.00")
@@ -384,7 +404,9 @@ def test_committed_modelo_349_operador_row_resolver_groups_by_operator_and_clave
         ),
     )
 
-    rows = resolve_invoice_binding_row_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    rows = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     # Two row groups: (DE, DE123456789, E) at row 1 and (FR, FR12345678901, S) at row 2.
     assert rows[("iva-349-operador-row-codigo-pais", 1)] == "DE"
@@ -444,7 +466,9 @@ def test_committed_modelo_349_rectificacion_row_resolver_groups_by_operator_clav
         ),
     )
 
-    rows = resolve_invoice_binding_row_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    rows = resolve_invoice_binding_row_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
 
     # DE/DE123456789/E/<rectified year>/2T at row 1, IT/IT12345678901/E/<rectified year>/4T at row 2.
     assert rows[("iva-349-rectificacion-row-codigo-pais", 1)] == "DE"
@@ -465,7 +489,9 @@ def test_committed_modelo_349_full_invoice_to_casilla_pipeline() -> None:
 
     observations = _mixed_invoice_observations()
 
-    binding_values = resolve_invoice_binding_values(revision, observations, effective_date=date(_YEAR, 3, 31))
+    binding_values = resolve_invoice_binding_values(
+        revision, observations, effective_date=date(_YEAR, 3, 31), authority=_pinned_operation()
+    )
     casilla_values = resolve_available_bound_inputs_by_casilla_id(revision, binding_values)
 
     # Assert the four expected casilla keys are present — wiring check.

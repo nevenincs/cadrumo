@@ -2542,6 +2542,7 @@
 "application.user_profile.errors.descendant_row_not_stored": "Aquest descendent ja no consta en aquest perfil. Torna a llegir les dades familiars abans de treure ningú.",
 "application.user_profile.errors.descendant_rows_over_limit": "Una declaració inclou com a màxim %{limit} descendents i se n'han indicat %{count}.",
 "application.user_profile.errors.descendant_value_invalid": "El descendent %{row} indica un valor que la declaració no admet; revisa'n les dates, els imports i les respostes de sí o no.",
+"application.user_profile.errors.field_value_governed_row": "El camp %{field} només es canvia des de l'apartat %{door}, que desa cada fila completa i comprovada. No s'ha desat res.",
 "application.user_profile.errors.field_value_invalid": "El camp %{field} no admet aquest valor. No s'ha desat res.",
 "application.user_profile.errors.field_value_outside_choices": "El camp %{field} només admet aquests valors: %{choices}. No s'ha desat res.",
 "application.user_profile.errors.field_value_tax_id_invalid": "El camp %{field} no té un NIF, NIE o CIF vàlid: revisa el format i la lletra de control. No s'ha desat res.",
@@ -2780,5 +2781,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1a07c7c914a324dd3bcd1ee1e65df2acf5a77f57c70afc79e0a01b190725ef18"
+"source_sha256": "15aae0957c7868babf43dcb7e4922af16f2ccc3f4d2cf68db330d0d77d4c7da2"
 }

@@ -433,6 +433,7 @@ def reset_operator_auth(
             profile_id=bucket_id,
             providers=intent.provider_ids,
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         )
         # `auth reset` keeps its existing clearance for now. The ruling that
         # produced the held-lock refusal flagged this caller too -- the

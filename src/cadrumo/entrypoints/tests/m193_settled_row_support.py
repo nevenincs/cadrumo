@@ -42,6 +42,7 @@ from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.identity.hex_ids import CalculationRevisionId
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
 )
@@ -82,7 +83,7 @@ def m193_bucket(tmp_path: Path, *, filing_year: int, operation: PinnedAuthorityO
         yield M193Bucket(objects=objects, filing_year=filing_year, work_unit_id=work_unit.work_unit_id)
 
 
-def capture_coupon_collected_next_year(objects: SecureObjectRepository) -> None:
+def capture_coupon_collected_next_year(objects: SecureObjectRepository, *, authority: GovernedFactSource) -> None:
     """Capture a key B coupon exigible on 15 December of CAPITAL_YEAR and collected on 20 January of the next year."""
     paid_on = date(CAPITAL_YEAR + 1, 1, 20)
     transaction = capital_payment(provider_id=f"coupon-{CAPITAL_YEAR}-12", booked_date=paid_on)
@@ -97,9 +98,12 @@ def capture_coupon_collected_next_year(objects: SecureObjectRepository) -> None:
         ),
         applicable_year=CAPITAL_YEAR,
         cadence=quarterly_filer_cadence(CAPITAL_YEAR),
+        authority=authority,
     )
     assert (
-        withholding_producer(objects).capture(capture.command, cadence=quarterly_filer_cadence_for(capture.command))
+        withholding_producer(objects).capture(
+            capture.command, cadence=quarterly_filer_cadence_for(capture.command), authority=authority
+        )
         is not None
     )
 

@@ -154,7 +154,7 @@ def find_known_bad(
     *,
     effective_date: date,
     effective_to: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> KnownBadCitation | None:
     """Return the first blocklist entry that matches the supplied citation, or ``None``.
 

@@ -295,7 +295,7 @@ def test_a_facturae_e_invoice_is_shown_as_the_facts_its_record_states(
     tmp_path: Path, profile: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
     xml = _FACTURAE.read_bytes()
-    record = translate_parsed_einvoice(parse_einvoice_document(xml))
+    record = translate_parsed_einvoice(parse_einvoice_document(xml, authority=operation))
     attachment_id = _attachment(
         profile, xml, mime_type="text/xml", source_reference=str(tmp_path / "alba-private-folder" / "factura.xml")
     )
@@ -336,7 +336,7 @@ def test_the_e_invoice_facts_are_typed_so_the_frontend_formats_them_for_the_pers
 ) -> None:
     """A date, an amount, a rate and a quantity each say what they are, and none is served as formatted text."""
     xml = _FACTURAE.read_bytes()
-    record = translate_parsed_einvoice(parse_einvoice_document(xml))
+    record = translate_parsed_einvoice(parse_einvoice_document(xml, authority=operation))
     attachment_id = _attachment(profile, xml, mime_type="text/xml", source_reference="factura.xml")
 
     settled = _settle(

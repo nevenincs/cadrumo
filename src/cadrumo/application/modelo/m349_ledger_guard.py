@@ -16,8 +16,8 @@ from typing import NoReturn
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
-from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.row_models import Modelo349OperadorRow, ModeloDetailRow
@@ -35,7 +35,7 @@ def _guarded_ledger_categories(
     operation: PinnedAuthorityOperation,
 ) -> frozenset[IvaCategory]:
     """Return the intra-community IVA categories guarded for a Modelo 349 work unit."""
-    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary"):
+    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary", authority=operation):
         return frozenset[IvaCategory]()
     return registry_category_projection(
         "m349_raw_ledger_guard",
@@ -109,7 +109,7 @@ def raise_if_m349_intracom_ledger_rows_need_operator_rows(
     transaction_ids = tuple(
         sorted(
             transaction.transaction_id
-            for transaction in transaction_repository.load().transactions.values()
+            for transaction in transaction_repository.load(operation=operation).transactions.values()
             if is_active_guarded_transaction_in_period(transaction, work_unit.period, categories)
         ),
     )

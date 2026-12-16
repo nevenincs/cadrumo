@@ -153,10 +153,11 @@ _PRIOR_PERIODO_TURNOVER_DISAGREES_MESSAGE: Final = (
 _PRIOR_PERIODO_TURNOVER_DISAGREES_REASON: Final = "m202_prior_periodo_turnover_disagrees"
 
 
-class _Reader:
+class StatedFactReader:
     """Read stated facts and remember, in order, every one the export needs but the profile lacks."""
 
     def __init__(self, profile_values: Mapping[str, str]) -> None:
+        """Read from ``profile_values``, the facts in force keyed by profile path."""
         self._values = profile_values
         self.missing: list[str] = []
         #: What a missing fact must be stated as, where the path alone does not say it.
@@ -188,9 +189,18 @@ class _Reader:
         return code
 
     def mark(self, path: str) -> bool | None:
+        """A stated yes or no; an unstated one is named missing."""
         stated = parse_bool(self._values.get(path))
         if stated is None:
             self._absent(path)
+        return stated
+
+    def choice(self, path: str, choices: Collection[str]) -> str | None:
+        """A stated answer among ``choices``; an unstated or unknown one is named missing."""
+        stated = (self._values.get(path) or "").strip()
+        if stated not in choices:
+            self._absent(path)
+            return None
         return stated
 
     def opt_in(self, path: str) -> bool:
@@ -198,6 +208,7 @@ class _Reader:
         return parse_bool(self._values.get(path)) is True
 
     def text(self, path: str, *, shape: re.Pattern[str] | None = None) -> str | None:
+        """A stated text, of ``shape`` when given; an unstated or misshapen one is named missing."""
         stated = (self._values.get(path) or "").strip()
         if not stated or (shape is not None and not shape.match(stated)):
             self._absent(path)
@@ -205,6 +216,7 @@ class _Reader:
         return stated
 
     def stated(self, path: str, value: Decimal | None) -> Decimal | None:
+        """A figure another resolver read for ``path``; ``None`` names it missing."""
         if value is None:
             self._absent(path)
         return value
@@ -262,10 +274,10 @@ def modelo_202_producer_profile(
             disagrees with the stated twelve-month turnover.
     """
     cited = frozenset(cited_producer_keys)
-    reader = _Reader(profile_values)
+    reader = StatedFactReader(profile_values)
     # The CNAE leads page 01, so a refusal opens it before the datos adicionales that follow it.
     principal_cnae = (
-        _principal_cnae(reader, effective_date=effective_date, operation=operation)
+        read_principal_cnae(reader, effective_date=effective_date, operation=operation)
         if _K.M202_CNAE_ACTIVIDAD_PRINCIPAL in cited
         else None
     )
@@ -315,7 +327,9 @@ def modelo_202_producer_profile(
     )
 
 
-def _principal_cnae(reader: _Reader, *, effective_date: date, operation: PinnedAuthorityOperation) -> str | None:
+def read_principal_cnae(
+    reader: StatedFactReader, *, effective_date: date, operation: PinnedAuthorityOperation
+) -> str | None:
     """The principal C.N.A.E. in the classification the registry requires for the instalment's ejercicio."""
     required = required_cnae_classification(effective_date=effective_date, authority=operation)
     return reader.classified_code(
@@ -327,7 +341,7 @@ def _principal_cnae(reader: _Reader, *, effective_date: date, operation: PinnedA
 
 
 def _read_rate_inputs(
-    reader: _Reader,
+    reader: StatedFactReader,
     *,
     workflow_profile: TaxpayerProfile,
     periodo: PeriodoImpositivo,
@@ -367,7 +381,7 @@ def _read_rate_inputs(
 
 
 def _prior_periodo_turnover(
-    reader: _Reader,
+    reader: StatedFactReader,
     *,
     workflow_profile: TaxpayerProfile,
     periodo: PeriodoImpositivo,
@@ -445,20 +459,16 @@ def _turnover_marks(
         return {}
     marks: dict[str, object] = {}
     if _K.M202_CIFRA_NEGOCIOS_DOCE_MESES_UMBRAL in cited:
-        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(
-            incn, effective_date, authority=authority
-        )
+        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(incn, effective_date, authority=authority)
     if _K.M202_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO in cited:
         marks["importe_neto_cifra_negocios_tramo"] = _turnover_band(incn)
     return marks
 
 
-def _above_art_40_3_threshold(
-    incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation
-) -> bool:
+def _above_art_40_3_threshold(incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation) -> bool:
     """Whether the turnover is "superior a 6.000.000 euros", against the governed LIS art. 40.3 threshold."""
     with pinned_registry_scope(authority):
-        threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date)
+        threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date, authority=authority)
     return incn > modelo_202_incn_threshold_decimal(threshold)
 
 
@@ -536,5 +546,7 @@ __all__ = [
     "NEW_ENTITY_PATH",
     "PRINCIPAL_CNAE_CLASSIFICATION_PATH",
     "PRINCIPAL_CNAE_PATH",
+    "StatedFactReader",
     "modelo_202_producer_profile",
+    "read_principal_cnae",
 ]

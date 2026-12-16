@@ -15,7 +15,7 @@ from .....core.filing_projection_ref import (
     M303Exonerado390ActivityProjectionRef,
     M303Exonerado390OperacionesTercerosProjectionRef,
 )
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....filing_evidence import FilingEvidenceReference
 from ....modelos.calculation_revision_m303_evidence import (
     M303Exonerado390ActivityRowEvidence,
@@ -28,10 +28,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def operation() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as pinned:
+        yield pinned
 
 
 def _reference() -> FilingEvidenceReference:
@@ -92,10 +92,12 @@ def _projection_refs() -> tuple[
 def test_all_six_rows_and_explicit_modelo_347_decision_project_through_typed_refs(
     decision: bool,
     marker: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     projection = project_m303_exonerado_390_activity_rows(
         projection_refs=_projection_refs(),
         evidence=_evidence(operaciones_terceros=decision),
+        authority=operation,
     )
 
     assert projection is not None
@@ -117,11 +119,12 @@ def test_all_six_rows_and_explicit_modelo_347_decision_project_through_typed_ref
     assert tuple(field.projection_ref for field in projection.fields) == _projection_refs()
 
 
-def test_unfilled_otras_slots_project_blank_rather_than_refusing() -> None:
+def test_unfilled_otras_slots_project_blank_rather_than_refusing(operation: PinnedAuthorityOperation) -> None:
     """DP30304 carries one Principal pair plus five optional ``Otras`` pairs."""
     projection = project_m303_exonerado_390_activity_rows(
         projection_refs=_projection_refs(),
         evidence=_evidence(operaciones_terceros=False, slots=1),
+        authority=operation,
     )
 
     assert projection is not None

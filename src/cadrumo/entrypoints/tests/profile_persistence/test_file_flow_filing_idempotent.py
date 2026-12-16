@@ -43,6 +43,8 @@ from cadrumo.entrypoints.tests.profile_persistence.verification_repository_suppo
     build_test_certificate_secret_backend_factory,
 )
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -103,7 +105,7 @@ def test_refile_of_presentado_revision_is_idempotent_noop(repos: Repos) -> None:
         bucket_event_repository=bv_repo,
         clock=T3,
     )
-    records_after_first = dict(fr_repo.load().records)
+    records_after_first = dict(fr_repo.load(operation=published_authority_operation()).records)
     filed_after_first = bv_repo.load().for_bucket(
         work_unit.bucket_id,
         event_types=(BucketEventType.MODELO_FILED,),
@@ -134,7 +136,7 @@ def test_refile_of_presentado_revision_is_idempotent_noop(repos: Repos) -> None:
     assert second.record.filed_at != T4
 
     # No duplicate filing record and no second MODELO_FILED event.
-    assert dict(fr_repo.load().records) == records_after_first
+    assert dict(fr_repo.load(operation=published_authority_operation()).records) == records_after_first
     filed_after_second = bv_repo.load().for_bucket(
         work_unit.bucket_id,
         event_types=(BucketEventType.MODELO_FILED,),

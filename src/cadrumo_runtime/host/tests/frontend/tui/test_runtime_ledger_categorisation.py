@@ -455,6 +455,7 @@ _CASES: tuple[_Case, ...] = (
         LedgerAllocateRequest(profile_id=_PROFILE_ID, transaction_id=_TX[:12], business_pct="0.5"),
         lambda profile: LedgerAllocateOperationResult(
             profile_id=profile,
+            outcome="allocated",
             transaction=_transaction(BusinessClassification.MIXED),
             review_status=LedgerReviewStatus.REVIEWED,
             bucket_event_ids=("c" * 64,),

@@ -15,6 +15,7 @@ from .....application.modelo.m360_solicitud_operation import Modelo360SolicitudR
 from .....core.config import override_settings
 from .....core.external_constants import UTF_8_ENCODING
 from .....core.i18n.render import tr
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...ledger.controller import LedgerWorkspaceController
 from ...ledger.served_periods import ServedYearSelect
 from ...ledger.tests.served_period_fixtures import ServedOptionsDoor
@@ -92,8 +93,10 @@ def _screen_text(screen: Modelo360SolicitudScreen) -> str:
 
 
 @pytest.mark.asyncio
-async def test_a_solicitante_declaration_with_an_own_account_lists_masked(tmp_path: Path) -> None:
-    door = MemorySolicitudDoor()
+async def test_a_solicitante_declaration_with_an_own_account_lists_masked(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    door = MemorySolicitudDoor(operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -123,8 +126,10 @@ async def test_a_solicitante_declaration_with_an_own_account_lists_masked(tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_a_representante_account_is_typed_as_a_secret_and_shown_only_by_its_mask(tmp_path: Path) -> None:
-    door = MemorySolicitudDoor()
+async def test_a_representante_account_is_typed_as_a_secret_and_shown_only_by_its_mask(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    door = MemorySolicitudDoor(operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -159,8 +164,10 @@ async def test_a_representante_account_is_typed_as_a_secret_and_shown_only_by_it
 
 
 @pytest.mark.asyncio
-async def test_an_own_account_without_a_bic_is_refused_by_the_operation_and_stays_staged(tmp_path: Path) -> None:
-    door = MemorySolicitudDoor(own_account_bic="")
+async def test_an_own_account_without_a_bic_is_refused_by_the_operation_and_stays_staged(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    door = MemorySolicitudDoor(operation, own_account_bic="")
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -175,8 +182,8 @@ async def test_an_own_account_without_a_bic_is_refused_by_the_operation_and_stay
 
 
 @pytest.mark.asyncio
-async def test_removing_an_undeclared_year_is_refused_by_the_operation() -> None:
-    door = MemorySolicitudDoor()
+async def test_removing_an_undeclared_year_is_refused_by_the_operation(operation: PinnedAuthorityOperation) -> None:
+    door = MemorySolicitudDoor(operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -194,8 +201,10 @@ async def test_removing_an_undeclared_year_is_refused_by_the_operation() -> None
 
 
 @pytest.mark.asyncio
-async def test_removing_a_declared_solicitud_empties_the_register(tmp_path: Path) -> None:
-    door = MemorySolicitudDoor()
+async def test_removing_a_declared_solicitud_empties_the_register(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    door = MemorySolicitudDoor(operation)
     screen = _screen(door)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
@@ -215,8 +224,10 @@ async def test_removing_a_declared_solicitud_empties_the_register(tmp_path: Path
 
 
 @pytest.mark.asyncio
-async def test_an_unreadable_or_invalid_facts_file_is_refused_before_anything_is_sent(tmp_path: Path) -> None:
-    door = MemorySolicitudDoor()
+async def test_an_unreadable_or_invalid_facts_file_is_refused_before_anything_is_sent(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    door = MemorySolicitudDoor(operation)
     screen = _screen(door)
     absent = str(tmp_path / "absent.json")
     broken = tmp_path / "broken.json"
@@ -236,8 +247,8 @@ async def test_an_unreadable_or_invalid_facts_file_is_refused_before_anything_is
             assert len(door.requests) == 1
 
 
-def test_the_solicitud_tool_attaches_to_the_overview() -> None:
-    tool = solicitud_360_tool(cast(Modelo360SolicitudDoorV1, MemorySolicitudDoor()))
+def test_the_solicitud_tool_attaches_to_the_overview(operation: PinnedAuthorityOperation) -> None:
+    tool = solicitud_360_tool(cast(Modelo360SolicitudDoorV1, MemorySolicitudDoor(operation)))
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),

@@ -179,7 +179,7 @@ def _side(
     operation: PinnedAuthorityOperation,
 ) -> PeriodInvoiceIvaSide:
     """The period's invoice side, as calculation and readiness share it."""
-    window = TransactionCatalogue.from_transactions(movements)
+    window = TransactionCatalogue.from_transactions(movements, authority=operation)
     side = period_invoice_iva_side(
         invoices,
         bucket_id=_BUCKET_ID,
@@ -229,7 +229,7 @@ def test_the_paying_movements_category_puts_the_eu_service_base_in_box_59(
     assert observation.category == _SERVICE
     assert observation.base_amount == _SERVICE_BASE
     assert _resolved(revision, observations, authority_operation)[_CASILLA_59] == _SERVICE_BASE
-    assert unrouted_ledger_iva_quantities(revision, observations) == ()
+    assert unrouted_ledger_iva_quantities(revision, observations, authority=authority_operation) == ()
 
 
 def test_an_issued_invoices_irpf_retencion_neither_blocks_nor_reaches_modelo_303(
@@ -249,7 +249,7 @@ def test_an_issued_invoices_irpf_retencion_neither_blocks_nor_reaches_modelo_303
     observations = _observations((sale,), (), authority_operation)
     resolved = _resolved(revision, observations, authority_operation)
 
-    assert unrouted_ledger_iva_quantities(revision, observations) == ()
+    assert unrouted_ledger_iva_quantities(revision, observations, authority=authority_operation) == ()
     assert resolved[_CASILLA_07] == Decimal("2000.00")
     assert {value for value in resolved.values() if value} == {Decimal("2000.00"), Decimal("420.00")}
 
@@ -267,7 +267,7 @@ def test_without_a_classified_movement_the_invoice_counts_under_no_regime_and_is
     assert side.source.findings == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
     )
-    assert unrouted_ledger_iva_quantities(revision, side.source.observations) == ()
+    assert unrouted_ledger_iva_quantities(revision, side.source.observations, authority=authority_operation) == ()
 
 
 def test_movements_that_disagree_ground_no_category(authority_operation: PinnedAuthorityOperation) -> None:
@@ -286,7 +286,7 @@ def test_movements_that_disagree_ground_no_category(authority_operation: PinnedA
     assert side.source.findings == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.IVA_CATEGORY_UNRESOLVED, invoice_id=invoice.invoice_id),
     )
-    assert unrouted_ledger_iva_quantities(revision, side.source.observations) == ()
+    assert unrouted_ledger_iva_quantities(revision, side.source.observations, authority=authority_operation) == ()
 
 
 def test_a_category_the_invoice_states_governs_its_paying_movement(

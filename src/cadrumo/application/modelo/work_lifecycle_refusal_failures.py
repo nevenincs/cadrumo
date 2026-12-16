@@ -10,8 +10,6 @@ from .work_lifecycle_refusal_profiles import (
     AMEND_LEAF,
     AMENDMENT_DUPLICATE_SCENARIO,
     AMENDMENT_UNCHANGED_SCENARIO,
-    CEDED_MODELO_SCENARIO,
-    CREATE_LEAF,
     LIST_LEAF,
     MUTATION_STALE_SCENARIO,
     REVISION_STATE_SCENARIO,
@@ -80,17 +78,6 @@ def mutation_stale_failure(context: Mapping[str, object] | None) -> ModeloPrecon
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
         action_argument_values=values,
         missing_action_arguments=missing,
-    )
-
-
-def ceded_modelo_failure(modelo: str) -> ModeloPreconditionFailure:
-    """A modelo whose tax another administration manages, so no work unit is created here."""
-    return build_modelo_precondition_failure_for_scenario(
-        subject_leaf_key=CREATE_LEAF,
-        scenario_id=CEDED_MODELO_SCENARIO,
-        evidence_id="modelo.work.create.jurisdiction",
-        evidence_values={"state_administered": False, "modelo": modelo},
-        provenance=ActionEvidenceProvenance.REGISTRY_RECORD,
     )
 
 

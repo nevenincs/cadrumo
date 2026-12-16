@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.core.foreign_asset_obligation import M720AssetClassCode
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.binding_targets import BindingConsumerKind, binding_consumers
 from cadrumo.domain.calculations.registry.detail_record_bindings import (
     AtributionMemberObservation,
@@ -106,7 +107,9 @@ def _valued(
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_build_foreign_asset_rows_sorts_by_country_class_identifier_date() -> None:
+def test_build_foreign_asset_rows_sorts_by_country_class_identifier_date(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     revision = _modelo720_revision()
     rows = (
         _valued("a1", M720AssetClassCode.CUENTA, "DE", "DE-bank-001", date(_YEAR - 3, 6, 1), "60000"),
@@ -114,7 +117,7 @@ def test_build_foreign_asset_rows_sorts_by_country_class_identifier_date() -> No
         _valued("a3", M720AssetClassCode.CUENTA, "CH", "CH-bank-001", date(_YEAR - 4, 3, 15), "80000"),
     )
 
-    resolved = resolve_foreign_asset_binding_row_values(revision, rows)
+    resolved = resolve_foreign_asset_binding_row_values(revision, rows, authority=governed_fact_scope)
 
     # Sort key: (country_code, asset_class_code, asset_identifier, acquisition_date, asset_ref)
     assert [resolved[("modelo-720-asset-row-country", index)] for index in (1, 2, 3)] == ["CH", "CH", "DE"]
@@ -122,11 +125,13 @@ def test_build_foreign_asset_rows_sorts_by_country_class_identifier_date() -> No
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_resolve_foreign_asset_binding_row_values_emits_per_column_indexed_values() -> None:
+def test_resolve_foreign_asset_binding_row_values_emits_per_column_indexed_values(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     revision = _modelo720_revision()
     rows = (_valued("a1", M720AssetClassCode.CUENTA, "CH", "CH-iban-001", date(_YEAR - 5, 1, 1), "120000"),)
 
-    resolved = resolve_foreign_asset_binding_row_values(revision, rows)
+    resolved = resolve_foreign_asset_binding_row_values(revision, rows, authority=governed_fact_scope)
 
     # The per-row mapping covers every foreign-asset column modelo 720 declares.
     declared = {binding.id for binding in revision.bindings if binding.source == "foreign_asset"}

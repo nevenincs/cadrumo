@@ -26,6 +26,8 @@ from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period, PeriodKind
 from ...core.prose_elision import IssueDetail
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -119,6 +121,7 @@ def aggregate_impatriado_income_ledger_from_repositories(
     source_jurisdictions: frozenset[str],
     eligible_income_categories: frozenset[str],
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ImpatriadoIncomeLedgerAggregation:
     """Load the transaction catalogue and aggregate annual registry-admitted income.
 
@@ -140,15 +143,16 @@ def aggregate_impatriado_income_ledger_from_repositories(
     # raises the same error.
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_impatriado_income_ledger(
-            repository.load(),
+            repository.load(operation=operation),
             bucket_id=bucket_id,
             period=period,
             modelo=modelo,
             target_casilla_id=target_casilla_id,
             source_jurisdictions=source_jurisdictions,
             eligible_income_categories=eligible_income_categories,
+            operation=operation,
         )
-    partition = repository.partition_by_date_range(period.start_date, period.end_date)
+    partition = repository.partition_by_date_range(period.start_date, period.end_date, operation=operation)
     result = aggregate_impatriado_income_ledger(
         partition.in_window,
         bucket_id=bucket_id,
@@ -157,6 +161,7 @@ def aggregate_impatriado_income_ledger_from_repositories(
         target_casilla_id=target_casilla_id,
         source_jurisdictions=source_jurisdictions,
         eligible_income_categories=eligible_income_categories,
+        operation=operation,
     )
     out_of_window_summary = partition.out_of_window_summary or OutOfWindowTransactionSummary.from_index_entries(
         partition.out_of_window,
@@ -175,6 +180,7 @@ def aggregate_impatriado_income_ledger(
     target_casilla_id: CasillaId,
     source_jurisdictions: frozenset[str],
     eligible_income_categories: frozenset[str],
+    operation: PinnedAuthorityOperation,
 ) -> ImpatriadoIncomeLedgerAggregation:
     """Aggregate INCOMING income into the selected registry target.
 
@@ -193,6 +199,7 @@ def aggregate_impatriado_income_ledger(
         target_casilla_id: Selected registry target identifier.
         source_jurisdictions: Selected registry source-scope membership.
         eligible_income_categories: Selected registry income-category membership.
+        operation: Generation-pinned authority operation the aggregation is validated against.
 
     Returns an :class:`ImpatriadoIncomeLedgerAggregation` for the ejercicio.
     ``period`` must be the annual period.
@@ -231,12 +238,15 @@ def aggregate_impatriado_income_ledger(
             observations.append(outcome)
 
     casilla_aggregation = _impatriado_base_casilla_aggregation(modelo, period, observations)
-    return ImpatriadoIncomeLedgerAggregation(
-        modelo=modelo,
-        period=period,
-        observations=tuple(observations),
-        issues=tuple(issues),
-        casilla_aggregation=casilla_aggregation,
+    return validate_governed_model(
+        ImpatriadoIncomeLedgerAggregation(
+            modelo=modelo,
+            period=period,
+            observations=tuple(observations),
+            issues=tuple(issues),
+            casilla_aggregation=casilla_aggregation,
+        ),
+        authority=operation,
     )
 
 

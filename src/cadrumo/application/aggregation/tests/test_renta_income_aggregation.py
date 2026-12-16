@@ -8,6 +8,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -28,6 +30,14 @@ from .renta_income_aggregation_support import (
     raw_transaction,
 )
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 SECURE_OBJECTS_BUCKET_ID = "78804f92-b6f7-4daf-9ddf-a8ce3829dbb1"
@@ -39,13 +49,13 @@ _is_employment_income = m130_employment_category_matcher
 # ---------------------------------------------------------------------------
 
 
-def test_q1_window_includes_jan_mar_transactions() -> None:
+def test_q1_window_includes_jan_mar_transactions(operation: PinnedAuthorityOperation) -> None:
     """Q1 cumulative window [Jan 1 to Mar 31] captures all three months."""
     jan = income_transaction("jan", value_date=date(2024, 1, 15), amount=Decimal("500.00"))
     feb = income_transaction("feb", value_date=date(2024, 2, 20), amount=Decimal("600.00"))
     mar = income_transaction("mar", value_date=date(2024, 3, 31), amount=Decimal("700.00"))
     apr = income_transaction("apr", value_date=date(2024, 4, 1), amount=Decimal("800.00"))
-    catalogue = TransactionCatalogue.from_transactions((jan, feb, mar, apr))
+    catalogue = TransactionCatalogue.from_transactions((jan, feb, mar, apr), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -55,6 +65,7 @@ def test_q1_window_includes_jan_mar_transactions() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     observation_ids = {o.transaction_id for o in result.observations}
@@ -69,12 +80,12 @@ def test_q1_window_includes_jan_mar_transactions() -> None:
     )
 
 
-def test_q2_window_accumulates_jan_through_jun() -> None:
+def test_q2_window_accumulates_jan_through_jun(operation: PinnedAuthorityOperation) -> None:
     """Q2 cumulative window [Jan 1 to Jun 30] includes Q1 rows too (YTD rule)."""
     jan = income_transaction("jan", value_date=date(2024, 1, 10), amount=Decimal("1000.00"))
     may = income_transaction("may", value_date=date(2024, 5, 5), amount=Decimal("2000.00"))
     jul = income_transaction("jul", value_date=date(2024, 7, 1), amount=Decimal("3000.00"))
-    catalogue = TransactionCatalogue.from_transactions((jan, may, jul))
+    catalogue = TransactionCatalogue.from_transactions((jan, may, jul), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -84,6 +95,7 @@ def test_q2_window_accumulates_jan_through_jun() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     observation_ids = {o.transaction_id for o in result.observations}
@@ -94,7 +106,7 @@ def test_q2_window_accumulates_jan_through_jun() -> None:
     )
 
 
-def test_mixed_classification_applies_business_pct() -> None:
+def test_mixed_classification_applies_business_pct(operation: PinnedAuthorityOperation) -> None:
     """MIXED transaction contributes only its business fraction to casilla 01."""
     tx = income_transaction(
         "mixed",
@@ -103,7 +115,7 @@ def test_mixed_classification_applies_business_pct() -> None:
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.60"),
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -113,6 +125,7 @@ def test_mixed_classification_applies_business_pct() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -120,13 +133,13 @@ def test_mixed_classification_applies_business_pct() -> None:
     assert result.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA] == Decimal("600.00")
 
 
-def test_personal_transaction_excluded_with_reason() -> None:
+def test_personal_transaction_excluded_with_reason(operation: PinnedAuthorityOperation) -> None:
     tx = income_transaction(
         "personal",
         value_date=date(2024, 2, 1),
         business_classification=BusinessClassification.PERSONAL,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -136,6 +149,7 @@ def test_personal_transaction_excluded_with_reason() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -143,9 +157,9 @@ def test_personal_transaction_excluded_with_reason() -> None:
     assert result.issues[0].reason == RentaIncomeLedgerAggregationIssueReason.PERSONAL_TRANSACTION
 
 
-def test_non_eur_transaction_excluded_with_reason() -> None:
+def test_non_eur_transaction_excluded_with_reason(operation: PinnedAuthorityOperation) -> None:
     tx = income_transaction("usd", value_date=date(2024, 3, 1), currency="USD")
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -155,6 +169,7 @@ def test_non_eur_transaction_excluded_with_reason() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
@@ -162,7 +177,7 @@ def test_non_eur_transaction_excluded_with_reason() -> None:
     assert result.issues[0].reason == RentaIncomeLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY
 
 
-def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline() -> None:
+def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline(operation: PinnedAuthorityOperation) -> None:
     """A business OUTGOING row is the gasto pipeline's concern, not income's.
 
     Deductible OUTGOING expenses are aggregated into M130 casilla 02 by the
@@ -194,7 +209,7 @@ def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline() -> N
             "classified_by": "manual",
         },
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -204,6 +219,7 @@ def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline() -> N
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     # No income observation and — critically — no issue/advisory: the income
@@ -212,7 +228,9 @@ def test_outgoing_business_expense_is_skipped_silently_by_income_pipeline() -> N
     assert result.issues == ()
 
 
-def test_outgoing_personal_transaction_is_skipped_silently_by_income_pipeline() -> None:
+def test_outgoing_personal_transaction_is_skipped_silently_by_income_pipeline(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A personal OUTGOING row is neither income nor a deducible gasto."""
     tx = Transaction.model_validate(
         {
@@ -232,7 +250,7 @@ def test_outgoing_personal_transaction_is_skipped_silently_by_income_pipeline() 
             "classified_by": "manual",
         },
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -242,20 +260,21 @@ def test_outgoing_personal_transaction_is_skipped_silently_by_income_pipeline() 
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
     assert result.issues == ()
 
 
-def test_inactive_transaction_skipped_silently() -> None:
+def test_inactive_transaction_skipped_silently(operation: PinnedAuthorityOperation) -> None:
     """ARCHIVED lifecycle state bypasses the pipeline without an issue record."""
     tx = income_transaction(
         "archived",
         value_date=date(2024, 2, 1),
         lifecycle_state=TransactionLifecycleState.ARCHIVED,
     )
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -265,16 +284,17 @@ def test_inactive_transaction_skipped_silently() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert result.observations == ()
     assert result.issues == ()
 
 
-def test_non_quarterly_period_raises() -> None:
+def test_non_quarterly_period_raises(operation: PinnedAuthorityOperation) -> None:
     from ..errors import AggregationPeriodError
 
-    catalogue = TransactionCatalogue.from_transactions(())
+    catalogue = TransactionCatalogue.from_transactions((), authority=operation)
     with pytest.raises(AggregationPeriodError):
         aggregate_renta_income_ledger(
             catalogue,
@@ -284,6 +304,7 @@ def test_non_quarterly_period_raises() -> None:
             target_casilla_id=M130_INGRESOS_CASILLA,
             activity_category_matcher=_is_activity_income,
             employment_category_matcher=_is_employment_income,
+            authority=_pinned_operation(),
         )
 
 
@@ -292,14 +313,14 @@ def test_non_quarterly_period_raises() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
+def test_partitioned_aggregation_emits_casilla_01_sum(operation: PinnedAuthorityOperation) -> None:
     """The application partition path aggregates the supplied catalogue correctly."""
     q1_tx1 = income_transaction("q1-a", value_date=date(2024, 2, 1), amount=Decimal("2500.00"))
     q1_tx2 = income_transaction("q1-b", value_date=date(2024, 3, 15), amount=Decimal("1500.00"))
     # Q2-only transaction: excluded from Q1 window summary, included in Q2 window
     q2_only = income_transaction("q2-only", value_date=date(2024, 5, 10), amount=Decimal("3000.00"))
 
-    catalogue = TransactionCatalogue.from_transactions((q1_tx1, q1_tx2, q2_only))
+    catalogue = TransactionCatalogue.from_transactions((q1_tx1, q1_tx2, q2_only), authority=operation)
 
     result_q1 = aggregate_renta_income_ledger_from_repositories(
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -312,6 +333,7 @@ def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     # q2_only is outside Q1 window so it produces one compact summary entry.
@@ -338,6 +360,7 @@ def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     # Q2 is cumulative YTD: Jan-Jun, so all three transactions qualify
@@ -351,7 +374,9 @@ def test_partitioned_aggregation_emits_casilla_01_sum() -> None:
     assert observation_ids_q2 == {q1_tx1.transaction_id, q1_tx2.transaction_id, q2_only.transaction_id}
 
 
-def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows() -> None:
+def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Out-of-window rows surface as one compact period-exclusion summary.
 
     An archived row is ignored before the in-window income classifier runs.
@@ -366,7 +391,7 @@ def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows
         amount=Decimal("900.00"),
         lifecycle_state=TransactionLifecycleState.ARCHIVED,
     )
-    catalogue = TransactionCatalogue.from_transactions((in_window, archived_out_of_window))
+    catalogue = TransactionCatalogue.from_transactions((in_window, archived_out_of_window), authority=operation)
 
     result = aggregate_renta_income_ledger_from_repositories(
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -379,6 +404,7 @@ def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
 
     assert {o.transaction_id for o in result.observations} == {in_window.transaction_id}
@@ -389,7 +415,7 @@ def test_partitioned_aggregation_summarizes_previously_silent_out_of_window_rows
     assert result.out_of_window_summary.max_filing_date == date(2024, 5, 10)
 
 
-def test_partitioned_aggregation_matches_full_scan() -> None:
+def test_partitioned_aggregation_matches_full_scan(operation: PinnedAuthorityOperation) -> None:
     """The partitioned result matches the full-scan result for declared values.
 
     The same multi-period catalogue is aggregated once through the
@@ -405,7 +431,7 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
         amount=Decimal("300.00"),
         lifecycle_state=TransactionLifecycleState.ARCHIVED,
     )
-    catalogue = TransactionCatalogue.from_transactions((q1_row, q3_row, archived_q3_row))
+    catalogue = TransactionCatalogue.from_transactions((q1_row, q3_row, archived_q3_row), authority=operation)
     partitioned = aggregate_renta_income_ledger_from_repositories(
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=Q1_2024,
@@ -417,6 +443,7 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
             invoices=InvoiceCatalogue(),
             transactions=catalogue,
         ),
+        authority=_pinned_operation(),
     )
     full_scan = aggregate_renta_income_ledger(
         catalogue,
@@ -426,6 +453,7 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     # Declared-value invariance: observations and casilla aggregation identical
@@ -449,12 +477,12 @@ def test_partitioned_aggregation_matches_full_scan() -> None:
     assert archived_q3_row.transaction_id not in full_scan_issue_ids
 
 
-def test_casilla_01_target_matches_expected_binding_contract() -> None:
+def test_casilla_01_target_matches_expected_binding_contract(operation: PinnedAuthorityOperation) -> None:
     """Every observation targets casilla 01 — structural pin for the binding contract."""
     transactions = [
         income_transaction(f"tx-{i}", value_date=date(2024, 1, i + 1), amount=Decimal("100.00")) for i in range(5)
     ]
-    catalogue = TransactionCatalogue.from_transactions(transactions)
+    catalogue = TransactionCatalogue.from_transactions(transactions, authority=operation)
 
     result = aggregate_renta_income_ledger(
         catalogue,
@@ -464,24 +492,26 @@ def test_casilla_01_target_matches_expected_binding_contract() -> None:
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
 
     assert all(o.target_casilla_id == M130_INGRESOS_CASILLA for o in result.observations)
     assert result.casilla_aggregation.modelo == "130"
 
 
-def test_income_observation_rejects_legacy_target_casilla_key() -> None:
+def test_income_observation_rejects_legacy_target_casilla_key(operation: PinnedAuthorityOperation) -> None:
     transactions = [
         income_transaction("tx-legacy-key", value_date=date(2024, 1, 1), amount=Decimal("100.00")),
     ]
     result = aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(transactions),
+        TransactionCatalogue.from_transactions(transactions, authority=operation),
         bucket_id=SECURE_OBJECTS_BUCKET_ID,
         period=Q1_2024,
         modelo="130",
         target_casilla_id=M130_INGRESOS_CASILLA,
         activity_category_matcher=_is_activity_income,
         employment_category_matcher=_is_employment_income,
+        authority=_pinned_operation(),
     )
     payload = result.observations[0].model_dump()
     payload["target_casilla"] = payload.pop("target_casilla_id")

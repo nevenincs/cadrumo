@@ -56,7 +56,7 @@ def build_google_review_ports(*, profile_id: UUID, operation: PinnedAuthorityOpe
             return {}
         invoices = (
             InvoiceCatalogueRepository(bucket_id=profile, objects=secure_object_repository_for_bucket(profile))
-            .load()
+            .load(operation=operation)
             .invoices
         )
         return {key: review_invoice_name(invoices[key]) for key in linked if key in invoices}

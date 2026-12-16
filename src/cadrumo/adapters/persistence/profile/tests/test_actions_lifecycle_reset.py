@@ -37,7 +37,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
     purchase_evidence = purchase_invoice()
-    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)))
+    invoice_repository.save(build_invoice_catalogue((purchase_evidence,)), operation=operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -57,6 +57,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -75,11 +76,13 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 31, tzinfo=UTC),
+            operation=operation,
         )
     invoice_repository.save(
         build_invoice_catalogue(
             (purchase_evidence.model_copy(update={"linked_transaction_ids": (first.ref.transaction_id,)}),),
         ),
+        operation=operation,
     )
 
     report = reset_ledger_catalogue(
@@ -98,8 +101,8 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
     assert report.reset is True
     assert report.removed_transaction_ids == tuple(sorted((first.ref.transaction_id, second.ref.transaction_id)))
     assert report.cascaded_purchase_invoice_evidence_ids == (purchase_evidence.invoice_id,)
-    assert transaction_repository.load().transactions == {}
-    detached = invoice_repository.load().get(purchase_evidence.invoice_id)
+    assert transaction_repository.load(operation=operation).transactions == {}
+    detached = invoice_repository.load(operation=operation).get(purchase_evidence.invoice_id)
     assert detached is not None
     assert detached.linked_transaction_ids == ()
     # The two creates land at distinct instants (9:30/9:31) so they sort
@@ -149,10 +152,11 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
                 ),
                 ports=ports,
                 occurred_at=datetime(2026, 5, 4, 9, index, tzinfo=UTC),
+                operation=operation,
             )
             created_ids.append(created.ref.transaction_id)
 
-    assert len(transaction_repository.load().transactions) == row_count
+    assert len(transaction_repository.load(operation=operation).transactions) == row_count
 
     report = reset_ledger_catalogue(
         bucket_id=BUCKET_ID,
@@ -168,7 +172,7 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
 
     assert report.reset is True
     assert report.removed_transaction_ids == tuple(sorted(created_ids))
-    assert transaction_repository.load().transactions == {}
+    assert transaction_repository.load(operation=operation).transactions == {}
     reset_events = [
         event
         for event in event_repository.load().for_bucket(BUCKET_ID)
@@ -205,8 +209,9 @@ def test_reset_receipt_limit_refuses_before_catalogue_or_event_write(
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=operation,
         )
-    before_transactions = transaction_repository.load()
+    before_transactions = transaction_repository.load(operation=operation)
     before_events = event_repository.load()
 
     with pytest.raises(TransactionValidationError, match="registered receipt limit"):
@@ -221,5 +226,5 @@ def test_reset_receipt_limit_refuses_before_catalogue_or_event_write(
             operation=operation,
         )
 
-    assert transaction_repository.load() == before_transactions
+    assert transaction_repository.load(operation=operation) == before_transactions
     assert event_repository.load() == before_events

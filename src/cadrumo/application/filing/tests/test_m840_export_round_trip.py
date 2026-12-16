@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -106,6 +107,7 @@ def _producer_snapshot(profile: Modelo840ProfileFacts = _PROFILE) -> FilingProdu
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -139,7 +141,8 @@ def _render(
     snapshot = published_snapshot(_MODELO, filing_year=exercise, period=_PERIOD)
     (layout,) = snapshot.revision.export_layouts
     producer_snapshot = _producer_snapshot(profile)
-    headers = filing_producer_values(producer_snapshot)
+    authority = pinned_operation_for_tests()
+    headers = filing_producer_values(producer_snapshot, authority=authority)
     payload = render_filing_layout(
         layout,
         registry_snapshot=snapshot,
@@ -148,6 +151,7 @@ def _render(
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
+        authority=authority,
     )
     return snapshot, layout, headers, payload
 

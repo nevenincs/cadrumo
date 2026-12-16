@@ -155,8 +155,9 @@ def _prepare_release(context: ConformanceFamilyContext) -> ConformancePreparatio
         actor=SEED_ACTOR,
         purchase_invoice_evidence_id=record.evidence_id,
         ports=ports,
+        operation=context.operation,
     )
-    evidenced = ports.transaction_repository.load().get(transaction_id)
+    evidenced = ports.transaction_repository.load(operation=context.operation).get(transaction_id)
     assert evidenced is not None
     assert evidenced.purchase_invoice_evidence_id == record.evidence_id
     assert record.attachment_id not in evidenced.attachment_ids
@@ -166,7 +167,7 @@ def _prepare_release(context: ConformanceFamilyContext) -> ConformancePreparatio
         after = ledger_action_ports(context)
         # Kept as a document: the slot is cleared and the evidence's stored bytes stay
         # on the movement as an ordinary attachment. purchase_evidence_release.py.
-        transaction = after.transaction_repository.load().get(transaction_id)
+        transaction = after.transaction_repository.load(operation=context.operation).get(transaction_id)
         assert transaction is not None
         assert transaction.purchase_invoice_evidence_id is None
         assert transaction.attachment_ids == (record.attachment_id,)

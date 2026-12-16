@@ -39,6 +39,26 @@ profile:
     contact:
       postcode: Codi postal del domicili fiscal
     description: Claus de configuració del perfil i les seves descripcions
+    grupo_fiscal:
+      circunstancia_concurrente: Concorre al grup alguna de les circumstàncies addicionals
+        del Model 222 (Reserva per a inversions a Canàries, ZEC, Ceuta i Melilla,
+        i les altres que enumera el model)
+      cooperativa_fiscalmente_protegida: El grup és un grup de cooperatives fiscalment
+        protegides
+      entidad_dominante_identificacion: Número d'identificació de l'entitat dominant
+      entidad_dominante_pais_territorio_foral: Codi de país o territori foral de l'entitat
+        dominant
+      entidad_dominante_razon_social: Raó social de l'entitat dominant
+      normativa_territorio_foral: Normativa foral a la qual està subjecte el contribuent
+      numero_grupo: Número de grup fiscal assignat per l'AEAT
+      regimen_entidades_capital_riesgo: El grup està format únicament per entitats
+        de capital risc del règim de l'art. 50 LIS
+      regimen_entidades_navieras_tonelaje: El grup aplica el règim d'entitats navilieres
+        en funció del tonatge
+      regimen_reducida_dimension: El grup compleix els requisits d'empresa de reduïda
+        dimensió (art. 101 LIS) i aplica el seu tipus impositiu específic
+      representante_o_dominante: Si presentes com a entitat representant del grup
+        o com a entitat dominant
     identity:
       legal_name: Raó social de l'entitat per a capçaleres d'exportació
       name: Nom visible mostrat en revisions locals
@@ -63,6 +83,10 @@ profile:
       does_intracomunitario: Realitza operacions intracomunitàries
       group_dominant_entity_enrolled: Alta com a entitat dominant d'un grup d'IVA
       group_member_enrolled: Alta com a entitat membre d'un grup d'IVA
+      group_normativa_foral: Grup d'entitats d'IVA subjecte a normativa foral
+      group_numero_grupo: Número de grup d'entitats d'IVA assignat per l'AEAT
+      group_regimen_especial_avanzado: El grup d'entitats d'IVA aplica el nivell avançat
+        del règim especial (LIVA art. 163 sexies.cinco)
       hydrocarbon_deposit_advance_payment_deduction_entitled: Té dret a deduir pagaments
         anticipats del règim de dipòsits fiscals d'hidrocarburs?
       intracommunity_operations_exceed_50000_eur: Operacions intracomunitàries superen
@@ -349,6 +373,38 @@ profile:
           label: Codi de la província del domicili fiscal
         postcode:
           label: Codi postal
+      grupo_fiscal:
+        circunstancia_concurrente:
+          label: Concorre una circumstància addicional
+        cooperativa_fiscalmente_protegida:
+          label: Grup de cooperatives fiscalment protegides
+        entidad_dominante_identificacion:
+          label: Número d'identificació de l'entitat dominant
+        entidad_dominante_pais_territorio_foral:
+          label: País o territori foral de l'entitat dominant
+        entidad_dominante_razon_social:
+          label: Raó social de l'entitat dominant
+        normativa_territorio_foral:
+          choices:
+            alava: Àlaba
+            comun: Territori comú (sense normativa foral)
+            guipuzcoa: Guipúscoa
+            navarra: Navarra
+            vizcaya: Biscaia
+          label: Normativa foral
+        numero_grupo:
+          label: Número de grup fiscal
+        regimen_entidades_capital_riesgo:
+          label: Grup d'entitats de capital risc
+        regimen_entidades_navieras_tonelaje:
+          label: Grup en el règim d'entitats navilieres en funció del tonatge
+        regimen_reducida_dimension:
+          label: Grup amb incentius d'empresa de reduïda dimensió
+        representante_o_dominante:
+          choices:
+            dominante: Entitat dominant inclosa al grup fiscal
+            representante: Entitat representant (no és l'entitat dominant)
+          label: Entitat representant o dominant
       iae_elemento_tributario:
         actividad:
           label: Activitat
@@ -518,6 +574,12 @@ profile:
           label: Entitat dominant del grup d'IVA (Model 353)
         group_member_enrolled:
           label: Membre de grup d'IVA (Model 322)
+        group_normativa_foral:
+          label: Grup d'IVA sota normativa foral (Model 353)
+        group_numero_grupo:
+          label: Número de grup d'IVA (Model 353)
+        group_regimen_especial_avanzado:
+          label: Nivell avançat del grup d'IVA (Model 353)
         hydrocarbon_deposit_advance_payment_deduction_entitled:
           label: Dret a deduir bestretes de dipòsits d'hidrocarburs
         intracommunity_operations_exceed_50000_eur:
@@ -1075,6 +1137,11 @@ profile:
       contact:
         summary: On et pot contactar l'AEAT i el teu domicili fiscal.
         title: Contacte i domicili fiscal
+      grupo_fiscal:
+        summary: 'El grup fiscal de l''Impost sobre Societats pel qual presentes el
+          pagament fraccionat del Model 222: el seu número, la seva entitat dominant
+          i els règims del grup.'
+        title: Grup fiscal (Model 222)
       iae_elemento_tributario:
         summary: Els elements tributaris de cada activitat per al model 840, una fila
           per línia.

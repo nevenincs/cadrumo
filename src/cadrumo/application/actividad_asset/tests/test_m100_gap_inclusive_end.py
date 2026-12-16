@@ -14,7 +14,7 @@ from cadrumo.application.actividad_asset.operation_dtos import (
     ActivityAssetM100GapSnapshot,
 )
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .operations_support import build_operations, build_revision
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -23,10 +23,10 @@ _FIRST = build_revision().in_service_date.year
 
 
 @pytest.fixture(autouse=True)
-def _pinned_authority() -> Iterator[None]:
+def _pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Hold the authority the runtime holds, so code that reads a form fact has it."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _gap_wire() -> dict[str, Any]:

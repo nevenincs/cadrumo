@@ -135,13 +135,14 @@ def _draft(provider: RegistrySchemaAccessor, year: int, inputs: dict[str, Modelo
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
 
 
-def _render(provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
+def _render(operation: PinnedAuthorityOperation, provider: RegistrySchemaAccessor, draft: ModeloDraft) -> bytes:
     return render_xml_dictionary_layout(
         provider.get_snapshot("100").revision.export_layouts[0],
         draft=draft,
         headers={},
         aux_version="001",
         schema_provider=provider,
+        authority=operation,
     )
 
 
@@ -183,7 +184,7 @@ def test_every_edition_places_one_detail_record_per_occurrence_and_reads_it_back
     assert not declared_fields & set(columns), "the declaration dictionary must not be displaced"
     draft = _draft(provider, year, _inputs(provider))
 
-    payload = _render(provider, draft)
+    payload = _render(operation, provider, draft)
 
     document = ElementTree.fromstring(payload)
     repeating = _repeating(provider)
@@ -232,10 +233,10 @@ def test_more_occurrences_than_the_schema_admits_are_refused_with_served_words(
     )
     limit = _repeating(provider)[element]
     assert limit is not None
-    _render(provider, _draft(provider, year, _inputs(provider, first_count=limit)))
+    _render(operation, provider, _draft(provider, year, _inputs(provider, first_count=limit)))
 
     with pytest.raises(FilingExportValidationError) as refused:
-        _render(provider, _draft(provider, year, _inputs(provider, first_count=limit + 1)))
+        _render(operation, provider, _draft(provider, year, _inputs(provider, first_count=limit + 1)))
 
     assert refused.value.translated_message == "application.filing.export.errors.xml_rows_exceed_schema"
     assert refused.value.context == {"rows": limit + 1, "element_path": element, "limit": limit}
@@ -260,7 +261,7 @@ def test_a_box_its_occurrences_do_not_add_up_to_is_refused(operation: PinnedAuth
     inputs[str(total)] = stated + Decimal("1.00")
 
     with pytest.raises(FilingExportCasillaValueRefusedError) as refused:
-        _render(provider, _draft(provider, year, inputs))
+        _render(operation, provider, _draft(provider, year, inputs))
 
     assert refused.value.casilla_id == sole_bound_casilla(revision, total)
     assert refused.value.translated_message == "application.filing.export.errors.box_not_stated_by_rows"
@@ -273,7 +274,7 @@ def test_a_return_without_occurrences_places_no_detail_record(operation: PinnedA
     provider = _provider(operation, year)
     repeating = _repeating(provider)
 
-    document = ElementTree.fromstring(_render(provider, _draft(provider, year, {})))
+    document = ElementTree.fromstring(_render(operation, provider, _draft(provider, year, {})))
 
     for entry in _admitted(provider):
         element = nearest_repeating_element_path(entry.path, repeating)

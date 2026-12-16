@@ -16,6 +16,7 @@ from ...core.hashing import canonical_json_bytes
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
@@ -35,6 +36,7 @@ from ..aggregation.withholding_filing_cadence import (
     WithholdingFilingCadenceError,
     load_bucket_withholding_filer_cadence,
 )
+from ..aggregation.withholding_modelo_routing import invoice_evidence_modelos, ledger_payment_modelos
 from ..aggregation.withholding_observation_service import (
     WithholdingGenerationAudit,
     WithholdingObservationMutationError,
@@ -118,6 +120,8 @@ def _bounded_reason(error: Exception) -> str:
 
 
 _DEFECTS_REFUSAL_REASON = "invoice_withholding_defects"
+_WRONG_MODELO_REFUSAL_REASON = "invoice_retencion_wrong_modelo"
+_LEDGER_PAYMENT_ONLY_REFUSAL_REASON = "m123_ledger_payment_only"
 
 
 def _capture_refusal(
@@ -126,14 +130,22 @@ def _capture_refusal(
     command: PublicInvoiceWithholdingCommand,
     reason: str,
     defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloInvoiceWithholdingCaptureProjection:
-    return ModeloInvoiceWithholdingCaptureProjection(
-        outcome="refused",
-        profile_id=profile_id,
-        modelo=command.modelo,
-        period=command.period,
-        refusal_reason=reason,
-        refusal_defects=defects,
+    accepted = (
+        tuple(sorted(invoice_evidence_modelos(authority=authority))) if reason == _WRONG_MODELO_REFUSAL_REASON else None
+    )
+    return validate_governed_model(
+        ModeloInvoiceWithholdingCaptureProjection(
+            outcome="refused",
+            profile_id=profile_id,
+            modelo=command.modelo,
+            period=command.period,
+            refusal_reason=reason,
+            refusal_defects=defects,
+            refusal_accepted_modelos=accepted,
+        ),
+        authority=authority,
     )
 
 
@@ -183,7 +195,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             await context.events.phase(MODELO_INVOICE_WITHHOLDING_COMMIT_PHASE)
             await context.events.effect(OperationEffect.UNKNOWN)
-            captured = await self._capture_or_refuse(payload, context, prepared)
+            captured = await self._capture_or_refuse(payload, context, prepared, operation)
             if isinstance(captured, OperationRefusalEvidence):
                 return captured
             if captured is None or captured.scope != prepared.capture.scope:
@@ -206,6 +218,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         payload: ModeloInvoiceWithholdingCaptureRequest,
         context: OperationExecutorContext,
         prepared: PreparedCapture,
+        operation: PinnedAuthorityOperation,
     ) -> WithholdingEvidenceCaptureResult | OperationRefusalEvidence | None:
         try:
             return await asyncio.to_thread(
@@ -213,6 +226,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                 prepared.capture.command,
                 cadence=prepared.cadence,
                 source_catalogue_revision_id=prepared.capture.catalogue_read_revision_id,
+                authority=operation,
             )
         except (WithholdingProducerError, WithholdingRecognitionError) as error:
             # These validation boundaries run before producer service.apply.
@@ -258,20 +272,23 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             or aggregate_result.provider is not PerModeloAggregationContributor.RETENCIONES
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        projection = ModeloInvoiceWithholdingCaptureProjection(
-            outcome="captured",
-            profile_id=payload.profile_id,
-            modelo=payload.command.modelo,
-            period=payload.command.period,
-            provider=PerModeloAggregationContributor.RETENCIONES,
-            observation_count=aggregate_result.log_fields.observation_count,
-            source_kinds=aggregate_result.source_kinds,
-            result_row_count=aggregate_result.log_fields.result_row_count,
-            withholding_window=_project_window(
-                baseline=window_state.baseline,
-                generation=window_state.generation,
-                audit=audit,
+        projection = validate_governed_model(
+            ModeloInvoiceWithholdingCaptureProjection(
+                outcome="captured",
+                profile_id=payload.profile_id,
+                modelo=payload.command.modelo,
+                period=payload.command.period,
+                provider=PerModeloAggregationContributor.RETENCIONES,
+                observation_count=aggregate_result.log_fields.observation_count,
+                source_kinds=aggregate_result.source_kinds,
+                result_row_count=aggregate_result.log_fields.result_row_count,
+                withholding_window=_project_window(
+                    baseline=window_state.baseline,
+                    generation=window_state.generation,
+                    audit=audit,
+                ),
             ),
+            authority=operation,
         )
         await context.events.phase(MODELO_INVOICE_WITHHOLDING_RESULT_PHASE)
         report = ModeloInvoiceWithholdingCaptureReport(
@@ -294,6 +311,12 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         if require_active_bucket_id() != profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         command = payload.command.to_domain()
+        if command.modelo not in invoice_evidence_modelos(authority=operation):
+            raise InvoiceWithholdingEvidenceError(
+                _LEDGER_PAYMENT_ONLY_REFUSAL_REASON
+                if command.modelo in ledger_payment_modelos(authority=operation)
+                else _WRONG_MODELO_REFUSAL_REASON
+            )
         try:
             with validating_governed_facts(operation):
                 evidence = payload.evidence.to_domain()
@@ -305,7 +328,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             filing_year=command.period.filing_year,
             operation=operation,
         )
-        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned()
+        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned(operation=operation)
         try:
             invoice = resolve_catalogue_invoice(catalogue, evidence.invoice_id)
         except InvoiceLookupRefusedError:
@@ -318,6 +341,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                     request=evidence,
                     applicable_year=command.period.filing_year,
                     cadence=cadence,
+                    authority=operation,
                 )
         except InvoiceWithholdingEvidenceError:
             raise
@@ -362,6 +386,7 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             command=payload.command,
             reason=reason,
             defects=defects,
+            authority=context.authority_operation,
         )
         detail = ModeloInvoiceWithholdingCaptureReport(projection=projection, local_write_performed=False)
         detail_ref = await context.operands.put(detail, written_at=now())

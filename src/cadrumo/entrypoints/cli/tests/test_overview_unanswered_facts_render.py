@@ -45,9 +45,9 @@ def _horizon() -> int:
 
 def _activity_facts(*, declares_income: bool) -> dict[str, str]:
     """An economically active natural person who has not answered the payer facts."""
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         facts = {
-            "taxpayer_type.entity_type": entity_type_natural_person_token().value,
+            "taxpayer_type.entity_type": entity_type_natural_person_token(authority=operation).value,
             "activities.description": "design",
             "iva.regime": "GENERAL",
             "tax_residence.jurisdiction_scope": "common_regime",
@@ -61,7 +61,9 @@ def _activity_facts(*, declares_income: bool) -> dict[str, str]:
         # regime; a blank value withdraws each. Both must go for an undeclared model,
         # because an estimation regime proves economic-activity income on its own.
         if declares_income:
-            facts["taxpayer_type.irpf_income_categories"] = irpf_income_category_actividad_economica_token().value
+            facts["taxpayer_type.irpf_income_categories"] = irpf_income_category_actividad_economica_token(
+                authority=operation
+            ).value
         else:
             facts["taxpayer_type.irpf_income_categories"] = ""
             facts["irpf.estimation_regime"] = ""

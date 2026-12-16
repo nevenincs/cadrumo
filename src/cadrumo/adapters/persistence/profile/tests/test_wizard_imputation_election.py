@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -48,6 +49,8 @@ from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.user_profile.errors import ProfileSchemaValidationError
 from cadrumo.domain.user_profile.values import UserProfileFact, UserProfileRecord
+
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -100,6 +103,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,
@@ -245,8 +249,8 @@ def test_cash_with_no_accounting_and_a_regime_is_usable_for_that_ejercicio(world
     world.patch(_election(world, _FIRST, "cobros_y_pagos", accounting="false"))
 
     criteria = world.criteria()
-    assert criteria.usable(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert criteria.usable(_SECOND) is None
+    assert criteria.usable(_FIRST, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert criteria.usable(_SECOND, authority=world.operation) is None
 
 
 def test_cash_is_not_usable_with_accounting_or_without_stating_it(world: _World) -> None:
@@ -256,8 +260,8 @@ def test_cash_is_not_usable_with_accounting_or_without_stating_it(world: _World)
 
     criteria = world.criteria()
     assert criteria.declared(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert criteria.usable(_FIRST) is None
-    assert criteria.usable(_SECOND) is None
+    assert criteria.usable(_FIRST, authority=world.operation) is None
+    assert criteria.usable(_SECOND, authority=world.operation) is None
 
 
 def test_the_accounting_answer_alone_is_dated_and_leaves_the_criterion_alone(world: _World) -> None:
@@ -356,7 +360,7 @@ def test_an_ejercicio_alone_writes_nothing(world: _World) -> None:
 
 def test_an_unknown_criterion_is_refused_at_the_boundary(world: _World) -> None:
     with pytest.raises(WizardValidationError):
-        election_changes(world.flow, _election(world, _FIRST, "caja"))
+        election_changes(world.flow, _election(world, _FIRST, "caja"), authority=world.operation)
 
 
 def _answers_without_election(world: _World) -> BaseModel:
@@ -371,7 +375,7 @@ def _answers_without_election(world: _World) -> BaseModel:
     return project_answers(world.flow, values)
 
 
-def _edit_field(world: _World, path: str, value: str) -> UserProfileRecord:
+def _edit_field(world: _World, path: str, value: str, *, authority: GovernedFactSource) -> UserProfileRecord:
     current = world.record()
     return apply_manager_profile_field_mutation(
         profile_id=world.profile_id,
@@ -380,6 +384,7 @@ def _edit_field(world: _World, path: str, value: str) -> UserProfileRecord:
         expected_revision=current.record_revision,
         expected_content_digest=current.content_digest,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=authority,
     )
 
 
@@ -390,7 +395,7 @@ def test_a_single_field_edit_cannot_replace_an_ejercicio_stated_path(world: _Wor
     before = world.record()
 
     with pytest.raises(ProfileSchemaValidationError):
-        _edit_field(world, path, value)
+        _edit_field(world, path, value, authority=pinned_operation_for_tests())
 
     assert world.record().content_digest == before.content_digest
     assert world.criteria().declared(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
@@ -401,11 +406,11 @@ def test_a_single_field_edit_of_another_path_keeps_every_ejercicio(world: _World
     world.patch(_election(world, _SECOND, "cobros_y_pagos", accounting="false"))
     before = {path: _facts_at(world.record(), path) for path in (CRITERION_PROFILE_PATH, ACCOUNTING_PROFILE_PATH)}
 
-    _edit_field(world, _REGIME_PATH, "directa_simplificada")
+    _edit_field(world, _REGIME_PATH, "directa_simplificada", authority=pinned_operation_for_tests())
 
     assert {path: _facts_at(world.record(), path) for path in before} == before
-    assert world.criteria().usable(_FIRST) is ActivityImputationCriterion.COBROS_Y_PAGOS
-    assert world.criteria().usable(_SECOND) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert world.criteria().usable(_FIRST, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
+    assert world.criteria().usable(_SECOND, authority=world.operation) is ActivityImputationCriterion.COBROS_Y_PAGOS
 
 
 def test_a_stale_single_field_edit_is_refused_and_writes_nothing(world: _World) -> None:
@@ -421,6 +426,7 @@ def test_a_stale_single_field_edit_is_refused_and_writes_nothing(world: _World) 
             expected_revision=stale.record_revision,
             expected_content_digest=stale.content_digest,
             profile_decode_context=world.operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
 
     assert world.record().content_digest == current.content_digest
@@ -434,15 +440,19 @@ def test_any_dated_path_keeps_its_windows_and_refuses_an_undated_change_they_wou
         changes=(dated,),
         door=ProfileFactWriteDoor.PATCH,
         profile_decode_context=world.operation.profile_decode_context(),
+        authority=pinned_operation_for_tests(),
     )
     before = world.record()
 
     with pytest.raises(ProfileSchemaValidationError):
-        _edit_field(world, _REGIME_PATH, "directa_simplificada")
+        _edit_field(world, _REGIME_PATH, "directa_simplificada", authority=pinned_operation_for_tests())
     assert world.record().content_digest == before.content_digest
 
     # Restating the value in force, as a whole setup run does, publishes nothing.
-    assert _edit_field(world, _REGIME_PATH, "objetiva").content_digest == before.content_digest
+    assert (
+        _edit_field(world, _REGIME_PATH, "objetiva", authority=pinned_operation_for_tests()).content_digest
+        == before.content_digest
+    )
     assert (date(_FIRST, 1, 1), date(_FIRST, 12, 31), "objetiva") in _facts_at(world.record(), _REGIME_PATH)
 
 

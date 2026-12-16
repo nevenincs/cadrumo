@@ -14,19 +14,25 @@ from cadrumo.application.storage.calc_sheets.records import (
 )
 from cadrumo.application.storage.calc_sheets.template_source import WorkbookTemplateSource
 from cadrumo.core.config import override_settings
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormGridBlock
 
-from .compiler.authority import compiled_bundled_authority
 from .workbook_demo_cases import supported_horizon_year
 from .workbook_template_source import load_workbook_template_source
 
 
 def build_oss_detail_plan(
-    *, scheme: Literal["exterior", "union", "importacion"], year: int | None = None
+    *,
+    scheme: Literal["exterior", "union", "importacion"],
+    authority: ValidatedRegistryAuthority,
+    year: int | None = None,
 ) -> tuple[WorkbookTemplateSource, SheetExportPlan[SheetTemplatePreviewMetadata]]:
-    """Populate authored grid owners; never invent a country settlement formula."""
-    year = supported_horizon_year() if year is None else year
+    """Populate authored grid owners; never invent a country settlement formula.
+
+    ``year`` defaults to the newest filing year ``authority`` supports.
+    """
+    year = supported_horizon_year(authority=authority) if year is None else year
     period = {"exterior": "EXT-1T", "union": "1T", "importacion": "01"}[scheme]
     source = load_workbook_template_source(
         "369",
@@ -34,12 +40,16 @@ def build_oss_detail_plan(
         source_ref="boe-modelo-369-2021-original-form-pdf",
         preview_year=year,
         preview_period=period,
+        authority=authority,
     )
     names = {"exterior": "Régimen exterior", "union": "Régimen de la Unión", "importacion": "Importación"}
     grids = _oss_grids(source)
     populated_rows = 1 if scheme == "union" else 2
     unused_rows = {grid.id: tuple(row.key for row in grid.rows[populated_rows:]) for grid in grids}
-    with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
+    with (
+        override_settings(cadrumo_output_language="es"),
+        validating_governed_facts(authority),
+    ):
         plan = build_template_preview_plan(
             source,
             unused_example_rows=unused_rows,
@@ -64,6 +74,7 @@ def build_oss_detail_plan(
                     "La identidad y los datos no aportados permanecen sin dato.",
                 ),
             ),
+            authority=authority,
         )
         layout = plan_layout(source.revision)
         values = _oss_values(grids, layout, scheme, year)
@@ -72,7 +83,7 @@ def build_oss_detail_plan(
             for cell in plan.value_cells
         )
         plan = SheetExportPlan[SheetTemplatePreviewMetadata].model_validate({**dict(plan), "value_cells": cells})
-        return source, add_template_preview_form(plan, source)
+        return source, add_template_preview_form(plan, source, authority=authority)
 
 
 def _oss_values(

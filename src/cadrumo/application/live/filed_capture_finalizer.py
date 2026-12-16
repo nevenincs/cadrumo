@@ -78,7 +78,7 @@ def finalize_filed_capture(
     keys: list[str] = []
     failures: list[FiledDataCaptureFailureRow] = []
     skips: list[FiledCasillaSkipRow] = []
-    for observation in select_latest_filed_observations_in_history_order(observations):
+    for observation in select_latest_filed_observations_in_history_order(observations, authority=operation):
         skips.extend(_filed_casilla_skip_rows(observation, ports=ports))
         try:
             keys.append(

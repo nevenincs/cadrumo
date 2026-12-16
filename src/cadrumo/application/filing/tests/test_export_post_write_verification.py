@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -48,6 +49,7 @@ def _modelo_131_snapshot() -> FilingProducerSnapshot:
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -58,7 +60,7 @@ def _export_modelo_131(output_path: Path) -> tuple[DeclaracionExportResult, Regi
             approved_modelo_131_historical_registry_draft(),
             output_path=output_path,
             producer_snapshot=_modelo_131_snapshot(),
-            product_software_identity=development_mock_software_identity(),
+            product_software_identity=development_mock_software_identity(authority=operation),
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
             operation=operation,

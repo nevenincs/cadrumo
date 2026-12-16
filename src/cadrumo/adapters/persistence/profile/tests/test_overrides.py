@@ -149,7 +149,7 @@ def test_override_precedence_outranks_carried_prior_definitiva(
         service.declare(_carried_entry(percentage=Decimal("80")))
         candidate = _override_entry(provenance=provenance, percentage=percentage, reference=reference)
 
-        resolution = service.resolve_provisional(_CURRENT_YEAR, candidate_entries=(candidate,))
+        resolution = service.resolve_provisional(_CURRENT_YEAR, candidate_entries=(candidate,), authority=operation)
 
     assert resolution.resolved
     assert resolution.percentage == percentage

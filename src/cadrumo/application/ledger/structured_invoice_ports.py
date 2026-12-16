@@ -10,12 +10,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final, Protocol
 
 from ...core.document_shape import DocumentShape
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class StructuredInvoiceClassificationKind(StrEnum):
@@ -81,6 +83,8 @@ class StructuredInvoiceRecord:
     invoice_classification: StructuredInvoiceClassification | None
     rectifies_invoice_number: str | None
     invoice_date: str | None
+    #: The issue date ``invoice_date`` states, when a date can be read from it.
+    issued_on: date | None
     currency: str | None
     taxable_base: Decimal | None
     iva_amount: Decimal | None
@@ -88,7 +92,10 @@ class StructuredInvoiceRecord:
     recargo_amount: Decimal | None
     retencion_amount: Decimal | None
     suplidos_amount: Decimal | None
-    iva_category: str | None
+    #: The UNTDID 5305 tax-category code the record states, stripped and
+    #: upper-cased. The IVA category it names is resolved under the reading
+    #: operation on ``issued_on``.
+    iva_category_code: str | None
     regime_legend: str | None
     record_text: str
     lines: tuple[StructuredInvoiceLine, ...]
@@ -111,7 +118,7 @@ class StructuredInvoiceRecord:
 class StructuredInvoiceReader(Protocol):
     """Required capability for reading one structured invoice from bytes."""
 
-    def __call__(self, data: bytes) -> StructuredInvoiceRecord:
+    def __call__(self, data: bytes, *, authority: GovernedFactSource) -> StructuredInvoiceRecord:
         """Return application-owned facts or raise the application read error."""
         ...
 

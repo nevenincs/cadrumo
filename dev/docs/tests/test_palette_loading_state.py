@@ -39,7 +39,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
-from typing import override
+from typing import TYPE_CHECKING, override
 
 import pytest
 
@@ -52,6 +52,9 @@ from .test_palette_ranking import (
     approved_concept_records,
     build_glossary_site,
 )
+
+if TYPE_CHECKING:
+    from pagefind.index import PagefindIndex
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -121,8 +124,8 @@ def _palette_site(out: Path, *, with_index: bool) -> Path:
     if with_index:
         materialised = approved_concept_records()
 
-        async def inject(index: object) -> None:
-            await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
+        async def inject(index: PagefindIndex) -> None:
+            await inject_records(index, materialised, {})
 
         build_search_index(build, inject=inject)
     return build

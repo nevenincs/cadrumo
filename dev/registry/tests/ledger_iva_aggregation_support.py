@@ -24,7 +24,7 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_selector_utils import provider_member
 from cadrumo.domain.calculations.registry.bindings import (
     RegistryModeloObservation,
@@ -87,7 +87,9 @@ def ledger_iva_aggregation_deduction_provenance(
 ) -> IvaDeductionClassificationProvenance:
     """Build fixture provenance from the production kind-to-authority contract."""
     return IvaDeductionClassificationProvenance(
-        authority=required_deduction_evidence_authority(kind, effective_date=effective_date),
+        authority=required_deduction_evidence_authority(
+            kind, effective_date=effective_date, authority=compiled_bundled_authority()
+        ),
         source_locator=source_locator,
         evidence_digest="a" * 64,
     )
@@ -187,15 +189,16 @@ def with_aggregation(binding: BindingDefinition, op: BindingAggregationOp) -> Bi
 
 
 def _filing_result_disposition(
-    result: RegistryCalculationResult, *, filing_year: int, period: str
+    result: RegistryCalculationResult, *, filing_year: int, period: str, authority: PinnedAuthorityOperation
 ) -> ResultDisposition:
     """Use the production result-disposition resolver at this test filing boundary."""
-    casilla_ids = result_disposition_casilla_ids("303")
+    casilla_ids = result_disposition_casilla_ids("303", authority=authority)
     assert casilla_ids is not None
     disposition = derive_result_disposition(
         "303",
         {casilla_id: Decimal(result.values[casilla_id]) for casilla_id in casilla_ids},
         period=Period.from_year_and_code(filing_year, period),
+        authority=authority,
     )
     assert disposition is not None
     return disposition
@@ -208,32 +211,34 @@ _DOMESTIC_RATE_TIERS: Final[frozenset[str]] = frozenset({"general", "reduced", "
 
 def ledger_iva_aggregation_rate_kind(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaRateKind:
     """Resolve a fixture token through the same dated governed catalogue as production."""
-    return require_iva_rate_kind(value, effective_date=effective_date)
+    return require_iva_rate_kind(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def ledger_iva_aggregation_category(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaCategory:
     """Resolve a fixture category through the dated governed catalogue."""
-    return require_iva_category(value, effective_date=effective_date)
+    return require_iva_category(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def ledger_iva_aggregation_flow(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaFlowDirection:
     """Resolve a fixture flow through the dated governed catalogue."""
-    return require_iva_flow_direction(value, effective_date=effective_date)
+    return require_iva_flow_direction(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def exemption(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaExemptionArticle:
     """Resolve a fixture exemption through the dated governed catalogue."""
-    return require_iva_exemption_article(value, effective_date=effective_date)
+    return require_iva_exemption_article(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def cash_treatment(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaCashAccountingTreatment:
     """Resolve a fixture cash treatment through the dated governed catalogue."""
-    return require_iva_cash_accounting_treatment(value, effective_date=effective_date)
+    return require_iva_cash_accounting_treatment(
+        value, effective_date=effective_date, authority=compiled_bundled_authority()
+    )
 
 
 def deduction_kind(value: str, *, effective_date: date = date(_FIXTURE_YEAR, 6, 15)) -> IvaDeductionFactKind:
     """Resolve a fixture deduction kind through the dated governed catalogue."""
-    return require_iva_deduction_fact_kind(value, effective_date=effective_date)
+    return require_iva_deduction_fact_kind(value, effective_date=effective_date, authority=compiled_bundled_authority())
 
 
 def deduction_authority(
@@ -242,7 +247,9 @@ def deduction_authority(
     effective_date: date = date(_FIXTURE_YEAR, 6, 15),
 ) -> IvaDeductionEvidenceAuthority:
     """Resolve fixture evidence authority through the dated governed catalogue."""
-    return require_iva_deduction_evidence_authority(value, effective_date=effective_date)
+    return require_iva_deduction_evidence_authority(
+        value, effective_date=effective_date, authority=compiled_bundled_authority()
+    )
 
 
 def ledger_iva_aggregation_observation(
@@ -295,7 +302,9 @@ def ledger_iva_aggregation_observation(
         raise AssertionError("deduction evidence authority cannot be stated without its fact kind")
     if deduction_fact_kind is not None and deduction_authority not in {
         None,
-        required_deduction_evidence_authority(deduction_fact_kind, effective_date=txn_date),
+        required_deduction_evidence_authority(
+            deduction_fact_kind, effective_date=txn_date, authority=compiled_bundled_authority()
+        ),
     }:
         raise AssertionError("fixture deduction authority disagrees with the production kind-to-authority contract")
     deduction_provenance = (
@@ -431,7 +440,9 @@ def calculate_390_from_observations_and_303_filings(
                         .revision.id
                     ),
                     result_disposition=ResultDispositionProjection(
-                        disposition=_filing_result_disposition(result, filing_year=filing_year, period=period),
+                        disposition=_filing_result_disposition(
+                            result, filing_year=filing_year, period=period, authority=operation
+                        ),
                         provenance_kind="app_filing",
                         provenance_locator=f"test-local-filing:{filing_year}:{period}",
                     ),

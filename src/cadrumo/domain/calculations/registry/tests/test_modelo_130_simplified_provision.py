@@ -85,7 +85,9 @@ def _calculation(
             },
             surface="art. 30.2 provision test inputs",
         ),
-        date_context={"filing_period": calculation_filing_date(Period.from_year_and_code(year, period))},
+        date_context={
+            "filing_period": calculation_filing_date(Period.from_year_and_code(year, period), authority=operation)
+        },
         binding_values={
             "irpf.previous_year_economic_activity_net_income": Decimal("100000"),
             "modelo-130-resultados-negativos-anteriores": Decimal("0"),
@@ -401,7 +403,7 @@ def test_q4_authority_calculates_but_refuses_filing_in_the_actual_filing_window(
     for ref_id in ("ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"):
         assert snapshot.legal[ref_id].review_status is RevisionReviewStatus.AUTOMATION_REVIEWED
         with pytest.raises(RegistryValidationError, match="requires operator review"):
-            verify_legal_reference(snapshot.legal[ref_id], filing_date=on)
+            verify_legal_reference(snapshot.legal[ref_id], filing_date=on, authority=operation)
     with pytest.raises(RegistryValidationError, match="cannot satisfy the requested 'filing' snapshot authority"):
         operation.snapshot("130", filing_year=year, period="4T", on=on)
     with pytest.raises(RegistryValidationError, match="cannot satisfy the requested 'filing' snapshot authority"):
@@ -432,13 +434,14 @@ def test_q4_authority_calculates_but_refuses_filing_in_the_actual_filing_window(
             catalogues,
             set(snapshot.legal),
             filing_date=on,
+            authority=operation,
         )
     reviewed_by_operator = reviewed_by_automation.model_copy(
         update={"review_status": RevisionReviewStatus.OPERATOR_REVIEWED, "reviewed_by": "synthetic-operator"}
     )
     assert (
         check_snapshot_filing_review_tier(
-            snapshot.modelo, reviewed_by_operator, catalogues, set(snapshot.legal), filing_date=on
+            snapshot.modelo, reviewed_by_operator, catalogues, set(snapshot.legal), filing_date=on, authority=operation
         )
         is RevisionReviewStatus.OPERATOR_REVIEWED
     )

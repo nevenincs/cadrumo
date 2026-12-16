@@ -262,6 +262,7 @@ class MemoryLedger:
         self.entries[transaction_id] = updated
         return LedgerAllocateOperationResult(
             profile_id=request.profile_id,
+            outcome="allocated",
             transaction=updated,
             review_status=self._status(updated),
             bucket_event_ids=(self._event(),),

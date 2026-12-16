@@ -269,7 +269,7 @@ def test_calculation_revision_observations_survive_encrypted_storage(
         )
 
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        repo.save(catalogue)
+        repo.save(catalogue, operation=operation)
         loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
     assert loaded == catalogue

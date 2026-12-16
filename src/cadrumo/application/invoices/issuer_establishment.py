@@ -74,6 +74,7 @@ See Also:
 
 from __future__ import annotations
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.renta_codes_catalogue import fiscal_residency_requires_country
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.invoices.enums import invoice_class_simplificada
@@ -85,7 +86,7 @@ _DOMESTIC_COUNTRY_CODE = "ES"
 __all__ = ["issuer_established_in_tai", "simplificada_requires_tax_id_for_domestic_issuer"]
 
 
-def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
+def issuer_established_in_tai(profile: TaxpayerProfile, *, authority: GovernedFactSource) -> bool:
     """Return whether the taxpayer issuing invoices under ``profile`` is established in the TAI.
 
     ``fiscal_residency is None`` is treated as ``RESIDENT_IRPF``, matching
@@ -94,6 +95,7 @@ def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
 
     Args:
         profile: The bucket's :class:`TaxpayerProfile`.
+        authority: Governed-fact authority the caller holds.
 
     Returns:
         ``True`` unless the profile declares ``NON_RESIDENT_IRNR``. See the
@@ -102,10 +104,15 @@ def issuer_established_in_tai(profile: TaxpayerProfile) -> bool:
         with-permanent-establishment carve-out this predicate does not yet
         model.
     """
-    return not fiscal_residency_requires_country(profile.fiscal_residency)
+    return not fiscal_residency_requires_country(profile.fiscal_residency, authority=authority)
 
 
-def simplificada_requires_tax_id_for_domestic_issuer(invoice: Invoice, profile: TaxpayerProfile) -> bool:
+def simplificada_requires_tax_id_for_domestic_issuer(
+    invoice: Invoice,
+    profile: TaxpayerProfile,
+    *,
+    authority: GovernedFactSource,
+) -> bool:
     """Return whether RD 1619/2012 art. 6.1.d case 3.º makes ``invoice`` need a tax id.
 
     Case 3.º applies to a domestic operation (``counterparty_country ==
@@ -145,6 +152,7 @@ def simplificada_requires_tax_id_for_domestic_issuer(invoice: Invoice, profile: 
     Args:
         invoice: The invoice to evaluate.
         profile: The bucket's taxpayer profile.
+        authority: Generation-pinned governed-fact source naming the simplified class.
 
     Returns:
         ``True`` when the invoice is a domestic, ISSUED factura simplificada
@@ -152,10 +160,10 @@ def simplificada_requires_tax_id_for_domestic_issuer(invoice: Invoice, profile: 
     """
     if invoice.kind is not InvoiceKind.ISSUED:
         return False
-    if invoice.invoice_class != invoice_class_simplificada():
+    if invoice.invoice_class != invoice_class_simplificada(authority=authority):
         return False
     if invoice.counterparty_tax_id is not None:
         return False
     if invoice.counterparty_country != _DOMESTIC_COUNTRY_CODE:
         return False
-    return issuer_established_in_tai(profile)
+    return issuer_established_in_tai(profile, authority=authority)

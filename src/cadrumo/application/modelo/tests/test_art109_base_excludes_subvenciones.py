@@ -30,8 +30,9 @@ import pytest
 from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.facts.payloads import EntitySetFactPayload
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.irpf_categories import ledger_irpf_category_catalogue
@@ -60,16 +61,16 @@ _IN_WINDOW = datetime(_YEAR, 2, 10, 12, 0, tzinfo=UTC).date()
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Run every test inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
-def _activity_irpf_category() -> str:
+def _activity_irpf_category(*, authority: GovernedFactSource) -> str:
     return next(
         descriptor.id
-        for descriptor in ledger_irpf_category_catalogue()
+        for descriptor in ledger_irpf_category_catalogue(authority=authority)
         if descriptor.purpose == "activity_income_withholding"
     )
 
@@ -81,6 +82,7 @@ def _row(
     withheld: bool,
     tipo_actividad: TipoActividad | None = TipoActividad.B01_AGRICOLA,
     concepto_ingreso: ConceptoIngreso | None = None,
+    authority: GovernedFactSource,
 ) -> Transaction:
     """Build one incoming activity-income row, following the sibling agrario fixture.
 
@@ -105,7 +107,7 @@ def _row(
             "business_pct": None,
             "purchase_invoice_evidence_id": None,
             "category_id": None,
-            "irpf_category": _activity_irpf_category(),
+            "irpf_category": _activity_irpf_category(authority=authority),
             "taxable_base": amount,
             "iva_rate": None,
             "iva_amount": Decimal("0.00"),
@@ -163,6 +165,7 @@ def test_the_two_provisions_disagree_on_exactly_one_concept() -> None:
 )
 def test_each_concept_lands_where_its_provision_puts_it(
     concepto: ConceptoIngreso | None,
+    _generation_pinned_authority: PinnedAuthorityOperation,
     *,
     art109: bool,
     art110: bool,
@@ -173,8 +176,18 @@ def test_each_concept_lands_where_its_provision_puts_it(
     "excluded" would shrink the denominator and inflate the ratio, handing out
     exemptions nobody proved -- the under-declaration direction.
     """
-    assert counts_toward_art_109_activity_income(concepto, effective_date=_PERIOD.end_date) is art109
-    assert counts_toward_volumen_de_ingresos(concepto, effective_date=_PERIOD.end_date) is art110
+    assert (
+        counts_toward_art_109_activity_income(
+            concepto, effective_date=_PERIOD.end_date, authority=_generation_pinned_authority
+        )
+        is art109
+    )
+    assert (
+        counts_toward_volumen_de_ingresos(
+            concepto, effective_date=_PERIOD.end_date, authority=_generation_pinned_authority
+        )
+        is art110
+    )
 
 
 def test_the_registry_declares_the_set_the_predicate_applies() -> None:
@@ -186,9 +199,13 @@ def test_the_registry_declares_the_set_the_predicate_applies() -> None:
     }
 
 
-def test_the_exempt_activity_set_is_the_classes_art_109_names() -> None:
+def test_the_exempt_activity_set_is_the_classes_art_109_names(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Profesionales, agricolas, ganaderas, forestales -- and no empresario."""
-    exempt = tipo_actividad_code_set(_ART_109_EXEMPT, effective_date=_PERIOD.end_date)
+    exempt = tipo_actividad_code_set(
+        _ART_109_EXEMPT, effective_date=_PERIOD.end_date, authority=_generation_pinned_authority
+    )
 
     assert TipoActividad.A05_PROFESIONALES in exempt
     assert TipoActividad.B01_AGRICOLA in exempt
@@ -202,10 +219,14 @@ def test_the_exempt_activity_set_is_the_classes_art_109_names() -> None:
     assert TipoActividad.A01_ARRENDADORES_BIENES_INMUEBLES not in exempt
 
 
-def test_only_the_agrarian_apartados_measure_a_net_base() -> None:
+def test_only_the_agrarian_apartados_measure_a_net_base(_generation_pinned_authority: PinnedAuthorityOperation) -> None:
     """Apartado 2 has no exclusion clause, so a profesional's base is not filtered."""
-    net_base = tipo_actividad_code_set(_ART_109_NET_BASE, effective_date=_PERIOD.end_date)
-    exempt = tipo_actividad_code_set(_ART_109_EXEMPT, effective_date=_PERIOD.end_date)
+    net_base = tipo_actividad_code_set(
+        _ART_109_NET_BASE, effective_date=_PERIOD.end_date, authority=_generation_pinned_authority
+    )
+    exempt = tipo_actividad_code_set(
+        _ART_109_EXEMPT, effective_date=_PERIOD.end_date, authority=_generation_pinned_authority
+    )
 
     assert net_base < exempt, "every net-base activity must also be an exempt activity"
     assert TipoActividad.A05_PROFESIONALES not in net_base, (
@@ -216,7 +237,9 @@ def test_only_the_agrarian_apartados_measure_a_net_base() -> None:
     assert TipoActividad.B03_FORESTAL in net_base
 
 
-def test_a_subsidy_no_longer_depresses_the_ratio_for_an_agrarian_filer() -> None:
+def test_a_subsidy_no_longer_depresses_the_ratio_for_an_agrarian_filer(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """The defect itself, reproduced end to end through the real derivation.
 
     A farmer with 7.000 of retained sales and 3.000 of PAC subsidy has a LAWFUL ratio
@@ -230,12 +253,14 @@ def test_a_subsidy_no_longer_depresses_the_ratio_for_an_agrarian_filer() -> None
             amount=Decimal("7000.00"),
             withheld=True,
             concepto_ingreso=ConceptoIngreso.from_registry("ordinario"),
+            authority=_generation_pinned_authority,
         ),
         _row(
             "pac",
             amount=Decimal("3000.00"),
             withheld=False,
             concepto_ingreso=ConceptoIngreso.from_registry("subvencion_corriente"),
+            authority=_generation_pinned_authority,
         ),
     )
 
@@ -246,15 +271,24 @@ def test_a_subsidy_no_longer_depresses_the_ratio_for_an_agrarian_filer() -> None
     assert coverage.meets_threshold is True
 
 
-def test_an_empresarial_row_neither_claims_the_exemption_nor_dilutes_it() -> None:
+def test_an_empresarial_row_neither_claims_the_exemption_nor_dilutes_it(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """The exemption is granted "en relacion con las mismas", so it is per activity."""
     coverage = _coverage(
-        _row("prof", amount=Decimal("1000.00"), withheld=True, tipo_actividad=TipoActividad.A05_PROFESIONALES),
+        _row(
+            "prof",
+            amount=Decimal("1000.00"),
+            withheld=True,
+            tipo_actividad=TipoActividad.A05_PROFESIONALES,
+            authority=_generation_pinned_authority,
+        ),
         _row(
             "shop",
             amount=Decimal("9000.00"),
             withheld=False,
             tipo_actividad=TipoActividad.A03_RESTO_EMPRESARIALES,
+            authority=_generation_pinned_authority,
         ),
     )
 
@@ -262,10 +296,18 @@ def test_an_empresarial_row_neither_claims_the_exemption_nor_dilutes_it() -> Non
     assert coverage.meets_threshold is True
 
 
-def test_a_row_that_does_not_say_which_activity_it_belongs_to_fails_closed() -> None:
+def test_a_row_that_does_not_say_which_activity_it_belongs_to_fails_closed(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Guessing would either invent an exemption or deny a real one."""
     coverage = _coverage(
-        _row("unknown", amount=Decimal("1000.00"), withheld=True, tipo_actividad=None),
+        _row(
+            "unknown",
+            amount=Decimal("1000.00"),
+            withheld=True,
+            tipo_actividad=None,
+            authority=_generation_pinned_authority,
+        ),
     )
 
     assert coverage.status is Art109ActivityIncomeCoverageStatus.INSUFFICIENT

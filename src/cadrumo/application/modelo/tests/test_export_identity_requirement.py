@@ -49,9 +49,9 @@ def test_the_rule_names_what_the_export_refuses_for_and_nothing_it_admits(
 ) -> None:
     schema = operation.profile_schema()
 
-    assert export_identity_missing_paths(facts, schema=schema) == missing
+    assert export_identity_missing_paths(facts, schema=schema, authority=operation) == missing
     # The export admits the identity exactly when the rule names no fact.
-    assert (identity_from_profile_facts(facts, schema=schema) is None) == bool(missing)
+    assert (identity_from_profile_facts(facts, schema=schema, authority=operation) is None) == bool(missing)
 
 
 @pytest.mark.parametrize(

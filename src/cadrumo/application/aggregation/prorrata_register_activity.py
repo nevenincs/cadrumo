@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, ClassVar, Final
 from ...core.aggregation import BindingSourceKind, CalculationSourceLineageRole
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.prorrata_register_activity_bindings import (
     ProrrataActivityField,
     ProrrataRegisterActivityProvider,
@@ -96,8 +97,10 @@ class ProrrataRegisterActivitySourceResolver:
         if self._repository is None:
             return self._unresolved(binding_ids, state="storage_unavailable", message="no prorrata register store")
         with source_context_operation(context) as operation:
-            register = require_prorrata_register_coordinates_current(self._repository.load(), operation=operation)
-        return self._resolve_rows(register, bindings, ejercicio=context.filing_year)
+            register = require_prorrata_register_coordinates_current(
+                self._repository.load(operation=operation), operation=operation
+            )
+        return self._resolve_rows(register, bindings, ejercicio=context.filing_year, authority=context.operation)
 
     def _resolve_rows(
         self,
@@ -105,17 +108,18 @@ class ProrrataRegisterActivitySourceResolver:
         bindings: Mapping[BindingId, ProrrataRegisterActivityProvider],
         *,
         ejercicio: int,
+        authority: GovernedFactSource,
     ) -> CalculationSourceResolution:
         binding_ids = tuple(sorted(bindings))
         rows = {row.slot: row for row in register.activity_rows_for_ejercicio(ejercicio)}
-        if not register.requires_activity_rows_for(ejercicio) and not rows:
+        if not register.requires_activity_rows_for(ejercicio, authority=authority) and not rows:
             return CalculationSourceResolution(
                 resolver_id=self.resolver_id,
                 owned_sources=self.owned_sources,
                 unresolved_binding_ids=binding_ids,
                 inapplicable_binding_ids=binding_ids,
             )
-        if not register.activity_rows_complete_for(ejercicio):
+        if not register.activity_rows_complete_for(ejercicio, authority=authority):
             return self._unresolved(
                 binding_ids,
                 state="activity_rows_incomplete",

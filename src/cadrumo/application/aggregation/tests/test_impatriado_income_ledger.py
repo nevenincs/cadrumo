@@ -46,7 +46,9 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.ledger_impatriado_bindings import (
     resolve_ledger_impatriado_income_aggregation_binding_values,
@@ -69,6 +71,14 @@ from .renta_income_aggregation_support import (
     m130_activity_category_matcher,
     m130_employment_category_matcher,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 _YEAR = filing_year_envelope().horizon
 
@@ -101,10 +111,10 @@ def _base_total(aggregation: ImpatriadoIncomeLedgerAggregation) -> Decimal:
     return next((v for c, v in values.items() if str(c) == _BASE_CASILLA), Decimal("0"))
 
 
-def test_es_source_income_folds_into_impatriado_base() -> None:
+def test_es_source_income_folds_into_impatriado_base(operation: PinnedAuthorityOperation) -> None:
     """An ES-source trabajo row enters the impatriado base liquidable general."""
     tx = impatriado_transaction("es-001", amount=Decimal("50000.00"), source_jurisdiction="ES")
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_impatriado_income_ledger(
         catalogue,
@@ -114,6 +124,7 @@ def test_es_source_income_folds_into_impatriado_base() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     assert len(result.observations) == 1
@@ -124,7 +135,7 @@ def test_es_source_income_folds_into_impatriado_base() -> None:
     assert not result.issues
 
 
-def test_foreign_source_row_is_segregated_and_excluded() -> None:
+def test_foreign_source_row_is_segregated_and_excluded(operation: PinnedAuthorityOperation) -> None:
     """A foreign-source row is segregated out of the base, never silently admitted.
 
     Anti-tautology: the SAME row with source_jurisdiction="ES" enters the base;
@@ -135,22 +146,24 @@ def test_foreign_source_row_is_segregated_and_excluded() -> None:
     fr_row = impatriado_transaction("row-fr", amount=Decimal("40000.00"), source_jurisdiction="FR")
 
     admitted = aggregate_impatriado_income_ledger(
-        TransactionCatalogue.from_transactions((es_row,)),
+        TransactionCatalogue.from_transactions((es_row,), authority=operation),
         bucket_id="test",
         period=_ANNUAL,
         modelo=_M151_MODELO,
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     segregated = aggregate_impatriado_income_ledger(
-        TransactionCatalogue.from_transactions((fr_row,)),
+        TransactionCatalogue.from_transactions((fr_row,), authority=operation),
         bucket_id="test",
         period=_ANNUAL,
         modelo=_M151_MODELO,
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     # ES admits; the identical foreign row is fully excluded from the base.
@@ -164,14 +177,14 @@ def test_foreign_source_row_is_segregated_and_excluded() -> None:
     assert issue.transaction_id == fr_row.transaction_id
 
 
-def test_none_jurisdiction_fails_loud_never_silently_es() -> None:
+def test_none_jurisdiction_fails_loud_never_silently_es(operation: PinnedAuthorityOperation) -> None:
     """A None source_jurisdiction fails loud as a segregation issue, not an ES default.
 
     This is the load-bearing no-silent-under-declaration safeguard: an
     unresolved jurisdiction must NOT be coerced to ES and silently admitted.
     """
     tx = impatriado_transaction("unresolved-001", amount=Decimal("70000.00"), source_jurisdiction=None)
-    catalogue = TransactionCatalogue.from_transactions((tx,))
+    catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
 
     result = aggregate_impatriado_income_ledger(
         catalogue,
@@ -181,6 +194,7 @@ def test_none_jurisdiction_fails_loud_never_silently_es() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
 
     assert not result.observations
@@ -193,7 +207,7 @@ def test_none_jurisdiction_fails_loud_never_silently_es() -> None:
     assert "unresolved" in issue.detail.lower()
 
 
-def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130() -> None:
+def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130(operation: PinnedAuthorityOperation) -> None:
     """A trabajo (nómina) ES-source row feeds the M151 base yet stays out of M130.
 
     The impatriado base is predominantly rendimientos del trabajo — the exact
@@ -206,7 +220,7 @@ def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130() -> None
         source_jurisdiction="ES",
         irpf_category="trabajo",
     )
-    catalogue = TransactionCatalogue.from_transactions((nomina,))
+    catalogue = TransactionCatalogue.from_transactions((nomina,), authority=operation)
 
     m151 = aggregate_impatriado_income_ledger(
         catalogue,
@@ -216,6 +230,7 @@ def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130() -> None
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     assert _base_total(m151) == Decimal("90000.00")
     assert len(m151.observations) == 1
@@ -229,12 +244,13 @@ def test_trabajo_income_admitted_into_m151_base_but_excluded_from_m130() -> None
         target_casilla_id=M100_ACTIVIDAD_ECONOMICA_INGRESOS_CASILLA,
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
+        authority=_pinned_operation(),
     )
     assert not m130.observations
     assert any(issue.reason is RentaIncomeLedgerAggregationIssueReason.TRABAJO_INCOME for issue in m130.issues)
 
 
-def test_outgoing_row_is_not_owned_by_the_impatriado_base_pipeline() -> None:
+def test_outgoing_row_is_not_owned_by_the_impatriado_base_pipeline(operation: PinnedAuthorityOperation) -> None:
     """An OUTGOING row is out of scope for the base and produces neither obs nor issue."""
     outgoing = impatriado_transaction(
         "out-001",
@@ -243,20 +259,21 @@ def test_outgoing_row_is_not_owned_by_the_impatriado_base_pipeline() -> None:
         direction=TransactionDirection.OUTGOING,
     )
     result = aggregate_impatriado_income_ledger(
-        TransactionCatalogue.from_transactions((outgoing,)),
+        TransactionCatalogue.from_transactions((outgoing,), authority=operation),
         bucket_id="test",
         period=_ANNUAL,
         modelo=_M151_MODELO,
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     assert not result.observations
     assert not result.issues
     assert _base_total(result) == Decimal("0")
 
 
-def test_registry_binding_resolves_es_source_total_into_base() -> None:
+def test_registry_binding_resolves_es_source_total_into_base(operation: PinnedAuthorityOperation) -> None:
     """The M151 registry binding resolves the ES-source observation total end to end.
 
     Loads the real M151 revision (with the ledger_impatriado_income_aggregation
@@ -266,7 +283,7 @@ def test_registry_binding_resolves_es_source_total_into_base() -> None:
     revision = _m151_revision_for(_ANNUAL)
     es_row = impatriado_transaction("bind-es", amount=Decimal("120000.00"), source_jurisdiction="ES")
     foreign_row = impatriado_transaction("bind-de", amount=Decimal("55000.00"), source_jurisdiction="DE")
-    catalogue = TransactionCatalogue.from_transactions((es_row, foreign_row))
+    catalogue = TransactionCatalogue.from_transactions((es_row, foreign_row), authority=operation)
 
     aggregation = aggregate_impatriado_income_ledger(
         catalogue,
@@ -276,6 +293,7 @@ def test_registry_binding_resolves_es_source_total_into_base() -> None:
         target_casilla_id=_BASE_CASILLA,
         source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
         eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+        operation=_pinned_operation(),
     )
     resolved = resolve_ledger_impatriado_income_aggregation_binding_values(revision, aggregation.observations)
 
@@ -283,7 +301,7 @@ def test_registry_binding_resolves_es_source_total_into_base() -> None:
     assert resolved[binding_id] == Decimal("120000.00")
 
 
-def _mixed_and_business_binding_values() -> tuple[Decimal, Decimal]:
+def _mixed_and_business_binding_values(*, authority: GovernedFactSource) -> tuple[Decimal, Decimal]:
     """Resolve the M151 base binding for one receipt classified BUSINESS, then MIXED.
 
     One invoice, two classifications, driven end to end from a
@@ -309,13 +327,14 @@ def _mixed_and_business_binding_values() -> tuple[Decimal, Decimal]:
             iva_amount=Decimal("420.00"),
         )
         aggregation = aggregate_impatriado_income_ledger(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=authority),
             bucket_id="test",
             period=_ANNUAL,
             modelo=_M151_MODELO,
             target_casilla_id=_BASE_CASILLA,
             source_jurisdictions=_M151_SOURCE_JURISDICTIONS,
             eligible_income_categories=_M151_ELIGIBLE_INCOME_CATEGORIES,
+            operation=_pinned_operation(),
         )
         resolved.append(
             resolve_ledger_impatriado_income_aggregation_binding_values(revision, aggregation.observations)[binding_id],
@@ -323,7 +342,7 @@ def _mixed_and_business_binding_values() -> tuple[Decimal, Decimal]:
     return resolved[0], resolved[1]
 
 
-def test_partial_affectation_never_divides_the_impatriado_base() -> None:
+def test_partial_affectation_never_divides_the_impatriado_base(operation: PinnedAuthorityOperation) -> None:
     """A MIXED classification must not shrink the impatriado base of one receipt.
 
     Art. 93.2 LIRPF determines the impatriado's deuda tributaria by the TRLIRNR
@@ -338,7 +357,7 @@ def test_partial_affectation_never_divides_the_impatriado_base() -> None:
     expressed as an equality between two classifications rather than against a
     figure recomputed from the code under test.
     """
-    business_base, mixed_base = _mixed_and_business_binding_values()
+    business_base, mixed_base = _mixed_and_business_binding_values(authority=operation)
 
     assert mixed_base == business_base
     # Pins the shared figure to the invoice's own IVA-exclusive base imponible,

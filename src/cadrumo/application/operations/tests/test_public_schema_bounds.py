@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.codes import ModeloCodeText
 from ...aggregation.service import PerModeloAggregationCommand
 from ...inventory.registered_requests import InventoryPhysicalClosingObservationRequest
@@ -61,16 +61,12 @@ def _resolution_for(modelo: str) -> M210PlazoResolution:
     return M210PlazoResolution(closes_on=context["closes_on"], context=context)
 
 
-def test_m210_producer_uses_the_pinned_form_role(authority_operation: object) -> None:
-    del authority_operation  # The fixture supplies the generation-pinned governed-fact scope.
-    assert ModeloM210PlazoAdvisoryV1.from_resolution(_resolution_for("210")).modelo == "210"
+def test_m210_producer_uses_the_pinned_form_role(authority_operation: PinnedAuthorityOperation) -> None:
+    assert (
+        ModeloM210PlazoAdvisoryV1.from_resolution(_resolution_for("210"), authority=authority_operation).modelo == "210"
+    )
     with pytest.raises(ValueError, match="unsupported modelo"):
-        ModeloM210PlazoAdvisoryV1.from_resolution(_resolution_for("145"))
-
-
-def test_m210_producer_refuses_to_decide_a_role_without_authority() -> None:
-    with pytest.raises(InternalInvariantError, match="explicit generation-pinned"):
-        ModeloM210PlazoAdvisoryV1.from_resolution(_resolution_for("210"))
+        ModeloM210PlazoAdvisoryV1.from_resolution(_resolution_for("145"), authority=authority_operation)
 
 
 def test_aggregate_public_command_projects_an_empty_domain_request() -> None:

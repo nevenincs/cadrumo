@@ -344,9 +344,9 @@ def test_a_filtered_list_reads_the_ledger_once(
     loads: list[str] = []
     load = TransactionCatalogueRepository.load
 
-    def counting(self: TransactionCatalogueRepository) -> TransactionCatalogue:
+    def counting(self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         loads.append(self.bucket_id)
-        return load(self)
+        return load(self, operation=operation)
 
     monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
     try:
@@ -355,6 +355,7 @@ def test_a_filtered_list_reads_the_ledger_once(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(("classification=NOT_YET_PROCESSED",))),
             bucket_id=bucket_id,
             ports=ports,
+            operation=authority_operation,
         )
         assert keyed.results, "the corpus must reach the filter, or no read proves nothing"
         assert loads == []
@@ -362,6 +363,7 @@ def test_a_filtered_list_reads_the_ledger_once(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(("text=Transferencia",))),
             bucket_id=bucket_id,
             ports=ports,
+            operation=authority_operation,
         )
         assert searched.results, "the corpus must reach the filter, or a single read proves nothing"
         assert loads == [bucket_id]

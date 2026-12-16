@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction
@@ -23,7 +24,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 _YEAR = filing_year_envelope().horizon
 
 
-def _movement(booked: date, *, value: date | None = None) -> Transaction:
+def _movement(booked: date, *, value: date | None = None, operation: PinnedAuthorityOperation) -> Transaction:
     return transaction_from_command(
         ManualLedgerTransactionCommand(
             bucket_id=str(uuid4()),
@@ -37,6 +38,7 @@ def _movement(booked: date, *, value: date | None = None) -> Transaction:
             source_command="test",
         ),
         occurred_at=datetime(_YEAR, 12, 31, 12, tzinfo=UTC),
+        operation=operation,
     )
 
 
@@ -56,8 +58,10 @@ def _step(movement: Transaction) -> OperationOpenMovementStepV1:
         (date(_YEAR, 9, 30), date(_YEAR, 10, 1), "4T"),
     ],
 )
-def test_the_door_names_the_quarter_that_shows_the_movement(booked: date, value: date | None, quarter: str) -> None:
-    movement = _movement(booked, value=value)
+def test_the_door_names_the_quarter_that_shows_the_movement(
+    booked: date, value: date | None, quarter: str, authority_operation: PinnedAuthorityOperation
+) -> None:
+    movement = _movement(booked, value=value, operation=authority_operation)
 
     step = _step(movement)
 

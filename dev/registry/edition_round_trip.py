@@ -113,7 +113,11 @@ from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.bindings import binding_source_modelo
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -189,15 +193,16 @@ class EditionExportScenario:
     """The filing inputs one edition's export bytes are rendered from on both sides.
 
     ``prior_domiciliation_election`` and ``product_software_identity_factory`` are
-    carried where the modelo's export path requires them. Software identities
-    are constructed inside the selected authority's governed-fact scope.
+    carried where the modelo's export path requires them. The producer snapshot
+    and the software identity are built from the one pinned operation the
+    round trip renders the scenario under.
     """
 
     period: Period
     inputs: ModeloInputs
-    producer_snapshot: Callable[[], FilingProducerSnapshot]
+    producer_snapshot: Callable[[PinnedAuthorityOperation], FilingProducerSnapshot]
     prior_domiciliation_election: PriorDomiciliationElection | None = None
-    product_software_identity_factory: Callable[[], AeatProductSoftwareIdentity] | None = None
+    product_software_identity_factory: Callable[[PinnedAuthorityOperation], AeatProductSoftwareIdentity] | None = None
 
 
 class RegistryDependencyClosureError(RuntimeError):
@@ -839,18 +844,18 @@ def _export_bytes_finding(
     rendered: dict[str, bytes] = {}
     draft = None
     producer_snapshot: FilingProducerSnapshot | None = None
-    for side, root in (("live", live_registry_root), ("pre-migration", reference_registry_root)):
-        try:
-            authority = authorities.require(root)
-            with validating_governed_facts(authority):
-                provider = schema_provider_from_authority(
-                    authority,
-                    modelos=(modelo_id,),
-                    filing_year=scenario.period.filing_year,
-                    period=scenario.period,
-                )
-                if draft is None:
-                    with bundled_indexed_authority().operation() as operation:
+    with bundled_indexed_authority().operation() as operation:
+        for side, root in (("live", live_registry_root), ("pre-migration", reference_registry_root)):
+            try:
+                authority = authorities.require(root)
+                with validating_governed_facts(authority):
+                    provider = schema_provider_from_authority(
+                        authority,
+                        modelos=(modelo_id,),
+                        filing_year=scenario.period.filing_year,
+                        period=scenario.period,
+                    )
+                    if draft is None:
                         draft = build_draft(
                             operation=operation,
                             modelo=modelo_id,
@@ -859,16 +864,15 @@ def _export_bytes_finding(
                             inputs=scenario.inputs,
                             schema_provider=provider,
                         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
-                    if draft.snapshot_ref.revision_id != revision_id:
-                        return RoundTripFinding(
-                            RoundTripFindingKind.EXPORT_UNCHECKED,
-                            revision_id,
-                            f"the scenario period selects edition {draft.snapshot_ref.revision_id!r}",
-                        )
-                if producer_snapshot is None:
-                    producer_snapshot = scenario.producer_snapshot()
-                sink = PayloadSink()
-                with bundled_indexed_authority().operation() as operation:
+                        if draft.snapshot_ref.revision_id != revision_id:
+                            return RoundTripFinding(
+                                RoundTripFindingKind.EXPORT_UNCHECKED,
+                                revision_id,
+                                f"the scenario period selects edition {draft.snapshot_ref.revision_id!r}",
+                            )
+                    if producer_snapshot is None:
+                        producer_snapshot = scenario.producer_snapshot(operation)
+                    sink = PayloadSink()
                     export_draft(
                         draft,
                         payload_consumer=sink,
@@ -877,18 +881,18 @@ def _export_bytes_finding(
                         product_software_identity=(
                             None
                             if scenario.product_software_identity_factory is None
-                            else scenario.product_software_identity_factory()
+                            else scenario.product_software_identity_factory(operation)
                         ),
                         schema_provider=provider,
                         operation=operation,
                     )
-        except (CadrumoError, ValueError) as exc:
-            return RoundTripFinding(
-                RoundTripFindingKind.EXPORT_REFUSED,
-                revision_id,
-                f"{side} export refused: {type(exc).__name__}: {exc}",
-            )
-        rendered[side] = sink.payload
+            except (CadrumoError, ValueError) as exc:
+                return RoundTripFinding(
+                    RoundTripFindingKind.EXPORT_REFUSED,
+                    revision_id,
+                    f"{side} export refused: {type(exc).__name__}: {exc}",
+                )
+            rendered[side] = sink.payload
     live_bytes, reference_bytes = rendered["live"], rendered["pre-migration"]
     if live_bytes == reference_bytes:
         return None

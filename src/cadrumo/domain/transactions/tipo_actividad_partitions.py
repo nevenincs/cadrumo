@@ -53,7 +53,7 @@ def resolve_tipo_actividad_selector(
     fact_id: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ResolvedEntitySetFact:
     """Resolve one registry-owned activity selector through fact authority."""
     normalized_fact_id = fact_id.strip()
@@ -99,7 +99,7 @@ def tipo_actividad_code_set(
     fact_id: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[str]:
     """Return the registry-owned code set declared by one selector fact."""
     return _typed_code_set(

@@ -21,6 +21,7 @@ from .....application.ledger import actions_manual
 from .....application.ledger.actions_manual import PreparedManualTransaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
@@ -57,13 +58,16 @@ def _command(index: int, *, key: str | None = None, amount: Decimal | None = Non
     )
 
 
-def _seed(repository: TransactionCatalogueRepository) -> None:
+def _seed(repository: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation) -> None:
     repository.insert_with_secure_object_writes(
         tuple(
-            actions_manual.transaction_from_command(_command(index, key=f"seed-{index}"), occurred_at=_occurred())
+            actions_manual.transaction_from_command(
+                _command(index, key=f"seed-{index}"), occurred_at=_occurred(), operation=operation
+            )
             for index in range(_SEEDED)
         ),
         (),
+        operation=operation,
     )
 
 
@@ -96,10 +100,12 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
 
 
 def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     revision_before = transactions.load_revision()
     _refuse_whole_ledger_reads(transactions, monkeypatch)
     with (
@@ -115,11 +121,11 @@ def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger
             _command(1000, key="added"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(prepared, PreparedManualTransaction)
-        result = actions_manual.commit_manual_transaction(prepared, ports=ports)
+        result = actions_manual.commit_manual_transaction(prepared, ports=ports, operation=authority_operation)
 
     added_id = prepared.transaction.transaction_id
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    assert reader.load_by_ids([added_id]).get(added_id) == prepared.transaction
+    assert reader.load_by_ids([added_id], operation=authority_operation).get(added_id) == prepared.transaction
     assert len(all_date_index_rows(reader)) == day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED + 1
     assert reader.load_revision() != revision_before
     assert set(events.load().events) == set(result.bucket_event_ids)
@@ -127,10 +133,12 @@ def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger
 
 
 def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
@@ -142,7 +150,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
             _command(1000, key="retried"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(first, PreparedManualTransaction)
-        stored = actions_manual.commit_manual_transaction(first, ports=ports)
+        stored = actions_manual.commit_manual_transaction(first, ports=ports, operation=authority_operation)
         revision_after_add = transactions.load_revision()
 
         retried = actions_manual.prepare_manual_transaction(
@@ -168,9 +176,11 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
     assert day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED + 1
 
 
-def test_two_adds_of_one_key_prepared_together_store_one_row(secure_objects: SecureObjectRepository) -> None:
+def test_two_adds_of_one_key_prepared_together_store_one_row(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
     transactions, events = repositories(secure_objects)
-    _seed(transactions)
+    _seed(transactions, operation=authority_operation)
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -190,11 +200,11 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(secure_objects: Sec
         assert winner.transaction.transaction_id != loser.transaction.transaction_id, (
             "the two rows must differ in id, or the row guard alone would refuse the second"
         )
-        stored = actions_manual.commit_manual_transaction(winner, ports=ports)
+        stored = actions_manual.commit_manual_transaction(winner, ports=ports, operation=authority_operation)
         events_after_winner = set(events.load().events)
 
         with pytest.raises(LedgerPersistenceConflictError):
-            actions_manual.commit_manual_transaction(loser, ports=ports)
+            actions_manual.commit_manual_transaction(loser, ports=ports, operation=authority_operation)
 
         retried = actions_manual.prepare_manual_transaction(
             _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
@@ -204,24 +214,34 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(secure_objects: Sec
     assert not isinstance(retried, PreparedManualTransaction)
     assert retried.transaction == stored.transaction
     assert day_counted_rows(secure_objects, BUCKET_ID) == len(all_date_index_rows(reader)) == _SEEDED + 1
-    assert loser.transaction.transaction_id not in reader.load_by_ids([loser.transaction.transaction_id])
+    assert loser.transaction.transaction_id not in reader.load_by_ids(
+        [loser.transaction.transaction_id], operation=authority_operation
+    )
     assert set(events.load().events) == events_after_winner, "the refused add must not leave its event behind"
 
 
 def test_a_row_insert_refuses_a_stored_transaction_id_and_keeps_the_stored_row(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
 ) -> None:
     transactions, _events = repositories(secure_objects)
-    _seed(transactions)
-    stored = actions_manual.transaction_from_command(_command(3, key="seed-3"), occurred_at=_occurred())
-    fresh = actions_manual.transaction_from_command(_command(2000, key="fresh"), occurred_at=_occurred())
+    _seed(transactions, operation=authority_operation)
+    stored = actions_manual.transaction_from_command(
+        _command(3, key="seed-3"), occurred_at=_occurred(), operation=authority_operation
+    )
+    fresh = actions_manual.transaction_from_command(
+        _command(2000, key="fresh"), occurred_at=_occurred(), operation=authority_operation
+    )
     revision_before = transactions.load_revision()
 
     with pytest.raises(LedgerPersistenceConflictError):
-        transactions.insert_with_secure_object_writes((fresh, stored), ())
+        transactions.insert_with_secure_object_writes((fresh, stored), (), operation=authority_operation)
 
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     assert reader.load_revision() == revision_before
-    assert fresh.transaction_id not in reader.load_by_ids([fresh.transaction_id]), "the batch is all or nothing"
-    assert reader.load_by_ids([stored.transaction_id]).get(stored.transaction_id) == stored
+    assert fresh.transaction_id not in reader.load_by_ids([fresh.transaction_id], operation=authority_operation), (
+        "the batch is all or nothing"
+    )
+    assert (
+        reader.load_by_ids([stored.transaction_id], operation=authority_operation).get(stored.transaction_id) == stored
+    )
     assert day_counted_rows(secure_objects, BUCKET_ID) == _SEEDED

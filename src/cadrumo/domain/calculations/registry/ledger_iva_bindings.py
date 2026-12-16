@@ -145,6 +145,7 @@ def _default_observation_cash_accounting_treatment(data: Mapping[str, object]) -
     """Return the ordinary cash-accounting token in force on the observation's date."""
     return default_iva_cash_accounting_treatment(
         _observation_date(data, "the default cash-accounting treatment"),
+        authority=require_governed_fact_authority(None, subject="default IVA cash-accounting treatment"),
     )
 
 
@@ -283,7 +284,9 @@ class IvaLedgerObservation(BaseModel):
         """Project raw input-use tokens through the dated prorrata catalogue."""
         if value is None or isinstance(value, InputClassification):
             return value
-        return require_input_classification(value)
+        return require_input_classification(
+            value, authority=require_governed_fact_authority(None, subject="require input classification")
+        )
 
     @field_validator("flow_direction", mode="before")
     @classmethod
@@ -312,14 +315,16 @@ class IvaLedgerObservation(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _enforce_exemption_article_category(self) -> IvaLedgerObservation:
-        require_iva_rate_kind(self.rate_kind, effective_date=self.transaction_date)
-        require_iva_cash_accounting_treatment(self.cash_accounting_treatment, effective_date=self.transaction_date)
-        if self.exemption_article is not None:
-            require_iva_exemption_article(self.exemption_article, effective_date=self.transaction_date)
-        category_catalogue = resolve_iva_category_catalogue(
-            effective_date=self.transaction_date,
-            authority=require_governed_fact_authority(None, subject="resolve iva category catalogue"),
+        authority = require_governed_fact_authority(None, subject="IVA ledger observation validation")
+        require_iva_rate_kind(self.rate_kind, effective_date=self.transaction_date, authority=authority)
+        require_iva_cash_accounting_treatment(
+            self.cash_accounting_treatment, effective_date=self.transaction_date, authority=authority
         )
+        if self.exemption_article is not None:
+            require_iva_exemption_article(
+                self.exemption_article, effective_date=self.transaction_date, authority=authority
+            )
+        category_catalogue = resolve_iva_category_catalogue(effective_date=self.transaction_date, authority=authority)
         if self.exemption_article is not None and self.category != category_catalogue.require("domestic_exempt"):
             raise RegistryValidationError(
                 "exemption_article is only valid when category is DOMESTIC_EXEMPT; "
@@ -336,6 +341,7 @@ class IvaLedgerObservation(BaseModel):
             investment_asset_id=self.investment_asset_id,
             rectifies_ledger_id=self.rectifies_ledger_id,
             effective_date=self.transaction_date,
+            authority=authority,
         )
         return self
 
@@ -357,6 +363,7 @@ def validate_observation_deduction_authority(
     investment_asset_id: str | None,
     rectifies_ledger_id: str | None,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a deduction identity an IVA observation of this shape cannot carry.
 
@@ -377,10 +384,13 @@ def validate_observation_deduction_authority(
     # a recargo de equivalencia acquisition raise none to classify. Keyed on
     # the flow alone, this required authority that the same fact then refused,
     # leaving those rows representable in no form at all.
-    if not is_deducible_flow(flow_direction, effective_date=effective_date) or not admits_iva_deduction_classification(
+    if not is_deducible_flow(
+        flow_direction, effective_date=effective_date, authority=authority
+    ) or not admits_iva_deduction_classification(
         category=category,
         flow_direction=flow_direction,
         effective_date=effective_date,
+        authority=authority,
     ):
         if deduction_fact_kind is not None or deduction_provenance is not None:
             raise RegistryValidationError(
@@ -391,7 +401,7 @@ def validate_observation_deduction_authority(
     if (
         deduction_fact_kind is None
         and deduction_provenance is None
-        and is_devengada_flow(flow_direction, effective_date=effective_date)
+        and is_devengada_flow(flow_direction, effective_date=effective_date, authority=authority)
     ):
         # A self-assessed cuota accrues with the operation (LIVA arts. 75 and
         # 84.Uno.2.º) whatever the evidence on file; only its deduction waits
@@ -415,6 +425,7 @@ def validate_observation_deduction_authority(
             investment_asset_id=investment_asset_id,
             rectifies_ledger_id=rectifies_ledger_id,
             effective_date=effective_date,
+            authority=authority,
         )
     except IvaValidationError as refusal:
         raise IvaValidationError(str(refusal), context={"fields": _DEDUCTION_AUTHORITY_FIELDS}) from refusal
@@ -1045,6 +1056,7 @@ def unsupported_ledger_iva_observations(
         revision: The :class:`ModeloRevision` whose bindings define the
             supported IVA classification triples.
         observations: Ledger lines to screen.
+        authority: The governed-fact source resolving the dated vocabularies.
 
     Returns:
         Tuple of :class:`IvaLedgerObservation` instances not matched by any binding.
@@ -1061,14 +1073,14 @@ def unsupported_ledger_iva_observations(
             in registry_category_projection(
                 "cuota_less_m303",
                 effective_date=observation.transaction_date,
-                kind=_settlement_invoice_side(observation),
+                kind=_settlement_invoice_side(observation, authority=authority),
                 authority=authority,
             )
         ),
     )
 
 
-def _settlement_invoice_side(observation: IvaLedgerObservation) -> InvoiceKind | None:
+def _settlement_invoice_side(observation: IvaLedgerObservation, *, authority: GovernedFactSource) -> InvoiceKind | None:
     """Return the invoice side whose cuota a line settles, or ``None`` when it settles both or neither.
 
     Fact 0084 may place a category among the cuota-less on one side only; a
@@ -1078,8 +1090,8 @@ def _settlement_invoice_side(observation: IvaLedgerObservation) -> InvoiceKind |
     both, so it is screened as the category whatever the side.
     """
     on_date = observation.transaction_date
-    devengada = is_devengada_flow(observation.flow_direction, effective_date=on_date)
-    deducible = is_deducible_flow(observation.flow_direction, effective_date=on_date)
+    devengada = is_devengada_flow(observation.flow_direction, effective_date=on_date, authority=authority)
+    deducible = is_deducible_flow(observation.flow_direction, effective_date=on_date, authority=authority)
     if devengada and not deducible:
         return InvoiceKind.ISSUED
     if deducible and not devengada:
@@ -1155,21 +1167,22 @@ def declarable_ledger_iva_observations(
     for observation in rows:
         on_date = observation.transaction_date
         # Keyed by the date alone, so a supply read first cannot decide the date for a received row beside it.
-        if _is_received_observation(observation) and on_date not in outside_by_date:
+        if _is_received_observation(observation, authority=authority) and on_date not in outside_by_date:
             outside_by_date[on_date] = registry_category_projection(
                 "received_outside_iva_scope", effective_date=on_date, authority=authority
             )
     return tuple(
         observation
         for observation in rows
-        if not _is_received_observation(observation)
+        if not _is_received_observation(observation, authority=authority)
         or observation.category not in outside_by_date[observation.transaction_date]
     )
 
 
-def _is_received_observation(observation: IvaLedgerObservation) -> bool:
+def _is_received_observation(observation: IvaLedgerObservation, *, authority: GovernedFactSource) -> bool:
     """Whether the row stands on the received side, under the flow vocabulary of its own date."""
-    return observation.flow_direction == received_flow_direction(effective_date=observation.transaction_date)
+    received = received_flow_direction(effective_date=observation.transaction_date, authority=authority)
+    return observation.flow_direction == received
 
 
 def unrouted_ledger_iva_quantities(
@@ -1207,6 +1220,7 @@ def unrouted_ledger_iva_quantities(
         revision: The :class:`ModeloRevision` whose IVA bindings decide which
             facts are drawn, and which rows each drawing binding reaches.
         observations: Ledger IVA observations to screen.
+        authority: The governed-fact source resolving the dated vocabularies.
 
     Returns:
         One :class:`UnroutedLedgerQuantity` per fact with uncovered non-zero
@@ -1338,6 +1352,7 @@ def structurally_unroutable_iva_base_categories(
     Args:
         revision: The :class:`ModeloRevision` whose ``ledger_iva_aggregation``
         bindings decide which categories' base is drawn.
+        authority: The governed-fact source resolving the dated vocabularies.
         out_of_scope: Categories this screen must not evaluate at all, because
             "unroutable base" is not a meaningful question for them on this
             modelo. When omitted, the published 0084 M303 projection is
@@ -1384,7 +1399,7 @@ def structurally_unroutable_iva_base_categories(
 # the full
 
 
-def validate_ledger_iva_aggregation_binding(binding: BindingDefinition) -> list[str]:
+def validate_ledger_iva_aggregation_binding(binding: BindingDefinition, *, authority: GovernedFactSource) -> list[str]:
     """Validate a ``ledger_iva_aggregation`` binding at registry-build time.
 
     Accumulating ``list[str]`` validator over :class:`LedgerIvaProvider`; runs

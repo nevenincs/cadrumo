@@ -8,6 +8,7 @@ from decimal import Decimal
 from io import StringIO
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.export.tabular import ExportSerializationFormat
@@ -18,11 +19,21 @@ from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
     repositories,
 )
+
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -53,6 +64,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
         second = create_manual_transaction(
             ManualLedgerTransactionCommand(
@@ -66,6 +78,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 4, 9, 31, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     result = export_ledger_transactions(
@@ -77,6 +90,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
 
     parsed = tuple(csv.DictReader(StringIO(result.payload.decode("utf-8-sig")), delimiter=";"))
@@ -87,7 +101,7 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
     assert [row["Descripción"] for row in parsed] == ["client payment", "material oficina"]
     assert parsed[1]["Base imponible"] == "100,00"
     assert [row.transaction_id for row in result.rows] == [second.ref.transaction_id, first.ref.transaction_id]
-    assert transaction_repository.load().get(first.ref.transaction_id) is not None
+    assert transaction_repository.load(operation=pinned_operation_for_tests()).get(first.ref.transaction_id) is not None
     events = event_repository.load().for_bucket(BUCKET_ID)
     assert events[-1].event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
     assert events[-1].object_type is BucketEventObjectType.LEDGER_EXPORT
@@ -126,6 +140,7 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
             ),
             ports=ports,
             occurred_at=datetime(2026, 5, 6, 9, 30, tzinfo=UTC),
+            operation=pinned_operation_for_tests(),
         )
 
     exported = export_ledger_transactions(
@@ -133,6 +148,7 @@ def test_export_ledger_transactions_serializes_iva_category_and_counterparty_cou
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         occurred_at=datetime(2026, 5, 6, 10, 0, tzinfo=UTC),
+        operation=_pinned_operation(),
     )
     text = exported.payload.decode("utf-8-sig")
     reader = csv.DictReader(StringIO(text), delimiter=";")

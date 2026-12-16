@@ -84,7 +84,12 @@ def _reachable(operation: PinnedAuthorityOperation) -> dict[tuple[str, str], tup
 
 
 def _built(
-    review: ModeloWorkReview, snapshot: RegistrySnapshot, layout: FormLayoutDefinition | None, language: OutputLanguage
+    review: ModeloWorkReview,
+    snapshot: RegistrySnapshot,
+    layout: FormLayoutDefinition | None,
+    language: OutputLanguage,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> ModeloWorkForm:
     return build_modelo_work_form(
         review=review,
@@ -95,6 +100,7 @@ def _built(
         entered_casilla_ids=frozenset(),
         overridden_binding_ids=frozenset(),
         language=language,
+        authority=authority,
     )
 
 
@@ -116,6 +122,7 @@ def _form(
         snapshot,
         layout if layout is not None else operation.form_layout(modelo, snapshot.revision.id),
         language,
+        authority=operation,
     )
     return form, snapshot
 
@@ -132,8 +139,8 @@ class _LaidOutRevision:
     layout: FormLayoutDefinition
     admitted: frozenset[str]
 
-    def form(self, language: OutputLanguage) -> ModeloWorkForm:
-        return _built(self.review, self.snapshot, self.layout, language)
+    def form(self, language: OutputLanguage, *, authority: PinnedAuthorityOperation) -> ModeloWorkForm:
+        return _built(self.review, self.snapshot, self.layout, language, authority=authority)
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +245,7 @@ def test_every_admitted_override_of_every_revision_is_taken_by_a_field(
     answered = 0
     for laid_out in envelope_revisions.laid_out:
         modelo, revision_id, admitted = laid_out.modelo, laid_out.revision_id, laid_out.admitted
-        form = laid_out.form(OutputLanguage.EN)
+        form = laid_out.form(OutputLanguage.EN, authority=operation)
         rows = _row_bindings(laid_out.layout, laid_out.snapshot)
         # A column of repeated lines has no single override to give, however the registry spells its source.
         assert not admitted & rows, f"{modelo}/{revision_id}: {sorted(admitted & rows)}"
@@ -266,7 +273,7 @@ def test_every_answer_of_every_revision_is_named_in_words(
         if not laid_out.admitted:
             continue
         modelo, revision_id = laid_out.modelo, laid_out.revision_id
-        form = laid_out.form(language)
+        form = laid_out.form(language, authority=operation)
         unnamed.extend(
             f"{modelo}/{revision_id}: {field.address} {field.label.text!r}"
             for field in form.answers

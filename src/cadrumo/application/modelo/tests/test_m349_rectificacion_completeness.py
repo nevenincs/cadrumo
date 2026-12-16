@@ -16,6 +16,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from ....core.casilla_id import CasillaId
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -123,7 +124,7 @@ def _rectificacion_casilla(snapshot: RegistrySnapshot) -> CasillaDefinition:
     return candidates[0]
 
 
-def test_stated_zero_totals_answer_the_rectificacion_casilla() -> None:
+def test_stated_zero_totals_answer_the_rectificacion_casilla(authority_operation: PinnedAuthorityOperation) -> None:
     snapshot, work_unit = _snapshot_and_work_unit()
     target = _revision_without_rows(snapshot, work_unit, omitted=())
     assert all(target.casilla_values[total] == Decimal("0") for total in _TOTALS)
@@ -133,11 +134,14 @@ def test_stated_zero_totals_answer_the_rectificacion_casilla() -> None:
         target=target,
         casilla=_rectificacion_casilla(snapshot),
         revision=snapshot.revision,
+        authority=authority_operation,
     )
 
 
 @pytest.mark.parametrize("omitted", [(total,) for total in _TOTALS] + [_TOTALS])
-def test_an_unstated_total_leaves_the_rectificacion_casilla_demanded(omitted: tuple[CasillaId, ...]) -> None:
+def test_an_unstated_total_leaves_the_rectificacion_casilla_demanded(
+    omitted: tuple[CasillaId, ...], authority_operation: PinnedAuthorityOperation
+) -> None:
     snapshot, work_unit = _snapshot_and_work_unit()
     target = _revision_without_rows(snapshot, work_unit, omitted=omitted)
     assert all(total not in target.casilla_values for total in omitted)
@@ -147,4 +151,5 @@ def test_an_unstated_total_leaves_the_rectificacion_casilla_demanded(omitted: tu
         target=target,
         casilla=_rectificacion_casilla(snapshot),
         revision=snapshot.revision,
+        authority=authority_operation,
     )

@@ -23,6 +23,7 @@ from ....core.casilla_id import CasillaId
 from .casilla_membership import text_family_casilla_ids
 from .errors import RegistryValidationError
 from .formula_input_keys import canonicalize_formula_input_keys
+from .governed_fact_scope import GovernedFactSource
 from .schema_scalars import validate_registry_text_scalar
 from .schema_surfaces import CasillaDefinition
 from .tax_id_format import runtime_tax_id_format
@@ -56,6 +57,7 @@ def validate_text_input_targets(
     text_inputs: Mapping[CasillaId, str],
     *,
     casillas_by_id: Mapping[CasillaId, CasillaDefinition],
+    authority: GovernedFactSource,
 ) -> dict[CasillaId, str]:
     """Validate and canonicalise text-family inputs against declared casillas.
 
@@ -84,7 +86,7 @@ def validate_text_input_targets(
         canonical = validate_registry_text_scalar(
             casilla.data_type,
             value,
-            tax_id_format=runtime_tax_id_format() if casilla.data_type == "nif" else None,
+            tax_id_format=runtime_tax_id_format(authority=authority) if casilla.data_type == "nif" else None,
         )
         if casilla.constraints is not None:
             reason = casilla.constraints.violates_text(canonical)

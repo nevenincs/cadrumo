@@ -53,6 +53,7 @@ from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_context import resolve_form_context_field
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_wallet_carry_targets import revision_offers_iva_wallet
 from ...domain.calculations.registry.relations import relation_prefill_bindings_for_period
@@ -374,7 +375,7 @@ def _m303_filing_lexicals(
     if revision is None or revision.filing_instance_evidence is None:
         return M303FilingLexicals()
     evidence = revision.filing_instance_evidence
-    filing = m303_evidence_lexicals(evidence.m303)
+    filing = m303_evidence_lexicals(evidence.m303, authority=operation)
     period = snapshot.filing_period
     if arrivals is None or period is None or work_unit is None:
         return filing
@@ -388,7 +389,8 @@ def _m303_filing_lexicals(
                 revision=revision,
                 work_unit=work_unit,
                 operation=operation,
-            )
+            ),
+            authority=operation,
         )
     return filing
 
@@ -420,7 +422,7 @@ def _m303_context_values(
         snapshot, revision, bucket_id=bucket_id, operation=operation, arrivals=arrivals, work_unit=work_unit
     )
     values: dict[FilingProducerKey, ModeloFormScalar] = {}
-    for key, value in m303_context_producer_values(profile, filing).items():
+    for key, value in m303_context_producer_values(profile, filing, authority=operation).items():
         if value is not None and not isinstance(value, str):
             raise RegistryValidationError(
                 "form context producer value is not a supported scalar",
@@ -620,7 +622,7 @@ def _read_form(
         ),
         filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
         last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, head, export_cited_values),
-        verification_out_of_date=_verification_out_of_date(review, head, transactions),
+        verification_out_of_date=_verification_out_of_date(review, head, transactions, operation=operation),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
         ),
@@ -738,6 +740,7 @@ def load_modelo_work_form(
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
+        authority=operation,
     )
     form = form.model_copy(
         update={
@@ -751,7 +754,9 @@ def load_modelo_work_form(
             "asks_imputation_election": revision_reads_imputation_criterion(snapshot.revision),
             "compares_taxation": revision_compares_taxation(snapshot),
             "compares_borrador": borrador_pdf_extraction_profile(snapshot) is not None,
-            "offers_iva_wallet": revision_offers_iva_wallet(modelo_id=snapshot.modelo.id, revision=snapshot.revision),
+            "offers_iva_wallet": revision_offers_iva_wallet(
+                modelo_id=snapshot.modelo.id, revision=snapshot.revision, authority=operation
+            ),
         }
     )
     return modelo_work_form_load(form, verified=reads.verified, filed=reads.filed)
@@ -820,6 +825,7 @@ def load_modelo_work_form_summary(
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
+        authority=operation,
     )
     verified, filed = reads.verified, reads.filed
     return ModeloWorkFormSummaryLoad(
@@ -850,12 +856,14 @@ def _verification_out_of_date(
     review: ModeloWorkReview,
     head: CalculationRevision | None,
     transactions: TransactionCatalogueRepositoryProtocol | None,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Whether the movements or the calculation the last check read have changed since it read them."""
     recorded = review.verification_sources_digest
     if recorded is None or head is None or transactions is None:
         return False
-    return verification_sources_digest(head, transactions.load()) != recorded
+    return verification_sources_digest(head, transactions.load(operation=operation)) != recorded
 
 
 @dataclass(frozen=True, slots=True)
@@ -905,14 +913,17 @@ def _calculation_sources_arrived(
         operation=operation,
         registry_snapshot=snapshot,
     ).resolve(
-        CalculationSourceContext(
-            bucket_id=bucket_id,
-            work_unit_id=review.work_unit_id,
-            modelo=str(review.modelo),
-            filing_year=review.filing_year,
-            period=review.period,
-            revision=snapshot.revision,
-            operation=operation,
+        validate_governed_model(
+            CalculationSourceContext(
+                bucket_id=bucket_id,
+                work_unit_id=review.work_unit_id,
+                modelo=str(review.modelo),
+                filing_year=review.filing_year,
+                period=review.period,
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+            authority=operation,
         )
     )
     return not lacked.isdisjoint(resolution.relation_values)

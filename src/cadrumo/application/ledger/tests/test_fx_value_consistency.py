@@ -11,6 +11,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
@@ -100,11 +101,12 @@ def _command(amount: str, currency: str = "USD") -> ManualLedgerTransactionComma
     )
 
 
-def test_manual_entry_records_the_rate_provenance() -> None:
+def test_manual_entry_records_the_rate_provenance(operation: PinnedAuthorityOperation) -> None:
     built = transaction_from_command(
         _command("1000.00"),
         occurred_at=_NOW,
         currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRates()),
+        operation=operation,
     )
 
     assert built.value_in_eur == Decimal("920.00")

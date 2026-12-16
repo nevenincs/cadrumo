@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....core.errors.error_codes import resolve_error_message
@@ -27,6 +27,7 @@ from ....domain.attachments.errors import AttachmentValidationError
 from ....domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.censo_modelos import CensoModeloEventKind
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.modelos.errors import Modelo036PriorAltaRequiredError, Modelo036TerminalStateError, ModeloError
@@ -36,6 +37,7 @@ from ....domain.transactions.m210_income_classification import resolve_m210_paye
 from .. import casilla_help as casilla_help_module
 from .. import source_policy as source_policy_module
 from ..action_errors import ModeloApplicabilityFilterError
+from ..calculate_input_validation import ModeloCalculateDetailRowsError
 from ..calculation_report_verification import ExistingSigningKeypairCapability
 from ..casilla_help import CasillaHelpCatalogueError, _phrase
 from ..dt12_advisory import DT12_TRABAJO_REDUCCION_ROLE
@@ -117,12 +119,6 @@ def _assert_words(error: BaseException, key: str, *mentions: str) -> None:
         assert not words.startswith(("application.", "errors.")), (locale, words)
         for mention in mentions:
             assert mention in words, (locale, mention, words)
-
-
-def _registered_cause(raised: ValidationError) -> BaseException:
-    cause = next(error["ctx"]["error"] for error in raised.errors() if "ctx" in error).__cause__
-    assert isinstance(cause, BaseException)
-    return cause
 
 
 def _declaration(declaration_id: str, kind: CensoModeloEventKind) -> M036DeclarationResult:
@@ -237,13 +233,13 @@ def _annual_m210_unit(operation: PinnedAuthorityOperation) -> WorkUnit:
     )
 
 
-def _lease_row(source_id: str) -> Modelo210AgrupacionRentaRow:
+def _lease_row(source_id: str, *, authority: GovernedFactSource) -> Modelo210AgrupacionRentaRow:
     return Modelo210AgrupacionRentaRow(
         source_id=source_id,
         tipo_renta_code="01",
         importe=Decimal("100.00"),
         tipo_gravamen=Decimal("0.24"),
-        pagador_mode=resolve_m210_payer_mode(effective_date=date(_YEAR, 1, 1)),
+        pagador_mode=resolve_m210_payer_mode(effective_date=date(_YEAR, 1, 1), authority=authority),
         pagador_id="ES-PAGADOR-1",
         deriva_de_bien_derecho=True,
         bien_derecho_id="ES-INMUEBLE-1",
@@ -253,7 +249,10 @@ def _lease_row(source_id: str) -> Modelo210AgrupacionRentaRow:
 def test_an_empty_grouped_renta_set_is_worded(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ModeloError) as raised:
         validate_m210_agrupacion_renta_rows_for_calculation(
-            work_unit=_annual_m210_unit(operation), detail_rows=(), m210_official_tipo_renta_code="01"
+            work_unit=_annual_m210_unit(operation),
+            detail_rows=(),
+            m210_official_tipo_renta_code="01",
+            authority=operation,
         )
     _assert_words(raised.value, "application.modelo.errors.m210_agrupacion_empty_group")
 
@@ -262,8 +261,9 @@ def test_two_grouped_rows_with_one_source_id_are_worded(operation: PinnedAuthori
     with pytest.raises(ModeloError) as raised:
         validate_m210_agrupacion_renta_rows_for_calculation(
             work_unit=_annual_m210_unit(operation),
-            detail_rows=(_lease_row("same"), _lease_row("same")),
+            detail_rows=(_lease_row("same", authority=operation), _lease_row("same", authority=operation)),
             m210_official_tipo_renta_code="01",
+            authority=operation,
         )
     _assert_words(raised.value, "application.modelo.errors.m210_agrupacion_duplicate_source_id")
 
@@ -288,10 +288,14 @@ def test_a_period_of_another_year_than_the_attestation_is_worded() -> None:
 
 
 def test_an_order_number_above_the_form_ceiling_is_worded() -> None:
-    with bundled_indexed_authority().operation(), pytest.raises(ValidationError) as raised:
-        PublicAnnualRecipientDetail.model_validate({"numero_orden": 10**9})
+    detail = PublicAnnualRecipientDetail.model_construct(numero_orden=10**9)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(ModeloCalculateDetailRowsError) as raised,
+    ):
+        detail.validate_governed_facts(operation)
     _assert_words(
-        _registered_cause(raised.value),
+        raised.value,
         "application.modelo.errors.withholding_order_number_above_form_ceiling",
         str(10**9),
     )
@@ -317,7 +321,9 @@ def test_an_unsupported_tax_territory_is_named(operation: PinnedAuthorityOperati
 
 def test_a_stored_birth_date_that_is_not_a_date_names_the_descendant() -> None:
     with pytest.raises(ProfileBindingResolutionError) as raised:
-        renta_family_profile_from_facts({"renta_family.descendiente.0.birth_date": "not-a-date"})
+        renta_family_profile_from_facts(
+            {"renta_family.descendiente.0.birth_date": "not-a-date"}, authority=pinned_operation_for_tests()
+        )
     _assert_words(raised.value, "application.modelo.errors.profile_descendant_birth_date_invalid", "1")
 
 
@@ -370,7 +376,7 @@ def test_a_source_kind_without_a_family_is_named(monkeypatch: pytest.MonkeyPatch
 def test_an_unknown_applicability_filter_is_named(operation: PinnedAuthorityOperation) -> None:
     profile = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
     with pytest.raises(ModeloApplicabilityFilterError) as raised:
-        evaluate_applicability_filter("no-such-filter", profile)
+        evaluate_applicability_filter("no-such-filter", profile, authority=operation)
     _assert_words(raised.value, "application.modelo.errors.applicability_filter_unknown", "no-such-filter")
 
 

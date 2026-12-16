@@ -5,12 +5,14 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.record_field_renderer import render_record
 from cadrumo.application.filing.record_types import RecordRenderRow
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
@@ -49,14 +51,25 @@ def governed_facts():
 @pytest.mark.parametrize("marker,expected", [(None, " "), ("", " "), ("X", "X")])
 @pytest.mark.parametrize("disposition", [ResultDisposition.NEGATIVA, ResultDisposition.INGRESO])
 def test_activity_byte_reads_only_the_explicit_fact(
-    marker, expected, disposition, revision_id, year, record_id, field_id, offset
+    marker,
+    expected,
+    disposition,
+    revision_id,
+    year,
+    record_id,
+    field_id,
+    offset,
+    governed_fact_scope: ValidatedRegistryAuthority,
 ):
     revision = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/322")).revisions[revision_id]
     record = next(r for layout in revision.export_layouts for r in layout.records if r.id == record_id)
     field = next(f for f in record.fields if f.id == field_id)
     assert field.kind == "casilla" and field.casilla_id == "decl.sin-actividad"
     assert field.computed_key is None
-    producer = demonstration_producer(next(c for c in demo_cases() if c.modelo == "322"))
+    producer = demonstration_producer(
+        next(c for c in demo_cases(authority=governed_fact_scope) if c.modelo == "322"),
+        authority=pinned_operation_for_tests(),
+    )
     assert producer is not None
     producer = producer.model_copy(
         update={"elections": producer.elections.model_copy(update={"result_disposition": disposition})}
@@ -98,6 +111,7 @@ def test_activity_byte_reads_only_the_explicit_fact(
         row=RecordRenderRow(None, frozenset()),
         render_context=None,
         projection_values={},
+        authority=pinned_operation_for_tests(),
     )
     assert len(payload) == offset
     assert payload[offset - 1] == expected

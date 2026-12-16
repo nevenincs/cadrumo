@@ -8,6 +8,7 @@ fact is admissible at any path, declared or not.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.deadlines.setup_answer_projection import setup_answer_fields
@@ -60,13 +61,17 @@ def test_removed_fields_and_sections_are_absent_from_the_schema() -> None:
 
 def test_no_setup_answer_is_read_from_a_removed_path() -> None:
     retired_paths = {section_field_key(fact.path) for fact in _RETIRED_FACTS}
-    answer_paths = {section_field_key(spec.path) for spec in setup_answer_fields().values()}
+    answer_paths = {
+        section_field_key(spec.path) for spec in setup_answer_fields(authority=pinned_operation_for_tests()).values()
+    }
 
     assert answer_paths.isdisjoint(retired_paths)
 
 
 def test_a_stored_fact_at_a_removed_path_is_refused_as_unknown() -> None:
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(_PROFILE_ID, _RETIRED_FACTS)
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_PROFILE_ID, _RETIRED_FACTS)
 
     unknown_paths = {issue.path for issue in report.issues if issue.code == "unknown_field"}
 
@@ -76,6 +81,8 @@ def test_a_stored_fact_at_a_removed_path_is_refused_as_unknown() -> None:
 def test_clearing_a_stored_fact_at_a_removed_path_stays_admissible() -> None:
     cleared = tuple(UserProfileFact(path=fact.path, value=None) for fact in _RETIRED_FACTS)
 
-    report = ProfileValidationService(schema=published_profile_schema()).validate_facts(_PROFILE_ID, cleared)
+    report = ProfileValidationService(
+        schema=published_profile_schema(), authority=pinned_operation_for_tests()
+    ).validate_facts(_PROFILE_ID, cleared)
 
     assert not [issue for issue in report.issues if issue.code == "unknown_field"]

@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Protocol, override, runtime_checkable
 from ...core.auth_provider import AuthProviderDescription
 from ...core.errors.severity import BaseSeverity
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import ModeloDeadline, Schedule, TaxpayerProfile
 
 # ``ModeloInputs`` and its element aliases are domain-owned input contracts.
@@ -162,6 +163,7 @@ class SubmissionEngineProtocol(Protocol):
         today: date,
         skip_deadline_window: bool = False,
         skip_auth_readiness: bool = False,
+        authority: GovernedFactSource,
     ) -> None:
         """Run preflight gates against ``draft``; raise on failure.
 

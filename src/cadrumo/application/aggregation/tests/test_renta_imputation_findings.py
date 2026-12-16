@@ -23,6 +23,7 @@ from ....domain.calculations.registry.bindings import (
     RegistryModeloObservation,
 )
 from ....domain.calculations.registry.concepto_ingreso import resolve_concepto_ingreso_catalogue
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.models import Invoice
 from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.tests.filing_record_test_support import build_modelo_filing_record_for_test
@@ -78,8 +79,12 @@ def _paying(on: date, amount: str, invoice_id: str | None = None) -> Transaction
     return renta_imputation_criterion_receipt(on, invoice_id=invoice_id, amount=Decimal(amount))
 
 
-def part_paid(accrued: date, *payments: tuple[date, str]) -> tuple[tuple[Transaction, ...], Invoice]:
-    invoice = issued(accrued, linked=tuple(_paying(on, amount).transaction_id for on, amount in payments))
+def part_paid(
+    accrued: date, *payments: tuple[date, str], authority: GovernedFactSource
+) -> tuple[tuple[Transaction, ...], Invoice]:
+    invoice = issued(
+        accrued, linked=tuple(_paying(on, amount).transaction_id for on, amount in payments), authority=authority
+    )
     return tuple(_paying(on, amount, invoice.invoice_id) for on, amount in payments), invoice
 
 
@@ -92,9 +97,9 @@ def resolve(
     year: int,
     filings: ImputationFilingHistory | None = None,
 ) -> CalculationSourceResolution:
-    transactions = TransactionCatalogue.from_transactions(rows)
+    transactions = TransactionCatalogue.from_transactions(rows, authority=operation)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    repository.save(transactions)
+    repository.save(transactions, operation=operation)
     resolver = LedgerRentaIncomeAggregationSourceResolver(
         activity_asset_history_repository=MemoryRepository(),
         transaction_repository=repository,
@@ -130,7 +135,7 @@ def messages(resolution: CalculationSourceResolution, source_ref: str) -> list[s
 def test_a_part_paid_invoice_counts_wholly_in_its_accrual_year(
     operation: PinnedAuthorityOperation, payments: tuple[tuple[date, str], ...], expected: Decimal
 ) -> None:
-    rows, invoice = part_paid(date(LATER, 1, 15), *payments)
+    rows, invoice = part_paid(date(LATER, 1, 15), *payments, authority=operation)
     resolution = resolve(operation, declared((LATER, DEVENGO)), rows=rows, invoices=(invoice,), year=LATER)
     assert resolution.binding_values[INCOME_0171] == expected
     assert INCOME_0171 not in unresolved_bindings(resolution)
@@ -139,7 +144,7 @@ def test_a_part_paid_invoice_counts_wholly_in_its_accrual_year(
 def test_a_part_paid_invoice_collected_next_year_stays_wholly_in_the_accrual_year(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    rows, invoice = part_paid(date(EARLIER, 12, 15), (date(LATER, 1, 10), "530.00"))
+    rows, invoice = part_paid(date(EARLIER, 12, 15), (date(LATER, 1, 10), "530.00"), authority=operation)
     facts = declared((EARLIER, DEVENGO), (LATER, DEVENGO))
     earlier = resolve(operation, facts, rows=rows, invoices=(invoice,), year=EARLIER)
     later = resolve(operation, facts, rows=rows, invoices=(invoice,), year=LATER)
@@ -148,7 +153,9 @@ def test_a_part_paid_invoice_collected_next_year_stays_wholly_in_the_accrual_yea
 
 
 def test_part_collections_count_as_collected_under_cash(operation: PinnedAuthorityOperation) -> None:
-    rows, invoice = part_paid(date(EARLIER, 12, 1), (date(EARLIER, 12, 20), "530.00"), (date(LATER, 1, 10), "530.00"))
+    rows, invoice = part_paid(
+        date(EARLIER, 12, 1), (date(EARLIER, 12, 20), "530.00"), (date(LATER, 1, 10), "530.00"), authority=operation
+    )
     facts = declared((EARLIER, CASH), (LATER, CASH))
     earlier = resolve(operation, facts, rows=rows, invoices=(invoice,), year=EARLIER)
     later = resolve(operation, facts, rows=rows, invoices=(invoice,), year=LATER)
@@ -157,7 +164,7 @@ def test_part_collections_count_as_collected_under_cash(operation: PinnedAuthori
 
 
 def test_a_shared_retencion_stays_out_of_the_credit_and_is_reported(operation: PinnedAuthorityOperation) -> None:
-    rows, invoice = part_paid(date(LATER, 1, 15), (date(LATER, 2, 1), "530.00"))
+    rows, invoice = part_paid(date(LATER, 1, 15), (date(LATER, 2, 1), "530.00"), authority=operation)
     resolution = resolve(operation, declared((LATER, DEVENGO)), rows=rows, invoices=(invoice,), year=LATER)
     assert resolution.binding_values[CREDIT_0599] == ZERO
     assert "75.00 EUR" in messages(resolution, "part_payment_allocated")[0]
@@ -165,7 +172,9 @@ def test_a_shared_retencion_stays_out_of_the_credit_and_is_reported(operation: P
 
 
 def test_receipts_above_the_invoice_cannot_be_placed(operation: PinnedAuthorityOperation) -> None:
-    rows, invoice = part_paid(date(LATER, 1, 15), (date(LATER, 2, 1), "800.00"), (date(LATER, 3, 1), "800.00"))
+    rows, invoice = part_paid(
+        date(LATER, 1, 15), (date(LATER, 2, 1), "800.00"), (date(LATER, 3, 1), "800.00"), authority=operation
+    )
     resolution = resolve(operation, declared((LATER, DEVENGO)), rows=rows, invoices=(invoice,), year=LATER)
     assert INCOME_0171 in unresolved_bindings(resolution)
 
@@ -173,7 +182,10 @@ def test_receipts_above_the_invoice_cannot_be_placed(operation: PinnedAuthorityO
 def test_withholding_on_an_unpaid_invoice_is_reported_with_count_and_amount(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    invoices = (issued(date(LATER, 3, 1), number="F-1"), issued(date(LATER, 4, 1), number="F-2"))
+    invoices = (
+        issued(date(LATER, 3, 1), number="F-1", authority=operation),
+        issued(date(LATER, 4, 1), number="F-2", authority=operation),
+    )
     resolution = resolve(operation, declared((LATER, DEVENGO)), invoices=invoices, year=LATER)
     assert resolution.binding_values[INCOME_0171] == Decimal("2000.00")
     assert resolution.binding_values[CREDIT_0599] == ZERO
@@ -181,7 +193,9 @@ def test_withholding_on_an_unpaid_invoice_is_reported_with_count_and_amount(
 
 
 def test_a_paid_invoice_reports_no_unpaid_withholding(operation: PinnedAuthorityOperation) -> None:
-    rows, invoice = part_paid(date(LATER, 1, 15), (date(LATER, 2, 1), "530.00"), (date(LATER, 3, 1), "530.00"))
+    rows, invoice = part_paid(
+        date(LATER, 1, 15), (date(LATER, 2, 1), "530.00"), (date(LATER, 3, 1), "530.00"), authority=operation
+    )
     resolution = resolve(operation, declared((LATER, DEVENGO)), rows=rows, invoices=(invoice,), year=LATER)
     assert messages(resolution, "accrued_withholding_unpaid") == []
 
@@ -190,7 +204,9 @@ def test_payment_after_the_accrual_year_was_filed_names_the_rectification(
     operation: PinnedAuthorityOperation,
 ) -> None:
     invoice = issued(
-        date(EARLIER, 12, 15), linked=(renta_imputation_criterion_receipt(date(LATER, 7, 10)).transaction_id,)
+        date(EARLIER, 12, 15),
+        linked=(renta_imputation_criterion_receipt(date(LATER, 7, 10)).transaction_id,),
+        authority=operation,
     )
     row = renta_imputation_criterion_receipt(date(LATER, 7, 10), invoice_id=invoice.invoice_id)
     facts = declared((EARLIER, DEVENGO), (LATER, DEVENGO))
@@ -207,7 +223,9 @@ def test_payment_after_the_accrual_year_was_filed_names_the_rectification(
 
 def test_payment_before_filing_needs_no_rectification(operation: PinnedAuthorityOperation) -> None:
     invoice = issued(
-        date(EARLIER, 12, 15), linked=(renta_imputation_criterion_receipt(date(LATER, 1, 10)).transaction_id,)
+        date(EARLIER, 12, 15),
+        linked=(renta_imputation_criterion_receipt(date(LATER, 1, 10)).transaction_id,),
+        authority=operation,
     )
     row = renta_imputation_criterion_receipt(date(LATER, 1, 10), invoice_id=invoice.invoice_id)
     facts = declared((EARLIER, DEVENGO), (LATER, DEVENGO))
@@ -220,7 +238,7 @@ def test_payment_before_filing_needs_no_rectification(operation: PinnedAuthority
 def test_a_filed_cash_election_blocks_returning_to_accrual_inside_three_years(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    invoice = issued(date(LATER, 3, 1))
+    invoice = issued(date(LATER, 3, 1), authority=operation)
     filings = ImputationFilingHistory(stated={LATER - 1: _COBROS})
     resolution = resolve(operation, declared((LATER, DEVENGO)), invoices=(invoice,), year=LATER, filings=filings)
     blocked = [item for item in resolution.diagnostics if item.binding_id == INCOME_0171]
@@ -228,44 +246,44 @@ def test_a_filed_cash_election_blocks_returning_to_accrual_inside_three_years(
 
 
 def test_a_filed_return_contradicting_its_own_year_blocks(operation: PinnedAuthorityOperation) -> None:
-    invoice = issued(date(LATER, 3, 1))
+    invoice = issued(date(LATER, 3, 1), authority=operation)
     filings = ImputationFilingHistory(stated={LATER: _COBROS})
     resolution = resolve(operation, declared((LATER, DEVENGO)), invoices=(invoice,), year=LATER, filings=filings)
     assert INCOME_0171 in unresolved_bindings(resolution)
 
 
-def test_counting_a_filed_election_lets_the_fourth_year_return() -> None:
+def test_counting_a_filed_election_lets_the_fourth_year_return(operation: PinnedAuthorityOperation) -> None:
     """A first cash year N binds N, N+1 and N+2; N+3 may return to accrual."""
     first = 2020
     filings = ImputationFilingHistory(stated={first: _COBROS, first + 1: _COBROS, first + 2: _COBROS})
     for year, expected in ((first + 2, None), (first + 3, _ACCRUAL)):
         criteria = ImputationCriteria(facts=declared((year, DEVENGO)), filings=filings)
         if year == first + 2:
-            assert criteria.filed_conflict(year) is not None
-        assert criteria.usable(year) is expected
+            assert criteria.filed_conflict(year, authority=operation) is not None
+        assert criteria.usable(year, authority=operation) is expected
 
 
-def test_losing_the_election_to_commercial_accounting_is_no_conflict() -> None:
+def test_losing_the_election_to_commercial_accounting_is_no_conflict(operation: PinnedAuthorityOperation) -> None:
     year = 2024
     facts = (*declared((year, DEVENGO)), in_year(ACCOUNTING, True, year))
     criteria = ImputationCriteria(facts=facts, filings=ImputationFilingHistory(stated={year - 1: _COBROS}))
-    assert criteria.usable(year) is _ACCRUAL
+    assert criteria.usable(year, authority=operation) is _ACCRUAL
 
 
-def test_a_filed_statement_never_fills_an_undeclared_year() -> None:
+def test_a_filed_statement_never_fills_an_undeclared_year(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(filings=ImputationFilingHistory(stated={2024: _ACCRUAL}))
     assert criteria.declared(2024) is None
-    assert criteria.usable(2024) is None
+    assert criteria.usable(2024, authority=operation) is None
 
 
-def test_an_undated_regime_opens_cash_as_setup_writes_it() -> None:
+def test_an_undated_regime_opens_cash_as_setup_writes_it(operation: PinnedAuthorityOperation) -> None:
     year = 2024
     facts = (
         in_year(CRITERION, CASH, year),
         in_year(ACCOUNTING, False, year),
         UserProfileFact(path=REGIME, value="directa_simplificada"),
     )
-    assert ImputationCriteria(facts=facts).usable(year) is _COBROS
+    assert ImputationCriteria(facts=facts).usable(year, authority=operation) is _COBROS
 
 
 def _flag_observation(year: int, casilla: str, value: str) -> RegistryModeloObservation:
@@ -392,9 +410,11 @@ def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(
     invoice = received(date(LATER, 4, 1), linked=(unlinked.transaction_id,))
     row = expense_row(date(LATER, 4, 2), evidence_id=invoice.invoice_id, amount=amount, base=base)
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((invoice,)))
+    invoices.save(build_invoice_catalogue((invoice,)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((LATER, DEVENGO)))
-    resolution = resolve_m100(ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices)
+    resolution = resolve_m100(
+        ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation
+    )
     assert any(
         item.reason == "unresolved_binding" and "accrues 100.00" in item.message for item in resolution.diagnostics
     )

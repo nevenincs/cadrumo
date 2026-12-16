@@ -20,6 +20,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -36,6 +37,7 @@ from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.refund_election import RefundElection
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.export_parse import parse_field_value
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_exports import ExportLayoutDefinition, ExportRecordDefinition
@@ -173,6 +175,7 @@ def _producer_snapshot(rows: tuple[Modelo840LocalRow, ...] = ()) -> FilingProduc
         refund_account=None,
         charge_account=None,
         m303_filing_facts=None,
+        authority=pinned_operation_for_tests(),
     )
 
 
@@ -211,6 +214,7 @@ def _render_sheet(
     draft: ModeloDraft,
     occurrence: int,
     values: Mapping[ProjectionAddress, object],
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Render one Anexo sheet's marker and projected fields at their declared positions.
 
@@ -223,7 +227,7 @@ def _render_sheet(
         if field.projection_ref is not None:
             value = projection_field_value(field, context, values)
         elif field.computed_key is not None:
-            value = continuation_page_marker(draft, _producer_snapshot(), context)
+            value = continuation_page_marker(draft, _producer_snapshot(), context, authority=operation)
         else:
             continue
         offset = field.offset or 0
@@ -231,7 +235,9 @@ def _render_sheet(
     return "".join(sheet)
 
 
-def test_a_second_sheet_is_marked_c_and_carries_only_its_own_premises(exercise: int) -> None:
+def test_a_second_sheet_is_marked_c_and_carries_only_its_own_premises(
+    exercise: int, operation: PinnedAuthorityOperation
+) -> None:
     snapshot, layout, record = _snapshot(exercise)
     draft = _draft(snapshot, exercise)
     first_sheet_last = _local(9, M840LocalField.MUNICIPIO_NOMBRE)
@@ -249,7 +255,10 @@ def test_a_second_sheet_is_marked_c_and_carries_only_its_own_premises(exercise: 
             for occurrence in (1, 2):
                 values.setdefault((record.id, occurrence, field.projection_ref), None)
 
-    sheets = {occurrence: _render_sheet(record, layout, snapshot, draft, occurrence, values) for occurrence in (1, 2)}
+    sheets = {
+        occurrence: _render_sheet(record, layout, snapshot, draft, occurrence, values, operation)
+        for occurrence in (1, 2)
+    }
 
     design = _design_positions()
 

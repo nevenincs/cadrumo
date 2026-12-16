@@ -25,6 +25,7 @@ from ....core.retencion_soportada import RetencionSoportadaCantidad, RetencionSo
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bienes_inversion_catalogue import resolve_bienes_inversion_catalogue
 from ....domain.calculations.registry.gasto_capital_inmobiliario import resolve_gasto_capital_inmobiliario_catalogue
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
@@ -178,24 +179,24 @@ def test_usage_ratio_categories_are_the_ones_a_ratio_may_be_stated_for(
     offered = _values(served, "usage_ratio_category")
 
     assert offered
-    assert set(offered) == {str(category) for category in eligible_usage_ratio_categories()}
+    assert set(offered) == {str(category) for category in eligible_usage_ratio_categories(operation)}
     assert set(offered) <= set(_values(served, "spending_category"))
     assert "ibi_vivienda_afecto" in offered
     assert "material_oficina" not in offered
     # The writer that owns the ratio accepts every offered category and refuses the others.
     empty = UsageRatioProfile()
     for category in offered:
-        stated = empty.with_ratio(SpendingCategory.from_registry(category), Decimal("0.5"))
+        stated = empty.with_ratio(SpendingCategory.from_registry(category), Decimal("0.5"), authority=operation)
         assert stated.ratios[SpendingCategory.from_registry(category)] == Decimal("0.5")
     with pytest.raises(UsageRatioValidationError):
-        empty.with_ratio(SpendingCategory.from_registry("material_oficina"), Decimal("0.5"))
+        empty.with_ratio(SpendingCategory.from_registry("material_oficina"), Decimal("0.5"), authority=operation)
 
 
 def test_invoice_classes_are_the_ones_the_registry_declares(
     served: dict[str, tuple[tuple[str, str | None], ...]], operation: PinnedAuthorityOperation
 ) -> None:
     classes = _values(served, "invoice_class")
-    catalogue = resolve_invoice_legal_classification_catalogue()
+    catalogue = resolve_invoice_legal_classification_catalogue(authority=operation)
 
     assert classes == [str(token) for token in catalogue.invoice_class_choices]
     assert {
@@ -401,7 +402,9 @@ def test_a_dated_catalogue_is_read_on_the_day_asked_and_the_undated_ones_ignore_
         ]
         assert by_family["invoice_class"] == [
             str(token)
-            for token in resolve_invoice_legal_classification_catalogue(effective_date=day).invoice_class_choices
+            for token in resolve_invoice_legal_classification_catalogue(
+                effective_date=day, authority=operation
+            ).invoice_class_choices
         ]
         assert by_family["spending_category"] == [
             str(category)
@@ -504,7 +507,7 @@ def _classified(code: str, mode: str) -> M210IncomeClassification:
 
 
 def test_every_tipo_renta_offered_is_one_the_writer_accepts(
-    served: dict[str, tuple[tuple[str, str | None], ...]],
+    served: dict[str, tuple[tuple[str, str | None], ...]], operation: PinnedAuthorityOperation
 ) -> None:
     codes = [code for code, _ in served["m210_tipo_renta"]]
 
@@ -512,8 +515,8 @@ def test_every_tipo_renta_offered_is_one_the_writer_accepts(
     for code in codes:
         mode = "multiple_payers_code_35" if code == "35" else "single_payer"
         assert _classified(code, mode).official_tipo_renta_code == code
-    with pytest.raises(ValidationError):
-        _classified("99", "single_payer")
+    with pytest.raises(TransactionValidationError):
+        validate_governed_model(_classified("99", "single_payer"), authority=operation)
 
 
 @pytest.mark.parametrize("code", ["13", "19", "20", "27", "31"])
@@ -808,6 +811,7 @@ def test_the_figure_flags_are_what_a_classification_write_keeps(
         patch=ManualLedgerTransactionPatch(business_classification=classification),
         actor="operator",
         source_command="aeat app ledger classify",
+        operation=operation,
     )
 
     assert (rebuilt.business_pct is not None) is served.takes_business_share

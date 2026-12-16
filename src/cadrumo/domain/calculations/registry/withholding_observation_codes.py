@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from .errors import RegistryValidationError
 from .form_codes import FormCodes, resolve_form_codes
+from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 
 _OBSERVATION_COUNT_FIELDS = frozenset(
     {
@@ -66,12 +67,20 @@ WITHHOLDING_CATALOGUE_FACT = "modelo-190-193-withholding-binding-catalogue"
 
 
 def validate_observation_form_codes(
-    populated: Mapping[str, object], financial_asset_origin: str | None, clave_codigo: int | None
+    populated: Mapping[str, object],
+    financial_asset_origin: str | None,
+    clave_codigo: int | None,
+    *,
+    authority: GovernedFactSource | None,
 ) -> None:
-    """Refuse codes and counts absent from the published record design."""
+    """Refuse codes and counts absent from the record design ``authority`` pins.
+
+    ``authority`` is the explicit governed-fact source, else the validation scope.
+    """
     if all(value is None for value in populated.values()):
         return
-    declared = resolve_form_codes(WITHHOLDING_CATALOGUE_FACT)
+    selected = require_governed_fact_authority(authority, subject="withholding observation form codes")
+    declared = resolve_form_codes(WITHHOLDING_CATALOGUE_FACT, authority=selected)
     for name, value in populated.items():
         _validate_observation_code(name, value, declared)
     if (
@@ -93,13 +102,26 @@ def _validate_observation_code(name: str, value: object, declared: FormCodes) ->
 
 
 def validate_financial_asset_conditions(
-    origin: str | None, acquisition: Decimal | None, disposal: Decimal | None, base: Decimal, withholding: Decimal
+    origin: str | None,
+    acquisition: Decimal | None,
+    disposal: Decimal | None,
+    base: Decimal,
+    withholding: Decimal,
+    *,
+    authority: GovernedFactSource | None,
 ) -> None:
-    """Preserve the source design's absent amounts and negative-base rule."""
+    """Preserve the source design's absent amounts and negative-base rule.
+
+    ``authority`` is the explicit governed-fact source, else the validation scope.
+    """
     if (
         origin is not None
-        and origin == resolve_form_codes(WITHHOLDING_CATALOGUE_FACT).code("modelo.194.origin.without_values")
         and (acquisition is not None or disposal is not None)
+        and origin
+        == resolve_form_codes(
+            WITHHOLDING_CATALOGUE_FACT,
+            authority=require_governed_fact_authority(authority, subject="withholding financial-asset conditions"),
+        ).code("modelo.194.origin.without_values")
     ):
         raise RegistryValidationError("financial-asset origin D requires absent acquisition and disposal values")
     if origin is not None and base < 0 and withholding != 0:

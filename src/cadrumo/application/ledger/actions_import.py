@@ -610,6 +610,8 @@ def _row_inserts(repository: TransactionCatalogueCoCommitWriterProtocol) -> Tran
 def stored_import_keys_of_batch(
     repository: TransactionInsertWriterProtocol | None,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> StoredImportKeys:
     """Return what the stored ledger holds of the batch's ids, fingerprints and day keys, read by key.
 
@@ -625,6 +627,7 @@ def stored_import_keys_of_batch(
             for parsed in parsed_rows
         ],
         [derive_movement_day_key(parsed.raw) for parsed in parsed_rows],
+        operation=operation,
     )
 
 
@@ -748,6 +751,7 @@ def _persist_source_import(
     source_verification: LedgerSourceVerificationReport,
     diagnostics: tuple[LedgerImportDiagnosticReport, ...],
     stored: StoredImportKeys,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerSourceImportResult:
     """Persist imported rows, then append verification diagnostics as events."""
     result = import_ledger_transactions(
@@ -760,6 +764,7 @@ def _persist_source_import(
         source_command=command.source_command,
         currency_normalizer=currency_normalizer,
         stored=stored,
+        operation=operation,
     )
     summary = result.summary
     diagnostic_events = _diagnostic_events(
@@ -806,6 +811,7 @@ def import_ledger_transactions(
     occurred_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
     stored: StoredImportKeys | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerImportOperationResult:
     """Import provider rows into one bucket catalogue and emit events.
 
@@ -830,7 +836,7 @@ def import_ledger_transactions(
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
     rows = tuple(parsed_rows)
     if stored is None:
-        stored = stored_import_keys_of_batch(repository, rows)
+        stored = stored_import_keys_of_batch(repository, rows, operation=operation)
     plan = evaluate_import_rows(
         bucket_id=bucket_id,
         stored=stored,
@@ -897,6 +903,7 @@ def import_ledger_transactions(
                     if transaction.import_fingerprint is not None
                 )
             ),
+            operation=operation,
         ),
     )
     return LedgerImportOperationResult(
@@ -944,6 +951,7 @@ def persist_prepared_ledger_source_import(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerSourceImportResult:
     """Evaluate and persist a previously parsed source without reopening it."""
     command = staged.command
@@ -953,7 +961,9 @@ def persist_prepared_ledger_source_import(
         if command.bucket_id is not None
         else transaction_repository
     )
-    stored = stored_import_keys_of_batch(None if repository is None else _row_inserts(repository), prepared.parsed_rows)
+    stored = stored_import_keys_of_batch(
+        None if repository is None else _row_inserts(repository), prepared.parsed_rows, operation=operation
+    )
     raw_diagnostics, diagnostics = _source_import_diagnostics(
         command=command,
         parsed_rows=prepared.parsed_rows,
@@ -991,6 +1001,7 @@ def persist_prepared_ledger_source_import(
         # against; reading them again could make the persisted plan differ from
         # the one the diagnosis reported.
         stored=stored,
+        operation=operation,
     )
 
 

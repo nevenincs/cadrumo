@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from ...core.errors.hierarchy import CadrumoError
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 if TYPE_CHECKING:
     from .counterparty_establishment import ConfirmedCounterpartyFacts
@@ -27,8 +28,8 @@ class CounterpartyEstablishmentPersistenceError(CadrumoError):
 class CounterpartyEstablishmentRepositoryProtocol(Protocol):
     """Required bucket-bound operations for remembered counterparty facts."""
 
-    def load(self, identifier: str) -> ConfirmedCounterpartyFacts | None:
-        """Load one remembered fact, or return None when absent."""
+    def load(self, identifier: str, *, operation: PinnedAuthorityOperation) -> ConfirmedCounterpartyFacts | None:
+        """Load one remembered fact under ``operation``'s pinned generation, or return None when absent."""
         ...
 
     def save(self, payload: ConfirmedCounterpartyFacts) -> None:

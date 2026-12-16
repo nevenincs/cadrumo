@@ -205,7 +205,9 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
                 upsert_calculation_revision(
                     catalogue,
                     filed_calculation_revision(target=exported_revision, actor="operator", now=datetime.now(UTC)),
-                )
+                    authority=operation,
+                ),
+                operation=operation,
             )
         unit = ports.work_unit.load().get(work_unit_id)
         assert unit is not None

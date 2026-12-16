@@ -9,9 +9,11 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..engine import build_export_plan
 from ..records import TabName
 from ..theme import WORKBOOK_FONT_FAMILY, StyleRole
@@ -19,13 +21,13 @@ from ..theme import WORKBOOK_FONT_FAMILY, StyleRole
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-def _m130_plan():
+def _m130_plan(*, authority: GovernedFactSource):
     snapshot = published_snapshot("130", filing_year=2025, period="1T", on=date(2025, 4, 1))
-    return build_export_plan(snapshot)
+    return build_export_plan(snapshot, authority=authority)
 
 
 def test_engine_emits_design_facets() -> None:
-    plan = _m130_plan()
+    plan = _m130_plan(authority=pinned_operation_for_tests())
 
     assert plan.font_family == WORKBOOK_FONT_FAMILY
 
@@ -57,7 +59,7 @@ def test_engine_emits_design_facets() -> None:
 def test_result_accent_is_ordered_after_the_computed_column() -> None:
     # The green result accent must win over the broad grey computed column on
     # overlap, so it is emitted later in declaration order.
-    plan = _m130_plan()
+    plan = _m130_plan(authority=pinned_operation_for_tests())
     roles_in_order = [styled.role for styled in plan.styled_ranges]
     assert StyleRole.RESULT in roles_in_order
     assert StyleRole.COMPUTED in roles_in_order

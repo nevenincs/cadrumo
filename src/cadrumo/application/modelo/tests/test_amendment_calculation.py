@@ -115,6 +115,7 @@ def test_changed_withholding_recomputes_dependent_outputs_and_provenance(
             baseline_revision=source,
             snapshot=snapshot,
             amendment_kind=FilingDeclarationKind.COMPLEMENTARIA,
+            authority=operation,
         ),
         snapshot=snapshot,
     )
@@ -169,6 +170,7 @@ def test_income_correction_recomputes_provision_and_keeps_prior_quarter_deductio
             baseline_revision=source,
             snapshot=snapshot,
             amendment_kind=FilingDeclarationKind.COMPLEMENTARIA,
+            authority=operation,
         ),
         snapshot=snapshot,
     )

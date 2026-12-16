@@ -205,6 +205,7 @@ def registry_form_of(
         entered_casilla_ids=None,
         overridden_binding_ids=None,
         language=OutputLanguage.EN,
+        authority=operation,
     )
 
 

@@ -23,6 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
@@ -137,11 +138,11 @@ def _check_words(work: SeededOperatorWork) -> str:
     return blocking.words
 
 
-def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
+def _keep_received_invoices(work: SeededOperatorWork, *numbers: str, operation: PinnedAuthorityOperation) -> None:
     """Store received invoices accruing in the quarter that no movement names."""
     year = work.work_unit.filing_year
     bucket_id = work.work_unit.bucket_id
-    catalogue = work.ports.invoice_repository.load()
+    catalogue = work.ports.invoice_repository.load(operation=operation)
     invoices = dict(catalogue.invoices)
     for day, number in enumerate(numbers, start=3):
         with bundled_indexed_authority().operation() as operation:
@@ -158,11 +159,11 @@ def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
                 currency="EUR",
                 retention_amount=None,
                 iva_category=None,
-                rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+                rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation).rate_provider,
                 operation=operation,
             )
         invoices[invoice.invoice_id] = invoice
-    work.ports.invoice_repository.save(catalogue.model_copy(update={"invoices": invoices}))
+    work.ports.invoice_repository.save(catalogue.model_copy(update={"invoices": invoices}), operation=operation)
 
 
 @pytest.mark.parametrize("year", _envelope_years())
@@ -180,7 +181,7 @@ def test_the_statement_the_records_contradict_is_refused_by_the_edit_and_withhel
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
+        keep_unplaced_expense_quarter(quarter, operation=operation)
         unknown = quarter.recalculate()
         unknown_form = _form(quarter)
         checked = _check_words(quarter)
@@ -221,8 +222,8 @@ def test_received_invoices_no_movement_names_withhold_the_statement_and_are_name
             extra_facts=(accrual_criterion(year),),
         ) as quarter,
     ):
-        keep_unplaced_expense_quarter(quarter)
-        _keep_received_invoices(quarter, "R-0007", "R-0008", "R-0009")
+        keep_unplaced_expense_quarter(quarter, operation=pinned_operation_for_tests())
+        _keep_received_invoices(quarter, "R-0007", "R-0008", "R-0009", operation=pinned_operation_for_tests())
         head = quarter.recalculate()
         form = _form(quarter)
         checked = _check_words(quarter)

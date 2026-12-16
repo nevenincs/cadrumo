@@ -107,6 +107,7 @@ def test_every_saved_form_renders_as_a_review_workbook(year: int) -> None:
                     exported_at=datetime(year + 1, 6, 30, tzinfo=UTC),
                     label=ReviewWorkbookLabels(OutputLanguage.ES),
                     language=OutputLanguage.ES,
+                    authority=operation,
                 )
             except Exception as error:
                 failures.append((modelo_id, f"{type(error).__name__}: {error}"))

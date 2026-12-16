@@ -69,6 +69,7 @@ from datetime import datetime
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
 from ...core.filing_producer_key import FilingProducerKey
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_form_layouts import (
@@ -136,6 +137,7 @@ def build_modelo_work_form(
     last_export: ModeloFormExport | None = None,
     verification_out_of_date: bool = False,
     calculation_sources_arrived: bool = False,
+    authority: GovernedFactSource,
 ) -> ModeloWorkForm:
     """Join one work review with its revision's declared layout into a classified editor form.
 
@@ -232,6 +234,7 @@ def build_modelo_work_form(
         known_truths=known_truths,
         resolutions=resolutions,
         redeme=redeme,
+        authority=authority,
     )
     summary = summarize_work_form(
         context,
@@ -283,6 +286,7 @@ def summarize_modelo_work_form(
     last_export: ModeloFormExport | None = None,
     verification_out_of_date: bool = False,
     calculation_sources_arrived: bool = False,
+    authority: GovernedFactSource,
 ) -> ModeloWorkFormSummary:
     """Classify one work review against its revision's declared layout, without presenting a field.
 
@@ -313,6 +317,7 @@ def summarize_modelo_work_form(
         known_truths=known_truths,
         resolutions=resolutions,
         redeme=redeme,
+        authority=authority,
     )
     return summarize_work_form(
         context,
@@ -354,6 +359,7 @@ def _work_form_context(
     known_truths: Mapping[BindingId, bool] | None,
     resolutions: SourceDisagreementResolutions,
     redeme: RedemeEnrolmentState,
+    authority: GovernedFactSource,
 ) -> WorkFormContext:
     return WorkFormContext(
         review=review,
@@ -372,6 +378,7 @@ def _work_form_context(
         known_truths=known_truths,
         resolutions=resolutions,
         redeme=redeme,
+        authority=authority,
     )
 
 

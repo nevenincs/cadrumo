@@ -20,6 +20,8 @@ import pytest
 from cadrumo.domain.iva.classification import CustomerTaxStatus
 
 from ....core.classifier_input_source import ClassifierInputSource, CounterpartyTaxablePersonStatus
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ..classifier_inputs import ClassifierInputFact, collect_classifier_inputs
 from ..invoice_draft_records import InvoiceDraft
@@ -35,30 +37,30 @@ def _profile(regime: IVARegime) -> TaxpayerProfile:
     return TaxpayerProfile(tax_id=_SUPPLIER_CIF, iva_regime=regime)
 
 
-def test_a_printed_counterparty_identifier_establishes_a_taxable_person() -> None:
+def test_a_printed_counterparty_identifier_establishes_a_taxable_person(operation: PinnedAuthorityOperation) -> None:
     """Someone who prints an IVA identifier is acting as a taxable person."""
-    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF))
+    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF), operation=operation)
 
     assert inputs.counterparty_taxable_person is CounterpartyTaxablePersonStatus.TAXABLE_PERSON
 
 
-def test_the_established_status_is_anchored_to_the_printed_identifier() -> None:
+def test_the_established_status_is_anchored_to_the_printed_identifier(operation: PinnedAuthorityOperation) -> None:
     """Anchorable evidence, so an operator can be shown what it was read from."""
-    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF))
+    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF), operation=operation)
     fact = next(f for f in inputs.facts if f.name == "counterparty_taxable_person")
 
     assert fact.source is ClassifierInputSource.DOCUMENT_EVIDENCE
     assert fact.anchor == _CUSTOMER_NIF
 
 
-def test_an_absent_identifier_resolves_unknown() -> None:
+def test_an_absent_identifier_resolves_unknown(operation: PinnedAuthorityOperation) -> None:
     """The load-bearing case: a simplified ticket prints no recipient at all."""
-    inputs = collect_classifier_inputs(InvoiceDraft())
+    inputs = collect_classifier_inputs(InvoiceDraft(), operation=operation)
 
     assert inputs.counterparty_taxable_person is CounterpartyTaxablePersonStatus.UNKNOWN
 
 
-def test_absence_is_never_reported_as_a_consumer() -> None:
+def test_absence_is_never_reported_as_a_consumer(operation: PinnedAuthorityOperation) -> None:
     """Stronger than checking the default: no input can produce a consumer verdict.
 
     Asserted over the taxonomy itself rather than over one fixture. A default
@@ -74,21 +76,21 @@ def test_absence_is_never_reported_as_a_consumer() -> None:
         InvoiceDraft(customer_tax_id=_CUSTOMER_NIF),
         InvoiceDraft(supplier_tax_id=_SUPPLIER_CIF),
     ):
-        assert collect_classifier_inputs(draft).counterparty_taxable_person in {
+        assert collect_classifier_inputs(draft, operation=operation).counterparty_taxable_person in {
             CounterpartyTaxablePersonStatus.TAXABLE_PERSON,
             CounterpartyTaxablePersonStatus.UNKNOWN,
         }
 
 
-def test_an_unknown_status_carries_no_anchor() -> None:
+def test_an_unknown_status_carries_no_anchor(operation: PinnedAuthorityOperation) -> None:
     """Nothing was read, so there is no printed form to point an operator at."""
-    inputs = collect_classifier_inputs(InvoiceDraft())
+    inputs = collect_classifier_inputs(InvoiceDraft(), operation=operation)
     fact = next(f for f in inputs.facts if f.name == "counterparty_taxable_person")
 
     assert fact.anchor is None
 
 
-def test_a_printed_identifier_is_not_promoted_to_iva_registered() -> None:
+def test_a_printed_identifier_is_not_promoted_to_iva_registered(operation: PinnedAuthorityOperation) -> None:
     """The expensive one. An unverified number must not reach the art. 25 exemption.
 
     `CustomerTaxStatus.from_registry("b2b_iva_registered")` is the trigger for the
@@ -97,7 +99,7 @@ def test_a_printed_identifier_is_not_promoted_to_iva_registered() -> None:
     to make it today — because VIES is deferred and nothing here has verified
     anything.
     """
-    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF))
+    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF), operation=operation)
 
     values = {fact.value for fact in inputs.facts}
     assert CustomerTaxStatus.from_registry("b2b_iva_registered").value not in values
@@ -106,10 +108,11 @@ def test_a_printed_identifier_is_not_promoted_to_iva_registered() -> None:
     }
 
 
-def test_a_declared_regime_is_taken_from_the_profile_authority() -> None:
+def test_a_declared_regime_is_taken_from_the_profile_authority(operation: PinnedAuthorityOperation) -> None:
     """The filer's censo regime is system-authoritative, not read off the page."""
     inputs = collect_classifier_inputs(
         InvoiceDraft(customer_tax_id=_CUSTOMER_NIF),
+        operation=operation,
         profile=_profile(IVARegime("RECARGO_EQUIVALENCIA")),
     )
     fact = next(f for f in inputs.facts if f.name == "filer_iva_regime")
@@ -120,9 +123,19 @@ def test_a_declared_regime_is_taken_from_the_profile_authority() -> None:
     assert fact.anchor is None, "a profile fact has no printed form on this document"
 
 
-def test_no_profile_records_no_regime_rather_than_a_default() -> None:
+def test_a_regime_the_registry_does_not_declare_is_refused_at_collection(operation: PinnedAuthorityOperation) -> None:
+    """The collected envelope is validated against the pinned operation, not trusted as built."""
+    with pytest.raises(RegistryValidationError):
+        collect_classifier_inputs(
+            InvoiceDraft(customer_tax_id=_CUSTOMER_NIF),
+            operation=operation,
+            profile=_profile(IVARegime("NOT_A_DECLARED_REGIME")),
+        )
+
+
+def test_no_profile_records_no_regime_rather_than_a_default(operation: PinnedAuthorityOperation) -> None:
     """Guessing the filer's regime would change the tax on every document they file."""
-    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF))
+    inputs = collect_classifier_inputs(InvoiceDraft(customer_tax_id=_CUSTOMER_NIF), operation=operation)
 
     assert inputs.filer_iva_regime is None
     assert all(fact.name != "filer_iva_regime" for fact in inputs.facts)
@@ -162,10 +175,11 @@ def test_document_evidence_may_not_claim_an_authority() -> None:
         )
 
 
-def test_every_collected_fact_states_where_it_came_from() -> None:
+def test_every_collected_fact_states_where_it_came_from(operation: PinnedAuthorityOperation) -> None:
     """The envelope's whole purpose: an audit reads the inputs, not a re-run."""
     inputs = collect_classifier_inputs(
         InvoiceDraft(customer_tax_id=_CUSTOMER_NIF),
+        operation=operation,
         profile=_profile(IVARegime("GENERAL")),
     )
 

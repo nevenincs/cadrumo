@@ -30,6 +30,7 @@ from ...core.time.clock import now
 from ...domain.attachments.enums import AttachmentSource
 from ...domain.attachments.errors import AttachmentNotFoundError, AttachmentValidationError
 from ...domain.attachments.models import Attachment
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.host_path_name import host_path_file_name
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
@@ -187,12 +188,14 @@ def _structured_facts(source: object, keys: Sequence[tuple[str, str]]) -> tuple[
     )
 
 
-def _structured_invoice(reader: StructuredInvoiceReader, source: bytes, *, page: int) -> EvidenceStructuredInvoiceV1:
+def _structured_invoice(
+    reader: StructuredInvoiceReader, source: bytes, *, page: int, authority: GovernedFactSource
+) -> EvidenceStructuredInvoiceV1:
     """Read a structured e-invoice's record and keep the facts it states, in reading order."""
     if page != 1:
         raise LedgerEvidencePageOutOfRangeError()
     try:
-        record = reader(source)
+        record = reader(source, authority=authority)
     except StructuredInvoiceReadError:
         # XML that is not an e-invoice the reader knows stays a type the read cannot show.
         raise LedgerEvidencePageUnsupportedMediaError() from None
@@ -217,6 +220,7 @@ def _read_page(
     ports: LedgerEvidencePagePorts,
     bucket_id: str,
     payload: LedgerEvidencePageRequest,
+    authority: GovernedFactSource,
 ) -> LedgerEvidencePageProjection:
     """Load, verify and show the requested page in the worker thread."""
     if require_active_bucket_id() != bucket_id:
@@ -231,7 +235,7 @@ def _read_page(
         raise LedgerEvidencePageUnsupportedMediaError()
     source = _verified_document_bytes(ports, bucket_id, document, manifest, ports.renderer.max_source_bytes)
     if media_type is EvidencePageMediaType.XML:
-        structured = _structured_invoice(ports.structured_reader, source, page=payload.page)
+        structured = _structured_invoice(ports.structured_reader, source, page=payload.page, authority=authority)
         del source
         return LedgerEvidencePageProjection(
             profile_id=payload.profile_id,
@@ -337,7 +341,7 @@ class LedgerEvidencePageExecutor:
         await context.events.effect(OperationEffect.NONE)
 
         async def capture() -> str:
-            result = await asyncio.to_thread(_read_page, self._ports, bucket_id, payload)
+            result = await asyncio.to_thread(_read_page, self._ports, bucket_id, payload, context.authority_operation)
             wrapped = LedgerEvidencePageExecutionResult(profile_id=payload.profile_id, result=result)
             if len(canonical_json_bytes(result.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
                 raise LedgerEvidencePageTooLargeError()

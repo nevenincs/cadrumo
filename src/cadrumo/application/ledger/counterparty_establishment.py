@@ -56,16 +56,20 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
 from ...core.classifier_input_source import ClassifierInputSource
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_boundary import (
+    authority_from_context,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ine_provincia_catalogue import is_ine_provincia_code
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
@@ -240,6 +244,26 @@ class ConfirmedCounterpartyFacts(BaseModel):
     filing_name_asserted_by: str | None = Field(default=None, min_length=1)
     filing_name_asserted_at: datetime | None = None
 
+    @field_validator("territorial_scope", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _project_territorial_scope(cls, value: object, info: ValidationInfo) -> object:
+        """Project a stored scope text into its registry token under the decoding operation.
+
+        A strict token is never built from text by the model itself, so a stored
+        scope decodes only when the reader supplies a pinned operation in the
+        validation context; without one the text stays unprojected and the
+        field refuses it.
+        """
+        authority = authority_from_context(info.context)
+        if (
+            isinstance(value, str)
+            and not isinstance(value, IvaTerritorialScope)
+            and isinstance(authority, PinnedAuthorityOperation)
+        ):
+            return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=authority)
+        return value
+
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
         """Validate provincia code, territorial scope, and identification state against ``authority``."""
         selected = require_explicit_authority(authority, subject="ConfirmedCounterpartyFacts")
@@ -325,19 +349,22 @@ class ConfirmedCounterpartyFacts(BaseModel):
             )
         stamped_at = asserted_at or now()
         named = declared_filing_name is not None
-        return cls(
-            counterparty_key=sha256_hex(token.encode()),
-            canonical_tax_identifier=token,
-            territorial_scope=territorial_scope,
-            identification_state=identification_state,
-            source=ClassifierInputSource.OPERATOR_ASSERTION,
-            asserted_by=asserted_by,
-            asserted_at=stamped_at,
-            note=note,
-            provincia_code=provincia_code,
-            declared_filing_name=declared_filing_name,
-            filing_name_asserted_by=asserted_by if named else None,
-            filing_name_asserted_at=stamped_at if named else None,
+        return validate_governed_model(
+            cls(
+                counterparty_key=sha256_hex(token.encode()),
+                canonical_tax_identifier=token,
+                territorial_scope=territorial_scope,
+                identification_state=identification_state,
+                source=ClassifierInputSource.OPERATOR_ASSERTION,
+                asserted_by=asserted_by,
+                asserted_at=stamped_at,
+                note=note,
+                provincia_code=provincia_code,
+                declared_filing_name=declared_filing_name,
+                filing_name_asserted_by=asserted_by if named else None,
+                filing_name_asserted_at=stamped_at if named else None,
+            ),
+            authority=operation,
         )
 
     @model_validator(mode="after")
@@ -596,7 +623,7 @@ def record_confirmed_counterparty_facts(
         asserted_at=asserted_at,
         operation=operation,
     )
-    existing = repository.load(fact.counterparty_key)
+    existing = repository.load(fact.counterparty_key, operation=operation)
     if existing is not None:
         return _merge_confirmed_counterparty_facts(repository, existing=existing, asserted=fact)
     repository.save(fact)
@@ -643,7 +670,7 @@ def record_counterparty_provincia(
         provincia_code=provincia_code,
         operation=operation,
     )
-    existing = repository.load(stated.counterparty_key)
+    existing = repository.load(stated.counterparty_key, operation=operation)
     if existing is None:
         repository.save(stated)
         return stated
@@ -732,7 +759,7 @@ def record_counterparty_filing_name(
         declared_filing_name=filing_name,
         operation=operation,
     )
-    existing = repository.load(stated.counterparty_key)
+    existing = repository.load(stated.counterparty_key, operation=operation)
     if existing is None:
         repository.save(stated)
         return stated
@@ -764,7 +791,7 @@ def stated_counterparty_filing_name(
     key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return None
-    stored = repository.load(key)
+    stored = repository.load(key, operation=operation)
     return stored if stored is not None and stored.declared_filing_name is not None else None
 
 
@@ -787,7 +814,7 @@ def withdraw_counterparty_filing_name(
     key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return False, None
-    existing = repository.load(key)
+    existing = repository.load(key, operation=operation)
     if existing is None or existing.declared_filing_name is None:
         return False, existing
     keeps_other_answers = (
@@ -816,7 +843,7 @@ def stated_counterparty_provincia(
     key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return None
-    stored = repository.load(key)
+    stored = repository.load(key, operation=operation)
     return None if stored is None else stored.provincia_code
 
 
@@ -883,7 +910,7 @@ def resolve_confirmed_counterparty_facts(
     if key is None:
         return ConfirmedCounterpartyResolution()
 
-    stored = repository.load(key)
+    stored = repository.load(key, operation=operation)
     if stored is None:
         return ConfirmedCounterpartyResolution()
 

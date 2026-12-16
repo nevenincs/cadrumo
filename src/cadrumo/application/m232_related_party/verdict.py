@@ -27,7 +27,7 @@ __all__ = ["modelo_232_verdict"]
 
 def _records_source(ejercicio: int, operation: PinnedAuthorityOperation) -> PayerFactRecordsSource | None:
     with validating_governed_facts(operation):
-        for fact in resolve_payer_fact_catalogue(effective_date=date(ejercicio, 12, 31)):
+        for fact in resolve_payer_fact_catalogue(effective_date=date(ejercicio, 12, 31), authority=operation):
             # One store kind exists today, the Modelo 232 records; a second kind must be told apart here.
             source = fact.records_source
             if source is not None:

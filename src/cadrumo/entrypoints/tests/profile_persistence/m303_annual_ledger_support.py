@@ -27,7 +27,8 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 BUCKET_ID = "30330303-3030-4303-8303-303303303303"
 YEAR = 2025
@@ -229,6 +230,8 @@ def persist_year_of_invoices(
     filing_year: int = YEAR,
     facts_by_period: dict[str, dict[str, Decimal]] = _LAURA_QUARTER_FACTS,
     received_rate_percent: Decimal = Decimal("21"),
+    authority: GovernedFactSource,
+    operation: PinnedAuthorityOperation,
 ) -> StoredIvaByPeriod:
     """Persist all four quarters' issued + received IVA operations once upfront.
 
@@ -246,7 +249,7 @@ def persist_year_of_invoices(
     transactions: list[Transaction] = []
     purchase_invoices = []
     stored: StoredIvaByPeriod = {}
-    catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
+    catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID, operation=operation)
     for period, facts in facts_by_period.items():
         with bundled_indexed_authority().operation() as operation:
             purchase_invoice = build_catalogue_invoice(
@@ -320,7 +323,7 @@ def persist_year_of_invoices(
                     # and a real filer supplies the second via
                     # `aeat app ledger classify --counterparty-identification-state`.
                     counterparty_country="DE",
-                    counterparty_identification_state=require_eu_member_state("DE"),
+                    counterparty_identification_state=require_eu_member_state("DE", authority=authority),
                 ),
             )
         if facts["reverse_charge_base"] > Decimal("0"):
@@ -356,8 +359,10 @@ def persist_year_of_invoices(
             "resultado": devengada - deducible,
         }
     tx_repo = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions)))
-    InvoiceCatalogueRepository(objects=secure_objects).save(build_invoice_catalogue(tuple(purchase_invoices)))
+    tx_repo.save(TransactionCatalogue.from_transactions(tuple(transactions), authority=operation), operation=operation)
+    InvoiceCatalogueRepository(objects=secure_objects).save(
+        build_invoice_catalogue(tuple(purchase_invoices)), operation=operation
+    )
     return stored
 
 
@@ -376,6 +381,7 @@ def seed_m303_period_cuotas(
     *,
     repercutido: Decimal = Decimal("0.00"),
     soportado: Decimal = Decimal("0.00"),
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Record one domestic 21 % sale and/or purchase in the work unit's quarter.
 
@@ -389,7 +395,7 @@ def seed_m303_period_cuotas(
     quarter = work_unit.period.registry_token
     year = work_unit.filing_year
     ledger = TransactionCatalogueRepository(bucket_id=work_unit.bucket_id)
-    stored = tuple(ledger.load().transactions.values())
+    stored = tuple(ledger.load(operation=operation).transactions.values())
     present = {transaction.raw.provider_transaction_id for transaction in stored}
     transactions = []
     if repercutido and f"wallet-sale-{year}-{quarter}" not in present:
@@ -404,7 +410,7 @@ def seed_m303_period_cuotas(
             )
         )
     if soportado and f"wallet-purchase-{year}-{quarter}" not in present:
-        catalogue_ports = build_catalogue_creation_ports(bucket_id=work_unit.bucket_id)
+        catalogue_ports = build_catalogue_creation_ports(bucket_id=work_unit.bucket_id, operation=operation)
         with bundled_indexed_authority().operation() as operation:
             purchase_invoice = build_catalogue_invoice(
                 bucket_id=work_unit.bucket_id,
@@ -441,11 +447,14 @@ def seed_m303_period_cuotas(
         invoices.save(
             build_invoice_catalogue(
                 (
-                    *invoices.load().invoices.values(),
+                    *invoices.load(operation=operation).invoices.values(),
                     purchase_invoice.model_copy(update={"linked_transaction_ids": (purchase.transaction_id,)}),
                 )
-            )
+            ),
+            operation=operation,
         )
         transactions.append(purchase)
     if transactions:
-        ledger.save(TransactionCatalogue.from_transactions((*stored, *transactions)))
+        ledger.save(
+            TransactionCatalogue.from_transactions((*stored, *transactions), authority=operation), operation=operation
+        )

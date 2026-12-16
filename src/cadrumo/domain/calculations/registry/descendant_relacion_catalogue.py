@@ -70,7 +70,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_descendant_relacion_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantRelacionCatalogue:
     """Resolve the complete Art. 58/81 relationship catalogue."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -135,7 +135,7 @@ def require_descendant_relacion(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantRelacion:
     """Return one registry-declared relationship or refuse it."""
     return resolve_descendant_relacion_catalogue(
@@ -147,7 +147,7 @@ def require_descendant_relacion(
 def descendant_relacion_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[DescendantRelacion, ...]:
     """Return relationship choices in authority order."""
     return resolve_descendant_relacion_catalogue(
@@ -159,7 +159,7 @@ def descendant_relacion_tokens(
 def descendant_relacion_default_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantRelacion:
     """Return the authority-declared absent-relation default."""
     return resolve_descendant_relacion_catalogue(
@@ -171,7 +171,7 @@ def descendant_relacion_default_token(
 def descendant_relacion_adoption_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DescendantRelacion:
     """Return the authority-declared adoption relation token."""
     return resolve_descendant_relacion_catalogue(
@@ -183,7 +183,7 @@ def descendant_relacion_adoption_token(
 def descendant_relacion_entitling_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[DescendantRelacion]:
     """Return the Art. 58.2 entry-event entitlement projection."""
     return frozenset(
@@ -197,7 +197,7 @@ def descendant_relacion_entitling_tokens(
 def descendant_relacion_maternity_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[DescendantRelacion]:
     """Return the Art. 81.1 maternity relationship projection."""
     return frozenset(

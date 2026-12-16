@@ -6,6 +6,7 @@ import pytest
 
 from ....core.errors.error_codes import build_error_envelope, resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition, revision_covering
 from ....domain.calculations.registry.tests.published_authority import published_revision
@@ -52,20 +53,32 @@ def test_empty_text_override_error_is_typed_registered_and_localized() -> None:
     assert "--casilla" in message
 
 
-def test_m210_tipo_renta_accepts_a_declared_code_and_projects_to_its_concept() -> None:
+def test_m210_tipo_renta_accepts_a_declared_code_and_projects_to_its_concept(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # A declared official code is accepted and PROJECTED to the TipoRentaIrnr
     # rate-concept token the engine keys on (code 18 -> pension, 01 -> general).
-    assert projected_m210_tipo_renta_code(validated_m210_official_tipo_renta_code("18", key="tipo_renta")) == "pension"
     assert (
-        projected_m210_tipo_renta_code(validated_m210_official_tipo_renta_code("  01 ", key="tipo_renta")) == "general"
+        projected_m210_tipo_renta_code(
+            validated_m210_official_tipo_renta_code("18", key="tipo_renta", authority=operation), authority=operation
+        )
+        == "pension"
+    )
+    assert (
+        projected_m210_tipo_renta_code(
+            validated_m210_official_tipo_renta_code("  01 ", key="tipo_renta", authority=operation), authority=operation
+        )
+        == "general"
     )
 
 
-def test_m210_tipo_renta_fetch_gated_code_refuses_as_fetch_gated_not_invalid() -> None:
+def test_m210_tipo_renta_fetch_gated_code_refuses_as_fetch_gated_not_invalid(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # Code 13 (asistencia técnica) is a REAL official code whose rate is not yet
     # grounded — the operator must be told "fetch-gated", never "invalid".
     with pytest.raises(ModeloCalculateTextInputError) as exc_info:
-        validated_m210_official_tipo_renta_code("13", key="tipo_renta")
+        validated_m210_official_tipo_renta_code("13", key="tipo_renta", authority=operation)
 
     error = exc_info.value
     assert isinstance(error, CadrumoError)
@@ -79,11 +92,13 @@ def test_m210_tipo_renta_fetch_gated_code_refuses_as_fetch_gated_not_invalid() -
     assert build_error_envelope(error).code
 
 
-def test_m210_tipo_renta_unknown_code_refuses_and_lists_accepted_and_fetch_gated() -> None:
+def test_m210_tipo_renta_unknown_code_refuses_and_lists_accepted_and_fetch_gated(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # A value that is not any official code is refused, naming both the accepted
     # declared codes and the fetch-gated (pending-grounding) ones.
     with pytest.raises(ModeloCalculateTextInputError) as exc_info:
-        validated_m210_official_tipo_renta_code("99", key="tipo_renta")
+        validated_m210_official_tipo_renta_code("99", key="tipo_renta", authority=operation)
 
     error = exc_info.value
     assert error.translated_message == "application.modelo.errors.calculate_m210_tipo_renta_unknown"

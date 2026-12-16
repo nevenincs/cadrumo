@@ -51,9 +51,7 @@ _SUMMARY_MAX = 80
 
 
 def transactions_pending(
-    *,
-    ports: DraftReviewPorts,
-    catalogue: TransactionCatalogue | None = None,
+    *, ports: DraftReviewPorts, catalogue: TransactionCatalogue | None = None, operation: PinnedAuthorityOperation
 ) -> tuple[TransactionReviewItem, ...]:
     """Return one :class:`TransactionReviewItem` per pending-review transaction.
 
@@ -67,7 +65,7 @@ def transactions_pending(
     attention.
     """
     if catalogue is None:
-        catalogue = load_transactions(ports=ports)
+        catalogue = load_transactions(ports=ports, operation=operation)
         if catalogue is None:
             return ()
     items: list[TransactionReviewItem] = []
@@ -84,6 +82,7 @@ def transactions_low_confidence(
     ports: DraftReviewPorts,
     threshold: Decimal,
     catalogue: TransactionCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[TransactionReviewItem, ...]:
     """Return transactions whose decision confidence sits below a threshold.
 
@@ -93,6 +92,7 @@ def transactions_low_confidence(
             this value are included.
         catalogue: Optional :class:`TransactionCatalogue` override; when ``None``
             the catalogue is loaded from the composed repository.
+        operation: The pinned authority operation the caller holds.
 
     Surfaces every transaction whose ``classification_confidence`` is
     non-None and strictly less than the threshold, regardless of
@@ -102,7 +102,7 @@ def transactions_low_confidence(
     Each element in the returned tuple is a :class:`TransactionReviewItem`.
     """
     if catalogue is None:
-        catalogue = load_transactions(ports=ports)
+        catalogue = load_transactions(ports=ports, operation=operation)
         if catalogue is None:
             return ()
     items: list[TransactionReviewItem] = []
@@ -136,14 +136,14 @@ def _classify_transaction(state: BusinessClassification) -> ReviewSeverity | Non
     return ReviewSeverity.NORMAL
 
 
-def load_transactions(*, ports: DraftReviewPorts) -> TransactionCatalogue | None:
+def load_transactions(*, ports: DraftReviewPorts, operation: PinnedAuthorityOperation) -> TransactionCatalogue | None:
     """Load the transaction catalogue through the composed application port."""
     repository = ports.transaction_repository
     try:
-        if not repository.exists():
+        if not repository.exists(operation=operation):
             _LOGGER.debug("transactions catalogue secure object absent")
             return None
-        return repository.load()
+        return repository.load(operation=operation)
     except (CadrumoError, ValidationError, OSError, ValueError) as exc:
         raise ReviewSourceLoadError(
             message="failed to load transactions catalogue from secure backend",
@@ -180,9 +180,7 @@ def _to_transaction_item(
 
 
 def invoices_pending(
-    *,
-    ports: DraftReviewPorts,
-    catalogue: InvoiceCatalogue | None = None,
+    *, ports: DraftReviewPorts, catalogue: InvoiceCatalogue | None = None, operation: PinnedAuthorityOperation
 ) -> tuple[InvoiceReviewItem, ...]:
     """Return :class:`InvoiceReviewItem` records for unmatched / disputed / pending invoices.
 
@@ -190,9 +188,10 @@ def invoices_pending(
         ports: Composed application capabilities for the profile to inspect.
         catalogue: Optional :class:`InvoiceCatalogue` override; the repository
             is loaded when ``None``.
+        operation: The pinned authority operation the caller holds.
     """
     if catalogue is None:
-        catalogue = load_invoices(ports=ports)
+        catalogue = load_invoices(ports=ports, operation=operation)
         if catalogue is None:
             return ()
     items: list[InvoiceReviewItem] = []
@@ -205,14 +204,14 @@ def invoices_pending(
     return tuple(items)
 
 
-def load_invoices(*, ports: DraftReviewPorts) -> InvoiceCatalogue | None:
+def load_invoices(*, ports: DraftReviewPorts, operation: PinnedAuthorityOperation) -> InvoiceCatalogue | None:
     """Load the invoice catalogue through the composed application port."""
     repository = ports.invoice_repository
     try:
         if not repository.exists():
             _LOGGER.debug("invoices catalogue secure object absent")
             return None
-        return repository.load()
+        return repository.load(operation=operation)
     except (CadrumoError, ValidationError, OSError, ValueError) as exc:
         raise ReviewSourceLoadError(
             message="failed to load invoices catalogue from secure backend",

@@ -148,12 +148,14 @@ def test_application_work_reads_the_fixed_instant_while_every_supervisor_stamp_i
     assert timestamps == sorted(timestamps)
 
 
-def _scan_profile() -> TaxpayerProfile:
+def _scan_profile(*, authority: PinnedAuthorityOperation) -> TaxpayerProfile:
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
-            "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
+            "entity_type": require_entity_type("natural_person", authority=authority),
+            "irpf_income_categories": frozenset(
+                {require_irpf_income_category("actividad_economica", authority=authority)}
+            ),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
             "pays_rent_with_retencion": True,
@@ -168,7 +170,7 @@ def _madrid_noon(day: date) -> datetime:
 def _workflow_gate_answer(operation: PinnedAuthorityOperation, modelo: str, period: Period) -> Callable[[], bool]:
     """The workflow gate's filing-window answer on the Spanish civil date the seam reads, as the filing route asks it."""
     checker = build_revision_deadline_window_checker(
-        profile=_scan_profile(), engine=DeadlineEngine(authority=operation)
+        profile=_scan_profile(authority=operation), engine=DeadlineEngine(authority=operation)
     )
 
     def answer() -> bool:
@@ -180,7 +182,7 @@ def _workflow_gate_answer(operation: PinnedAuthorityOperation, modelo: str, peri
 def test_the_workflow_gate_under_the_fixed_clock_answers_as_the_persona_table_does(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    scanned = obligation_with_a_shifted_close(_scan_profile(), operation=operation)
+    scanned = obligation_with_a_shifted_close(_scan_profile(authority=operation), operation=operation)
     obligation = scanned.obligation
     answer = _workflow_gate_answer(operation, obligation.modelo, obligation.period)
     instants = {

@@ -20,6 +20,8 @@ from decimal import Decimal
 import pytest
 
 from .....core.aggregation import BindingSourceKind
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
 from ....filing.declared_party_name_filing import DECLARED_PARTY_NAME_DOOR_ACTION_ID, PartyNameRefusals
 from ....filing.errors import (
@@ -35,6 +37,14 @@ from ..schema_exports import ExportFieldDefinition
 from .authored_editions import authored_revisions, filing_year_envelope
 from .published_authority import published_revision
 
+
+def _pinned_operation() -> PinnedAuthorityOperation:
+    """The leased authority operation this test runs under."""
+    scoped = governed_facts_in_scope()
+    assert isinstance(scoped, PinnedAuthorityOperation)
+    return scoped
+
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _M347_NAME_BINDING = "modelo-347-contraparte-row-nombre"
@@ -44,9 +54,9 @@ _PRINTED = "NOMBRE IMPRESO EN LA FACTURA SL"
 
 
 @pytest.fixture(autouse=True)
-def _generation_pinned_authority() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _name_field(revision: ModeloRevision, binding_id: str) -> ExportFieldDefinition:
@@ -105,6 +115,7 @@ def _m347_name_cells(
         (_m347_observation(revision, name=name),),
         effective_date=date(_m347_year(revision), 12, 31),
         party_name_refusals=refusals,
+        authority=_pinned_operation(),
     )
     return {index: value for (binding, index), value in rows.items() if binding == _M347_NAME_BINDING}
 
@@ -225,7 +236,11 @@ def test_a_349_operador_files_its_declared_name_by_the_declarante_rule() -> None
     refusals = PartyNameRefusals(modelo="349")
 
     rows = resolve_invoice_binding_row_values(
-        revision, (observation, unnamed), effective_date=date(year, 3, 31), party_name_refusals=refusals
+        revision,
+        (observation, unnamed),
+        effective_date=date(year, 3, 31),
+        party_name_refusals=refusals,
+        authority=_pinned_operation(),
     )
 
     names = {index: value for (binding, index), value in rows.items() if binding == _M349_NAME_BINDING}

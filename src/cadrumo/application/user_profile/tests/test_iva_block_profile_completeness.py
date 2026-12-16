@@ -96,7 +96,7 @@ def test_profile_with_no_iva_facts_is_never_asked_for_the_block() -> None:
         }
 
         assert profile_claims_modelo_iva_block(values) is False
-        assert modelo_iva_profile_required_paths(values) == ()
+        assert modelo_iva_profile_required_paths(values, authority=_authority_operation_for_test) == ()
         assert conditional_profile_missing_required(values, authority=_authority_operation_for_test) == ()
         assert validate_profile_values(values, operation=_authority_operation_for_test).valid is True
 
@@ -162,7 +162,7 @@ def test_a_satisfied_block_leaves_nothing_outstanding(operation: PinnedAuthority
     assert conditional_profile_missing_required(values, authority=operation) == ()
 
 
-def test_completeness_demands_exactly_what_the_resolver_refuses_without() -> None:
+def test_completeness_demands_exactly_what_the_resolver_refuses_without(operation: PinnedAuthorityOperation) -> None:
     """The anti-divergence gate: derive the resolver's demands by running it.
 
     The published tuple is not compared against a restatement of itself. A
@@ -185,7 +185,7 @@ def test_completeness_demands_exactly_what_the_resolver_refuses_without() -> Non
     demanded: list[str] = []
     for _ in range(len(satisfy) + 1):
         try:
-            profile = taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z")
+            profile = taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z", authority=operation)
         except ProfileError as exc:
             named = [path for path in satisfy if path in str(exc)]
             assert len(named) == 1, f"refusal names no single known path: {exc}"
@@ -204,11 +204,15 @@ def test_completeness_demands_exactly_what_the_resolver_refuses_without() -> Non
     assert sorted(demanded) == sorted(
         path for path in MODELO_IVA_BLOCK_REQUIRED_PATHS if path != HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH
     )
-    assert sorted(modelo_iva_profile_required_paths({"iva.regime": "SIMPLIFICADO"})) == sorted(demanded)
+    assert sorted(modelo_iva_profile_required_paths({"iva.regime": "SIMPLIFICADO"}, authority=operation)) == sorted(
+        demanded
+    )
 
 
 @pytest.mark.parametrize("monthly", ["iva.redeme_enrolled", "censo.large_company"])
-def test_a_monthly_filer_is_refused_without_the_hydrocarbon_entitlement(monthly: str) -> None:
+def test_a_monthly_filer_is_refused_without_the_hydrocarbon_entitlement(
+    monthly: str, operation: PinnedAuthorityOperation
+) -> None:
     """DISCRIMINATING: the resolver and completeness owe the entitlement of the same monthly filer."""
     # The block is claimed by its own facts; the regime is not needed here.
     values = {
@@ -221,8 +225,8 @@ def test_a_monthly_filer_is_refused_without_the_hydrocarbon_entitlement(monthly:
         monthly: "true",
     }
 
-    assert HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH in modelo_iva_profile_required_paths(values)
+    assert HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH in modelo_iva_profile_required_paths(values, authority=operation)
     with pytest.raises(ProfileError, match=HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH):
-        taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z")
+        taxpayer_profile_from_mapping(dict(values), tax_id_default="12345678Z", authority=operation)
     stated = {**values, HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH: "false"}
-    assert taxpayer_profile_from_mapping(stated, tax_id_default="12345678Z").iva is not None
+    assert taxpayer_profile_from_mapping(stated, tax_id_default="12345678Z", authority=operation).iva is not None

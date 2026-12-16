@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from cadrumo.core.hashing import sha256_file
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.acceptance.income_tax.installed_tui_child import (
     SETUP_WALK_SURFACE,
     InstalledTuiChildError,
@@ -74,11 +76,11 @@ _PROVENANCE_TOKEN = re.compile(r"[\w.-]+\.(?:csv|txt|tsv|xlsx|xlsm|xls|ofx|qfx|p
 
 
 def _import_cli_provenance_cases(
-    cli: InstalledCli, cases: Sequence[ProvenanceCase], paths: dict[str, Path]
+    cli: InstalledCli, cases: Sequence[ProvenanceCase], paths: dict[str, Path], *, authority: GovernedFactSource
 ) -> tuple[dict[str, list[str]], list[ProvenanceCase]]:
     """Import cli provenance cases."""
     try:
-        cli.create_profile(year=supported_year())
+        cli.create_profile(year=supported_year(authority=authority))
     except InstalledCliError as error:
         raise LedgerInstalledTuiError("installed CLI profile creation failed") from error
     cli_cases = [case for case in cases if case.import_frontend == "cli"]
@@ -531,8 +533,8 @@ def _run_tui_child(
     return parse_child_receipt(receipt, mode=mode, expected=expected)
 
 
-def _run_outer(args: argparse.Namespace) -> dict[str, object]:
-    """Import every case into a fresh synthetic store and read each back through both frontends."""
+def _run_outer(args: argparse.Namespace, *, authority: GovernedFactSource) -> dict[str, object]:
+    """Import every case, dated by ``authority``, into a fresh synthetic store and read each back on both frontends."""
     cli_executable = args.cli.resolve(strict=True)
     python_executable = environment_interpreter(args.python)
     if cli_executable.parent != python_executable.parent:
@@ -543,7 +545,7 @@ def _run_outer(args: argparse.Namespace) -> dict[str, object]:
     store = require_empty_directory(root / "secure-store", label="Ledger provenance secure store")
     sources = require_empty_directory(root / "sources", label="Ledger provenance synthetic sources")
     cases = provenance_cases()
-    paths = {case.case_id: case.write(sources) for case in cases}
+    paths = {case.case_id: case.write(sources, authority=authority) for case in cases}
     manifest = root / "manifest.json"
     manifest.write_text(
         json.dumps([case.manifest_entry(paths[case.case_id]) for case in cases], indent=2) + "\n", encoding="utf-8"
@@ -552,7 +554,7 @@ def _run_outer(args: argparse.Namespace) -> dict[str, object]:
     host_free_memory_gb = _host_free_memory_gb()
     passphrase = secrets.token_urlsafe(32)
     cli = InstalledCli(cli_executable, storage_root=store, authority_root=authority_root, passphrase=passphrase)
-    cli_surfaces, tui_cases = _import_cli_provenance_cases(cli, cases, paths)
+    cli_surfaces, tui_cases = _import_cli_provenance_cases(cli, cases, paths, authority=authority)
 
     imported = _run_tui_child(
         args,
@@ -590,7 +592,7 @@ def _run_outer(args: argparse.Namespace) -> dict[str, object]:
         "wheel_sha256": wheel_sha256,
         "installed_extras": {"ofxtools": inspected.get("ofxtools_version")},
         "authority_generation": authority_generation(authority_root),
-        "year": supported_year(),
+        "year": supported_year(authority=authority),
         "product_origin": inspected["product_origin"],
         "product_init_path": inspected["product_init_path"],
         "product_init_sha256": inspected["product_init_sha256"],
@@ -652,7 +654,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             if None in (args.cli, args.python, args.wheel, args.authority_root, args.output_root, args.source_commit):
                 raise LedgerInstalledTuiError("installed provenance outer run lacks its wheel and source inputs")
-            document = _run_outer(args)
+            with bundled_indexed_authority().operation() as operation:
+                document = _run_outer(args, authority=operation)
     except InstalledTuiChildError as error:
         if args.child is None:
             document = _failure_document(error)

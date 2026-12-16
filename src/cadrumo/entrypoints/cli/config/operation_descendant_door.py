@@ -12,6 +12,7 @@ from cadrumo_client.commands.profile_binding import require_profile_client
 from ....application.flows.line_frontend import LineFlowFrontend
 from ....application.flows.resume import resume_flow
 from ....application.flows.review import assert_submit_eligible
+from ....application.flows.validators import FlowValidatorChecks
 from ....application.wizard.descendant_door import build_descendant_door_definition
 from ....application.wizard.persistence import descendant_answers_from_values, descendant_facts_from_answers
 from ....core.flows import FlowMode
@@ -43,11 +44,13 @@ def run_descendant_door(
     definition = build_descendant_door_definition(operation=operation)
     values = dict(descendant_facts_from_list(existing, authority=operation))
     seed = descendant_answers_from_values(values, operation=operation)
+    checks = FlowValidatorChecks.governed(authority=operation)
     state, _projection = LineFlowFrontend(definition, input=input, output=output).run(
         mode=FlowMode.MODIFY,
-        resume_state=resume_flow(definition, seed, mode=FlowMode.MODIFY),
+        checks=checks,
+        resume_state=resume_flow(definition, seed, mode=FlowMode.MODIFY, checks=checks),
     )
-    assert_submit_eligible(definition, state)
+    assert_submit_eligible(definition, state, checks=checks)
     replacements = descendant_list_from_facts(
         dict(descendant_facts_from_answers(state.answers, operation=operation)), authority=operation
     )

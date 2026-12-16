@@ -142,7 +142,10 @@ def _seed_operation_backed_original(repos: Repos, *, operation: PinnedAuthorityO
         filed_at=T1,
         filed_by="aeat-import",
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    cr_repo.save(
+        upsert_calculation_revision(cr_repo.load(operation=operation), revision, authority=operation),
+        operation=operation,
+    )
     record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
         calculation_revision_id=revision_id,
@@ -169,7 +172,7 @@ def _seed_operation_backed_original(repos: Repos, *, operation: PinnedAuthorityO
             imported_at=T1,
         ),
     )
-    fr_repo.save(upsert_filing_record(fr_repo.load(), record))
+    fr_repo.save(upsert_filing_record(fr_repo.load(operation=operation), record), operation=operation)
     return work_unit, record
 
 
@@ -182,7 +185,7 @@ def test_amending_a_pending_correction_discards_it_and_amends_the_confirmed_decl
     first = _amend(work_unit.bucket_id, imported.filing_record_id, "1600", operation=operation, clock=T2)
     second = _amend(work_unit.bucket_id, first.filing_record_id, "1700", operation=operation, clock=T3)
 
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=operation)
     discarded = catalogue.records[first.filing_record_id]
     confirmed = catalogue.records[imported.filing_record_id]
     in_force = catalogue.records[second.filing_record_id]
@@ -225,7 +228,7 @@ def test_amending_without_a_confirmed_declaration_is_refused(
         clock=T1,
     )
     pending = _amend(work_unit.bucket_id, imported.filing_record_id, "1600", operation=operation, clock=T2)
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=operation)
     unconfirmed = catalogue.records[imported.filing_record_id].model_copy(
         update={
             "origin": catalogue.records[pending.filing_record_id].origin,
@@ -235,7 +238,8 @@ def test_amending_without_a_confirmed_declaration_is_refused(
         },
     )
     fr_repo.save(
-        catalogue.model_copy(update={"records": {**catalogue.records, unconfirmed.filing_record_id: unconfirmed}})
+        catalogue.model_copy(update={"records": {**catalogue.records, unconfirmed.filing_record_id: unconfirmed}}),
+        operation=operation,
     )
 
     with pytest.raises(AmendmentEvidenceMissingError):
@@ -250,7 +254,7 @@ def test_a_saved_correction_chain_projects_in_the_declarations_workspace(
     first = _amend(work_unit.bucket_id, imported.filing_record_id, "1600", operation=operation, clock=T2)
     _amend(work_unit.bucket_id, first.filing_record_id, "1700", operation=operation, clock=T3)
 
-    catalogue = fr_repo.load()
+    catalogue = fr_repo.load(operation=operation)
     revisions = cr_repo.load(operation=operation)
     for superseded in (imported, first):
         revision = revisions.get(catalogue.records[superseded.filing_record_id].calculation_revision_id)

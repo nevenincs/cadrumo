@@ -13,6 +13,7 @@ from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...domain.calculations.export_field_kind import CasillaFieldKind
 from ...domain.calculations.registry.export import export_fields_overlap
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.retenciones_bindings import (
     RetencionesAggregationFact,
@@ -60,6 +61,7 @@ def render_layout_records(
     binding_values: dict[tuple[BindingId, int | None], object],
     projection_plan: FilingProjectionPlan,
     projection_values: dict[ProjectionAddress, object],
+    authority: GovernedFactSource,
 ) -> tuple[RenderedRecordOccurrence, ...]:
     """Render admitted records after projection preflight has passed.
 
@@ -71,7 +73,9 @@ def render_layout_records(
     designed_values = casilla_values_as_designed(casilla_values, revision=registry_snapshot.revision)
     source_digests = {ref: source.sha256 for ref, source in registry_snapshot.sources.items()}
     clave_scope = (
-        resolve_perceptor_clave_scope(period=draft.period) if governs_perceptor_records(draft.modelo) else None
+        resolve_perceptor_clave_scope(period=draft.period, authority=authority)
+        if governs_perceptor_records(draft.modelo, authority=authority)
+        else None
     )
     for record in sorted(layout.records, key=lambda item: item.order):
         if did_page_suppressed(
@@ -89,6 +93,7 @@ def render_layout_records(
             binding_values=binding_values,
             casilla_values=casilla_values,
             projection_plan=projection_plan,
+            authority=authority,
         )
         if record.required and not rows:
             raise FilingExportRequiredRecordAbsentError(
@@ -119,6 +124,7 @@ def render_layout_records(
                         source_digests=source_digests,
                         clave_scope=clave_scope,
                         revision=registry_snapshot.revision,
+                        authority=authority,
                     ),
                 )
             )
@@ -133,6 +139,7 @@ def _render_rows_for_record(
     binding_values: dict[tuple[BindingId, int | None], object],
     casilla_values: dict[CasillaId, object],
     projection_plan: FilingProjectionPlan,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[RecordRenderRow, FilingRecordRenderContext], ...]:
     if record.repeat == "projection_rows":
         return tuple(
@@ -146,7 +153,7 @@ def _render_rows_for_record(
         # A projection-owned page whose families produced no content is omitted.
         return ()
     rows = record_render_rows(record, binding_values, casilla_values)
-    _require_m180_row_casillas(record, registry_snapshot, binding_values, rows)
+    _require_m180_row_casillas(record, registry_snapshot, binding_values, rows, authority=authority)
     return tuple(
         (
             row,
@@ -166,6 +173,8 @@ def _require_m180_row_casillas(
     registry_snapshot: RegistrySnapshot,
     binding_values: dict[tuple[BindingId, int | None], object],
     rows: tuple[RecordRenderRow, ...],
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Enforce the selected M180 casillas on each emitted official type-2 row.
 
@@ -175,7 +184,10 @@ def _require_m180_row_casillas(
     do not describe M190's clave-dependent fields, so this guard stays scoped.
     Binding targets and requiredness come from the same pinned revision.
     """
-    if registry_snapshot.modelo.id != form_for_role("withholding.lease_annual") or record.repeat != "binding_rows":
+    if (
+        registry_snapshot.modelo.id != form_for_role("withholding.lease_annual", authority=authority)
+        or record.repeat != "binding_rows"
+    ):
         return
     required_binding_ids = _required_m180_bindings(registry_snapshot)
     binding_fields = _record_binding_fields(record)
@@ -214,6 +226,7 @@ def _render_record_bytes(
     source_digests: Mapping[str, str],
     clave_scope: PerceptorClaveScope | None,
     revision: ModeloRevision,
+    authority: GovernedFactSource,
 ) -> bytes:
     require_declared_party_names(
         record, modelo=str(draft.modelo), revision=revision, binding_values=binding_values, row=row
@@ -231,6 +244,7 @@ def _render_record_bytes(
             projection_values=projection_values,
             source_digests=source_digests,
             clave_scope=clave_scope,
+            authority=authority,
         )
     except (FilingExportValueOverflowError, FilingExportUnrepresentableCharacterError) as exc:
         # The slot knows its field; only the record knows which design record it is.

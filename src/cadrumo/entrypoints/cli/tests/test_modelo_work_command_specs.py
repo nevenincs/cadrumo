@@ -17,8 +17,10 @@ from typing import get_args, get_origin
 import pytest
 from typer.main import get_command
 
+from cadrumo.application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from cadrumo.entrypoints.cli.command_targets import resolve_deferred_target
 from cadrumo_client.commands.graph import CommandSpecGraph
+from cadrumo_client.commands.parameters import OptionSpec
 from cadrumo_client.commands.shared_contracts import BindingState, DefaultKind, SchemaState
 
 from ..modelo_core_command_specs import MODELO_CORE_COMMAND_SPECS, MODELO_ROOT_COMMAND_SPEC
@@ -329,3 +331,11 @@ def test_modelo_work_package_has_no_legacy_structural_authority() -> None:
             isinstance(node, ast.Attribute) and node.attr in {"command", "callback", "add_typer"}
             for node in ast.walk(tree)
         )
+
+
+def test_every_m303_evidence_field_is_a_calculate_option_the_command_declares() -> None:
+    """The command carries each evidence field to the operation under its own option spelling."""
+    calculate = next(spec for spec in MODELO_WORK_COMMAND_SPECS if spec.key == "app_modelo_work_calculate")
+    declarations = {item.name: item.declarations for item in calculate.parameters if isinstance(item, OptionSpec)}
+    for name in ModeloWorkCalculateOrdinaryM303EvidenceRequestV2.model_fields:
+        assert f"--{name.replace('_', '-')}" in declarations[name]

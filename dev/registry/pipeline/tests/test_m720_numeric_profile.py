@@ -106,6 +106,7 @@ def _public_record_context() -> tuple[ModeloDraft, FilingProducerSnapshot]:
             refund_account=None,
             charge_account=None,
             m303_filing_facts=None,
+            authority=authority,
         )
     return draft, producer
 
@@ -169,7 +170,7 @@ def _assert_each_record_renders_exactly_500_positions(rendered) -> None:
         wire = render_record(
             record,
             draft=draft,
-            producer_values=filing_producer_values(producer),
+            producer_values=filing_producer_values(producer, authority=pinned_operation_for_tests()),
             producer_snapshot=producer,
             casilla_values={},
             binding_values=boundary_values,
@@ -178,6 +179,7 @@ def _assert_each_record_renders_exactly_500_positions(rendered) -> None:
             ),
             render_context=None,
             projection_values={},
+            authority=pinned_operation_for_tests(),
         )
         assert len(wire.encode(record.encoding)) == 500
         assert wire[:4] == {"type_1": "1720", "type_2": "2720"}[record.record_type]

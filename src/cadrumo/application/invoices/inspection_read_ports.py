@@ -20,11 +20,13 @@ class BoundInvoiceCatalogueReader(InvoiceCatalogueReader, Protocol):
         """Return the storage profile to validate before opening private records."""
         ...
 
-    def load_authenticated(self) -> StoredInvoiceCatalogue:
+    def load_authenticated(self, *, operation: PinnedAuthorityOperation) -> StoredInvoiceCatalogue:
         """Return the authenticated stored invoices, each validated only when read."""
         ...
 
-    def load_authenticated_by_ids(self, invoice_ids: Iterable[str]) -> StoredInvoiceCatalogue:
+    def load_authenticated_by_ids(
+        self, invoice_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> StoredInvoiceCatalogue:
         """Return the authenticated stored invoices among ``invoice_ids``, reading only those."""
         ...
 

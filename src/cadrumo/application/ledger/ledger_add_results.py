@@ -14,6 +14,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.gross_validation import GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS
 from ..operations.models import OperationTerminalReceipt
@@ -91,13 +92,14 @@ def build_ledger_add_operation_result(
     advisory_input_classification: str | None,
     advisory_sector_id: str | None,
     language: OutputLanguage,
+    authority: GovernedFactSource,
 ) -> LedgerAddOperationResult:
     """Project the canonical writer result with exact profile and advisory facts."""
     from .models import ManualLedgerTransactionResult
 
     if not isinstance(result, ManualLedgerTransactionResult):
         raise TransactionValidationError("ledger add returned no canonical transaction receipt")
-    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result)
+    canonical: LedgerTransactionResultPayload = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
         or result.ref.bucket_id != canonical.bucket_id

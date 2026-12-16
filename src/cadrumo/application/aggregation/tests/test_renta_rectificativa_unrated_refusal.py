@@ -29,8 +29,10 @@ def _unrated(invoice: Invoice) -> Invoice:
 def test_a_correction_with_no_eur_value_refuses_and_leaves_the_invoice_whole(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    correction = _unrated(_rectificativa(_R1_DATE))
+    correction = _unrated(_rectificativa(_R1_DATE, authority=operation))
     assert correction.base_total_eur is None
-    resolution = resolve(operation, _ACCRUAL_YEAR, invoices=(_unretained(issued(_F1_DATE)), correction))
+    resolution = resolve(
+        operation, _ACCRUAL_YEAR, invoices=(_unretained(issued(_F1_DATE, authority=operation)), correction)
+    )
     assert resolution.binding_values[INCOME_0171] == _GROSS
     assert _blocked_because(resolution, "eur_value_unknown")

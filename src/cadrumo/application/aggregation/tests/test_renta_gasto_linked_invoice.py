@@ -23,10 +23,11 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -96,10 +97,13 @@ def _invoice(row: Transaction) -> Invoice:
         iva_rate=IvaRate.from_registry("RATE_0"),
         iva_amount=Decimal("0.00"),
     )
+    with bundled_indexed_authority().operation() as operation:
+        invoice_class = invoice_class_ordinaria(authority=operation)
     return Invoice.model_validate(
         {
             "bucket_id": BUCKET,
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": invoice_class,
             "invoice_number": "ASE-FEB-1",
             "issued_at": date(YEAR, 2, 12),
             "counterparty_name": "Asesoria SL",
@@ -124,7 +128,7 @@ def _first_quarter_expense(row: Transaction, invoices: InvoiceCatalogue) -> Deci
 def _first_quarter(row: Transaction, invoices: InvoiceCatalogue) -> RentaGastoLedgerAggregation:
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=operation),
             bucket_id=BUCKET,
             period=renta_income_aggregation_period(YEAR, "1T"),
             modelo="130",
@@ -168,25 +172,28 @@ def test_the_link_wins_over_an_evidence_reference_in_another_id_space() -> None:
     assert received_invoice_reference(both) == invoice.invoice_id
 
 
-def test_the_cumulative_window_keeps_a_row_whose_linked_invoice_accrues_in_it() -> None:
+def test_the_cumulative_window_keeps_a_row_whose_linked_invoice_accrues_in_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
     bare = _row()
     invoice = _invoice(bare)
     linked = bare.model_copy(update={"invoice_id": invoice.invoice_id})
 
-    def kept(row: Transaction) -> int:
+    def kept(row: Transaction, *, authority: GovernedFactSource) -> int:
         window = rows_touching_window(
-            TransactionCatalogue.from_transactions((row,)),
+            TransactionCatalogue.from_transactions((row,), authority=authority),
             build_invoice_catalogue((invoice,)),
             kind=InvoiceKind.RECEIVED,
             invoice_id_of=received_invoice_reference,
             start=date(YEAR, 1, 1),
             end=date(YEAR, 3, 31),
             criteria=criteria(),
+            authority=authority,
         )
         return len(window)
 
-    assert kept(linked) == 1
-    assert kept(bare) == 0
+    assert kept(linked, authority=operation) == 1
+    assert kept(bare, authority=operation) == 0
 
 
 def test_a_linked_row_with_no_base_of_its_own_takes_the_base_its_invoice_states() -> None:

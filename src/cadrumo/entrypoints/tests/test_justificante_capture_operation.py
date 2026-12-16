@@ -229,7 +229,8 @@ class _Filing:
         )
         self.settled = SimpleNamespace(filing_record_id=_FILING_RECORD_ID, aeat_accepted=True)
 
-    def load(self) -> SimpleNamespace:
+    def load(self, *, operation: PinnedAuthorityOperation) -> SimpleNamespace:
+        del operation
         self.events.append("filing-load")
 
         def current_for(*, bucket_id: str, modelo: str, filing_year: int, period: Period, **_kwargs: object):

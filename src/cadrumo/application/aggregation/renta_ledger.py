@@ -36,6 +36,8 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import (
     iva_regime_exento_token,
     iva_regime_recargo_equivalencia_token,
@@ -223,6 +225,7 @@ def _seguro_enfermedad_person_counts(
             "renta_taxpayer.marital_status",
         ),
         filing_year=filing_year,
+        authority=operation,
     )
     return {
         general_variant: getattr(counts, general_field),
@@ -266,7 +269,7 @@ def resolve_residence_ccaa(
     if raw is None:
         return None
     try:
-        return parse_tax_region(raw)
+        return parse_tax_region(raw, authority=operation)
     except (ForalRegimeError, TaxResidenceProfileError):
         return None
 
@@ -298,7 +301,7 @@ def resident_territory(
     reading = record_to_path_values(record, as_of=as_of).get(_TAX_REGION_PATH)
     if reading is None and as_of is not None and fact_value(record, _TAX_REGION_PATH) is not None:
         return ResidenceTerritory.PERIOD_UNKNOWN
-    return classify_tax_region(reading)
+    return classify_tax_region(reading, authority=operation)
 
 
 def _recorded_tax_region(
@@ -382,7 +385,7 @@ def resolve_iva_deduction_ratio(
     )
     if source.exempt_ratio is not None or source.register is None:
         return source.exempt_ratio
-    resolution = source.register.resolve_provisional(ejercicio, sector_id=None)
+    resolution = source.register.resolve_provisional(ejercicio, sector_id=None, authority=operation)
     if resolution.percentage is None:
         return None
     return resolution.percentage / source.percentage_divisor
@@ -470,13 +473,16 @@ def _iva_deduction_source(
         profile_decode_context=profile_decode_context,
         exempt_ratio=exempt_ratio,
         effective_date=date(ejercicio, 12, 31),
+        authority=operation,
     )
     if profile_exempt_ratio is not None:
         return _IvaDeductionSource(percentage_divisor=percentage_divisor, exempt_ratio=profile_exempt_ratio)
 
-    register = require_prorrata_register_coordinates_current(prorrata_register_repository.load(), operation=operation)
+    register = require_prorrata_register_coordinates_current(
+        prorrata_register_repository.load(operation=operation), operation=operation
+    )
     entry = register.entry_for(ejercicio, sector_id=None)
-    if entry is None or not regime_apportions_deduction(entry.regime):
+    if entry is None or not regime_apportions_deduction(entry.regime, authority=operation):
         return _IvaDeductionSource(percentage_divisor=percentage_divisor)
     return _IvaDeductionSource(percentage_divisor=percentage_divisor, register=register)
 
@@ -488,6 +494,7 @@ def _profile_exempt_iva_ratio(
     profile_decode_context: ProfileDecodeContext,
     exempt_ratio: Decimal,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> Decimal | None:
     record = profile_record
     if record is None:
@@ -501,10 +508,10 @@ def _profile_exempt_iva_ratio(
     raw_regime = fact_value(record, "iva.regime")
     if raw_regime is None:
         return None
-    regime = require_iva_regime(raw_regime.strip().upper(), effective_date=effective_date)
+    regime = require_iva_regime(raw_regime.strip().upper(), effective_date=effective_date, authority=authority)
     if regime in (
-        iva_regime_exento_token(effective_date=effective_date),
-        iva_regime_recargo_equivalencia_token(effective_date=effective_date),
+        iva_regime_exento_token(effective_date=effective_date, authority=authority),
+        iva_regime_recargo_equivalencia_token(effective_date=effective_date, authority=authority),
     ):
         # LIVA art. 154.Dos: the retailer in the recargo de equivalencia deducts none of the IVA she bears.
         return exempt_ratio
@@ -577,7 +584,7 @@ def resolve_category_deduction_rules(
         region_overrides=(
             region_category_overrides
             if region_category_overrides is not None
-            else resolve_region_category_profiles(profile_year)
+            else resolve_region_category_profiles(profile_year, authority=operation)
         ),
         context=RentaDeductibilityContext(
             profile_year=profile_year,
@@ -600,9 +607,7 @@ def resolve_category_deduction_rules(
 
 
 def accepted_row_advisory(
-    transaction: Transaction,
-    *,
-    rules: RentaCategoryDeductionRules,
+    transaction: Transaction, *, rules: RentaCategoryDeductionRules, authority: GovernedFactSource
 ) -> RentaExpenseAdvisory | None:
     """Return the advisory a row that produced an expense observation carries, or ``None``."""
     resolved = resolve_category_rule(
@@ -611,6 +616,7 @@ def accepted_row_advisory(
         region_overrides=rules.region_overrides,
         context=rules.context,
         profile_year=rules.profile_year,
+        authority=authority,
     )
     if isinstance(resolved, CategoryRuleRefusal):
         return None
@@ -671,8 +677,8 @@ def aggregate_renta_ledger_expenses_from_repositories(
     # ``_iva_ledger`` / ``_renta_income_ledger`` / ``_renta_gasto_ledger`` /
     # ``_impatriado_income_ledger`` for the identical reason.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    transactions = ports.transaction_reader.load()
-    invoices = ports.invoice_reader.load()
+    transactions = ports.transaction_reader.load(operation=operation)
+    invoices = ports.invoice_reader.load(operation=operation)
     residence_ccaa = resolve_residence_ccaa(
         bucket_id=bucket_id,
         profile_record=profile_record,
@@ -804,6 +810,7 @@ def aggregate_renta_ledger_expenses(
         activity_key=activity_key,
         criteria=criteria,
         definitive_prorrata_pending=definitive_prorrata_pending,
+        authority=operation,
     )
 
     if criteria is not None:
@@ -814,25 +821,31 @@ def aggregate_renta_ledger_expenses(
             window_start=date(resolved_period.filing_year, 1, 1),
             window_end=resolved_period.end_date,
             criteria=criteria,
+            authority=operation,
         )
         observations = _net_received_corrections(observations, corrected.fractions)
-    observations = _apply_statutory_cap_trims(observations, rules=rules, transactions=transactions, invoices=invoices)
-    observations, unplaced_refunds = place_excess_regularization_refunds(observations)
+    observations = _apply_statutory_cap_trims(
+        observations, rules=rules, transactions=transactions, invoices=invoices, authority=operation
+    )
+    observations, unplaced_refunds = place_excess_regularization_refunds(observations, authority=operation)
     issues = [*issues, *unplaced_refunds]
     casilla_aggregation = renta_ledger_casilla_aggregation(resolved_period, observations, modelo=modelo)
-    return RentaLedgerExpenseAggregation(
-        modelo=modelo,
-        period=resolved_period,
-        profile_year=resolved_profile_year,
-        observations=tuple(observations),
-        issues=tuple(issues),
-        casilla_aggregation=casilla_aggregation,
-        advisories=tuple(advisories),
+    return validate_governed_model(
+        RentaLedgerExpenseAggregation(
+            modelo=modelo,
+            period=resolved_period,
+            profile_year=resolved_profile_year,
+            observations=tuple(observations),
+            issues=tuple(issues),
+            casilla_aggregation=casilla_aggregation,
+            advisories=tuple(advisories),
+        ),
+        authority=operation,
     )
 
 
 def place_excess_regularization_refunds(
-    observations: Sequence[RentaDeductibleExpenseObservation],
+    observations: Sequence[RentaDeductibleExpenseObservation], *, authority: GovernedFactSource
 ) -> tuple[list[RentaDeductibleExpenseObservation], list[RentaLedgerAggregationIssue]]:
     """Place the part of a category's regularisation refunds above its charges of the year as a further yield.
 
@@ -862,7 +875,9 @@ def place_excess_regularization_refunds(
             if lowered == refunded:
                 continue
             try:
-                replaced[row.observation_id] = split_regularization_refund(row, excess=refunded - lowered)
+                replaced[row.observation_id] = split_regularization_refund(
+                    row, excess=refunded - lowered, authority=authority
+                )
             except RentaRegularizationUnroutedError as exc:
                 replaced[row.observation_id] = ()
                 issues.append(
@@ -888,6 +903,7 @@ def _classified_renta_rows(
     activity_key: str,
     criteria: ImputationCriteria | None,
     definitive_prorrata_pending: bool,
+    authority: GovernedFactSource,
 ) -> tuple[list[RentaDeductibleExpenseObservation], list[RentaLedgerAggregationIssue], list[RentaExpenseAdvisory]]:
     """Place every active ledger row into an accepted observation, an exclusion issue or an advisory."""
     observations: list[RentaDeductibleExpenseObservation] = []
@@ -907,7 +923,7 @@ def _classified_renta_rows(
         if has_rental_link(arrendamiento_ref=transaction.arrendamiento_ref, inmueble_ref=transaction.inmueble_ref):
             # The rental resolver owns a row linked to a lease or a property.
             continue
-        if criteria is not None and refund_left_to_correction_netting(transaction, invoices):
+        if criteria is not None and refund_left_to_correction_netting(transaction, invoices, authority=authority):
             continue
         outcome = classify_renta_transaction(
             transaction,
@@ -921,12 +937,13 @@ def _classified_renta_rows(
             activity_key=activity_key,
             criteria=criteria,
             definitive_prorrata_pending=definitive_prorrata_pending,
+            authority=authority,
         )
         if isinstance(outcome, RentaLedgerAggregationIssue):
             issues.append(outcome)
         else:
             observations.append(outcome)
-            advisory = accepted_row_advisory(transaction, rules=rules)
+            advisory = accepted_row_advisory(transaction, rules=rules, authority=authority)
             if advisory is not None:
                 advisories.append(advisory)
     return observations, issues, advisories
@@ -938,6 +955,7 @@ def _apply_statutory_cap_trims(
     rules: RentaCategoryDeductionRules,
     transactions: TransactionCatalogue,
     invoices: InvoiceCatalogue,
+    authority: GovernedFactSource,
 ) -> list[RentaDeductibleExpenseObservation]:
     """Hold the observations that share one statutory cap to that cap together."""
     trims = statutory_cap_trims(
@@ -947,7 +965,9 @@ def _apply_statutory_cap_trims(
                 transaction_id=observation.transaction_id,
                 category=observation.category,
                 imputed_on=observation.filing_date,
-                incurred_on=expense_incurred_date(transactions.transactions[observation.transaction_id], invoices),
+                incurred_on=expense_incurred_date(
+                    transactions.transactions[observation.transaction_id], invoices, authority=authority
+                ),
                 deductible_amount=observation.deductible_amount,
             )
             for observation in observations

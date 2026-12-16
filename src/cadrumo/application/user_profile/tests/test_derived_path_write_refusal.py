@@ -33,6 +33,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.errors.severity import BaseSeverity
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
@@ -47,7 +48,7 @@ _OPERATOR_PATH = "renta_family.cotizaciones_ss_madre_2024"
 
 
 def _service() -> ProfileValidationService:
-    return ProfileValidationService(schema=published_profile_schema())
+    return ProfileValidationService(schema=published_profile_schema(), authority=pinned_operation_for_tests())
 
 
 def _refusals(*facts: UserProfileFact) -> list[tuple[str, str]]:

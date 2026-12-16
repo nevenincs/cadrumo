@@ -20,6 +20,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
@@ -40,11 +41,13 @@ from cadrumo.application.user_profile.family_rows import (
     ProfileViewFamilyGroupItem,
     ProfileViewFamilyRowItem,
 )
+from cadrumo.application.user_profile.governed_profile_rows import (
+    PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
+    PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
+)
 from cadrumo.application.user_profile.household_row_limit import declared_household_row_limit
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.application.user_profile.profile_operation_contracts import (
-    PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
-    PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
     ProfileAscendantsOperationRequest,
     ProfileDescendantsOperationRequest,
 )
@@ -178,6 +181,7 @@ def world(tmp_path: Path) -> Iterator[_World]:
             passphrase=secret,
             profile_create_context=operation.profile_create_context(),
             profile_decode_context=operation.profile_decode_context(),
+            authority=pinned_operation_for_tests(),
         )
         authenticate_profile_for_invocation(
             name=outcome.label,

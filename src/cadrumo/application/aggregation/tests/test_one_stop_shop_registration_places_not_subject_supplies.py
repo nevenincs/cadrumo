@@ -31,7 +31,7 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import IvaRate, PaymentStatus
+from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -73,6 +73,7 @@ def _union_scheme_sale(year: int) -> Invoice:
     )
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": BUCKET_ID,
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-1",
@@ -166,11 +167,16 @@ def _resolve(
     invoices: tuple[Invoice, ...] = (),
     transactions: tuple[Transaction, ...] = (),
     profile: ModeloWorkProfile | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
-    invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
+    invoice_repository.save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}), operation=operation
+    )
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
-    transaction_repository.save(TransactionCatalogue.from_transactions(transactions))
+    transaction_repository.save(
+        TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
+    )
     with bundled_indexed_authority().operation() as operation:
         return ledger_iva_resolver(
             transaction_repository=transaction_repository,
@@ -194,9 +200,9 @@ def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_union_scheme_sale_reaches_box_123_and_box_126(year: int) -> None:
-    quarter = _resolve(year, "303", "3T", invoices=(_union_scheme_sale(year),))
-    annual = _resolve(year, "390", "0A", invoices=(_union_scheme_sale(year),))
+def test_a_union_scheme_sale_reaches_box_123_and_box_126(year: int, operation: PinnedAuthorityOperation) -> None:
+    quarter = _resolve(year, "303", "3T", invoices=(_union_scheme_sale(year),), operation=operation)
+    annual = _resolve(year, "390", "0A", invoices=(_union_scheme_sale(year),), operation=operation)
 
     assert _value(quarter, _BOX_123) == _SCHEME_BASE, quarter.binding_values
     assert _value(quarter, _BOX_120) == Decimal("0"), quarter.binding_values
@@ -205,10 +211,12 @@ def test_a_union_scheme_sale_reaches_box_123_and_box_126(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_ledger_only_sale_reaches_box_120_when_the_profile_states_no_scheme(year: int) -> None:
+def test_a_ledger_only_sale_reaches_box_120_when_the_profile_states_no_scheme(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
     profile = _profile(year, registered=False)
-    quarter = _resolve(year, "303", "3T", transactions=(_ledger_only_sale(year),), profile=profile)
-    annual = _resolve(year, "390", "0A", transactions=(_ledger_only_sale(year),), profile=profile)
+    quarter = _resolve(year, "303", "3T", transactions=(_ledger_only_sale(year),), profile=profile, operation=operation)
+    annual = _resolve(year, "390", "0A", transactions=(_ledger_only_sale(year),), profile=profile, operation=operation)
 
     assert _value(quarter, _BOX_120) == _LEDGER_BASE, quarter.binding_values
     assert _value(annual, _BOX_110) == _LEDGER_BASE, annual.binding_values
@@ -217,9 +225,13 @@ def test_a_ledger_only_sale_reaches_box_120_when_the_profile_states_no_scheme(ye
 
 @pytest.mark.parametrize("registered", [None, True])
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_ledger_only_sale_is_held_and_named_otherwise(year: int, registered: bool | None) -> None:
+def test_a_ledger_only_sale_is_held_and_named_otherwise(
+    year: int, registered: bool | None, operation: PinnedAuthorityOperation
+) -> None:
     sale = _ledger_only_sale(year)
-    resolution = _resolve(year, "303", "3T", transactions=(sale,), profile=_profile(year, registered=registered))
+    resolution = _resolve(
+        year, "303", "3T", transactions=(sale,), profile=_profile(year, registered=registered), operation=operation
+    )
 
     assert _value(resolution, _BOX_120) == Decimal("0"), resolution.binding_values
     assert _value(resolution, _BOX_123) == Decimal("0"), resolution.binding_values

@@ -15,7 +15,8 @@ from uuid import UUID
 import pytest
 
 from ....core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -34,10 +35,10 @@ _EVENT_ID = "e" * 64
 
 
 @pytest.fixture
-def pinned_authority() -> Iterator[None]:
+def pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     """Build domain transactions under the same governed-fact lease as production."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as operation:
+        yield operation
 
 
 def _row(state: TransactionLifecycleState) -> Transaction:
@@ -72,8 +73,12 @@ def _row(state: TransactionLifecycleState) -> Transaction:
     )
 
 
-def _view_link_fields(row: Transaction, language: OutputLanguage) -> tuple[LedgerTransactionLinkFieldProjection, ...]:
-    return LedgerTransactionProjection.from_payload(ledger_transaction_payload(row), language=language).link_fields
+def _view_link_fields(
+    row: Transaction, language: OutputLanguage, *, authority: GovernedFactSource
+) -> tuple[LedgerTransactionLinkFieldProjection, ...]:
+    return LedgerTransactionProjection.from_payload(
+        ledger_transaction_payload(row, authority=authority), language=language
+    ).link_fields
 
 
 def test_the_mutation_requests_carry_the_view_requests_language_default() -> None:
@@ -82,24 +87,32 @@ def test_the_mutation_requests_carry_the_view_requests_language_default() -> Non
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_a_classification_result_names_the_link_fields_in_the_language_the_view_serves() -> None:
+def test_a_classification_result_names_the_link_fields_in_the_language_the_view_serves(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     row = _row(TransactionLifecycleState.ACTIVE)
     result = build_manual_ledger_result(str(_PROFILE), row, (_EVENT_ID,))
 
-    english = classification_result_from_action(_PROFILE, result, language=OutputLanguage.EN)
-    spanish = classification_result_from_action(_PROFILE, result, language=OutputLanguage.ES)
+    english = classification_result_from_action(
+        _PROFILE, result, language=OutputLanguage.EN, authority=pinned_authority
+    )
+    spanish = classification_result_from_action(
+        _PROFILE, result, language=OutputLanguage.ES, authority=pinned_authority
+    )
 
     assert english.transaction is not None
     assert spanish.transaction is not None
-    assert english.transaction.link_fields == _view_link_fields(row, OutputLanguage.EN)
-    assert spanish.transaction.link_fields == _view_link_fields(row, OutputLanguage.ES)
+    assert english.transaction.link_fields == _view_link_fields(row, OutputLanguage.EN, authority=pinned_authority)
+    assert spanish.transaction.link_fields == _view_link_fields(row, OutputLanguage.ES, authority=pinned_authority)
     assert [item.field_words for item in english.transaction.link_fields] != [
         item.field_words for item in spanish.transaction.link_fields
     ]
 
 
 @pytest.mark.usefixtures("pinned_authority")
-def test_a_lifecycle_result_names_the_link_fields_in_the_language_the_view_serves() -> None:
+def test_a_lifecycle_result_names_the_link_fields_in_the_language_the_view_serves(
+    pinned_authority: PinnedAuthorityOperation,
+) -> None:
     replaced = _row(TransactionLifecycleState.ACTIVE)
     written = replaced.model_copy(update={"lifecycle_state": TransactionLifecycleState.ARCHIVED})
 
@@ -109,6 +122,9 @@ def test_a_lifecycle_result_names_the_link_fields_in_the_language_the_view_serve
         build_manual_ledger_result(str(_PROFILE), written, (_EVENT_ID,)),
         replaced,
         language=OutputLanguage.EN,
+        authority=pinned_authority,
     )
 
-    assert projection.transaction.link_fields == _view_link_fields(written, OutputLanguage.EN)
+    assert projection.transaction.link_fields == _view_link_fields(
+        written, OutputLanguage.EN, authority=pinned_authority
+    )

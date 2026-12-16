@@ -130,7 +130,7 @@ def _conditional_profile_required_paths(
     """Derive the conditional requirements inside a pinned registry scope."""
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower() or None
     required: list[str] = [fact.value for fact in taxpayer_model_required_facts(entity_type, authority=authority)]
-    required.extend(modelo_iva_profile_required_paths(values))
+    required.extend(modelo_iva_profile_required_paths(values, authority=authority))
     required.extend(filing_cadence_profile_required_paths(values))
 
     if (
@@ -199,7 +199,7 @@ def _representante_fiscal_required_paths(
     if not fiscal_residency_requires_country(residency, authority=authority):
         return ()
     country = _token(values.get(COUNTRY_OF_FISCAL_RESIDENCE_PATH)).upper()
-    if country and irnr_representante_fiscal_required_on_every_date(country) is True:
+    if country and irnr_representante_fiscal_required_on_every_date(country, authority=authority) is True:
         return (REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH)
     return ()
 
@@ -351,7 +351,7 @@ def modelo_iva_block_missing_paths(values: Mapping[str, object], *, authority: G
     projection.
     """
     with pinned_registry_scope(authority):
-        return modelo_iva_unanswered_paths(values)
+        return modelo_iva_unanswered_paths(values, authority=authority)
 
 
 def _socio_row_indices(values: Mapping[str, object]) -> tuple[str, ...]:

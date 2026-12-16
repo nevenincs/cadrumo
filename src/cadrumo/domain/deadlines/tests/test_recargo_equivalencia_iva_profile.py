@@ -7,6 +7,7 @@ regimes has nothing to describe. Every other regime must still state one.
 
 import pytest
 
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..errors import ProfileError
 from ..profiles import modelo_iva_profile_required_paths, taxpayer_profile_from_mapping
 
@@ -32,25 +33,30 @@ def _facts(regime: str, *, composition: str | None = None) -> dict[str, str]:
     return facts
 
 
-def test_a_recargo_retailer_builds_its_iva_block_without_a_composition() -> None:
-    profile = taxpayer_profile_from_mapping(_facts("RECARGO_EQUIVALENCIA"), tax_id_default="12345678Z")
+def test_a_recargo_retailer_builds_its_iva_block_without_a_composition(operation: PinnedAuthorityOperation) -> None:
+    profile = taxpayer_profile_from_mapping(
+        _facts("RECARGO_EQUIVALENCIA"), tax_id_default="12345678Z", authority=operation
+    )
 
     assert profile.iva is not None
     assert profile.iva.regime_composition is None
     assert profile.iva.roi_enrolled is False
 
 
-def test_the_regime_is_read_in_its_dashed_operator_spelling() -> None:
-    profile = taxpayer_profile_from_mapping(_facts("recargo-equivalencia"), tax_id_default="12345678Z")
+def test_the_regime_is_read_in_its_dashed_operator_spelling(operation: PinnedAuthorityOperation) -> None:
+    profile = taxpayer_profile_from_mapping(
+        _facts("recargo-equivalencia"), tax_id_default="12345678Z", authority=operation
+    )
 
     assert profile.iva is not None
     assert profile.iva.regime_composition is None
 
 
-def test_a_composition_stated_beside_the_recargo_regime_is_kept() -> None:
+def test_a_composition_stated_beside_the_recargo_regime_is_kept(operation: PinnedAuthorityOperation) -> None:
     profile = taxpayer_profile_from_mapping(
         _facts("RECARGO_EQUIVALENCIA", composition="mixed"),
         tax_id_default="12345678Z",
+        authority=operation,
     )
 
     assert profile.iva is not None
@@ -58,29 +64,34 @@ def test_a_composition_stated_beside_the_recargo_regime_is_kept() -> None:
     assert str(profile.iva.regime_composition) == "mixed"
 
 
-def test_the_simplified_regime_without_a_composition_is_still_refused() -> None:
+def test_the_simplified_regime_without_a_composition_is_still_refused(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileError, match="m303_regime_composition"):
-        taxpayer_profile_from_mapping(_facts("SIMPLIFICADO"), tax_id_default="12345678Z")
+        taxpayer_profile_from_mapping(_facts("SIMPLIFICADO"), tax_id_default="12345678Z", authority=operation)
 
 
-def test_an_unknown_composition_is_refused_even_under_the_recargo_regime() -> None:
+def test_an_unknown_composition_is_refused_even_under_the_recargo_regime(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ProfileError, match=r"unsupported iva.m303_regime_composition"):
         taxpayer_profile_from_mapping(
             _facts("RECARGO_EQUIVALENCIA", composition="nonsense"),
             tax_id_default="12345678Z",
+            authority=operation,
         )
 
 
-def test_completeness_does_not_ask_a_recargo_retailer_for_a_composition() -> None:
-    recargo = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA"))
-    simplified = modelo_iva_profile_required_paths(_facts("SIMPLIFICADO"))
+def test_completeness_does_not_ask_a_recargo_retailer_for_a_composition(operation: PinnedAuthorityOperation) -> None:
+    recargo = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA"), authority=operation)
+    simplified = modelo_iva_profile_required_paths(_facts("SIMPLIFICADO"), authority=operation)
 
     assert _COMPOSITION not in recargo
     assert _COMPOSITION in simplified
     assert set(simplified) - set(recargo) == {_COMPOSITION}
 
 
-def test_completeness_asks_a_recargo_retailer_that_states_one_to_keep_it_valid() -> None:
-    required = modelo_iva_profile_required_paths(_facts("RECARGO_EQUIVALENCIA", composition="general"))
+def test_completeness_asks_a_recargo_retailer_that_states_one_to_keep_it_valid(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    required = modelo_iva_profile_required_paths(
+        _facts("RECARGO_EQUIVALENCIA", composition="general"), authority=operation
+    )
 
     assert _COMPOSITION in required

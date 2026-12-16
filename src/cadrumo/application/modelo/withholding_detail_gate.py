@@ -197,6 +197,7 @@ def _contradicting_invoice_ids(
     *,
     filing_year: int,
     invoice_repository: InvoiceCatalogueRepositoryProtocol,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the year's received invoices whose retenedor-liability retención routes.
 
@@ -211,12 +212,13 @@ def _contradicting_invoice_ids(
     per-perceptor record declares it", never "these rows are this summary's
     percepciones".
     """
-    catalogue = invoice_repository.load()
+    catalogue = invoice_repository.load(operation=authority)
     return tuple(
         sorted(
             invoice.invoice_id
             for invoice in catalogue.invoices.values()
-            if invoice.issued_at.year == filing_year and not invoice_retencion_liability_defects(invoice)
+            if invoice.issued_at.year == filing_year
+            and not invoice_retencion_liability_defects(invoice, authority=authority)
         ),
     )
 
@@ -266,8 +268,7 @@ def _contradicting_ledger_row_ids(
     if source_modelo != form_for_role(_ACTIVITY_LEDGER_EVIDENCE_SOURCE_ROLE, authority=operation):
         return ()
     catalogue = transaction_repository.load_for_date_range(
-        work_unit.period.start_date,
-        work_unit.period.end_date,
+        work_unit.period.start_date, work_unit.period.end_date, operation=operation
     )
     return tuple(
         sorted(
@@ -323,7 +324,7 @@ def resolve_withholding_detail_absence(
         return None
     modelo = str(work_unit.modelo)
     filing_year = work_unit.filing_year
-    source_modelo = annual_withholding_periodic_source(modelo)
+    source_modelo = annual_withholding_periodic_source(modelo, authority=operation)
     attestation, attested = _attested_quarters(
         source_modelo=source_modelo,
         filing_year=filing_year,
@@ -340,6 +341,7 @@ def resolve_withholding_detail_absence(
         contradicting_invoice_ids=_contradicting_invoice_ids(
             filing_year=filing_year,
             invoice_repository=invoice_repository,
+            authority=operation,
         ),
         contradicting_ledger_row_ids=_contradicting_ledger_row_ids(
             work_unit=work_unit,

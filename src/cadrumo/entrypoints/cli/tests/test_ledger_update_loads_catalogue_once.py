@@ -14,6 +14,7 @@ import pytest
 from click.testing import Result
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.models import TransactionCatalogue
 from ....tests.cli_envelope import unwrap_cli_result
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
@@ -62,10 +63,12 @@ def catalogue_loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     loads: list[str] = []
     real_load = TransactionCatalogueRepository.load
 
-    def counting_load(self: TransactionCatalogueRepository) -> TransactionCatalogue:
+    def counting_load(
+        self: TransactionCatalogueRepository, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
         origin = " > ".join(frame.name for frame in extract_stack(limit=10)[:-1])
         loads.append(f"{self.bucket_id}: {origin}")
-        return real_load(self)
+        return real_load(self, operation=operation)
 
     monkeypatch.setattr(TransactionCatalogueRepository, "load", counting_load)
     return loads

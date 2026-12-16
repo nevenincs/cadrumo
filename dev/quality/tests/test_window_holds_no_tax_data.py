@@ -103,7 +103,6 @@ longer hits fails the test, so the list can only shrink.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import ast
 import inspect
@@ -134,6 +133,7 @@ from cadrumo.application.ledger.list_operation import LedgerListProjection
 from cadrumo.application.ledger.readiness_routes import READINESS_REASON_FIELDS
 from cadrumo.application.ledger.staged_identity import TRANSACTION_IDENTITY_FIELDS
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import iva_rate_percentage, iva_rate_slots_on
 from cadrumo.domain.invoices.service import BARE_LEGAL_FORMS
 from cadrumo.domain.iva.errors import IvaRateNotFoundError

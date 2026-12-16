@@ -19,6 +19,7 @@ from typing import Any, Final, Literal, get_args
 from uuid import uuid4
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction
 from ..actions_manual import transaction_from_command
@@ -77,7 +78,7 @@ def _optional_date(value: str | None) -> date | None:
     return None if value is None else date.fromisoformat(value)
 
 
-def _stored_transaction(question: dict[str, Any]) -> Transaction:
+def _stored_transaction(question: dict[str, Any], *, operation: PinnedAuthorityOperation) -> Transaction:
     stored = question["stored"]
     built = transaction_from_command(
         ManualLedgerTransactionCommand(
@@ -91,6 +92,7 @@ def _stored_transaction(question: dict[str, Any]) -> Transaction:
             source_command="recording",
         ),
         occurred_at=_NOW,
+        operation=operation,
     )
     raw = built.raw.model_copy(
         update={
@@ -126,7 +128,7 @@ def _stored_transaction(question: dict[str, Any]) -> Transaction:
     )
 
 
-def row_answer(text: str) -> dict[str, Any]:
+def row_answer(text: str, *, operation: PinnedAuthorityOperation) -> dict[str, Any]:
     """What the check answers for one stored-row question."""
     question = json.loads(text)
     row = LedgerStagedRow.model_validate_json(
@@ -140,7 +142,7 @@ def row_answer(text: str) -> dict[str, Any]:
             }
         )
     )
-    answer = json.loads(check_stored_row(row, _stored_transaction(question)).model_dump_json())
+    answer = json.loads(check_stored_row(row, _stored_transaction(question, operation=operation)).model_dump_json())
     del answer["transaction_id"]
     return answer
 
@@ -174,12 +176,12 @@ def served_words() -> dict[str, Any]:
     }
 
 
-def recording(questions: StagedCheckQuestions) -> dict[str, Any]:
+def recording(questions: StagedCheckQuestions, *, operation: PinnedAuthorityOperation) -> dict[str, Any]:
     """The recording: every committed question beside the check's answer to it."""
     return {
         "note": NOTE,
         "absent": absent_answer(),
         "words": served_words(),
-        "rows": {question: row_answer(question) for question in sorted(questions.rows)},
+        "rows": {question: row_answer(question, operation=operation) for question in sorted(questions.rows)},
         "drafts": {question: draft_answer(question) for question in sorted(questions.drafts)},
     }

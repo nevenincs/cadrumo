@@ -61,6 +61,8 @@ from cadrumo.domain.transactions.own_accounts import (
 )
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 
+from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
+
 
 def product_software_identity() -> AeatProductSoftwareIdentity:
     return AeatProductSoftwareIdentity(
@@ -199,7 +201,10 @@ def persist_rectificativa_with_nota_three(
         ),
     )
     filing_repo = ModeloRecordCatalogueRepository()
-    filing_repo.save(upsert_filing_record(filing_repo.load(), original))
+    filing_repo.save(
+        upsert_filing_record(filing_repo.load(operation=published_authority_operation()), original),
+        operation=published_authority_operation(),
+    )
     justificante = export_output_paths_baseline_justificante(
         csv, work_unit=work_unit, taxpayer_nif=taxpayer_nif, presented_at=filed_at
     )
@@ -217,7 +222,7 @@ def persist_rectificativa_with_nota_three(
     rectificativa = with_rederived_id(amended)
     context = CalculationRevisionAggregateContext(
         work_units=work_repo.load(),
-        filing_records=filing_repo.load(),
+        filing_records=filing_repo.load(operation=published_authority_operation()),
         justificantes=(justificante,),
         registry_snapshots={
             work_unit.work_unit_id: operation.snapshot(
@@ -227,7 +232,9 @@ def persist_rectificativa_with_nota_three(
         expected_taxpayer_tax_id=taxpayer_nif,
     )
     calc_repo.save(
-        upsert_calculation_revision(calc_repo.load(operation=operation), rectificativa, aggregate_context=context)
+        upsert_calculation_revision(
+            calc_repo.load(operation=operation), rectificativa, aggregate_context=context, authority=operation
+        )
     )
     return rectificativa
 

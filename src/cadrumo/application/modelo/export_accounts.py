@@ -57,6 +57,7 @@ from ...core.result_disposition import ResultDisposition, result_disposition_is_
 from ...core.time.clock import MADRID_TZ
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.m303_casilla_roles import m303_importe_rectificacion_casilla
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share, two_instalments_declared
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
@@ -94,6 +95,7 @@ from ..calculations.observations_repository import (
 )
 from ..filing.producer_snapshot import (
     AmendmentEvidence,
+    DeclarationContactFacts,
     FilingElectionFacts,
     FilingModelProfileFacts,
     FilingProducerSnapshot,
@@ -135,6 +137,9 @@ from .export_contracts import (
 )
 from .export_field_refusal import export_design_fault_refusal, export_operator_decision_refusal
 from .export_m202_profile import modelo_202_producer_profile
+from .export_m222_profile import modelo_222_producer_profile
+from .export_m296_profile import modelo_296_producer_profile
+from .export_m353_profile import modelo_353_producer_profile
 from .export_periodo_impositivo import PeriodoImpositivo, resolve_periodo_impositivo_start
 from .export_ports import M303ArrivalPorts, ModeloExportPorts
 from .export_preparation import (
@@ -593,8 +598,20 @@ def build_export_producer_snapshot(
                 period=work_unit.period,
                 operation=operation,
             )
-            if cites_period_start or modelo == form_for_role("sociedades.instalment", authority=operation)
+            if cites_period_start
+            or modelo
+            in (
+                form_for_role("sociedades.instalment", authority=operation),
+                form_for_role("sociedades.group_instalment", authority=operation),
+            )
             else None
+        )
+        # Read separately from the identity pair: AEAT's "persona con quien
+        # relacionarse" is a third party, and under a gestor it is routinely
+        # neither the taxpayer nor the presenter.
+        declaration_contact = resolve_declaration_contact(
+            bucket_id=work_unit.bucket_id,
+            operation=operation,
         )
         model_profile, m303_filing_facts = resolve_export_model_profile(
             modelo=modelo,
@@ -608,6 +625,11 @@ def build_export_producer_snapshot(
             export_layout=export_layout,
             cited_producer_keys=cited_producer_keys,
             periodo=periodo,
+            declarante=ExportDeclarante(
+                taxpayer_identity=taxpayer_identity,
+                declaration_contact=declaration_contact,
+                amendment_evidence=amendment_evidence,
+            ),
         )
         if m360_solicitud is not None:
             account_page_refund_account = refund_account is not None
@@ -630,13 +652,8 @@ def build_export_producer_snapshot(
             charge_account=charge_account,
             account_page_refund_account=account_page_refund_account,
             m303_filing_facts=m303_filing_facts,
-            # Read separately from the identity pair: AEAT's "persona con quien
-            # relacionarse" is a third party, and under a gestor it is routinely
-            # neither the taxpayer nor the presenter.
-            declaration_contact=resolve_declaration_contact(
-                bucket_id=work_unit.bucket_id,
-                operation=operation,
-            ),
+            authority=operation,
+            declaration_contact=declaration_contact,
             periodo_impositivo_start=None if periodo is None else periodo.start,
         )
     except FilingProducerSnapshotError as exc:
@@ -804,6 +821,7 @@ def _require_m360_solicitud(
     modelo: Modelo,
     work_unit: WorkUnit,
     export_ports: ModeloExportPorts,
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudEntry | None:
     """Return the modelo 360 solicitud the operator declared for the work unit's period.
 
@@ -811,9 +829,9 @@ def _require_m360_solicitud(
     here: its header, parties and account holder exist nowhere else, and a solicitud
     rendered without them would be a blank page 1, not a smaller one.
     """
-    if modelo != form_for_role("iva.foreign_refund"):
+    if modelo != form_for_role("iva.foreign_refund", authority=authority):
         return None
-    entry = export_ports.m360_solicitud.load().entry_for(work_unit.period)
+    entry = export_ports.m360_solicitud.load(authority=authority).entry_for(work_unit.period)
     if entry is None:
         raise export_operator_decision_refusal(
             translated_message="application.filing.export.errors.m360_solicitud_undeclared",
@@ -832,6 +850,7 @@ def require_m360_solicitud_for_export(
     *,
     work_unit: WorkUnit,
     export_ports: ModeloExportPorts,
+    authority: GovernedFactSource,
 ) -> Modelo360SolicitudEntry | None:
     """Load the modelo 360 solicitud before any account resolves, refusing an undeclared one."""
     return _require_m360_solicitud(
@@ -839,7 +858,16 @@ def require_m360_solicitud_for_export(
         modelo=Modelo(str(work_unit.modelo)),
         work_unit=work_unit,
         export_ports=export_ports,
+        authority=authority,
     )
+
+
+class ExportDeclarante(NamedTuple):
+    """Who files the export and whom AEAT contacts about it, as the export already resolved them."""
+
+    taxpayer_identity: TaxpayerIdentityFacts
+    declaration_contact: DeclarationContactFacts
+    amendment_evidence: AmendmentEvidence | None
 
 
 def resolve_export_model_profile(
@@ -855,6 +883,7 @@ def resolve_export_model_profile(
     export_layout: ExportLayoutDefinition | None,
     cited_producer_keys: frozenset[FilingProducerKey],
     periodo: PeriodoImpositivo | None,
+    declarante: ExportDeclarante,
 ) -> tuple[FilingModelProfileFacts, M303FilingFacts | None]:
     """Return the model profile facts this modelo's export reads, and the Modelo 303 filing facts for a 303.
 
@@ -865,6 +894,8 @@ def resolve_export_model_profile(
     Sociedades reads from it how many page 002 rows of each family fit.
     ``periodo`` is the período impositivo a period without a calendar span is
     filed for, resolved by the caller; a Modelo 202 reads its rates from it.
+    ``declarante`` is who files and whom AEAT contacts, which an informativa's
+    declarante record states.
     """
     if m360_solicitud is not None:
         return m360_solicitud.facts, None
@@ -931,6 +962,40 @@ def resolve_export_model_profile(
                 activity_start_date=workflow_profile.activity_start_date,
             ),
         ), None
+    if modelo == form_for_role("sociedades.group_instalment", authority=operation):
+        # Like a Modelo 202, the group's pago fraccionado has no calendar span; its payment month's end dates it.
+        group_filing_date = calculation_filing_date(work_unit.period, authority=operation)
+        return modelo_222_producer_profile(
+            profile_values=resolve_profile_path_values(
+                bucket_id=work_unit.bucket_id,
+                operation=operation,
+                as_of=group_filing_date,
+            ),
+            cited_producer_keys=cited_producer_keys,
+            effective_date=group_filing_date,
+            periodo=periodo,
+            operation=operation,
+        ), None
+    if modelo == form_for_role("irnr.withholding_annual", authority=operation):
+        return modelo_296_producer_profile(
+            filing_year=work_unit.filing_year,
+            taxpayer_tax_id=str(workflow_profile.tax_id),
+            taxpayer_identity=declarante.taxpayer_identity,
+            declaration_contact=declarante.declaration_contact,
+            amendment_evidence=declarante.amendment_evidence,
+        ), None
+    if modelo == form_for_role("iva.group_periodic", authority=operation):
+        return modelo_353_producer_profile(
+            work_unit=work_unit,
+            revision=revision,
+            profile_values=resolve_profile_path_values(
+                bucket_id=work_unit.bucket_id,
+                operation=operation,
+                as_of=work_unit.period.end_date,
+            ),
+            cited_producer_keys=cited_producer_keys,
+            operation=operation,
+        ), None
     return _remaining_model_profile(
         modelo, workflow_profile=workflow_profile, work_unit=work_unit, operation=operation
     ), None
@@ -986,6 +1051,7 @@ def _modelo_111_profile_facts(
             profile=workflow_profile,
             schema=operation.profile_schema(),
             effective_date=work_unit.period.end_date,
+            authority=operation,
         )
     if requirement.state is ModeloScopedRequirementState.DERIVED_ABSENT:
         return Modelo111ProfileFacts(colegio_concertado=False, colegio_concertado_origin=FieldOrigin.DERIVED)
@@ -1022,8 +1088,7 @@ def _resolve_m303_filing_facts_for_export(
         operation=operation,
     )
     require_m303_regimen_simplificado_scope_matches_profile(
-        filing_facts=filing_facts,
-        workflow_profile=workflow_profile,
+        filing_facts=filing_facts, workflow_profile=workflow_profile, authority=operation
     )
     return filing_facts
 
@@ -1050,7 +1115,7 @@ def resolve_m303_filing_facts_from_arrivals(
     """
     prorrata_register_repository = arrivals.prorrata_register
     prorrata_register = require_prorrata_register_coordinates_current(
-        prorrata_register_repository.load(),
+        prorrata_register_repository.load(operation=operation),
         operation=operation,
     )
     settled_register = settled_prorrata_register(
@@ -1084,8 +1149,7 @@ def resolve_m303_filing_facts_from_arrivals(
     return resolve_m303_filing_facts(
         evidence=evidence,
         supplier_regime=resolve_m303_supplier_regime_arrival(
-            period=period,
-            iva_aggregation=iva_aggregation,
+            period=period, iva_aggregation=iva_aggregation, authority=operation
         ),
         prorrata_transition=resolve_m303_prorrata_transition_arrival(
             period=period,

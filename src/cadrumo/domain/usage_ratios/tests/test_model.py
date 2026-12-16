@@ -120,21 +120,15 @@ def test_ratios_mapping_item_assignment_rejected(operation: PinnedAuthorityOpera
 
 
 def test_with_ratio_returns_new_profile(operation: PinnedAuthorityOperation) -> None:
-    """``with_ratio`` is non-mutating and reuses validated eligibility without ambient scope."""
+    """``with_ratio`` is non-mutating and judges eligibility with the authority it is given, outside ambient scope."""
     with outside_governed_fact_validation():
         original = create_usage_ratio_profile(authority=operation)
-        updated = original.with_ratio(SpendingCategory.from_registry("suministros_home_office_luz"), Decimal("0.21"))
+        updated = original.with_ratio(
+            SpendingCategory.from_registry("suministros_home_office_luz"), Decimal("0.21"), authority=operation
+        )
     assert original.ratios == {}
     assert updated.ratios == {SpendingCategory.from_registry("suministros_home_office_luz"): Decimal("0.21")}
     assert updated is not original
-
-
-def test_unvalidated_with_ratio_without_authority_fails_closed() -> None:
-    """An unvalidated profile without ambient scope refuses ``with_ratio``."""
-    with outside_governed_fact_validation():
-        unvalidated = UsageRatioProfile()
-        with pytest.raises(InternalInvariantError, match="governed-fact"):
-            unvalidated.with_ratio(SpendingCategory.from_registry("suministros_home_office_luz"), Decimal("0.21"))
 
 
 def test_validate_usage_ratio_profile_is_idempotent(operation: PinnedAuthorityOperation) -> None:
