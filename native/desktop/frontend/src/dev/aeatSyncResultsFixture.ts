@@ -172,6 +172,20 @@ const filed: FiledRow[] = [
     actions: [idle("recapture"), idle("sources"), idle("receipt")],
     differences: [],
   },
+  // The return the declarations fixture shows filed at AEAT and not linked
+  // to a record here, so Past filings sets the same return against it.
+  {
+    form: "130",
+    year: DEMO_FILED_YEARS[0]!,
+    period: "2T",
+    match: "aeat_only",
+    record: null,
+    aeat: { seen_on: ago(0) },
+    receipt: "not_confirmed",
+    key: "row-7",
+    actions: [idle("recapture")],
+    differences: [],
+  },
 ];
 
 const notifications: NotificationRow[] = [
