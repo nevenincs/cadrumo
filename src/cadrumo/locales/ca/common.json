@@ -4547,7 +4547,6 @@
 "desktop.profile.censo.checking": "S’està comprovant què necessita la sincronització…",
 "desktop.profile.censo.choice_accept": "Accepta",
 "desktop.profile.censo.choice_reject": "Rebutja",
-"desktop.profile.censo.confirm": "Cadrumo iniciarà sessió a l’AEAT amb l’accés configurat i consultarà les teves dades censals. No es desa res al teu perfil fins que revisis les dades obtingudes.",
 "desktop.profile.censo.conflict": "La revisió ha canviat. Actualitza la sincronització i torna-la a revisar.",
 "desktop.profile.censo.device": "Aprova la sol·licitud d’accés a l’aplicació Cl@ve.",
 "desktop.profile.censo.done": "Sincronització completada. Revisa les dades que encara falten al perfil.",
@@ -4555,7 +4554,6 @@
 "desktop.profile.censo.incoming": "AEAT",
 "desktop.profile.censo.preserve": "Conserva la resposta desada.",
 "desktop.profile.censo.profile_mismatch": "Aquestes dades del Cens no coincideixen amb el perfil amb què has iniciat la sessió. Actualitza el teu perfil.",
-"desktop.profile.censo.pull": "Consulta les dades censals",
 "desktop.profile.censo.reading": "Consultant les dades censals…",
 "desktop.profile.censo.ready": "L’accés a l’AEAT està configurat. Podràs revisar les dades obtingudes abans de desar-les.",
 "desktop.profile.censo.refused": "No s'ha pogut iniciar la sincronització. Comprova el teu perfil i els ajustos d'accés a l'AEAT i torna-ho a provar.",
@@ -4567,13 +4565,11 @@
 "desktop.profile.censo.review_hint": "Els canvis es mostren a sota, al seu lloc. No es desa res fins que confirmis.",
 "desktop.profile.censo.review_outcome": "En desar",
 "desktop.profile.censo.review_title": "Revisa les dades de l'AEAT",
-"desktop.profile.censo.scope": "Importa del Cens el teu domicili fiscal amb el codi postal, la referència cadastral i els codis de província i municipi, la teva Administració de l'AEAT i les dates d'alta i baixa de la teva activitat. El teu nom, el teu correu i les altres dades del perfil requereixen les teves respostes.",
 "desktop.profile.censo.session": "La teva sessió ha acabat. Torna a iniciar sessió per continuar.",
 "desktop.profile.censo.setup": "Configura l’accés a l’AEAT",
 "desktop.profile.censo.source": "Desat des del cens de l’AEAT",
 "desktop.profile.censo.stopped": "Sincronització aturada. No s’han desat canvis al perfil.",
 "desktop.profile.censo.subject_busy": "Hi ha una altra sincronització activa per a aquest perfil. Espera que acabi i, si continua bloquejada, comunica el codi mostrat.",
-"desktop.profile.censo.title": "Sincronitza amb l’AEAT",
 "desktop.profile.censo.unavailable": "No s’ha pogut comprovar la sincronització. Prova d’actualitzar.",
 "desktop.profile.censo.unknown": "No hem pogut confirmar que la sincronització hagi acabat. Actualitza per comprovar-ho. No se'n pot iniciar cap altra fins que aquesta es resolgui.",
 "desktop.profile.censo.unknown_start": "No s’ha pogut confirmar si s’ha iniciat la sincronització. No n’iniciïs cap altra; contacta amb suport.",
@@ -10966,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "243185a57b7cbdafdf20dd5c94fa5408e4d5d38da1624d2214b9cd8d947da99d"
+"source_sha256": "270dae6795d676cf81619ffc821a9a0aab248c65904ccbcb72557cbe10a384db"
 }

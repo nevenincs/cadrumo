@@ -4547,7 +4547,6 @@
 "desktop.profile.censo.checking": "A szinkronizálás feltételeinek ellenőrzése…",
 "desktop.profile.censo.choice_accept": "Elfogadás",
 "desktop.profile.censo.choice_reject": "Elutasítás",
-"desktop.profile.censo.confirm": "A Cadrumo a beállított hozzáféréssel bejelentkezik az AEAT-hoz, és lekéri a Censo-adataidat. A profilodba semmi sem kerül mentésre, amíg át nem tekinted a lekért adatokat.",
 "desktop.profile.censo.conflict": "Az ellenőrzés megváltozott. Frissítsd a szinkronizálást, és ellenőrizd újra.",
 "desktop.profile.censo.device": "Hagyd jóvá a bejelentkezést a Cl@ve alkalmazásban.",
 "desktop.profile.censo.done": "A szinkronizálás befejeződött. Ellenőrizd a profil még hiányzó adatait.",
@@ -4555,7 +4554,6 @@
 "desktop.profile.censo.incoming": "AEAT",
 "desktop.profile.censo.preserve": "A mentett válasz megőrzése.",
 "desktop.profile.censo.profile_mismatch": "Ezek a Censo-adatok nem egyeznek a bejelentkezett profillal. Frissítsd a profilodat.",
-"desktop.profile.censo.pull": "Censo-adatok lekérése",
 "desktop.profile.censo.reading": "Censo-adatok lekérése…",
 "desktop.profile.censo.ready": "Az AEAT-bejelentkezés be van állítva. Mentés előtt áttekintheted a lekért adatokat.",
 "desktop.profile.censo.refused": "A szinkronizálást nem sikerült elindítani. Ellenőrizd a profilodat és az AEAT-hozzáférés beállításait, majd próbáld újra.",
@@ -4567,13 +4565,11 @@
 "desktop.profile.censo.review_hint": "A változások lent, a helyükön látszanak. Semmi sem mentődik, amíg meg nem erősíted.",
 "desktop.profile.censo.review_outcome": "Mentéskor",
 "desktop.profile.censo.review_title": "AEAT-adatok áttekintése",
-"desktop.profile.censo.scope": "Importáld a Censo nyilvántartásából az adóügyi lakcímedet az irányítószámmal, a kataszteri hivatkozással, a tartomány- és településkóddal, az AEAT-irodádat, valamint a tevékenységed kezdő és záró dátumát. A neved, az e-mail-címed és a profil többi adata a te válaszaidat igényli.",
 "desktop.profile.censo.session": "A munkameneted véget ért. A folytatáshoz jelentkezz be újra.",
 "desktop.profile.censo.setup": "AEAT-bejelentkezés beállítása",
 "desktop.profile.censo.source": "Az AEAT adózói nyilvántartásából mentve",
 "desktop.profile.censo.stopped": "A szinkronizálás leállt. A profil nem módosult.",
 "desktop.profile.censo.subject_busy": "Ehhez a profilhoz még egy másik szinkronizálás folyamatban van. Várd meg, amíg befejeződik; ha továbbra is elakad, jelezd a megjelenő kódot.",
-"desktop.profile.censo.title": "Szinkronizálás az AEAT-tól",
 "desktop.profile.censo.unavailable": "A szinkronizálás nem ellenőrizhető. Próbálj frissíteni.",
 "desktop.profile.censo.unknown": "Nem tudtuk megerősíteni, hogy a szinkronizálás befejeződött. Frissíts az ellenőrzéshez. Másik szinkronizálás addig nem indítható, amíg ez le nem zárul.",
 "desktop.profile.censo.unknown_start": "Nem sikerült megerősíteni, hogy elindult-e a szinkronizálás. Ne indíts másikat; fordulj az ügyfélszolgálathoz.",
@@ -10966,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5fc7e5d313fd73bb346bdebb2951641bdabdac4e2ea0fde85b62b5591b2c9ede"
+"source_sha256": "fdec9a60b5985d96884012a2f9e512f12b609d3aaeb6b4f03392d9957d420d1d"
 }

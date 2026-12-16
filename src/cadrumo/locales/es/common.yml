@@ -5966,9 +5966,6 @@ desktop:
       checking: Comprobando qué necesita la sincronización…
       choice_accept: Aceptar
       choice_reject: Rechazar
-      confirm: Cadrumo iniciará sesión en la AEAT con el acceso configurado y consultará
-        tus datos censales. No se guarda nada en tu perfil hasta que revises los datos
-        obtenidos.
       conflict: La revisión ha cambiado. Actualiza la sincronización y vuelve a revisarla.
       device: Aprueba la solicitud de acceso en tu aplicación Cl@ve.
       done: Sincronización completada. Revisa los datos que aún faltan en tu perfil.
@@ -5978,7 +5975,6 @@ desktop:
       preserve: Conservar tu respuesta guardada.
       profile_mismatch: Estos datos del Censo no coinciden con el perfil con el que
         has iniciado sesión. Actualiza tu perfil.
-      pull: Consultar datos censales
       reading: Consultando datos censales…
       ready: El acceso a la AEAT está configurado. Podrás revisar los datos obtenidos
         antes de guardarlos.
@@ -5994,17 +5990,12 @@ desktop:
         que confirmes.
       review_outcome: Al guardar
       review_title: Revisar los datos de la AEAT
-      scope: Importa del Censo tu domicilio fiscal con su código postal, referencia
-        catastral y códigos de provincia y municipio, tu Administración de la AEAT
-        y las fechas de alta y baja de tu actividad. Tu nombre, tu correo y los demás
-        datos del perfil requieren tus respuestas.
       session: Tu sesión ha terminado. Inicia sesión de nuevo para continuar.
       setup: Configurar acceso a la AEAT
       source: Guardado desde el censo de la AEAT
       stopped: Sincronización detenida. No se han guardado cambios en el perfil.
       subject_busy: Hay otra sincronización activa para este perfil. Espera a que
         termine y, si sigue bloqueada, comunica el código mostrado.
-      title: Sincronizar con la AEAT
       unavailable: No se ha podido comprobar la sincronización. Prueba a actualizar.
       unknown: No hemos podido confirmar que la sincronización haya terminado. Actualiza
         para comprobarlo. No se puede iniciar otra hasta que esta se resuelva.

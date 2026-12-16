@@ -4,8 +4,6 @@ from typing import Final
 
 DESKTOP_PROFILE_INTERFACE_KEYS: Final[frozenset[str]] = frozenset(
     {
-        "desktop.profile.censo.title",
-        "desktop.profile.censo.scope",
         "desktop.profile.censo.ready",
         "desktop.profile.censo.unavailable",
         "desktop.profile.censo.profile_mismatch",
@@ -15,7 +13,6 @@ DESKTOP_PROFILE_INTERFACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.profile.censo.session",
         "desktop.profile.censo.failed",
         "desktop.profile.censo.setup",
-        "desktop.profile.censo.pull",
         "desktop.profile.censo.reading",
         "desktop.profile.censo.device",
         "desktop.profile.censo.done",
@@ -29,7 +26,6 @@ DESKTOP_PROFILE_INTERFACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.profile.censo.apply",
         "desktop.profile.censo.reject",
         "desktop.profile.censo.cancel",
-        "desktop.profile.censo.confirm",
         "auth.sync.requirement.profile_tax_id_required",
         "auth.sync.requirement.auth_method_required",
         "auth.sync.requirement.certificate_file_required",

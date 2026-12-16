@@ -20,6 +20,7 @@ import type { Action, Chord } from "../../shell/actions";
 import type { Host } from "../../shell/host";
 import type { ProfileView } from "../../shell/layout";
 import type { LedgerProfileStep } from "../../shell/ledger";
+import type { AeatSyncPreselect } from "../../shell/useAeatSyncAsk";
 import type { ProfileReturn } from "../../shell/useProfilePageAsks";
 import { facts } from "../../shell/compose";
 import {
@@ -66,7 +67,6 @@ import {
 import { CensoReview } from "./CensoReview";
 import { Household, HOUSEHOLD_KEY } from "./Household";
 import {
-  CensoConfirm,
   CompleteSetupConfirm,
   PasswordChange,
   ProfileShortcuts,
@@ -130,6 +130,7 @@ export const UserProfilePage = memo(function UserProfilePage({
   onAeatHandled,
   censoAsked,
   onCensoHandled,
+  onGetAeat,
   profileStep,
   onProfileStepHandled,
   profileReturn = null,
@@ -159,6 +160,8 @@ export const UserProfilePage = memo(function UserProfilePage({
   onAeatHandled(): void;
   censoAsked: boolean;
   onCensoHandled(): void;
+  /** Opens the AEAT sync panel with what was chosen; absent where the window offers no AEAT sync. */
+  onGetAeat?: (preselect: AeatSyncPreselect) => void;
   /** The step a refusal elsewhere served for putting this profile right,
    * held as the backend served it; the page answers its kind once it has the
    * profile, then says it did. Null when none is asked for. */
@@ -201,9 +204,6 @@ export const UserProfilePage = memo(function UserProfilePage({
   const [password, setPassword] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  // A pull asked for from outside the band waits here for the person's
-  // word, since starting it signs in to the AEAT.
-  const [confirmingCenso, setConfirmingCenso] = useState(false);
   // Declaring the setup complete waits here for the person's word.
   const [confirmingComplete, setConfirmingComplete] = useState(false);
   const [fromAeat, setFromAeat] = useState<ReadonlySet<string>>(new Set());
@@ -562,48 +562,15 @@ export const UserProfilePage = memo(function UserProfilePage({
     const owner = entryOf(active);
     return owner ? entryActions(owner.section, owner.entry) : [];
   };
-  const syncReady =
-    !!sync.readiness?.ready &&
-    !sync.busy &&
-    !sync.recovering &&
-    !sync.uncertain &&
-    (!sync.snapshot ||
-      sync.snapshot.state === "done" ||
-      sync.snapshot.state === "stopped" ||
-      sync.snapshot.state === "failed");
-  const pullCenso = () => {
-    if (sync.snapshot?.state === "done") sync.dismiss();
-    void sync.start();
-  };
-  // Asked for from outside the page (the global palette action): a pull
-  // already running or awaiting review is left to its band, and otherwise the
-  // check of what a pull needs is awaited and, if it passes, the person is
-  // asked before the pull reaches the AEAT. A refused check is shown by the
-  // band.
-  const censoWaiting =
-    !!sync.snapshot &&
-    sync.snapshot.state !== "done" &&
-    sync.snapshot.state !== "stopped" &&
-    sync.snapshot.state !== "failed";
   useEffect(() => {
     if (!censoAsked) return;
     if (!host.censo) return onCensoHandled();
     if (!data || !shown || sync.recovering) return;
-    if (censoWaiting || sync.busy || sync.uncertain) return onCensoHandled();
-    if (sync.snapshot && !sync.readiness) return sync.dismiss();
-    if (!sync.readiness && !sync.error) return;
-    if (syncReady) setConfirmingCenso(true);
+    // Asked from the AEAT sync results: the census review opens when one
+    // waits; otherwise the band says where the census stands.
+    if (sync.snapshot?.state === "review") setReviewing(true);
     onCensoHandled();
-  }, [
-    censoAsked,
-    data,
-    shown,
-    host.censo,
-    censoWaiting,
-    onCensoHandled,
-    sync,
-    syncReady,
-  ]);
+  }, [censoAsked, data, shown, host.censo, onCensoHandled, sync]);
   // Declaring the setup complete: the one door that ends it, offered as a
   // page action, on the banner and by the step a refusal elsewhere served.
   // It is ready exactly when the product serves it as the next act, so the
@@ -690,18 +657,6 @@ export const UserProfilePage = memo(function UserProfilePage({
   }, [linkedField, data, shown]);
   const changePassword = host.profiles?.changePassword;
   const profileActions: PageAction[] = [
-    ...(host.censo
-      ? [
-          action(
-            "sync",
-            t("desktop.profile.censo.title"),
-            "sync",
-            () => setConfirmingCenso(true),
-            // The global palette entry runs the same flow from any page.
-            { enabled: () => syncReady, hidden: true },
-          ),
-        ]
-      : []),
     ...(host.userProfile && data
       ? [
           action(
@@ -842,9 +797,7 @@ export const UserProfilePage = memo(function UserProfilePage({
     openMenu(
       menuOf(
         focusedActions(),
-        profileActions.filter((item) =>
-          ["profile.sync", "profile.refresh"].includes(item.id),
-        ),
+        profileActions.filter((item) => item.id === "profile.refresh"),
       ),
       at,
     );
@@ -1116,6 +1069,9 @@ export const UserProfilePage = memo(function UserProfilePage({
             if (writable) setAeat(data);
           }}
           onReview={() => setReviewing(true)}
+          onGet={
+            onGetAeat && ((preselect) => preselect && onGetAeat(preselect))
+          }
         />
       )}
       {data && (
@@ -1347,14 +1303,6 @@ export const UserProfilePage = memo(function UserProfilePage({
         busy={profile.saving}
         onCancel={() => setConfirmingComplete(false)}
         onConfirm={completeSetup}
-      />
-      <CensoConfirm
-        open={confirmingCenso}
-        onCancel={() => setConfirmingCenso(false)}
-        onConfirm={() => {
-          setConfirmingCenso(false);
-          if (syncReady) pullCenso();
-        }}
       />
       {review && (
         <CensoReview

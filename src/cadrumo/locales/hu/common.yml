@@ -5942,9 +5942,6 @@ desktop:
       checking: A szinkronizálás feltételeinek ellenőrzése…
       choice_accept: Elfogadás
       choice_reject: Elutasítás
-      confirm: A Cadrumo a beállított hozzáféréssel bejelentkezik az AEAT-hoz, és
-        lekéri a Censo-adataidat. A profilodba semmi sem kerül mentésre, amíg át nem
-        tekinted a lekért adatokat.
       conflict: Az ellenőrzés megváltozott. Frissítsd a szinkronizálást, és ellenőrizd
         újra.
       device: Hagyd jóvá a bejelentkezést a Cl@ve alkalmazásban.
@@ -5955,7 +5952,6 @@ desktop:
       preserve: A mentett válasz megőrzése.
       profile_mismatch: Ezek a Censo-adatok nem egyeznek a bejelentkezett profillal.
         Frissítsd a profilodat.
-      pull: Censo-adatok lekérése
       reading: Censo-adatok lekérése…
       ready: Az AEAT-bejelentkezés be van állítva. Mentés előtt áttekintheted a lekért
         adatokat.
@@ -5971,17 +5967,12 @@ desktop:
         meg nem erősíted.
       review_outcome: Mentéskor
       review_title: AEAT-adatok áttekintése
-      scope: Importáld a Censo nyilvántartásából az adóügyi lakcímedet az irányítószámmal,
-        a kataszteri hivatkozással, a tartomány- és településkóddal, az AEAT-irodádat,
-        valamint a tevékenységed kezdő és záró dátumát. A neved, az e-mail-címed és
-        a profil többi adata a te válaszaidat igényli.
       session: A munkameneted véget ért. A folytatáshoz jelentkezz be újra.
       setup: AEAT-bejelentkezés beállítása
       source: Az AEAT adózói nyilvántartásából mentve
       stopped: A szinkronizálás leállt. A profil nem módosult.
       subject_busy: Ehhez a profilhoz még egy másik szinkronizálás folyamatban van.
         Várd meg, amíg befejeződik; ha továbbra is elakad, jelezd a megjelenő kódot.
-      title: Szinkronizálás az AEAT-tól
       unavailable: A szinkronizálás nem ellenőrizhető. Próbálj frissíteni.
       unknown: Nem tudtuk megerősíteni, hogy a szinkronizálás befejeződött. Frissíts
         az ellenőrzéshez. Másik szinkronizálás addig nem indítható, amíg ez le nem

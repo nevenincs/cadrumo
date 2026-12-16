@@ -716,6 +716,7 @@ export function MainPane({
             onAeatHandled={aeatHandled}
             censoAsked={censoAsked}
             onCensoHandled={censoHandled}
+            onGetAeat={signedIn && host.aeatSync ? aeatSyncAsk.ask : undefined}
             profileStep={profileStep}
             onProfileStepHandled={profileStepHandled}
             profileReturn={profileReturn}

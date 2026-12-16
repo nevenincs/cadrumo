@@ -4547,7 +4547,6 @@
 "desktop.profile.censo.checking": "Checking what synchronization needs…",
 "desktop.profile.censo.choice_accept": "Accept",
 "desktop.profile.censo.choice_reject": "Reject",
-"desktop.profile.censo.confirm": "Cadrumo will sign in to the AEAT with the configured access and retrieve your Censo data. Nothing is saved to your profile until you review the retrieved information.",
 "desktop.profile.censo.conflict": "The review has changed. Refresh the sync and review it again.",
 "desktop.profile.censo.device": "Approve the sign-in request in your Cl@ve app.",
 "desktop.profile.censo.done": "Synchronization complete. Review any remaining gaps in your profile.",
@@ -4555,7 +4554,6 @@
 "desktop.profile.censo.incoming": "AEAT",
 "desktop.profile.censo.preserve": "Keep your saved answer.",
 "desktop.profile.censo.profile_mismatch": "This Censo data doesn't match the signed-in profile. Refresh your profile.",
-"desktop.profile.censo.pull": "Retrieve Censo data",
 "desktop.profile.censo.reading": "Retrieving Censo data…",
 "desktop.profile.censo.ready": "AEAT sign-in is set up. You can review the retrieved information before saving.",
 "desktop.profile.censo.refused": "The sync couldn't start. Check your profile and AEAT access settings, then try again.",
@@ -4567,13 +4565,11 @@
 "desktop.profile.censo.review_hint": "Changes are shown in place below. Nothing is saved until you confirm.",
 "desktop.profile.censo.review_outcome": "On save",
 "desktop.profile.censo.review_title": "Review AEAT data",
-"desktop.profile.censo.scope": "Import from Censo your fiscal address with its postcode, cadastral reference and province and municipality codes, your AEAT office and your activity start and end dates. Your name, your email and the other profile details need your answers.",
 "desktop.profile.censo.session": "Your session has ended. Sign in again to continue.",
 "desktop.profile.censo.setup": "Set up AEAT sign-in",
 "desktop.profile.censo.source": "Saved from AEAT Censo",
 "desktop.profile.censo.stopped": "Synchronization stopped. No profile changes were saved.",
 "desktop.profile.censo.subject_busy": "Another sync for this profile is still active. Wait for it to finish; if it remains blocked, report the code shown.",
-"desktop.profile.censo.title": "Sync from AEAT",
 "desktop.profile.censo.unavailable": "Could not check synchronization. Try refreshing.",
 "desktop.profile.censo.unknown": "We couldn't confirm the sync finished. Refresh to check. Another sync can't start until this one is settled.",
 "desktop.profile.censo.unknown_start": "We could not confirm whether the sync started. Do not start another sync; contact support.",
@@ -10966,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7542372d2602900f555e511163b0acde4962d0fe62b5f7cfafaf5e1db906b5b4"
+"source_sha256": "aadfb2fa3beb82d96ea7da4f413731a8506cb2d240561f09622a8d9156710288"
 }

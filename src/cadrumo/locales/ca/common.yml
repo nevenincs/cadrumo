@@ -5960,9 +5960,6 @@ desktop:
       checking: S’està comprovant què necessita la sincronització…
       choice_accept: Accepta
       choice_reject: Rebutja
-      confirm: Cadrumo iniciarà sessió a l’AEAT amb l’accés configurat i consultarà
-        les teves dades censals. No es desa res al teu perfil fins que revisis les
-        dades obtingudes.
       conflict: La revisió ha canviat. Actualitza la sincronització i torna-la a revisar.
       device: Aprova la sol·licitud d’accés a l’aplicació Cl@ve.
       done: Sincronització completada. Revisa les dades que encara falten al perfil.
@@ -5972,7 +5969,6 @@ desktop:
       preserve: Conserva la resposta desada.
       profile_mismatch: Aquestes dades del Cens no coincideixen amb el perfil amb
         què has iniciat la sessió. Actualitza el teu perfil.
-      pull: Consulta les dades censals
       reading: Consultant les dades censals…
       ready: L’accés a l’AEAT està configurat. Podràs revisar les dades obtingudes
         abans de desar-les.
@@ -5988,17 +5984,12 @@ desktop:
         que confirmis.
       review_outcome: En desar
       review_title: Revisa les dades de l'AEAT
-      scope: Importa del Cens el teu domicili fiscal amb el codi postal, la referència
-        cadastral i els codis de província i municipi, la teva Administració de l'AEAT
-        i les dates d'alta i baixa de la teva activitat. El teu nom, el teu correu
-        i les altres dades del perfil requereixen les teves respostes.
       session: La teva sessió ha acabat. Torna a iniciar sessió per continuar.
       setup: Configura l’accés a l’AEAT
       source: Desat des del cens de l’AEAT
       stopped: Sincronització aturada. No s’han desat canvis al perfil.
       subject_busy: Hi ha una altra sincronització activa per a aquest perfil. Espera
         que acabi i, si continua bloquejada, comunica el codi mostrat.
-      title: Sincronitza amb l’AEAT
       unavailable: No s’ha pogut comprovar la sincronització. Prova d’actualitzar.
       unknown: No hem pogut confirmar que la sincronització hagi acabat. Actualitza
         per comprovar-ho. No se'n pot iniciar cap altra fins que aquesta es resolgui.
