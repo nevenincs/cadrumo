@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import AnyHttpUrl, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.aeat.sede.schema import IvaCompensationWalletObservation, IvaCompensationWalletRow
 from cadrumo.adapters.persistence.profile.calculation_observations import (
@@ -129,6 +130,7 @@ def test_local_recurrence_amount_requires_matching_stamped_authority_source() ->
         local_recurrence_amount=Decimal("10"),
         local_recurrence_source=_local_recurrence_source(Decimal("10"), period="1T"),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
     payload = valid.model_dump()
     payload["authority_sources"] = ()
@@ -178,6 +180,7 @@ def test_wallet_match_selects_aeat_wallet_and_keeps_local_as_corroboration() -> 
         local_recurrence_amount=Decimal("1200"),
         local_recurrence_source=_local_recurrence_source(Decimal("1200")),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "aeat_wallet"
@@ -202,6 +205,7 @@ def test_iva_wallet_decision_source_resolver_emits_modelo_303_binding_and_proven
         local_recurrence_amount=Decimal("1200"),
         local_recurrence_source=_local_recurrence_source(Decimal("1200")),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
     snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
 
@@ -239,6 +243,7 @@ def test_wallet_without_local_history_is_authoritative_but_not_cross_verified() 
         wallet=_wallet(Decimal("1200")),
         local_recurrence_amount=None,
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "aeat_wallet"
@@ -258,6 +263,7 @@ def test_wallet_higher_than_local_blocks_automatic_output() -> None:
         local_recurrence_amount=Decimal("800"),
         local_recurrence_source=_local_recurrence_source(Decimal("800")),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "missing"
@@ -276,6 +282,7 @@ def test_wallet_lower_than_local_blocks_automatic_output() -> None:
         local_recurrence_amount=Decimal("800"),
         local_recurrence_source=_local_recurrence_source(Decimal("800")),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "missing"
@@ -293,6 +300,7 @@ def test_missing_wallet_records_local_recurrence_but_blocks_automatic_output() -
         local_recurrence_amount=Decimal("800"),
         local_recurrence_source=_local_recurrence_source(Decimal("800")),
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "local_recurrence"
@@ -322,6 +330,7 @@ def test_missing_wallet_with_aeat_filed_history_is_explicit_filed_history_only_a
         local_recurrence_amount=Decimal("800"),
         local_recurrence_source=filed_history_source,
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "filed_history"
@@ -356,6 +365,7 @@ def test_missing_wallet_with_zero_aeat_filed_history_is_non_blocking_zero_author
         local_recurrence_amount=Decimal("0"),
         local_recurrence_source=filed_history_source,
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "filed_history"
@@ -546,6 +556,7 @@ def test_stale_wallet_records_local_recurrence_but_blocks_automatic_output() -> 
         local_recurrence_source=_local_recurrence_source(Decimal("800")),
         decided_at=_NOW,
         max_wallet_age_days=31,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "local_recurrence"
@@ -574,6 +585,7 @@ def test_taxpayer_override_selects_override_with_wallet_and_local_context() -> N
         local_recurrence_source=_local_recurrence_source(Decimal("800")),
         override=override,
         decided_at=_NOW,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.selected_authority == "taxpayer_override"
@@ -603,6 +615,7 @@ def test_public_wallet_reconciliation_refuses_mismatched_wallet_target() -> None
             local_recurrence_amount=Decimal("1200"),
             local_recurrence_source=_local_recurrence_source(Decimal("1200")),
             decided_at=_NOW,
+            authority=pinned_operation_for_tests(),
         )
 
     assert str(excinfo.value) == "errors.refused.reconciliation_evidence_invalid"
@@ -623,6 +636,7 @@ def test_public_wallet_reconciliation_refuses_mismatched_wallet_taxpayer() -> No
             local_recurrence_amount=Decimal("1200"),
             local_recurrence_source=_local_recurrence_source(Decimal("1200")),
             decided_at=_NOW,
+            authority=pinned_operation_for_tests(),
         )
 
     assert str(excinfo.value) == "errors.refused.reconciliation_evidence_invalid"
@@ -661,6 +675,7 @@ def test_negative_max_wallet_age_days_raises_iva_wallet_reconciliation_error() -
             local_recurrence_source=_local_recurrence_source(Decimal("1200")),
             decided_at=_NOW,
             max_wallet_age_days=-1,
+            authority=pinned_operation_for_tests(),
         )
 
     assert str(excinfo.value) == "errors.refused.refused_iva_wallet_reconciliation_invariant"
@@ -719,6 +734,7 @@ def test_first_period_zero_with_aeat_wallet_zero_is_non_blocking() -> None:
         local_recurrence_amount=None,
         decided_at=_NOW,
         is_first_iva_period=True,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.divergence == "first_period_zero"
@@ -745,6 +761,7 @@ def test_first_period_zero_with_seeded_zero_local_record_is_non_blocking() -> No
         local_recurrence_amount=Decimal("0"),
         decided_at=_NOW,
         is_first_iva_period=True,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.divergence == "first_period_zero"
@@ -771,6 +788,7 @@ def test_first_period_flag_does_not_suppress_non_zero_wallet_divergence() -> Non
         local_recurrence_amount=None,
         decided_at=_NOW,
         is_first_iva_period=True,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.divergence == "wallet_only"
@@ -799,6 +817,7 @@ def test_first_period_flag_does_not_suppress_stale_wallet() -> None:
         decided_at=_NOW,
         max_wallet_age_days=31,
         is_first_iva_period=True,
+        authority=pinned_operation_for_tests(),
     )
 
     assert decision.divergence == "wallet_stale"

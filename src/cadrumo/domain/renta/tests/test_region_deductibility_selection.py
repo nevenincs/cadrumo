@@ -110,10 +110,10 @@ def test_residence_ccaa_defaults_to_none_and_accepts_a_member(_governed_fact_sco
     assert _context(canarias).residence_ccaa == canarias
 
 
-def test_override_layer_is_provisioned_but_empty() -> None:
+def test_override_layer_is_provisioned_but_empty(_governed_fact_scope: PinnedAuthorityOperation) -> None:
     """No SpendingCategory warrants a per-comunidad expense override today (D2-C)."""
-    assert dict(resolve_region_category_profiles(2024)) == {}
-    assert dict(resolve_region_category_profiles(2025)) == {}
+    assert dict(resolve_region_category_profiles(2024, authority=_governed_fact_scope)) == {}
+    assert dict(resolve_region_category_profiles(2025, authority=_governed_fact_scope)) == {}
 
 
 def test_no_override_returns_state_profile_regardless_of_region(

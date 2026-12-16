@@ -23,6 +23,7 @@ from uuid import UUID
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.filing_record import (
     AeatConfirmationState,
@@ -64,7 +65,9 @@ def _filed_record(*, filed_at: datetime, seed: str) -> ModeloRecord:
     )
 
 
-def test_the_assessment_names_the_records_the_flag_only_counts(tmp_path: Path) -> None:
+def test_the_assessment_names_the_records_the_flag_only_counts(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Two recently filed records are retained, and the detail says so."""
     authority = FilingRetentionAuthority(root=tmp_path)
     authority.record_filing_catalogue(
@@ -76,11 +79,11 @@ def test_the_assessment_names_the_records_the_flag_only_counts(tmp_path: Path) -
         observed_at=_NOW,
     )
 
-    assessment = authority.assess(_PROFILE_ID, now=_NOW)
+    assessment = authority.assess(_PROFILE_ID, now=_NOW, authority=operation)
 
     assert assessment.blocks_erase is True
     assert len(assessment.retained) == 2
-    assert assessment.floor_years == retention_floor_years(effective_date=_NOW.date())
+    assert assessment.floor_years == retention_floor_years(effective_date=_NOW.date(), authority=operation)
     assert assessment.latest_safe_erase_date is not None
     # The operator can act on this: the whole set clears at the latest of the
     # per-record boundaries, which must lie beyond the assessment instant.
@@ -88,7 +91,7 @@ def test_the_assessment_names_the_records_the_flag_only_counts(tmp_path: Path) -
     assert assessment.latest_safe_erase_date == max(record.earliest_safe_erase_date for record in assessment.retained)
 
 
-def test_the_detailed_and_gate_views_cannot_disagree(tmp_path: Path) -> None:
+def test_the_detailed_and_gate_views_cannot_disagree(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """The flag the custody gate reads is the same answer, narrowed.
 
     Asserted for both dispositions rather than one, because a view that always
@@ -101,23 +104,27 @@ def test_the_detailed_and_gate_views_cannot_disagree(tmp_path: Path) -> None:
         records=(_filed_record(filed_at=_NOW - timedelta(days=10), seed="a"),),
         observed_at=_NOW,
     )
-    assert authority.assess(_PROFILE_ID, now=_NOW).blocks_erase is True
-    assert authority.project(_PROFILE_ID, now=_NOW).blocks_local_deletion is True
+    assert authority.assess(_PROFILE_ID, now=_NOW, authority=operation).blocks_erase is True
+    assert authority.project(_PROFILE_ID, now=_NOW, authority=operation).blocks_local_deletion is True
 
-    long_past = _NOW.replace(year=_NOW.year - (retention_floor_years(effective_date=_NOW.date()) + 2))
+    long_past = _NOW.replace(
+        year=_NOW.year - (retention_floor_years(effective_date=_NOW.date(), authority=operation) + 2)
+    )
     authority.record_filing_catalogue(
         profile_id=_PROFILE_ID,
         records=(_filed_record(filed_at=long_past, seed="a"),),
         observed_at=_NOW,
     )
-    cleared = authority.assess(_PROFILE_ID, now=_NOW)
+    cleared = authority.assess(_PROFILE_ID, now=_NOW, authority=operation)
     assert cleared.blocks_erase is False
     assert cleared.retained == ()
     assert cleared.latest_safe_erase_date is None
-    assert authority.project(_PROFILE_ID, now=_NOW).blocks_local_deletion is False
+    assert authority.project(_PROFILE_ID, now=_NOW, authority=operation).blocks_local_deletion is False
 
 
-def test_an_absent_snapshot_refuses_rather_than_reporting_nothing_retained(tmp_path: Path) -> None:
+def test_an_absent_snapshot_refuses_rather_than_reporting_nothing_retained(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The zero case must be unreachable by accident.
 
     An assessment defaulted to zero retained records cannot be told apart from
@@ -127,7 +134,7 @@ def test_an_absent_snapshot_refuses_rather_than_reporting_nothing_retained(tmp_p
     authority = FilingRetentionAuthority(root=tmp_path)
 
     with pytest.raises(FileNotFoundError):
-        authority.assess(_PROFILE_ID, now=_NOW)
+        authority.assess(_PROFILE_ID, now=_NOW, authority=operation)
 
     with pytest.raises(FileNotFoundError):
-        authority.project(_PROFILE_ID, now=_NOW)
+        authority.project(_PROFILE_ID, now=_NOW, authority=operation)

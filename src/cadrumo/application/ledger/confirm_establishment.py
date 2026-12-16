@@ -73,6 +73,7 @@ from ...core.draft_discrepancy import DraftFindingWording
 from ...core.iva_category_resolution import IvaCategoryOutcome
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.iva.classification import (
     CustomerTaxStatus,
@@ -279,6 +280,7 @@ def _resolved_supply_nature(
     printed_citation: str | None,
     stated_category: DeclaredFact[IvaCategory] | None,
     transaction_date: date | None,
+    authority: GovernedFactSource,
 ) -> DeclaredFact[SupplyNature] | None:
     """Resolve supply nature by operator, citation, then category authority.
 
@@ -291,7 +293,7 @@ def _resolved_supply_nature(
         return DeclaredFact(value=supply_nature, source=ClassifierInputSource.OPERATOR_ASSERTION)
     if transaction_date is None:
         return None
-    catalogue = registry_citation_catalogue(effective_date=transaction_date)
+    catalogue = registry_citation_catalogue(effective_date=transaction_date, authority=authority)
     derivation = derive_supply_nature_from_citation(printed_citation=printed_citation, catalogue=catalogue)
     if derivation.outcome is SupplyNatureDerivationOutcome.DERIVED and derivation.nature is not None:
         return DeclaredFact(value=derivation.nature, source=ClassifierInputSource.DOCUMENT_EVIDENCE)
@@ -317,6 +319,7 @@ def declared_facts(
     printed_citation: str | None = None,
     filer_distance_sale_place: DistanceSalePlace | None = None,
     customer_tax_status: DeclaredFact[CustomerTaxStatus] | None = None,
+    authority: GovernedFactSource,
 ) -> DeclaredFacts:
     """Place each resolved fact on the party it belongs to, by direction.
 
@@ -347,6 +350,7 @@ def declared_facts(
         printed_citation=printed_citation,
         stated_category=stated_category,
         transaction_date=transaction_date,
+        authority=authority,
     )
     if kind is InvoiceKind.RECEIVED:
         return DeclaredFacts(
@@ -664,6 +668,7 @@ def _confirmed_declared_facts(
         # record, the model path transcribes it -- so wiring it here reaches
         # every lane.
         printed_citation=draft.regime_legend,
+        authority=operation,
     )
 
 

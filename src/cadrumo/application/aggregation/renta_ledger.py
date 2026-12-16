@@ -582,7 +582,7 @@ def resolve_category_deduction_rules(
         region_overrides=(
             region_category_overrides
             if region_category_overrides is not None
-            else resolve_region_category_profiles(profile_year)
+            else resolve_region_category_profiles(profile_year, authority=operation)
         ),
         context=RentaDeductibilityContext(
             profile_year=profile_year,
@@ -826,7 +826,7 @@ def aggregate_renta_ledger_expenses(
     observations = _apply_statutory_cap_trims(
         observations, rules=rules, transactions=transactions, invoices=invoices, authority=operation
     )
-    observations, unplaced_refunds = place_excess_regularization_refunds(observations)
+    observations, unplaced_refunds = place_excess_regularization_refunds(observations, authority=operation)
     issues = [*issues, *unplaced_refunds]
     casilla_aggregation = renta_ledger_casilla_aggregation(resolved_period, observations, modelo=modelo)
     return validate_governed_model(
@@ -844,7 +844,7 @@ def aggregate_renta_ledger_expenses(
 
 
 def place_excess_regularization_refunds(
-    observations: Sequence[RentaDeductibleExpenseObservation],
+    observations: Sequence[RentaDeductibleExpenseObservation], *, authority: GovernedFactSource
 ) -> tuple[list[RentaDeductibleExpenseObservation], list[RentaLedgerAggregationIssue]]:
     """Place the part of a category's regularisation refunds above its charges of the year as a further yield.
 
@@ -874,7 +874,9 @@ def place_excess_regularization_refunds(
             if lowered == refunded:
                 continue
             try:
-                replaced[row.observation_id] = split_regularization_refund(row, excess=refunded - lowered)
+                replaced[row.observation_id] = split_regularization_refund(
+                    row, excess=refunded - lowered, authority=authority
+                )
             except RentaRegularizationUnroutedError as exc:
                 replaced[row.observation_id] = ()
                 issues.append(

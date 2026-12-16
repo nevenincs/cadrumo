@@ -25,7 +25,7 @@ from ....domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from ....domain.calculations.registry.applicability_payer_facts import PayerFactProjection
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.contribuyente.entity_type import LegalEntityForm
 from ....domain.deadlines.models import (
@@ -213,9 +213,11 @@ def test_explain_historical_warning_uses_the_recargo_anniversary_with_its_inclus
     assert on_anniversary.out_of_plazo_warning is not None
 
 
-def test_explain_historical_warning_uses_the_retention_prescription_boundary() -> None:
+def test_explain_historical_warning_uses_the_retention_prescription_boundary(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     closes_on = date(2023, 6, 30)
-    floor_years = retention_floor_years(effective_date=date.today())
+    floor_years = retention_floor_years(effective_date=date.today(), authority=authority_operation)
     prescription_boundary = shift_by_calendar_years(closes_on, floor_years)
 
     with bundled_indexed_authority().operation() as operation:

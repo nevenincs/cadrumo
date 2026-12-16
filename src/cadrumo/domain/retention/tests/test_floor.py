@@ -14,6 +14,8 @@ from datetime import UTC, date, datetime
 import pytest
 
 from ....core.calendar_shift import shift_by_calendar_years
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.published_authority import published_supported_filing_years
 from ..floor import RetainableFilingRecord, RetentionFloorAssessment, assess_retention_floor
 
@@ -47,7 +49,7 @@ def test_record_satisfies_protocol() -> None:
     assert isinstance(record, RetainableFilingRecord)
 
 
-def _safe_erase_date(filed_at: datetime) -> datetime:
+def _safe_erase_date(filed_at: datetime, *, authority: GovernedFactSource) -> datetime:
     """Read one record's safe-erase instant back off the real assessment.
 
     The assessment is the production surface that applies the floor, so the
@@ -55,7 +57,7 @@ def _safe_erase_date(filed_at: datetime) -> datetime:
     second entry point that only restates the calendar shift.
     """
     record = _FiledRecord(_FILING_ID_1, "303", filed_at.year - 1, filed_at)
-    assessment = assess_retention_floor((record,), as_of=filed_at)
+    assessment = assess_retention_floor((record,), as_of=filed_at, authority=authority)
     return assessment.retained[0].earliest_safe_erase_date
 
 
@@ -65,15 +67,15 @@ def _supported_years() -> tuple[int, ...]:
     return support.years
 
 
-def test_safe_erase_date_adds_four_year_floor() -> None:
+def test_safe_erase_date_adds_four_year_floor(operation: PinnedAuthorityOperation) -> None:
     year = _supported_years()[0]
-    assert _safe_erase_date(_dt(year, 6, 30)) == _dt(year + _LGT_FLOOR_YEARS, 6, 30)
+    assert _safe_erase_date(_dt(year, 6, 30), authority=operation) == _dt(year + _LGT_FLOOR_YEARS, 6, 30)
 
 
-def test_leap_day_filed_at_clamps_to_28_february() -> None:
+def test_leap_day_filed_at_clamps_to_28_february(operation: PinnedAuthorityOperation) -> None:
     # A leap day plus four years lands on another leap year, so no clamp.
     leap_year = next(year for year in _supported_years() if isleap(year) and isleap(year + _LGT_FLOOR_YEARS))
-    assert _safe_erase_date(_dt(leap_year, 2, 29)) == _dt(leap_year + _LGT_FLOOR_YEARS, 2, 29)
+    assert _safe_erase_date(_dt(leap_year, 2, 29), authority=operation) == _dt(leap_year + _LGT_FLOOR_YEARS, 2, 29)
     # A one-year floor from a leap day into a non-leap year clamps to 28 Feb.
     assert shift_by_calendar_years(_dt(2020, 2, 29), 1) == _dt(2021, 2, 28)
 
@@ -83,11 +85,11 @@ def test_prescription_year_addition_preserves_date_or_datetime_kind() -> None:
     assert shift_by_calendar_years(_dt(2020, 2, 29), 1) == _dt(2021, 2, 28)
 
 
-def test_record_inside_window_blocks_erase() -> None:
+def test_record_inside_window_blocks_erase(operation: PinnedAuthorityOperation) -> None:
     filed_at = _dt(2023, 6, 15)
     record = _FiledRecord(_FILING_ID_1, "130", 2022, filed_at)
     # Two years after filing: well inside the four-year floor.
-    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15))
+    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15), authority=operation)
     assert isinstance(assessment, RetentionFloorAssessment)
     assert assessment.blocks_erase is True
     assert len(assessment.retained) == 1
@@ -97,29 +99,29 @@ def test_record_inside_window_blocks_erase() -> None:
     assert assessment.latest_safe_erase_date == _dt(2027, 6, 15)
 
 
-def test_record_past_floor_is_erasable() -> None:
+def test_record_past_floor_is_erasable(operation: PinnedAuthorityOperation) -> None:
     filed_at = _dt(2019, 6, 15)
     record = _FiledRecord(_FILING_ID_1, "100", 2018, filed_at)
     # Six years after filing: the four-year window elapsed in 2023.
-    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15))
+    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15), authority=operation)
     assert assessment.blocks_erase is False
     assert assessment.retained == ()
     assert assessment.latest_safe_erase_date is None
 
 
-def test_boundary_exactly_at_floor_is_erasable() -> None:
+def test_boundary_exactly_at_floor_is_erasable(operation: PinnedAuthorityOperation) -> None:
     filed_at = _dt(2021, 6, 15)
     record = _FiledRecord(_FILING_ID_1, "303", 2020, filed_at)
     # as_of == the safe-erase instant: the window has elapsed (strict <).
-    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15))
+    assessment = assess_retention_floor((record,), as_of=_dt(2025, 6, 15), authority=operation)
     assert assessment.blocks_erase is False
 
 
-def test_mixed_set_reports_latest_safe_erase_date() -> None:
+def test_mixed_set_reports_latest_safe_erase_date(operation: PinnedAuthorityOperation) -> None:
     old = _FiledRecord(_FILING_ID_1, "100", 2016, _dt(2017))
     recent = _FiledRecord(_FILING_ID_2, "303", 2023, _dt(2024, 1, 20))
     newest = _FiledRecord(_FILING_ID_3, "130", 2024, _dt(2025, 3, 10))
-    assessment = assess_retention_floor((old, recent, newest), as_of=_dt(2025, 6, 15))
+    assessment = assess_retention_floor((old, recent, newest), as_of=_dt(2025, 6, 15), authority=operation)
     # Only the two records filed within the last four years block.
     retained_ids = {record.filing_record_id for record in assessment.retained}
     assert retained_ids == {_FILING_ID_2, _FILING_ID_3}
@@ -129,8 +131,8 @@ def test_mixed_set_reports_latest_safe_erase_date() -> None:
     assert [record.filing_record_id for record in assessment.retained] == [_FILING_ID_2, _FILING_ID_3]
 
 
-def test_empty_record_set_never_blocks() -> None:
-    assessment = assess_retention_floor((), as_of=_dt(2025, 6, 15))
+def test_empty_record_set_never_blocks(operation: PinnedAuthorityOperation) -> None:
+    assessment = assess_retention_floor((), as_of=_dt(2025, 6, 15), authority=operation)
     assert assessment.blocks_erase is False
     assert assessment.latest_safe_erase_date is None
     assert assessment.floor_years == _LGT_FLOOR_YEARS

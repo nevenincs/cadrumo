@@ -28,6 +28,8 @@ from datetime import UTC, datetime
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.iva_compensation.reconciliation import IvaCompensationDecisionReason, reconcile_iva_compensation_wallet
 from ..app_live_iva_commands import iva_wallet_decision_reason_text
@@ -38,7 +40,7 @@ _TAXPAYER_REF = "12345678Z"
 _DECIDED_AT = datetime(2026, 5, 19, 10, 0, 0, tzinfo=UTC)
 
 
-def _reason(*, found_but_unusable: bool) -> IvaCompensationDecisionReason:
+def _reason(*, found_but_unusable: bool, authority: GovernedFactSource) -> IvaCompensationDecisionReason:
     """Return the locale-neutral identity for one no-authority situation."""
     decision = reconcile_iva_compensation_wallet(
         taxpayer_nif=_TAXPAYER_REF,
@@ -49,38 +51,45 @@ def _reason(*, found_but_unusable: bool) -> IvaCompensationDecisionReason:
         local_recurrence_amount=None,
         decided_at=_DECIDED_AT,
         local_evidence_found_but_unusable=found_but_unusable,
+        authority=authority,
     )
     assert decision.blocked is True, "both situations must still block; only the sentence differs"
     return decision.reason_identity
 
 
-def test_an_unreadable_prior_record_is_not_described_as_nothing_existing() -> None:
+def test_an_unreadable_prior_record_is_not_described_as_nothing_existing(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The defect this closes: the sentence said nothing exists while the record did.
 
     A taxpayer sent looking for evidence they already hold is worse served than
     one told plainly that the record could not be read, and the first is what
     the reconciler used to say.
     """
-    reason = _reason(found_but_unusable=True)
+    reason = _reason(found_but_unusable=True, authority=authority_operation)
 
     assert reason is IvaCompensationDecisionReason.LOCAL_EVIDENCE_UNREADABLE
 
 
-def test_a_genuinely_absent_prior_record_still_reads_as_nothing_available() -> None:
+def test_a_genuinely_absent_prior_record_still_reads_as_nothing_available(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """The population the change must leave untouched.
 
     Without this the first test passes for the wrong reason: a sentence saying
     "could not be read" unconditionally would satisfy it while making the
     genuinely-absent case false in the other direction.
     """
-    reason = _reason(found_but_unusable=False)
+    reason = _reason(found_but_unusable=False, authority=authority_operation)
 
     assert reason is IvaCompensationDecisionReason.NO_USABLE_AUTHORITY
 
 
-def test_the_two_situations_do_not_carry_the_same_sentence() -> None:
+def test_the_two_situations_do_not_carry_the_same_sentence(authority_operation: PinnedAuthorityOperation) -> None:
     """The point of the row is that the two can be told apart at all."""
-    assert _reason(found_but_unusable=True) != _reason(found_but_unusable=False)
+    assert _reason(found_but_unusable=True, authority=authority_operation) != _reason(
+        found_but_unusable=False, authority=authority_operation
+    )
 
 
 @pytest.mark.parametrize("reason", tuple(IvaCompensationDecisionReason))

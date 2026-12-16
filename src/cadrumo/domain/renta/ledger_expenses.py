@@ -605,7 +605,7 @@ def split_regularization_refund(
     observation: RentaDeductibleExpenseObservation,
     *,
     excess: Decimal,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[RentaDeductibleExpenseObservation, ...]:
     """Split a regularisation refund into the part that lowers the year's charges and its ``excess``.
 
@@ -696,7 +696,7 @@ def normalize_spending_category(
 def resolve_region_category_profiles(
     profile_year: int,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]]:
     """Return the territorial-regime category-profile overrides for a filing year.
 

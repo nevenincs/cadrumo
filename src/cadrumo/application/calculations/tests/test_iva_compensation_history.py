@@ -321,6 +321,7 @@ def test_multiyear_compensation_flow_covers_expiry_boundary_wallet_divergence_an
             source_period=source_lot.source_period.registry_token,
         ),
         decided_at=datetime(2026, 5, 19, 10, 0, tzinfo=UTC),
+        authority=operation,
     )
     assert divergent.divergence == "wallet_higher"
     assert divergent.blocked is True
@@ -338,6 +339,7 @@ def test_multiyear_compensation_flow_covers_expiry_boundary_wallet_divergence_an
             source_period=source_lot.source_period.registry_token,
         ),
         decided_at=datetime(2026, 5, 19, 10, 0, tzinfo=UTC),
+        authority=operation,
     )
     assert fallback.selected_authority == "local_recurrence"
     assert fallback.selected_amount == Decimal("60.00")

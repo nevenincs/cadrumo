@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.time.clock import frozen_clock, today_madrid
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.renta_codes_catalogue import (
     EnvelopeMembership,
@@ -50,20 +51,20 @@ def _irnr_profile(country: str) -> TaxpayerProfile:
     )
 
 
-def test_the_published_membership_gives_one_answer_for_every_date() -> None:
+def test_the_published_membership_gives_one_answer_for_every_date(operation: PinnedAuthorityOperation) -> None:
     assert ue_eea_membership_across_envelope("FR") is EnvelopeMembership.EVERY_EDITION
     assert ue_eea_membership_across_envelope("GB") is EnvelopeMembership.NO_EDITION
     assert ue_eea_membership_across_envelope(None) is None
-    assert irnr_representante_fiscal_required_on_every_date("FR") is False
-    assert irnr_representante_fiscal_required_on_every_date("GB") is True
-    assert irnr_representante_fiscal_required_on_every_date(None) is False
+    assert irnr_representante_fiscal_required_on_every_date("FR", authority=operation) is False
+    assert irnr_representante_fiscal_required_on_every_date("GB", authority=operation) is True
+    assert irnr_representante_fiscal_required_on_every_date(None, authority=operation) is False
 
 
 def test_a_country_that_leaves_between_editions_depends_on_the_date_of_the_fact() -> None:
-    with _a_member_that_leaves_inside_the_envelope():
+    with _a_member_that_leaves_inside_the_envelope() as membership:
         assert ue_eea_membership_across_envelope("GB") is EnvelopeMembership.DEPENDS_ON_DATE
         assert ue_eea_membership_across_envelope("FR") is EnvelopeMembership.EVERY_EDITION
-        assert irnr_representante_fiscal_required_on_every_date("GB") is None
+        assert irnr_representante_fiscal_required_on_every_date("GB", authority=membership) is None
         assert is_ue_eea_country_code("GB", effective_date=_BEFORE) is True
         assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON) is False
         assert is_ue_eea_country_code("FR", effective_date=_LEAVES_ON) is True
@@ -75,11 +76,11 @@ def test_a_country_that_leaves_between_editions_depends_on_the_date_of_the_fact(
 )
 def test_no_answer_changes_with_the_date_the_program_runs(run_date: date) -> None:
     with (
-        _a_member_that_leaves_inside_the_envelope(),
+        _a_member_that_leaves_inside_the_envelope() as membership,
         frozen_clock(datetime(run_date.year, run_date.month, run_date.day, 12, tzinfo=UTC)),
     ):
         assert today_madrid() == run_date
-        assert irnr_representante_fiscal_required_on_every_date("GB") is None
+        assert irnr_representante_fiscal_required_on_every_date("GB", authority=membership) is None
         assert ue_eea_country_codes() == frozenset(_MEMBERS_BEFORE)
         assert is_ue_eea_country_code("GB", effective_date=_BEFORE) is True
         assert is_ue_eea_country_code("GB", effective_date=_LEAVES_ON) is False

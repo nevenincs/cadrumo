@@ -297,6 +297,7 @@ def _cash_accounting_evidence_issue(
                 iva_amount=transaction.iva_amount,
                 recargo_amount=transaction.recargo_amount,
                 direction=transaction.direction,
+                authority=operation,
             )
     except TransactionValidationError as exc:
         return IvaLedgerAggregationIssue(

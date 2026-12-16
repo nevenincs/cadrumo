@@ -199,7 +199,7 @@ def _representante_fiscal_required_paths(
     if not fiscal_residency_requires_country(residency, authority=authority):
         return ()
     country = _token(values.get(COUNTRY_OF_FISCAL_RESIDENCE_PATH)).upper()
-    if country and irnr_representante_fiscal_required_on_every_date(country) is True:
+    if country and irnr_representante_fiscal_required_on_every_date(country, authority=authority) is True:
         return (REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH)
     return ()
 

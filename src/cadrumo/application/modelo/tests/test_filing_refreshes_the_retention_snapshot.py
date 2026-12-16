@@ -20,6 +20,7 @@ from uuid import UUID
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.filing_record import (
@@ -69,7 +70,9 @@ def _catalogue() -> ModeloRecordCatalogue:
     )
 
 
-def test_the_snapshot_written_at_filing_makes_retention_assessable(tmp_path: Path) -> None:
+def test_the_snapshot_written_at_filing_makes_retention_assessable(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Before the refresh the assessment refuses; after it, it answers."""
     from ....core.config import override_settings
 
@@ -79,7 +82,7 @@ def test_the_snapshot_written_at_filing_makes_retention_assessable(tmp_path: Pat
 
         # The state every profile is in until something records the facts.
         with pytest.raises(FileNotFoundError):
-            authority.assess(identity, now=_OBSERVED_AT)
+            authority.assess(identity, now=_OBSERVED_AT, authority=operation)
 
         refresh_filing_retention_snapshot(
             bucket_id=_BUCKET_ID,
@@ -87,7 +90,7 @@ def test_the_snapshot_written_at_filing_makes_retention_assessable(tmp_path: Pat
             observed_at=_OBSERVED_AT,
         )
 
-        assessment = authority.assess(identity, now=_OBSERVED_AT)
+        assessment = authority.assess(identity, now=_OBSERVED_AT, authority=operation)
 
     # A record filed weeks ago is inside its window, so the position is real
     # rather than an empty answer that happens not to raise.

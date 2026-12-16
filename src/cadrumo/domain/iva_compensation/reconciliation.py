@@ -508,7 +508,7 @@ def reconcile_iva_compensation_wallet(
     is_first_iva_period: bool = False,
     local_evidence_found_but_unusable: bool = False,
     local_calculation_refusal: IvaCompensationDecisionReason | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCompensationReconciliationDecision:
     """Return the :class:`IvaCompensationReconciliationDecision` for casilla ``110``.
 

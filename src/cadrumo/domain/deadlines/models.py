@@ -536,7 +536,7 @@ def is_ue_eee_country_code(
 def irnr_representante_fiscal_required_on_every_date(
     country_code: str | None,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool | None:
     """Return the representante fiscal requirement when the registry gives one answer for every date.
 

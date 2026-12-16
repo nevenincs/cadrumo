@@ -113,7 +113,7 @@ _ARTICLE_REFERENCE_SEPARATOR: Final[str] = ":art-"
 def registry_citation_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> CitationCatalogue:
     """Project the dated citation mapping fact into generic parser inputs."""
     from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact

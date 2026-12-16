@@ -630,7 +630,7 @@ def explain_out_of_plazo_warning(
     days_late = (today - closes_on).days
     prescription_boundary = shift_by_calendar_years(
         closes_on,
-        retention_floor_years(effective_date=today),
+        retention_floor_years(effective_date=today, authority=operation),
     )
     prescription_state = (
         "inside the ordinary four-year LGT arts. 66-67 prescription horizon"

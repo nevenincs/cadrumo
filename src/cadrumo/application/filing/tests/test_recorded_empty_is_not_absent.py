@@ -19,6 +19,7 @@ from uuid import UUID
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..retention import (
     FilingRetentionAuthority,
     try_record_filing_retention_snapshot,
@@ -30,7 +31,7 @@ _PROFILE_ID = UUID("2f8c6b41-9d05-4e73-a1c2-7b3e5d09f846")
 _OBSERVED_AT = datetime(2026, 8, 15, 12, 0, tzinfo=UTC)
 
 
-def test_absent_and_recorded_empty_are_distinguishable(tmp_path: Path) -> None:
+def test_absent_and_recorded_empty_are_distinguishable(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     """The assessment refuses on absence and answers on a recorded empty."""
     from ....core.config import override_settings
 
@@ -39,7 +40,7 @@ def test_absent_and_recorded_empty_are_distinguishable(tmp_path: Path) -> None:
 
         # Absent: nobody asked. This is what makes a swallowed write safe.
         with pytest.raises(FileNotFoundError):
-            authority.assess(_PROFILE_ID, now=_OBSERVED_AT)
+            authority.assess(_PROFILE_ID, now=_OBSERVED_AT, authority=operation)
 
         assert (
             try_record_filing_retention_snapshot(
@@ -51,7 +52,7 @@ def test_absent_and_recorded_empty_are_distinguishable(tmp_path: Path) -> None:
         )
 
         # Recorded empty: asked and answered. A real assessment, not a refusal.
-        assessment = authority.assess(_PROFILE_ID, now=_OBSERVED_AT)
+        assessment = authority.assess(_PROFILE_ID, now=_OBSERVED_AT, authority=operation)
 
     assert assessment.blocks_erase is False
     assert assessment.retained == ()
