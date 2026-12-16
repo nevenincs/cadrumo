@@ -84,7 +84,7 @@ def test_an_authenticated_read_returns_what_full_validation_returns(
             assert read == full.invoices[invoice_id]
             assert read.model_dump_json() == full.invoices[invoice_id].model_dump_json()
             assert fields_set(read) == fields_set(full.invoices[invoice_id])
-        assert trusted.values() == tuple(full.values())
+        assert trusted.values(authority=operation) == tuple(full.values())
 
 
 def test_an_absent_catalogue_reads_empty(tmp_path: Path) -> None:
@@ -150,7 +150,7 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
         with pytest.raises(
             (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
         ):
-            trusted.values()
+            trusted.values(authority=operation)
 
 
 def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_trusted(

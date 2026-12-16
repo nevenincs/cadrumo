@@ -20,7 +20,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.ledger_known_values import LedgerKnownValueKind
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.text_fold import fold_diacritics
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction
@@ -216,15 +216,14 @@ class _HeldParty:
 
 
 def _known_counterparties(
-    transactions: Iterable[Transaction],
-    invoices: StoredInvoiceCatalogue,
+    transactions: Iterable[Transaction], invoices: StoredInvoiceCatalogue, *, authority: GovernedFactSource
 ) -> tuple[tuple[KnownCounterparty, ...], bool]:
     """One row per invoice tax id and one per name no tax id can be joined to.
 
     A name under two tax ids stays two parties, and the movements with that name
     join neither: an offered tax id must be the only one the name can mean.
     """
-    by_tax_id, tax_ids_of, untaxed = _invoice_counterparties(invoices)
+    by_tax_id, tax_ids_of, untaxed = _invoice_counterparties(invoices, authority=authority)
     untaxed.extend(_movement_counterparties(transactions))
     by_name: dict[str, _HeldParty] = {}
     for name, used_on, country, state in untaxed:
@@ -255,13 +254,13 @@ def _known_counterparties(
 
 
 def _invoice_counterparties(
-    invoices: StoredInvoiceCatalogue,
+    invoices: StoredInvoiceCatalogue, *, authority: GovernedFactSource
 ) -> tuple[dict[str, _HeldParty], dict[str, set[str]], list[tuple[str, date, str | None, str | None]]]:
     """Collect invoice identities and the names that can unambiguously resolve to them."""
     by_tax_id: dict[str, _HeldParty] = {}
     tax_ids_of: dict[str, set[str]] = {}
     untaxed: list[tuple[str, date, str | None, str | None]] = []
-    for invoice in invoices.values():
+    for invoice in invoices.values(authority=authority):
         name = invoice.counterparty_name.strip()
         tax_id = (invoice.counterparty_tax_id or "").strip().upper()
         if not name or not tax_id:
@@ -335,12 +334,24 @@ class LedgerKnownValuesExecutor:
             return answer(catalogue)
 
     def _counterparties(
-        self, bucket_id: str, context: OperationExecutorContext, movements: tuple[Transaction, ...]
+        self,
+        bucket_id: str,
+        context: OperationExecutorContext,
+        movements: tuple[Transaction, ...],
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[tuple[KnownCounterparty, ...], bool]:
-        return self._from_invoices(bucket_id, context, lambda catalogue: _known_counterparties(movements, catalogue))
+        return self._from_invoices(
+            bucket_id, context, lambda catalogue: _known_counterparties(movements, catalogue, authority=authority)
+        )
 
     def _ledger_years(
-        self, bucket_id: str, context: OperationExecutorContext, movements: tuple[Transaction, ...]
+        self,
+        bucket_id: str,
+        context: OperationExecutorContext,
+        movements: tuple[Transaction, ...],
+        *,
+        authority: GovernedFactSource,
     ) -> tuple[int, ...]:
         """The years of the movements' filing dates and of the invoices' issue dates, oldest first."""
         return self._from_invoices(
@@ -348,13 +359,14 @@ class LedgerKnownValuesExecutor:
             context,
             lambda catalogue: tuple(
                 sorted(
-                    {_dated(row).year for row in movements} | {invoice.issued_at.year for invoice in catalogue.values()}
+                    {_dated(row).year for row in movements}
+                    | {invoice.issued_at.year for invoice in catalogue.values(authority=authority)}
                 )
             ),
         )
 
     def _read(
-        self, payload: LedgerKnownValuesRequest, context: OperationExecutorContext
+        self, payload: LedgerKnownValuesRequest, context: OperationExecutorContext, *, authority: GovernedFactSource
     ) -> LedgerKnownValuesProjection:
         kinds = frozenset(payload.kinds)
         bucket_id = str(payload.profile_id)
@@ -362,7 +374,7 @@ class LedgerKnownValuesExecutor:
         found: dict[str, object] = {}
         cut: list[LedgerKnownValueKind] = []
         if LedgerKnownValueKind.LEDGER_YEAR in kinds:
-            found["ledger_years"] = self._ledger_years(bucket_id, context, movements)
+            found["ledger_years"] = self._ledger_years(bucket_id, context, movements, authority=authority)
 
         def keep(kind: LedgerKnownValueKind, field: str, section: tuple[tuple[BaseModel, ...], bool]) -> None:
             found[field] = section[0]
@@ -373,7 +385,7 @@ class LedgerKnownValuesExecutor:
             keep(
                 LedgerKnownValueKind.COUNTERPARTY,
                 "counterparties",
-                self._counterparties(bucket_id, context, movements),
+                self._counterparties(bucket_id, context, movements, authority=authority),
             )
         self._keep_movement_texts(kinds, movements, keep)
         if LedgerKnownValueKind.ASSET_REFERENCE in kinds:
@@ -433,7 +445,11 @@ class LedgerKnownValuesExecutor:
             )
 
     async def execute(
-        self, request: OperationRequest[LedgerKnownValuesRequest], context: OperationExecutorContext
+        self,
+        request: OperationRequest[LedgerKnownValuesRequest],
+        context: OperationExecutorContext,
+        *,
+        authority: GovernedFactSource,
     ) -> str:
         """Publish the values as an encrypted no-effect result."""
         payload = request.payload
@@ -441,7 +457,9 @@ class LedgerKnownValuesExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_profile_operation_identity(request, context, payload.profile_id)
         await context.events.phase(LEDGER_KNOWN_VALUES_OPERATION_DEFINITION_ID)
-        return await capture_read_result(context, lambda: self._read(payload, context), task_name="ledger-known-values")
+        return await capture_read_result(
+            context, lambda: self._read(payload, context, authority=authority), task_name="ledger-known-values"
+        )
 
 
 def build_ledger_known_values_definition(ports: LedgerKnownValuesPorts) -> OperationDefinition:

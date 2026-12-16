@@ -308,7 +308,7 @@ class StoredInvoiceCatalogue:
         self,
         *,
         kind: InvoiceKind | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> tuple[Invoice, ...]:
         """Validate and return the stored invoices in catalogue order, optionally only those of ``kind``.
 
@@ -318,11 +318,7 @@ class StoredInvoiceCatalogue:
         read rather than dropping out of a filtered one. Every invoice
         validates inside one memoised registry pass, as a catalogue decode does.
         """
-        selected_authority = (
-            self._authority
-            if authority is None
-            else require_explicit_authority(authority, subject="StoredInvoiceCatalogue.values")
-        )
+        selected_authority = require_explicit_authority(authority, subject="StoredInvoiceCatalogue.values")
         selected: list[Invoice] = []
         with invoice_validation_pass(selected_authority) as memo:
             for invoice_id, record in self._records.items():

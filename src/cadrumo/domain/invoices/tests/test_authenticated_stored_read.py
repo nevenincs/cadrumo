@@ -152,9 +152,11 @@ def test_an_authenticated_read_equals_full_validation_of_the_same_bytes(
         assert read.model_dump_json() == expected.model_dump_json()
         assert fields_set(read) == fields_set(expected)
         assert trusted.get(invoice_id, authority=operation) == expected
-    assert trusted.values() == tuple(full.values())
+    assert trusted.values(authority=operation) == tuple(full.values())
     for kind in InvoiceKind:
-        assert trusted.values(kind=kind) == tuple(invoice for invoice in full.values() if invoice.kind is kind)
+        assert trusted.values(kind=kind, authority=operation) == tuple(
+            invoice for invoice in full.values() if invoice.kind is kind
+        )
 
 
 def test_the_rich_seed_reaches_the_facts_the_statute_seed_does_not(operation: GovernedFactSource) -> None:
@@ -302,13 +304,15 @@ def test_a_read_validates_only_the_invoices_it_returns(operation: GovernedFactSo
     )
 
     assert catalogue.require(issued_id, authority=operation).invoice_id == issued_id
-    assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED)] == [issued_id]
+    assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED, authority=operation)] == [
+        issued_id
+    ]
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
         catalogue.require(received_id, authority=operation)
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
-        catalogue.values()
+        catalogue.values(authority=operation)
     with pytest.raises(ValidationError, match="invoice must carry at least one line"):
-        catalogue.values(kind=InvoiceKind.RECEIVED)
+        catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
     assert catalogue.get("f" * 64, authority=operation) is None
 
 
@@ -319,7 +323,7 @@ def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out(operat
     catalogue = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation)
 
     with pytest.raises(ValidationError, match="kind must be an InvoiceKind"):
-        catalogue.values(kind=InvoiceKind.RECEIVED)
+        catalogue.values(kind=InvoiceKind.RECEIVED, authority=operation)
 
 
 def test_attributed_buckets_are_read_from_every_record_without_validation(operation: GovernedFactSource) -> None:

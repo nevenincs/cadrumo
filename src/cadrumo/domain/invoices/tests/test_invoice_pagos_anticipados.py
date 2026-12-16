@@ -206,7 +206,7 @@ def test_a_stored_partly_collected_advance_still_hydrates(operation: GovernedFac
     (inspected,) = decode_authenticated_invoice_catalogue(
         {stored_id: {**record, "invoice_id": stored_id}},
         authority=operation,
-    ).values()
+    ).values(authority=operation)
     decoded = load_invoice_catalogue(
         {"invoices": {stored_id: {**record, "invoice_id": stored_id}}},
         authority=operation,

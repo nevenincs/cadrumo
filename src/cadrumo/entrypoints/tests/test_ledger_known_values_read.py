@@ -232,7 +232,7 @@ def _read(operation: PinnedAuthorityOperation, *kinds: LedgerKnownValueKind) -> 
         operands=operands,
         authority_operation=operation,
     )
-    asyncio.run(executor.execute(request, cast(OperationExecutorContext, context)))
+    asyncio.run(executor.execute(request, cast(OperationExecutorContext, context), authority=operation))
     assert events.effects == [OperationEffect.NONE]
     (result,) = operands.stored
     assert isinstance(result, LedgerKnownValuesProjection)
