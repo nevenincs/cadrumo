@@ -6,10 +6,12 @@ import argparse
 import json
 import os
 import secrets
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from cadrumo.core.hashing import sha256_file
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from dev.acceptance.installed_cli import InstalledCli, InstalledCliError, authority_generation
 
 from .scenario import (
@@ -59,9 +61,14 @@ def run_seed(
     years: Sequence[int] | None = None,
     stages: Sequence[str] = ("ledger", "amortization", "withholding", "modelos"),
     carry_evidence: str = "none",
+    authority: GovernedFactSource,
 ) -> SeedReceipt:
-    """Seed ``years`` into ``run_dir/store`` and return the receipt, raising :class:`SeedError` on a refusal."""
-    selected_years = scenario_years() if years is None else years
+    """Seed ``years`` into ``run_dir/store`` and return the receipt, raising :class:`SeedError` on a refusal.
+
+    ``authority`` places the synthetic scenario's years; the installed CLI reads its own
+    published generation under ``authority_root``.
+    """
+    selected_years = scenario_years(authority=authority) if years is None else years
     cli = _open_cli(executable, authority_root=authority_root, run_dir=run_dir)
     receipt_path = run_dir / "seed-receipt.json"
     generation = authority_generation(authority_root)
@@ -82,14 +89,20 @@ def run_seed(
         artifact_dir=run_dir / "evidence",
         first_year=min(selected_years),
     )
-    seeder.profile()
+    stage_runs: dict[str, Callable[[int], None]] = {
+        "ledger": lambda year: seeder.ledger(year, authority=authority),
+        "amortization": lambda year: seeder.amortization(year, authority=authority),
+        "withholding": lambda year: seeder.withholding(year, authority=authority),
+        "modelos": seeder.modelos,
+    }
+    seeder.profile(authority=authority)
     carried = carried_years(selected_years, stages=stages, carry_evidence=carry_evidence)
     for year in selected_years:
         if year in carried:
-            seeder.carry_in(year)
-            seeder.carry_m303_compensation(year)
+            seeder.carry_in(year, authority=authority)
+            seeder.carry_m303_compensation(year, authority=authority)
         for stage in stages:
-            getattr(seeder, stage)(year)
+            stage_runs[stage](year)
     receipt.save(receipt_path)
     return receipt
 
@@ -101,20 +114,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--authority-root", required=True, type=Path)
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--years", type=int, nargs="+", default=None)
-    parser.add_argument("--stages", nargs="+", default=["ledger", "amortization", "withholding", "modelos"])
+    parser.add_argument(
+        "--stages",
+        nargs="+",
+        choices=("ledger", "amortization", "withholding", "modelos"),
+        default=["ledger", "amortization", "withholding", "modelos"],
+    )
     parser.add_argument("--carry-evidence", choices=("none", "synthetic_csv_register"), default="none")
     args = parser.parse_args(argv)
-    if args.years is None:
-        args.years = list(scenario_years())
     try:
-        receipt = run_seed(
-            executable=args.cli.resolve(),
-            authority_root=args.authority_root.resolve(),
-            run_dir=args.run_dir.resolve(),
-            years=args.years,
-            stages=args.stages,
-            carry_evidence=args.carry_evidence,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            receipt = run_seed(
+                executable=args.cli.resolve(),
+                authority_root=args.authority_root.resolve(),
+                run_dir=args.run_dir.resolve(),
+                years=list(scenario_years(authority=operation)) if args.years is None else args.years,
+                stages=args.stages,
+                carry_evidence=args.carry_evidence,
+                authority=operation,
+            )
     except (SeedError, InstalledCliError) as exc:
         print(f"seed stopped: {exc}")
         return 2

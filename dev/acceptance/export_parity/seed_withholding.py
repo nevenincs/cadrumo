@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .scenario import (
     ReceivedInvoice,
     WithholdingDuty,
@@ -20,13 +22,13 @@ from .seed_state import SeedState
 class WithholdingSeedStage(SeedState):
     """Own the installed seed withholding behavior."""
 
-    def withholding(self, year: int) -> None:
+    def withholding(self, year: int, *, authority: GovernedFactSource) -> None:
         """Capture independent withholding items while retaining explicit refusals."""
         stage = f"withholding:{year}"
         if not self._stage(stage):
             return
         settled = True
-        for item in build_year(year).received:
+        for item in build_year(year, authority=authority).received:
             if item.duty is WithholdingDuty.NONE or not self._pending(f"withholding-{item.key}"):
                 continue
             settled &= self._attempt(lambda item=item: self._withhold(year, item))

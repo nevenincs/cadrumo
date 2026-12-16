@@ -13,6 +13,7 @@ from typing import Any, override
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from dev.acceptance.installed_cli import InstalledCli
 
 from ..scenario import scenario_assets, scenario_years
@@ -25,8 +26,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _ALL_STAGES = ("ledger", "amortization", "withholding", "modelos")
 
 
-def _years() -> tuple[int, int]:
-    years = scenario_years()
+def _years(operation: PinnedAuthorityOperation) -> tuple[int, int]:
+    years = scenario_years(authority=operation)
     return years[-2], years[-1]
 
 
@@ -52,23 +53,29 @@ class _RecordingCli(InstalledCli):
         return {"status": "success", "result": {"provenance": "operator_seed"}}
 
 
-def _seeder(cli: InstalledCli, tmp_path: Path) -> Seeder:
+def _seeder(cli: InstalledCli, tmp_path: Path, operation: PinnedAuthorityOperation) -> Seeder:
     receipt_path = tmp_path / "seed-receipt.json"
     receipt = SeedReceipt.load(receipt_path) or SeedReceipt(
         scenario="test", authority_generation="test", executable_sha256="test", carry_evidence="synthetic_csv_register"
     )
     return Seeder(
-        cli, receipt=receipt, receipt_path=receipt_path, artifact_dir=tmp_path / "evidence", first_year=_years()[1]
+        cli,
+        receipt=receipt,
+        receipt_path=receipt_path,
+        artifact_dir=tmp_path / "evidence",
+        first_year=_years(operation)[1],
     )
 
 
-def test_the_honest_lane_carries_no_prior_year_evidence() -> None:
-    _prior_year, seeded_year = _years()
+def test_the_honest_lane_carries_no_prior_year_evidence(operation: PinnedAuthorityOperation) -> None:
+    _prior_year, seeded_year = _years(operation)
     assert carried_years((seeded_year,), stages=_ALL_STAGES, carry_evidence="none") == ()
 
 
-def test_the_synthetic_lane_carries_only_into_a_year_whose_predecessor_is_not_seeded() -> None:
-    prior_year, seeded_year = _years()
+def test_the_synthetic_lane_carries_only_into_a_year_whose_predecessor_is_not_seeded(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    prior_year, seeded_year = _years(operation)
     assert carried_years((seeded_year,), stages=_ALL_STAGES, carry_evidence="synthetic_csv_register") == (seeded_year,)
     assert carried_years((prior_year, seeded_year), stages=_ALL_STAGES, carry_evidence="synthetic_csv_register") == (
         prior_year,
@@ -76,12 +83,14 @@ def test_the_synthetic_lane_carries_only_into_a_year_whose_predecessor_is_not_se
     assert carried_years((seeded_year,), stages=("ledger",), carry_evidence="synthetic_csv_register") == ()
 
 
-def test_the_prior_fourth_quarter_compensation_is_declared_as_a_proven_zero(tmp_path: Path) -> None:
+def test_the_prior_fourth_quarter_compensation_is_declared_as_a_proven_zero(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     # The prior year's 4T is 879.90 a ingresar, so it leaves nothing to compensate: 0.00, not an absent value.
-    prior_year, seeded_year = _years()
+    prior_year, seeded_year = _years(operation)
     cli = _RecordingCli()
 
-    _seeder(cli, tmp_path).carry_m303_compensation(seeded_year)
+    _seeder(cli, tmp_path, operation).carry_m303_compensation(seeded_year, authority=operation)
 
     assert cli.calls == [
         (
@@ -100,12 +109,14 @@ def test_the_prior_fourth_quarter_compensation_is_declared_as_a_proven_zero(tmp_
     ]
 
 
-def test_a_resumed_seed_does_not_declare_the_opening_balance_twice(tmp_path: Path) -> None:
-    _prior_year, seeded_year = _years()
+def test_a_resumed_seed_does_not_declare_the_opening_balance_twice(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    _prior_year, seeded_year = _years(operation)
     first, resumed = _RecordingCli(), _RecordingCli()
-    _seeder(first, tmp_path).carry_m303_compensation(seeded_year)
+    _seeder(first, tmp_path, operation).carry_m303_compensation(seeded_year, authority=operation)
 
-    _seeder(resumed, tmp_path).carry_m303_compensation(seeded_year)
+    _seeder(resumed, tmp_path, operation).carry_m303_compensation(seeded_year, authority=operation)
 
     assert len(first.calls) == 1
     assert resumed.calls == []
@@ -147,11 +158,13 @@ class _LedgerCli(_RecordingCli):
         }
 
 
-def test_every_registered_asset_names_the_invoice_its_payment_holds_and_the_registers_digest(tmp_path: Path) -> None:
-    _prior_year, seeded_year = _years()
+def test_every_registered_asset_names_the_invoice_its_payment_holds_and_the_registers_digest(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    _prior_year, seeded_year = _years(operation)
     cli = _LedgerCli()
 
-    _seeder(cli, tmp_path).ledger(seeded_year)
+    _seeder(cli, tmp_path, operation).ledger(seeded_year, authority=operation)
 
     documents = [
         json.loads(str(payload))
@@ -160,7 +173,9 @@ def test_every_registered_asset_names_the_invoice_its_payment_holds_and_the_regi
     ]
     assert all(document["descriptor"] == {"name": "Parity element"} for document in documents)
     created = [document["revision"] for document in documents]
-    registered = {asset.asset_id for asset in scenario_assets() if asset.in_service.year <= seeded_year}
+    registered = {
+        asset.asset_id for asset in scenario_assets(authority=operation) if asset.in_service.year <= seeded_year
+    }
     assert {revision["asset_id"] for revision in created} == registered
     for revision in created:
         lineage = revision["acquisition"]

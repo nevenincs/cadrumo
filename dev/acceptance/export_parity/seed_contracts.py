@@ -8,6 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .scenario import (
     scenario_years,
 )
@@ -21,9 +23,9 @@ ACTOR: Final = "export-parity-seed"
 UNCHANGED_UPDATE: Final = "must change at least one ledger field"
 
 
-def profile_name() -> str:
+def profile_name(*, authority: GovernedFactSource) -> str:
     """Return the scenario profile identifier for the start year."""
-    return f"income-{scenario_years()[0]}"
+    return f"income-{scenario_years(authority=authority)[0]}"
 
 
 PERIODIC: Final = ("303", "130", "111", "115")

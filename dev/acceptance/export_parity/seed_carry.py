@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from .scenario import (
     QUARTERS,
     activity_year,
@@ -21,7 +23,7 @@ from .seed_state import SeedState
 class CarrySeedStage(SeedState):
     """Own the installed seed carry behavior."""
 
-    def carry_in(self, year: int) -> None:
+    def carry_in(self, year: int, *, authority: GovernedFactSource) -> None:
         """Import the prior year's Renta as a synthetic AEAT CSV register filing record.
 
         The lane that does not seed ``year - 1`` still needs the prior-year facts
@@ -58,8 +60,9 @@ class CarrySeedStage(SeedState):
         if self._pending(f"{stage}.import"):
             self.artifact_dir.mkdir(parents=True, exist_ok=True)
             manifest = self.artifact_dir / f"modelo-100-{prior}-synthetic-aeat-register.csv"
+            prior_net = money(activity_year(prior, authority=authority).net)
             manifest.write_text(
-                f"casilla_code;value\n0224;{money(activity_year(prior).net)}\n1384;0.00\n1387;0.00\n1390;0.00\n1391;0.00\n",
+                f"casilla_code;value\n0224;{prior_net}\n1384;0.00\n1387;0.00\n1390;0.00\n1391;0.00\n",
                 encoding="utf-8",
             )
             imported = self._result(
@@ -84,7 +87,7 @@ class CarrySeedStage(SeedState):
             self._complete(f"{stage}.import")
         self._done(stage)
 
-    def carry_m303_compensation(self, year: int) -> None:
+    def carry_m303_compensation(self, year: int, *, authority: GovernedFactSource) -> None:
         """Declare the Modelo 303 compensación the prior year's last quarter left pending.
 
         The first quarter of ``year`` reads that balance as its cuotas pendientes
@@ -99,7 +102,8 @@ class CarrySeedStage(SeedState):
             return
         prior, period = year - 1, QUARTERS[-1]
         if self._pending(f"{stage}.seed"):
-            seeded = self._result(m303_opening_balance_args(prior, period), stage=f"{stage}.seed")
+            seeded = self._result(m303_opening_balance_args(prior, period, authority=authority), stage=f"{stage}.seed")
+
             self._remember(f"iva-wallet:303:{prior}:{period}", seeded.get("provenance", ""))
             self._complete(f"{stage}.seed")
         self._done(stage)
