@@ -68,7 +68,8 @@ export type ProfileFieldEjercicioStatement = {
  * What the profile states for one question in the requested ejercicio.
  *
  * `value` is the stated choice token only when `state` is `declared`. An
- * undeclared answer is never read as either choice.
+ * undeclared answer states neither choice: an ejercicio with no election is
+ * imputed by accrual because the law says so (RIRPF art. 7.1).
  */
 export type ProfileImputationElectionAnswer = {
   state: ProfileImputationStatementState;
