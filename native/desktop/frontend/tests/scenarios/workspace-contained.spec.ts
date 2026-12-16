@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { openRailView } from "../support/railViews";
-import { messagesButton } from "../support/scenarioRail";
+import { messagesButton, openHomeTab } from "../support/scenarioRail";
 import {
   open,
   password,
@@ -64,27 +64,24 @@ test("signing in starts no TUI", async ({ page: target }) => {
 
 test("every view of the rail opens without a TUI", async ({ page: target }) => {
   await open(target, "signed-in");
-  const opened: string[] = [];
+  for (const tab of ["calendar", "aeat_sync"] as const) {
+    await openHomeTab(target, tab);
+    await staysClosed(target);
+  }
   for (const id of [
     "agent",
     "docs",
     "home",
     "profile",
-    "aeat-sync",
     "ledger",
     "declarations",
-    "calendar",
     "panel",
   ]) {
     const button = target.locator(`.rail [data-rail="${id}"]`);
-    if ((await button.count()) === 0) continue;
+    await expect(button, id).toHaveCount(1);
     await button.click();
-    opened.push(id);
     await staysClosed(target);
   }
-  // The scenario offers the profile's views; a run that found none of them
-  // proved nothing.
-  expect(opened).toEqual(expect.arrayContaining(["ledger", "declarations"]));
   for (const key of ["desktop.reference.title", "desktop.operations.title"]) {
     await openRailView(target, key);
     await staysClosed(target);

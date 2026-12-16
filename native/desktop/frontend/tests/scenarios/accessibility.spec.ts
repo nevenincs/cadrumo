@@ -2,6 +2,7 @@ import { openPanelTab, panelToggle } from "../support/panel";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { list, rulesIncomplete } from "../support/scenarioModelo";
@@ -324,10 +325,7 @@ const SURFACES: {
     name: "the filing calendar",
     scenario: "signed-in",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       await expect(
         target
           .getByRole("region", { name: label("desktop.calendar.title") })
@@ -341,10 +339,7 @@ const SURFACES: {
     scenario: "signed-in",
     extra: "&calendar=busy",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       const page = target.getByRole("region", {
         name: label("desktop.calendar.title"),
       });
@@ -362,10 +357,7 @@ const SURFACES: {
     scenario: "signed-in",
     reach: async (target) => {
       await target.setViewportSize({ width: 720, height: 900 });
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       const page = target.getByRole("region", {
         name: label("desktop.calendar.title"),
       });
@@ -379,10 +371,7 @@ const SURFACES: {
     name: "the filing calendar maximized, months and list, one chosen",
     scenario: "signed-in",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       // Maximized from its pane's own header.
       await target
         .locator('[data-dock-header="docs"]')
@@ -440,10 +429,7 @@ const SURFACES: {
     name: "a calendar that could not be read, and messages not known",
     scenario: "views-refused",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       await expect(
         target
           .getByRole("region", { name: label("desktop.calendar.title") })

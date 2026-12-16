@@ -7,7 +7,7 @@ import {
   password,
   submit,
 } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { calendarButton, openCalendar } from "../support/scenarioRail";
 
 // Where the keyboard goes as the filing calendar is shown, put aside, signed out of and replaced.
 
@@ -83,7 +83,7 @@ test("signing out from the calendar leaves the keyboard on its page", async ({
   page: target,
 }) => {
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -106,7 +106,7 @@ test("the calendar's own actions replace the documentation's while it is shown",
 }) => {
   await target.clock.install();
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await target
     .getByRole("button", { name: label("desktop.rail.search") })
     .click();
@@ -149,7 +149,7 @@ test("the calendar chosen while the console is maximized takes the keyboard", as
   page: target,
 }) => {
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHomeTab } from "../support/scenarioRail";
 
 // Every area that scrolls can be scrolled with the mouse alone. The window's
 // scrollbars are one rule (src/styles/base.css): a classic bar that takes
@@ -691,10 +692,12 @@ for (const size of SIZES) {
   }) => {
     test.setTimeout(240000);
     await open(page, size, "ledger");
-    await goTo(page, "calendar");
+    await openHomeTab(page, "calendar");
+    await settle(page, 800);
     await audit(page, `calendar ${tag}`);
     await open(page, size, "aeat-sync");
-    await goTo(page, "aeat-sync");
+    await openHomeTab(page, "aeat_sync");
+    await settle(page, 800);
     await page.locator("section.aeat-sync-page").first().waitFor();
     await auditTabs(page, `aeat sync ${tag}`, "section.aeat-sync-page");
   });

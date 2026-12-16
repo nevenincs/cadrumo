@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 test("calendar profile details are optional and the profile link opens the registered view", async ({
@@ -7,10 +8,7 @@ test("calendar profile details are optional and the profile link opens the regis
   await page.goto(
     "/scenarios.html?scenario=user-profile&latency=0&bar=off&lang=en",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   const calendar = page.locator(".calendar-page");
   await expect(
     calendar.getByText(label("desktop.profile.notice.incomplete")),
@@ -68,10 +66,7 @@ test("calendar evidence remains visible when the profile is complete", async ({
   await page.goto(
     "/scenarios.html?scenario=user-profile&calendar=evidence&latency=0&bar=off&lang=en",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   const calendar = page.locator(".calendar-page");
   await expect(
     calendar.getByText(label("desktop.profile.notice.incomplete")),
@@ -103,10 +98,7 @@ test("missing fields remain attention even when setup is complete, and collapse 
   await page.goto(
     "/scenarios.html?scenario=user-profile&calendar=ahead&latency=0&bar=off&lang=en",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   const calendar = page.locator(".calendar-page");
   await expect(
     calendar.getByText(label("desktop.profile.notice.incomplete")),
@@ -138,10 +130,7 @@ test("an undeclared taxpayer model names every missing fact at once, by the prof
   await page.goto(
     "/scenarios.html?scenario=user-profile&calendar=undeclared_taxpayer&latency=0&bar=off&lang=en",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   const calendar = page.locator(".calendar-page");
   await calendar
     .getByRole("button", { name: label("desktop.profile.notice.show_details") })
@@ -169,10 +158,7 @@ test("each missing fact links to its own field: the profile opens with that fiel
   await page.goto(
     "/scenarios.html?scenario=user-profile&calendar=undeclared_taxpayer&latency=0&bar=off&lang=en",
   );
-  await page
-    .locator(".rail")
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   const calendar = page.locator(".calendar-page");
   await calendar
     .getByRole("button", { name: label("desktop.profile.notice.show_details") })

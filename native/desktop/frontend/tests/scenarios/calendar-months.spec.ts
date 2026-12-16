@@ -2,7 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { paneWidth } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar } from "../support/scenarioRail";
 import { list } from "../support/scenarioModelo";
 import {
   showCalendar,
@@ -40,15 +40,17 @@ test("the calendar's months draw each filing window across the days it is open",
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
   const months = page.locator(".calendar-month");
   await expect(months.first()).toBeAttached();
-  expect(await page.evaluate((element) => element.scrollTop)).toBeGreaterThan(
-    100,
-  );
+  expect(
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => element.scrollTop),
+  ).toBeGreaterThan(100);
   await expect(months.first().getByRole("heading")).not.toBeInViewport();
   // Every month of the range that was read, each under its own name.
   await expect(months).toHaveCount(12);
@@ -138,11 +140,17 @@ test("the calendar's months draw each filing window across the days it is open",
   // Pressed, a part that is only for the eye chooses the obligation and
   // leaves the keyboard on the part that is its stop, the view unmoved.
   await window303.first().scrollIntoViewIfNeeded();
-  const before = await page.evaluate((element) => element.scrollTop);
+  const before = await page
+    .locator(".calendar-scroll")
+    .evaluate((element) => element.scrollTop);
   await window303.first().click();
   await expect(window303.last()).toHaveAttribute("aria-pressed", "true");
   await expect(window303.last()).toBeFocused();
-  expect(await page.evaluate((element) => element.scrollTop)).toBe(before);
+  expect(
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => element.scrollTop),
+  ).toBe(before);
   await window303.last().click();
   await expect(window303.last()).toHaveAttribute("aria-pressed", "false");
   // Windows open over the same days each keep a row of their own.
@@ -245,7 +253,7 @@ test("a maximized calendar shows the months and the list together, and one marks
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -548,7 +556,7 @@ test("the calendar says what its marks are, and has a way back to where it stand
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -609,14 +617,20 @@ test("the calendar says what its marks are, and has a way back to where it stand
     `.calendar-month[data-month="${fixtureMonth(10)}"] h2`,
   );
   await expect(october).toBeInViewport();
-  const opened = await page.evaluate((element) => element.scrollTop);
-  await page.evaluate((element) => {
+  const opened = await page
+    .locator(".calendar-scroll")
+    .evaluate((element) => element.scrollTop);
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect(october).not.toBeInViewport();
   await back.click();
   await expect(october).toBeInViewport();
-  expect(await page.evaluate((element) => element.scrollTop)).toBe(opened);
+  expect(
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => element.scrollTop),
+  ).toBe(opened);
   await expect(back).toBeFocused();
   // In the list it goes to the list's own mark for today, and the key to
   // the months' marks is put away with the months.
@@ -625,7 +639,7 @@ test("the calendar says what its marks are, and has a way back to where it stand
     .click();
   await expect(key).toHaveCount(0);
   const mark = page.getByRole("separator");
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect(mark).not.toBeInViewport();
@@ -638,7 +652,7 @@ test("the calendar says what its marks are, and has a way back to where it stand
     .click();
   const aside = page.locator(".calendar-aside");
   await expect(aside).toBeVisible();
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await aside.evaluate((element) => {
@@ -672,7 +686,9 @@ test("the calendar says what its marks are, and has a way back to where it stand
   // The page keeps room for a scrollbar whether or not it has one, so a
   // month drawn whole cannot change the page's width by making it scroll.
   expect(
-    await page.evaluate((element) => getComputedStyle(element).scrollbarGutter),
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => getComputedStyle(element).scrollbarGutter),
   ).toBe("stable");
 });
 
@@ -680,7 +696,7 @@ test("the arrow keys go from one obligation to the next among the months", async
   page: target,
 }) => {
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -722,10 +738,14 @@ test("the arrow keys go from one obligation to the next among the months", async
   await target.keyboard.press("Enter");
   await expect(stops.first()).toHaveAttribute("aria-pressed", "true");
   // From the page itself the arrows still scroll it.
-  await page.focus();
-  const before = await page.evaluate((element) => element.scrollTop);
+  await page.locator(".calendar-scroll").focus();
+  const before = await page
+    .locator(".calendar-scroll")
+    .evaluate((element) => element.scrollTop);
   await target.keyboard.press("ArrowDown");
   await expect
-    .poll(() => page.evaluate((element) => element.scrollTop))
+    .poll(() =>
+      page.locator(".calendar-scroll").evaluate((element) => element.scrollTop),
+    )
     .toBeGreaterThan(before);
 });

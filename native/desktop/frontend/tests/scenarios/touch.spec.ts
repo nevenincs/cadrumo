@@ -66,6 +66,16 @@ test("the pointer is coarse and every control is finger sized", async ({
   }
 });
 
+async function tapCalendar(target: Page, language = "en") {
+  await target.locator('[data-rail="home"]').tap();
+  await target
+    .getByRole("tab", {
+      name: label("desktop.home.tabs.calendar", {}, language),
+      exact: true,
+    })
+    .tap();
+}
+
 // In the source language and in the one with the longest words.
 for (const language of ["en", "hu"])
   test(`the log keeps room for its records on a small screen (${language})`, async ({
@@ -105,13 +115,8 @@ for (const language of ["en", "hu"])
     await target.goto(
       `/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=${language}`,
     );
-    // By its own name in the language shown.
-    await target
-      .getByRole("button", {
-        name: label("desktop.calendar.title", {}, language),
-        exact: true,
-      })
-      .tap();
+    // By its own name in the language shown: Home's tab for it.
+    await tapCalendar(target, language);
     const page = target.locator(".calendar-page");
     // Each face in turn: the months, where every window is a control, a
     // window of one day among them; then the list.
@@ -170,7 +175,8 @@ for (const language of ["en", "hu"])
     // within a fingertip of the line between the panes is given to that
     // line by the browser, and moves it.
     const from = box.y + box.height - 80;
-    const before = await page.evaluate((element) => element.scrollTop);
+    const scroller = page.locator(".calendar-scroll");
+    const before = await scroller.evaluate((element) => element.scrollTop);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) =>
       client.send("Input.dispatchTouchEvent", {
         type,
@@ -181,7 +187,7 @@ for (const language of ["en", "hu"])
       await touch("touchMove", from - step * 12);
     await touch("touchEnd", from - 120);
     await expect
-      .poll(() => page.evaluate((element) => element.scrollTop), {
+      .poll(() => scroller.evaluate((element) => element.scrollTop), {
         message: language,
       })
       .toBeGreaterThan(before + 60);
@@ -194,9 +200,7 @@ test("a crowded month's controls fit a finger, and its count opens it", async ({
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&calendar=busy",
   );
-  await target
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .tap();
+  await tapCalendar(target);
   const page = target.locator(".calendar-page");
   const january = page.locator(
     `.calendar-month[data-month="${fixtureMonth(1, 1)}"]`,

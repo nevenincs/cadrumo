@@ -10,6 +10,7 @@ test("a window the host reloaded after its page process ended says it recovered 
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=reloaded`);
+  await page.locator(".window-status-chip").click();
   const notice = page.locator('[data-slot="window-recovery"]');
   // Literal English, so a missing catalogue key (shown as the key) fails.
   await expect(notice).toHaveText(
@@ -34,6 +35,7 @@ test("a window that failed again soon after a reload tells the person to restart
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=failed`);
+  await page.locator(".window-status-chip").click();
   const notice = page.locator('[data-slot="window-recovery"]');
   await expect(notice).toHaveText(
     "The window stopped again soon after it was reloaded. Restart Cadrumo.",

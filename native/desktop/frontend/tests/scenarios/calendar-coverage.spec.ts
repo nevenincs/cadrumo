@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHomeTab } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 async function openCalendar(
@@ -10,10 +11,7 @@ async function openCalendar(
   await page.goto(
     `/scenarios.html?scenario=${scenario}&latency=0&lang=${locale}${extra}`,
   );
-  await page
-    .getByRole("navigation", { name: label("desktop.rail.label", {}, locale) })
-    .getByRole("button", { name: label("desktop.calendar.title", {}, locale) })
-    .click();
+  await openHomeTab(page, "calendar", locale);
   return page.getByRole("region", {
     name: label("desktop.calendar.title", {}, locale),
   });

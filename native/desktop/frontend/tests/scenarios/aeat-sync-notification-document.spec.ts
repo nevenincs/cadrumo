@@ -19,14 +19,14 @@ async function open(target: Page) {
   await expect(page).toBeVisible();
   await page
     .getByRole("button", {
-      name: label("desktop.aeat_sync.bring_all"),
+      name: label("desktop.aeat_sync.get"),
       exact: true,
     })
     .click();
   const dialog = target.getByRole("dialog");
   await dialog
     .getByRole("button", {
-      name: label("desktop.aeat_sync.update"),
+      name: label("desktop.aeat_sync.get"),
       exact: true,
     })
     .click();

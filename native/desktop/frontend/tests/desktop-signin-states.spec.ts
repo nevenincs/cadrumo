@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openCalendar } from "./support/scenarioRail";
 import { label } from "./support/strings";
 import { signInHost, signInState } from "./support/desktopShell";
 
@@ -477,7 +478,7 @@ test("the desktop host reads the profile's calendar and message counts", async (
   await expect(messages).toBeVisible();
   // The count the host passes on, and nothing of the rows behind it.
   await expect(messages).toContainText("2");
-  await target.locator('[data-rail="calendar"]').click();
+  await openCalendar(target);
   const page = target.locator(".calendar-page");
   await expect(page).toBeVisible();
   await expect(page).toContainText("303");

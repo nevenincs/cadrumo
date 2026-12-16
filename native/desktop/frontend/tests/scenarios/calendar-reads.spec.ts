@@ -8,7 +8,11 @@ import {
   submit,
   calls,
 } from "../support/scenarioShell";
-import { calendarButton, messagesButton } from "../support/scenarioRail";
+import {
+  calendarButton,
+  messagesButton,
+  openCalendar,
+} from "../support/scenarioRail";
 import { list } from "../support/scenarioModelo";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
 import { FIXTURE_CALENDAR } from "../../src/dev/fixtures/calendar";
@@ -184,7 +188,7 @@ test("a calendar read again after a sign-out opens on the current month, as the 
 }) => {
   await target.setViewportSize({ width: 1280, height: 640 });
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -192,7 +196,9 @@ test("a calendar read again after a sign-out opens on the current month, as the 
     `.calendar-month[data-month="${fixtureMonth(10)}"] h2`,
   );
   await expect(october).toBeInViewport();
-  const first = await page.evaluate((element) => element.scrollTop);
+  const first = await page
+    .locator(".calendar-scroll")
+    .evaluate((element) => element.scrollTop);
   expect(first).toBeGreaterThan(100);
   // Something is chosen, and then the profile is signed out.
   const chosen = page
@@ -216,7 +222,11 @@ test("a calendar read again after a sign-out opens on the current month, as the 
   await password(target).fill("demo");
   await submit(target).click();
   await expect(october).toBeInViewport();
-  expect(await page.evaluate((element) => element.scrollTop)).toBe(first);
+  expect(
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => element.scrollTop),
+  ).toBe(first);
   // Nothing made of the page before is carried into the new sign-in.
   await expect(chosen).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("[data-selected]")).toHaveCount(0);
@@ -229,7 +239,7 @@ test("a calendar left on screen past midnight is read again for the new day", as
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -324,7 +334,7 @@ test("views-refused: a read that fails is said, never drawn as an empty calendar
   page: target,
 }) => {
   await open(target, "views-refused");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -368,7 +378,7 @@ test("unsupported: where sign-in is the TUI's, the calendar is asked for and sho
   page: target,
 }) => {
   await open(target, "unsupported");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -378,7 +388,7 @@ test("unsupported: where sign-in is the TUI's, the calendar is asked for and sho
 
 test("empty: a calendar with nothing due says so", async ({ page: target }) => {
   await open(target, "empty");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -390,7 +400,7 @@ test("no-views: a host that offers no profile views shows no way into one", asyn
   page: target,
 }) => {
   await open(target, "no-views");
-  await expect(calendarButton(target)).toHaveCount(0);
+  await expect(target.locator('[data-rail="home"]')).toHaveCount(0);
   await expect(messagesButton(target)).toHaveCount(0);
   await target
     .getByRole("button", { name: label("desktop.rail.search") })

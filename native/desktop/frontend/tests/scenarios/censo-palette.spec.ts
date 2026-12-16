@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 
@@ -6,13 +7,7 @@ async function openApp(page: Page, scenario = "censo-ready") {
   await page.goto(`/scenarios.html?scenario=${scenario}&latency=0&bar=off`);
   await expect(page.locator(".rail")).toBeVisible();
   // Any page but the profile: the census pull is asked for from there.
-  await page
-    .locator(".rail")
-    .getByRole("button", {
-      name: label("desktop.calendar.title"),
-      exact: true,
-    })
-    .click();
+  await openCalendar(page);
   await expect(page.locator(".user-profile-page")).not.toBeVisible();
 }
 
@@ -165,13 +160,7 @@ test("choosing it after leaving a review reads that pull first and starts no sec
   });
   await expect(review).toBeVisible();
   // Leaving the profile page loses sight of the pull, not the pull.
-  await page
-    .locator(".rail")
-    .getByRole("button", {
-      name: label("desktop.calendar.title"),
-      exact: true,
-    })
-    .click();
+  await openCalendar(page);
   await page
     .getByRole("button", { name: label("desktop.navigation.leave.discard") })
     .click();

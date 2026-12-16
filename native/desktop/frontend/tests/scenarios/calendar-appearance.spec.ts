@@ -2,7 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { paneWidth } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar } from "../support/scenarioRail";
 import { BUSY_DAY, calendarReads } from "../support/scenarioCalendar";
 import { fixtureMonth, fixtureYear } from "../../src/dev/fixtureDates";
 
@@ -43,9 +43,9 @@ test("a short page keeps only the calendar's controls in view, a tall one its wh
   // sentence about where the page comes from stay with the controls.
   await target.setViewportSize({ width: 1280, height: 1000 });
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await expect(page).toHaveAttribute("data-head", "whole");
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect(page.locator(".calendar-standing")).toBeInViewport();
@@ -54,7 +54,7 @@ test("a short page keeps only the calendar's controls in view, a tall one its wh
   // stay, and the rest of the head scrolls with the page.
   await target.setViewportSize({ width: 1280, height: 500 });
   await expect(page).toHaveAttribute("data-head", "controls");
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect(page.locator(".calendar-controls")).toBeInViewport();
@@ -99,7 +99,7 @@ for (const scheme of ["light", "dark"] as const)
     }, scheme);
     await target.clock.setFixedTime(BUSY_DAY);
     await open(target, "signed-in", "&calendar=busy");
-    await calendarButton(target).click();
+    await openCalendar(target);
     const page = target.getByRole("region", {
       name: label("desktop.calendar.title"),
     });
@@ -179,7 +179,7 @@ test("with the system's colours forced, the calendar still shows its day, its st
   await target.emulateMedia({ forcedColors: "active" });
   await target.clock.setFixedTime(BUSY_DAY);
   await open(target, "signed-in", "&calendar=busy");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await target
     .locator('[data-dock-header="docs"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
@@ -268,7 +268,7 @@ test("a crowded month shows each week's nearest deadlines and counts the rest, a
   await open(target, "signed-in", "&calendar=busy");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });

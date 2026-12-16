@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { profileStated } from "../support/profileFixture";
 import { open, band, row, save, aeatEditor } from "../support/userProfilePage";
@@ -15,7 +16,9 @@ test("Censo checks saved prerequisites and sets up the missing identity in the o
   );
   await expect(
     region.getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
       exact: true,
     }),
   ).toHaveCount(0);
@@ -200,9 +203,7 @@ test("the profile page reads a pull it was left from before it offers another", 
   await pull.click();
   await expect(review).toBeVisible();
   const rail = page.locator(".rail");
-  await rail
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   await page
     .getByRole("button", { name: label("desktop.navigation.leave.discard") })
     .click();

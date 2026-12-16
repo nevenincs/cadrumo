@@ -2,7 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { paneWidth, seedLayout } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar } from "../support/scenarioRail";
 import {
   BUSY_DAY,
   showCalendar,
@@ -22,7 +22,7 @@ test("the months come back to the month the reader left them on, in a pane and b
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -31,7 +31,7 @@ test("the months come back to the month the reader left them on, in a pane and b
   await expect(heading(fixtureMonth(10))).toBeInViewport();
   // The reader scrolls on to January, which begins a row of months in a
   // pane and beside the list alike.
-  await page.evaluate(
+  await page.locator(".calendar-scroll").evaluate(
     (element, key) => {
       const month = element.querySelector(`[data-month="${key}"]`);
       if (!month) throw new Error("no January");
@@ -79,7 +79,7 @@ test("the way back to today is offered only once the reader has left it", async 
   page: target,
 }) => {
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -89,7 +89,7 @@ test("the way back to today is offered only once the reader has left it", async 
   // The calendar opens where it stands: there is nowhere to go back to.
   await expect(heading(fixtureMonth(10))).toBeInViewport();
   await expect(toToday).toHaveAttribute("aria-disabled", "true");
-  await page.evaluate(
+  await page.locator(".calendar-scroll").evaluate(
     (element, key) => {
       const month = element.querySelector(`[data-month="${key}"]`);
       if (!month) throw new Error("no January");
@@ -115,14 +115,14 @@ test("the reader's month does not drift however often the months are laid out an
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
   const head = target.locator('[data-dock-header="docs"]');
   // How far under the head a month's name sits.
   const under = (month: string) =>
-    page.evaluate((element, key) => {
+    page.locator(".calendar-scroll").evaluate((element, key) => {
       const kept =
         element.querySelector<HTMLElement>(".calendar-head")?.offsetHeight ||
         element.querySelector<HTMLElement>(".calendar-controls")
@@ -140,7 +140,7 @@ test("the reader's month does not drift however often the months are laid out an
   // Not the last row at any width the page is drawn at: a page cannot
   // scroll its last row above its own end.
   const toJanuary = () =>
-    page.evaluate(
+    page.locator(".calendar-scroll").evaluate(
       (element, key) => {
         const month = element.querySelector(`[data-month="${key}"]`);
         if (!month) throw new Error("no January");
@@ -219,7 +219,7 @@ test("the reader's month does not drift however often the months are laid out an
   // A reader at the very start stays at the very start, whatever the head
   // above the months comes to measure at each width. The scroll is the
   // reader's once the page has been told of it, a frame later.
-  await page.evaluate(
+  await page.locator(".calendar-scroll").evaluate(
     (element) =>
       new Promise<void>((done) => {
         element.addEventListener("scroll", () => done(), { once: true });
@@ -229,9 +229,15 @@ test("the reader's month does not drift however often the months are laid out an
   for (const width of [1300, 900, 700, 1100, 1600]) {
     await target.setViewportSize({ width, height: 900 });
     await expect
-      .poll(() => page.evaluate((element) => element.scrollTop), {
-        message: `at ${width}`,
-      })
+      .poll(
+        () =>
+          page
+            .locator(".calendar-scroll")
+            .evaluate((element) => element.scrollTop),
+        {
+          message: `at ${width}`,
+        },
+      )
       .toBe(0);
   }
 
@@ -273,7 +279,7 @@ test("the reader's month does not drift however often the months are laid out an
   await page
     .getByRole("radio", { name: label("desktop.calendar.view_list") })
     .click();
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = 0;
   });
   await head
@@ -286,7 +292,11 @@ test("the reader's month does not drift however often the months are laid out an
     .getByRole("button", { name: label("desktop.dock.restore") })
     .click();
   await expect(aside).toHaveCount(0);
-  expect(await page.evaluate((element) => element.scrollTop)).toBe(0);
+  expect(
+    await page
+      .locator(".calendar-scroll")
+      .evaluate((element) => element.scrollTop),
+  ).toBe(0);
 });
 
 test("a choice that moves another obligation's stop takes the keyboard to the new stop", async ({
@@ -295,7 +305,7 @@ test("a choice that moves another obligation's stop takes the keyboard to the ne
   await target.clock.setFixedTime(BUSY_DAY);
   await target.setViewportSize({ width: 1600, height: 900 });
   await open(target, "signed-in", "&calendar=busy");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await target
     .locator('[data-dock-header="docs"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
@@ -337,7 +347,7 @@ test("a choice that moves another obligation's stop takes the keyboard to the ne
   // that is now only for the eye.
   await other.focus();
   // With February scrolled out of view below.
-  await page.evaluate((element) => {
+  await page.locator(".calendar-scroll").evaluate((element) => {
     const held = document.activeElement as HTMLElement;
     element.scrollTop +=
       held.getBoundingClientRect().bottom -
@@ -373,7 +383,7 @@ test("a calendar brought back keeps a place the reader scrolled away from their 
 }) => {
   await target.setViewportSize({ width: 1600, height: 700 });
   await open(target, "signed-in");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await target
     .locator('[data-dock-header="docs"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
@@ -406,7 +416,7 @@ test("a calendar brought back keeps a place the reader scrolled away from their 
         }),
       top,
     );
-  const monthsAt = await scrolledTo(page, "end");
+  const monthsAt = await scrolledTo(page.locator(".calendar-scroll"), "end");
   expect(monthsAt).toBeGreaterThan(200);
   await expect(chosen).not.toBeInViewport();
   const listAt = await scrolledTo(aside, 60);
@@ -419,7 +429,11 @@ test("a calendar brought back keeps a place the reader scrolled away from their 
   await expect(aside).toBeVisible();
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   expect(
-    Math.abs((await page.evaluate((element) => element.scrollTop)) - monthsAt),
+    Math.abs(
+      (await page
+        .locator(".calendar-scroll")
+        .evaluate((element) => element.scrollTop)) - monthsAt,
+    ),
   ).toBeLessThanOrEqual(1);
   expect(
     Math.abs((await aside.evaluate((element) => element.scrollTop)) - listAt),
@@ -434,7 +448,7 @@ test("a list brought back in a pane is where it was left, though something is ch
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -455,7 +469,7 @@ test("a list brought back in a pane is where it was left, though something is ch
   await expect(row).toHaveAttribute("aria-current", "true");
   // The reader goes to the start of the list, away from what they chose.
   for (const left of [0, 40]) {
-    await page.evaluate(
+    await page.locator(".calendar-scroll").evaluate(
       (element, to) =>
         new Promise<void>((done) => {
           if (element.scrollTop === to) return done();
@@ -474,7 +488,9 @@ test("a list brought back in a pane is where it was left, though something is ch
     await expect(list).toBeChecked();
     await expect(row).toHaveAttribute("aria-current", "true");
     expect(
-      await page.evaluate((element) => element.scrollTop),
+      await page
+        .locator(".calendar-scroll")
+        .evaluate((element) => element.scrollTop),
       `left at ${left}`,
     ).toBe(left);
   }
@@ -488,7 +504,7 @@ test("a month that makes the page scroll when drawn whole does not change the pa
   // scrolling until one is whole.
   await target.setViewportSize({ width: 1600, height: 1600 });
   await open(target, "signed-in", "&calendar=busy");
-  await calendarButton(target).click();
+  await openCalendar(target);
   await target
     .locator('[data-dock-header="docs"]')
     .getByRole("button", { name: label("desktop.dock.expand") })
@@ -498,7 +514,7 @@ test("a month that makes the page scroll when drawn whole does not change the pa
   });
   await expect(page.locator(".calendar-aside")).toBeVisible();
   const measure = () =>
-    page.evaluate((element) => ({
+    page.locator(".calendar-scroll").evaluate((element) => ({
       width: element.clientWidth,
       scrolls: element.scrollHeight > element.clientHeight,
     }));
@@ -530,9 +546,11 @@ test("a month that makes the page scroll when drawn whole does not change the pa
   await showCalendar(target);
   await expect(page).toContainText(label("desktop.calendar.empty"));
   expect(
-    await page.evaluate(
-      (element) => (element as HTMLElement).offsetWidth - element.clientWidth,
-    ),
+    await page
+      .locator(".calendar-scroll")
+      .evaluate(
+        (element) => (element as HTMLElement).offsetWidth - element.clientWidth,
+      ),
   ).toBe(0);
 });
 
@@ -544,7 +562,7 @@ test("a reader inside a month taller than the page is kept on that month", async
   await open(target, "signed-in", "&calendar=busy");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -555,22 +573,24 @@ test("a reader inside a month taller than the page is kept on that month", async
   // Deep inside January: its name is far above the view and the next row
   // of months is still below it.
   const top = () =>
-    page.evaluate(
-      (element, key) =>
-        Math.round(
-          (element
-            .querySelector(`[data-month="${key}"]`)
-            ?.getBoundingClientRect().top ?? 0) -
-            element.getBoundingClientRect().top -
-            (element.querySelector<HTMLElement>(".calendar-head")
-              ?.offsetHeight ||
-              element.querySelector<HTMLElement>(".calendar-controls")
+    page
+      .locator(".calendar-scroll")
+      .evaluate(
+        (element, key) =>
+          Math.round(
+            (element
+              .querySelector(`[data-month="${key}"]`)
+              ?.getBoundingClientRect().top ?? 0) -
+              element.getBoundingClientRect().top -
+              (element.querySelector<HTMLElement>(".calendar-head")
                 ?.offsetHeight ||
-              0),
-        ),
-      fixtureMonth(1, 1),
-    );
-  await page.evaluate(
+                element.querySelector<HTMLElement>(".calendar-controls")
+                  ?.offsetHeight ||
+                0),
+          ),
+        fixtureMonth(1, 1),
+      );
+  await page.locator(".calendar-scroll").evaluate(
     (element, key) =>
       new Promise<void>((done) => {
         const month = element.querySelector(`[data-month="${key}"]`);
@@ -609,7 +629,7 @@ test("a calendar put away and brought back is as it was left", async ({
   await open(target, "signed-in", "&calendar=busy");
   // Beside another pane, the calendar has a pane's width.
   await paneWidth(target);
-  await calendarButton(target).click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
@@ -636,7 +656,7 @@ test("a calendar put away and brought back is as it was left", async ({
       },
       fixtureMonth(2, 1),
     );
-  await page.evaluate(
+  await page.locator(".calendar-scroll").evaluate(
     (element, key) => {
       const month = element.querySelector(`[data-month="${key}"]`);
       if (!month) throw new Error("no February");

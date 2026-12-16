@@ -12,6 +12,7 @@ test("a session waiting for the saved sign-in says it reconnects and signs nobod
   page,
 }) => {
   await page.goto("/scenarios.html?scenario=reconnecting&latency=0&bar=off");
+  await page.locator(".window-status-chip").click();
   const reconnecting = page.locator(notice);
   await expect(reconnecting).toBeVisible();
   await expect(reconnecting).toContainText(
@@ -102,6 +103,7 @@ test("a password form put aside is opened again from the notice", async ({
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await page.locator(".window-status-chip").click();
   const reconnecting = page.locator(notice);
   await expect(reconnecting).toBeVisible();
   await reconnecting

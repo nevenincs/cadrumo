@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHomeTab } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 // The packaged window's audit of the rail pages, measured the same way in the
@@ -637,7 +638,12 @@ for (const size of SIZES) {
     page: target,
   }) => {
     await open(target, size, "aeat-sync");
-    await openRailPage(target, "aeat-sync", "section.aeat-sync-page");
+    await openHomeTab(target, "aeat_sync");
+    await expect(
+      target.locator("section.aeat-sync-page").first(),
+    ).toBeVisible();
+    // The page settles (its read, its first layout) before it is measured.
+    await target.waitForTimeout(700);
     await measureAndJudge(target, {
       page: "aeat-sync",
       size,
