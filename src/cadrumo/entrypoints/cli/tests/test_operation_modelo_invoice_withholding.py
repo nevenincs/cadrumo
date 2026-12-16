@@ -300,7 +300,6 @@ def test_aggregate_cli_invoice_route_uses_worker_summary_without_ambient_authori
         year=2025,
         period="1T",
         received_invoice_retencion=[evidence.model_dump_json()],
-        authority=_pinned_authority,
     )
 
     assert len(calls) == 1

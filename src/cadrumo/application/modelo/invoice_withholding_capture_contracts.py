@@ -161,9 +161,10 @@ class ModeloInvoiceWithholdingCaptureProjection(BaseModel):
     period: PublicPeriod
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate ``modelo`` as an invoice-evidenced withholding modelo against ``authority``."""
+        """Validate a captured ``modelo`` as an invoice-evidenced withholding modelo against ``authority``."""
         selected = require_explicit_authority(authority, subject="ModeloInvoiceWithholdingCaptureProjection")
-        require_invoice_evidence_modelo(self.modelo, authority=selected)
+        if self.outcome == "captured":
+            require_invoice_evidence_modelo(self.modelo, authority=selected)
         return self
 
     provider: Literal[PerModeloAggregationContributor.RETENCIONES] | None = None
@@ -177,6 +178,7 @@ class ModeloInvoiceWithholdingCaptureProjection(BaseModel):
         min_length=1,
         max_length=len(InvoiceRetencionProjectionDefect),
     )
+    refusal_accepted_modelos: tuple[str, ...] | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _outcome_shape(self) -> Self:
@@ -207,6 +209,7 @@ def _require_captured_projection_shape(projection: ModeloInvoiceWithholdingCaptu
     if (
         projection.refusal_reason is not None
         or projection.refusal_defects is not None
+        or projection.refusal_accepted_modelos is not None
         or any(value is None for value in captured_fields)
     ):
         raise ValueError("captured result requires aggregate and withholding-window summary fields")

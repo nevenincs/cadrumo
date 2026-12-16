@@ -95,20 +95,9 @@ def invoice_evidence_modelos(*, authority: GovernedFactSource) -> frozenset[str]
 
 def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource) -> str:
     """Return ``value`` unless the authority's routing says a received invoice cannot evidence it."""
-    if authority is not None:
-        if value not in invoice_evidence_modelos(authority=authority):
-            raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
-        return value
-    if form_codes_in_scope(_ROUTING_FACT) is not None and value not in invoice_evidence_modelos():
+    if value not in invoice_evidence_modelos(authority=authority):
         raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
     return value
-
-
-def refuses_ledger_payment_evidence(modelo: str, *, authority: GovernedFactSource) -> bool:
-    """Report whether the authority's routing says a ledger payment cannot evidence ``modelo``."""
-    if authority is not None:
-        return modelo not in ledger_payment_modelos(authority=authority)
-    return form_codes_in_scope(_ROUTING_FACT) is not None and modelo not in ledger_payment_modelos()
 
 
 def annual_withholding_composition(modelo: str) -> AnnualWithholdingComposition:
@@ -174,7 +163,6 @@ __all__ = [
     "modelo_for_income_kind",
     "periodic_withholding_modelos",
     "periodic_withholding_modelos_in_scope",
-    "refuses_ledger_payment_evidence",
     "require_invoice_evidence_modelo",
     "withholding_total_route",
 ]

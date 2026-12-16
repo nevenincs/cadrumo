@@ -25,7 +25,6 @@ from ....application.aggregation.withholding_recognition import (
 )
 from ....core.aggregation import RetencionClave
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ....domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -225,20 +224,11 @@ def test_modelo_aggregate_module_no_longer_exposes_direct_retencion_persistence(
         assert not hasattr(modelo_aggregate_commands, f"_{helper}")
 
 
-def test_modelo_aggregate_keeps_capital_out_of_the_raw_mutation_path(
-    authority_operation: PinnedAuthorityOperation,
-) -> None:
-    """The 123 transport remains gated until its annual and count contracts are complete.
-
-    Its window is only read back, never written from invoice evidence: capital
-    withholding enters through the paying ledger transaction.
-    """
+def test_modelo_aggregate_reads_the_capital_window_back() -> None:
+    """Modelo 123's window is only read back here; its invoice refusal belongs to the capture operation."""
     from .. import modelo_aggregate_commands
 
     assert "123" in modelo_aggregate_commands.periodic_withholding_modelos()
-    with pytest.raises(typer.BadParameter):
-        modelo_aggregate_commands.refuse_m123_invoice("123", ["{}"], authority=authority_operation)
-    modelo_aggregate_commands.refuse_m123_invoice("111", ["{}"], authority=authority_operation)
 
 
 def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFactSource) -> None:

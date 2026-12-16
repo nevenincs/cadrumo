@@ -20,6 +20,7 @@ from ...application.modelo.aggregate_projection import ModeloAggregateProjection
 from ...application.modelo.aggregate_request import ModeloAggregateOperationRequest
 from ...application.operations.public_period import PublicPeriod
 from ...core.errors.hierarchy import RecordedRegisteredError
+from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 
 
@@ -65,6 +66,10 @@ def run_modelo_aggregate(
             _require_aggregate_success(projection, completed, command, ledger_payment)
     except Exception:
         raise invalid_completion_error(completed) from None
+    if refusal_reason == "ledger_payment_withholding_wrong_modelo":
+        raise typer.BadParameter(
+            tr("cli.app.modelo.aggregate.ledger_payment_withholding_wrong_modelo", modelo=command.modelo)
+        )
     if refusal_reason is not None and completed.refusal_code is not None:
         # The receipt's registered code carries the catalogue sentence; the reason token
         # and the request name what was refused.

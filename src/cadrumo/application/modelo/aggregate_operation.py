@@ -51,7 +51,7 @@ from ..aggregation.withholding_filing_cadence import (
     WithholdingFilingCadenceError,
     load_bucket_withholding_filer_cadence,
 )
-from ..aggregation.withholding_modelo_routing import periodic_withholding_modelos
+from ..aggregation.withholding_modelo_routing import ledger_payment_modelos, periodic_withholding_modelos
 from ..aggregation.withholding_observation_service import (
     WithholdingObservationMutationError,
     WithholdingWindowScope,
@@ -277,6 +277,10 @@ class ModeloAggregateExecutor:
         operation: PinnedAuthorityOperation,
     ) -> _PreparedModeloAggregate:
         self._require_active_profile(profile_id)
+        if payload.ledger_payment is not None and payload.command.modelo not in ledger_payment_modelos(
+            authority=operation
+        ):
+            raise LedgerPaymentWithholdingEvidenceError("ledger_payment_withholding_wrong_modelo")
         ports = _profile_ports(self._factory, profile_id=profile_id)
         with validating_governed_facts(operation):
             command = payload.command.to_domain()

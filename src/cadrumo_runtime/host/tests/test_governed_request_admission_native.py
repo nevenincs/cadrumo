@@ -1,14 +1,15 @@
 """A request its governed facts refuse is refused at admission, and the worker serves on.
 
 The runtime, its profile worker, the production registry and the pinned
-authority are real. The modelo aggregate request decodes structurally for any
-modelo; whether that modelo accepts ledger-payment withholding evidence is a
-governed fact of the pinned generation, so only the governed validation of the
-decoded request can refuse it.
+authority are real. The modelo aggregate request decodes structurally whatever
+its Modelo 190 recipient detail holds; how many digits a province code has on
+the form is a governed fact of the pinned generation, so only the governed
+validation of the decoded request can refuse it.
 """
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from datetime import date
@@ -28,11 +29,14 @@ from cadrumo.application.aggregation.withholding_recognition import (
 )
 from cadrumo.application.modelo.aggregate_contracts import MODELO_AGGREGATE_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.aggregate_request import ModeloAggregateOperationRequest
-from cadrumo.core.aggregation import RetencionScheme
+from cadrumo.application.modelo.invoice_withholding_capture_public import PublicAnnualRecipientDetail
+from cadrumo.core.aggregation import RetencionClave, RetencionScheme
 from cadrumo.core.operations import profile_operation_subject
 from cadrumo.core.period import Period
 from cadrumo.core.request_faults import RequestFault
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
+from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
 from cadrumo_client.contracts.operation_access import OperationSubmit, OperationSubmitted
 from cadrumo_client.contracts.profile_access import AccessRefusal
@@ -49,7 +53,7 @@ pytestmark = [
 ]
 
 
-def _aggregate(profile_id: UUID, *, modelo: str, year: int) -> str:
+def _aggregate(profile_id: UUID, *, year: int, province_code: str | None = None) -> str:
     capture = LedgerPaymentWithholdingEvidenceRequest(
         transaction_id="1" * 64,
         income_kind=WithholdingIncomeKind.ORDINARY_MOVABLE_CAPITAL,
@@ -67,11 +71,26 @@ def _aggregate(profile_id: UUID, *, modelo: str, year: int) -> str:
         exigibility_event_id="exigible-1",
         exigibility_occurred_on=date(year, 1, 10),
     )
-    command = PerModeloAggregationCommand(modelo=modelo, period=Period.from_year_and_code(year, "1T"))
+    command = PerModeloAggregationCommand(modelo="123", period=Period.from_year_and_code(year, "1T"))
     request = ModeloAggregateOperationRequest.from_inputs(
         profile_id=profile_id, command=command, ledger_payment=capture
-    )
-    return request.model_dump_json()
+    ).model_dump(mode="json")
+    if province_code is not None:
+        detail = PublicAnnualRecipientDetail.from_domain(
+            WithholdingObservation(
+                source_id="1" * 64,
+                perceptor_tax_id="00001500M",
+                transaction_date=date(year, 1, 10),
+                clave=RetencionClave.from_registry("A"),
+                percibido_dinerario=Decimal("100.00"),
+                retencion_practicada=Decimal("19.00"),
+                **zeroed_withholding_blocks(),
+                base_retenciones=Decimal("100.00"),
+            )
+        ).model_dump(mode="json")
+        # Built as wire JSON, so no client-side validator runs before the worker's governed one.
+        request["ledger_payment"]["modelo_190_detail"] = {**detail, "province_code": province_code}
+    return json.dumps(request)
 
 
 def _submit(
@@ -98,8 +117,8 @@ def test_a_request_its_governed_facts_refuse_is_refused_with_their_reason_and_th
     year = authority_operation.supported_filing_years().horizon
     with serving_enrolled_profile(tmp_path) as profile:
         profile_id = profile.profile_id
-        refused_payload = _aggregate(profile_id, modelo="115", year=year)
-        admitted_payload = _aggregate(profile_id, modelo="111", year=year)
+        refused_payload = _aggregate(profile_id, year=year, province_code="123")
+        admitted_payload = _aggregate(profile_id, year=year)
         client = connect_verified(profile.endpoint)
         try:
             session_id = admit_session(client, profile_id, method="password", proof=PROFILE_INPUT.encode())
@@ -113,8 +132,8 @@ def test_a_request_its_governed_facts_refuse_is_refused_with_their_reason_and_th
     assert refused.request_faults == (
         RequestFault(
             location=(),
-            type="value_error",
-            message="Value error, ledger-payment withholding capture is not supported for this modelo",
+            type="INTEGRITY_CADRUMO_CORE_VALIDATION",
+            message="a value does not have the width the form declares for withholding.province_digits",
         ),
     )
     assert isinstance(admitted, OperationSubmitted), admitted

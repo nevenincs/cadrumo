@@ -27,7 +27,6 @@ from cadrumo.core.operations import OperationEffect, OperationTerminalCondition,
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo.domain.calculations.registry.retenciones_bindings import resolve_retenciones_aggregation_binding_values
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
@@ -84,6 +83,7 @@ from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...tests.operation_host_fakes import IrreversibleSectionGrant, RecordingEvents
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..aggregate_contracts import (
+    MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE,
     MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
     MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
 )
@@ -394,16 +394,6 @@ def test_request_rejects_caller_retenciones_and_mixed_capture_before_execution(
             profile_id=_PROFILE,
             command=_command().model_copy(update={"retencion_observations": (observation,)}),
         )
-
-    # Whether a modelo accepts ledger-payment capture is a registry fact, so the request
-    # is built structurally and refused at the governed admission boundary.
-    unsupported = ModeloAggregateOperationRequest.from_inputs(
-        profile_id=_PROFILE,
-        command=_command(modelo="115"),
-        ledger_payment=_capital_capture_request(),
-    )
-    with pytest.raises(ValueError, match="not supported for this modelo"):
-        validate_governed_model(unsupported, authority=authority_operation)
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         annual_detail = WithholdingObservation(
@@ -997,6 +987,36 @@ class _ReadOnlyLease:
     async def irreversible_section(self) -> AsyncGenerator[None]:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         yield
+
+
+def test_a_ledger_payment_for_a_modelo_it_cannot_evidence_is_refused_before_reading_the_profile(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """Whether a modelo takes ledger-payment capture is a registry fact the operation resolves."""
+    events = RecordingEvents()
+    operands = _Operands()
+    executor = ModeloAggregateExecutor(
+        cast(
+            ModeloAggregateOperationPortsFactory,
+            cast(object, lambda **_kw: pytest.fail("a refused route opened profile ports")),
+        )
+    )
+    context = _executor_context(events, operands, authority_operation=authority_operation)
+    context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+
+    refused = asyncio.run(
+        executor.execute(_request(command=_command(modelo="115"), ledger_payment=_capital_capture_request()), context)
+    )
+
+    assert isinstance(refused, OperationRefusalEvidence)
+    assert refused.refusal_code == MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
 
 
 def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_only_lease(

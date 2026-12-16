@@ -36,6 +36,7 @@ from ..aggregation.withholding_filing_cadence import (
     WithholdingFilingCadenceError,
     load_bucket_withholding_filer_cadence,
 )
+from ..aggregation.withholding_modelo_routing import invoice_evidence_modelos, ledger_payment_modelos
 from ..aggregation.withholding_observation_service import (
     WithholdingGenerationAudit,
     WithholdingObservationMutationError,
@@ -119,6 +120,8 @@ def _bounded_reason(error: Exception) -> str:
 
 
 _DEFECTS_REFUSAL_REASON = "invoice_withholding_defects"
+_WRONG_MODELO_REFUSAL_REASON = "invoice_retencion_wrong_modelo"
+_LEDGER_PAYMENT_ONLY_REFUSAL_REASON = "m123_ledger_payment_only"
 
 
 def _capture_refusal(
@@ -129,6 +132,9 @@ def _capture_refusal(
     defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
     authority: PinnedAuthorityOperation,
 ) -> ModeloInvoiceWithholdingCaptureProjection:
+    accepted = (
+        tuple(sorted(invoice_evidence_modelos(authority=authority))) if reason == _WRONG_MODELO_REFUSAL_REASON else None
+    )
     return validate_governed_model(
         ModeloInvoiceWithholdingCaptureProjection(
             outcome="refused",
@@ -137,6 +143,7 @@ def _capture_refusal(
             period=command.period,
             refusal_reason=reason,
             refusal_defects=defects,
+            refusal_accepted_modelos=accepted,
         ),
         authority=authority,
     )
@@ -304,6 +311,12 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         if require_active_bucket_id() != profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         command = payload.command.to_domain()
+        if command.modelo not in invoice_evidence_modelos(authority=operation):
+            raise InvoiceWithholdingEvidenceError(
+                _LEDGER_PAYMENT_ONLY_REFUSAL_REASON
+                if command.modelo in ledger_payment_modelos(authority=operation)
+                else _WRONG_MODELO_REFUSAL_REASON
+            )
         try:
             with validating_governed_facts(operation):
                 evidence = payload.evidence.to_domain()

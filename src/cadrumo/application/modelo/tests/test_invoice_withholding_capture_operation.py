@@ -16,7 +16,6 @@ from pydantic import BaseModel, ValidationError
 from cadrumo.core.aggregation import BindingSourceKind, RetencionClave, RetencionScheme
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
@@ -108,13 +107,15 @@ def _command(*, modelo: str = "111", retenciones: tuple[RetencionObservation, ..
     )
 
 
-def _request(*, profile_id: UUID = _PROFILE) -> OperationRequest[ModeloInvoiceWithholdingCaptureRequest]:
+def _request(
+    *, profile_id: UUID = _PROFILE, command: PerModeloAggregationCommand | None = None
+) -> OperationRequest[ModeloInvoiceWithholdingCaptureRequest]:
     return OperationRequest[ModeloInvoiceWithholdingCaptureRequest](
         definition_id=MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(profile_id)),
         payload=ModeloInvoiceWithholdingCaptureRequest.from_inputs(
             profile_id=profile_id,
-            command=_command(),
+            command=command or _command(),
             evidence=_evidence(),
         ),
     )
@@ -203,16 +204,56 @@ def test_definition_and_access_are_confidential_exact_profile_and_period_scoped(
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_request_rejects_modelo_123_and_caller_authored_retencion_rows(
+@pytest.mark.parametrize(
+    ("modelo", "reason", "names_accepted"),
+    [("123", "m123_ledger_payment_only", False), ("303", "invoice_retencion_wrong_modelo", True)],
+)
+def test_executor_refuses_a_modelo_received_invoices_do_not_evidence_before_reading_the_profile(
+    monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
+    modelo: str,
+    reason: str,
+    names_accepted: bool,
 ) -> None:
-    request = ModeloInvoiceWithholdingCaptureRequest.from_inputs(
-        profile_id=_PROFILE,
-        command=_command(modelo="123"),
-        evidence=_evidence(),
+    """The pinned routing refuses the modelo as a typed reason; no profile port is opened."""
+    events = RecordingEvents()
+    operands = _Operands()
+    executor = ModeloInvoiceWithholdingCaptureExecutor(
+        cast(
+            ModeloInvoiceWithholdingCapturePortsFactory,
+            cast(object, lambda **_kwargs: pytest.fail("a refused modelo opened profile ports")),
+        )
     )
-    with pytest.raises(ValueError, match="modelo"):
-        validate_governed_model(request, authority=authority_operation)
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.invoice_withholding_capture_execution.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+
+    result = asyncio.run(
+        executor.execute(
+            _request(command=_command(modelo=modelo)),
+            _executor_context(events, operands, authority_operation=authority_operation),
+        )
+    )
+
+    assert isinstance(result, OperationRefusalEvidence)
+    assert result.refusal_code == MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
+    report = operands.values[0]
+    assert isinstance(report, ModeloInvoiceWithholdingCaptureReport)
+    projection = project_modelo_invoice_withholding_capture_result(
+        report,
+        _terminal_receipt(effect=OperationEffect.NONE, refused=True),
+    )
+    assert isinstance(projection, ModeloInvoiceWithholdingCaptureProjection)
+    assert projection.refusal_reason == reason
+    if names_accepted:
+        assert projection.refusal_accepted_modelos is not None
+        assert "111" in projection.refusal_accepted_modelos
+        assert modelo not in projection.refusal_accepted_modelos
+    else:
+        assert projection.refusal_accepted_modelos is None
 
 
 def test_a_client_with_no_authority_parses_the_request_and_leaves_the_route_to_the_runtime() -> None:
@@ -514,6 +555,7 @@ def test_prewrite_refusal_is_bounded_and_stored_as_secure_result_detail(
         "withholding_window",
         "refusal_reason",
         "refusal_defects",
+        "refusal_accepted_modelos",
     }
     assert projection.refusal_defects is None
 
