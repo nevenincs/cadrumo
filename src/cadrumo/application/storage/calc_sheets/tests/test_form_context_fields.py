@@ -48,7 +48,7 @@ def with_context(snapshot, *, producer=None, draft=None):
 def test_year_comes_from_bound_snapshot_and_is_read_only(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     snapshot, _ = with_context(snapshot, draft=ExportDraftAttribute.FILING_YEAR)
-    result = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    result = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     label = next(c for c in result.value_cells if c.address.tab is TabName.FORM and c.value == "Dato declarado")
     value = next(
         c
@@ -64,7 +64,7 @@ def test_year_comes_from_bound_snapshot_and_is_read_only(form_source, operation:
 def test_absent_taxpayer_is_unknown_and_not_invented(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     snapshot, _ = with_context(snapshot, producer=FilingProducerKey.TAXPAYER_TAX_ID)
-    result = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    result = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     label = next(c for c in result.value_cells if c.address.tab is TabName.FORM and c.value == "Dato declarado")
     assert (
         next(
@@ -87,7 +87,7 @@ def test_unknown_context_export_reference_is_refused(form_source, operation: Pin
     form = form.model_copy(update={"pages": (page.model_copy(update={"sections": (section,)}),)})
     snapshot = snapshot.model_copy(update={"revision": snapshot.revision.model_copy(update={"form_layouts": (form,)})})
     with pytest.raises(RegistryValidationError, match="exactly one"):
-        add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+        add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
 
 
 def producer(modelo="130"):
@@ -137,7 +137,9 @@ def test_explicit_producer_text_remains_literal(form_source, operation: PinnedAu
         }
     )
     snapshot, _ = with_context(snapshot, producer=producer_key)
-    result = add_form_workbook(build_export_plan(snapshot), snapshot, producer_snapshot=producer(), authority=operation)
+    result = add_form_workbook(
+        build_export_plan(snapshot, authority=operation), snapshot, producer_snapshot=producer(), authority=operation
+    )
     cell = next(c for c in result.value_cells if c.address.tab is TabName.FORM and c.value == "=1+1")
     assert not any(c.address == cell.address for c in result.formula_cells)
     assert any(f.address == cell.address and f.pattern == "@" for f in result.number_formats)
@@ -148,7 +150,12 @@ def test_other_model_producer_refused_even_for_year(form_source, operation: Pinn
     snapshot, _ = form_source
     snapshot, _ = with_context(snapshot, draft=ExportDraftAttribute.FILING_YEAR)
     with pytest.raises(RegistryValidationError, match="another modelo"):
-        add_form_workbook(build_export_plan(snapshot), snapshot, producer_snapshot=producer("131"), authority=operation)
+        add_form_workbook(
+            build_export_plan(snapshot, authority=operation),
+            snapshot,
+            producer_snapshot=producer("131"),
+            authority=operation,
+        )
 
 
 def snapshot_with_binding_context(snapshot, *, wire_policy=None, unused=False):
@@ -203,7 +210,7 @@ def snapshot_with_binding_context(snapshot, *, wire_policy=None, unused=False):
 def test_summary_links_existing_scalar_without_editable_duplicate(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     snapshot, _block, _binding = snapshot_with_binding_context(snapshot)
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     result = add_form_workbook(plan, snapshot, authority=operation)
     label = next(c for c in result.value_cells if c.address.tab is TabName.FORM and c.value == "Importe total")
     cell = next(c for c in result.formula_cells if c.address.tab is TabName.FORM and c.address.row == label.address.row)
@@ -259,7 +266,7 @@ def test_summary_preserves_backing_scalar_and_live_reference(
     snapshot, _block, binding = snapshot_with_binding_context(
         snapshot, wire_policy=ExportValuePolicy(wire_policy) if wire_policy else None
     )
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     address = form_binding_addresses(plan, snapshot.revision)[str(binding.id)]
     plan = plan.model_copy(
         update={
@@ -288,7 +295,7 @@ def test_summary_without_formula_or_manual_consumer_allocates_readonly_source(
     address = layout.binding_cells[binding.id]
     row = next(row for row in layout.binding_rows if row.binding == binding.id)
     assert row.readonly
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     cell = next(c for c in plan.value_cells if c.address == address)
     assert cell.role == "source_value" and cell.value is None
     assert any(p.tab is address.tab and p.start_row <= address.row <= p.end_row for p in plan.protected_ranges)

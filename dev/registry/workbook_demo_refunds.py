@@ -82,6 +82,7 @@ def build_historical_refund_plan(
                     "No constituye una solicitud presentada ni habilita su presentación.",
                 ),
             ),
+            authority=authority,
         )
         plan = add_template_preview_form(plan, source, authority=authority)
     return source, plan

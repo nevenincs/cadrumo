@@ -139,12 +139,14 @@ def test_elections_are_asked_where_a_design_declares_a_carry_or_the_law_a_split(
     100 asks its settlement elections in each of them.
     """
     renta_2025 = Period.from_year_and_code(2025, "0A")
-    asked = {modelo for modelo in operation.modelo_ids() if asks_export_elections(modelo, renta_2025)}
+    asked = {
+        modelo for modelo in operation.modelo_ids() if asks_export_elections(modelo, renta_2025, authority=operation)
+    }
     support = operation.supported_filing_years()
 
     assert asked == {"100", "303"}
     for year in range(support.floor, support.horizon + 1):
-        assert asks_export_elections("100", Period.from_year_and_code(year, "0A")), year
+        assert asks_export_elections("100", Period.from_year_and_code(year, "0A"), authority=operation), year
 
 
 def test_a_modelo_303_asks_its_three_elections_preset_to_their_neutral_defaults(

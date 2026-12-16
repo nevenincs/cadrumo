@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .verification_chain_support import (
     COMPUTED_CASILLAS_M390,
     calculate_engine_values_from_inputs,
@@ -46,7 +47,9 @@ _M390_REQUIRED_CASILLAS: tuple[CasillaId, ...] = (
         ("2023-0A", 2023),
     ],
 )
-def test_verification_chain_m390_engine_recomputes_cuota_devengada_deducible(pdf_stem: str, year: int) -> None:
+def test_verification_chain_m390_engine_recomputes_cuota_devengada_deducible(
+    pdf_stem: str, year: int, operation: PinnedAuthorityOperation
+) -> None:
     """Engine recomputes all three M390 closure casillas and they match the printed values.
 
     FIXTURE, NOT ORACLE: the specimens are synthetic formula-consistent corpus
@@ -128,6 +131,7 @@ def test_verification_chain_m390_engine_recomputes_cuota_devengada_deducible(pdf
         label=pdf_stem,
         inputs=inputs,
         binding_values=binding_values,
+        authority=operation,
     )
 
     extracted_devengada = extracted[_M390_CUOTA_DEVENGADA_TOTAL_CASILLA]

@@ -207,7 +207,11 @@ def test_the_result_chain_computes_each_years_design_arithmetic(filing_year: int
         operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
-        date_context={"filing_period": calculation_filing_date(Period.from_year_and_code(filing_year, "4T"))},
+        date_context={
+            "filing_period": calculation_filing_date(
+                Period.from_year_and_code(filing_year, "4T"), authority=pinned_operation_for_tests()
+            )
+        },
     )
 
     expected = {"27": "150", "64": "150", "66": "90", "iva.resultado": result, "71": result}

@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.review_workbook import build_review_workbook
@@ -83,7 +84,7 @@ def test_formula_looking_text_is_sent_raw_and_numbers_stay_numbers(operation: Pi
 
 
 def test_only_generated_formulas_use_user_entered_input() -> None:
-    plan = build_export_plan(modelo_130_first_quarter_snapshot())
+    plan = build_export_plan(modelo_130_first_quarter_snapshot(), authority=pinned_operation_for_tests())
     assert plan.formula_cells
     recorder: Any = _Recorder()
 

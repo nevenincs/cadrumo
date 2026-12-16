@@ -660,7 +660,9 @@ def compare_taxation_for_work_unit(
     profile = load_modelo_work_profile(bucket_id=bucket_id, profile_decode_context=operation.profile_decode_context())
     if profile is None:
         raise taxation_comparison_refusal(TaxationComparisonRefusal.FAMILY_SITUATION_UNSTATED)
-    _require_family_unit(profile, filing_period=calculation_filing_date(work_unit.period), operation=operation)
+    _require_family_unit(
+        profile, filing_period=calculation_filing_date(work_unit.period, authority=operation), operation=operation
+    )
     replay = caller_context_calculation_inputs(context, revision=snapshot.revision)
     conjunta, individual = (
         _evaluate_mode(

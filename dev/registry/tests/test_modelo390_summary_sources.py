@@ -16,7 +16,7 @@ from cadrumo.application.storage.calc_sheets.records import TabName
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.export_field_kind import CasillaFieldKind
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.manual_input_selector import ManualInputProvider
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
@@ -46,7 +46,9 @@ def _demo_case(year: int) -> DemoCase:
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("year", _FILING_EXERCISES[-2:])
 @pytest.mark.parametrize("amount", (Decimal("123.45"), Decimal("-67.89"), Decimal("0"), None))
-def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(year, amount, operation: PinnedAuthorityOperation):
+def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(
+    year, amount, operation: PinnedAuthorityOperation, governed_fact_scope: ValidatedRegistryAuthority
+):
     snapshot = demonstration_snapshot(_demo_case(year))
     revision = snapshot.revision
     record = next(r for layout in revision.export_layouts for r in layout.records if str(r.id) == "modelo-390-page-05")
@@ -67,7 +69,7 @@ def test_printed_summary_and_filing_ignore_obsolete_manual_amounts(year, amount,
     layout = plan_layout(revision)
     assert not {b.id for b in old_bindings}.intersection(layout.binding_cells)
     addresses = {layout.address_for(key) for key in values}
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=governed_fact_scope)
     source = source.model_copy(
         update={
             "value_cells": tuple(

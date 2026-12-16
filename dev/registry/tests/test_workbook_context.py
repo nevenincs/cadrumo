@@ -269,7 +269,9 @@ def test_real_workbook_shows_only_selected_context_and_known_coordinate(
 ):
     producer = _producer(complementaria=True) if include_producer else None
     with override_settings(cadrumo_output_language="es"), validating_governed_facts(compiled_bundled_authority()):
-        plan = add_form_workbook(build_export_plan(snapshot), snapshot, producer_snapshot=producer, authority=operation)
+        plan = add_form_workbook(
+            build_export_plan(snapshot, authority=operation), snapshot, producer_snapshot=producer, authority=operation
+        )
     cells = {
         (cell.address.row, cell.address.column): cell.value
         for cell in plan.value_cells

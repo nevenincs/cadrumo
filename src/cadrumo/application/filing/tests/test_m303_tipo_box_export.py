@@ -430,7 +430,7 @@ def _calculated(
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs=channels.casilla_inputs,
-        date_context={"filing_period": filing_period_date(period)},
+        date_context={"filing_period": filing_period_date(period, authority=operation)},
         binding_values=channels.binding_inputs,
         text_inputs=channels.text_casilla_inputs or None,
     )

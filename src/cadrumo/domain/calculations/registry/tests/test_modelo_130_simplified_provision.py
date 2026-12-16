@@ -85,7 +85,9 @@ def _calculation(
             },
             surface="art. 30.2 provision test inputs",
         ),
-        date_context={"filing_period": calculation_filing_date(Period.from_year_and_code(year, period))},
+        date_context={
+            "filing_period": calculation_filing_date(Period.from_year_and_code(year, period), authority=operation)
+        },
         binding_values={
             "irpf.previous_year_economic_activity_net_income": Decimal("100000"),
             "modelo-130-resultados-negativos-anteriores": Decimal("0"),

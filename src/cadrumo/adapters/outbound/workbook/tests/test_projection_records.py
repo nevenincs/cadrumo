@@ -63,7 +63,9 @@ def test_workbook_renders_saved_projection_values_without_recalculating_them(
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    plan = add_form_workbook(build_export_plan(snapshot), snapshot, revision=saved, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, authority=operation), snapshot, revision=saved, authority=operation
+    )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
     form = workbook[TabName.FORM.value]
     quantity_cells = [form.cell(cell.row, 9) for row in form for cell in row if cell.value == "Dato 24"]
@@ -125,7 +127,9 @@ def test_workbook_renders_annual_saved_context_as_human_values(annual_saved, ope
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    plan = add_form_workbook(build_export_plan(snapshot), snapshot, revision=saved, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, authority=operation), snapshot, revision=saved, authority=operation
+    )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)))
     form = workbook[TabName.FORM.value]
     rendered = {

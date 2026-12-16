@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from .....domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -39,7 +40,7 @@ def _admitted_corpus_years() -> tuple[int, ...]:
 
 
 @pytest.mark.parametrize("year", _admitted_corpus_years())
-def test_verification_chain_m100_engine_corpus_limited(year: int) -> None:
+def test_verification_chain_m100_engine_corpus_limited(year: int, operation: PinnedAuthorityOperation) -> None:
     """Engine runs against M100 extracted inputs; verifies CORPUS-LIMITED verdict.
 
     WHAT THIS PROVES, AND WHAT IT NO LONGER CLAIMS.
@@ -116,6 +117,7 @@ def test_verification_chain_m100_engine_corpus_limited(year: int) -> None:
         relation_values=relation_values,
         date_binding_values=bindings.dates,
         boolean_binding_values=bindings.booleans,
+        authority=operation,
     )
 
     for closure_id in M100_CLOSURE_ASSERTION_CASILLAS:

@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.storage.calc_sheets.layout import plan_layout
 from cadrumo.application.storage.calc_sheets.records import TabName
@@ -68,7 +69,10 @@ def test_group_example_keeps_member_values_and_settlement_formula_sources(period
     assert plan.metadata.template_digest == source.template_digest
     assert plan.tabs[0] is TabName.FORM
     layout = plan_layout(
-        source.revision, bracket_filter_date=calculation_filing_date(Period.from_year_and_code(year, period))
+        source.revision,
+        bracket_filter_date=calculation_filing_date(
+            Period.from_year_and_code(year, period), authority=pinned_operation_for_tests()
+        ),
     )
     values = {cell.address: cell.value for cell in plan.value_cells}
     _assert_group_member_values_reach_their_cells(layout, values)

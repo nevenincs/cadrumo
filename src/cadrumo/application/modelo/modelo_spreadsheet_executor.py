@@ -133,6 +133,7 @@ async def _export_workbook(scope: _SpreadsheetExecution) -> ModeloSpreadsheetExp
                 materializer=scope.ports.materialize,
                 prefill_relations=payload.prefill_relations,
                 snapshot_resolver=lambda _modelo, _period: scope.snapshot,
+                authority=scope.operation,
                 plan_builder=scope.ports.plan_builder,
             )
 

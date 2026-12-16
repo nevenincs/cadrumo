@@ -9,6 +9,7 @@ from cadrumo.domain.calculations.registry.export_semantics import ExportDraftAtt
 from cadrumo.domain.calculations.registry.schema_form_layouts import FormRepeatingGroupBlock
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..engine import build_template_preview_plan
 from ..errors import CalcSheetsEngineError
 from ..export_tables import export_identity_stamps
@@ -21,7 +22,7 @@ from .test_form_workbook import form_source as form_source
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
 
-def _preview(snapshot):
+def _preview(snapshot, *, authority: GovernedFactSource):
     source = WorkbookTemplateSource(
         modelo_id=snapshot.modelo.id,
         revision=snapshot.revision,
@@ -31,7 +32,7 @@ def _preview(snapshot):
         sources=snapshot.sources,
     )
     plan = build_template_preview_plan(
-        source, guide=SheetGuideContent(title="Ejemplo ficticio", paragraphs=("Datos de prueba.",))
+        source, guide=SheetGuideContent(title="Ejemplo ficticio", paragraphs=("Datos de prueba.",)), authority=authority
     )
     return source, plan
 
@@ -40,7 +41,7 @@ def test_preview_retains_live_missing_input_guards_and_hides_technical_identity(
     form_source, operation: PinnedAuthorityOperation
 ):
     snapshot, _ = form_source
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
     rendered = add_template_preview_form(plan, source, authority=operation)
     assert rendered.human_presentation
     assert rendered.tabs[0] is TabName.FORM
@@ -64,7 +65,7 @@ def test_preview_retains_live_missing_input_guards_and_hides_technical_identity(
 
 def test_preview_guide_keeps_every_assumption_in_transport_cells(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
     paragraphs = ("Importes ficticios.", "El total es una entrada independiente.", "Sin cuenta bancaria.")
     plan = plan.model_copy(update={"guide": SheetGuideContent(title="Ejemplo de revisión", paragraphs=paragraphs)})
     rendered = add_template_preview_form(plan, source, authority=operation)
@@ -78,7 +79,7 @@ def test_preview_guide_keeps_every_assumption_in_transport_cells(form_source, op
 
 def test_preview_guide_cannot_reintroduce_machine_identity(form_source, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
     plan = plan.model_copy(update={"guide": SheetGuideContent(title="Ejemplo", paragraphs=(source.template_digest,))})
     with pytest.raises(CalcSheetsEngineError, match="technical presentation text"):
         add_template_preview_form(plan, source, authority=operation)
@@ -98,7 +99,7 @@ def test_preview_refuses_every_coordinate_or_content_mismatch(
     form_source, field, value, operation: PinnedAuthorityOperation
 ):
     snapshot, _ = form_source
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
     plan = plan.model_copy(update={"metadata": plan.metadata.model_copy(update={field: value})})
     with pytest.raises(CalcSheetsEngineError, match="preview identity"):
         add_template_preview_form(plan, source, authority=operation)
@@ -117,7 +118,7 @@ def test_preview_reads_only_illustrative_frame_not_producer_facts(
 ):
     snapshot, _ = form_source
     snapshot, _ = with_context(snapshot, producer=producer, draft=draft)
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
 
     def forbidden(*args, **kwargs):
         pytest.fail("fictional template invoked a production context reader")
@@ -150,7 +151,7 @@ def test_preview_repeating_rows_are_unknown_and_never_read_saved_revision(
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
 
     def forbidden(*args, **kwargs):
         pytest.fail("fictional template invoked saved revision reader")
@@ -172,7 +173,7 @@ def test_preview_projects_only_explicit_illustrative_identity(
 ):
     snapshot, _ = form_source
     snapshot, _ = with_context(snapshot, producer=key)
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
 
     def forbidden(*args, **kwargs):
         pytest.fail("illustrative identity invoked a production context reader")
@@ -195,6 +196,6 @@ def test_preview_refuses_other_modelo_illustrative_identity_even_without_context
     form_source, operation: PinnedAuthorityOperation
 ):
     snapshot, _ = form_source
-    source, plan = _preview(snapshot)
+    source, plan = _preview(snapshot, authority=operation)
     with pytest.raises(CalcSheetsEngineError, match="another modelo"):
         add_template_preview_form(plan, source, illustrative_producer=producer("131"), authority=operation)

@@ -67,6 +67,7 @@ def build_oss_detail_plan(
                     "La identidad y los datos no aportados permanecen sin dato.",
                 ),
             ),
+            authority=authority,
         )
         layout = plan_layout(source.revision)
         values = _oss_values(grids, layout, scheme, year)

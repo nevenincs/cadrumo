@@ -113,7 +113,7 @@ def test_activity_tables_preserve_all_58_independent_live_sources(
     layout = plan_layout(snapshot.revision)
     seeded, row_sources = _seed_grid_cells(layout, grids)
     assert len(seeded) == 58
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     source = source.model_copy(
         update={
             "value_cells": tuple(

@@ -67,6 +67,7 @@ def build_historical_group_vat_plan(
                     "Los datos desconocidos permanecen sin dato; un resultado cero no significa ausencia de actividad.",
                 ),
             ),
+            authority=authority,
         )
         plan = add_template_preview_form(
             plan, source, illustrative_producer=demonstration_producer(case, authority=authority), authority=authority

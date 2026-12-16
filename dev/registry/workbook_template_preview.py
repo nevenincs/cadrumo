@@ -32,5 +32,5 @@ def build_fictional_template_workbook(
         override_settings(cadrumo_output_language="es"),
         validating_governed_facts(authority := compiled_bundled_authority()),
     ):
-        plan = build_template_preview_plan(source, operator_inputs=operator_inputs, guide=guide)
+        plan = build_template_preview_plan(source, operator_inputs=operator_inputs, guide=guide, authority=authority)
         return add_template_preview_form(plan, source, authority=authority)

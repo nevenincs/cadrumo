@@ -18,6 +18,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId
@@ -139,6 +140,7 @@ def test_build_export_plan_threads_supplied_ledger_evidence_into_the_plan() -> N
         _snapshot(),
         ledger_filing_evidence=_ledger_evidence(),
         casilla_ids_by_contributor_id={_CONTRIBUTOR_ID: (first,)},
+        authority=pinned_operation_for_tests(),
     )
 
     assert plan.evidence.snapshot_fingerprint == _SNAPSHOT_FINGERPRINT

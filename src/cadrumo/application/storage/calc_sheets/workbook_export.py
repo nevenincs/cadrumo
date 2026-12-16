@@ -33,6 +33,7 @@ from ....core.identity.digest import ContentDigest
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.ids import ModeloId, RevisionId
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ...calculations.relation_prefill import resolve_relations_from_local_store
@@ -115,6 +116,7 @@ def build_modelo_export_plan(
     snapshot: RegistrySnapshot,
     *,
     prefill_relations: bool,
+    authority: GovernedFactSource,
     plan_builder: WorkbookPlanBuilder = build_export_plan,
 ) -> SheetExportPlan:
     """Build the person-readable workbook plan for ``snapshot``.
@@ -132,6 +134,8 @@ def build_modelo_export_plan(
             this installation's own prior filings and stamp their provenance onto
             the workbook. Left off, the relation cells stay blank rather than
             claiming a value no local filing supports.
+        authority: The governed-fact authority the caller's operation holds,
+            handed to the plan builder.
         plan_builder: The plan builder; the engine's own unless injected.
 
     Returns:
@@ -143,12 +147,14 @@ def build_modelo_export_plan(
             snapshot,
             operator_inputs=OperatorInputs(),
             relation_resolver=resolve_relations_from_local_store,
+            authority=authority,
         )
     else:
         plan = plan_builder(
             snapshot,
             operator_inputs=OperatorInputs(),
             relation_values=RelationValues(),
+            authority=authority,
         )
     return human_workbook(plan, snapshot)
 
@@ -159,6 +165,7 @@ def export_modelo_workbook(
     period: Period,
     materializer: SheetWorkbookMaterializer,
     snapshot_resolver: WorkbookSnapshotResolver,
+    authority: GovernedFactSource,
     prefill_relations: bool = False,
     plan_builder: WorkbookPlanBuilder = build_export_plan,
 ) -> ModeloWorkbookExport:
@@ -171,6 +178,7 @@ def export_modelo_workbook(
         prefill_relations: Forwarded to :func:`build_modelo_export_plan`.
         snapshot_resolver: Resolves the registry snapshot through the authority
             operation held by the caller.
+        authority: The governed-fact authority the caller's operation holds.
         plan_builder: Builds the plan; the engine's builder unless injected.
 
     Returns:
@@ -178,7 +186,9 @@ def export_modelo_workbook(
         period, byte size, digest, tab names, and casilla count it carries.
     """
     snapshot = snapshot_resolver(modelo, period)
-    plan = build_modelo_export_plan(snapshot, prefill_relations=prefill_relations, plan_builder=plan_builder)
+    plan = build_modelo_export_plan(
+        snapshot, prefill_relations=prefill_relations, authority=authority, plan_builder=plan_builder
+    )
     payload = materializer(plan)
     return ModeloWorkbookExport(
         modelo=snapshot.modelo.id,

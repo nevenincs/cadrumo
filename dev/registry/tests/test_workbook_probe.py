@@ -67,7 +67,8 @@ def test_inventory_accounts_for_every_revision_and_does_not_claim_live_evidence(
     ),
 )
 def test_compiler_refusals_and_unexpected_errors_remain_distinct(authority, monkeypatch, error, status):
-    def fail(_snapshot):
+    def fail(_snapshot, *, authority):
+        del authority
         raise error
 
     monkeypatch.setattr(workbook_probe, "build_export_plan", fail)

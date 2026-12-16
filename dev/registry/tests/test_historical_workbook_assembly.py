@@ -63,6 +63,7 @@ def test_historical_232_assembly_preserves_real_registry_inputs_without_a_snapsh
             source,
             operator_inputs=OperatorInputs(values=(OperatorInput(casilla_id="decl.ejercicio", value=Decimal(year)),)),
             guide=SheetGuideContent(title="Ejemplo ficticio", paragraphs=("No válido para presentar.",)),
+            authority=authority,
         )
     assert isinstance(plan.metadata, SheetTemplatePreviewMetadata)
     assert plan.metadata.preview_year == year

@@ -44,7 +44,9 @@ def test_historical_deduction_rows_keep_live_amounts_and_adjacent_subtotals(year
     missing = next(reversed(amounts))
     del amounts[missing]
     inputs = OperatorInputs(values=tuple(OperatorInput(casilla_id=k, value=v) for k, v in amounts.items()))
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, operator_inputs=inputs, authority=operation), snapshot, authority=operation
+    )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     sources = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     rendered = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}

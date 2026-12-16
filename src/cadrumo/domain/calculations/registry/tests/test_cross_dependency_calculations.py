@@ -519,6 +519,7 @@ def test_annual_summary_cross_dependency_calculation_resolves_quarterly_filings(
     base_relation_id: str,
     retenciones_relation_id: str,
     registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Quarterly source observations fold into the annual summary casillas.
 
@@ -552,7 +553,7 @@ def test_annual_summary_cross_dependency_calculation_resolves_quarterly_filings(
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
-        date_context={"filing_period": registry_filing_date(filing_year, "0A")},
+        date_context={"filing_period": registry_filing_date(filing_year, "0A", authority=operation)},
         binding_values=binding_values,
         relation_values=relation_values,
     )
@@ -628,7 +629,7 @@ def test_modelo_190_declarante_totals_sum_the_declarations_own_perceptor_records
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
-        date_context={"filing_period": registry_filing_date(exercise, "0A")},
+        date_context={"filing_period": registry_filing_date(exercise, "0A", authority=operation)},
         binding_values=binding_values,
     )
 
@@ -642,7 +643,7 @@ def test_modelo_190_declarante_totals_sum_the_declarations_own_perceptor_records
 
 
 def test_modelo_100_payment_calculation_resolves_cross_model_periodic_and_annual_observations(
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    registry_snapshot: Callable[[str, int, str], RegistrySnapshot], operation: PinnedAuthorityOperation
 ) -> None:
     snapshot = registry_snapshot("100", _M100_YEAR, "0A")
     requirements = relation_source_requirements(snapshot.revision, filing_year=_M100_YEAR, period="0A")
@@ -658,7 +659,7 @@ def test_modelo_100_payment_calculation_resolves_cross_model_periodic_and_annual
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs={},
-        date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A")},
+        date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A", authority=operation)},
         relation_values=relation_values,
         binding_values={
             # Production profile resolver supplies this predicate as 1/0 from
@@ -725,7 +726,7 @@ def test_modelo_100_payment_calculation_resolves_cross_model_periodic_and_annual
 
 
 def test_a_filed_modelo_184_does_not_fill_the_member_share_casilla_1577(
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    registry_snapshot: Callable[[str, int, str], RegistrySnapshot], operation: PinnedAuthorityOperation
 ) -> None:
     """Casilla 1577 is the member's share, which no Modelo 184 total supplies (LIRPF art. 89).
 
@@ -779,7 +780,7 @@ def test_a_filed_modelo_184_does_not_fill_the_member_share_casilla_1577(
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs={casilla_1577: member_share},
-        date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A")},
+        date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A", authority=operation)},
         relation_values=relation_values,
         binding_values={
             # Production profile resolver supplies this predicate as 1/0 from
@@ -836,7 +837,7 @@ def test_a_filed_modelo_184_does_not_fill_the_member_share_casilla_1577(
 
 
 def test_modelo_100_payment_calculation_consumes_real_modelo_130_quarterly_registry_results(
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    registry_snapshot: Callable[[str, int, str], RegistrySnapshot], operation: PinnedAuthorityOperation
 ) -> None:
     filing_year = _M100_YEAR
     modelo_130_results = {}
@@ -872,7 +873,7 @@ def test_modelo_100_payment_calculation_consumes_real_modelo_130_quarterly_regis
                 "modelo-130-resultados-negativos-anteriores": Decimal("0"),
                 "modelo-130-pagos-fraccionados-anteriores": casilla_05_carry[period],
             },
-            date_context={"filing_period": registry_filing_date(filing_year, period)},
+            date_context={"filing_period": registry_filing_date(filing_year, period, authority=operation)},
             # The M100 side models a normal-modality filer, so box 02 carries no art. 30.2.ª provision.
             enum_binding_values={"modelo-130-estimacion-directa-modalidad": "directa_normal"},
         )
@@ -897,7 +898,7 @@ def test_modelo_100_payment_calculation_consumes_real_modelo_130_quarterly_regis
         snapshot,
         operation=pinned_operation_for_tests(),
         inputs={},
-        date_context={"filing_period": registry_filing_date(filing_year, "0A")},
+        date_context={"filing_period": registry_filing_date(filing_year, "0A", authority=operation)},
         relation_values=relation_values,
         binding_values={
             # Production profile resolver supplies this predicate as 1/0 from

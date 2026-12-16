@@ -278,7 +278,7 @@ def _calculate_draft_result(
             snapshot,
             operation=operation,
             inputs=input_channels.casilla_inputs,
-            date_context={"filing_period": filing_period_date(period)},
+            date_context={"filing_period": filing_period_date(period, authority=operation)},
             binding_values=input_channels.binding_inputs,
             enum_binding_values=input_channels.enum_binding_inputs or None,
             relation_values=input_channels.relation_inputs or None,
@@ -523,10 +523,10 @@ def _registry_period(period: object) -> tuple[int, str]:
     return period.filing_year, period.registry_token
 
 
-def filing_period_date(period: Period) -> date:
+def filing_period_date(period: Period, *, authority: GovernedFactSource) -> date:
     """Return the shared calculation filing date for a typed draft period."""
     _registry_period(period)
-    return calculation_filing_date(period)
+    return calculation_filing_date(period, authority=authority)
 
 
 def formula_binding_ids(snapshot: RegistrySnapshot) -> set[BindingId]:

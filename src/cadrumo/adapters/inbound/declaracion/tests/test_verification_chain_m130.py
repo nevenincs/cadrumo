@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.ids import BindingId
 from .parser_boundary_m130_support import M130_CORPUS_IDS, M130_CORPUS_PARAMS
 from .verification_chain_support import (
@@ -46,7 +47,9 @@ _M130_FORMULA_CHAIN_CASILLAS: tuple[CasillaId, ...] = (
     M130_CORPUS_PARAMS,
     ids=M130_CORPUS_IDS,
 )
-def test_verification_chain_m130_engine_recomputes_closure_casilla_19(pdf_stem: str, year: int, period: str) -> None:
+def test_verification_chain_m130_engine_recomputes_closure_casilla_19(
+    pdf_stem: str, year: int, period: str, operation: PinnedAuthorityOperation
+) -> None:
     """Engine recomputes casilla 19 (resultado final) from extracted leaf inputs."""
     extracted = parse_extracted_declaracion_values(modelo="130", fixture_stem=pdf_stem, year=year, period=period)
 
@@ -81,6 +84,7 @@ def test_verification_chain_m130_engine_recomputes_closure_casilla_19(pdf_stem: 
         inputs=inputs,
         binding_values=binding_values,
         enum_binding_values=_M130_REPLAY_MODALITY,
+        authority=operation,
     )
 
     input_01 = inputs.get(_M130_INGRESOS_CASILLA, Decimal("0"))

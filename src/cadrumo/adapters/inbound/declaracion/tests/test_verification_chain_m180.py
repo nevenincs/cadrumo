@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.ids import BindingId
 from .parser_boundary_support import MODELO_180_SYNTHETIC_FIXTURE, specimen_period
 from .verification_chain_support import assert_annual_relation_closure_chain
@@ -43,7 +44,9 @@ _M115_QUARTERLY_VALUES: dict[str, dict[CasillaId, Decimal]] = {
 }
 
 
-def test_verification_chain_m180_engine_recomputes_closure_casillas_from_m115_relations_and_binding() -> None:
+def test_verification_chain_m180_engine_recomputes_closure_casillas_from_m115_relations_and_binding(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Engine recomputes M180 annual closure casillas from M115 relations and binding values.
 
     FIXTURE, NOT ORACLE: the M180 specimen at
@@ -84,4 +87,5 @@ def test_verification_chain_m180_engine_recomputes_closure_casillas_from_m115_re
         perceptor_binding_id=_M180_PERCEPTORES_BINDING,
         perceptor_binding_value=Decimal("3"),
         retired_perceptor_relation_id=_M180_RETIRED_PERCEPTORES_RELATION,
+        authority=operation,
     )

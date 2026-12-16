@@ -93,6 +93,7 @@ def build_historical_nonperiodic_plan(
                     "La copia del resultado en Ingreso no acredita un pago. Cuenta bancaria y firma quedan sin dato.",
                 ),
             ),
+            authority=authority,
         )
         plan = add_template_preview_form(
             plan, source, illustrative_producer=demonstration_producer(case, authority=authority), authority=authority

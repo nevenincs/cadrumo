@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.ids import BindingId
 from .....domain.calculations.registry.tests.authored_editions import split_exercise_revisions
 from .parser_boundary_support import MODELO_131_SYNTHETIC_FIXTURE
@@ -32,7 +33,7 @@ _M131_CLOSURE_CASILLAS: tuple[CasillaId, ...] = (
 )
 
 
-def test_verification_chain_m131_engine_recomputes_closure_casillas() -> None:
+def test_verification_chain_m131_engine_recomputes_closure_casillas(operation: PinnedAuthorityOperation) -> None:
     """Engine recomputes M131 closure casillas from leaf inputs.
 
     FIXTURE, NOT ORACLE: the specimen at
@@ -90,6 +91,7 @@ def test_verification_chain_m131_engine_recomputes_closure_casillas() -> None:
         label=_LABEL,
         inputs=inputs,
         binding_values=binding_values,
+        authority=operation,
     )
 
     # Every declared closure casilla must actually be present. The previous

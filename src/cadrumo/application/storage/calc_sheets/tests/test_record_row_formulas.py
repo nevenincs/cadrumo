@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.domain.calculations.record_row_membership import ClosedRecordRowSet, RecordRowMembership
@@ -132,7 +133,7 @@ def test_source_membership_reaches_formula_and_human_form_guards(
 ):
     snapshot, evidence, formula = row_source
     evidence = evidence.model_copy(update={"rows": (evidence.rows[0].model_copy(update={"occupied": occupied}),)})
-    plan = build_export_plan(snapshot, closed_record_row_sets=(evidence,))
+    plan = build_export_plan(snapshot, closed_record_row_sets=(evidence,), authority=operation)
     compiled = next(cell for cell in plan.formula_cells if cell.casilla_id == formula.target_casilla_id)
     layout = plan_layout(snapshot.revision)
     required_amount = f"ISBLANK({layout.address_for_binding(_QUOTA).qualified()})"
@@ -173,7 +174,7 @@ def test_workbook_refuses_membership_from_a_different_scope(row_source, mismatch
     else:
         rows = (evidence, evidence)
     with pytest.raises(RegistryValidationError):
-        build_export_plan(snapshot, closed_record_row_sets=rows)
+        build_export_plan(snapshot, closed_record_row_sets=rows, authority=pinned_operation_for_tests())
 
 
 def test_unused_row_cannot_skip_a_member_that_has_no_editable_cell(row_source):

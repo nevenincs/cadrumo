@@ -180,9 +180,9 @@ def _build_form_plan(
         override_settings(cadrumo_output_language="es"),
         validating_governed_facts(authority := compiled_bundled_authority()),
     ):
-        plan = build_export_plan(snapshot, operator_inputs=inputs)
+        plan = build_export_plan(snapshot, operator_inputs=inputs, authority=authority)
         anchor = (
-            calculation_filing_date(snapshot.filing_period)
+            calculation_filing_date(snapshot.filing_period, authority=authority)
             if snapshot.filing_period
             else date(case.filing_year, 12, 31)
         )

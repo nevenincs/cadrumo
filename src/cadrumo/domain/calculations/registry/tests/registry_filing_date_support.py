@@ -6,9 +6,10 @@ from datetime import date
 
 from .....core.period import Period
 from ....period import calculation_filing_date
+from ..governed_fact_scope import GovernedFactSource
 
 
-def registry_filing_date(filing_year: int, period: str) -> date:
+def registry_filing_date(filing_year: int, period: str, *, authority: GovernedFactSource) -> date:
     """Resolve the calculation date context through the typed period authority.
 
     ``calculate_registry_snapshot`` documents ``date_context["filing_period"]``
@@ -25,4 +26,4 @@ def registry_filing_date(filing_year: int, period: str) -> date:
     (weekend-adjusted, and 30 January for 4T), and the calculation filing
     period (the quarter end). ``date_context["filing_period"]`` is the third.
     """
-    return calculation_filing_date(Period.from_year_and_code(filing_year, period))
+    return calculation_filing_date(Period.from_year_and_code(filing_year, period), authority=authority)

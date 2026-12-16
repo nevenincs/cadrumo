@@ -122,7 +122,7 @@ def period_end_date(
     return _last_day_of_month(filing_year, month)
 
 
-def calculation_filing_date(period: Period, *, authority: GovernedFactSource | None = None) -> date:
+def calculation_filing_date(period: Period, *, authority: GovernedFactSource) -> date:
     """Resolve the deterministic filing date used by a calculation context.
 
     This is deliberately distinct from :func:`period_end_date`.  The latter

@@ -86,6 +86,7 @@ def build_eu_refund_plan(
                     "Este ejemplo no constituye una solicitud presentada ni determina el IVA recuperable.",
                 ),
             ),
+            authority=authority,
         )
         plan = add_template_preview_form(plan, source, authority=authority)
     return source, plan

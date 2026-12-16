@@ -258,7 +258,7 @@ def prepare_calculation(
         transaction_repository=ledger_preflight_transaction_repository,
         authority=operation,
     )
-    period_date = filing_period_date or calculation_filing_date(work_unit.period)
+    period_date = filing_period_date or calculation_filing_date(work_unit.period, authority=operation)
     caller_binding_values = dict(binding_values or {})
     caller_enum_binding_values = dict(enum_binding_values or {})
     lower_precedence_binding_values = dict(backend_binding_values or {})

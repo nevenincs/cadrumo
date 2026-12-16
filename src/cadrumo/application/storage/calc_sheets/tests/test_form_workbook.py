@@ -49,7 +49,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 
 @pytest.fixture
-def form_source():
+def form_source(authority_operation: PinnedAuthorityOperation):
     snapshot = published_snapshot("130", filing_year=2025, period="4T")
     # Deliberately synthetic layout: tests exercise projection contracts, not
     # the reviewed accuracy of any official form.
@@ -86,7 +86,7 @@ def form_source():
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    return snapshot, build_export_plan(snapshot)
+    return snapshot, build_export_plan(snapshot, authority=authority_operation)
 
 
 @pytest.mark.parametrize("periods,visible", [(("4T", "12"), True), (("1T", "2T"), False)])
@@ -102,7 +102,7 @@ def test_period_restricted_pages_follow_the_selected_frame(
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    result = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    result = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     form_cells = [cell for cell in result.formula_cells if cell.address.tab is TabName.FORM]
     assert bool(form_cells) is visible
 
@@ -125,7 +125,7 @@ def test_form_and_support_inputs_share_declared_numeric_semantics(
         }
     )
     snapshot = snapshot.model_copy(update={"revision": revision})
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    rendered = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     source = next(c for c in rendered.value_cells if c.casilla_id == first.id)
     form = next(c for c in rendered.formula_cells if c.address.tab is TabName.FORM and c.casilla_id == first.id)
     formats = {f.address: f.pattern for f in rendered.number_formats}
@@ -195,7 +195,7 @@ def test_transport_exclusion_preserves_financial_cells_and_does_not_mutate_sourc
 ):
     snapshot, _ = form_source
     snapshot = _with_transport_control(snapshot)
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     assert any(c.casilla_id == "file-control" for c in plan.value_cells)
     rendered = add_form_workbook(plan, snapshot, authority=operation)
     assert not any(c.casilla_id == "file-control" for c in (*rendered.value_cells, *rendered.formula_cells))
@@ -207,7 +207,9 @@ def test_transport_exclusion_preserves_financial_cells_and_does_not_mutate_sourc
 
 
 @pytest.mark.parametrize("financial", [True, False])
-def test_transport_exclusion_refuses_financial_values_or_formula_dependencies(form_source, financial):
+def test_transport_exclusion_refuses_financial_values_or_formula_dependencies(
+    form_source, financial, authority_operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     snapshot = _with_transport_control(snapshot)
     revision = snapshot.revision
@@ -223,14 +225,16 @@ def test_transport_exclusion_refuses_financial_values_or_formula_dependencies(fo
         revision = revision.model_copy(update={"formulas": (formula, *revision.formulas[1:])})
     snapshot = snapshot.model_copy(update={"revision": revision})
     with pytest.raises(CalcSheetsEngineError, match="transport exclusion"):
-        human_workbook(build_export_plan(snapshot), snapshot)
+        human_workbook(build_export_plan(snapshot, authority=authority_operation), snapshot)
 
 
 @pytest.mark.parametrize("reference_kind", ["qualified", "unquoted", "lowercase", "local", "range", "dynamic"])
-def test_transport_exclusion_refuses_additional_sheet_formula(form_source, reference_kind):
+def test_transport_exclusion_refuses_additional_sheet_formula(
+    form_source, reference_kind, authority_operation: PinnedAuthorityOperation
+):
     snapshot, _ = form_source
     snapshot = _with_transport_control(snapshot)
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=authority_operation)
     source = next(c for c in plan.value_cells if c.casilla_id == "file-control")
     text = {
         "qualified": source.address.qualified(),
@@ -373,7 +377,7 @@ def test_declared_binding_field_has_a_live_source_reference(form_source, operati
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    rendered = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     reference = SheetCellAddress.at(TabName.ENTRADAS, source.address.row, 4).qualified()
     assert any(cell.casilla_id is None and reference in cell.formula for cell in rendered.formula_cells)
 
@@ -427,7 +431,7 @@ def test_wide_grid_keeps_all_columns_on_one_row_and_expands_canvas(
 ):
     snapshot, _ = form_source
     snapshot = _grid_snapshot(snapshot, width)
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     rendered = add_form_workbook(source, snapshot, authority=operation)
     ids = {casilla.id for casilla in snapshot.revision.casillas[:width]}
     cells = [cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id in ids]
@@ -455,7 +459,7 @@ def test_wide_grid_keeps_all_columns_on_one_row_and_expands_canvas(
 def test_compact_grids_reserve_readable_amount_columns(form_source, width, operation: PinnedAuthorityOperation):
     snapshot, _ = form_source
     snapshot = _grid_snapshot(snapshot, width)
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    rendered = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     widths = {item.column: item.width for item in rendered.column_widths if item.tab is TabName.FORM}
     ids = {casilla.id for casilla in snapshot.revision.casillas[:width]}
     amounts = [cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id in ids]
@@ -474,7 +478,7 @@ def test_page_titles_preserve_authored_heading_without_inventing_a_second_number
     snapshot = snapshot.model_copy(
         update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
     )
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    rendered = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     titles = {
         (style.start_row, style.start_column)
         for style in rendered.styled_ranges
@@ -525,7 +529,7 @@ def test_grid_binding_input_links_to_the_real_input_and_retains_constant(
         if cell.address.tab is TabName.ENTRADAS and cell.address.column == 3 and cell.value in binding_ids
     )
     snapshot = _grid_snapshot(snapshot, 4, binding_id=label.value)
-    rendered = add_form_workbook(build_export_plan(snapshot), snapshot, authority=operation)
+    rendered = add_form_workbook(build_export_plan(snapshot, authority=operation), snapshot, authority=operation)
     address = SheetCellAddress.at(TabName.ENTRADAS, label.address.row, 4).qualified()
     formula = next(
         cell for cell in rendered.formula_cells if cell.address.tab is TabName.FORM and cell.casilla_id is None
@@ -551,7 +555,7 @@ def test_grid_row_height_fits_long_bound_text_and_explicit_line_breaks(
         if cell.address.tab is TabName.ENTRADAS and cell.address.column == 3 and cell.value in binding_ids
     )
     snapshot = _grid_snapshot(snapshot, 3, binding_id=label.value)
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     address = SheetCellAddress.at(TabName.ENTRADAS, label.address.row, 4)
     for text in (
         "Servicios de consultoría informática y mantenimiento de aplicaciones empresariales. " * 3,
@@ -583,10 +587,10 @@ def test_grid_refuses_unknown_binding_and_missing_headings(form_source, operatio
     snapshot, _ = form_source
     unknown = _grid_snapshot(snapshot, 4, binding_id="unknown-binding")
     with pytest.raises(CalcSheetsEngineError, match="not declared by the revision"):
-        add_form_workbook(build_export_plan(unknown), unknown, authority=operation)
+        add_form_workbook(build_export_plan(unknown, authority=operation), unknown, authority=operation)
     unnamed = _grid_snapshot(snapshot, 4, missing_heading=True)
     with pytest.raises(CalcSheetsEngineError, match="authored column heading"):
-        add_form_workbook(build_export_plan(unnamed), unnamed, authority=operation)
+        add_form_workbook(build_export_plan(unnamed, authority=operation), unnamed, authority=operation)
 
 
 def test_missing_layout_refused(form_source, operation: PinnedAuthorityOperation):

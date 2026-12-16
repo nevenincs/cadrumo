@@ -121,9 +121,11 @@ def build_group_aggregate_plan(
                     "Los importes de ingreso y devolución no se eligen automáticamente.",
                 ),
             ),
+            authority=authority,
         )
         layout = plan_layout(
-            revision, bracket_filter_date=calculation_filing_date(Period.from_year_and_code(year, period))
+            revision,
+            bracket_filter_date=calculation_filing_date(Period.from_year_and_code(year, period), authority=authority),
         )
         addresses = _aggregate_addresses(bindings, layout, revision)
         cells = tuple(

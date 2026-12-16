@@ -399,7 +399,7 @@ def append_registry_predicate_findings(
             predicate_profile,
             target.input_values_by_casilla_id,
             declared_casilla_ids=frozenset(casilla.id for casilla in snapshot.revision.casillas),
-            fact_date=calculation_filing_date(work_unit.period),
+            fact_date=calculation_filing_date(work_unit.period, authority=operation),
             blocking_finding_observer=lambda finding, predicate: failures_by_finding_id.__setitem__(
                 id(finding),
                 build_verification_precondition_failure(
@@ -466,7 +466,7 @@ def append_below_filing_grade_advisory_findings(
             target.casilla_values,
             predicate_profile,
             target.input_values_by_casilla_id,
-            fact_date=calculation_filing_date(work_unit.period),
+            fact_date=calculation_filing_date(work_unit.period, authority=operation),
             operation=operation,
         )
     )

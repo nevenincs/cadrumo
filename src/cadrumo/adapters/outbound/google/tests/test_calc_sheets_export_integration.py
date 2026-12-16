@@ -13,8 +13,10 @@ is caught here, offline.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.storage.calc_sheets.engine import build_export_plan
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calc_sheets_apply_formatting import (
     build_auto_filter_requests,
     build_base_font_requests,
@@ -34,12 +36,12 @@ from ._calc_sheets_support import modelo_130_first_quarter_snapshot
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 
-def _m130_plan():
-    return build_export_plan(modelo_130_first_quarter_snapshot())
+def _m130_plan(*, authority: GovernedFactSource):
+    return build_export_plan(modelo_130_first_quarter_snapshot(), authority=authority)
 
 
 def test_apply_request_pipeline_is_complete_for_a_real_modelo() -> None:
-    plan = _m130_plan()
+    plan = _m130_plan(authority=pinned_operation_for_tests())
     sheet_id_by_tab = {
         "Entradas": 0,
         "Cálculos": 1,
@@ -73,7 +75,7 @@ def test_apply_design_request_set_is_complete_for_a_real_modelo() -> None:
     # The online apply renders the full design system: monospace base font,
     # role-tinted styled ranges, sized columns, frozen header rows, and filters
     # mirroring the offline materialiser from the same plan facets.
-    plan = _m130_plan()
+    plan = _m130_plan(authority=pinned_operation_for_tests())
     sheet_id_by_tab = {
         "Entradas": 0,
         "Cálculos": 1,

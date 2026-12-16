@@ -31,11 +31,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.us
 _YEAR = filing_year_envelope().horizon
 
 
-def test_scenario_export_sends_words_and_no_identity_stamps() -> None:
+def test_scenario_export_sends_words_and_no_identity_stamps(operation: PinnedAuthorityOperation) -> None:
     snapshot = published_snapshot("130", filing_year=_YEAR, period="1T")
-    engine_plan = build_export_plan(snapshot)
+    engine_plan = build_export_plan(snapshot, authority=operation)
     with override_settings(cadrumo_output_language="en"):
-        plan = GoogleSheetsExportService().plan(snapshot, prefill_relations=False)
+        plan = GoogleSheetsExportService().plan(snapshot, prefill_relations=False, authority=operation)
 
     texts = [value for value in written_cell_values(plan_value_payload(plan)).values() if isinstance(value, str)]
 

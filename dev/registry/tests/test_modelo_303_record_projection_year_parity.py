@@ -45,6 +45,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import (
@@ -210,7 +211,9 @@ def test_box_18_follows_design_constraints_and_the_2022_statutory_population() -
 
 
 @pytest.mark.parametrize(("filing_year", "revision_id"), _ANNUAL_COORDINATES)
-def test_the_derived_boxes_carry_the_same_value_in_every_year(filing_year: int, revision_id: str) -> None:
+def test_the_derived_boxes_carry_the_same_value_in_every_year(
+    filing_year: int, revision_id: str, governed_fact_scope: ValidatedRegistryAuthority
+) -> None:
     """One ledger-free input set computes one value for each derived box, every year."""
     authority = compiled_bundled_authority()
     snapshot = authority.snapshot("303", filing_year=filing_year, period="4T")
@@ -234,7 +237,11 @@ def test_the_derived_boxes_carry_the_same_value_in_every_year(filing_year: int, 
         operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
-        date_context={"filing_period": calculation_filing_date(Period.from_year_and_code(filing_year, "4T"))},
+        date_context={
+            "filing_period": calculation_filing_date(
+                Period.from_year_and_code(filing_year, "4T"), authority=governed_fact_scope
+            )
+        },
     )
     # An empty ledger resolves every derived box to a proven zero, and it must be
     # the same proven zero in each year rather than an absence in one of them.

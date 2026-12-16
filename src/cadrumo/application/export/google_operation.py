@@ -28,6 +28,7 @@ from ...core.operations import OperationEffect, OperationInteractionKind, profil
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import (
     ModeloId,
     RevisionId,
@@ -405,13 +406,15 @@ class GoogleSheetsExportService:
         """Resolve the exact temporal registry authority snapshot."""
         return snapshot_resolver(payload.modelo, payload.filing_period)
 
-    def plan(self, snapshot: RegistrySnapshot, *, prefill_relations: bool) -> SheetExportPlan:
+    def plan(
+        self, snapshot: RegistrySnapshot, *, prefill_relations: bool, authority: GovernedFactSource
+    ) -> SheetExportPlan:
         """Build one canonical workbook plan from the resolved snapshot.
 
         Core types:
         :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
         """
-        return self._build_plan(snapshot, prefill_relations=prefill_relations)
+        return self._build_plan(snapshot, prefill_relations=prefill_relations, authority=authority)
 
     def prepare(self, active_bucket_id: str) -> GoogleSheetsExportPreparedPort:
         """Resolve credentials and mandatory root configuration before the preview."""
@@ -442,18 +445,22 @@ class GoogleSheetsExportService:
         """
         return _result(payload, snapshot, plan, remote)
 
-    def _build_plan(self, snapshot: RegistrySnapshot, *, prefill_relations: bool) -> SheetExportPlan:
+    def _build_plan(
+        self, snapshot: RegistrySnapshot, *, prefill_relations: bool, authority: GovernedFactSource
+    ) -> SheetExportPlan:
         if prefill_relations:
             plan = self._plan_builder(
                 snapshot,
                 operator_inputs=OperatorInputs(),
                 relation_resolver=resolve_relations_from_local_store,
+                authority=authority,
             )
         else:
             plan = self._plan_builder(
                 snapshot,
                 operator_inputs=OperatorInputs(),
                 relation_values=RelationValues(),
+                authority=authority,
             )
         # The workbook leaves the machine: only the person-readable projection is sent.
         return human_workbook(plan, snapshot)
@@ -492,7 +499,7 @@ class GoogleSheetsExportOperationExecutor:
 
         snapshot = self._service.snapshot(payload, snapshot_resolver=snapshot_resolver)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PLAN)
-        plan = self._service.plan(snapshot, prefill_relations=payload.prefill_relations)
+        plan = self._service.plan(snapshot, prefill_relations=payload.prefill_relations, authority=operation)
         prepared = await asyncio.to_thread(self._service.prepare, active_bucket_id)
 
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREVIEW)

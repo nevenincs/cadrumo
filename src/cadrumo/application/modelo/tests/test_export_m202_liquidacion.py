@@ -32,6 +32,7 @@ from ....domain.calculations.registry.applicability_modelo202 import (
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.cnae_classification import required_cnae_classification
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
@@ -91,8 +92,8 @@ def page_01(operation: PinnedAuthorityOperation) -> Mapping[int, tuple[ExportRec
     return _PAGE_01_BY_YEAR
 
 
-def _filing_date(year: int) -> date:
-    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD))
+def _filing_date(year: int, *, authority: GovernedFactSource) -> date:
+    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
 
 
 def _threshold(operation: PinnedAuthorityOperation, year: int) -> Decimal:
@@ -150,12 +151,12 @@ def _resolve(
         ),
         profile_values={
             "taxpayer_type.principal_cnae_classification": required_cnae_classification(
-                effective_date=_filing_date(year), authority=operation
+                effective_date=_filing_date(year, authority=operation), authority=operation
             ),
             **values,
         },
         cited_producer_keys=_cited(records),
-        effective_date=_filing_date(year),
+        effective_date=_filing_date(year, authority=operation),
         periodo=_periodo(year),
         filing_year=year,
         art_40_3_elected=elected,

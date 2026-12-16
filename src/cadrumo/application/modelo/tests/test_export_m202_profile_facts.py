@@ -40,6 +40,7 @@ from ....domain.calculations.registry.cnae_classification import (
     cnae_classification_names,
     required_cnae_classification,
 )
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportRecordDefinition
 from ....domain.calculations.registry.schema_formula import ParameterDefinition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -188,12 +189,12 @@ def _micro_scale(operation: PinnedAuthorityOperation, year: int) -> tuple[str, .
     return tuple(dict.fromkeys(f"{int(row.marginal_rate * 100):02d}" for row in rows))
 
 
-def _filing_date(year: int) -> date:
-    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD))
+def _filing_date(year: int, *, authority: GovernedFactSource) -> date:
+    return calculation_filing_date(Period.from_year_and_code(year, _PERIOD), authority=authority)
 
 
 def _required_classification(operation: PinnedAuthorityOperation, year: int) -> str:
-    return required_cnae_classification(effective_date=_filing_date(year), authority=operation)
+    return required_cnae_classification(effective_date=_filing_date(year, authority=operation), authority=operation)
 
 
 def _cited(records: tuple[ExportRecordDefinition, ...]) -> frozenset[FilingProducerKey]:
@@ -249,7 +250,7 @@ def _resolve(
         workflow_profile=_sociedad(turnover),
         profile_values=stated,
         cited_producer_keys=_cited(records),
-        effective_date=_filing_date(year),
+        effective_date=_filing_date(year, authority=operation),
         periodo=periodo,
         filing_year=year,
         art_40_3_elected=False,

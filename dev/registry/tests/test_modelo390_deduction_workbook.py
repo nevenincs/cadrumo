@@ -133,7 +133,9 @@ def test_full_deduction_total_and_regime_result_keep_all_printed_inputs_live(
             OperatorInput(casilla_id=owner, value=Decimal(index * 100)) for index, owner in enumerate(sorted(leaves))
         )
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, operator_inputs=inputs, authority=operation), snapshot, authority=operation
+    )
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     form_cells = {c.casilla_id: c for c in plan.formula_cells if c.address.tab is TabName.FORM}
     _assert_subtotals_sit_under_their_rate_rows(form_cells, owners)
@@ -165,7 +167,9 @@ def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(
     inputs = OperatorInputs(
         values=tuple(OperatorInput(casilla_id=owner, value=value) for owner, value in amounts.items())
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, operator_inputs=inputs, authority=operation), snapshot, authority=operation
+    )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     total = next(
@@ -230,7 +234,9 @@ def test_deduction_totals_compile_as_three_independent_live_formulas(
             for number in numbers
         )
     )
-    plan = add_form_workbook(build_export_plan(snapshot, operator_inputs=inputs), snapshot, authority=operation)
+    plan = add_form_workbook(
+        build_export_plan(snapshot, operator_inputs=inputs, authority=operation), snapshot, authority=operation
+    )
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     source_cells = {c.casilla_id: c for c in plan.value_cells if c.role == "operator_input"}
     for index, (number, components) in enumerate(groups.items(), 1):

@@ -56,6 +56,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision, revision_covering
 from cadrumo.domain.period import calculation_filing_date
@@ -79,7 +80,7 @@ _CASILLA_154: CasillaId = validated_casilla_id("154", surface="_CASILLA_154")
 _CASILLA_166: CasillaId = validated_casilla_id("166", surface="_CASILLA_166")
 
 
-def _calculate(*, filing_year: int, period: str) -> RegistryCalculationResult:
+def _calculate(*, filing_year: int, period: str, authority: GovernedFactSource) -> RegistryCalculationResult:
     """Run the real calculation engine with an empty ledger.
 
     Every rate-selective ledger binding this scenario does not exercise
@@ -98,7 +99,7 @@ def _calculate(*, filing_year: int, period: str) -> RegistryCalculationResult:
         **resolve_ledger_iva_aggregation_binding_values(snapshot.revision, ()),
     }
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
-    filing_period_date = calculation_filing_date(Period.from_year_and_code(filing_year, period))
+    filing_period_date = calculation_filing_date(Period.from_year_and_code(filing_year, period), authority=authority)
     return calculate_registry_snapshot(
         snapshot,
         operation=pinned_operation_for_tests(),
@@ -127,7 +128,7 @@ def test_transitional_rate_constant_follows_the_design_window(
     expected_154: str,
     expected_166: str | None,
 ) -> None:
-    result = _calculate(filing_year=filing_year, period=period)
+    result = _calculate(filing_year=filing_year, period=period, authority=pinned_operation_for_tests())
 
     assert str(result.values[_CASILLA_154]) == expected_154
     if expected_166 is None:
@@ -140,8 +141,8 @@ def test_transitional_rate_constant_follows_the_design_window(
 
 def test_the_flip_lands_exactly_on_the_09_3t_to_10_4t_boundary() -> None:
     """Adjacent quarters straddling the flip must disagree, not just differ from a third value."""
-    before = _calculate(filing_year=_TRANSITIONAL_FLIP_EXERCISE, period="3T")
-    after = _calculate(filing_year=_TRANSITIONAL_FLIP_EXERCISE, period="4T")
+    before = _calculate(filing_year=_TRANSITIONAL_FLIP_EXERCISE, period="3T", authority=pinned_operation_for_tests())
+    after = _calculate(filing_year=_TRANSITIONAL_FLIP_EXERCISE, period="4T", authority=pinned_operation_for_tests())
 
     assert before.values[_CASILLA_154] != after.values[_CASILLA_154]
     assert before.values[_CASILLA_166] != after.values[_CASILLA_166]

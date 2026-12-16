@@ -21,6 +21,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from ..engine import build_export_plan
 from ..layout import plan_layout
@@ -85,7 +86,7 @@ _FORMAT_BY_REGISTRY_TYPE = {
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
 def test_export_plan_mirrors_registry_manifest_formulas_and_formats(
-    modelo: str, year: int, period: str, on: date
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
 ) -> None:
     """Assert the exported plan mirrors the official manifest, formulas and formats.
 
@@ -108,7 +109,7 @@ def test_export_plan_mirrors_registry_manifest_formulas_and_formats(
     manifest = revision.completeness_manifest
     assert manifest is not None, f"modelo {modelo} has no completeness manifest to ground parity against"
     by_id = {c.id: c for c in revision.casillas}
-    plan = build_export_plan(snapshot)
+    plan = build_export_plan(snapshot, authority=operation)
     emitted_ids = {cell.casilla_id for cell in plan.value_cells if cell.casilla_id is not None}
     emitted_ids.update(cell.casilla_id for cell in plan.formula_cells if cell.casilla_id is not None)
 

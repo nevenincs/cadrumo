@@ -8,9 +8,11 @@ tests do not establish real Google acceptance.
 from __future__ import annotations
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.records import SheetCellAddress, TabName
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calc_sheets_apply_values import (
     build_evidence_value_data,
     build_formula_data,
@@ -24,8 +26,8 @@ from ._calc_sheets_support import modelo_130_first_quarter_snapshot
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 
-def _m130_plan():
-    return build_export_plan(modelo_130_first_quarter_snapshot())
+def _m130_plan(*, authority: GovernedFactSource):
+    return build_export_plan(modelo_130_first_quarter_snapshot(), authority=authority)
 
 
 def _payload(plan) -> list[dict[str, object]]:
@@ -52,7 +54,7 @@ class TestWrittenAddressesCoverThePayload:
     """The written set is the payload's real extent, not an approximation."""
 
     def test_a_real_modelo_payload_expands_to_every_cell_it_writes(self) -> None:
-        payload = _payload(_m130_plan())
+        payload = _payload(_m130_plan(authority=pinned_operation_for_tests()))
         assert payload, "the plan produced no value payload -- the gate below would be vacuous"
         written = frozenset(written_cell_values(payload))
         # Every anchor is itself written, and multi-cell rows contribute

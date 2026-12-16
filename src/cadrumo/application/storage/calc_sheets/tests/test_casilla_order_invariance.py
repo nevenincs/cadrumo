@@ -82,8 +82,8 @@ def test_declaration_order_does_not_change_the_calculation_surface(
     )
     assert {c.id for c in baseline.revision.casillas} == {c.id for c in permuted.revision.casillas}
 
-    base_plan = build_export_plan(baseline)
-    perm_plan = build_export_plan(permuted)
+    base_plan = build_export_plan(baseline, authority=operation)
+    perm_plan = build_export_plan(permuted, authority=operation)
 
     # Which casillas the workbook emits at all.
     base_emitted = {cell.casilla_id for cell in base_plan.value_cells if cell.casilla_id is not None}
@@ -112,7 +112,7 @@ def test_declaration_order_does_not_change_the_calculation_surface(
 
 @pytest.mark.parametrize(("modelo", "year", "period", "on"), _COVERED)
 def test_reordering_moves_cells_and_invalidates_a_pulled_workbook(
-    modelo: str, year: int, period: str, on: date
+    modelo: str, year: int, period: str, on: date, operation: PinnedAuthorityOperation
 ) -> None:
     """Anti-tautology: the permutation must really move the presentation surface.
 
@@ -126,12 +126,12 @@ def test_reordering_moves_cells_and_invalidates_a_pulled_workbook(
 
     base_addresses = {
         cell.casilla_id: str(cell.address)
-        for cell in build_export_plan(baseline).value_cells
+        for cell in build_export_plan(baseline, authority=operation).value_cells
         if (cell.casilla_id is not None and cell.casilla_id)
     }
     perm_addresses = {
         cell.casilla_id: str(cell.address)
-        for cell in build_export_plan(permuted).value_cells
+        for cell in build_export_plan(permuted, authority=operation).value_cells
         if (cell.casilla_id is not None and cell.casilla_id)
     }
     assert base_addresses != perm_addresses, (

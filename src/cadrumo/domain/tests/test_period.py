@@ -87,7 +87,7 @@ def test_contiguous_helper_boundaries_match_canonical_period(
 
     assert period_start_date(2026, registry_period) == period.start_date
     assert period_end_date(2026, registry_period, authority=operation) == period.end_date
-    assert calculation_filing_date(period) == period.end_date
+    assert calculation_filing_date(period, authority=operation) == period.end_date
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_calculation_filing_date_keeps_explicit_non_span_fallback_and_strict_ref
     """Calculation-only periods use the declared fallback without gaining a range."""
     period = Period.from_year_and_code(2026, registry_period)
 
-    assert calculation_filing_date(period) == expected
+    assert calculation_filing_date(period, authority=operation) == expected
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):
         period_start_date(2026, registry_period)
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):

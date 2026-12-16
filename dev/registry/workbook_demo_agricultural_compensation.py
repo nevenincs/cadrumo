@@ -101,6 +101,7 @@ def build_agricultural_compensation_plan(
                     "El importe solicitado repite el total. Cuenta bancaria y firma quedan sin dato.",
                 ),
             ),
+            authority=authority,
         )
         plan = add_template_preview_form(plan, source, illustrative_producer=producer, authority=authority)
     return source, plan

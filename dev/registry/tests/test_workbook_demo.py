@@ -126,7 +126,7 @@ def test_390_first_page_grids_preserve_independent_live_cells(
     grid = next(section for section in page.sections if section.id == section_id).blocks[0]
     assert grid.kind == "grid"
     layout = plan_layout(snapshot.revision)
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     seeded = {}
     for index, row in enumerate(grid.rows):
         if section_id == "3-activities":
@@ -221,7 +221,7 @@ def test_390_prorrata_keeps_each_description_with_its_five_live_fields(
             seeded[address] = value
             addresses.append(address)
         groups.append(addresses)
-    source = build_export_plan(snapshot)
+    source = build_export_plan(snapshot, authority=operation)
     source = source.model_copy(
         update={
             "value_cells": tuple(
@@ -787,7 +787,7 @@ def test_authored_131_activity_table_has_live_readable_bound_cells() -> None:
         "resultado": Decimal("400"),
     }
     with override_settings(cadrumo_output_language="es"), validating_governed_facts(authority):
-        plan = build_export_plan(snapshot)
+        plan = build_export_plan(snapshot, authority=authority)
         layout = plan_layout(snapshot.revision, bracket_filter_date=date(year, 12, 31))
         supplied = {
             layout.binding_cells[f"modelo-131.page1.actividad-1-{key}"]: value
@@ -991,7 +991,7 @@ def _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case: DemoC
 
 
 def _assert_145_spanish_caption_and_guide(snapshot, *, authority: PinnedAuthorityOperation) -> None:
-    raw_plan = build_export_plan(snapshot)
+    raw_plan = build_export_plan(snapshot, authority=authority)
     assert raw_plan.guide is not None
     assert tr("application.storage.calc_sheets.engine.guide.pull_command") not in raw_plan.guide.paragraphs
     with override_settings(cadrumo_output_language="en"):
