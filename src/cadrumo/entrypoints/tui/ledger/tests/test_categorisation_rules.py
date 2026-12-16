@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 from textual.pilot import Pilot
-from textual.widgets import Button, DataTable, Input, Static
+from textual.widgets import Button, DataTable, Input, Select, Static
 
 from .....application.ledger.rule_contracts import (
     LedgerRuleAddProjection,
@@ -16,17 +16,25 @@ from .....application.ledger.rule_contracts import (
     LedgerRuleListProjection,
     LedgerRuleListRequest,
 )
+from .....application.operations.public_period import PublicPeriod
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....core.i18n.render import tr
 from .....domain.transactions.classification_rule import LedgerClassificationRule
 from .....domain.transactions.enums import BusinessClassification
 from ...tests.settling import settle
 from ..categorisation_doors import LedgerRuleAddDoorV1, LedgerRuleApplyDoorV1, LedgerRuleListDoorV1
 from ..categorisation_rules import RULES_PAGE_SIZE, LedgerRulesScreen
-from ..controller import LedgerWorkspaceController
-from ..workspace_injection import LedgerWorkspaceInjection
-from .categorisation_fixtures import CATEGORISATION_REFUSAL_KEY, MemoryDoor, MemoryRuleBook, synthetic_id
-from .workspace_fixtures import WorkspaceHostApp, ledger_context, ledger_projection, ledger_review_action
+from .categorisation_fixtures import (
+    CATEGORISATION_PROFILE_ID,
+    CATEGORISATION_REFUSAL_KEY,
+    MemoryDoor,
+    MemoryRuleBook,
+    synthetic_id,
+)
+from .categorisation_memory_doors import categorisation_controller
+from .served_period_fixtures import served_entry_options
+from .workspace_fixtures import WorkspaceHostApp
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("operation")]
 
@@ -42,12 +50,9 @@ def _doors(book: MemoryRuleBook) -> _Doors:
 
 
 def _screen(doors: _Doors) -> LedgerRulesScreen:
-    controller = LedgerWorkspaceController(
-        ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
-    )
     list_door, add_door, apply_door = doors
     return LedgerRulesScreen(
-        controller,
+        categorisation_controller(selected=None),
         list_door=cast(LedgerRuleListDoorV1, list_door),
         add_door=cast(LedgerRuleAddDoorV1, add_door),
         apply_door=cast(LedgerRuleApplyDoorV1, apply_door),
@@ -197,3 +202,68 @@ async def test_a_thousand_rules_render_one_page_at_a_time() -> None:
             assert _text(screen, "#ledger-flow-status") == tr("tui.ledger.categorisation.page.none")
             await _press(pilot, screen, "categorisation-rules-previous")
             assert _keys(screen, "#categorisation-rules")[0] == book.rules[600].rule_id
+
+
+def _reaffirming_book() -> MemoryRuleBook:
+    """A rule and an entry classified by hand that only a reaffirming run would change."""
+    return MemoryRuleBook(
+        rules=[
+            LedgerClassificationRule.create(
+                description_pattern="papelería",
+                classification=BusinessClassification.BUSINESS,
+                category_id=None,
+                priority=1,
+                actor="operator",
+            )
+        ],
+        entries={synthetic_id(1): ("Papelería Norte factura 12", BusinessClassification.PERSONAL)},
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_reaffirming_run_over_a_chosen_period_sends_that_period_to_the_preview_and_the_apply() -> None:
+    book = _reaffirming_book()
+    doors = _doors(book)
+    apply_door = doors[2]
+    screen = _screen(doors)
+    served = served_entry_options(CATEGORISATION_PROFILE_ID, None, OutputLanguage("en")).periods
+    code = served.periods[0].period.code
+    with override_settings(cadrumo_output_language="en"):
+        async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
+            await settle(pilot)
+            cast("Select[str]", screen.query_one("#categorisation-rule-scope", Select)).value = "reaffirm"
+            cast("Select[str]", screen.query_one("#categorisation-rule-year", Select)).value = str(served.year)
+            cast("Select[str]", screen.query_one("#categorisation-rule-period", Select)).value = code
+            await _press(pilot, screen, "categorisation-rule-preview")
+            assert _keys(screen, "#categorisation-rule-matches") == [synthetic_id(1)]
+            assert _text(screen, "#categorisation-staged") == tr(
+                "tui.ledger.categorisation.rules.stage_apply_reaffirm", count=1
+            )
+            await _press(pilot, screen, "categorisation-confirm")
+
+    chosen = PublicPeriod(filing_year=served.year, code=code)
+    assert [(request.dry_run, request.reaffirm, request.period) for request in apply_door.requests] == [
+        (True, True, chosen),
+        (False, True, chosen),
+    ]
+    assert book.entries[synthetic_id(1)][1] is BusinessClassification.BUSINESS
+
+
+@pytest.mark.asyncio
+async def test_a_reaffirming_run_without_a_period_says_why_and_sends_nothing() -> None:
+    book = _reaffirming_book()
+    doors = _doors(book)
+    screen = _screen(doors)
+    with override_settings(cadrumo_output_language="en"):
+        async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
+            await settle(pilot)
+            cast("Select[str]", screen.query_one("#categorisation-rule-scope", Select)).value = "reaffirm"
+            await _press(pilot, screen, "categorisation-rule-preview")
+            refusal = _text(screen, "#ledger-refusal")
+            cause = tr("tui.ledger.categorisation.rules.reaffirm_needs_period")
+            staged = screen.staged
+
+    assert refusal == cause
+    assert staged is None
+    assert doors[2].requests == []
+    assert book.entries[synthetic_id(1)][1] is BusinessClassification.PERSONAL

@@ -10243,6 +10243,11 @@ operation:
         apply:
           description: Aplica les teves regles als moviments o mostra què canviarien.
           name: Aplicar les regles de classificació
+          request:
+            model:
+              PublicPeriod:
+                summary: Any i codi sense ganxos de coerció de domini en un esquema
+                  d'operació públic.
         list:
           description: Llista les teves regles de classificació.
           name: Regles de classificació
@@ -14319,6 +14324,8 @@ tui:
         priority_invalid: La prioritat ha de ser un nombre enter a partir d'1.
         prompt: Una regla classifica cada apunt la descripció del qual conté el seu
           patró. Previsualitza una execució abans d'aplicar-la.
+        reaffirm_needs_period: 'Substituir les classificacions fetes a mà es fa període
+          a període: tria un exercici i un període.'
         review_add: Revisa la regla nova
         scope_reaffirm: També els apunts classificats a mà (en substitueix la classificació)
         scope_unclassified: Només els apunts encara sense classificar

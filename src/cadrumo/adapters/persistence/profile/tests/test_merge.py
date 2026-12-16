@@ -16,7 +16,7 @@ Pin the structural and event invariants of split re-merge:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -220,6 +220,8 @@ def test_merge_reads_no_whole_ledger_and_is_refused_by_a_concurrent_change_to_a_
     parent_result, split = split_setup(
         secure_objects, transaction_repository, event_repository, operation=pinned_operation_for_tests()
     )
+    # The unrelated row and the merge follow the split's own parent row in time.
+    parent_booked = parent_result.transaction.raw.booked_date
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
@@ -229,7 +231,7 @@ def test_merge_reads_no_whole_ledger_and_is_refused_by_a_concurrent_change_to_a_
         unrelated = create_manual_transaction(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
-                booked_date=date(2026, 5, 3),
+                booked_date=parent_booked + timedelta(days=1),
                 amount=Decimal("55.00"),
                 direction=TransactionDirection.OUTGOING,
                 counterparty="Other vendor",
@@ -237,7 +239,7 @@ def test_merge_reads_no_whole_ledger_and_is_refused_by_a_concurrent_change_to_a_
                 actor="operator-A",
             ),
             ports=ports,
-            occurred_at=datetime(2026, 5, 4, 10, 0, tzinfo=UTC),
+            occurred_at=datetime.combine(parent_booked + timedelta(days=2), time(10, 0), tzinfo=UTC),
             operation=pinned_operation_for_tests(),
         )
         edited_id = split.child_transaction_ids[0] if edited == "a child" else unrelated.ref.transaction_id
@@ -276,7 +278,7 @@ def test_merge_reads_no_whole_ledger_and_is_refused_by_a_concurrent_change_to_a_
                 child_transaction_ids=split.child_transaction_ids,
                 actor="operator-A",
                 ports=ports,
-                occurred_at=datetime(2026, 5, 5, 9, 0, tzinfo=UTC),
+                occurred_at=datetime.combine(parent_booked + timedelta(days=3), time(9, 0), tzinfo=UTC),
             )
 
         if edited == "a child":

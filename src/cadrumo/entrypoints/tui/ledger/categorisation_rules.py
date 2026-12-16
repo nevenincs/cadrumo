@@ -2,7 +2,8 @@
 
 The rule list is read through the registered list operation and shown one page
 at a time. Applying rules always previews first: the dry run names every entry
-that would change, and only that reviewed run can be confirmed.
+that would change, and only that reviewed run can be confirmed. A run may be
+held to one served period; replacing classifications made by hand needs one.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from ....application.ledger.rule_contracts import (
     LedgerRuleListRequest,
     LedgerRuleRowProjection,
 )
+from ....application.operations.public_period import PublicPeriod
 from ....core.i18n.render import tr
 from ....domain.transactions.enums import BusinessClassification
 from ..components.widgets import ContentDataTable
@@ -39,6 +41,7 @@ from .categorisation_common import (
 from .categorisation_doors import LedgerRuleAddDoorV1, LedgerRuleApplyDoorV1, LedgerRuleListDoorV1
 from .controller import LedgerWorkspaceController
 from .entries_common import classification_label
+from .served_periods import ServedPeriodPicker, served_options
 from .text_values import blank_to_none
 
 _DEFAULT_RULE_PRIORITY = 100
@@ -108,6 +111,7 @@ class LedgerRulesScreen(CategorisationScreen):
             allow_blank=False,
             id="categorisation-rule-scope",
         )
+        yield ServedPeriodPicker(served_options(self.controller), refused=self.refuse, prefix="categorisation-rule")
         yield action_row(action("tui.ledger.categorisation.rules.preview", id="categorisation-rule-preview"))
         yield ContentDataTable[str](id="categorisation-rule-matches", cursor_type="row", zebra_stripes=True)
 
@@ -119,6 +123,8 @@ class LedgerRulesScreen(CategorisationScreen):
             "#categorisation-rule-category",
             "#categorisation-rule-priority",
             "#categorisation-rule-scope",
+            "#categorisation-rule-year",
+            "#categorisation-rule-period",
             "#categorisation-rule-review-add",
             "#categorisation-rule-preview",
         )
@@ -185,7 +191,13 @@ class LedgerRulesScreen(CategorisationScreen):
         elif button_id == "categorisation-rule-review-add":
             self.stage_from(self._stage_add)
         elif button_id == "categorisation-rule-preview":
-            self.run_read(self._preview)
+            reaffirm = self._reaffirm()
+            try:
+                period = self._apply_period(reaffirm=reaffirm)
+            except ValueError as error:
+                self.refuse_error(error)
+                return
+            self.run_read(lambda: self._preview(reaffirm, period))
 
     def _turn(self, step: int) -> None:
         offset = self.page_offset + step
@@ -237,10 +249,22 @@ class LedgerRulesScreen(CategorisationScreen):
     def _reaffirm(self) -> bool:
         return str(cast("Select[str]", self.query_one("#categorisation-rule-scope", Select)).value) == _SCOPE_REAFFIRM
 
-    async def _preview(self) -> None:
-        reaffirm = self._reaffirm()
+    def _apply_period(self, *, reaffirm: bool) -> PublicPeriod | None:
+        """The period the run is held to, or none; replacing classifications made by hand is asked for one period.
+
+        Raises:
+            ValueError: With operator copy when only half a period is chosen, or none is and ``reaffirm`` is.
+        """
+        period = self.query_one("#categorisation-rule-when", ServedPeriodPicker).chosen()
+        if period is None and reaffirm:
+            raise ValueError(tr("tui.ledger.categorisation.rules.reaffirm_needs_period"))
+        return period
+
+    async def _preview(self, reaffirm: bool, period: PublicPeriod | None) -> None:
         result = await self.apply_door(
-            LedgerRuleApplyRequest(profile_id=self.apply_door.profile_id, reaffirm=reaffirm, dry_run=True)
+            LedgerRuleApplyRequest(
+                profile_id=self.apply_door.profile_id, period=period, reaffirm=reaffirm, dry_run=True
+            )
         )
         if result.outcome == "validation_error":
             self._show_refused(result)
@@ -260,13 +284,15 @@ class LedgerRulesScreen(CategorisationScreen):
                 else "tui.ledger.categorisation.rules.stage_apply",
                 count=count,
             ),
-            lambda: self._apply(reaffirm),
+            lambda: self._apply(reaffirm, period),
             refreshes_workspace=True,
         )
 
-    async def _apply(self, reaffirm: bool) -> bool:
+    async def _apply(self, reaffirm: bool, period: PublicPeriod | None) -> bool:
         result = await self.apply_door(
-            LedgerRuleApplyRequest(profile_id=self.apply_door.profile_id, reaffirm=reaffirm, dry_run=False)
+            LedgerRuleApplyRequest(
+                profile_id=self.apply_door.profile_id, period=period, reaffirm=reaffirm, dry_run=False
+            )
         )
         self.preview = ()
         self.query_one("#categorisation-rule-matches", DataTable).display = False

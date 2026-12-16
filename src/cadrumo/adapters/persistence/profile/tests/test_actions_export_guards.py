@@ -275,15 +275,25 @@ class _NoWholeRead(TransactionCatalogueRepository):
         raise AssertionError("an export must not rewrite the whole ledger to record its event")
 
 
+def _horizon() -> int:
+    """The newest filing year the scoped authority supports, so the rows below need no year of their own."""
+    return _pinned_operation().supported_filing_years().horizon
+
+
+def _exported_at() -> datetime:
+    return datetime(_horizon(), 5, 5, 10, 0, tzinfo=UTC)
+
+
 def _two_years_of_rows(secure_objects: SecureObjectRepository) -> tuple[_NoWholeRead, BucketEventHistoryRepository]:
     stored, event_repository = repositories(secure_objects)
+    horizon = _horizon()
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,
         objects=secure_objects,
         transaction_repository=stored,
         bucket_event_repository=event_repository,
     ) as ports:
-        for booked in (date(2025, 3, 4), date(2026, 3, 4)):
+        for booked in (date(horizon - 1, 3, 4), date(horizon, 3, 4)):
             create_manual_transaction(
                 ManualLedgerTransactionCommand(
                     bucket_id=BUCKET_ID,
@@ -294,7 +304,7 @@ def _two_years_of_rows(secure_objects: SecureObjectRepository) -> tuple[_NoWhole
                     idempotency_key=f"export-year-{booked.year}",
                 ),
                 ports=ports,
-                occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
+                occurred_at=datetime(horizon, 5, 4, 9, 30, tzinfo=UTC),
                 operation=pinned_operation_for_tests(),
             )
     return _NoWholeRead(bucket_id=BUCKET_ID, objects=secure_objects), event_repository
@@ -315,7 +325,7 @@ def test_an_export_of_every_period_reads_one_year_at_a_time_and_writes_every_row
         transaction_repository=repository,
         ledger_state=repository,
         bucket_event_repository=event_repository,
-        occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        occurred_at=_exported_at(),
         operation=_pinned_operation(),
     )
 
@@ -331,14 +341,14 @@ def test_an_export_of_one_period_writes_only_that_periods_rows(
     result = export_ledger_transactions(
         LedgerExportCommand(
             bucket_id=BUCKET_ID,
-            period=Period.from_year_and_code(2025, "0A"),
+            period=Period.from_year_and_code(_horizon() - 1, "0A"),
             output_path=tmp_path / "ledger.csv",
             export_format=ExportSerializationFormat.CSV,
         ),
         transaction_repository=repository,
         ledger_state=repository,
         bucket_event_repository=event_repository,
-        occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        occurred_at=_exported_at(),
         operation=_pinned_operation(),
     )
 
@@ -358,7 +368,7 @@ def test_an_export_naming_no_period_is_refused_before_it_reads_or_writes(
             transaction_repository=repository,
             ledger_state=repository,
             bucket_event_repository=event_repository,
-            occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+            occurred_at=_exported_at(),
             operation=_pinned_operation(),
         )
 

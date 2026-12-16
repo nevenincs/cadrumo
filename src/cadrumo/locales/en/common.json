@@ -6425,6 +6425,7 @@
 "operation.definition.ledger.rule.add.request.model.BusinessClassification.summary": "Supported business-classification states.\n\nThe three *classified* outcomes are :attr:`BUSINESS`, :attr:`PERSONAL`, and :attr:`MIXED`. The remaining members each capture a distinct pipeline or review disposition so a downstream consumer can answer \"did the pipeline look at this, and what did it decide?\" without ambiguous catch-all values.\n\nAttributes: BUSINESS: Certain business expense or income. PERSONAL: Certain personal expense or income. MIXED: Partially business, partially personal; requires a ``business_pct`` companion in ``[0, 1]``. NOT_YET_PROCESSED: Pipeline has not yet evaluated this transaction; the default state on import. PROCESSED_UNCLASSIFIED: Classifier ran but could not decide. SKIPPED_BY_RULE: A rule explicitly skipped this transaction. FAILED_VALIDATION: Classifier output failed validation; the pipeline preserves the prior decision. REVIEWED_EXCLUDED: The operator reviewed this transaction and deliberately excluded it from filing. A final disposition distinct from ``NOT_YET_PROCESSED`` (never looked at) and from a classified outcome (business/personal/mixed): the operator asserted \"I saw this, it is not filing-relevant, stop surfacing it.\" Excluded from every tax aggregation and dropped from the review queue; the row stays visible in the ledger with review status ``excluded``.",
 "operation.definition.ledger.rule.apply.description": "Apply your rules to the movements, or preview what they would change.",
 "operation.definition.ledger.rule.apply.name": "Apply classification rules",
+"operation.definition.ledger.rule.apply.request.model.PublicPeriod.summary": "Year and code without domain coercion hooks in a public operation schema.",
 "operation.definition.ledger.rule.list.description": "List your classification rules.",
 "operation.definition.ledger.rule.list.name": "Classification rules",
 "operation.definition.ledger.rule.remove.description": "Remove one of your classification rules.",
@@ -8319,6 +8320,7 @@
 "tui.ledger.categorisation.rules.priority": "Priority (1 runs first; default 100)",
 "tui.ledger.categorisation.rules.priority_invalid": "The priority must be a whole number from 1 upwards.",
 "tui.ledger.categorisation.rules.prompt": "A rule classifies every entry whose description contains its pattern. Preview a run before applying it.",
+"tui.ledger.categorisation.rules.reaffirm_needs_period": "Replacing classifications made by hand works one period at a time: choose a filing year and a period.",
 "tui.ledger.categorisation.rules.review_add": "Review new rule",
 "tui.ledger.categorisation.rules.scope_reaffirm": "Also entries classified by hand (replaces their classification)",
 "tui.ledger.categorisation.rules.scope_unclassified": "Only entries not classified yet",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "aacb824af66cd332395a1c15dbbe4220641b8e0e11f85140d9fb7acfbf209a4c"
+"source_sha256": "3486c445b7af4daa84ddcc279a80093fd88bea970aab63e9603731539a107ccc"
 }

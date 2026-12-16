@@ -10291,6 +10291,11 @@ operation:
         apply:
           description: Aplica tus reglas a los movimientos o muestra qué cambiarían.
           name: Aplicar las reglas de clasificación
+          request:
+            model:
+              PublicPeriod:
+                summary: Año y código sin ganchos de coerción de dominio en un esquema
+                  de operación público.
         list:
           description: Lista tus reglas de clasificación.
           name: Reglas de clasificación
@@ -14428,6 +14433,8 @@ tui:
         priority_invalid: La prioridad debe ser un número entero a partir de 1.
         prompt: Una regla clasifica cada apunte cuya descripción contiene su patrón.
           Antes de aplicarla, revisa una simulación.
+        reaffirm_needs_period: 'Sustituir las clasificaciones hechas a mano se hace
+          periodo a periodo: elige un ejercicio y un periodo.'
         review_add: Revisar la regla nueva
         scope_reaffirm: También los apuntes clasificados a mano (sustituye su clasificación)
         scope_unclassified: Solo los apuntes aún sin clasificar

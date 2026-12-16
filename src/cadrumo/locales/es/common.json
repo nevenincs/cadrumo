@@ -6425,6 +6425,7 @@
 "operation.definition.ledger.rule.add.request.model.BusinessClassification.summary": "Estados admitidos de clasificación empresarial.\n\nLos tres resultados *clasificados* son :attr:`BUSINESS`, :attr:`PERSONAL` y :attr:`MIXED`. Los demás miembros recogen cada uno una situación distinta del proceso o de la revisión, para que un consumidor posterior pueda responder «¿lo miró el proceso y qué decidió?» sin valores comodín ambiguos.\n\nAtributos: BUSINESS: Gasto o ingreso empresarial seguro. PERSONAL: Gasto o ingreso personal seguro. MIXED: En parte empresarial y en parte personal; requiere un ``business_pct`` acompañante en ``[0, 1]``. NOT_YET_PROCESSED: El proceso aún no ha evaluado esta transacción; el estado por defecto al importar. PROCESSED_UNCLASSIFIED: El clasificador se ejecutó pero no pudo decidir. SKIPPED_BY_RULE: Una regla omitió explícitamente esta transacción. FAILED_VALIDATION: La salida del clasificador no superó la validación; el proceso conserva la decisión previa. REVIEWED_EXCLUDED: El operador revisó esta transacción y la excluyó deliberadamente de la presentación. Una disposición final distinta de ``NOT_YET_PROCESSED`` (nunca mirada) y de un resultado clasificado (empresarial/personal/mixto): el operador afirmó «la he visto, no es relevante para la presentación, deja de mostrármela». Se excluye de toda agregación fiscal y sale de la cola de revisión; la fila sigue visible en el libro con el estado de revisión ``excluded``.",
 "operation.definition.ledger.rule.apply.description": "Aplica tus reglas a los movimientos o muestra qué cambiarían.",
 "operation.definition.ledger.rule.apply.name": "Aplicar las reglas de clasificación",
+"operation.definition.ledger.rule.apply.request.model.PublicPeriod.summary": "Año y código sin ganchos de coerción de dominio en un esquema de operación público.",
 "operation.definition.ledger.rule.list.description": "Lista tus reglas de clasificación.",
 "operation.definition.ledger.rule.list.name": "Reglas de clasificación",
 "operation.definition.ledger.rule.remove.description": "Quita una de tus reglas de clasificación.",
@@ -8319,6 +8320,7 @@
 "tui.ledger.categorisation.rules.priority": "Prioridad (1 se aplica primero; por defecto 100)",
 "tui.ledger.categorisation.rules.priority_invalid": "La prioridad debe ser un número entero a partir de 1.",
 "tui.ledger.categorisation.rules.prompt": "Una regla clasifica cada apunte cuya descripción contiene su patrón. Antes de aplicarla, revisa una simulación.",
+"tui.ledger.categorisation.rules.reaffirm_needs_period": "Sustituir las clasificaciones hechas a mano se hace periodo a periodo: elige un ejercicio y un periodo.",
 "tui.ledger.categorisation.rules.review_add": "Revisar la regla nueva",
 "tui.ledger.categorisation.rules.scope_reaffirm": "También los apuntes clasificados a mano (sustituye su clasificación)",
 "tui.ledger.categorisation.rules.scope_unclassified": "Solo los apuntes aún sin clasificar",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1cfa3a80db1566647731e940a2924a3edcaa718be686e7af3659e10c44898cbf"
+"source_sha256": "6ef9cd7509ad2d24f72b1f55ee5e690490a8bc2dfe0e3d56841d298ec6ddb022"
 }

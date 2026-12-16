@@ -9928,6 +9928,11 @@ operation:
           description: Apply your rules to the movements, or preview what they would
             change.
           name: Apply classification rules
+          request:
+            model:
+              PublicPeriod:
+                summary: Year and code without domain coercion hooks in a public operation
+                  schema.
         list:
           description: List your classification rules.
           name: Classification rules
@@ -13839,6 +13844,8 @@ tui:
         priority_invalid: The priority must be a whole number from 1 upwards.
         prompt: A rule classifies every entry whose description contains its pattern.
           Preview a run before applying it.
+        reaffirm_needs_period: 'Replacing classifications made by hand works one period
+          at a time: choose a filing year and a period.'
         review_add: Review new rule
         scope_reaffirm: Also entries classified by hand (replaces their classification)
         scope_unclassified: Only entries not classified yet

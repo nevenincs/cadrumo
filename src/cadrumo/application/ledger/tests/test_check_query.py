@@ -162,6 +162,11 @@ def _invoice_citing_a_missing_row() -> InvoiceCatalogue:
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
+def _horizon(operation: PinnedAuthorityOperation) -> int:
+    """The newest filing year the pinned authority supports; the years below are read from it, not written."""
+    return operation.supported_filing_years().horizon
+
+
 def _check(
     ledger: _Ledger,
     operation: PinnedAuthorityOperation,
@@ -203,16 +208,18 @@ def test_a_check_of_every_period_without_the_plain_tally_is_refused(operation: P
 
 def test_every_period_is_checked_one_year_at_a_time(operation: PinnedAuthorityOperation) -> None:
     """Each year's rows are read through that year's window and no other."""
+    latest = _horizon(operation)
+    earlier = latest - 1
     ledger = _Ledger(
-        _transaction(provider_id="a", booked=date(2023, 6, 1)),
-        _transaction(provider_id="b", booked=date(2024, 2, 3)),
+        _transaction(provider_id="a", booked=date(earlier, 6, 1)),
+        _transaction(provider_id="b", booked=date(latest, 2, 3)),
     )
 
     check = _check(ledger, operation)
 
-    assert check.periods == ("2023", "2024")
+    assert check.periods == (str(earlier), str(latest))
     assert check.checked_transaction_count == 2
-    assert ledger.windows == [(date(2023, 1, 1), date(2023, 12, 31)), (date(2024, 1, 1), date(2024, 12, 31))]
+    assert ledger.windows == [(date(year, 1, 1), date(year, 12, 31)) for year in (earlier, latest)]
 
 
 def test_a_clean_ledger_with_no_link_problems_is_ready(operation: PinnedAuthorityOperation) -> None:
@@ -244,15 +251,17 @@ def test_a_link_outside_the_checked_period_is_found_through_its_invoice(operatio
     """A movement of another year citing a stored invoice that does not list it is read by key, not by period."""
     invoices = _invoice_citing_a_missing_row()
     invoice_id = next(iter(invoices.invoices))
-    citing = _transaction(provider_id="z", booked=date(2022, 4, 10)).model_copy(update={"invoice_id": invoice_id})
-    ledger = _Ledger(_transaction(provider_id="a", booked=date(2024, 4, 10)), citing)
+    latest = _horizon(operation)
+    citing = _transaction(provider_id="z", booked=date(latest - 2, 4, 10)).model_copy(update={"invoice_id": invoice_id})
+    ledger = _Ledger(_transaction(provider_id="a", booked=date(latest, 4, 10)), citing)
+    period = Period.from_year_and_code(latest, "0A")
 
-    check = _check(ledger, operation, invoices=invoices, period=Period.from_year_and_code(2024, "0A"))
+    check = _check(ledger, operation, invoices=invoices, period=period)
 
     assert sorted((link.transaction_id, link.direction.value) for link in check.link_inconsistencies) == sorted(
         [("a" * 64, "invoice-only"), (citing.transaction_id, "transaction-only")]
     )
-    assert ledger.windows == [(date(2024, 1, 1), date(2024, 12, 31))]
+    assert ledger.windows == [(period.start_date, period.end_date)]
 
 
 def test_an_empty_ledger_is_ready_only_when_its_links_are_clean(operation: PinnedAuthorityOperation) -> None:
@@ -276,9 +285,10 @@ def test_an_explicit_period_reports_and_reads_only_that_period(operation: Pinned
         _transaction(provider_id="b", booked=date(2023, 4, 10)),
     )
 
-    check = _check(ledger, operation, period=Period.from_year_and_code(2024, "0A"))
+    period = Period.from_year_and_code(2024, "0A")
+    check = _check(ledger, operation, period=period)
 
     assert len(check.periods) == 1
     assert "2024" in check.periods[0]
     assert check.checked_transaction_count == 1
-    assert ledger.windows == [(date(2024, 1, 1), date(2024, 12, 31))]
+    assert ledger.windows == [(period.start_date, period.end_date)]

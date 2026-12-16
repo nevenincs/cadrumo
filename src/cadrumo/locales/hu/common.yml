@@ -10200,6 +10200,11 @@ operation:
           description: Alkalmazza a szabályaidat a tételekre, vagy előre megmutatja
             a változásokat.
           name: Besorolási szabályok alkalmazása
+          request:
+            model:
+              PublicPeriod:
+                summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
+                  műveletsémában.
         list:
           description: Listázza a besorolási szabályaidat.
           name: Besorolási szabályok
@@ -14243,6 +14248,8 @@ tui:
         priority_invalid: A prioritás legalább 1 legyen, egész számként.
         prompt: Egy szabály minden olyan tételt besorol, amelynek leírása tartalmazza
           a mintát. Alkalmazás előtt nézd meg az előnézetet.
+        reaffirm_needs_period: 'A kézi besorolások felülírása időszakonként történik:
+          válassz adóévet és időszakot.'
         review_add: Új szabály áttekintése
         scope_reaffirm: A kézzel besorolt tételek is (felülírja a besorolásukat)
         scope_unclassified: Csak a még be nem sorolt tételek
