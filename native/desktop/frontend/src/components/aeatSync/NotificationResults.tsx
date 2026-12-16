@@ -48,62 +48,65 @@ function Row({
   return (
     <li
       data-read={row.read}
-      className="flex items-start gap-2 border-t py-2 first:border-t-0"
+      className="flex flex-col gap-1 border-t py-2 first:border-t-0"
     >
-      <Icon
-        name={row.read ? "eye" : "mail"}
-        size="sm"
-        className="mt-0.5 shrink-0 text-muted-foreground"
-      />
-      <span className="min-w-0 flex-1">
-        <span
-          className={
-            row.read
-              ? "block text-base text-foreground"
-              : "block text-base font-semibold text-foreground"
-          }
-        >
-          {row.subject}
-        </span>
-        <span className="block text-sm text-muted-foreground">{received}</span>
-        {readOn && (
-          <span className="block text-sm text-muted-foreground">
-            {t("desktop.aeat_sync.results.notifications.read_on", {
-              date: readOn,
-            })}
+      <div className="flex items-start gap-2">
+        <Icon
+          name={row.read ? "eye" : "mail"}
+          size="sm"
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 flex-1">
+          <span
+            className={
+              row.read
+                ? "block text-base text-foreground"
+                : "block text-base font-semibold text-foreground"
+            }
+          >
+            {row.subject}
           </span>
-        )}
-        {door && documents && (
-          <>
-            <Button
-              size="xs"
-              variant="ghost"
-              className="notification-document-open mt-1"
-              aria-expanded={open}
-              aria-controls={open ? panel : undefined}
-              onClick={() => setOpen((was) => !was)}
-            >
-              <Icon name="page" size="xs" />
-              {t(
-                open
-                  ? "desktop.aeat_sync.results.notifications.document.close"
-                  : "desktop.aeat_sync.results.notifications.document.open",
-              )}
-            </Button>
-            {open && (
-              <div id={panel}>
-                <NotificationDocument
-                  port={door}
-                  profile={documents.profile}
-                  document={door.document}
-                  language={language}
-                  blocked={documents.blocked}
-                />
-              </div>
+          <span className="block text-sm text-muted-foreground">
+            {received}
+            {readOn && (
+              <>
+                {" · "}
+                {t("desktop.aeat_sync.results.notifications.read_on", {
+                  date: readOn,
+                })}
+              </>
             )}
-          </>
+          </span>
+        </span>
+        {door && documents && (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="notification-document-open shrink-0"
+            aria-expanded={open}
+            aria-controls={open ? panel : undefined}
+            onClick={() => setOpen((was) => !was)}
+          >
+            <Icon name="page" size="xs" />
+            {t(
+              open
+                ? "desktop.aeat_sync.results.notifications.document.close"
+                : "desktop.aeat_sync.results.notifications.document.open",
+            )}
+          </Button>
         )}
-      </span>
+      </div>
+      {door && documents && open && (
+        <div id={panel} className="pl-6">
+          <NotificationDocument
+            port={door}
+            profile={documents.profile}
+            document={door.document}
+            language={language}
+            blocked={documents.blocked}
+          />
+        </div>
+      )}
     </li>
   );
 }

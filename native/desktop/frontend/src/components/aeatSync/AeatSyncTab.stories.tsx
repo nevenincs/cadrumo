@@ -225,9 +225,39 @@ const wholeHistory: NonNullable<Story["play"]> = async (context) => {
   await userEvent.click(confirm);
 };
 
-/** What was brought and when, with the AEAT sync button. */
+/** What was brought and when, with the AEAT sync button. The captured
+ * notifications are listed first, unread above read, as the rail's Messages
+ * button opens them. */
 export const Overview: Story = {};
-/** Nothing was ever brought. */
+/** One read notification's stored document, opened in its row. */
+export const MessageDocument: Story = {
+  play: async ({ canvasElement, globals }) => {
+    const words = translator(String(globals.locale ?? "en"));
+    const area = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>(
+        '[data-area="notifications"]',
+      );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const open = await within(area).findAllByRole("button", {
+      name: words("desktop.aeat_sync.results.notifications.document.open"),
+    });
+    await userEvent.click(open[0]!);
+    await within(area).findByText(
+      words("desktop.aeat_sync.results.notifications.document.kind_sancion"),
+    );
+  },
+};
+/** Notifications were captured and AEAT listed none. */
+export const MessagesEmpty: Story = {
+  args: { status: "inside_horizon", results: "empty" },
+};
+/** The captured notifications cannot be read: the failure is in the notices
+ * pane, the area keeps its standing. */
+export const MessagesUnreadable: Story = { args: { results: "unavailable" } };
+/** Nothing was ever brought, notifications included: no list, only the
+ * standing. */
 export const NeverBrought: Story = { args: { status: "never" } };
 /** The saved Borrador cannot be used: its standing and the count of what
  * the host refused. */

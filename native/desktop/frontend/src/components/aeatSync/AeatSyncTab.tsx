@@ -17,7 +17,10 @@ import {
   type AeatSyncState,
 } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
-import type { AeatSyncResultsPort } from "../../shell/aeatSyncResults";
+import {
+  useAeatSyncResults,
+  type AeatSyncResultsPort,
+} from "../../shell/aeatSyncResults";
 import {
   aeatSyncRunProblems,
   useAeatSyncRun,
@@ -28,6 +31,7 @@ import { useStrings, type Translate } from "../../shell/strings";
 import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorGuide } from "./BorradorGuide";
+import { NotificationResults } from "./NotificationResults";
 import { Results } from "./Results";
 import { AeatSyncButton } from "./AeatSyncButton";
 import { AeatSyncPanel, type AeatSyncChoice } from "./AeatSyncPanel";
@@ -107,6 +111,72 @@ function lastTry(t: Translate, locale: string, area: AeatSyncArea) {
   const date = formatInstantDay(locale, attempt.at);
   return t(`desktop.aeat_sync.attempt.${attempt.outcome}`, { date });
 }
+
+/**
+ * The notifications the profile holds from its last capture, listed in their
+ * area so the Messages button reaches them. It reads only what is stored;
+ * a read notification's document opens here, and only an explicit choice in
+ * it brings anything from AEAT.
+ */
+function CapturedNotifications({
+  port,
+  profile,
+  language,
+  blocked,
+  onOpenAeat,
+}: {
+  port: AeatSyncResultsPort;
+  profile: string;
+  language: string;
+  blocked: boolean;
+  onOpenAeat(): void;
+}) {
+  const t = useStrings();
+  const results = useAeatSyncResults(port, profile, language);
+  if (results.failed && !results.data)
+    return (
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          {t("desktop.aeat_sync.results.unavailable")}
+          <span>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={results.refresh}
+              pending={results.loading}
+            >
+              {t("desktop.aeat_sync.results.reload")}
+            </Button>
+          </span>
+        </Alert>
+      </SidePaneNotices>
+    );
+  if (!results.data)
+    return (
+      <p
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <Spinner />
+        {t("desktop.aeat_sync.results.loading")}
+      </p>
+    );
+  return (
+    <NotificationResults
+      rows={results.data.notifications}
+      language={language}
+      onOpenAeat={onOpenAeat}
+      documents={{ port, profile, blocked }}
+    />
+  );
+}
+
+// Messages from AEAT ask something of the person, so their area comes first
+// and spans the width, with its list in it.
+const OVERVIEW_ORDER = [
+  "notifications" as const,
+  ...AEAT_SYNC_AREAS.filter((id) => id !== "notifications"),
+];
 
 // Where the tab stands: the overview of what was brought, or the update
 // itself and then its results.
@@ -235,7 +305,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   const signedBackIn = useCallback(() => void resume(), [resume]);
 
   const served = new Map(status.data?.areas.map((a) => [a.area, a]));
-  const rows = AEAT_SYNC_AREAS.map((id) => ({ id, area: served.get(id) }));
+  const rows = OVERVIEW_ORDER.map((id) => ({ id, area: served.get(id) }));
   const bringable = (status.data?.areas ?? [])
     .filter((area) => area.update === "bring")
     .map((area) => area.area)
@@ -369,15 +439,30 @@ export const AeatSyncTab = memo(function AeatSyncTab({
               const attempt = area ? lastTry(t, language, area) : null;
               const importing = area?.update === "import";
               const look = STATE_LOOK[state];
+              // The notifications listed once captured; their groups carry
+              // the unread count, so the badge is not said twice.
+              const listed =
+                id === "notifications" &&
+                results !== undefined &&
+                profile !== undefined &&
+                area !== undefined &&
+                area.captured_at !== null &&
+                area.state !== "never_brought";
               const counts = (area?.counts ?? []).filter(
-                (count) => COUNT_KEYS[count.kind] && count.value > 0,
+                (count) =>
+                  COUNT_KEYS[count.kind] &&
+                  count.value > 0 &&
+                  !(listed && count.kind === "unread_notifications"),
               );
               return (
                 <li
                   key={id}
                   data-area={id}
                   data-state={state}
-                  className="flex flex-col gap-1.5 rounded-lg border bg-card p-3"
+                  className={cn(
+                    "flex flex-col gap-1.5 rounded-lg border bg-card p-3",
+                    id === "notifications" && "@2xl/aeat:col-span-2",
+                  )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <h3 className="max-w-full min-w-0 text-base font-semibold [overflow-wrap:anywhere] text-foreground">
@@ -420,6 +505,15 @@ export const AeatSyncTab = memo(function AeatSyncTab({
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {listed && results && profile !== undefined && (
+                    <CapturedNotifications
+                      port={results}
+                      profile={profile}
+                      language={language}
+                      blocked={going || runUncertain}
+                      onOpenAeat={onOpenAeat}
+                    />
                   )}
                   {importing &&
                     (results && profile !== undefined ? (

@@ -204,6 +204,13 @@ const notifications: NotificationRow[] = [
     document: null,
   },
   {
+    subject: "Propuesta de liquidación provisional del IRPF",
+    received_on: dayAgo(9),
+    read: false,
+    read_on: null,
+    document: null,
+  },
+  {
     subject: "Comunicación sobre el modelo 130",
     received_on: dayAgo(25),
     read: true,
@@ -211,11 +218,32 @@ const notifications: NotificationRow[] = [
     document: "DEMO0130",
   },
   {
+    subject: "Notificación de la resolución del recurso de reposición",
+    received_on: dayAgo(41),
+    read: true,
+    read_on: dayAgo(40),
+    document: "DEMO0303",
+  },
+  {
     subject: "Acuse de recibo de la declaración anual",
     received_on: dayAgo(80),
     read: true,
     read_on: dayAgo(79),
     document: "DEMO0100",
+  },
+  {
+    subject: "Comunicación de inicio de procedimiento de comprobación limitada",
+    received_on: dayAgo(130),
+    read: true,
+    read_on: dayAgo(128),
+    document: "DEMO0111",
+  },
+  {
+    subject: "Acuerdo de devolución del modelo 303",
+    received_on: dayAgo(170),
+    read: true,
+    read_on: dayAgo(169),
+    document: "DEMO0390",
   },
 ];
 
