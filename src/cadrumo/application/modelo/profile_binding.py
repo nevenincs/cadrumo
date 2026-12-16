@@ -480,7 +480,7 @@ def _load_profile_facts(
     resolved_schema = schema
     fact_index = RecordingFactIndex(profile_fact_index(record, resolved_schema))
     family_context = family_fact_context(snapshot, operation=operation)
-    inject_derived_marriage_facts(fact_index, snapshot.filing_year)
+    inject_derived_marriage_facts(fact_index, snapshot.filing_year, authority=operation)
     inject_ordinary_work_maritime_facts(fact_index)
     decided_derived_paths = frozenset(
         (

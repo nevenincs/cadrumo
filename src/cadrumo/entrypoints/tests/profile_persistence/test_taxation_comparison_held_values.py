@@ -105,11 +105,17 @@ _SAVINGS_INCOME: CasillaId = "0031"
 _WORK_CREDIT: BindingId = "renta-retencion-soportada-trabajo"
 
 
-def _single_parent_facts(*, convive_con_otro_progenitor: bool | None) -> tuple[UserProfileFact, ...]:
+def _single_parent_facts(
+    *, convive_con_otro_progenitor: bool | None, authority: GovernedFactSource
+) -> tuple[UserProfileFact, ...]:
     facts = [
         UserProfileFact(path="renta_taxpayer.birth_date", value=datetime(1980, 3, 15, tzinfo=UTC).date()),
-        UserProfileFact(path="renta_taxpayer.marital_status", value=RentaMaritalStatus.SOLTERO.code),
-        UserProfileFact(path="renta_filing.declaration_type", value=RentaDeclaracionType.INDIVIDUAL.code),
+        UserProfileFact(
+            path="renta_taxpayer.marital_status", value=RentaMaritalStatus.SOLTERO.code_for(authority=authority)
+        ),
+        UserProfileFact(
+            path="renta_filing.declaration_type", value=RentaDeclaracionType.INDIVIDUAL.code_for(authority=authority)
+        ),
         UserProfileFact(path="renta_family.situacion_familiar", value="soltero"),
         UserProfileFact(path="renta_family.minor_children_in_unit", value=True),
     ]
@@ -126,14 +132,17 @@ def _married_facts(
     minor_children: bool | None = False,
     spouse_tax_id: str | None = _SPOUSE_TAX_ID,
     declaration_type: RentaDeclaracionType = RentaDeclaracionType.INDIVIDUAL,
+    authority: GovernedFactSource,
 ) -> tuple[UserProfileFact, ...]:
     facts = [
         UserProfileFact(path="renta_taxpayer.birth_date", value=datetime(1980, 3, 15, tzinfo=UTC).date()),
-        UserProfileFact(path="renta_taxpayer.marital_status", value=RentaMaritalStatus.CASADO.code),
+        UserProfileFact(
+            path="renta_taxpayer.marital_status", value=RentaMaritalStatus.CASADO.code_for(authority=authority)
+        ),
         UserProfileFact(path="renta_taxpayer.marriage_full_year", value=True),
         UserProfileFact(path="renta_taxpayer.marriage_month_start", value=Decimal("1")),
         UserProfileFact(path="renta_taxpayer.marriage_month_end", value=Decimal("12")),
-        UserProfileFact(path="renta_filing.declaration_type", value=declaration_type.code),
+        UserProfileFact(path="renta_filing.declaration_type", value=declaration_type.code_for(authority=authority)),
     ]
     if spouse_tax_id is not None:
         facts.append(UserProfileFact(path="renta_spouse.tax_id", value=spouse_tax_id))
@@ -394,7 +403,7 @@ def profile_factory(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> G
             year: int = _YEAR,
         ) -> _Profile:
             _seed_taxpayer(
-                _married_facts() if renta_facts is None else renta_facts,
+                _married_facts(authority=operation) if renta_facts is None else renta_facts,
                 economic_activity=economic_activity,
                 holds_savings=holds_savings,
             )
@@ -510,7 +519,9 @@ def test_unresolved_result_input_refuses_naming_the_boxes(profile_factory) -> No
 @pytest.mark.parametrize("year", _COMPARED_YEARS)
 def test_single_parent_with_cohabitation_unstated_refuses_on_the_joint_reduction(profile_factory, year: int) -> None:
     """Art. 84.2.4º LIRPF: the 2,150 EUR depends on cohabitation, so an unstated fact leaves 0461 unresolved."""
-    profile = profile_factory(_single_parent_facts(convive_con_otro_progenitor=None), year=year)
+    profile = profile_factory(
+        _single_parent_facts(convive_con_otro_progenitor=None, authority=pinned_operation_for_tests()), year=year
+    )
     _credited(profile, work_income=Decimal("30000"))
     work_unit_id = profile.create_work()
     profile.calculate(work_unit_id)
@@ -524,7 +535,9 @@ def test_single_parent_with_cohabitation_unstated_refuses_on_the_joint_reduction
 @pytest.mark.parametrize("year", _COMPARED_YEARS)
 def test_single_parent_without_spouse_compares(profile_factory, year: int) -> None:
     """A single-parent joint return has no spouse, so it compares without a spouse tax ID."""
-    profile = profile_factory(_single_parent_facts(convive_con_otro_progenitor=False), year=year)
+    profile = profile_factory(
+        _single_parent_facts(convive_con_otro_progenitor=False, authority=pinned_operation_for_tests()), year=year
+    )
     _credited(profile, work_income=Decimal("30000"))
     work_unit_id = profile.create_work()
     profile.calculate(work_unit_id)
@@ -534,16 +547,16 @@ def test_single_parent_without_spouse_compares(profile_factory, year: int) -> No
     assert result.recommendation is TaxationRecommendation.CONJUNTA
 
 
-def _spouse_unstated() -> tuple[UserProfileFact, ...]:
-    return _married_facts(spouse_tax_id=None)
+def _spouse_unstated(authority: GovernedFactSource) -> tuple[UserProfileFact, ...]:
+    return _married_facts(spouse_tax_id=None, authority=authority)
 
 
-def _no_family_unit() -> tuple[UserProfileFact, ...]:
-    return _married_facts(situacion="soltero", minor_children=False)
+def _no_family_unit(authority: GovernedFactSource) -> tuple[UserProfileFact, ...]:
+    return _married_facts(situacion="soltero", minor_children=False, authority=authority)
 
 
-def _situation_unstated() -> tuple[UserProfileFact, ...]:
-    return _married_facts(situacion=None)
+def _situation_unstated(authority: GovernedFactSource) -> tuple[UserProfileFact, ...]:
+    return _married_facts(situacion=None, authority=authority)
 
 
 @pytest.mark.parametrize(
@@ -556,9 +569,12 @@ def _situation_unstated() -> tuple[UserProfileFact, ...]:
     ids=["spouse-unstated", "no-family-unit", "situation-unstated"],
 )
 def test_profile_that_cannot_file_jointly_refuses(
-    profile_factory, facts: Callable[[], tuple[UserProfileFact, ...]], refusal: TaxationComparisonRefusal
+    profile_factory,
+    facts: Callable[[GovernedFactSource], tuple[UserProfileFact, ...]],
+    refusal: TaxationComparisonRefusal,
+    operation: PinnedAuthorityOperation,
 ) -> None:
-    profile = profile_factory(facts())
+    profile = profile_factory(facts(operation))
     _credited(profile, work_income=Decimal("52000"))
     work_unit_id = profile.create_work()
     profile.calculate(work_unit_id)
@@ -617,7 +633,9 @@ def test_stating_the_cohabitation_lets_a_single_parent_compare(profile_factory, 
     together leaves a higher joint result than living apart. Withdrawing the
     answer returns the refusal: not stated is not "no".
     """
-    profile = profile_factory(_single_parent_facts(convive_con_otro_progenitor=None))
+    profile = profile_factory(
+        _single_parent_facts(convive_con_otro_progenitor=None, authority=pinned_operation_for_tests())
+    )
     _credited(profile, work_income=Decimal("30000"))
     work_unit_id = profile.create_work()
 
@@ -656,11 +674,18 @@ _SAVINGS = Decimal("20000")
 
 
 def _joint_values(
-    year: int, profile_factory: Callable[..., _Profile], *, work_income: Decimal, savings_income: Decimal | None
+    year: int,
+    profile_factory: Callable[..., _Profile],
+    *,
+    work_income: Decimal,
+    savings_income: Decimal | None,
+    authority: GovernedFactSource,
 ) -> Mapping[CasillaId, Decimal]:
     """Calculate a married joint return and return the values it saved."""
     profile = profile_factory(
-        _married_facts(declaration_type=RentaDeclaracionType.JOINT), holds_savings=savings_income is not None, year=year
+        _married_facts(declaration_type=RentaDeclaracionType.JOINT, authority=authority),
+        holds_savings=savings_income is not None,
+        year=year,
     )
     _credited(profile, work_income=work_income)
     work_unit_id = profile.create_work()
@@ -676,7 +701,13 @@ def test_joint_reduction_the_general_base_cannot_absorb_reduces_the_savings_base
     negative; box 0506 (JREDU21, "Remanente de la casilla [0461] que se
     aplica") carries the rest into the savings base 0510.
     """
-    values = _joint_values(year, profile_factory, work_income=_LOW_WORK_INCOME, savings_income=_SAVINGS)
+    values = _joint_values(
+        year,
+        profile_factory,
+        work_income=_LOW_WORK_INCOME,
+        savings_income=_SAVINGS,
+        authority=pinned_operation_for_tests(),
+    )
 
     general = max(Decimal("0"), values[_GENERAL_TAXABLE_BASE])
     assert values[_JOINT_REDUCTION] == _MARRIED_UNIT_REDUCTION
@@ -690,7 +721,13 @@ def test_joint_reduction_the_general_base_cannot_absorb_reduces_the_savings_base
 @pytest.mark.parametrize("year", _COMPARED_YEARS)
 def test_joint_reduction_the_general_base_absorbs_leaves_the_savings_base_whole(profile_factory, year: int) -> None:
     """A general base at least equal to 0461 takes all of it, so 0506 is zero and 0510 keeps all the savings."""
-    values = _joint_values(year, profile_factory, work_income=Decimal("52000"), savings_income=_SAVINGS)
+    values = _joint_values(
+        year,
+        profile_factory,
+        work_income=Decimal("52000"),
+        savings_income=_SAVINGS,
+        authority=pinned_operation_for_tests(),
+    )
 
     assert values[_GENERAL_TAXABLE_BASE] >= _MARRIED_UNIT_REDUCTION
     assert values[_JOINT_REDUCTION_SAVINGS_REMAINDER] == Decimal("0")
@@ -700,7 +737,9 @@ def test_joint_reduction_the_general_base_absorbs_leaves_the_savings_base_whole(
 @pytest.mark.parametrize("year", _COMPARED_YEARS)
 def test_joint_reduction_without_savings_never_makes_the_savings_base_negative(profile_factory, year: int) -> None:
     """With no savings income the remainder has nothing to reduce: 0506 and 0510 stay at zero, never below it."""
-    values = _joint_values(year, profile_factory, work_income=_LOW_WORK_INCOME, savings_income=None)
+    values = _joint_values(
+        year, profile_factory, work_income=_LOW_WORK_INCOME, savings_income=None, authority=pinned_operation_for_tests()
+    )
 
     assert max(Decimal("0"), values[_GENERAL_TAXABLE_BASE]) < _MARRIED_UNIT_REDUCTION
     assert values[_SAVINGS_TAXABLE_BASE] == Decimal("0")

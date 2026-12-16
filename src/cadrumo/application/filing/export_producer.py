@@ -876,7 +876,9 @@ _M200_FIELD_BY_KEY: dict[FilingProducerKey, str] = {
 }
 
 
-def m200_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProducerKey, object]:
+def m200_producer_values(
+    snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource
+) -> dict[FilingProducerKey, object]:
     """Resolve the header facts modelo 200's layout cites.
 
     A profile of the wrong type yields every key as ``None`` rather than raising: this runs
@@ -886,7 +888,7 @@ def m200_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProduce
     values: dict[FilingProducerKey, object] = {
         key: (getattr(profile, field) if profile is not None else None) for key, field in _M200_FIELD_BY_KEY.items()
     }
-    values.update(m200_account_values(snapshot.selected_account if profile is not None else None))
+    values.update(m200_account_values(snapshot.selected_account if profile is not None else None, authority=authority))
     return values
 
 
@@ -962,16 +964,18 @@ def _shared_filing_producer_values(
     return values
 
 
-def _model_specific_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProducerKey, object]:
+def _model_specific_producer_values(
+    snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource
+) -> dict[FilingProducerKey, object]:
     model_profile = snapshot.model_profile
     values: dict[FilingProducerKey, object] = {}
     values.update(m222_producer_values(model_profile))
     values.update(m202_producer_values(model_profile))
     values.update(m210_producer_values(model_profile))
-    values.update(m200_producer_values(snapshot))
+    values.update(m200_producer_values(snapshot, authority=authority))
     values.update(m296_producer_values(model_profile))
     values.update(m353_producer_values(model_profile))
-    values.update(m360_producer_values(snapshot))
+    values.update(m360_producer_values(snapshot, authority=authority))
     values.update(m840_producer_values(model_profile))
     return values
 
@@ -1006,7 +1010,7 @@ def filing_producer_values(
     m303_motive = m303_rectificativa_motive_producer_values(snapshot.amendment_evidence)
     values = _shared_filing_producer_values(snapshot, account, m303_motive, authority=authority)
     values.update(m303_context_producer_values(m303_profile, m303_filing, authority=authority))
-    values.update(_model_specific_producer_values(snapshot))
+    values.update(_model_specific_producer_values(snapshot, authority=authority))
     _validate_shared_producer_values(values)
     return values
 

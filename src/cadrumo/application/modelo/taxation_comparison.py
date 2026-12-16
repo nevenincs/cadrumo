@@ -59,6 +59,7 @@ from ...core.errors.hierarchy import CoreError, TerminalPreconditionErrorMixin
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.binding_selector_utils import selector_as_dict
 from ...domain.calculations.registry.binding_targets import casillas_by_binding
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.runtime_graph import expression_binding_refs, expression_casilla_refs
 from ...domain.calculations.registry.schema import FormulaDefinition, ModeloRevision, RegistrySnapshot
@@ -451,7 +452,11 @@ def unresolved_result_boxes(
 
 
 def _with_declaration_type(
-    profile: ModeloWorkProfile, *, profile_key: str, declaration_type: RentaDeclaracionType
+    profile: ModeloWorkProfile,
+    *,
+    profile_key: str,
+    declaration_type: RentaDeclaracionType,
+    authority: GovernedFactSource,
 ) -> ModeloWorkProfile:
     """The same profile with its declaration-type fact replaced, held in memory only."""
     from dataclasses import replace
@@ -461,7 +466,7 @@ def _with_declaration_type(
     record = profile.record
     facts = (
         *(fact for fact in record.facts if fact.path != profile_key),
-        UserProfileFact(path=profile_key, value=declaration_type.code),
+        UserProfileFact(path=profile_key, value=declaration_type.code_for(authority=authority)),
     )
     payload = record.model_dump(mode="python") | {"facts": facts, "content_digest": ""}
     return replace(
@@ -521,6 +526,7 @@ def _evaluate_mode(
     profile: ModeloWorkProfile,
     declaration_type: RentaDeclaracionType,
     replay: CallerContextCalculationInputs,
+    authority: GovernedFactSource,
 ) -> TrustedMeshEvaluation:
     """Evaluate the declaration under one declaration type through the canonical calculation.
 
@@ -549,7 +555,10 @@ def _evaluate_mode(
             filing_instance_evidence=replay.filing_instance_evidence,
             attested_binding_ids=replay.attested_binding_ids,
             profile=_with_declaration_type(
-                profile, profile_key=basis.declaration_profile_key, declaration_type=declaration_type
+                profile,
+                profile_key=basis.declaration_profile_key,
+                declaration_type=declaration_type,
+                authority=authority,
             ),
         )
     except ModeloWorkMissingInputError as exc:
@@ -673,6 +682,7 @@ def compare_taxation_for_work_unit(
             profile=profile,
             declaration_type=declaration_type,
             replay=replay,
+            authority=operation,
         )
         for declaration_type in (RentaDeclaracionType.JOINT, RentaDeclaracionType.INDIVIDUAL)
     )

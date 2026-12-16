@@ -18,6 +18,7 @@ from typing import Protocol, cast
 from textual.app import App
 from textual.pilot import Pilot
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.entrypoints.tui.tests.fixture import ensure_profile, ensure_session, harness_storage
 from cadrumo.entrypoints.tui.tests.frame import Frame, capture
 
@@ -146,9 +147,9 @@ def _run[T](session: Session, read: Callable[[App[object], float], Awaitable[T] 
     # environment but never reaches the snapshot the render path reads.
     _activate_locale(session.locale)
 
-    async def _drive() -> T:
+    async def _drive(operation: PinnedAuthorityOperation) -> T:
         started = time.perf_counter()
-        app = surface.build()
+        app = surface.build(operation)
         async with app.run_test(size=(width, height)) as pilot:
             app.theme = _theme_name(session.theme)
             await pilot.pause()
@@ -167,7 +168,9 @@ def _run[T](session: Session, read: Callable[[App[object], float], Awaitable[T] 
         elif surface.needs_profile:
             stack.enter_context(harness_storage())
             ensure_session() if surface.needs_session else ensure_profile()
-        return asyncio.run(_drive())
+        # One lease for the whole run, from construction to exit: the builders open none.
+        operation = stack.enter_context(bundled_indexed_authority().operation())
+        return asyncio.run(_drive(operation))
 
 
 def replay(session: Session) -> Frame:

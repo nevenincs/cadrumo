@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from .....core.errors.hierarchy import CoreValidationError, InternalInvariantError
+from .....core.errors.hierarchy import CoreValidationError
 from ....contribuyente.family_types import RentaAscendantProfile
-from ....invoices.business_premises import SituacionInmueble
 from ..authority import PinnedAuthorityOperation
 from ..form_codes import (
     exceeds_form_bound,
@@ -36,11 +35,6 @@ def test_a_runtime_result_validates_in_a_client_with_no_authority() -> None:
 def test_a_model_with_a_registry_bound_validates_in_a_client_with_no_authority() -> None:
     profile = RentaAscendantProfile.model_validate({"birth_date": "1940-01-01", "cohabiting_descendant_count": 3})
     assert profile.cohabiting_descendant_count == 3
-
-
-def test_code_that_needs_the_value_refuses_outside_a_scope() -> None:
-    with outside_governed_fact_validation(), pytest.raises(InternalInvariantError, match="generation-pinned"):
-        SituacionInmueble.form_codes()
 
 
 def test_explicit_form_bound_and_width_helpers_enforce_outside_ambient_scope(

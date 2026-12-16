@@ -142,9 +142,9 @@ def _require_sealed_revisions_undisturbed(
     for citation in _sealed_citations(existing.invoice_id, ports):
         snapshot = citation[0].invoice_fingerprint
         version = 1 if snapshot is None else snapshot.field_set_version
-        if invoice_row_fingerprint(candidate, field_set_version=version) != invoice_row_fingerprint(
-            existing, field_set_version=version
-        ):
+        if invoice_row_fingerprint(
+            candidate, field_set_version=version, authority=authority
+        ) != invoice_row_fingerprint(existing, field_set_version=version, authority=authority):
             _refuse_sealed_write(existing.invoice_id, citation)
 
 

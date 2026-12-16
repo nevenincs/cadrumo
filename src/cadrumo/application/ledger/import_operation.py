@@ -971,6 +971,7 @@ def _register_statement_account(
                 ),
                 bucket_id=bucket_id,
                 repository=ports.own_accounts,
+                authority=ports.operation,
             )
     except OwnAccountRegisterValidationError:
         return None

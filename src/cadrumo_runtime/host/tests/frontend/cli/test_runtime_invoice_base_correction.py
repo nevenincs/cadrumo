@@ -136,7 +136,9 @@ def _seed(authority: PinnedAuthorityOperation):
         persist_filed_revision(work_unit, casilla_values={}, clock=_FILED_AT, operation=authority)
         row = InvoiceRowFingerprint(
             invoice_id=filed_invoice.invoice_id,
-            fingerprint=invoice_row_fingerprint(filed_invoice, field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION),
+            fingerprint=invoice_row_fingerprint(
+                filed_invoice, field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION, authority=authority
+            ),
         )
         repository = CalculationRevisionCatalogueRepository()
         stored = repository.load(operation=authority)

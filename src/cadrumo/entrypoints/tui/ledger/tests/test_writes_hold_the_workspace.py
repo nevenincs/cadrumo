@@ -52,6 +52,7 @@ from .....core.config import override_settings
 from .....core.errors.error_codes import resolve_error_message
 from .....core.i18n.render import tr
 from .....core.operations import OperationEffect, OperationTerminalCondition
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.enums import BusinessClassification
 from ...components.dialogs import ConfirmScreen
 from ...navigation import TuiFocusIdentityV1, TuiScreenContextV1
@@ -286,7 +287,7 @@ class _HeldClassificationDoor(ClassificationDoor):
         return await super().__call__(submission)
 
 
-def _classification(gate: Gate, _tmp_path: Path) -> _Flow:
+def _classification(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     projection = ledger_projection()
     door = _HeldClassificationDoor(gate)
     controller = LedgerWorkspaceController(
@@ -328,7 +329,7 @@ class _HeldImportDoor(ImportDoor):
         return await super().apply(request)
 
 
-def _bank_import(gate: Gate, tmp_path: Path) -> _Flow:
+def _bank_import(gate: Gate, tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     statement = tmp_path / "statement.csv"
     statement.write_text("date,amount\n", encoding="utf-8")
     door = _HeldImportDoor(gate)
@@ -364,7 +365,7 @@ class _HeldLinkDoor(LinkDoor):
         return await super().__call__(submission)
 
 
-def _reconciliation(gate: Gate, _tmp_path: Path) -> _Flow:
+def _reconciliation(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldLinkDoor(gate)
     context = TuiScreenContextV1(
         destination="workbench.ledger",
@@ -410,7 +411,7 @@ class _HeldExclusionDoor(ExclusionDoor):
         return await super().__call__(submission)
 
 
-def _review_exclusion(gate: Gate, _tmp_path: Path) -> _Flow:
+def _review_exclusion(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldExclusionDoor(gate)
     projection = ledger_projection()
     controller = LedgerWorkspaceController(
@@ -456,7 +457,7 @@ class HeldEvidenceDoor(EvidenceDoor):
         return await super().add(source_path)
 
 
-def _evidence_add(gate: Gate, _tmp_path: Path) -> _Flow:
+def _evidence_add(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = HeldEvidenceDoor(gate)
     projection = ledger_projection()
     controller = LedgerWorkspaceController(
@@ -488,7 +489,7 @@ def _evidence_add(gate: Gate, _tmp_path: Path) -> _Flow:
 # -- Entry tools -----------------------------------------------------------------
 
 
-def _entry_add(gate: Gate, _tmp_path: Path) -> _Flow:
+def _entry_add(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     ledger = MemoryEntriesLedger.with_entries(2)
     doors = ledger.doors()
     held = replace(doors, add=cast(LedgerAddDoorV1, _HeldDoor[LedgerAddRequest, object](doors.add, gate)))
@@ -510,7 +511,7 @@ def _entry_add(gate: Gate, _tmp_path: Path) -> _Flow:
     return _Flow(body, submit, saved)
 
 
-def _entry_export(gate: Gate, tmp_path: Path) -> _Flow:
+def _entry_export(gate: Gate, tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     ledger = MemoryEntriesLedger.with_entries(2)
     doors = ledger.doors()
     held = replace(doors, export=cast(LedgerExportDoorV1, _HeldDoor[LedgerExportRequest, object](doors.export, gate)))
@@ -535,7 +536,7 @@ def _entry_export(gate: Gate, tmp_path: Path) -> _Flow:
     )
 
 
-def _entry_reset(gate: Gate, _tmp_path: Path) -> _Flow:
+def _entry_reset(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     ledger = MemoryEntriesLedger.with_entries(4)
     doors = ledger.doors()
     held_reset = _HeldDoor[LedgerResetRequest, object](doors.reset, gate, hold=lambda request: not request.dry_run)
@@ -555,7 +556,7 @@ def _entry_reset(gate: Gate, _tmp_path: Path) -> _Flow:
     return _Flow(body, submit, saved)
 
 
-def _entry_removal(gate: Gate, _tmp_path: Path) -> _Flow:
+def _entry_removal(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     ledger = MemoryEntriesLedger.with_entries(3)
     doors = ledger.doors()
     held_remove = _HeldDoor[LedgerRemoveRequest, object](doors.remove, gate, hold=lambda request: not request.dry_run)
@@ -582,8 +583,8 @@ def _entry_removal(gate: Gate, _tmp_path: Path) -> _Flow:
 # -- Records, registers and accounts ------------------------------------------------
 
 
-def _own_account(gate: Gate, _tmp_path: Path) -> _Flow:
-    door = _HeldDoor(MemoryOwnAccountDoor(), gate, hold=lambda request: request.action != "list")
+def _own_account(gate: Gate, _tmp_path: Path, operation: PinnedAuthorityOperation) -> _Flow:
+    door = _HeldDoor(MemoryOwnAccountDoor(authority=operation), gate, hold=lambda request: request.action != "list")
     controller = LedgerWorkspaceController(
         ledger_context(),
         ledger_projection(),
@@ -645,7 +646,7 @@ def _record_controller(doors: MemoryRecordDoors) -> LedgerWorkspaceController:
     )
 
 
-def _invoice_correction(gate: Gate, _tmp_path: Path) -> _Flow:
+def _invoice_correction(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     invoice = invoice_snapshot()
     doors = _HeldRecordDoors(gate, invoices=(invoice,))
     body = LedgerInvoiceDetailScreen(_record_controller(doors), cast(LedgerRecordDoorsV1, doors), invoice.invoice_id)
@@ -663,7 +664,7 @@ def _invoice_correction(gate: Gate, _tmp_path: Path) -> _Flow:
     return _Flow(body, submit, saved)
 
 
-def _transaction_correction(gate: Gate, _tmp_path: Path) -> _Flow:
+def _transaction_correction(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     transaction = synthetic_transaction()
     doors = _HeldRecordDoors(gate, transactions=(transaction,))
     body = LedgerTransactionDetailScreen(
@@ -694,7 +695,7 @@ class _HeldCapitalGoodsDoor(MemoryCapitalGoodsDoor):
         return await super().declare(request)
 
 
-def _capital_good(gate: Gate, _tmp_path: Path) -> _Flow:
+def _capital_good(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldCapitalGoodsDoor(gate)
     controller = LedgerWorkspaceController(
         ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
@@ -738,7 +739,7 @@ class _HeldInvoiceImportDoor(MemoryInvoiceImportDoor):
         return await super().apply(request)
 
 
-def _invoice_import(gate: Gate, _tmp_path: Path) -> _Flow:
+def _invoice_import(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldInvoiceImportDoor(gate)
     controller = LedgerWorkspaceController(
         ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
@@ -768,7 +769,7 @@ class _HeldInvoiceWizardDoor(MemoryInvoiceWizardDoor):
         return await super().__call__(request)
 
 
-def _invoice_wizard(gate: Gate, _tmp_path: Path) -> _Flow:
+def _invoice_wizard(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldInvoiceWizardDoor(gate)
     controller = LedgerWorkspaceController(
         ledger_context(), ledger_projection(), LedgerWorkspaceInjection(review_action=ledger_review_action())
@@ -798,7 +799,7 @@ class _HeldInvoiceDoor(InvoiceDoor):
         return await super().__call__(entry)
 
 
-def _invoice_entry(gate: Gate, _tmp_path: Path) -> _Flow:
+def _invoice_entry(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     door = _HeldInvoiceDoor(gate)
     body = LedgerInvoiceEntryScreen(
         LedgerWorkspaceController(
@@ -833,7 +834,7 @@ def _invoice_entry(gate: Gate, _tmp_path: Path) -> _Flow:
 # -- Categorisation and evidence files -------------------------------------------------
 
 
-def _classification_rule(gate: Gate, _tmp_path: Path) -> _Flow:
+def _classification_rule(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     book = MemoryRuleBook(
         entries={synthetic_id(1): ("Papelería Norte factura 12", BusinessClassification.NOT_YET_PROCESSED)}
     )
@@ -863,7 +864,7 @@ def _classification_rule(gate: Gate, _tmp_path: Path) -> _Flow:
     return _Flow(body, submit, saved)
 
 
-def _evidence_record_correction(gate: Gate, _tmp_path: Path) -> _Flow:
+def _evidence_record_correction(gate: Gate, _tmp_path: Path, _operation: PinnedAuthorityOperation) -> _Flow:
     store = MemoryEvidenceFilesStore()
     store.seed_records(3)
     doors = store.doors()
@@ -898,7 +899,7 @@ def _evidence_record_correction(gate: Gate, _tmp_path: Path) -> _Flow:
     return _Flow(body, submit, saved)
 
 
-FLOWS: dict[str, Callable[[Gate, Path], _Flow]] = {
+FLOWS: dict[str, Callable[[Gate, Path, PinnedAuthorityOperation], _Flow]] = {
     "bank-import": _bank_import,
     "capital-good": _capital_good,
     "classification": _classification,
@@ -922,10 +923,12 @@ FLOWS: dict[str, Callable[[Gate, Path], _Flow]] = {
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", sorted(FLOWS))
-async def test_a_write_in_flight_keeps_its_body_until_its_outcome_renders(name: str, tmp_path: Path) -> None:
+async def test_a_write_in_flight_keeps_its_body_until_its_outcome_renders(
+    name: str, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     gate = Gate(error=None)
     with override_settings(cadrumo_output_language="en"):
-        flow = FLOWS[name](gate, tmp_path)
+        flow = FLOWS[name](gate, tmp_path, operation)
         async with ReplacingHostApp(flow.body).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             body = await flow.submit(pilot)
@@ -946,11 +949,13 @@ async def test_a_write_in_flight_keeps_its_body_until_its_outcome_renders(name: 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name", sorted(FLOWS))
-async def test_a_write_whose_outcome_is_unknown_is_said_to_be_unknown(name: str, tmp_path: Path) -> None:
+async def test_a_write_whose_outcome_is_unknown_is_said_to_be_unknown(
+    name: str, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     gate = Gate(error=UNKNOWN)
     gate.release.set()
     with override_settings(cadrumo_output_language="en"):
-        flow = FLOWS[name](gate, tmp_path)
+        flow = FLOWS[name](gate, tmp_path, operation)
         async with ReplacingHostApp(flow.body).run_test(size=(120, 60)) as pilot:
             await settle(pilot)
             body = await flow.submit(pilot)

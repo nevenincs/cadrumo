@@ -71,19 +71,24 @@ def _descendant_birth_date_refused(index: int) -> PreconditionVerdict:
     )
 
 
-def married_status_codes() -> frozenset[str]:
+def married_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes that mean married, from the pinned scope."""
-    return frozenset({RentaMaritalStatus.CASADO.code})
+    return frozenset({RentaMaritalStatus.CASADO.code_for(authority=authority)})
 
 
-def partnered_status_codes() -> frozenset[str]:
+def partnered_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes of a filer with a partner, from the pinned scope."""
-    return frozenset({RentaMaritalStatus.CASADO.code, RentaMaritalStatus.PAREJA_HECHO.code})
+    return frozenset(
+        {
+            RentaMaritalStatus.CASADO.code_for(authority=authority),
+            RentaMaritalStatus.PAREJA_HECHO.code_for(authority=authority),
+        }
+    )
 
 
-def unmarried_status_codes() -> frozenset[str]:
+def unmarried_status_codes(*, authority: GovernedFactSource) -> frozenset[str]:
     """Return the stored marital-status codes that do not mean married, from the pinned scope."""
-    codes = RentaMaritalStatus.form_codes()
+    codes = RentaMaritalStatus.form_codes(authority=authority)
     return frozenset(code for member, code in codes.items() if member is not RentaMaritalStatus.CASADO)
 
 
@@ -362,8 +367,7 @@ def inject_ordinary_work_maritime_facts(fact_index: dict[str, UserProfileFactVal
 
 
 def inject_derived_marriage_facts(
-    fact_index: dict[str, UserProfileFactValue],
-    filing_year: int,
+    fact_index: dict[str, UserProfileFactValue], filing_year: int, *, authority: GovernedFactSource
 ) -> None:
     """Inject computed matrimonio-sobrevenido integers into *fact_index* in-place.
 
@@ -387,7 +391,7 @@ def inject_derived_marriage_facts(
     raw_date = fact_index.get("renta_taxpayer.marriage_date")
     if not isinstance(raw_date, date):
         marital_status = str(fact_index.get("renta_taxpayer.marital_status", "")).strip().lower()
-        if marital_status in unmarried_status_codes():
+        if marital_status in unmarried_status_codes(authority=authority):
             fact_index.setdefault("renta_taxpayer.marriage_full_year", False)
             for fact_path in _MARRIAGE_DERIVED_MONTH_FACT_PATHS:
                 fact_index.setdefault(fact_path, Decimal("0"))
@@ -663,7 +667,9 @@ def resolved_minimo_descendientes_thresholds(
     )
 
 
-def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValue]) -> bool:
+def second_entitled_filer_indicated(
+    fact_index: Mapping[str, UserProfileFactValue], *, authority: GovernedFactSource
+) -> bool:
     """Derive whether a second contribuyente is also entitled to the mínimo.
 
     Art. 61 norma 1ª prorates whenever two or more contribuyentes hold the
@@ -698,10 +704,10 @@ def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValu
     """
     marital_status = str(fact_index.get("renta_taxpayer.marital_status", "")).strip().lower()
     declaration_type = str(fact_index.get("renta_filing.declaration_type", "")).strip()
-    if declaration_type == RentaDeclaracionType.JOINT.code:
+    if declaration_type == RentaDeclaracionType.JOINT.code_for(authority=authority):
         # Only marriage puts the other progenitor inside this same unit.
-        return marital_status in partnered_status_codes() - married_status_codes()
-    if marital_status in partnered_status_codes():
+        return marital_status in partnered_status_codes(authority=authority) - married_status_codes(authority=authority)
+    if marital_status in partnered_status_codes(authority=authority):
         return True
     return any(
         str(value).strip() != ""
@@ -819,7 +825,7 @@ def inject_derived_minimo_descendientes_facts(
         return frozenset({estatal_key, autonomico_key})
 
     profile = renta_family_profile_from_facts(fact_index, authority=operation)
-    second_filer_indicated = second_entitled_filer_indicated(fact_index)
+    second_filer_indicated = second_entitled_filer_indicated(fact_index, authority=operation)
 
     birth_order_amounts, menor_tres_supplement, fallecimiento_amount = estatal_tranches
     fact_index[estatal_key] = profile.minimo_descendientes_estatal(

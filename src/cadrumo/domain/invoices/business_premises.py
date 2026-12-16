@@ -24,7 +24,7 @@ from ..calculations.registry.governed_fact_boundary import (
     require_explicit_authority,
     validate_governed_model,
 )
-from ..calculations.registry.governed_fact_scope import GovernedFactSource
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .errors import InvoiceValidationError
 from .rule_findings import InvoiceRuleFinding, InvoiceRuleFindingCode, raise_first_rule_finding
 
@@ -133,10 +133,10 @@ class BusinessPremisesLease(BaseModel):
     def _serialize_situation(self, value: SituacionInmueble | None, info: SerializationInfo) -> str | None:
         if value is None:
             return None
-        authority = authority_from_context(info.context)
-        if authority is not None:
-            return type(value).form_codes(authority=authority)[value]
-        return value.code
+        authority = require_governed_fact_authority(
+            authority_from_context(info.context), subject="BusinessPremisesLease.situacion_inmueble"
+        )
+        return value.code_for(authority)
 
     @field_validator("referencia_catastral", mode="before")
     @classmethod

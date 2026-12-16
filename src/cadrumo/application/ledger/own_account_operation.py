@@ -29,7 +29,7 @@ from ...core.country_code import CountryCodeAlpha2
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.transactions.own_accounts import (
     OwnAccountDesignation,
     OwnAccountHolding,
@@ -157,7 +157,7 @@ class OwnAccountProjection(BaseModel):
     closed_on: date | None = None
 
     @classmethod
-    def from_account(cls, account: OwnBankAccount) -> OwnAccountProjection:
+    def from_account(cls, account: OwnBankAccount, *, authority: GovernedFactSource) -> OwnAccountProjection:
         """Project an account onto its masked, material-free view."""
         return cls(
             own_account_id=account.own_account_id,
@@ -165,7 +165,7 @@ class OwnAccountProjection(BaseModel):
             holding=account.holding,
             masked_iban=account.masked_iban,
             country_code=account.country_code,
-            sepa_marca=account.sepa_marca.code,
+            sepa_marca=account.sepa_marca.code_for(authority=authority),
             has_swift_bic=bool(account.swift_bic),
             has_bank_block=bool(account.bank_name),
             currency=account.currency,
@@ -284,6 +284,7 @@ def _result(
     *,
     own_account_id: str | None,
     changed: bool,
+    authority: GovernedFactSource,
 ) -> LedgerOwnAccountResult:
     """Project the register for ``payload``: one account when the action names one, else all."""
     if payload.action == "remove":
@@ -299,7 +300,7 @@ def _result(
         profile_id=payload.profile_id,
         action=payload.action,
         own_account_id=own_account_id,
-        accounts=tuple(OwnAccountProjection.from_account(account) for account in accounts),
+        accounts=tuple(OwnAccountProjection.from_account(account, authority=authority) for account in accounts),
         designations=tuple(OwnAccountDesignationProjection.from_designation(item) for item in designations),
         changed=changed,
     )
@@ -310,16 +311,19 @@ def apply_own_account_request(
     *,
     bucket_id: str,
     repository: OwnAccountRepositoryProtocol,
+    authority: GovernedFactSource,
 ) -> LedgerOwnAccountResult:
     """Read or apply the declared action against the bucket's register and project the masked result."""
     if payload.action in _READ_ACTIONS:
-        return _result(payload, repository.load(), own_account_id=payload.own_account_id, changed=False)
+        return _result(
+            payload, repository.load(), own_account_id=payload.own_account_id, changed=False, authority=authority
+        )
     before = repository.load()
     after = repository.mutate(_change_for(payload, bucket_id=bucket_id))
     own_account_id = payload.own_account_id
     if payload.action == "add":
         own_account_id = after.accounts[-1].own_account_id
-    return _result(payload, after, own_account_id=own_account_id, changed=after != before)
+    return _result(payload, after, own_account_id=own_account_id, changed=after != before, authority=authority)
 
 
 async def _publish_own_account_action(
@@ -337,6 +341,7 @@ async def _publish_own_account_action(
             payload,
             bucket_id=bucket_id,
             repository=repository_factory(bucket_id=bucket_id),
+            authority=context.authority_operation,
         )
 
     return await publish_fenced_result(

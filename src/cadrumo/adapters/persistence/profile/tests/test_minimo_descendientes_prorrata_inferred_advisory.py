@@ -67,10 +67,10 @@ _NOTHING_CLAIMED = {_ESTATAL_CASILLA: Decimal("0")}
 #: because the profile schema constrains marital_status to the numeric enum --
 #: so a code is what a real profile can hold, and these facts go through the
 #: real write path.
-def _inferred_second_filer() -> dict[str, str]:
+def _inferred_second_filer(*, authority: GovernedFactSource) -> dict[str, str]:
     return {
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
-        "renta_filing.declaration_type": RentaDeclaracionType.INDIVIDUAL.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=authority),
+        "renta_filing.declaration_type": RentaDeclaracionType.INDIVIDUAL.code_for(authority=authority),
     }
 
 
@@ -94,7 +94,11 @@ def _write(*descendants: DescendantInfo, authority: GovernedFactSource, **profil
 def _write_household(
     *descendants: DescendantInfo, authority: GovernedFactSource, signals: dict[str, str] | None = None
 ) -> None:
-    _write(*descendants, authority=authority, **(_inferred_second_filer() if signals is None else signals))
+    _write(
+        *descendants,
+        authority=authority,
+        **(_inferred_second_filer(authority=authority) if signals is None else signals),
+    )
 
 
 def _collect(
@@ -200,7 +204,7 @@ def test_silent_when_no_second_filer_is_indicated(authority_operation: PinnedAut
     _write_household(
         _child(),
         signals={
-            "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code,
+            "renta_taxpayer.marital_status": RentaMaritalStatus.SOLTERO.code_for(authority=authority_operation),
             "renta_filing.declaration_type": "1",
         },
         authority=authority_operation,
@@ -213,7 +217,7 @@ def test_silent_for_a_married_conjunta_return(authority_operation: PinnedAuthori
     _write_household(
         _child(),
         signals={
-            "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+            "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=authority_operation),
             "renta_filing.declaration_type": "2",
         },
         authority=authority_operation,
@@ -260,18 +264,18 @@ def test_the_conjunta_branch_is_pinned_on_the_codes_the_schema_can_store(
     from .....application.modelo.profile_derived_facts import second_entitled_filer_indicated
 
     unmarried = {
-        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.PAREJA_HECHO.code_for(authority=authority_operation),
         "renta_filing.declaration_type": "2",
     }
     married = {
-        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code,
+        "renta_taxpayer.marital_status": RentaMaritalStatus.CASADO.code_for(authority=authority_operation),
         "renta_filing.declaration_type": "2",
     }
     # Art. 82.1.2a: no marriage bond, so the unit is one progenitor plus the
     # minor children and the other progenitor stays separately entitled.
-    assert second_entitled_filer_indicated(unmarried) is True
+    assert second_entitled_filer_indicated(unmarried, authority=authority_operation) is True
     # Art. 82.1.1a: both progenitores inside the one unit, nothing to share.
-    assert second_entitled_filer_indicated(married) is False
+    assert second_entitled_filer_indicated(married, authority=authority_operation) is False
 
     # And the same codes survive the write door, which is what makes them the
     # values production actually sees.

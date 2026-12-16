@@ -28,7 +28,7 @@ from cadrumo.application.modelo.export_projection import (
 )
 from cadrumo.core.modelo_export_artefact import ModeloExportArtefact
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRole
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
 from cadrumo.entrypoints.tui.ledger.own_accounts import LedgerOwnAccountDoorV1
@@ -50,8 +50,8 @@ class ModeloExportFixtureState(StrEnum):
     RESULT_ACCOUNT = "result-account"
 
 
-def _register() -> MemoryOwnAccountDoor:
-    door = MemoryOwnAccountDoor()
+def _register(*, operation: PinnedAuthorityOperation) -> MemoryOwnAccountDoor:
+    door = MemoryOwnAccountDoor(authority=operation)
     for label, iban in (("Cuenta nómina", SYNTHETIC_ES_IBAN), ("Ahorro compartido", SYNTHETIC_ES_IBAN_2)):
         door.apply(
             LedgerOwnAccountRequest(
@@ -136,7 +136,7 @@ def _result() -> ModeloExportPublicResultV3:
     )
 
 
-def build_modelo_export_fixture(state: ModeloExportFixtureState) -> App[Any]:
+def build_modelo_export_fixture(state: ModeloExportFixtureState, *, operation: PinnedAuthorityOperation) -> App[Any]:
     """Open the export dialog over a synthetic register, or the result of a synthetic export."""
     if state is ModeloExportFixtureState.RESULT_ACCOUNT:
         return ScreenHostApp[None](ModeloExportResultScreen(_result()))
@@ -144,7 +144,7 @@ def build_modelo_export_fixture(state: ModeloExportFixtureState) -> App[Any]:
         artefacts=(ModeloExportArtefact.FICHERO_BOE,),
         asks_elections=True,
         modelo="303",
-        own_accounts=cast(LedgerOwnAccountDoorV1, _register()),
+        own_accounts=cast(LedgerOwnAccountDoorV1, _register(operation=operation)),
     )
     return ExportAccountsCaptureHost(WorkbenchExportScreen(offer))
 

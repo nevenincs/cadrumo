@@ -43,10 +43,14 @@ class _UndeclaredMember(RegistryCodedEnum):
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_member_reads_the_code_of_the_official_design() -> None:
+def test_a_member_reads_the_code_of_the_official_design(operation: PinnedAuthorityOperation) -> None:
     # DR303 "Devolución - Marca SEPA", Nota 2 and the Modelo 347 situation list.
-    assert (SepaMarca.ESPANA.code, SepaMarca.UE_SEPA.code, SepaMarca.RESTO_PAISES.code) == ("1", "2", "3")
-    assert SituacionInmueble.ABROAD.code == "4"
+    assert (
+        SepaMarca.ESPANA.code_for(authority=operation),
+        SepaMarca.UE_SEPA.code_for(authority=operation),
+        SepaMarca.RESTO_PAISES.code_for(authority=operation),
+    ) == ("1", "2", "3")
+    assert SituacionInmueble.ABROAD.code_for(authority=operation) == "4"
 
 
 def test_a_stored_code_and_a_semantic_token_read_as_one_member(operation: PinnedAuthorityOperation) -> None:
@@ -62,14 +66,9 @@ def test_a_code_needs_its_authority_to_construct_a_member() -> None:
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_vocabulary_that_does_not_match_its_fact_is_refused() -> None:
+def test_a_vocabulary_that_does_not_match_its_fact_is_refused(operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(RegistryValidationError, match="is not the vocabulary"):
-        _UndeclaredMember.form_codes()
-
-
-def test_a_code_read_outside_a_pinned_scope_refuses() -> None:
-    with pytest.raises(InternalInvariantError, match="generation-pinned"):
-        _ = SituacionInmueble.ABROAD.code
+        _UndeclaredMember.form_codes(authority=operation)
 
 
 def test_a_semantic_token_needs_no_scope() -> None:

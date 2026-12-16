@@ -271,7 +271,7 @@ class RegistryCodedEnum(StrEnum):
         cls,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Mapping[Self, str]:
         """Return every member's declared code."""
         fact_id, prefix = cls._form_code_source()
@@ -290,11 +290,6 @@ class RegistryCodedEnum(StrEnum):
             raise RegistryValidationError(f"form-code fact {fact_id!r} {prefix!r} repeats a code")
         return MappingProxyType({member: declared[member.value] for member in cls})
 
-    @property
-    def code(self) -> str:
-        """Return this member's code from the pinned scope."""
-        return type(self).form_codes()[self]
-
     def code_for(self, authority: GovernedFactSource) -> str:
         """Return this member's code from the supplied governed-fact authority."""
         selected = require_explicit_authority(authority, subject=f"{type(self).__name__}.code_for")
@@ -306,7 +301,7 @@ class RegistryCodedEnum(StrEnum):
         code: str,
         *,
         effective_date: date | None = None,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> Self:
         """Return the member declared with ``code``, refusing any other text."""
         for member, declared in cls.form_codes(effective_date=effective_date, authority=authority).items():

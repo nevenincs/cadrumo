@@ -144,7 +144,7 @@ def test_the_prorrata_inferred_advisory_reaches_the_coordinator() -> None:
     """
     _write(
         DescendantInfo(birth_date=date(_newest_authored_year() - 10, 5, 1)),
-        marital_status=RentaMaritalStatus.CASADO.code,
+        marital_status=RentaMaritalStatus.CASADO.code_for(authority=pinned_operation_for_tests()),
         declaration_type="1",
         authority=pinned_operation_for_tests(),
     )
@@ -256,7 +256,7 @@ def test_the_coordinator_stays_quiet_when_no_collector_has_anything_to_say() -> 
             rentas_anuales_euros=Decimal("0"),
             prorrata_minimo=False,
         ),
-        marital_status=RentaMaritalStatus.SOLTERO.code,
+        marital_status=RentaMaritalStatus.SOLTERO.code_for(authority=pinned_operation_for_tests()),
         declaration_type="1",
         authority=pinned_operation_for_tests(),
     )

@@ -16,6 +16,7 @@ from textual.events import Mount
 from textual.widgets import Button, DataTable, Input, Select, Static
 
 from cadrumo.application.ledger.own_account_operation import LedgerOwnAccountRequest
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRole
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
 from cadrumo.entrypoints.tui.ledger.controller import LedgerWorkspaceController
@@ -145,9 +146,11 @@ class OwnAccountCaptureHost(ScreenHostApp[None]):
             raise RuntimeError(f"own-account capture did not stage a request for {state.value}")
 
 
-def build_own_account_fixture(state: OwnAccountFixtureState) -> OwnAccountCaptureHost:
+def build_own_account_fixture(
+    state: OwnAccountFixtureState, *, operation: PinnedAuthorityOperation
+) -> OwnAccountCaptureHost:
     """Open the own-account screen over a synthetic in-memory register."""
-    door = MemoryOwnAccountDoor()
+    door = MemoryOwnAccountDoor(authority=operation)
     if state is not OwnAccountFixtureState.EMPTY:
         _seed(door)
     controller = LedgerWorkspaceController(
@@ -223,9 +226,11 @@ class ImportAccountCaptureHost(ScreenHostApp[None]):
         await asyncio.sleep(0.01)
 
 
-def build_import_account_fixture(state: ImportAccountFixtureState) -> ImportAccountCaptureHost:
+def build_import_account_fixture(
+    state: ImportAccountFixtureState, *, operation: PinnedAuthorityOperation
+) -> ImportAccountCaptureHost:
     """Open the import screen with a seeded own-account register and a preview-only door."""
-    accounts = MemoryOwnAccountDoor()
+    accounts = MemoryOwnAccountDoor(authority=operation)
     _seed(accounts)
     controller = LedgerWorkspaceController(
         ledger_context(),

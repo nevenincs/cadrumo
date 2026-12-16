@@ -606,7 +606,7 @@ def _sepa_marca(
     *,
     authority: GovernedFactSource,
 ) -> str | None:
-    del draft, context, authority
+    del draft, context
     selected = snapshot.selected_account
     if selected is None or isinstance(selected, ChargeAccountSelection):
         return None
@@ -618,7 +618,7 @@ def _sepa_marca(
     return derive_sepa_marca(
         iban=selected.account.iban,
         bank_country_code=selected.account.bank_country_code,
-    ).code
+    ).code_for(authority=authority)
 
 
 def continuation_page_marker(

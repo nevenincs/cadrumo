@@ -307,7 +307,7 @@ def collect_minimo_descendientes_prorrata_inferred_diagnostics(
     if scope is None or AbsentCasillaReading.ADVISORY_TRIGGER_OPERAND.read(casilla_values, scope.casilla_id) == 0:
         return ()
     facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
-    if facts is None or not second_entitled_filer_indicated(facts):
+    if facts is None or not second_entitled_filer_indicated(facts, authority=operation):
         return ()
     inferred = [
         index

@@ -1230,8 +1230,12 @@ def _edited(update: dict[str, object]) -> Invoice:
     ],
     ids=lambda update: next(iter(update)),
 )
-def test_every_calculation_fact_moves_the_row_digest(update: dict[str, object]) -> None:
-    assert invoice_row_fingerprint(_edited(update)) != invoice_row_fingerprint(_base_invoice())
+def test_every_calculation_fact_moves_the_row_digest(
+    update: dict[str, object], authority_operation: PinnedAuthorityOperation
+) -> None:
+    assert invoice_row_fingerprint(_edited(update), authority=authority_operation) != invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
+    )
 
 
 @pytest.mark.parametrize(
@@ -1251,48 +1255,64 @@ def test_every_calculation_fact_moves_the_row_digest(update: dict[str, object]) 
     ],
     ids=lambda update: next(iter(update)),
 )
-def test_display_facts_do_not_move_the_row_digest(update: dict[str, object]) -> None:
-    assert invoice_row_fingerprint(_edited(update)) == invoice_row_fingerprint(_base_invoice())
+def test_display_facts_do_not_move_the_row_digest(
+    update: dict[str, object], authority_operation: PinnedAuthorityOperation
+) -> None:
+    assert invoice_row_fingerprint(_edited(update), authority=authority_operation) == invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
+    )
 
 
-def test_a_paying_movement_fact_the_iva_screen_reads_moves_the_current_digest_and_no_older_one() -> None:
+def test_a_paying_movement_fact_the_iva_screen_reads_moves_the_current_digest_and_no_older_one(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     movement = iva_transaction("paying", direction=TransactionDirection.OUTGOING, taxable_base=Decimal("2500.00"))
     invoice = _base_invoice().model_copy(update={"linked_transaction_ids": (movement.transaction_id,)})
     unclassified = movement.model_copy(update={"deduction_fact_kind": None, "deduction_provenance": None})
-    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(
-        invoice, paying_movements=(unclassified,)
-    )
-    assert invoice_row_fingerprint(invoice, paying_movements=(movement,)) != invoice_row_fingerprint(invoice)
-    assert invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(movement,)) == (
-        invoice_row_fingerprint(invoice, field_set_version=4, paying_movements=(unclassified,))
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(movement,), authority=authority_operation
+    ) != invoice_row_fingerprint(invoice, paying_movements=(unclassified,), authority=authority_operation)
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(movement,), authority=authority_operation
+    ) != invoice_row_fingerprint(invoice, authority=authority_operation)
+    assert invoice_row_fingerprint(
+        invoice, field_set_version=4, paying_movements=(movement,), authority=authority_operation
+    ) == (
+        invoice_row_fingerprint(
+            invoice, field_set_version=4, paying_movements=(unclassified,), authority=authority_operation
+        )
     )
     relabelled = movement.model_copy(update={"raw": movement.raw.model_copy(update={"description": "otro"})})
-    assert invoice_row_fingerprint(invoice, paying_movements=(relabelled,)) == invoice_row_fingerprint(
-        invoice, paying_movements=(movement,)
-    )
+    assert invoice_row_fingerprint(
+        invoice, paying_movements=(relabelled,), authority=authority_operation
+    ) == invoice_row_fingerprint(invoice, paying_movements=(movement,), authority=authority_operation)
 
 
-def test_the_number_a_correction_names_moves_the_current_digest_and_no_older_one() -> None:
+def test_the_number_a_correction_names_moves_the_current_digest_and_no_older_one(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     """Renumbering decides which invoice a correction reduces, so the current digest holds it."""
     edited = _edited({"invoice_number": "P-999"})
-    assert invoice_row_fingerprint(edited) != invoice_row_fingerprint(_base_invoice())
-    assert invoice_row_fingerprint(edited, field_set_version=3) == invoice_row_fingerprint(
-        _base_invoice(), field_set_version=3
+    assert invoice_row_fingerprint(edited, authority=authority_operation) != invoice_row_fingerprint(
+        _base_invoice(), authority=authority_operation
     )
+    assert invoice_row_fingerprint(
+        edited, field_set_version=3, authority=authority_operation
+    ) == invoice_row_fingerprint(_base_invoice(), field_set_version=3, authority=authority_operation)
 
 
-def test_a_stored_older_version_keeps_reading_its_own_fields() -> None:
+def test_a_stored_older_version_keeps_reading_its_own_fields(authority_operation: PinnedAuthorityOperation) -> None:
     """A version-1 digest is what a stored draft holds, so what version 2 adds must not move it."""
     edited = _edited({"rectifies_invoice_number": "P-000"})
-    assert invoice_row_fingerprint(edited, field_set_version=1) == invoice_row_fingerprint(
-        _base_invoice(), field_set_version=1
-    )
-    assert invoice_row_fingerprint(edited, field_set_version=2) != invoice_row_fingerprint(
-        _base_invoice(), field_set_version=2
-    )
+    assert invoice_row_fingerprint(
+        edited, field_set_version=1, authority=authority_operation
+    ) == invoice_row_fingerprint(_base_invoice(), field_set_version=1, authority=authority_operation)
+    assert invoice_row_fingerprint(
+        edited, field_set_version=2, authority=authority_operation
+    ) != invoice_row_fingerprint(_base_invoice(), field_set_version=2, authority=authority_operation)
 
 
-def test_digest_is_canonical_over_decimal_scale_and_order() -> None:
+def test_digest_is_canonical_over_decimal_scale_and_order(authority_operation: PinnedAuthorityOperation) -> None:
     base = _base_invoice()
     line = base.lines[0]
     rescaled = base.model_copy(
@@ -1301,18 +1321,22 @@ def test_digest_is_canonical_over_decimal_scale_and_order() -> None:
             "lines": (line.model_copy(update={"iva_amount": Decimal("525.000")}),),
         }
     )
-    assert invoice_row_fingerprint(rescaled) == invoice_row_fingerprint(base)
+    assert invoice_row_fingerprint(rescaled, authority=authority_operation) == invoice_row_fingerprint(
+        base, authority=authority_operation
+    )
 
     other_line = line.model_copy(update={"subtotal": Decimal("1.00"), "iva_amount": Decimal("0.21")})
     forward = base.model_copy(update={"lines": (line, other_line), "linked_transaction_ids": ("a", "b")})
     backward = base.model_copy(update={"lines": (other_line, line), "linked_transaction_ids": ("b", "a")})
-    assert invoice_row_fingerprint(forward) == invoice_row_fingerprint(backward)
+    assert invoice_row_fingerprint(forward, authority=authority_operation) == invoice_row_fingerprint(
+        backward, authority=authority_operation
+    )
 
     first = InvoiceRowFingerprint(invoice_id="a" * 64, fingerprint="c" * 64)
     second = InvoiceRowFingerprint(invoice_id="b" * 64, fingerprint="d" * 64)
     assert invoice_snapshot_fingerprint((first, second)) == invoice_snapshot_fingerprint((second, first))
 
 
-def test_unknown_field_set_version_is_refused() -> None:
+def test_unknown_field_set_version_is_refused(authority_operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ModeloValidationError):
-        invoice_row_fingerprint(_base_invoice(), field_set_version=99)
+        invoice_row_fingerprint(_base_invoice(), field_set_version=99, authority=authority_operation)

@@ -16,6 +16,8 @@ from ......application.ledger.own_account_operation import LedgerOwnAccountReque
 from ......core.config import override_settings
 from ......core.i18n.render import tr
 from ......core.modelo_export_artefact import ModeloExportArtefact
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
+from ......domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ......domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRole
 from ....components.host import ScreenHostApp
 from ....ledger.own_accounts import LedgerOwnAccountDoorV1
@@ -32,8 +34,8 @@ from ..ports import WorkbenchExportOffer, WorkbenchExportRequest
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
-def _register(*, refund_scope: str | None) -> MemoryOwnAccountDoor:
-    door = MemoryOwnAccountDoor()
+def _register(*, refund_scope: str | None, authority: GovernedFactSource) -> MemoryOwnAccountDoor:
+    door = MemoryOwnAccountDoor(authority=authority)
     for label, iban in (("Cuenta nómina", SYNTHETIC_ES_IBAN), ("Ahorro", SYNTHETIC_ES_IBAN_2)):
         door.apply(
             LedgerOwnAccountRequest(
@@ -76,8 +78,10 @@ def _offer(door: MemoryOwnAccountDoor, modelo: str) -> WorkbenchExportOffer:
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("authority_operation")
-async def test_export_prefills_each_role_from_its_designation_and_submits_the_choice() -> None:
-    door = _register(refund_scope="303")
+async def test_export_prefills_each_role_from_its_designation_and_submits_the_choice(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    door = _register(refund_scope="303", authority=authority_operation)
     app = ScreenHostApp(WorkbenchExportScreen(_offer(door, "303")))
     with override_settings(cadrumo_output_language="en"):
         async with app.run_test(size=(140, 60)) as pilot:
@@ -106,8 +110,10 @@ async def test_export_prefills_each_role_from_its_designation_and_submits_the_ch
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("authority_operation")
-async def test_a_designation_scoped_to_another_modelo_leaves_the_role_to_the_designations() -> None:
-    door = _register(refund_scope="111")
+async def test_a_designation_scoped_to_another_modelo_leaves_the_role_to_the_designations(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    door = _register(refund_scope="111", authority=authority_operation)
     app = ScreenHostApp(WorkbenchExportScreen(_offer(door, "303")))
     with override_settings(cadrumo_output_language="en"):
         async with app.run_test(size=(140, 60)) as pilot:

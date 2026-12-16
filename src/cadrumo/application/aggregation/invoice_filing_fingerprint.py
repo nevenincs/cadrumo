@@ -457,7 +457,7 @@ def _canonical_paying_movements(movements: Iterable[Transaction]) -> list[str]:
     return sorted(canonical_json_bytes(_canonical_paying_movement(movement)).decode("utf-8") for movement in movements)
 
 
-def _canonical_field(invoice: Invoice, name: str) -> object:
+def _canonical_field(invoice: Invoice, name: str, *, authority: GovernedFactSource) -> object:
     if name == "lines":
         return sorted(canonical_json_bytes(_canonical_line(line)).decode("utf-8") for line in invoice.lines)
     if name == "business_premises_lease":
@@ -466,7 +466,7 @@ def _canonical_field(invoice: Invoice, name: str) -> object:
             return None
         situation = lease.situacion_inmueble
         return {
-            "situacion_inmueble": None if situation is None else situation.code,
+            "situacion_inmueble": None if situation is None else situation.code_for(authority=authority),
             "referencia_catastral": lease.referencia_catastral,
         }
     return _canonical(getattr(invoice, name))
@@ -477,6 +477,7 @@ def invoice_row_fingerprint(
     *,
     field_set_version: int = CURRENT_INVOICE_FIELD_SET_VERSION,
     paying_movements: Iterable[Transaction] = (),
+    authority: GovernedFactSource,
 ) -> str:
     """Return the digest of one invoice's calculation facts under a field-set version.
 
@@ -497,7 +498,7 @@ def invoice_row_fingerprint(
         name: (
             _canonical_paying_movements(paying_movements)
             if name == _PAYING_MOVEMENTS_FIELD
-            else _canonical_field(invoice, name)
+            else _canonical_field(invoice, name, authority=authority)
         )
         for name in fields
     }
@@ -578,6 +579,7 @@ def _current_rows(
             invoice,
             field_set_version=field_set_version,
             paying_movements=paying.get(invoice.invoice_id, ()),
+            authority=authority,
         )
         for invoice in invoices
     }

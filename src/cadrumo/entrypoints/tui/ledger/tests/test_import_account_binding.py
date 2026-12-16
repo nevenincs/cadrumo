@@ -11,6 +11,8 @@ from textual.widgets import Button, Input, OptionList, Select, Static
 from .....application.ledger.own_account_operation import LedgerOwnAccountRequest
 from .....core.config import override_settings
 from .....core.i18n.render import tr
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.transactions.own_accounts import OwnAccountHolding
 from ...components.host import ScreenHostApp
 from ...tests.settling import settle
@@ -63,8 +65,8 @@ class _BindingImportDoor:
         )
 
 
-def _accounts() -> MemoryOwnAccountDoor:
-    door = MemoryOwnAccountDoor()
+def _accounts(*, authority: GovernedFactSource) -> MemoryOwnAccountDoor:
+    door = MemoryOwnAccountDoor(authority=authority)
     for label, iban in (("Cuenta nómina", SYNTHETIC_ES_IBAN), ("Ahorro", SYNTHETIC_ES_IBAN_2)):
         door.apply(
             LedgerOwnAccountRequest(
@@ -92,9 +94,11 @@ def _screen(import_door: _BindingImportDoor, accounts: MemoryOwnAccountDoor | No
 
 
 @pytest.mark.asyncio
-async def test_import_binds_the_chosen_own_account_and_applies_the_previewed_digest(tmp_path: Path) -> None:
+async def test_import_binds_the_chosen_own_account_and_applies_the_previewed_digest(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     import_door = _BindingImportDoor()
-    screen = _screen(import_door, _accounts())
+    screen = _screen(import_door, _accounts(authority=operation))
     statement = tmp_path / "statement.csv"
     with override_settings(cadrumo_output_language="en"):
         async with ScreenHostApp[None](screen).run_test(size=(110, 50)) as pilot:

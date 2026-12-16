@@ -65,6 +65,7 @@ from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.foreign_asset_obligation_catalogue import (
     resolve_foreign_asset_obligation_catalogue,
 )
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.row_source_identity import RowSourceIdentity
 from ...domain.currency.service import ExchangeRateProvider
 from ...domain.foreign_assets.record_join import (
@@ -457,6 +458,7 @@ class ForeignAssetsAggregationSourceResolver:
                     },
                 ),
             ),
+            authority=context.operation,
         )
 
 
@@ -583,6 +585,7 @@ def _row_resolution(
     diagnostics: tuple[CalculationSourceDiagnostic, ...],
     worksheet_source_ids: set[str],
     source_transaction_ids: tuple[str, ...],
+    authority: GovernedFactSource,
 ) -> CalculationSourceResolution:
     """Carry joined type 2 records through M720's established resolver.
 
@@ -591,7 +594,7 @@ def _row_resolution(
     the row. Worksheet rows keep their primary provenance; ledger-side rows
     carry their transaction ids.
     """
-    row_binding_values = resolve_foreign_asset_binding_row_values(context.revision, records)
+    row_binding_values = resolve_foreign_asset_binding_row_values(context.revision, records, authority=authority)
     row_bindings = tuple(
         binding for binding in context.revision.bindings if binding.source is BindingSourceKind.FOREIGN_ASSET
     )
@@ -601,11 +604,11 @@ def _row_resolution(
     if len(groupings) != 1:
         raise ValueError("Modelo 720 foreign-asset row bindings must declare one row-set grouping")
     grouping = next(iter(groupings))
-    ordered = tuple(sorted(records, key=foreign_asset_record_order))
+    ordered = tuple(sorted(records, key=lambda record: foreign_asset_record_order(record, authority=authority)))
     row_source_identities = {
         (binding.id, row_index): RowSourceIdentity(
             source_kind=BindingSourceKind.FOREIGN_ASSET,
-            source_row_identity=record.source_row_identity,
+            source_row_identity=record.source_row_identity_for(authority),
             fingerprint=content_hash_hex(record.model_dump(mode="json")),
             row_set_grouping=grouping,
         )
@@ -619,7 +622,7 @@ def _row_resolution(
             contributor_source_kind=BindingSourceKind.FOREIGN_ASSET.value,
             contributor_binding_source=BindingSourceKind.FOREIGN_ASSET,
             lineage_role=CalculationSourceLineageRole.PRIMARY,
-            source_ref=f"worksheet:{record.source_row_identity}",
+            source_ref=f"worksheet:{record.source_row_identity_for(authority)}",
             parent_source_ref=None,
             terminal_origin=TerminalOriginClass.DETAIL_RECORD,
             fingerprint=content_hash_hex(record.model_dump(mode="json")),

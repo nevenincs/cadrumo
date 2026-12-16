@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.invoice_filing_fingerprint import invoice_row_fingerprint
 from .....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
@@ -113,12 +114,14 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
     assert after_refusal is not None
     assert after_refusal.dispatch_member_state == stated
     changed_invoice = stored.model_copy(update={"dispatch_member_state": changed})
-    assert invoice_row_fingerprint(stored) != invoice_row_fingerprint(changed_invoice)
+    assert invoice_row_fingerprint(stored, authority=pinned_operation_for_tests()) != invoice_row_fingerprint(
+        changed_invoice, authority=pinned_operation_for_tests()
+    )
     # Earlier stored fingerprints retain their historical field sets.
     for version in range(1, 6):
-        assert invoice_row_fingerprint(stored, field_set_version=version) == invoice_row_fingerprint(
-            changed_invoice, field_set_version=version
-        )
+        assert invoice_row_fingerprint(
+            stored, field_set_version=version, authority=pinned_operation_for_tests()
+        ) == invoice_row_fingerprint(changed_invoice, field_set_version=version, authority=pinned_operation_for_tests())
 
 
 def test_non_member_dispatch_refuses_before_invoice_persistence(

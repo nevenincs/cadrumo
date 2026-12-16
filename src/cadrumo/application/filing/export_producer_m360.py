@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...core.filing_producer_key import FilingProducerKey
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .producer_snapshot import FilingProducerSnapshot, TaxpayerIdentityFacts
 from .producer_snapshot_m360 import Modelo360ProfileFacts
 
@@ -132,7 +133,9 @@ def _m360_scope_values(
     return {key: (getattr(scope, field) if scope is not None else None) for key, field in field_by_key.items()}
 
 
-def m360_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProducerKey, object]:
+def m360_producer_values(
+    snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource
+) -> dict[FilingProducerKey, object]:
     """Resolve the solicitud, parties and account holder Modelo 360's página 1 cites.
 
     The solicitante is the filing's taxpayer, so its NIF and name come from the snapshot's
@@ -156,9 +159,9 @@ def m360_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProduce
     values.update(
         {
             FilingProducerKey.M360_PRESENTACION_EN_PRUEBAS: _m360_zero_one(solicitud.presentacion_en_pruebas),
-            FilingProducerKey.M360_NIVEL_CALIDAD_DATOS: solicitud.nivel_calidad_datos.code,
+            FilingProducerKey.M360_NIVEL_CALIDAD_DATOS: solicitud.nivel_calidad_datos.code_for(authority=authority),
             FilingProducerKey.M360_PAIS_DESTINO_SOLICITUD: solicitud.pais_destino,
-            FilingProducerKey.M360_CAUSA_PRESENTACION: solicitud.causa_presentacion.code,
+            FilingProducerKey.M360_CAUSA_PRESENTACION: solicitud.causa_presentacion.code_for(authority=authority),
             FilingProducerKey.M360_COMUNICACION_PRORRATA_DEFINITIVA: _m360_zero_one(
                 solicitud.comunicacion_prorrata_definitiva
             ),
@@ -173,15 +176,19 @@ def m360_producer_values(snapshot: FilingProducerSnapshot) -> dict[FilingProduce
                 establecimiento.establecido_en_territorio_de_aplicacion
             ),
             FilingProducerKey.M360_SOLICITANTE_HACIENDA_FORAL: (
-                establecimiento.hacienda_foral.code if establecimiento.hacienda_foral is not None else None
+                establecimiento.hacienda_foral.code_for(authority=authority)
+                if establecimiento.hacienda_foral is not None
+                else None
             ),
             FilingProducerKey.M360_SOLICITANTE_DELEGACION_CANARIAS_CEUTA_MELILLA: (
-                establecimiento.delegacion_canarias_ceuta_melilla.code
+                establecimiento.delegacion_canarias_ceuta_melilla.code_for(authority=authority)
                 if establecimiento.delegacion_canarias_ceuta_melilla is not None
                 else None
             ),
             FilingProducerKey.M360_CUENTA_TITULAR_NOMBRE: profile.cuenta.titular_nombre,
-            FilingProducerKey.M360_CUENTA_TITULAR_EN_CALIDAD_DE: profile.cuenta.titular_en_calidad_de.code,
+            FilingProducerKey.M360_CUENTA_TITULAR_EN_CALIDAD_DE: profile.cuenta.titular_en_calidad_de.code_for(
+                authority=authority
+            ),
             FilingProducerKey.M360_CUENTA_DIVISA: profile.cuenta.divisa,
         }
     )

@@ -97,17 +97,19 @@ def residence_ccaa(fact_index: Mapping[str, UserProfileFactValue]) -> str | None
     return token or None
 
 
-def is_indeterminate_unidad_familiar(fact_index: Mapping[str, UserProfileFactValue]) -> bool:
+def is_indeterminate_unidad_familiar(
+    fact_index: Mapping[str, UserProfileFactValue], *, authority: GovernedFactSource
+) -> bool:
     """Whether the filer's unit is a joint return or a partnered filer.
 
     For such a unit a unidad familiar income limit needs the other members' base
     imponible, which no stored fact holds.
     """
     declaration_type = str(fact_index.get("renta_filing.declaration_type", "")).strip()
-    if declaration_type == RentaDeclaracionType.JOINT.code:
+    if declaration_type == RentaDeclaracionType.JOINT.code_for(authority=authority):
         return True
     marital_status = str(fact_index.get("renta_taxpayer.marital_status", "")).strip().lower()
-    return marital_status in partnered_status_codes()
+    return marital_status in partnered_status_codes(authority=authority)
 
 
 def descendant_entry_window_weighted_count(
@@ -208,7 +210,7 @@ class _Dispatch:
         if isinstance(eligibility, DescendantEntryWindowAxis):
             limit = enrolment.income_limit
             unit_bound = isinstance(limit, AutonomicIncomeLimit) and limit.unit is AutonomicIncomeUnit.UNIDAD_FAMILIAR
-            if unit_bound and is_indeterminate_unidad_familiar(self.fact_index):
+            if unit_bound and is_indeterminate_unidad_familiar(self.fact_index, authority=authority):
                 return Decimal("0")
             return descendant_entry_window_weighted_count(
                 self.fact_index,
