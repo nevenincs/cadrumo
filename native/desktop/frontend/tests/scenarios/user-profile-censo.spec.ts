@@ -198,7 +198,18 @@ test("a late readiness check does not erase a profile refusal", async ({
       exact: true,
     })
     .click();
-  await getCensus(page);
+  // Asked again from the run's results, which still offer the review: the
+  // AEAT sync panel would wait on the held check before getting the census.
+  await page.locator('[data-rail="messages"]').click();
+  await page
+    .getByTestId("aeat-sync-results")
+    .locator('[data-area="census"]')
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.results.census_review"),
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".user-profile-page")).toBeVisible();
   await expect(region).toContainText(
     label("desktop.profile.censo.profile_mismatch"),
   );

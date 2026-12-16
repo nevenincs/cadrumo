@@ -564,7 +564,9 @@ export const UserProfilePage = memo(function UserProfilePage({
   };
   // Asked from the AEAT sync results, whose run began the census pull at the
   // host: this window holds no handle to it, and the host's start answers the
-  // pull still going rather than begin another, so it is taken over once.
+  // pull still going rather than begin another, so it is taken over once,
+  // and only when the census's readiness check passes: a census the check
+  // refuses is explained by the band and never pulled.
   const attaching = useRef(false);
   useEffect(() => {
     if (!censoAsked) {
@@ -574,13 +576,18 @@ export const UserProfilePage = memo(function UserProfilePage({
     if (!host.censo) return onCensoHandled();
     if (!data || !shown || sync.recovering || sync.busy) return;
     if (!sync.snapshot && !sync.uncertain && !attaching.current) {
+      if (!sync.readiness && !sync.error) return;
+      if (!sync.readiness?.ready) return onCensoHandled();
       attaching.current = true;
       void sync.start();
       return;
     }
-    // The census review opens when one waits; otherwise the band says where
+    // The person asked to review it: a pull still reading keeps the ask, and
+    // its review opens by itself once it waits. Otherwise the band says where
     // the census stands.
-    if (sync.snapshot?.state === "review") setReviewing(true);
+    const state = sync.snapshot?.state;
+    if (state === "reading" || state === "device") return;
+    if (state === "review") setReviewing(true);
     onCensoHandled();
   }, [censoAsked, data, shown, host.censo, onCensoHandled, sync]);
   // Declaring the setup complete: the one door that ends it, offered as a

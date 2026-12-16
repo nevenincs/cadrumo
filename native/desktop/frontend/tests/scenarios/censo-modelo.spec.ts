@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
 import {
   expectCensusAsked,
+  expectCensusRefused,
   putReviewAside,
   reviewCensus,
 } from "../support/userProfilePage";
@@ -78,11 +79,10 @@ test("leaving the profile page keeps the review until the person answers, and th
   expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(2);
 });
 
-test("a pull the check refuses is explained by the band and not started", async ({
+test("a pull the check refuses is explained by the AEAT sync panel and not started", async ({
   page,
 }) => {
   await openDeclarations(page, "censo-nie");
-  await page.locator(".declarations-census").click();
-  await expect(band(page)).toBeVisible();
-  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
+  await page.locator(".declarations-aeat-sync").click();
+  await expectCensusRefused(page);
 });

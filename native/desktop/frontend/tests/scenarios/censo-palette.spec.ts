@@ -4,6 +4,7 @@ import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import {
   expectCensusAsked,
+  expectCensusRefused,
   putReviewAside,
   reviewCensus,
 } from "../support/userProfilePage";
@@ -78,14 +79,13 @@ test("choosing it again while a pull awaits review reattaches and does not pull 
   expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
 });
 
-test("a pull the check refuses is explained by the band and not started", async ({
+test("a pull the check refuses is explained by the AEAT sync panel and not started", async ({
   page,
 }) => {
   await openApp(page, "censo-nie");
   await chooseFromPalette(page);
-  await expect(band(page)).toBeVisible();
+  await expectCensusRefused(page);
   await expect(confirmation(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
 });
 
 test("a pull the AEAT data run began is the one the palette reattaches to", async ({

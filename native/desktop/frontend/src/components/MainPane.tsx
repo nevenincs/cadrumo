@@ -403,6 +403,7 @@ export function MainPane({
                   results={host.aeatSyncResults}
                   run={host.aeatSyncRun}
                   prepare={host.aeatSyncPrepare}
+                  censo={host.censo}
                   onOpenAccess={() => openView("profile/aeat-access")}
                   onOpenAeat={() => openView("browser")}
                   onOpenExternal={openLink}

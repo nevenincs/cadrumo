@@ -1111,6 +1111,7 @@ export function scenarioHost(
             },
             () =>
               aeatSyncRun.begin(aeatUpdate.wholeRun ?? "whole_history_partial"),
+            userProfile.profileId,
           ),
           aeatSyncRun,
           aeatSyncResults: aeatSyncResultsFixture(

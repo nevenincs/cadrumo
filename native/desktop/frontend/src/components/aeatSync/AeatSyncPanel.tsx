@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import type { AeatSyncPort, AeatSyncStart } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
+import { censoRequirementKeys, type CensoPort } from "../../shell/profileCenso";
 import type {
   AeatSyncBringArea,
   AeatSyncScope,
@@ -24,6 +25,14 @@ type Read =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "served"; scope: AeatSyncScope };
+
+/** Where the census's own readiness check stands. `open` is no check to
+ * make; a census the check refused, or could not make, is not brought. */
+type CensusCheck =
+  | { kind: "open" }
+  | { kind: "reading" }
+  | { kind: "refused"; reasons: string[] }
+  | { kind: "failed" };
 
 // The panel keeps one height whatever it holds, so choosing, checking and
 // signing in never move its header or its actions.
@@ -45,7 +54,9 @@ function ChoiceGroup<T extends string>({
   onChange,
 }: {
   heading: string;
-  items: { key: T; label: string }[];
+  /** A `held` item cannot be chosen: it stays unchosen and Select all
+   * passes it over. */
+  items: { key: T; label: string; held?: boolean }[];
   chosen: ReadonlySet<T>;
   /** The least width of a column, as a Tailwind arbitrary value. */
   columns: string;
@@ -55,7 +66,8 @@ function ChoiceGroup<T extends string>({
 }) {
   const t = useStrings();
   const id = useId();
-  const all = items.every((item) => chosen.has(item.key));
+  const open = items.filter((item) => !item.held);
+  const all = open.every((item) => chosen.has(item.key));
   const none = items.every((item) => !chosen.has(item.key));
   return (
     <fieldset
@@ -76,7 +88,7 @@ function ChoiceGroup<T extends string>({
             variant="ghost"
             className="aeat-sync-all"
             disabled={all}
-            onClick={() => onChange(new Set(items.map((item) => item.key)))}
+            onClick={() => onChange(new Set(open.map((item) => item.key)))}
           >
             {t("desktop.aeat_sync.choose.all")}
           </Button>
@@ -104,6 +116,7 @@ function ChoiceGroup<T extends string>({
             <label className="flex h-control-xs items-center gap-2 text-sm text-foreground">
               <Checkbox
                 checked={chosen.has(item.key)}
+                disabled={item.held}
                 onChange={(event) => {
                   const next = new Set(chosen);
                   if (event.target.checked) next.add(item.key);
@@ -128,11 +141,14 @@ function ChoiceGroup<T extends string>({
  * the panel's own body, and only then calls `onChoose`; without `prepare`
  * it calls `onChoose` at once. The host serves what can be chosen; this only
  * lists it and sends back the keys it was served. Where the choices cannot
- * be read, the areas asked for are brought in full.
+ * be read, the areas asked for are brought in full. The census is chosen
+ * only once its own readiness check passes: a census the check refuses is
+ * left out, with the check's words, so no update begins its pull.
  */
 export function AeatSyncPanel({
   port,
   prepare,
+  censo,
   profile,
   offered,
   preselect,
@@ -143,6 +159,9 @@ export function AeatSyncPanel({
 }: {
   port: AeatSyncPort;
   prepare?: AeatSyncPreparePort;
+  /** The census's readiness check; absent, the census is offered as any
+   * other area. */
+  censo?: CensoPort;
   profile: string;
   /** The areas the overview offers to bring, for when no scope is read. */
   offered: readonly AeatSyncBringArea[];
@@ -167,6 +186,39 @@ export function AeatSyncPanel({
   // The first choice is made once, from what was served: a later render
   // never puts back what the person took away.
   const [initial] = useState(preselect);
+  const checksCensus = !!censo && offered.includes("census");
+  const [census, setCensus] = useState<CensusCheck>(
+    checksCensus ? { kind: "reading" } : { kind: "open" },
+  );
+  useEffect(() => {
+    if (!censo || !checksCensus) return;
+    let alive = true;
+    censo.readiness(profile).then(
+      (readiness) => {
+        if (!alive) return;
+        setCensus(
+          readiness.ready
+            ? { kind: "open" }
+            : {
+                kind: "refused",
+                reasons: readiness.requirements
+                  .filter((item) => !item.satisfied)
+                  .map((item) => item.reason),
+              },
+        );
+      },
+      () => {
+        if (alive) setCensus({ kind: "failed" });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [censo, checksCensus, profile]);
+  const censusHeld = census.kind === "refused" || census.kind === "failed";
+  const open = (area: AeatSyncBringArea) => area !== "census" || !censusHeld;
+  // What is chosen, without a census its check refused.
+  const chosenAreas = censusHeld ? new Set([...areas].filter(open)) : areas;
   useEffect(() => {
     let alive = true;
     port.scope(profile).then(
@@ -205,32 +257,38 @@ export function AeatSyncPanel({
   }, [port, profile, initial]);
 
   const scope = read.kind === "served" ? read.scope : null;
-  const filedChosen = scope !== null && areas.has("filed");
+  const filedChosen = scope !== null && chosenAreas.has("filed");
   // Without both years and modelos served, filed declarations are read as
   // they always were, with nothing to choose.
   const choosable =
     scope !== null &&
     scope.filed.years.length > 0 &&
     scope.filed.forms.length > 0;
+  // Unread choices bring the areas asked for, or all the overview offers;
+  // a census asked for alone that its check refused brings nothing.
+  const unread = (): AeatSyncBringArea[] => {
+    const pool = offered.filter(open);
+    if (!initial) return pool;
+    const asked = pool.filter((area) => initial.areas.includes(area));
+    if (asked.length > 0) return asked;
+    return initial.areas.some((area) => offered.includes(area)) ? [] : pool;
+  };
   const nothing =
     !whole &&
-    scope !== null &&
-    (areas.size === 0 ||
-      (filedChosen && choosable && (years.size === 0 || forms.size === 0)));
+    (scope !== null
+      ? chosenAreas.size === 0 ||
+        (filedChosen && choosable && (years.size === 0 || forms.size === 0))
+      : read.kind === "failed" && unread().length === 0);
+  // The census is chosen and its check has not answered yet.
+  const waiting =
+    !whole &&
+    census.kind === "reading" &&
+    (scope !== null ? chosenAreas.has("census") : unread().includes("census"));
 
   const choice = (): AeatSyncChoice => {
     if (whole) return { kind: "whole" };
-    // Unread choices bring the areas asked for, or all the overview offers.
-    if (!scope) {
-      const asked = offered.filter(
-        (area) => initial?.areas.includes(area) ?? true,
-      );
-      return {
-        kind: "queue",
-        request: { areas: asked.length > 0 ? asked : [...offered] },
-      };
-    }
-    const chosen = scope.areas.filter((area) => areas.has(area));
+    if (!scope) return { kind: "queue", request: { areas: unread() } };
+    const chosen = scope.areas.filter((area) => chosenAreas.has(area));
     const every =
       years.size === scope.filed.years.length &&
       forms.size === scope.filed.forms.length;
@@ -256,7 +314,7 @@ export function AeatSyncPanel({
     };
   };
   const submit = () => {
-    if (read.kind === "loading" || nothing || checking) return;
+    if (read.kind === "loading" || nothing || waiting || checking) return;
     wanted.current = choice();
     if (prepare) setChecking(true);
     else onChoose(wanted.current);
@@ -265,7 +323,25 @@ export function AeatSyncPanel({
   const back = useCallback(() => setChecking(false), []);
 
   let message: FloaterMessage | null = null;
-  if (!checking && read.kind === "failed")
+  // A census its check refused says why, in the check's own words, in the
+  // footer's reserved place.
+  if (!checking && !whole && censusHeld)
+    message = {
+      tone: "warning",
+      text: [
+        t("desktop.profile.censo.blocked"),
+        ...(census.kind === "refused" && census.reasons.length > 0
+          ? census.reasons
+          : ["unavailable"]
+        ).map((reason) =>
+          t(
+            censoRequirementKeys[reason as keyof typeof censoRequirementKeys] ??
+              "auth.sync.requirement.unavailable",
+          ),
+        ),
+      ].join(" "),
+    };
+  else if (!checking && read.kind === "failed")
     message = {
       tone: "warning",
       text: t("desktop.aeat_sync.choose.unavailable"),
@@ -291,7 +367,7 @@ export function AeatSyncPanel({
             type="submit"
             className="aeat-sync-confirm"
             pending={checking}
-            disabled={read.kind === "loading" || nothing}
+            disabled={read.kind === "loading" || nothing || waiting}
           >
             {!checking && <Icon name="sync" size="xs" />}
             {t("desktop.aeat_sync.get")}
@@ -326,8 +402,9 @@ export function AeatSyncPanel({
               items={scope.areas.map((area) => ({
                 key: area,
                 label: t(`desktop.aeat_sync.area.${area}.name`),
+                held: !open(area),
               }))}
-              chosen={areas}
+              chosen={chosenAreas}
               columns="grid-cols-[repeat(auto-fill,minmax(var(--aeat-sync-area-min),1fr))]"
               disabled={whole}
               onChange={setAreas}

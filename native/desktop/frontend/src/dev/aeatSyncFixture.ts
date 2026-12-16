@@ -220,6 +220,8 @@ export function aeatSyncFixture(
   say: (line: string) => void,
   started: (areas: readonly string[]) => void = () => undefined,
   startedWhole: () => void = () => started([]),
+  /** The profile the status names, as the host names the active one. */
+  profileId: () => string = () => "demo",
 ): AeatSyncPort {
   const listeners = new Set<() => void>();
   return {
@@ -227,7 +229,7 @@ export function aeatSyncFixture(
       if (mode === "unavailable")
         return Promise.reject({ code: "unavailable" });
       const status: AeatSyncStatus = {
-        profile_id: "demo",
+        profile_id: profileId(),
         borrador_years: [...SERVED_BORRADOR_IMPORT_YEARS],
         borrador_page: SERVED_RENTA_PAGE,
         areas:

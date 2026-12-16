@@ -17,6 +17,7 @@ import {
   type AeatSyncState,
 } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
+import type { CensoPort } from "../../shell/profileCenso";
 import {
   useAeatSyncResults,
   type AeatSyncResultsPort,
@@ -204,6 +205,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   results,
   run: runPort,
   prepare,
+  censo,
   onOpenAccess,
   onOpenAeat,
   onOpenExternal,
@@ -218,6 +220,9 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   results?: AeatSyncResultsPort;
   run?: AeatSyncRunPort;
   prepare?: AeatSyncPreparePort;
+  /** The census's readiness check, which the panel asks before the census
+   * can be chosen. */
+  censo?: CensoPort;
   /** Opens the existing AEAT access editor in the profile. */
   onOpenAccess(): void;
   /** Opens the in-app AEAT browser. */
@@ -557,6 +562,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
         <AeatSyncPanel
           port={port}
           prepare={connected ? prepare : undefined}
+          censo={censo}
           profile={profile}
           offered={bringable}
           preselect={panel.preselect}

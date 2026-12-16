@@ -109,51 +109,62 @@ export const Messages: Story = {
   },
 };
 
+/** Opens Home's AEAT sync tab by the rail's Messages button and the AEAT
+ * sync panel by its Get button; returns the panel's confirming button. */
+async function openAeatSyncPanel(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const rail = await canvas.findByRole("navigation", {
+    name: t("desktop.rail.label"),
+  });
+  const messages = await within(rail).findByRole("button", {
+    name: new RegExp(`^${t("desktop.rail.messages")}`),
+  });
+  await waitFor(() =>
+    expect(messages).not.toHaveAttribute("aria-disabled", "true"),
+  );
+  await userEvent.click(messages);
+  const get = await canvas.findByRole("button", {
+    name: t("desktop.aeat_sync.get"),
+  });
+  await waitFor(() => expect(get).toBeEnabled());
+  await userEvent.click(get);
+  // The panel is an in-page floater; its submit is the confirming press.
+  return waitFor(() => {
+    const found = canvasElement.ownerDocument.querySelector<HTMLButtonElement>(
+      "button.aeat-sync-confirm",
+    );
+    expect(found).not.toBeNull();
+    return found!;
+  });
+}
+
+/** Gets the data the panel chose and asks for the census review from the
+ * run's results. */
+async function reviewCensusFromResults(canvasElement: HTMLElement) {
+  const confirm = await openAeatSyncPanel(canvasElement);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
+  const results = await within(canvasElement).findByTestId(
+    "aeat-sync-results",
+    {},
+    { timeout: 10000 },
+  );
+  const census = results.querySelector<HTMLElement>('[data-area="census"]');
+  await expect(census).not.toBeNull();
+  await userEvent.click(
+    await within(census!).findByRole("button", {
+      name: t("desktop.aeat_sync.results.census_review"),
+    }),
+  );
+}
+
 /** Getting data from the AEAT with the census asked: the run's census item
  * ends in "census review", and its button takes over that pull on the
  * profile page and opens the review of the proposed values. */
 export const CensusReviewFromAeatSync: Story = {
   name: "Census review from AEAT sync",
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const rail = await canvas.findByRole("navigation", {
-      name: t("desktop.rail.label"),
-    });
-    const messages = await within(rail).findByRole("button", {
-      name: new RegExp(`^${t("desktop.rail.messages")}`),
-    });
-    await waitFor(() =>
-      expect(messages).not.toHaveAttribute("aria-disabled", "true"),
-    );
-    await userEvent.click(messages);
-    const get = await canvas.findByRole("button", {
-      name: t("desktop.aeat_sync.get"),
-    });
-    await waitFor(() => expect(get).toBeEnabled());
-    await userEvent.click(get);
-    // The panel is an in-page floater; its submit is the confirming press.
-    const confirm = await waitFor(() => {
-      const found =
-        canvasElement.ownerDocument.querySelector<HTMLButtonElement>(
-          "button.aeat-sync-confirm",
-        );
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    await waitFor(() => expect(confirm).toBeEnabled());
-    await userEvent.click(confirm);
-    const results = await canvas.findByTestId(
-      "aeat-sync-results",
-      {},
-      { timeout: 10000 },
-    );
-    const census = results.querySelector<HTMLElement>('[data-area="census"]');
-    await expect(census).not.toBeNull();
-    await userEvent.click(
-      await within(census!).findByRole("button", {
-        name: t("desktop.aeat_sync.results.census_review"),
-      }),
-    );
+    await reviewCensusFromResults(canvasElement);
     const review = await within(canvasElement.ownerDocument.body).findByRole(
       "dialog",
       { name: t("desktop.profile.censo.review_title") },
@@ -254,5 +265,59 @@ export const WindowFailedFullScreen: Story = {
       },
       { timeout: 10000, interval: 500 },
     );
+  },
+};
+
+/** The census review asked for while the run's census pull is still
+ * reading: the profile's band follows that pull, and the review opens by
+ * itself once the pull reaches it. No second pull begins. */
+export const CensusReviewOpensWhenReady: Story = {
+  name: "Census review opens when the pull reaches it",
+  args: { scenario: "aeat-sync-census-running" },
+  play: async ({ canvasElement }) => {
+    await reviewCensusFromResults(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    // The profile page has taken the run's pull over, which still reads.
+    await waitFor(() => expect(window.__scenarioCenso!.starts()).toBe(1), {
+      timeout: 5000,
+    });
+    await expect(
+      body.queryByRole("dialog", {
+        name: t("desktop.profile.censo.review_title"),
+      }),
+    ).toBeNull();
+    // The host's pull goes on and reaches its review.
+    window.__scenarioCenso!.reachReview();
+    await body.findByRole(
+      "dialog",
+      { name: t("desktop.profile.censo.review_title") },
+      { timeout: 5000 },
+    );
+    await expect(window.__scenarioCenso!.pulls()).toBe(1);
+  },
+};
+
+/** The census its readiness check refuses (a NIE profile without its
+ * support number): the AEAT sync panel leaves it unchosen, says what it
+ * still needs in its footer, and gets nothing until another area is
+ * chosen, so no census pull begins. */
+export const CensusRefusedInAeatSync: Story = {
+  name: "Census refused by its readiness check",
+  args: { scenario: "censo-nie" },
+  play: async ({ canvasElement }) => {
+    const confirm = await openAeatSyncPanel(canvasElement);
+    const panel = within(canvasElement.ownerDocument.body).getByRole("dialog", {
+      name: t("desktop.aeat_sync.get"),
+    });
+    const census = await within(panel).findByRole("checkbox", {
+      name: t("desktop.aeat_sync.area.census.name"),
+    });
+    await waitFor(() => expect(census).toBeDisabled());
+    await expect(census).not.toBeChecked();
+    await within(panel).findByText(
+      new RegExp(t("auth.sync.requirement.nie_support_required")),
+    );
+    await expect(confirm).toBeEnabled();
+    await expect(window.__scenarioCenso!.starts()).toBe(0);
   },
 };

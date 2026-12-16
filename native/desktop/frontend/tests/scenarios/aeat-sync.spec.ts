@@ -691,12 +691,14 @@ test("the census review takes over the pull that is going on and starts no secon
     band.getByText(label("desktop.profile.censo.reading")),
   ).toBeVisible();
   expect(await target.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
+  const review = target.getByRole("dialog", {
+    name: label("desktop.profile.censo.review_title"),
+  });
+  await expect(review).toHaveCount(0);
+  // The person asked to review it: the review opens by itself once the pull
+  // reaches it.
   await target.evaluate(() => window.__scenarioCenso!.reachReview());
-  await expect(
-    band.getByRole("button", {
-      name: label("desktop.profile.censo.review_count", { count: 10 }),
-    }),
-  ).toBeVisible();
+  await expect(review).toBeVisible();
   expect(await target.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
 });
 

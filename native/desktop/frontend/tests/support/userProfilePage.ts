@@ -48,6 +48,31 @@ export async function expectCensusAsked(page: Page) {
   return panel;
 }
 
+/** The AEAT sync panel opened for a census its readiness check refuses (a
+ * NIE profile without its support number): the census is left unchosen and
+ * cannot be chosen, the panel's footer says what it still needs, and no
+ * census pull begins. */
+export async function expectCensusRefused(page: Page) {
+  const panel = page.getByRole("dialog", {
+    name: label("desktop.aeat_sync.get"),
+    exact: true,
+  });
+  const census = panel.getByRole("checkbox", {
+    name: label("desktop.aeat_sync.area.census.name"),
+    exact: true,
+  });
+  await expect(census).toBeDisabled();
+  await expect(census).not.toBeChecked();
+  await expect(panel.getByRole("status")).toContainText(
+    label("auth.sync.requirement.nie_support_required"),
+  );
+  // Asked for alone, nothing is left to get.
+  await expect(panel.locator(".aeat-sync-confirm")).toBeDisabled();
+  expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
+  expect(await page.evaluate(() => window.__scenarioCenso!.pulls())).toBe(0);
+  return panel;
+}
+
 /** Gets the census with the AEAT sync panel that is open for it, then asks
  * for its review from the run's results, which takes over the run's pull. */
 export async function reviewCensus(page: Page) {
