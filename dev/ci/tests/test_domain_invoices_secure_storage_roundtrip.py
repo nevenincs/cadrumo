@@ -43,6 +43,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimePro
 from cadrumo.core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.iva_category_catalogue import require_iva_category
 from cadrumo.domain.calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
@@ -158,7 +159,6 @@ def _oss_union_scheme_invoice(authority: GovernedFactSource) -> Invoice:
     with bundled_indexed_authority().operation() as operation:
         return Invoice.model_validate(
             {
-                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "F-2025-200",
                 "issued_at": issued_at,
@@ -204,6 +204,7 @@ def _oss_union_scheme_invoice(authority: GovernedFactSource) -> Invoice:
                 ),
                 "payment_id": _HEX64_C,
             },
+            context=authority_context(operation),
         )
 
 

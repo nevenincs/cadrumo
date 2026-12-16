@@ -38,7 +38,7 @@ from ...domain.attachments.service import AttachmentBytesContent, AttachmentInge
 from ...domain.buckets.event import BucketEvent
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -181,6 +181,7 @@ def seed_invoice(profile_id: UUID, *, number: str, operation: PinnedAuthorityOpe
     bucket_id = str(profile_id)
     invoice = Invoice.model_validate(
         dict(
+            invoice_class=InvoiceClass.from_registry("ORDINARIA"),
             payment_status=PaymentStatus.PENDING,
             kind=InvoiceKind.RECEIVED,
             bucket_id=bucket_id,
