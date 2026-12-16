@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from dev.acceptance.income_tax.installed_tui_child import (
     InstalledTuiChildError,
     read_passphrase_from_stdin,
@@ -36,10 +37,10 @@ def run_installed_ledger_tui_journey(
     authority_root: Path,
     output_root: Path,
     package_identity: str,
-    year: int | None = None,
+    year: int,
 ) -> InstalledLedgerTuiReceipt:
     """Run installed TUI-only and both direction continuations against fresh secure stores."""
-    selected_year = supported_year() if year is None else year
+    selected_year = year
     workspace = workspace_root.resolve(strict=True)
     authority = authority_root.resolve(strict=True)
     cli = cli_executable.resolve(strict=True)
@@ -100,10 +101,10 @@ def run_installed_tui_only_cli_oracle(
     authority_root: Path,
     output_root: Path,
     package_identity: str,
-    year: int | None = None,
+    year: int,
 ) -> TuiOnlyCliOracleReceipt:
     """Run only the independent TUI path plus read-only installed CLI proof."""
-    selected_year = supported_year() if year is None else year
+    selected_year = year
     workspace = workspace_root.resolve(strict=True)
     authority = authority_root.resolve(strict=True)
     cli = cli_executable.resolve(strict=True)
@@ -176,7 +177,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run an installed outer journey or one stdin-credentialed installed TUI child."""
     args = _parser().parse_args(argv)
     if args.year is None:
-        args.year = supported_year()
+        with bundled_indexed_authority().operation() as operation:
+            args.year = supported_year(authority=operation)
     try:
         if args.mode is not None:
             if args.supplemental_tui_only or any(

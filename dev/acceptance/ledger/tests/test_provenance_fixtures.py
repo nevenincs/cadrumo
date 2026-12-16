@@ -19,7 +19,7 @@ from cadrumo.adapters.inbound.financial.providers.pdf_statement import PdfStatem
 from cadrumo.adapters.inbound.financial.providers.tests.statement_reader_support import LinePatternStatementReader
 from cadrumo.adapters.inbound.financial.providers.xlsx import XlsxProvider
 from cadrumo.application.invoices.bulk_import import read_bulk_invoice_import_source
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ..provenance_fixtures import ProvenanceCase, provenance_cases
 
@@ -50,13 +50,14 @@ def _provider(case: ProvenanceCase, path: Path, *, operation: PinnedAuthorityOpe
 @pytest.mark.parametrize(
     "case", [case for case in _CASES if case.record == "transaction"], ids=lambda case: case.case_id
 )
-def test_statement_fixture_stores_the_expected_locator(case: ProvenanceCase, tmp_path: Path) -> None:
-    path = case.write(tmp_path)
-    with bundled_indexed_authority().operation() as operation:
-        provider = _provider(case, path, operation=operation)
+def test_statement_fixture_stores_the_expected_locator(
+    case: ProvenanceCase, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    path = case.write(tmp_path, authority=operation)
+    provider = _provider(case, path, operation=operation)
 
-        assert provider.validate_source(path).is_valid
-        rows = list(provider.ingest(path))
+    assert provider.validate_source(path).is_valid
+    rows = list(provider.ingest(path))
     targets = [row for row in rows if row.raw.description == case.target_key]
 
     assert len(rows) == case.row_count
@@ -66,8 +67,10 @@ def test_statement_fixture_stores_the_expected_locator(case: ProvenanceCase, tmp
 
 
 @pytest.mark.parametrize("case", [case for case in _CASES if case.record == "invoice"], ids=lambda case: case.case_id)
-def test_invoice_fixture_reads_the_target_at_its_physical_row(case: ProvenanceCase, tmp_path: Path) -> None:
-    source = read_bulk_invoice_import_source(case.write(tmp_path), mapper=None)
+def test_invoice_fixture_reads_the_target_at_its_physical_row(
+    case: ProvenanceCase, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    source = read_bulk_invoice_import_source(case.write(tmp_path, authority=operation), mapper=None)
 
     targets = [row for row in source.rows if row.values.get("invoice_number") == case.target_key]
 
@@ -83,12 +86,12 @@ def test_the_matrix_does_not_put_every_target_on_the_same_row() -> None:
     assert {case.import_frontend for case in _CASES} == {"cli", "tui"}
 
 
-def test_case_sources_refuse_to_overwrite_an_existing_file(tmp_path: Path) -> None:
+def test_case_sources_refuse_to_overwrite_an_existing_file(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     case = _CASES[0]
     (tmp_path / case.filename).write_text("synthetic", encoding="utf-8")
 
     with pytest.raises(FileExistsError):
-        case.write(tmp_path)
+        case.write(tmp_path, authority=operation)
 
     assert (tmp_path / case.filename).read_text(encoding="utf-8") == "synthetic"
 
