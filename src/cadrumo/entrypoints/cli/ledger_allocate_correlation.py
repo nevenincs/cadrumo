@@ -34,13 +34,15 @@ def allocation_fields_mismatch(
     expected_prorrata_reference: str | None,
 ) -> bool:
     """Allocation fields mismatch."""
+    transaction = projection.transaction
     invalid = allocation_receipt_mismatch(completed, profile_id, expected_effect) or (
-        not projection.transaction.transaction_id.startswith(prefix)
-        or projection.transaction.business_classification != expected_classification.value
-        or projection.transaction.business_pct != expected_share
-        or (category_id is not None and projection.transaction.category_id != expected_category_id)
-        or (usage_ratio_id is not None and projection.transaction.usage_ratio_id != expected_usage_ratio_id)
-        or (prorrata_reference is not None and projection.transaction.prorrata_reference != expected_prorrata_reference)
+        transaction is None
+        or not transaction.transaction_id.startswith(prefix)
+        or transaction.business_classification != expected_classification.value
+        or transaction.business_pct != expected_share
+        or (category_id is not None and transaction.category_id != expected_category_id)
+        or (usage_ratio_id is not None and transaction.usage_ratio_id != expected_usage_ratio_id)
+        or (prorrata_reference is not None and transaction.prorrata_reference != expected_prorrata_reference)
     )
     return invalid
 

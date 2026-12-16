@@ -21,9 +21,6 @@ from ...core.decimal.formatting import format_decimal
 from ...core.errors.hierarchy import CadrumoError
 from ...core.i18n.render import tr
 from ...core.unit_proportion import is_unit_proportion
-from ...domain.calculations.registry.errors import RegistryValidationError
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
-from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.transactions.errors import TransactionValidationError
 from .common import attach_cli_policy_verdict, bad
@@ -110,45 +107,6 @@ def validate_business_pct_range(value: Decimal | None) -> Decimal | None:
             ),
         )
     return value
-
-
-def validate_category_id(
-    category_id: str | None,
-    *,
-    authority: GovernedFactSource | None = None,
-) -> str | None:
-    """Reject a `--category-id` value outside the closed spending taxonomy.
-
-    The canonical category set is :class:`SpendingCategory` — the
-    closed enum of deductible autónomo expense classes whose members
-    map one-to-one onto the modelo registry bindings. Free text such
-    as ``ventas_actividad`` is silently accepted by the bare string
-    field, so an operator can miscategorise rows all year and only
-    discover the drift when modelo calculations are wrong. Validating
-    here refuses an unknown id immediately and points at
-    ``aeat app ledger categories`` for the recognised catalogue.
-    """
-    if category_id is None:
-        return None
-    trimmed = category_id.strip()
-    if not trimmed:
-        return None
-    selected = require_governed_fact_authority(authority, subject="validate category id")
-    try:
-        return require_spending_category(trimmed, authority=selected).value
-    except RegistryValidationError as exc:
-        # Show one concrete valid id inline: operators repeatedly
-        # guessed compound keys (`office:material_oficina`,
-        # `office_material_oficina`); only the bare enum value is
-        # accepted, so the refusal must demonstrate the exact shape.
-        example = spending_category_tokens(authority=selected)[0].value
-        raise bad(
-            tr(
-                "cli.ledger.errors.unknown_category",
-                category=category_id,
-                example=example,
-            ),
-        ) from exc
 
 
 def ledger_validation_bad(error: ValidationError) -> typer.BadParameter:

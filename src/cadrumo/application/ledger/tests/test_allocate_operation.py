@@ -17,6 +17,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.categories.spending_category_catalogue import spending_category_tokens
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ....domain.modelos.work_unit import WorkUnitCatalogue
@@ -27,6 +28,7 @@ from ...aggregation.tests.ledger_transaction_support import ledger_raw_transacti
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationRequest
 from ...operations.owner import OperationExecutorContext
+from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationRegistry,
@@ -35,6 +37,7 @@ from ...review.filter import LedgerReviewStatus
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import allocate_operation as operation
 from ..action_ports import LedgerActionPorts
+from ..rule_results import LEDGER_RULE_VALIDATION_REFUSAL_CODE
 from ..transaction_projection import LedgerTransactionProjection
 from .recording_executor_context_support import RecordingEvents, RecordingOperands
 from .registration_access_context_support import registration_access_context
@@ -120,6 +123,7 @@ def test_allocation_share_and_event_projection_are_bounded() -> None:
 
     projection = operation.LedgerAllocateOperationResult(
         profile_id=_PROFILE,
+        outcome="allocated",
         transaction=_transaction_projection(),
         review_status=LedgerReviewStatus.PENDING,
         bucket_event_ids=("f" * 64,),
@@ -128,6 +132,7 @@ def test_allocation_share_and_event_projection_are_bounded() -> None:
     with pytest.raises(ValidationError):
         operation.LedgerAllocateOperationResult(
             profile_id=_PROFILE,
+            outcome="allocated",
             transaction=_transaction_projection(),
             review_status=LedgerReviewStatus.PENDING,
             bucket_event_ids=("f" * 64,) * 4097,
@@ -215,6 +220,7 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
     monkeypatch.setattr(operation, "update_manual_transaction_fields", update)
     projection = operation.LedgerAllocateOperationResult(
         profile_id=_PROFILE,
+        outcome="allocated",
         transaction=_transaction_projection(),
         review_status=LedgerReviewStatus.PENDING,
         bucket_event_ids=("f" * 64,),
@@ -237,7 +243,110 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
     assert mutation["transaction_id"] == current_id
     assert mutation["catalogue"] is current_catalogue
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
-    assert operands.value == projection
+    assert operands.value == operation.LedgerAllocateExecutionResult(projection=projection)
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_category_is_refused_with_an_accepted_example_before_any_write(
+    monkeypatch: pytest.MonkeyPatch, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """The operation reads the spending catalogue under its pinned authority; the surface no longer does.
+
+    A family-prefixed guess is the observed mistake, so the refusal carries one accepted id to show the
+    exact shape. Nothing is loaded or written: the effect is NONE and the detail is the sealed refusal.
+    """
+
+    class RefusingRepository(ProfileOnlyCatalogueRepository[TransactionCatalogue]):
+        @override
+        def load(self, **_kwargs: object) -> TransactionCatalogue:
+            raise AssertionError("a refused allocation loads no transaction")
+
+    def unused_ratio_loader(*, bucket_id: str, operation: PinnedAuthorityOperation) -> UsageRatioProfile:
+        raise AssertionError("a refused allocation loads no usage ratio")
+
+    ports = LedgerActionPorts(
+        operation=authority_operation,
+        transaction_repository=RefusingRepository(str(_PROFILE)),
+        bucket_event_repository=UnusedBucketEventRepository(),
+        invoice_repository=ProfileOnlyCatalogueRepository[InvoiceCatalogue](str(_PROFILE)),
+        attachment_store=UnusedAttachmentStore(),
+        usage_ratio_profile=UsageRatioProfile(),
+        usage_ratio_profile_loader=unused_ratio_loader,
+        work_unit_repository=ProfileOnlyCatalogueRepository[WorkUnitCatalogue](str(_PROFILE)),
+        calculation_repository=ProfileOnlyCatalogueRepository[CalculationRevisionCatalogue](str(_PROFILE)),
+        purchase_invoice_evidence_records=(),
+    )
+    events = RecordingEvents()
+    operands = RecordingOperands()
+    context = SimpleNamespace(
+        identity=SimpleNamespace(
+            definition_id=operation.LEDGER_ALLOCATE_OPERATION_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+        ),
+        authority_operation=authority_operation,
+        events=events,
+        operands=operands,
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+    request = OperationRequest[operation.LedgerAllocateRequest](
+        definition_id=operation.LEDGER_ALLOCATE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=operation.LedgerAllocateRequest(
+            profile_id=_PROFILE,
+            transaction_id=_CURRENT_TRANSACTION_ID[:12],
+            business_pct="0.5",
+            category_id="office:material_oficina",
+        ),
+    )
+
+    refused = await operation.LedgerAllocateExecutor(lambda **_kwargs: ports).execute(
+        request, cast(OperationExecutorContext, context)
+    )
+
+    assert isinstance(refused, OperationRefusalEvidence)
+    assert refused.refusal_code == LEDGER_RULE_VALIDATION_REFUSAL_CODE
+    assert refused.detail_ref == "d" * 64
+    assert events.effects == [OperationEffect.NONE]
+    sealed = operands.value
+    assert isinstance(sealed, operation.LedgerAllocateExecutionResult)
+    detail = sealed.projection
+    assert detail.outcome == "validation_error"
+    assert detail.validation_code == "category"
+    assert detail.transaction is None
+    assert detail.validation_messages
+    accepted = {category.value for category in spending_category_tokens(authority=authority_operation)}
+    assert detail.category_example in accepted
+
+
+def test_a_known_category_passes_the_allocation_patch(authority_operation: PinnedAuthorityOperation) -> None:
+    """The positive control: the operation admits the catalogue it refuses against."""
+    known = spending_category_tokens(authority=authority_operation)[0].value
+    patch = operation.allocation_patch(
+        operation.LedgerAllocateRequest(
+            profile_id=_PROFILE, transaction_id=_CURRENT_TRANSACTION_ID, business_pct="1", category_id=f" {known} "
+        ),
+        operation=authority_operation,
+    )
+
+    assert patch.category_id == known
+
+
+def test_an_allocation_refusal_carries_only_its_bounded_details() -> None:
+    """A refusal never carries a transaction, and an allocation never carries refusal details."""
+    with pytest.raises(ValidationError):
+        operation.LedgerAllocateOperationResult(
+            profile_id=_PROFILE, outcome="validation_error", validation_code="category"
+        )
+    with pytest.raises(ValidationError):
+        operation.LedgerAllocateOperationResult(
+            profile_id=_PROFILE,
+            outcome="allocated",
+            transaction=_transaction_projection(),
+            review_status=LedgerReviewStatus.PENDING,
+            validation_code="category",
+            validation_messages=("unknown",),
+            category_example="x",
+        )
 
 
 @pytest.mark.parametrize("share", ["0.333", "0.0175", "0.5"])

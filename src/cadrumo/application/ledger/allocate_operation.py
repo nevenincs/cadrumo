@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -14,12 +14,14 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...core.operations import OperationEffect
+from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
 from ...core.unit_proportion import is_unit_proportion
 from ...domain.buckets.event import BucketEventId
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.categories.spending_category_catalogue import require_spending_category
+from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ...domain.iva.prorrata import ProrrataReferenceText
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.model_validation import (
@@ -29,11 +31,12 @@ from ...domain.transactions.model_validation import (
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
-from ..operations.models import OperationRequest
+from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
+from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
@@ -46,6 +49,8 @@ from .manual_update import update_manual_transaction_fields
 from .models import LedgerTransactionResultPayload, ManualLedgerTransactionPatch, ManualLedgerTransactionResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
+from .rule_contracts import RuleValidationMessages
+from .rule_results import LEDGER_RULE_VALIDATION_REFUSAL_CODE, build_rule_validation_messages
 from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_ALLOCATE_OPERATION_DEFINITION_ID = "ledger.allocate"
@@ -85,14 +90,61 @@ class LedgerAllocateRequest(BaseModel):
 
 
 class LedgerAllocateOperationResult(BaseModel):
-    """Bounded display projection and effect receipt for one allocation."""
+    """Bounded display projection and effect receipt for one allocation, or its category refusal.
+
+    An unknown category is refused by the operation, which holds the pinned authority
+    the spending catalogue is read from; the refusal carries one accepted category as
+    an example and is published as refusal detail with no effect.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    transaction: LedgerTransactionProjection
-    review_status: LedgerReviewStatus
+    outcome: Literal["allocated", "validation_error"]
+    transaction: LedgerTransactionProjection | None = None
+    review_status: LedgerReviewStatus | None = None
     bucket_event_ids: _BucketEventIds = ()
+    validation_code: Literal["category"] | None = None
+    validation_messages: RuleValidationMessages = ()
+    category_example: str | None = None
+
+    @model_validator(mode="after")
+    def _complete_outcome(self) -> LedgerAllocateOperationResult:
+        if self.outcome == "allocated":
+            _validate_allocation_success(self)
+        else:
+            _validate_allocation_refusal(self)
+        return self
+
+
+class LedgerAllocateExecutionResult(BaseModel):
+    """Encrypted allocation outcome released only through its validated terminal receipt."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    projection: LedgerAllocateOperationResult
+
+
+def _validate_allocation_success(result: LedgerAllocateOperationResult) -> None:
+    if (
+        result.transaction is None
+        or result.review_status is None
+        or result.validation_code is not None
+        or result.validation_messages
+        or result.category_example is not None
+    ):
+        raise ValueError("allocated result requires one transaction and review status and no refusal details")
+
+
+def _validate_allocation_refusal(result: LedgerAllocateOperationResult) -> None:
+    if (
+        result.transaction is not None
+        or result.review_status is not None
+        or result.bucket_event_ids
+        or result.validation_code is None
+        or not result.validation_messages
+        or result.category_example is None
+    ):
+        raise ValueError("allocation validation result requires only bounded category refusal details")
 
 
 def allocation_patch(
@@ -149,7 +201,7 @@ class LedgerAllocateExecutor:
         self,
         request: OperationRequest[LedgerAllocateRequest],
         context: OperationExecutorContext,
-    ) -> str:
+    ) -> str | OperationRefusalEvidence:
         """Resolve the transaction and mutate it under a fresh commit boundary."""
         payload = request.payload
         bucket_id = str(payload.profile_id)
@@ -161,13 +213,25 @@ class LedgerAllocateExecutor:
             self._execution_caller_reader, context, supplied=payload.actor or bucket_id or "operator"
         )
 
-        def prepare() -> tuple[LedgerActionPorts, ManualLedgerTransactionPatch]:
+        def prepare() -> tuple[LedgerActionPorts, ManualLedgerTransactionPatch] | LedgerAllocateOperationResult:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            return ports, allocation_patch(payload, operation=operation)
+            try:
+                patch = allocation_patch(payload, operation=operation)
+            except RegistryValidationError as refused:
+                return _category_refusal(payload.profile_id, refused, operation=operation)
+            return ports, patch
 
-        ports, patch = await asyncio.to_thread(prepare)
+        prepared = await asyncio.to_thread(prepare)
+        if isinstance(prepared, LedgerAllocateOperationResult):
+            # Refused before any write: the category is not in the pinned spending catalogue.
+            await context.events.effect(OperationEffect.NONE)
+            detail_ref = await context.operands.put(
+                LedgerAllocateExecutionResult(projection=prepared), written_at=now()
+            )
+            return OperationRefusalEvidence(refusal_code=LEDGER_RULE_VALIDATION_REFUSAL_CODE, detail_ref=detail_ref)
+        ports, patch = prepared
 
         def allocate() -> ManualLedgerTransactionResult:
             transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
@@ -196,7 +260,9 @@ class LedgerAllocateExecutor:
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE
                 )
-                return await context.operands.put(projection, written_at=now())
+                return await context.operands.put(
+                    LedgerAllocateExecutionResult(projection=projection), written_at=now()
+                )
 
         return await await_cancellation_complete(commit(), task_name="ledger-allocate-commit")
 
@@ -212,10 +278,26 @@ def build_ledger_allocate_definition(
         definition_id=LEDGER_ALLOCATE_OPERATION_DEFINITION_ID,
         request_type=LedgerAllocateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
-        result_type=LedgerAllocateOperationResult,
+        result_type=LedgerAllocateExecutionResult,
         executor_type=LedgerAllocateExecutor,
         build=lambda: LedgerAllocateExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        refusal_detail_codes=frozenset({LEDGER_RULE_VALIDATION_REFUSAL_CODE}),
+    )
+
+
+def _category_refusal(
+    profile_id: UUID, refused: RegistryValidationError, *, operation: PinnedAuthorityOperation
+) -> LedgerAllocateOperationResult:
+    """Refuse an unknown category with one accepted category to show its exact shape."""
+    with validating_governed_facts(operation):
+        examples = spending_category_tokens(authority=operation)
+    return LedgerAllocateOperationResult(
+        profile_id=profile_id,
+        outcome="validation_error",
+        validation_code="category",
+        validation_messages=build_rule_validation_messages(refused),
+        category_example=examples[0].value,
     )
 
 
@@ -232,6 +314,7 @@ def operation_result(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     return LedgerAllocateOperationResult(
         profile_id=profile_id,
+        outcome="allocated",
         transaction=LedgerTransactionProjection.from_payload(canonical.transaction, language=language),
         review_status=canonical.review_status,
         bucket_event_ids=result.bucket_event_ids,
@@ -254,18 +337,42 @@ def build_ledger_allocate_registration(
     return OperationPublicDefinitionRegistrationV1.compose_request_result(
         definition=definition,
         public_result_type=LedgerAllocateOperationResult,
+        result_projector=project_ledger_allocate_result,
         access_resolver=resolve_ledger_allocate_access,
     )
+
+
+def project_ledger_allocate_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
+    """Release the allocation projection only when its exact profile receipt agrees."""
+    if type(result) is not LedgerAllocateExecutionResult:
+        raise ValueError("invalid ledger allocate result")
+    projection = result.projection
+    if receipt.identity.subject_ref != profile_operation_subject(str(projection.profile_id)):
+        raise ValueError("ledger allocate result belongs to another profile")
+    if projection.outcome == "allocated":
+        expected_effect = OperationEffect.UPDATED if projection.bucket_event_ids else OperationEffect.NONE
+        if receipt.condition is not OperationTerminalCondition.SUCCEEDED or receipt.effect is not expected_effect:
+            raise ValueError("ledger allocate success has an incompatible terminal receipt")
+    elif (
+        receipt.condition is not OperationTerminalCondition.REFUSED
+        or receipt.refusal_ref != LEDGER_RULE_VALIDATION_REFUSAL_CODE
+        or receipt.refusal_detail_ref is None
+        or receipt.effect is not OperationEffect.NONE
+    ):
+        raise ValueError("ledger allocate refusal has an incompatible terminal receipt")
+    return projection
 
 
 __all__ = [
     "LEDGER_ALLOCATE_OPERATION_DEFINITION_ID",
     "LEDGER_ALLOCATE_PHASE",
+    "LedgerAllocateExecutionResult",
     "LedgerAllocateExecutor",
     "LedgerAllocateOperationResult",
     "LedgerAllocateRequest",
     "allocation_patch",
     "build_ledger_allocate_definition",
     "build_ledger_allocate_registration",
+    "project_ledger_allocate_result",
     "resolve_ledger_allocate_access",
 ]

@@ -200,6 +200,8 @@ def assert_ledger_allocate_outcome(ctx: ExecutorOutcome) -> None:
     allocated = ctx.resolve(LedgerAllocateOperationResult)
     assert isinstance(allocated, LedgerAllocateOperationResult)
     assert allocated.profile_id == ctx.profile_id
+    assert allocated.outcome == "allocated"
+    assert allocated.transaction is not None
     assert allocated.transaction.transaction_id == ctx.payload.transaction_id
     assert allocated.transaction.business_classification == "MIXED"
     assert allocated.transaction.business_pct == "0.5"
