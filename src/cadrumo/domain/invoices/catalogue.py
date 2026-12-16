@@ -43,12 +43,22 @@ def _catalogue_invoice(
     item: object,
     *,
     json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource | None,
 ) -> Invoice:
-    """Hydrate one catalogue member structurally, deferring governed validation to the catalogue pass."""
+    """Admit one catalogue member, deferring governed validation to the catalogue pass.
+
+    A validated instance joins as it stands. A raw payload is hydrated only
+    under the authority its decode context carries, and refused without one.
+    """
     if isinstance(item, Invoice):
         return item
-    ctx = authority_context(authority) if authority is not None else None
+    if authority is None:
+        raise InvoiceValidationError("an invoice catalogue payload member requires the authority of its decode context")
+    return _hydrate_catalogue_invoice(item, json_mode=json_mode, authority=authority)
+
+
+def _hydrate_catalogue_invoice(item: object, *, json_mode: bool, authority: GovernedFactSource) -> Invoice:
+    ctx = authority_context(authority)
     if json_mode:
         return Invoice.model_validate_json(json.dumps(item), context=ctx)
     return Invoice.model_validate(item, context=ctx)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -11,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_boundary import authority_context
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..classification_origin import ClassificationOrigin
 from ..enums import BusinessClassification, TransactionDirection
@@ -88,6 +90,27 @@ def test_catalogue_values_yield_transactions(operation: GovernedFactSource) -> N
         first.transaction_id,
         second.transaction_id,
     ]
+
+
+def test_catalogue_admits_a_validated_instance_without_a_decode_authority(operation: GovernedFactSource) -> None:
+    """A transaction that passed its own validation joins a catalogue with no authority."""
+    transaction = _sample_transaction(authority=operation)
+
+    catalogue = TransactionCatalogue.from_transactions([transaction])
+
+    assert catalogue.transactions == {transaction.transaction_id: transaction}
+
+
+def test_catalogue_refuses_a_raw_member_without_a_decode_authority(operation: GovernedFactSource) -> None:
+    """A raw payload member is loaded only against the authority its decode context carries."""
+    payload = _sample_transaction(authority=operation).model_dump(mode="json")
+    document = json.dumps({"transactions": {payload["transaction_id"]: payload}})
+
+    with pytest.raises(ValidationError, match="requires the authority of its decode context"):
+        TransactionCatalogue.model_validate_json(document)
+
+    loaded = TransactionCatalogue.model_validate_json(document, context=authority_context(operation))
+    assert tuple(loaded.transactions) == (payload["transaction_id"],)
 
 
 def test_link_invoice_returns_new_catalogue_without_mutating_original(operation: GovernedFactSource) -> None:

@@ -43,6 +43,7 @@ from cadrumo.application.invoices.catalogue_creation import build_catalogue_invo
 from cadrumo.application.ledger.link_operation import LEDGER_LINK_OPERATION_DEFINITION_ID
 from cadrumo.core.aggregation import IntracomOperationType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.models import Invoice
@@ -207,7 +208,7 @@ def test_link_refuses_cross_bucket_catalogue_invoice(
         assert linked.exit_code != 0, linked.output
         # The guard refused before writing: the invoice must not cite the transaction.
         with password_profile_session(session.profile_id, authority_operation):
-            reloaded = _load_raw_catalogue().get(foreign_invoice.invoice_id)
+            reloaded = _load_raw_catalogue(authority=authority_operation).get(foreign_invoice.invoice_id)
         assert reloaded is not None
         assert reloaded.linked_transaction_ids == (), reloaded.linked_transaction_ids
 
@@ -342,7 +343,7 @@ def _write_raw_catalogue(catalogue: InvoiceCatalogue) -> None:
     )
 
 
-def _load_raw_catalogue() -> InvoiceCatalogue:
+def _load_raw_catalogue(*, authority: PinnedAuthorityOperation) -> InvoiceCatalogue:
     """Load the persisted catalogue straight through the secure-object substrate.
 
     Bypasses ``InvoiceCatalogueRepository``'s bucket-attribution guard so a
@@ -356,7 +357,9 @@ def _load_raw_catalogue() -> InvoiceCatalogue:
         max_supported_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
     )
     assert record is not None, "expected the foreign catalogue row to be present"
-    envelope = Envelope[InvoiceCatalogue].model_validate_json(record.payload.decode("utf-8"))
+    envelope = Envelope[InvoiceCatalogue].model_validate_json(
+        record.payload.decode("utf-8"), context=authority_context(authority)
+    )
     return envelope.payload
 
 

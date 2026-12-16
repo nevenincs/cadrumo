@@ -25,6 +25,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import authority_context
 from ....domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria, resolve_iva_rate_token
@@ -108,14 +109,15 @@ class _StoredInvoices:
 
     bucket_id: str = _BUCKET_ID
 
-    def __init__(self, *records: dict[str, Any]) -> None:
+    def __init__(self, *records: dict[str, Any], authority: GovernedFactSource) -> None:
         self._records = {str(record["invoice_id"]): record for record in records}
+        self._authority = authority
 
     def exists(self) -> bool:
         return True
 
     def load(self) -> InvoiceCatalogue:
-        return InvoiceCatalogue.model_validate({"invoices": self._records})
+        return InvoiceCatalogue.model_validate({"invoices": self._records}, context=authority_context(self._authority))
 
     def save(self, catalogue: InvoiceCatalogue) -> None:
         raise AssertionError("the screen must not write the catalogue it reads")
@@ -124,7 +126,7 @@ class _StoredInvoices:
 def _screen(period: Period, *records: dict[str, Any]) -> ScreenedInvoiceIva:
     with bundled_indexed_authority().operation() as operation:
         return screened_invoice_iva_observations(
-            _StoredInvoices(*records).load().values(),
+            _StoredInvoices(*records, authority=operation).load().values(),
             bucket_id=_BUCKET_ID,
             period=period,
             linked_movements={},
@@ -149,9 +151,9 @@ def test_a_period_after_the_advance_is_refused_too(operation: PinnedAuthorityOpe
     """The remainder devengues at a delivery the record does not date, so a later period cannot be answered."""
     advance_collected = _rate_until() - timedelta(days=20)
     record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
-    invoice = InvoiceCatalogue.model_validate({"invoices": {record["invoice_id"]: record}}).invoices[
-        record["invoice_id"]
-    ]
+    invoice = InvoiceCatalogue.model_validate(
+        {"invoices": {record["invoice_id"]: record}}, context=authority_context(operation)
+    ).invoices[record["invoice_id"]]
     after = _quarter_of(_rate_until() + timedelta(days=1))
 
     with pytest.raises(AggregationValidationError):
@@ -162,9 +164,9 @@ def test_a_period_ending_before_the_advance_is_unaffected(operation: PinnedAutho
     """Neither the advance nor the remainder can devengar before the advance was collected."""
     advance_collected = _rate_until() - timedelta(days=20)
     record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
-    invoice = InvoiceCatalogue.model_validate({"invoices": {record["invoice_id"]: record}}).invoices[
-        record["invoice_id"]
-    ]
+    invoice = InvoiceCatalogue.model_validate(
+        {"invoices": {record["invoice_id"]: record}}, context=authority_context(operation)
+    ).invoices[record["invoice_id"]]
     before = _quarter_of(_quarter_of(advance_collected).start_date - timedelta(days=1))
 
     assert invoice_devengo_in_period(invoice, period=before, operation=operation) is False

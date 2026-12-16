@@ -1226,31 +1226,16 @@ class BucketTransactionRef(BaseModel):
         return trimmed
 
 
-def _json_catalogue_member(
-    value: object,
-    *,
-    authority: GovernedFactSource | None = None,
-) -> Transaction:
-    """Validate one catalogue member decoded from JSON text as that text."""
-    if authority is not None:
-        return load_transaction_json(json.dumps(value), authority=authority)
-    return Transaction.model_validate_json(json.dumps(value))
-
-
 def _mapping_catalogue_input(
     data: Mapping[object, object],
     *,
-    json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    member: Callable[[object], Transaction],
 ) -> dict[str, object]:
     payload = string_keyed_mapping(data)
     wrapped = "transactions" in payload
     members = payload["transactions"] if wrapped else payload
     if is_object_mapping(members):
-        members = {
-            key: _catalogue_transaction(value, json_mode=json_mode, authority=authority)
-            for key, value in string_keyed_mapping(members).items()
-        }
+        members = {key: member(value) for key, value in string_keyed_mapping(members).items()}
     return {**payload, "transactions": members} if wrapped else {"transactions": members}
 
 
@@ -1258,28 +1243,49 @@ def _catalogue_transaction(
     item: object,
     *,
     json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Transaction:
-    if isinstance(item, Transaction):
-        if authority is None:
-            return item
-        return item if _VALIDATED_ROWS.get(id(item)) is item else validate_transaction(item, authority=authority)
+    """Load one raw catalogue member; one decoded from JSON text is validated as that text."""
     if json_mode:
-        return _json_catalogue_member(item, authority=authority)
-    if authority is not None:
-        return load_transaction(item, authority=authority)
-    return Transaction.model_validate(item)
+        return load_transaction_json(json.dumps(item), authority=authority)
+    return load_transaction(item, authority=authority)
+
+
+def _catalogue_member_loader(
+    *,
+    json_mode: bool,
+    authority: GovernedFactSource | None,
+) -> Callable[[object], Transaction]:
+    """Admit catalogue members: an instance as it stands, a raw payload only with the decode authority.
+
+    A validated instance needs no authority to join a catalogue; under a decode
+    authority an instance not admitted by this process is validated against it.
+    A raw payload is loaded only against the authority its decode context
+    carries, and refused without one.
+    """
+
+    def member(item: object) -> Transaction:
+        if isinstance(item, Transaction):
+            if authority is None or _VALIDATED_ROWS.get(id(item)) is item:
+                return item
+            return validate_transaction(item, authority=authority)
+        if authority is None:
+            raise TransactionValidationError(
+                "a transaction catalogue payload member requires the authority of its decode context"
+            )
+        return _catalogue_transaction(item, json_mode=json_mode, authority=authority)
+
+    return member
 
 
 def _iterable_catalogue_input(
     data: object,
     *,
-    json_mode: bool,
-    authority: GovernedFactSource | None = None,
+    member: Callable[[object], Transaction],
 ) -> dict[str, object]:
     transactions: dict[str, Transaction] = {}
     for item in OBJECT_TUPLE_ADAPTER.validate_python(data):
-        transaction = _catalogue_transaction(item, json_mode=json_mode, authority=authority)
+        transaction = member(item)
         if transaction.transaction_id in transactions:
             raise TransactionValidationError(f"duplicate transaction_id: {transaction.transaction_id}")
         transactions[transaction.transaction_id] = transaction
@@ -1320,11 +1326,11 @@ class TransactionCatalogue(BaseModel):
         """
         if isinstance(data, cls):
             return data
-        authority = authority_from_context(info.context)
+        member = _catalogue_member_loader(json_mode=info.mode == "json", authority=authority_from_context(info.context))
         if is_object_mapping(data):
-            return _mapping_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
+            return _mapping_catalogue_input(data, member=member)
         if _is_catalogue_iterable(data):
-            return _iterable_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
+            return _iterable_catalogue_input(data, member=member)
         return data
 
     @model_validator(mode="after")

@@ -13,6 +13,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.aggregation import IntracomOperationType
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_boundary import authority_context
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.classification import TransactionKind
 from ...iva.oss import OssIossRegime
@@ -232,6 +233,28 @@ def test_persistence_round_trip_preserves_catalogue(operation: GovernedFactSourc
     assert foreign.fx_rate == Decimal("0.92")
     assert foreign.fx_rate_date == date(2026, 3, 14)
     assert foreign.fx_rate_source == "ECB"
+
+
+def test_catalogue_admits_a_validated_instance_without_a_decode_authority(operation: GovernedFactSource) -> None:
+    """An invoice that passed its own validation joins a catalogue with no authority."""
+    invoice = _valid_invoice(authority=operation)
+
+    catalogue = InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}})
+
+    assert catalogue.invoices == {invoice.invoice_id: invoice}
+
+
+def test_catalogue_refuses_a_raw_member_without_a_decode_authority(operation: GovernedFactSource) -> None:
+    """A raw payload member is hydrated only under the authority its decode context carries."""
+    payload = _valid_invoice(authority=operation).model_dump(mode="json")
+
+    with pytest.raises(ValidationError, match="requires the authority of its decode context"):
+        InvoiceCatalogue.model_validate({"invoices": {payload["invoice_id"]: payload}})
+
+    loaded = InvoiceCatalogue.model_validate(
+        {"invoices": {payload["invoice_id"]: payload}}, context=authority_context(operation)
+    )
+    assert tuple(loaded.invoices) == (payload["invoice_id"],)
 
 
 def test_load_raises_typed_error_for_invalid_json() -> None:
