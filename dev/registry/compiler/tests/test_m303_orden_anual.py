@@ -17,12 +17,16 @@ import pytest
 
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactPayload
 from cadrumo.domain.calculations.registry.facts.schema import GovernedFactCatalogue
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    CandidateFactAuthority,
+    GovernedFactSource,
+    validating_governed_facts,
+)
 from cadrumo.domain.calculations.registry.schema_references import TemporalSupportEnvelope
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, source_exercise
 from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
@@ -77,37 +81,6 @@ def test_the_check_flag_is_what_refuses_rather_than_the_default() -> None:
     assert parser.parse_args([]).check is False, "an absent flag must not read as a check"
 
 
-def test_extraction_outside_a_facts_scope_names_the_missing_authority() -> None:
-    """An absent facts authority must not be reported as an absent legal fact.
-
-    This is the divergence that made the gate above fail while every test of
-    the same extraction passed: the owning test module scopes governed facts
-    for its whole body, so the compiler's municipal-reduction cross-check
-    always had an authority there and never had one here. The cross-check
-    caught the broad validation type, so "nothing supplied the facts" arrived
-    as "the annual Orden exposes a reduction the facts do not author" -- a
-    confident statement about tax law standing in for a wiring defect.
-
-    Both halves are asserted. The refusal must name the missing authority, and
-    it must NOT be the coverage claim, because a regression that re-broadens
-    the catch reinstates exactly that sentence.
-    """
-    _, catalogues = load_registry_tree(bundled_path("registry", "aeat"))
-    source = catalogues.sources["boe-orden-hfp-1335-2021-iva-authority"]
-
-    with pytest.raises(
-        InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"
-    ) as refusal:
-        extract_m303_annual_orden_source(
-            ejercicio=source_exercise(source),
-            source=source,
-            source_root=bundled_path(),
-        )
-
-    message = str(refusal.value)
-    assert "without a matching facts projection" not in message
-
-
 def test_an_unauthored_reduction_year_still_reports_the_coverage_gap() -> None:
     """Narrowing the catch must not blind the check to the finding it exists for.
 
@@ -136,36 +109,40 @@ def test_an_unauthored_reduction_year_still_reports_the_coverage_gap() -> None:
         }
     )
 
+    candidate = CandidateFactAuthority(without_orden_exercise, catalogues.require_supported_filing_years())
     with (
-        validating_governed_facts(
-            CandidateFactAuthority(without_orden_exercise, catalogues.require_supported_filing_years())
-        ),
+        validating_governed_facts(candidate),
         pytest.raises(RegistryValidationError, match="without a matching facts projection"),
     ):
         extract_m303_annual_orden_source(
             ejercicio=source_exercise(source),
             source=source,
             source_root=bundled_path(),
+            authority=candidate,
         )
 
 
-def _extracted_census() -> M303AnnualOrdenSourceCensus:
+def _extracted_census(*, authority: GovernedFactSource) -> M303AnnualOrdenSourceCensus:
     _, catalogues = load_registry_tree(bundled_path("registry", "aeat"))
     source = catalogues.sources["boe-orden-hfp-1335-2021-iva-authority"]
     return extract_m303_annual_orden_source(
-        ejercicio=source_exercise(source), source=source, source_root=bundled_path()
+        ejercicio=source_exercise(source), source=source, source_root=bundled_path(), authority=authority
     )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_the_extracted_orden_has_the_shape_the_registry_declares() -> None:
+def test_the_extracted_orden_has_the_shape_the_registry_declares(
+    governed_fact_scope: ValidatedRegistryAuthority,
+) -> None:
     """CONTROL: the refusals below are the mutated value, not the census."""
-    require_declared_orden_shape(_extracted_census(), authority=compiled_bundled_authority())
+    require_declared_orden_shape(
+        _extracted_census(authority=governed_fact_scope), authority=compiled_bundled_authority()
+    )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_a_module_order_past_the_declared_rows_is_refused() -> None:
-    census = _extracted_census()
+def test_a_module_order_past_the_declared_rows_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    census = _extracted_census(authority=governed_fact_scope)
     activity = census.activities[0]
     module = activity.modules[0].model_copy(update={"order": 8})
     mutated = census.model_copy(update={"activities": (activity.model_copy(update={"modules": (module,)}),)})
@@ -261,8 +238,8 @@ def test_module_identity_structure_remains_closed() -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_a_seasonal_band_past_the_declared_days_is_refused() -> None:
-    census = _extracted_census()
+def test_a_seasonal_band_past_the_declared_days_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    census = _extracted_census(authority=governed_fact_scope)
     last = census.seasonal_indexes[-1].model_copy(update={"maximum_days": 181})
     mutated = census.model_copy(update={"seasonal_indexes": (*census.seasonal_indexes[:-1], last)})
 
@@ -271,8 +248,8 @@ def test_a_seasonal_band_past_the_declared_days_is_refused() -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-def test_a_missing_seasonal_band_is_refused() -> None:
-    census = _extracted_census()
+def test_a_missing_seasonal_band_is_refused(governed_fact_scope: ValidatedRegistryAuthority) -> None:
+    census = _extracted_census(authority=governed_fact_scope)
     mutated = census.model_copy(update={"seasonal_indexes": census.seasonal_indexes[:-1]})
 
     with pytest.raises(RegistryValidationError, match="exactly 3 seasonal index bands"):

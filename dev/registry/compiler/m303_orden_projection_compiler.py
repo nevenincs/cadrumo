@@ -185,6 +185,7 @@ def compile_m303_annual_orden_projection(
                 legal_ref=legal_refs[lorca_reduction_legal_key()],
                 source_ref=census.source_ref,
                 source_content_digest=census.source_content_digest,
+                authority=authority,
             )
         ),
     )

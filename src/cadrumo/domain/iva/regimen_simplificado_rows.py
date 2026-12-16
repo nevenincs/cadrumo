@@ -208,11 +208,12 @@ class ReduccionLorcaOrdenAnual(BaseModel):
         legal_ref: str,
         source_ref: str,
         source_content_digest: str,
+        authority: GovernedFactSource,
     ) -> Self:
         """Build the projection only after matching the selected facts authority."""
         from ..calculations.registry.lorca_reduction import resolve_lorca_reduction
 
-        declared = resolve_lorca_reduction(effective_date=date(ejercicio, 12, 31))
+        declared = resolve_lorca_reduction(effective_date=date(ejercicio, 12, 31), authority=authority)
         if (
             municipality != declared.municipality
             or percentage != declared.percentage

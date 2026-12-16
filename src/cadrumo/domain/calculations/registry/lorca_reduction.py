@@ -110,7 +110,7 @@ def _resolve_entries(
 def resolve_lorca_reduction(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> LorcaReductionDefinition:
     """Resolve the Lorca reduction through the selected facts authority."""
     selected = require_governed_fact_authority(authority, subject="Lorca reduction")

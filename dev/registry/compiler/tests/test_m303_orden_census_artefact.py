@@ -29,7 +29,7 @@ import pytest
 
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError
-from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority
+from cadrumo.domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import SourceRefId
 from cadrumo.domain.calculations.registry.schema_references import SourceReference
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
@@ -167,9 +167,10 @@ def test_runtime_uses_the_shipped_census_without_parsing_and_reextracts_on_ident
         ejercicio: int,
         source: SourceReference,
         source_root: Path,
+        authority: GovernedFactSource,
     ) -> M303AnnualOrdenSourceCensus:
         observed_extractions.append((ejercicio, source.id))
-        return extract(ejercicio=ejercicio, source=source, source_root=source_root)
+        return extract(ejercicio=ejercicio, source=source, source_root=source_root, authority=authority)
 
     monkeypatch.setattr(m303_orden_manifest, "extract_m303_annual_orden_source", observe_extraction)
 

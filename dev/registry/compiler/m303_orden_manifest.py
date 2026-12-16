@@ -74,12 +74,10 @@ def generate_manifest_with_censuses(
         census = None if shipped is None else shipped.get(source.id)
         if census is None or census.ejercicio != ejercicio:
             census = extract_m303_annual_orden_source(
-                ejercicio=ejercicio,
-                source=source,
-                source_root=source_root,
+                ejercicio=ejercicio, source=source, source_root=source_root, authority=authority
             )
         else:
-            validate_m303_annual_orden_lorca_projection(census, source=source)
+            validate_m303_annual_orden_lorca_projection(census, source=source, authority=authority)
         censuses[source.id] = census
         generated_sources.append(
             _generated_source_from_census(census, ejercicio=ejercicio, source_ref=source.id, authority=authority)
@@ -325,12 +323,10 @@ def _compile_generated_annual_orden_source(
         raise RegistryLoadError(f"annual Orden manifest names unknown source {generated_source.source_ref!r}")
     if census is None:
         census = extract_m303_annual_orden_source(
-            ejercicio=generated_source.ejercicio,
-            source=source,
-            source_root=source_root,
+            ejercicio=generated_source.ejercicio, source=source, source_root=source_root, authority=authority
         )
     _validate_generated_source_matches_census(generated_source, census, authority=authority)
-    legal_refs = compile_annual_orden_legal_references(census, source=source)
+    legal_refs = compile_annual_orden_legal_references(census, source=source, authority=authority)
     return source, census, legal_refs
 
 

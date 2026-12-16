@@ -14,7 +14,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.core.resources.bundled_data import bundled_path
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
     CandidateFactAuthority,
@@ -117,6 +117,7 @@ def test_pinned_boe_orden_compiler_extracts_the_complete_annual_iva_catalogue(
     expected_agricultural_axis_count: int,
     expects_lorca_reduction: bool,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """Each pinned BOE source supplies all 49 tables and 141 module rows."""
     _, catalogues = registry_tree
@@ -129,6 +130,7 @@ def test_pinned_boe_orden_compiler_extracts_the_complete_annual_iva_catalogue(
             ejercicio=ejercicio,
             source=catalogues.sources[source_ref],
             source_root=bundled_path(),
+            authority=governed_fact_scope,
         )
 
     assert len(census.activities) == 49
@@ -178,6 +180,7 @@ def test_pinned_boe_orden_compiler_extracts_the_complete_annual_iva_catalogue(
 def test_pinned_boe_orden_compiler_refuses_a_real_truncated_copy(
     tmp_path: Path,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """A copied source whose bytes no longer match its pinned digest cannot compile."""
     _, catalogues = registry_tree
@@ -189,15 +192,14 @@ def test_pinned_boe_orden_compiler_refuses_a_real_truncated_copy(
 
     with pytest.raises(RegistryLoadError, match="digest mismatch"):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
 def test_pinned_boe_orden_compiler_translates_malformed_html_to_registry_load_error(
     tmp_path: Path,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """A digest-pinned but structurally invalid source remains a typed registry refusal."""
     _, catalogues = registry_tree
@@ -217,9 +219,7 @@ def test_pinned_boe_orden_compiler_translates_malformed_html_to_registry_load_er
         RegistryLoadError, match="must have exactly one agricultural and one IAE ingreso-a-cuenta table"
     ):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
@@ -253,6 +253,7 @@ def _stage_orden_copy(
 def test_pinned_boe_orden_compiler_refuses_a_divergent_markdown_sidecar(
     tmp_path: Path,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """The committed Markdown and JSON sidecars are one inseparable generated pair."""
     staged = _stage_orden_copy(tmp_path, registry_tree)
@@ -267,9 +268,7 @@ def test_pinned_boe_orden_compiler_refuses_a_divergent_markdown_sidecar(
 
     with pytest.raises(RegistryLoadError, match="sidecar pair diverges"):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
@@ -290,6 +289,7 @@ def test_pinned_boe_orden_compiler_refuses_noncanonical_sidecar_shape(
     field: str,
     unknown_scope: str | None,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """Copied sidecars must retain the exact canonical envelope and unit shapes."""
     staged = _stage_orden_copy(tmp_path, registry_tree)
@@ -310,9 +310,7 @@ def test_pinned_boe_orden_compiler_refuses_noncanonical_sidecar_shape(
 
     with pytest.raises(RegistryLoadError, match="sidecar"):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
@@ -328,6 +326,7 @@ def test_pinned_boe_orden_compiler_refuses_invalid_units_before_pair_comparison(
     invalid_value: object,
     expected_refusal: str,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """Unit-envelope defects retain precedence over the sidecar-pair comparison."""
     staged = _stage_orden_copy(tmp_path, registry_tree)
@@ -346,15 +345,14 @@ def test_pinned_boe_orden_compiler_refuses_invalid_units_before_pair_comparison(
 
     with pytest.raises(RegistryLoadError, match=expected_refusal):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
 def test_pinned_boe_orden_compiler_refuses_duplicate_semantic_table_anchor(
     tmp_path: Path,
     registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
+    governed_fact_scope: ValidatedRegistryAuthority,
 ) -> None:
     """The complete sidecar pair cannot collapse two official tables onto one anchor."""
     staged = _stage_orden_copy(tmp_path, registry_tree)
@@ -373,9 +371,7 @@ def test_pinned_boe_orden_compiler_refuses_duplicate_semantic_table_anchor(
 
     with pytest.raises(RegistryLoadError, match="extra, missing, or cross-year authority units"):
         extract_m303_annual_orden_source(
-            ejercicio=_LATEST_ORDEN_EXERCISE,
-            source=source,
-            source_root=tmp_path,
+            ejercicio=_LATEST_ORDEN_EXERCISE, source=source, source_root=tmp_path, authority=governed_fact_scope
         )
 
 
