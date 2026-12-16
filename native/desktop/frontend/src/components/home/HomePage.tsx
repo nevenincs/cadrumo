@@ -14,6 +14,7 @@ import type { HomeTab } from "../../shell/layout";
 import { useStrings } from "../../shell/strings";
 import { PaneHeader, type PaneControl } from "../PaneHeader";
 import {
+  PageNoticeScope,
   PageSidePaneFrame,
   SidePaneToggles,
   usePageSidePanes,

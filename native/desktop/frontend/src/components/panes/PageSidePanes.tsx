@@ -1,4 +1,8 @@
 import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -201,6 +205,22 @@ export function PageSidePaneFrame({
 }) {
   const { rem, contentLeast } = panes;
   const [noticePlace, setNoticePlace] = useState<HTMLElement | null>(null);
+  // The page's own notices, and each shown scope's, make the count.
+  const [own, setOwn] = useState(0);
+  const [scoped, setScoped] = useState<Readonly<Record<string, number>>>({});
+  const setScope = useCallback((id: string, count: number) => {
+    setScoped((held) => {
+      if ((held[id] ?? 0) === count) return held;
+      const next = { ...held };
+      if (count === 0) delete next[id];
+      else next[id] = count;
+      return next;
+    });
+  }, []);
+  const { setNotices } = panes;
+  const total = own + Object.values(scoped).reduce((a, b) => a + b, 0);
+  useEffect(() => setNotices(total), [total, setNotices]);
+  const place = panes.end?.open ? noticePlace : null;
   const leastOf = (pane: OpenPane | null) => (pane?.open ? pane.spec.min : 0);
   const pane = (side: OpenPane, edge: "start" | "end", content: ReactNode) => (
     <ResizablePane
@@ -224,27 +244,61 @@ export function PageSidePaneFrame({
     </ResizablePane>
   );
   return (
+    <SidePaneNoticesProvider place={place} onCount={setOwn}>
+      <NoticeScopeContext.Provider value={{ place, setScope }}>
+        <div ref={panes.body} className="flex min-h-0 flex-1">
+          {panes.start?.open && pane(panes.start, "start", start)}
+          {children}
+          {panes.end?.open &&
+            pane(
+              panes.end,
+              "end",
+              <>
+                <div
+                  ref={setNoticePlace}
+                  data-side-pane-notices=""
+                  className="flex flex-col gap-2 p-3 empty:hidden"
+                />
+                {end}
+              </>,
+            )}
+        </div>
+      </NoticeScopeContext.Provider>
+    </SidePaneNoticesProvider>
+  );
+}
+
+const NoticeScopeContext = createContext<{
+  place: HTMLElement | null;
+  setScope: (id: string, count: number) => void;
+} | null>(null);
+
+/**
+ * A part of a page that is kept drawn while another is shown, such as a
+ * tab: its notices reach the status pane, and are counted, only while it is
+ * shown, so a part out of sight never adds to or moves what the pane says.
+ */
+export function PageNoticeScope({
+  shown,
+  children,
+}: {
+  shown: boolean;
+  children: ReactNode;
+}) {
+  const frame = useContext(NoticeScopeContext);
+  const id = useId();
+  const setScope = frame?.setScope;
+  const report = useCallback(
+    (count: number) => setScope?.(id, shown ? count : 0),
+    [setScope, id, shown],
+  );
+  useEffect(() => () => setScope?.(id, 0), [setScope, id]);
+  return (
     <SidePaneNoticesProvider
-      place={panes.end?.open ? noticePlace : null}
-      onCount={panes.setNotices}
+      place={shown ? (frame?.place ?? null) : null}
+      onCount={report}
     >
-      <div ref={panes.body} className="flex min-h-0 flex-1">
-        {panes.start?.open && pane(panes.start, "start", start)}
-        {children}
-        {panes.end?.open &&
-          pane(
-            panes.end,
-            "end",
-            <>
-              <div
-                ref={setNoticePlace}
-                data-side-pane-notices=""
-                className="flex flex-col gap-2 p-3 empty:hidden"
-              />
-              {end}
-            </>,
-          )}
-      </div>
+      {children}
     </SidePaneNoticesProvider>
   );
 }
