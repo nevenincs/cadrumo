@@ -102,6 +102,7 @@ export function MainPane({
   showDeclarationView,
   guarded,
   askCenso,
+  aeatSyncAsk,
   askProfileStep,
   askSignIn,
   googleSignIn,
@@ -203,6 +204,7 @@ export function MainPane({
   showDeclarationView: (view: WorkspaceView) => void;
   guarded: (proceed: () => void) => void;
   askCenso: () => void;
+  aeatSyncAsk: ReturnType<typeof useAeatSyncAsk>;
   askProfileStep: (step: LedgerProfileStep, back?: ProfileReturn) => void;
   askSignIn: () => void;
   runAction: (id: string) => void;
@@ -279,11 +281,6 @@ export function MainPane({
     [toggleMaximize],
   );
   const homeTab = homeTabShown(layout, homeTabsOffered(host));
-  // The AEAT sync is Home's tab: an update asked of it holds while it shows.
-  const aeatSyncAsk = useAeatSyncAsk({
-    page: homeOn && homeTab === "aeat-sync" ? "aeat-sync" : layout.page,
-    openView,
-  });
   const pastFilingsMemory = useRef<PastFilingsMemory>({});
   // The calendar page, with where the profile's returns stand as the
   // declarations list says it, or null where that is not read.
@@ -364,7 +361,8 @@ export function MainPane({
                   results={host.aeatSyncResults}
                   onUpdate={
                     signedIn && host.aeatSync
-                      ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                      ? () =>
+                          aeatSyncAsk.ask({ areas: ["filed", "expedientes"] })
                       : undefined
                   }
                   port={host.modelo}
@@ -461,7 +459,7 @@ export function MainPane({
               // was filed, asked there first, with its checks and its run.
               onAeatSync={
                 signedIn && host.aeatSync
-                  ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                  ? () => aeatSyncAsk.ask({ areas: ["filed", "expedientes"] })
                   : undefined
               }
               // The door a readiness refusal here names; only the window that has

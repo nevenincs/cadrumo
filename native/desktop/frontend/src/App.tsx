@@ -68,7 +68,12 @@ import { useWindowSetup } from "./shell/useWindowSetup";
 import { useWorkspaceArrangement } from "./shell/useWorkspaceArrangement";
 import { useWorkspaceFocus } from "./shell/useWorkspaceFocus";
 import { useWorkspaceMetrics } from "./shell/useWorkspaceMetrics";
-import { useWorkspaceVisibility } from "./shell/useWorkspaceVisibility";
+import { useAeatSyncAsk } from "./shell/useAeatSyncAsk";
+import {
+  homeTabsOffered,
+  useWorkspaceVisibility,
+} from "./shell/useWorkspaceVisibility";
+import { homeTabShown } from "./shell/layout";
 import { windowViewApplication } from "./shell/windowViewApplication";
 import { SettingsProvider } from "./shell/SettingsContext";
 
@@ -159,6 +164,16 @@ export function App({ host }: { host: Host }) {
     docsMin: metrics.docsMin,
     panelMin: metrics.panelMin,
     ledgerFloor: arrangement.ledgerFloor,
+  });
+  // The AEAT sync is Home's tab: data asked of it from any page or the
+  // palette holds while it shows.
+  const aeatSyncAsk = useAeatSyncAsk({
+    page:
+      visibility.homeOn &&
+      homeTabShown(layout, homeTabsOffered(host)) === "aeat-sync"
+        ? "aeat-sync"
+        : layout.page,
+    openView,
   });
   const {
     pageOn,
@@ -463,7 +478,7 @@ export function App({ host }: { host: Host }) {
     setSignInDismissed: signIn.setSignInDismissed,
     setManagingProfiles: signIn.setManagingProfiles,
     switchProfile: signIn.switchProfile,
-    askCenso: pageAsks.askCenso,
+    askAeatSync: aeatSyncAsk.ask,
     cycleFocus,
     terminals,
     paste,
@@ -602,6 +617,7 @@ export function App({ host }: { host: Host }) {
       showDeclarationView={memories.showDeclarationView}
       guarded={guarded}
       askCenso={pageAsks.askCenso}
+      aeatSyncAsk={aeatSyncAsk}
       askProfileStep={pageAsks.askProfileStep}
       askSignIn={signIn.askSignIn}
       runAction={runAction}

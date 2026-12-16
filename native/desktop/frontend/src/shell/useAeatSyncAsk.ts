@@ -26,12 +26,9 @@ export function useAeatSyncAsk({
   const [asked, setAsked] = useState<AeatSyncPreselect | null>(null);
   const handled = useCallback(() => setAsked(null), []);
   const ask = useCallback(
-    (
-      areas: readonly AeatSyncBringArea[],
-      filed?: Omit<AeatSyncPreselect, "areas">,
-    ) =>
+    (preselect: AeatSyncPreselect) =>
       openView("aeat-sync", {}, null, {
-        opened: () => setAsked({ areas, ...filed }),
+        opened: () => setAsked(preselect),
       }),
     [openView],
   );
