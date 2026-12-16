@@ -186,10 +186,10 @@ def test_usage_ratio_categories_are_the_ones_a_ratio_may_be_stated_for(
     # The writer that owns the ratio accepts every offered category and refuses the others.
     empty = UsageRatioProfile()
     for category in offered:
-        stated = empty.with_ratio(SpendingCategory.from_registry(category), Decimal("0.5"))
+        stated = empty.with_ratio(SpendingCategory.from_registry(category), Decimal("0.5"), authority=operation)
         assert stated.ratios[SpendingCategory.from_registry(category)] == Decimal("0.5")
     with pytest.raises(UsageRatioValidationError):
-        empty.with_ratio(SpendingCategory.from_registry("material_oficina"), Decimal("0.5"))
+        empty.with_ratio(SpendingCategory.from_registry("material_oficina"), Decimal("0.5"), authority=operation)
 
 
 def test_invoice_classes_are_the_ones_the_registry_declares(

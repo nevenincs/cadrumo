@@ -23,7 +23,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, override
 
-from pydantic import BaseModel, Field, PrivateAttr, field_serializer, field_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -166,7 +166,6 @@ class UsageRatioProfile(BaseModel):
     ratios: Mapping[SpendingCategory, Decimal] = Field(
         default_factory=lambda: dict[SpendingCategory, Decimal](),
     )
-    _eligibility: frozenset[SpendingCategory] | None = PrivateAttr(default=None)
 
     @field_validator("ratios", mode="after")
     @classmethod
@@ -196,7 +195,6 @@ class UsageRatioProfile(BaseModel):
         if invalid:
             names = ", ".join(sorted(c.value for c in invalid))
             raise UsageRatioValidationError(f"usage ratios may only target USAGE_RATIO_* categories; rejected: {names}")
-        object.__setattr__(self, "_eligibility", eligibility)
         return self
 
     def with_ratio(
@@ -204,26 +202,19 @@ class UsageRatioProfile(BaseModel):
         category: SpendingCategory,
         ratio: Decimal,
         *,
-        authority: GovernedFactSource | None = None,
+        authority: GovernedFactSource,
     ) -> UsageRatioProfile:
         """Return a new :class:`UsageRatioProfile` with one ratio set or replaced.
 
         Args:
             category: The spending category whose ratio to set.
             ratio: The replacement ratio in ``[0, 1]``.
-            authority: Optional explicit authority generation used when the
-                profile has not already cached eligibility from governed validation.
+            authority: The governed-fact authority the caller holds, which decides the eligible categories.
 
         Returns:
             A fresh frozen profile; the receiver is left unchanged.
         """
-        eligibility = self._eligibility
-        if authority is not None:
-            eligibility = eligible_usage_ratio_categories(authority)
-        elif eligibility is None:
-            scoped = require_governed_fact_authority(None, subject="usage-ratio eligibility")
-            eligibility = eligible_usage_ratio_categories(scoped)
-        if category not in eligibility:
+        if category not in eligible_usage_ratio_categories(authority):
             raise UsageRatioValidationError(f"category {category.value!r} is not eligible for usage ratios")
         validate_usage_ratio_bound(ratio, label=category.value)
         new_ratios = dict(self.ratios)
@@ -235,7 +226,6 @@ class UsageRatioProfile(BaseModel):
                 )
             }
         )
-        object.__setattr__(updated, "_eligibility", eligibility)
         return updated
 
     def without_ratio(self, category: SpendingCategory) -> UsageRatioProfile:
