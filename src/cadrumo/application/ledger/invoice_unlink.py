@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ...domain.buckets.event import BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -44,7 +44,7 @@ from .actions_common import (
     require_source_command,
     resolve_bucket_event_repository,
     resolve_invoice_repository,
-    resolve_revision_guarded_transaction_repository,
+    resolve_transaction_repository,
     transaction_modelo_source_ids,
 )
 from .models import LedgerRemovalBlocker
@@ -146,22 +146,15 @@ def unlink_manual_transaction_invoice(
     """
     trimmed_actor = require_actor(actor, operation="ledger invoice unlinkage")
     trimmed_source_command = require_source_command(source_command, operation="ledger invoice unlinkage")
-    transactions_repo = resolve_revision_guarded_transaction_repository(
-        bucket_id=bucket_id, repository=ports.transaction_repository
-    )
+    transactions_repo = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
+    if not isinstance(transactions_repo, TransactionRowWriterProtocol):
+        raise InternalInvariantError("an invoice unlink needs the ledger's guarded row writes")
     invoices_repo = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
     # The unlink changes one invoice: read and written by its key, guarded on that row.
     invoices = invoices_repo.load_by_ids((invoice_id,))
-    keyed = transactions_repo if isinstance(transactions_repo, TransactionRowWriterProtocol) else None
-    if keyed is None:
-        transactions, transaction_revision_id = transactions_repo.load_revisioned(operation=operation)
-    else:
-        # The unlink changes one movement: read and written by its key, guarded on that row.
-        transactions, transaction_revision_id = (
-            transactions_repo.load_by_ids((transaction_id,), operation=operation),
-            "",
-        )
+    # The unlink changes one movement: read and written by its key, guarded on that row.
+    transactions = transactions_repo.load_by_ids((transaction_id,), operation=operation)
     current = _plan(
         transactions,
         invoices,
@@ -194,29 +187,17 @@ def unlink_manual_transaction_invoice(
         bucket_event_history_write(event_repository, (event,)),
     )
     try:
-        if keyed is None:
-            transactions_repo.save_if_revision_with_secure_object_writes(
-                updated_transactions,
-                expected_revision_id=transaction_revision_id,
-                extra_writes=related_writes,
-                operation=operation,
-            )
-        else:
-            # A link only the invoice cites leaves the movement as it is; writing
-            # it back unchanged still refuses when it changed since it was read.
-            keyed.replace_link_if_current_with_secure_object_writes(
-                current, updated_transactions.transactions[current.transaction_id], related_writes, operation=operation
-            )
+        # A link only the invoice cites leaves the movement as it is; writing
+        # it back unchanged still refuses when it changed since it was read.
+        transactions_repo.replace_link_if_current_with_secure_object_writes(
+            current, updated_transactions.transactions[current.transaction_id], related_writes, operation=operation
+        )
     except LedgerPersistenceConflictError as conflict:
         # The batch rolled back whole. Name what changed by re-deciding against
         # the stored state; a change the person's view still matches is a
         # concurrent write to the movement catalogue.
         fresh_invoices = invoices_repo.load_by_ids((invoice_id,))
-        fresh_transactions = (
-            transactions_repo.load_revisioned(operation=operation)[0]
-            if keyed is None
-            else transactions_repo.load_by_ids((transaction_id,), operation=operation)
-        )
+        fresh_transactions = transactions_repo.load_by_ids((transaction_id,), operation=operation)
         _plan(
             fresh_transactions,
             fresh_invoices,

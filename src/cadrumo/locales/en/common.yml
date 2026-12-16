@@ -7084,8 +7084,6 @@ ledger:
         requires a table class.
       residual_value_not_below_basis: The residual value must be below the cost that
         can be amortised.
-      revision_begins_after_tax_year: The available Modelo 100 edition begins after
-        tax year %{tax_year}.
       revision_first_cannot_supersede: The first revision of an element cannot replace
         another revision.
       revision_requires_superseded: A later revision must name the revision it replaces.

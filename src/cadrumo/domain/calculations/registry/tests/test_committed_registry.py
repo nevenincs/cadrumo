@@ -13,22 +13,20 @@ from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
 from ..binding_selector_utils import binding_row_set_selector
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
-from ..tests.published_authority import assert_projected_outside_support
-from ..schema_references import TemporalProjectionDirection
 from ..export import resolve_export_layout
 from ..export_parse import parse_export_payload
 from ..formula_runtime import calculate_registry_snapshot
 from ..schema import RegistrySnapshot
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import (
     authored_revisions,
     filing_year_envelope,
-    revision_covering,
     revision_first_exercise,
     revision_serving_period,
 )
 from .published_authority import (
     PublishedGovernedFactSource,
-    published_authored_revision,
     published_supported_filing_years,
 )
 from .relation_fixture import resolve_relation_values

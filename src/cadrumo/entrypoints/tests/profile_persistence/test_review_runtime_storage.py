@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -27,7 +28,7 @@ from cadrumo.domain.calculations.registry.authority import (
 )
 from cadrumo.domain.filing.schema import ModeloDraft
 from cadrumo.domain.submission.models import ModeloDraftStatus
-from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.entrypoints.adapter_composition_ports import build_draft_review_ports
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -138,6 +139,68 @@ def test_approval_stale_reasons_reloads_transaction_catalogue_from_runtime_defau
             )
 
         assert ModeloApprovalStaleReason.TRANSACTION_CATALOGUE_CHANGED in reasons
+
+
+def test_only_a_change_to_a_row_of_the_drafts_filing_year_makes_its_approval_stale(tmp_path: Path) -> None:
+    """The ledger digest covers the rows the filing year can concern, so another year's row moves no approval.
+
+    An approval recorded while the digest covered every stored row is therefore
+    stale once, on its first check against the narrower digest.
+    """
+    filing_year_day = _Q1_2026.start_date
+    earlier_year_day = filing_year_day - timedelta(days=200)
+    with (
+        bundled_indexed_authority().operation() as _authority_operation_for_test,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        schema_provider = build_runtime_schema_provider(
+            modelos=("130",),
+            filing_year=_Q1_2026.filing_year,
+            period=_Q1_2026,
+            operation=operation,
+        )
+        draft = _ready_modelo_130_draft(operation=_authority_operation_for_test)
+
+        with (
+            isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
+            bundled_indexed_authority().operation() as operation,
+        ):
+            ports = build_draft_review_ports(bucket_id=profile.bucket_id, operation=operation)
+            repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+
+            def store(*rows: Transaction) -> None:
+                repository.save(TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation)
+
+            def stale_reasons(approved: ModeloDraft) -> tuple[ModeloApprovalStaleReason, ...]:
+                return approval_stale_reasons(
+                    approved,
+                    bucket_id=profile.bucket_id,
+                    schema_provider=schema_provider,
+                    ports=ports,
+                    operation=_authority_operation_for_test,
+                )
+
+            in_year = review_runtime_transaction("in-year", booked=filing_year_day)
+            store(in_year, review_runtime_transaction("earlier-year", booked=earlier_year_day))
+            approved = approve_draft(
+                draft,
+                bucket_id=profile.bucket_id,
+                approved_by="operator",
+                schema_provider=schema_provider,
+                ports=ports,
+                operation=_authority_operation_for_test,
+            )
+
+            store(in_year, review_runtime_transaction("earlier-year-edited", booked=earlier_year_day))
+            after_earlier_year_change = stale_reasons(approved)
+            store(
+                review_runtime_transaction("in-year-edited", booked=filing_year_day),
+                review_runtime_transaction("earlier-year-edited", booked=earlier_year_day),
+            )
+            after_filing_year_change = stale_reasons(approved)
+
+        assert ModeloApprovalStaleReason.TRANSACTION_CATALOGUE_CHANGED not in after_earlier_year_change
+        assert ModeloApprovalStaleReason.TRANSACTION_CATALOGUE_CHANGED in after_filing_year_change
 
 
 def _ready_modelo_130_draft(*, operation: PinnedAuthorityOperation) -> ModeloDraft:

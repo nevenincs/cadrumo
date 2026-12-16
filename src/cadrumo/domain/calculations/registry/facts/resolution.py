@@ -424,13 +424,13 @@ def resolve_validated_governed_fact(
     ``support`` is the registry's single filing-year envelope, the same one
     modelo revisions are keyed by: a first variant omitting ``valid_from``
     reaches its floor, and an open final variant carries past its horizon. An
-    explicit endpoint is a legal boundary, so a coordinate in a gap between
-    explicit windows resolves to nothing rather than to the nearest variant, and
-    that holds below the floor too: a query there reaches a variant whose
-    declared window holds the date, or the first of a track whose start says
-    only where the corpus begins, by being absent or equal to the floor. It
-    never crosses a start declared earlier than the floor or after the date,
-    which records law.
+    explicit endpoint is a legal boundary, so a coordinate inside the declared
+    span in a gap between explicit windows resolves to nothing rather than to
+    the nearest variant. A date below the floor reaches a variant whose declared
+    window holds it, or the first of a track whose start says only where the
+    corpus begins, by being absent or equal to the floor; where neither holds
+    it, the query is answered as it is at the floor, marked as a backward
+    projection from it.
 
     A track the fact declares a standing rate is the exception, because a date
     always has a rate: a coordinate no window holds reads the nearest edition,
@@ -446,6 +446,8 @@ def resolve_validated_governed_fact(
     if nearest is not None:
         candidates = _containing_fact_candidates(track, nearest)
     if not candidates:
+        if query.effective_date < date_support.floor:
+            return _resolve_pinned_to_floor(fact, query, authority_digest=authority_digest, support=support)
         raise GovernedFactNotApplicableError(
             fact_id=query.fact_id,
             effective_date=query.effective_date,
@@ -467,6 +469,35 @@ def resolve_validated_governed_fact(
         source_revision_ids,
         projection_direction,
         projected_from_date,
+    )
+
+
+def _resolve_pinned_to_floor(
+    fact: GovernedFact,
+    query: GovernedFactQuery,
+    *,
+    authority_digest: str,
+    support: TemporalSupportEnvelope,
+) -> ResolvedGovernedFact:
+    """Answer a query below the declared floor as the floor answers it, marked as projected from the floor."""
+    date_support = support.date_envelope()
+    at_floor: dict[str, object] = {"effective_date": date_support.floor}
+    if query.filing_year is not None:
+        at_floor["filing_year"] = support.floor
+    resolved = resolve_validated_governed_fact(
+        fact,
+        query.model_copy(update=at_floor),
+        authority_digest=authority_digest,
+        support=support,
+    )
+    projection_direction, projected_from_date = _resolved_projection_context(date_support, query.effective_date)
+    return _resolved_fact_adapter().validate_python(
+        {
+            **resolved.model_dump(),
+            "effective_date": query.effective_date,
+            "projection_direction": projection_direction,
+            "projected_from_date": projected_from_date,
+        }
     )
 
 

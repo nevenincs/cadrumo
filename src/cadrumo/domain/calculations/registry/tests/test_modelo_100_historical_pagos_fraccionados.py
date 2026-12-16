@@ -13,8 +13,8 @@ from functools import cache
 import pytest
 
 from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ..tests.published_authority import assert_projected_outside_support
 from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from . import modelo_100_historical_pagos_fraccionados_scenarios as scenarios
 from .published_authority import published_authored_revision, published_supported_filing_years
 

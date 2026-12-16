@@ -2,10 +2,9 @@
 
 The envelope is the pinned authority's single support declaration. A calendar
 year can present the obligations of its own filing year and, because a filing
-window opens in the year after the period it covers, of the year before. A
-calendar year serves nothing only when the envelope admits neither of those
-filing years; such a year is unsupported, which is not the same as a year in
-which nothing is due.
+window opens in the year after the period it covers, of the year before. No
+calendar year is unsupported: a filing year outside the declared span is
+answered from the nearest edition.
 """
 
 from __future__ import annotations
@@ -27,9 +26,8 @@ class OverviewCalendarSupportState(StrEnum):
     Attributes:
         SUPPORTED: Every calendar year is served, and no served filing year
             lies above the horizon.
-        PROJECTED: Every calendar year is served, and some served filing year
-            lies above the horizon, answered from the newest authored edition
-            at calculation grade at most.
+        PROJECTED: Some served filing year lies outside the declared span and is
+            answered from the nearest edition at calculation grade at most.
         PARTIAL: Some calendar years are served and others are outside the
             envelope; the unserved years carry no obligations, not an empty
             calendar.
@@ -51,24 +49,11 @@ UNSUPPORTED_CALENDAR_STATES: Final[frozenset[OverviewCalendarSupportState]] = fr
 """States in which the range serves no filing year at all."""
 
 
-def _calendar_year_is_served(calendar_year: int, envelope: TemporalSupportEnvelope) -> bool:
-    """Whether the envelope admits a filing year whose windows fall in ``calendar_year``."""
-    return envelope.admits_coordinate(calendar_year) or envelope.admits_coordinate(calendar_year - 1)
-
-
 def calendar_support_state(
     calendar_range: OverviewCalendarRange, envelope: TemporalSupportEnvelope
 ) -> OverviewCalendarSupportState:
-    """Classify ``calendar_range`` against the envelope's hard gates and authored horizon."""
-    calendar_years = range(calendar_range.from_date.year, calendar_range.to_date.year + 1)
-    served = [_calendar_year_is_served(year, envelope) for year in calendar_years]
-    if not any(served):
-        if calendar_range.to_date.year < envelope.floor:
-            return OverviewCalendarSupportState.BELOW_FLOOR
-        return OverviewCalendarSupportState.ABOVE_CEILING
-    if not all(served):
-        return OverviewCalendarSupportState.PARTIAL
-    if any(year > envelope.horizon and envelope.admits_coordinate(year) for year in calendar_range.covered_years()):
+    """Classify ``calendar_range`` against the envelope's declared floor and authored horizon."""
+    if any(year < envelope.floor or year > envelope.horizon for year in calendar_range.covered_years()):
         return OverviewCalendarSupportState.PROJECTED
     return OverviewCalendarSupportState.SUPPORTED
 

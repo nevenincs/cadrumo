@@ -48,9 +48,7 @@ def _projectable_years() -> tuple[int, ...]:
     operation = published_authority_operation()
     admitted: list[int] = []
     for year in sorted(support.years):
-        snapshot = operation.snapshot(
-            "100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION
-        )
+        snapshot = operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
         if modelo_projection_available(
             modelo="100",
             period=Period.from_year_and_code(year, "0A"),

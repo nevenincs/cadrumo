@@ -71,10 +71,6 @@ class SupportedFilingYearsCatalogue(TemporalSupportEnvelope):
         declared["floor"] = horizon - span
         return declared
 
-    def admits_filing_year(self, filing_year: int) -> bool:
-        """Return whether a filing year is inside the product's hard gates."""
-        return self.projection_coordinate(filing_year) is not None
-
 
 class SnapshotGlobalCatalogues(RegistryModel):
     """Small registry-wide values required while assembling a point snapshot."""

@@ -30,6 +30,12 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read transaction identities")
 
+    def load_fully_validated_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
+        raise AssertionError("this unit test does not re-validate transactions")
+
+    def transaction_ids_in_window(self, *_args: object, **_kwargs: object) -> Never:
+        raise AssertionError("this unit test does not read the ledger")
+
     def load_for_date_range(self, start: object, end: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read a date window")
 

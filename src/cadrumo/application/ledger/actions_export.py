@@ -94,6 +94,12 @@ def export_ledger_transactions(
     file is one unchanged ledger state, and the filing years every period
     covers.
 
+    The event is committed as a unit that opens and writes no row, because
+    holding the whole catalogue to assert its revision inside the batch would
+    read the whole ledger. A write that lands between the last revision check
+    and that commit is therefore not seen: the event can then describe a file
+    of the state just before it. The file itself is still one unchanged state.
+
     ``invoices`` is the profile's invoice catalogue by id; the file names each
     linked invoice from it, and without it names none. A movement that pays
     invoices states their IVA, the source a 303 declares from, in its tax

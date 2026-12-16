@@ -468,6 +468,7 @@
 "cli.app.ledger.rule.apply_dry_run_summary.one": "dry-run: %{count} transaction would be classified",
 "cli.app.ledger.rule.apply_dry_run_summary.other": "dry-run: %{count} transactions would be classified",
 "cli.app.ledger.rule.apply_help": "Apply stored classification rules to unclassified ACTIVE transactions.",
+"cli.app.ledger.rule.apply_period_help": "Run the rules only on transactions filed in this period, as an AEAT period code: 1T-4T (quarters), 0A (annual), 01-12 (months); combine it with --year. Without it, every unclassified transaction is tried. --reaffirm needs a period.",
 "cli.app.ledger.rule.apply_reaffirm_help": "Also re-classify transactions that were manually classified.",
 "cli.app.ledger.rule.apply_summary": "rules: %{rules}, scanned: %{scanned}, matched: %{matched}, skipped: %{skipped}, no_match: %{no_match}",
 "cli.app.ledger.rule.category_id_help": "Optional spending category to apply.",
@@ -2559,5 +2560,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e87197d155541148bb9bf524aa2051dff965e50f068ee4960f22e1264fd0e697"
+"source_sha256": "fb9c057dd9ae7f63df117db1650c891e060354c45d3e3433ab0dbb0da4618b2d"
 }

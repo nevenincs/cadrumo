@@ -977,6 +977,10 @@ cli:
           other: 'próba futtatás: %{count} tranzakció kerülne osztályozásra'
         apply_help: Tárolt osztályozási szabályok alkalmazása az osztályozatlan ACTIVE
           tranzakciókra.
+        apply_period_help: 'A szabályok csak az ebben az időszakban bevallott tranzakciókra
+          futnak; add meg AEAT-időszakkódként: 1T-4T (negyedévek), 0A (éves), 01-12
+          (hónapok), a --year kapcsolóval együtt. Nélküle minden osztályozatlan tranzakció
+          sorra kerül. A --reaffirm kapcsolóhoz időszak kell.'
         apply_reaffirm_help: A kézzel osztályozott tranzakciók újraosztályozása is.
         apply_summary: 'szabályok: %{rules}, átvizsgálva: %{scanned}, egyezés: %{matched},
           kihagyva: %{skipped}, nincs_egyezés: %{no_match}'

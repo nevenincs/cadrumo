@@ -49,10 +49,10 @@ from .batch_update_contracts import (
 )
 from .commit_fence import (
     LedgerCommitAttemptTracker,
+    RowTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
-    tracked_revision_guarded_repository,
 )
-from .protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
+from .protocols import TransactionRowCoCommitWriterProtocol
 from .read_access import resolve_ledger_request_commit_access, resolve_ledger_request_read_access
 
 _SOURCE_COMMAND = "ledger batch edit"
@@ -60,11 +60,11 @@ _SOURCE_COMMAND = "ledger batch edit"
 
 def _exact_ports(
     factory: LedgerActionPortsFactory, *, bucket_id: str, operation: PinnedAuthorityOperation
-) -> tuple[LedgerActionPorts, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol]:
+) -> tuple[LedgerActionPorts, TransactionRowCoCommitWriterProtocol]:
     ports = factory(bucket_id=bucket_id, operation=operation)
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    if not isinstance(ports.transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        raise InternalInvariantError("a batch edit requires revision-guarded catalogue custody")
+    if not isinstance(ports.transaction_repository, TransactionRowCoCommitWriterProtocol):
+        raise InternalInvariantError("a batch edit requires keyed row persistence")
     return ports, ports.transaction_repository
 
 
@@ -166,7 +166,7 @@ class LedgerBatchUpdateExecutor:
             _exact_ports, self._ports_factory, bucket_id=bucket_id, operation=operation
         )
         tracker = LedgerCommitAttemptTracker()
-        tracked = replace(ports, transaction_repository=tracked_revision_guarded_repository(repository, tracker))
+        tracked = replace(ports, transaction_repository=RowTrackedLedgerTransactionRepository(repository, tracker))
 
         def apply() -> tuple[BatchUpdatePlan, tuple[str, ...]]:
             with override_settings(cadrumo_output_language=payload.output_language.value):

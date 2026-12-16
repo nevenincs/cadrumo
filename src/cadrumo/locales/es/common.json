@@ -5409,7 +5409,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "La libertad de amortización de I+D excluye los edificios (LIS art. 12.3.b).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "La libertad de amortización de I+D material requiere una clase de tabla.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "El valor residual debe ser inferior al coste amortizable.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "La edición disponible del Modelo 100 empieza después del ejercicio %{tax_year}.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "La primera revisión de un elemento no puede sustituir a otra revisión.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "Una revisión posterior debe indicar la revisión que sustituye.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "Esto cambió desde que lo abriste. Actualiza e inténtalo de nuevo.",
@@ -10937,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1a06a9a259641a384538d34add68b18ad33d84cea93a799359700d024004ca8b"
+"source_sha256": "1cfa3a80db1566647731e940a2924a3edcaa718be686e7af3659e10c44898cbf"
 }

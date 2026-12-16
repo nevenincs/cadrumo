@@ -93,7 +93,6 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
     T3,
     VERIFY_MODELO,
     VERIFY_PERIOD,
-    VERIFY_REVISION,
     Repos,
     calculate_baseline_130_revision,
     canonical_work_unit_period,

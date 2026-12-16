@@ -10,6 +10,7 @@ storage and compute every expected value from the rows they built.
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -24,15 +25,19 @@ from .....application.ledger.actions_split_merge import split_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand, SplitChildCommand
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.amount_keys import movement_amount_keys_within
 from .....domain.transactions.dates import TransactionDateKind, transaction_filing_date
-from .....domain.transactions.enums import TransactionDirection
+from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.errors import StoredTransactionDriftError
 from .....domain.transactions.ledger_links import LedgerLinkSubject
 from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
+from .....domain.transactions.repository import transaction_object_key
 from .....domain.transactions.tests.rental_link_rows import rental_row
 from .....domain.transactions.tests.savings_link_rows import savings_row
 from ...storage.crypto.encrypted_columns import HashedLookup
+from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.sql.tables import secure_object_route_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
@@ -40,6 +45,7 @@ from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transaction_row_writes import ledger_link_lookup, ledger_links_built_lookup
 from ..transactions import TransactionCatalogueRepository
 from . import split_test_support
+from .date_index_inventory import lose_ledger_index
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
 
@@ -107,6 +113,31 @@ def _five_filed_rows(*, operation: PinnedAuthorityOperation) -> tuple[Transactio
         _row("five-c", booked=_day(3, 9), amount=Decimal("13.00"), operation=operation),
         _row("five-d", booked=_day(4, 2), amount=Decimal("14.00"), operation=operation),
         _row("five-e", booked=_day(2, 20), amount=Decimal("15.00"), operation=operation),
+    )
+
+
+def _cash_accounting_row(key: str, *, filed: date, devengo: date, operation: PinnedAuthorityOperation) -> Transaction:
+    """A criterio-de-caja row whose devengo date lies before its filing date."""
+    row = _row(key, booked=filed, amount=Decimal("1210.00"), operation=operation)
+    return Transaction.model_validate(
+        {
+            **row.model_dump(),
+            "business_classification": BusinessClassification.BUSINESS,
+            "taxable_base": Decimal("1000.00"),
+            "iva_rate": Decimal("0.21"),
+            "iva_amount": Decimal("210.00"),
+            "iva_category": IvaCategory("domestic_general"),
+            "cash_accounting_treatment": IvaCashAccountingTreatment("supplier_regime"),
+            "operation_date": devengo,
+            "cash_accounting_payment_evidence": (
+                IvaCashAccountingPaymentEvidence(
+                    payment_date=filed,
+                    taxable_base=Decimal("1000.00"),
+                    iva_amount=Decimal("210.00"),
+                    recargo_amount=Decimal("0.00"),
+                ),
+            ),
+        }
     )
 
 
@@ -259,6 +290,123 @@ def test_the_explicit_whole_walk_holds_exactly_the_stored_rows(
 
     assert set(walked.transactions) == {row.transaction_id for row in rows}
     assert len(walked.transactions) == len(rows)
+
+
+def _rewrite_stored_description(secure_objects: SecureObjectRepository, transaction_id: str) -> None:
+    """Re-encrypt one row with a narrative its id was not derived from, as only a key holder could."""
+    object_key = transaction_object_key(BUCKET_ID, transaction_id)
+    record = secure_objects.load(
+        TRANSACTION_CATALOGUE_NAMESPACE.namespace,
+        object_key,
+        expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
+        max_supported_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+    )
+    assert record is not None
+    envelope = json.loads(record.payload.decode("utf-8"))
+    envelope["payload"]["raw"]["description"] = "rewritten after the id was derived"
+    secure_objects.save(
+        namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
+        object_key=object_key,
+        classification=record.classification,
+        schema_version=record.schema_version,
+        written_at=record.written_at,
+        payload=json.dumps(envelope).encode("utf-8"),
+    )
+
+
+def test_the_fully_validated_id_read_returns_exactly_the_named_rows(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+    named = {rows[0].transaction_id, rows[3].transaction_id}
+
+    loaded = transactions.load_fully_validated_by_ids((*named, "f" * 64), operation=authority_operation)
+
+    assert set(loaded.transactions) == named
+    assert all(loaded.transactions[row.transaction_id] == row for row in rows if row.transaction_id in named)
+    assert not transactions.load_fully_validated_by_ids((), operation=authority_operation).transactions
+
+
+def test_the_fully_validated_id_read_refuses_a_row_the_ordinary_read_accepts_as_the_walk_does(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+    drifted = rows[1]
+    _rewrite_stored_description(secure_objects, drifted.transaction_id)
+    reread, _events = repositories(secure_objects)
+
+    ordinary = reread.load_by_ids((drifted.transaction_id,), operation=authority_operation)
+    assert ordinary.transactions[drifted.transaction_id].raw.description == "rewritten after the id was derived"
+
+    with pytest.raises(StoredTransactionDriftError) as walked:
+        list(reread.iter_filed_pages(page_size=10, fully_validated=True, operation=authority_operation))
+    with pytest.raises(StoredTransactionDriftError) as by_id:
+        reread.load_fully_validated_by_ids((drifted.transaction_id,), operation=authority_operation)
+
+    assert type(by_id.value) is type(walked.value)
+    # A row that did not drift is still read in full beside it.
+    assert set(
+        reread.load_fully_validated_by_ids((rows[0].transaction_id,), operation=authority_operation).transactions
+    ) == {rows[0].transaction_id}
+
+
+def test_the_window_id_read_names_the_partitions_in_window_rows_and_decrypts_none(
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    start, end = _day(3, 1), _day(3, 31)
+    on_start = _row("window-on-start", booked=start, operation=authority_operation)
+    on_end = _row("window-on-end", booked=end, operation=authority_operation)
+    day_before = _row("window-day-before", booked=start - timedelta(days=1), operation=authority_operation)
+    day_after = _row("window-day-after", booked=end + timedelta(days=1), operation=authority_operation)
+    devengo_inside = _cash_accounting_row(
+        "window-devengo-inside", filed=_day(4, 15), devengo=_day(3, 20), operation=authority_operation
+    )
+    _store(transactions, (on_start, on_end, day_before, day_after, devengo_inside), operation=authority_operation)
+    assert (transaction_filing_date(on_start), transaction_filing_date(on_end)) == (start, end)
+    assert transaction_filing_date(devengo_inside) > end
+    partition = transactions.partition_by_date_range(start, end, operation=authority_operation)
+
+    reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+
+    def refuse_decryption(*_args: object, **_kwargs: object) -> list[Transaction]:
+        raise AssertionError("the window id read must decrypt no row")
+
+    monkeypatch.setattr(reader, "_load_transactions_by_ids", refuse_decryption)
+    monkeypatch.setattr(reader, "_load_walk_page", refuse_decryption)
+    named = reader.transaction_ids_in_window(start, end, operation=authority_operation)
+
+    assert named == tuple(sorted(partition.in_window.transactions))
+    # The selection is the partition's eligible-span superset: a criterio-de-caja row filed
+    # after the window whose devengo lies in it is named; a row a day outside either edge is not.
+    assert set(named) == {on_start.transaction_id, on_end.transaction_id, devengo_inside.transaction_id}
+
+
+def test_the_window_id_read_refuses_a_store_whose_rows_await_their_index_as_the_partition_does(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, _events = repositories(secure_objects)
+    rows = _five_filed_rows(operation=authority_operation)
+    _store(transactions, rows, operation=authority_operation)
+    lose_ledger_index(secure_objects, BUCKET_ID)
+    reopened = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+    start, end = _day(3, 1), _day(3, 31)
+
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.partition_by_date_range(start, end, operation=authority_operation)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        reopened.transaction_ids_in_window(start, end, operation=authority_operation)
+    reopened.adopt_stored_layout(operation=authority_operation)
+
+    assert set(reopened.transaction_ids_in_window(start, end, operation=authority_operation)) == {
+        row.transaction_id for row in rows if start <= transaction_filing_date(row) <= end
+    }
 
 
 def test_the_split_group_read_names_exactly_the_rows_a_split_put_in_the_group(

@@ -48,7 +48,8 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
     derived here once for the generation; a calendar then judges only what
     concerns its own taxpayer.
 
-    A year the registry has no windows or published holidays for is skipped: the calendar that asks for it reports it itself.
+    A year the registry has no windows or published holidays for is skipped: the calendar that asks for it reports
+    it itself.
     """
     calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
     modelo_ids = operation.modelo_ids()

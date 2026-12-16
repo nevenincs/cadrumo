@@ -386,12 +386,6 @@ class OrderedSupportEnvelope[CoordinateT: (int, date)]:
     horizon: CoordinateT
     hard_ceiling: CoordinateT | None
 
-    def admits_coordinate(self, coordinate: CoordinateT) -> bool:
-        """Return whether a coordinate lies between the hard support gates."""
-        if coordinate < self.floor:
-            return False
-        return self.hard_ceiling is None or coordinate <= self.hard_ceiling
-
     def projection_coordinate(self, coordinate: CoordinateT) -> CoordinateT:
         """Map a coordinate to the nearest authored coordinate inside the declared span."""
         return min(self.clamp_coordinate(coordinate), self.horizon)
@@ -448,11 +442,6 @@ class TemporalSupportEnvelope(RegistryModel, OrderedSupportEnvelope[int]):
     def years(self) -> tuple[int, ...]:
         """Enumerate the explicitly authored span, both bounds inclusive."""
         return tuple(range(self.floor, self.horizon + 1))
-
-    @typing_override
-    def admits_coordinate(self, coordinate: int) -> bool:
-        """Return whether ``coordinate`` is inside the envelope's hard gates."""
-        return super().admits_coordinate(coordinate)
 
     @typing_override
     def projection_coordinate(self, coordinate: int) -> int:

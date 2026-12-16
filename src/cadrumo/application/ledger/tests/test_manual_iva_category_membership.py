@@ -144,9 +144,6 @@ class _TransactionRepository(InMemoryKeyedRowWrites):
         self.save_count += 1
         self._advance_revision()
 
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        return self.catalogue, self.revision_id
-
     def replace_catalogue_from_concurrent_writer(self, catalogue: TransactionCatalogue) -> None:
         """Model a catalogue write landing after a caller captured its snapshot."""
         self.catalogue = catalogue
@@ -165,24 +162,6 @@ class _TransactionRepository(InMemoryKeyedRowWrites):
         *,
         operation: PinnedAuthorityOperation,
     ) -> None:
-        (event_write,) = extra_writes
-        if not isinstance(event_write, _PreparedEventWrite):
-            raise TypeError("test action port expected a prepared bucket-event write")
-        self.events.commit(event_write)
-        self.catalogue = catalogue
-        self.save_count += 1
-        self._advance_revision()
-
-    def save_if_revision_with_secure_object_writes(
-        self,
-        catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-        operation: PinnedAuthorityOperation,
-    ) -> None:
-        if expected_revision_id != self.revision_id:
-            raise LedgerPersistenceConflictError("transaction catalogue changed since the snapshot was loaded")
         (event_write,) = extra_writes
         if not isinstance(event_write, _PreparedEventWrite):
             raise TypeError("test action port expected a prepared bucket-event write")

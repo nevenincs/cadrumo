@@ -8,11 +8,11 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
-from ..tests.published_authority import assert_projected_outside_support
-from ..schema_references import TemporalProjectionDirection
 from ..formula_runtime import calculate_registry_snapshot
 from ..relations import relation_prefill_bindings_for_period, relation_source_requirements
 from ..schema import RegistrySnapshot
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import (
     authored_revisions,
     filing_year_envelope,
@@ -29,7 +29,6 @@ from .cross_dependency_calculation_support import (
 from .modelo_200_turnover import turnover_binding_values
 from .published_authority import (
     PublishedGovernedFactSource,
-    published_authored_revision,
     published_revision,
     published_supported_filing_years,
 )

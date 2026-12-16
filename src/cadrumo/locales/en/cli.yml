@@ -930,6 +930,10 @@ cli:
           one: 'dry-run: %{count} transaction would be classified'
           other: 'dry-run: %{count} transactions would be classified'
         apply_help: Apply stored classification rules to unclassified ACTIVE transactions.
+        apply_period_help: 'Run the rules only on transactions filed in this period,
+          as an AEAT period code: 1T-4T (quarters), 0A (annual), 01-12 (months); combine
+          it with --year. Without it, every unclassified transaction is tried. --reaffirm
+          needs a period.'
         apply_reaffirm_help: Also re-classify transactions that were manually classified.
         apply_summary: 'rules: %{rules}, scanned: %{scanned}, matched: %{matched},
           skipped: %{skipped}, no_match: %{no_match}'

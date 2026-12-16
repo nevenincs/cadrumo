@@ -48,7 +48,7 @@ from .export_link_operation_ports import (
     settle_export_link_failure,
 )
 from .models import LedgerExportCommand
-from .protocols import RevisionGuardedTransactionRowWriterProtocol
+from .protocols import TransactionRowCoCommitWriterProtocol
 
 LEDGER_EXPORT_OPERATION_DEFINITION_ID = "ledger.export"
 _PathText = Annotated[str, Field(min_length=1, max_length=4096, pattern=r"\S")]
@@ -199,7 +199,7 @@ class LedgerExportExecutor:
             original = resolve_transaction_repository(
                 bucket_id=str(payload.profile_id), repository=ports.transaction_repository
             )
-            if not isinstance(original, RevisionGuardedTransactionRowWriterProtocol) or not isinstance(
+            if not isinstance(original, TransactionRowCoCommitWriterProtocol) or not isinstance(
                 original, LedgerExportStateReader
             ):
                 raise InternalInvariantError("a ledger export needs keyed row persistence and the plain ledger state")

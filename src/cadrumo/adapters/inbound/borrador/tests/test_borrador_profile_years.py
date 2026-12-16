@@ -66,14 +66,11 @@ def test_each_supported_year_declares_the_borrador_profile(year: int) -> None:
 @pytest.mark.parametrize("year", _supported_years())
 def test_each_supported_year_reads_the_printed_results_through_its_profile(year: int) -> None:
     profile = _borrador_profile(year)
-    support = published_supported_filing_years()
-    assert support is not None
 
     observation = parse_borrador(
         render_borrador_pdf(year, _PRINTED_BOXES, tax_id="12345678Z"),
         artefact_kind_override=ArtefactKind.BORRADOR,
         filing_year=year,
-        supported_filing_years=support,
         extraction_profile=profile,
         parse_mode=BorradorParseMode.REGISTRY_PROFILE,
     )

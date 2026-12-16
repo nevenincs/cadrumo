@@ -51,6 +51,18 @@ class TransactionCatalogueReader(Protocol):
         """Return only the named transactions; an id the bucket does not hold is omitted."""
         ...
 
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named transactions with every admission check re-run on each; an id not held is omitted."""
+        ...
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the ids of the rows whose eligible date span overlaps ``[start, end]``, decrypting none."""
+        ...
+
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

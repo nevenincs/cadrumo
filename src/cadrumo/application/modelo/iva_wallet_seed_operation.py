@@ -210,7 +210,14 @@ class ModeloIvaWalletSeedExecutor:
 
         period = payload.period.to_period()
         operation = context.authority_operation
-        operation.snapshot("303", filing_year=period.filing_year, period=period.registry_token)
+        operation.snapshot(
+            "303",
+            filing_year=period.filing_year,
+            period=period.registry_token,
+            grade=operation.reachable_authority_grade(
+                "303", filing_year=period.filing_year, period=period.registry_token
+            ),
+        )
         ports = bind_iva_wallet_profile_ports(self._factory, profile_id=profile_id, operation=operation)
 
         async def commit_and_publish() -> str:

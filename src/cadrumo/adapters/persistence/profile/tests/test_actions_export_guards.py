@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -26,7 +27,7 @@ from .....application.ledger.tests.manual_transaction_support import create_manu
 from .....core.secure_object_write import SecureObjectWrite
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
-from .....domain.transactions.models import TransactionCatalogue
+from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...profile.buckets import BucketEventHistoryRepository
 from ...profile.transactions import TransactionCatalogueRepository
 from .ledger_action_persistence_support import (
@@ -251,16 +252,24 @@ class _NoWholeRead(TransactionCatalogueRepository):
     """The stored ledger with its whole-catalogue reads and writes refused, so an export can only read by period."""
 
     @override
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        raise AssertionError("an export must not read the whole ledger at once")
+    def iter_filed_pages(
+        self,
+        *,
+        page_size: int,
+        start: date = date.min,
+        end: date = date.max,
+        descending: bool = False,
+        fully_validated: bool = False,
+        operation: PinnedAuthorityOperation,
+    ) -> Iterator[tuple[Transaction, ...]]:
+        raise AssertionError("an export must not walk the whole ledger")
 
     @override
-    def save_if_revision_with_secure_object_writes(
+    def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
         operation: PinnedAuthorityOperation,
     ) -> None:
         raise AssertionError("an export must not rewrite the whole ledger to record its event")

@@ -108,15 +108,11 @@ def _revision_governing(modelo_id: str, year: int) -> str:
     )
 
 
-def _outside_envelope_evidence(*blockers: CrossPeriodCleanStateBlocker) -> CrossPeriodDependencyEvidence:
+def _below_floor_evidence(*blockers: CrossPeriodCleanStateBlocker) -> CrossPeriodDependencyEvidence:
     year = filing_year_envelope().floor - 1
     return CrossPeriodDependencyEvidence(
         requirement=_prior_renta_evidence().requirement.model_copy(
-            update={
-                "filing_year": year,
-                "period": Period.from_year_and_code(year, "0A"),
-                "source_outside_envelope": True,
-            }
+            update={"filing_year": year, "period": Period.from_year_and_code(year, "0A")}
         ),
         blockers=blockers,
     )
@@ -139,27 +135,21 @@ def _door_for(
         )
 
 
-@pytest.mark.parametrize(
-    "blocker",
-    [CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE, CrossPeriodCleanStateBlocker.MISSING_OBSERVATION],
-)
-def test_a_source_the_envelope_refuses_names_the_statement_of_its_figure_as_the_way_on(
-    blocker: CrossPeriodCleanStateBlocker,
-) -> None:
-    target = _attest_target()
+def test_a_source_below_the_floor_whose_figure_only_the_filer_stated_is_captured_from_the_aeat() -> None:
+    door = _door_for(
+        _below_floor_evidence(
+            CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
+            CrossPeriodCleanStateBlocker.MISSING_CURRENT_FILING_RECORD,
+        ),
+        _attest_target(),
+    )
 
-    door = _door_for(_outside_envelope_evidence(blocker), target)
-
-    assert door == CrossPeriodDoor("attest_prior_value", _statement_facts(target))
-
-
-def test_a_source_the_envelope_refuses_names_no_door_without_the_declaration_it_would_be_stated_on() -> None:
-    door = _door_for(_outside_envelope_evidence(CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE), None)
-
-    assert door[0] != "attest_prior_value"
+    assert door == CrossPeriodDoor(
+        "filed_evidence_missing", {"modelos": "100", "period": "0A", "year": filing_year_envelope().floor - 1}
+    )
 
 
-def test_a_source_the_envelope_admits_keeps_the_door_it_had() -> None:
+def test_a_source_inside_the_declared_years_whose_figure_only_the_filer_stated_is_captured_from_the_aeat() -> None:
     door = _door_for(
         _prior_renta_evidence(
             CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
@@ -219,10 +209,10 @@ def test_a_filed_earlier_return_the_filer_may_state_offers_its_capture_then_the_
     )
 
 
-def test_a_source_outside_the_envelope_keeps_the_statement_as_its_only_door() -> None:
+def test_a_source_whose_held_return_is_set_aside_has_the_statement_as_its_only_door() -> None:
     target = _attest_target()
 
-    door = _door_for(_admitted(_outside_envelope_evidence(CrossPeriodCleanStateBlocker.MISSING_OBSERVATION)), target)
+    door = _door_for(_admitted(_prior_renta_evidence(CrossPeriodCleanStateBlocker.HELD_SOURCE_SET_ASIDE)), target)
 
     assert door == CrossPeriodDoor("attest_prior_value", _statement_facts(target))
 

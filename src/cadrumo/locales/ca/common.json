@@ -5409,7 +5409,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "La llibertat d'amortització de R+D exclou els edificis (LIS art. 12.3.b).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "La llibertat d'amortització de R+D material requereix una classe de taula.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "El valor residual ha de ser inferior al cost amortitzable.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "L'edició disponible del Model 100 comença després de l'exercici %{tax_year}.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "La primera revisió d'un element no pot substituir una altra revisió.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "Una revisió posterior ha d'indicar la revisió que substitueix.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "Això ha canviat des que ho vas obrir. Actualitza i torna-ho a provar.",
@@ -10937,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d914a714485c24969bed134922205f033eb7f9860fced54ad470c2a220139273"
+"source_sha256": "916ad8332f75f84bff3aacc61107779e4d4bb7efe918578e1cfe211284b5a051"
 }

@@ -28,6 +28,7 @@ from .app_ledger_command_spec_policies import (
     POLICY_4,
     POLICY_5,
 )
+from .app_ledger_command_spec_support import OPTIONAL_YEAR_OPTION, optional_text_option
 from .app_ledger_rule_ratio_command_spec_support import (
     LEDGER_RULE_RATIO_LEAF_INVOCATION,
     RULE_ACTOR_OPTION,
@@ -160,6 +161,8 @@ LEDGER_RULE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 show_default=True,
                 hidden=False,
             ),
+            optional_text_option("period", ("--period",), "cli.app.ledger.rule.apply_period_help"),
+            OPTIONAL_YEAR_OPTION,
             RULE_ACTOR_OPTION,
         ),
         policy=POLICY_3,

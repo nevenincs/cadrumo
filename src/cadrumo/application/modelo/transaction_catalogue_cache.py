@@ -94,6 +94,18 @@ class MemoizedTransactionCatalogueRepository:
             self._id_catalogues[key] = cached
         return cached
 
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Delegate the re-validation, which a cached ordinary read must never answer."""
+        return self._repository.load_fully_validated_by_ids(transaction_ids, operation=operation)
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Delegate the plain index read, which decrypts nothing worth keeping."""
+        return self._repository.transaction_ids_in_window(start, end, operation=operation)
+
     def partition_by_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:

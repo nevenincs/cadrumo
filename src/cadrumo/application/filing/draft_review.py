@@ -34,6 +34,7 @@ from typing import Final, Protocol
 from ...core.hashing import content_hash_hex
 from ...core.i18n.render import tr
 from ...core.logging import get_logger
+from ...core.period import Period, StandardPeriodCode
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
@@ -49,7 +50,6 @@ from ...domain.filing.validator import ModeloValidator, derive_validation_status
 from ...domain.identifiers import canonical_decimal_string
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.submission.models import ModeloDraftStatus
-from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..calculations.observations_repository import CalculationObservationRepositoryProtocol
 from .draft_refusal_doors import draft_approval_decision_verdict, draft_registry_alignment_verdict
@@ -185,8 +185,9 @@ def compute_current_approval_basis(
 ) -> ModeloApprovalBasis:
     """Return the :class:`ModeloApprovalBasis` digests for current upstream state.
 
-    The basis hashes the draft identity and validation surface, the persisted
-    :class:`TransactionCatalogue`, the persisted
+    The basis hashes the draft identity and validation surface, the stored
+    ledger rows the draft's filing year can concern (the date partition of that
+    year's annual period, chosen by each row's eligible date span), the persisted
     :class:`~domain.invoices.catalogue.InvoiceCatalogue` (a calculation source
     resolved through the source mesh), the bucket's prior filed observations (the
     ``previous_filing`` carry and relation fold-in source), the bucket's taxpayer
@@ -197,8 +198,10 @@ def compute_current_approval_basis(
     The invoice-catalogue, prior-filing-observations, and profile-activity digests
     make an ``APROBADO`` draft stale when its upstream invoices, prior filed
     values, or relation-scoping profile facts change, closing the gap left by
-    fingerprinting only the ledger transaction catalogue. Like the transaction
-    catalogue, the prior observations, and the profile projection are read
+    fingerprinting only the ledger rows. A row of another year changes no
+    approval: what an earlier year carries into this one reaches the draft
+    through the prior filed observations, which the basis hashes. Like the
+    ledger rows, the prior observations, and the profile projection are read
     through the required ``ports`` bundle so stale detection is reproducible at
     refresh time without running the source mesh in the review layer.
 
@@ -224,8 +227,10 @@ def compute_current_approval_basis(
     Returns:
         A freshly computed :class:`ModeloApprovalBasis`.
     """
-    # The approval basis is a digest of every stored row.
-    catalogue = every_transaction(ports.transaction_repository, operation=operation)
+    filing_year = Period.from_year_and_code(draft.period.filing_year, StandardPeriodCode.ANNUAL.value)
+    catalogue = ports.transaction_repository.partition_by_date_range(
+        filing_year.start_date, filing_year.end_date, operation=operation
+    ).in_window
     invoices = ports.invoice_repository.load()
     prior_observations_fingerprint = (
         prior_filing_observations_fingerprint
@@ -759,9 +764,11 @@ def _draft_review_fingerprint(draft: ModeloDraft) -> str:
 
 
 def transaction_catalogue_fingerprint(catalogue: TransactionCatalogue) -> str:
-    """Fingerprint the transaction catalogue by hashing its normalized transactions by id.
+    """Fingerprint the ledger rows in ``catalogue`` by hashing their normalized transactions by id.
 
-    ``catalogue`` is a :class:`TransactionCatalogue`.
+    ``catalogue`` is a :class:`TransactionCatalogue`; the approval basis passes
+    the rows its draft's filing year can concern, so the digest covers those
+    rows and no other.
     """
     payload = [
         _normalize_transaction(transaction)

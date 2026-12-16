@@ -28,12 +28,12 @@ import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
-from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.formula_runtime_ops import resolve_bracket
 from ....domain.calculations.registry.schema import RegistrySnapshot
+from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.tests.published_authority import (
+    assert_projected_outside_support,
     published_snapshot,
     published_supported_filing_years,
 )

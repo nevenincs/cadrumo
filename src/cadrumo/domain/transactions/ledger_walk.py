@@ -1,9 +1,11 @@
-"""The walk over every stored transaction, for the few questions that concern all of them.
+"""The walk over every stored transaction, for the explicit operations that concern all of them.
 
 A period, a page or a set of ids is read through the bounded reads of the
-transaction reader. A question that every row can answer differently, such as
-a search of the private text of each row, a reset or a whole export, has no
-plain index to narrow it, and walks the ledger a page at a time instead.
+transaction reader; no other operation reads or writes the whole ledger. The
+walk's only callers are the operations whose subject is the whole ledger by
+the operator's explicit request: the ledger reset, which removes every row
+and releases what each one holds, and the portable export of the whole
+profile. Each walks the ledger a page at a time.
 
 It works with :class:`Transaction`, :class:`TransactionCatalogue`.
 """

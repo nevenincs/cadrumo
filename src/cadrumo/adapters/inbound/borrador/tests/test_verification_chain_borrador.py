@@ -65,9 +65,8 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....domain.calculations.registry.errors import RegistryValidationError
-from .....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
-from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.tests.modelo_100_registry_support import (
     M100_NO_DESCENDANT_MATERNIDAD_BINDINGS,
     M100_NO_LET_PROPERTY_BINDINGS,
@@ -75,6 +74,7 @@ from .....domain.calculations.registry.tests.modelo_100_registry_support import 
     M100_NO_MARITIME_WORKER_BOOLEAN_BINDINGS,
 )
 from .....domain.calculations.registry.tests.published_authority import (
+    assert_projected_outside_support,
     published_snapshot,
     published_supported_filing_years,
 )
@@ -253,7 +253,7 @@ def _borrador_fixture_years() -> tuple[int, ...]:
 def _split_fixture_years() -> tuple[tuple[int, ...], tuple[int, ...]]:
     fixture_years = _borrador_fixture_years()
     support = published_supported_filing_years()
-    admitted = tuple(year for year in fixture_years if support is None or support.admits_filing_year(year))
+    admitted = tuple(year for year in fixture_years if support is None or year >= support.floor)
     return admitted, tuple(year for year in fixture_years if year not in admitted)
 
 
@@ -304,14 +304,11 @@ def test_verification_chain_m100_borrador_engine_recomputes_cuota_integra(year: 
     extraction_profile = _borrador_extraction_profile(snapshot)
 
     # Parse the borrador PDF.
-    support = published_supported_filing_years()
-    assert support is not None
     try:
         borrador = parse_borrador(
             pdf_path,
             artefact_kind_override=ArtefactKind.BORRADOR,
             filing_year=year,
-            supported_filing_years=support,
             extraction_profile=extraction_profile,
             parse_mode=BorradorParseMode.REGISTRY_PROFILE,
         )

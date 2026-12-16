@@ -1,13 +1,13 @@
 """Application-owned capabilities for the invoice catalogue lifecycle.
 
 This module uses :class:`CalculationRevision`, the saved calculation revision.
-A correction plan reads the :class:`InvoiceCatalogue` and the
-:class:`TransactionCatalogue` it links to.
+A correction plan reads the :class:`InvoiceCatalogue` and, by key, the
+movements of the :class:`TransactionCatalogue` it links to.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -48,8 +48,22 @@ class InvoiceCorrection:
     snapshot: CatalogueInvoiceSnapshot
 
 
+class InvoiceCorrectionMovementReader(Protocol):
+    """Read, by key, the movements an invoice correction judges."""
+
+    def __call__(self, invoice_ids: Sequence[str], transaction_ids: Collection[str], /) -> TransactionCatalogue:
+        """Return the stored movements citing one of ``invoice_ids``, holding one as evidence, or named.
+
+        A movement cites an invoice through its ``invoice_id``; it holds one
+        as evidence through its purchase evidence or an attachment.
+        ``transaction_ids`` names further movements to read; an id not stored
+        is left out.
+        """
+        ...
+
+
 type InvoiceCorrectionPlan = Callable[
-    [InvoiceCatalogue, TransactionCatalogue, tuple[Attachment, ...]], InvoiceCorrection
+    [InvoiceCatalogue, InvoiceCorrectionMovementReader, tuple[Attachment, ...]], InvoiceCorrection
 ]
 
 

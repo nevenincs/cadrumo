@@ -7235,8 +7235,6 @@ ledger:
         de R+D material requereix una classe de taula.
       residual_value_not_below_basis: El valor residual ha de ser inferior al cost
         amortitzable.
-      revision_begins_after_tax_year: L'edició disponible del Model 100 comença després
-        de l'exercici %{tax_year}.
       revision_first_cannot_supersede: La primera revisió d'un element no pot substituir
         una altra revisió.
       revision_requires_superseded: Una revisió posterior ha d'indicar la revisió

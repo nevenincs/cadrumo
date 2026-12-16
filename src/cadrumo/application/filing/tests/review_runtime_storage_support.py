@@ -10,12 +10,14 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
+_BOOKED = date(2026, 4, 5)
 
-def review_runtime_transaction(label: str) -> Transaction:
+
+def review_runtime_transaction(label: str, *, booked: date = _BOOKED) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=f"tx-{label}",
-        booked_date=date(2026, 4, 5),
-        value_date=date(2026, 4, 5),
+        booked_date=booked,
+        value_date=booked,
         amount=Decimal("121.00"),
         currency="EUR",
         counterparty="Proveedor SL",

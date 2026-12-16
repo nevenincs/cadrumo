@@ -388,6 +388,8 @@ _EXPECTED_LEAF_CONTRACTS = {
                 is_flag=True,
                 flag_value=True,
             ),
+            _option("period", "--period", "builtins:str", "literal", None, "cli.app.ledger.rule.apply_period_help"),
+            _option("year", "--year", "builtins:int", "literal", None, "cli.ledger.check.year_help"),
             _OPTIONAL_ACTOR,
         ),
         _POLICY_3_CONTRACT,

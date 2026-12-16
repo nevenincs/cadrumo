@@ -7220,8 +7220,6 @@ ledger:
         táblázati osztály szükséges.
       residual_value_not_below_basis: A maradványértéknek kisebbnek kell lennie az
         értékcsökkenési alapnál.
-      revision_begins_after_tax_year: A rendelkezésre álló Modelo 100 kiadás a(z)
-        %{tax_year}. adóév után kezdődik.
       revision_first_cannot_supersede: Egy eszköz első változata nem válthat le másik
         változatot.
       revision_requires_superseded: A későbbi változatnak meg kell neveznie a lecserélt

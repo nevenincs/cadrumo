@@ -20,11 +20,7 @@ from ...domain.transactions.delegated_reads import DelegatedTransactionReads, Ke
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.owner import OperationExecutorContext
 from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
-from .protocols import (
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
-    RevisionGuardedTransactionRowWriterProtocol,
-    TransactionCatalogueCoCommitWriterProtocol,
-)
+from .protocols import TransactionCatalogueCoCommitWriterProtocol, TransactionRowCoCommitWriterProtocol
 
 
 class _WriterAttempt:
@@ -266,47 +262,12 @@ class TrackedLedgerTransactionRepository(DelegatedTransactionReads):
         )
 
 
-class RevisionGuardedTrackedLedgerTransactionRepository(TrackedLedgerTransactionRepository):
-    """Expose whole-catalogue CAS only when the underlying port proves it."""
+class RowTrackedLedgerTransactionRepository(TrackedLedgerTransactionRepository):
+    """Expose the port's row addressing and fence each of its keyed row writes."""
 
     def __init__(
         self,
-        repository: RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
-        tracker: LedgerCommitAttemptTracker,
-    ) -> None:
-        """Bind the proven revision-guarded port to the commit tracker."""
-        super().__init__(repository, tracker)
-        self._revisioned_repository = repository
-
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        """Delegate the proven full-catalogue snapshot without a write fence."""
-        return self._revisioned_repository.load_revisioned(operation=operation)
-
-    def save_if_revision_with_secure_object_writes(
-        self,
-        catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-        operation: PinnedAuthorityOperation,
-    ) -> None:
-        """Fence whole-catalogue CAS at its actual persistence call.
-
-        Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
-        """
-        self._tracker.call_writer(
-            lambda: self._revisioned_repository.save_if_revision_with_secure_object_writes(
-                catalogue, expected_revision_id=expected_revision_id, extra_writes=extra_writes, operation=operation
-            )
-        )
-
-
-class RowTrackedLedgerTransactionRepository(RevisionGuardedTrackedLedgerTransactionRepository):
-    """Expose one-row addressing and writes when the underlying port offers them."""
-
-    def __init__(
-        self,
-        repository: RevisionGuardedTransactionRowWriterProtocol,
+        repository: TransactionRowCoCommitWriterProtocol,
         tracker: LedgerCommitAttemptTracker,
     ) -> None:
         """Bind the row-writing port to the commit tracker."""
@@ -362,16 +323,6 @@ class RowTrackedLedgerTransactionRepository(RevisionGuardedTrackedLedgerTransact
                 current, extra_writes, operation=operation
             )
         )
-
-
-def tracked_revision_guarded_repository(
-    repository: RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
-    tracker: LedgerCommitAttemptTracker,
-) -> RevisionGuardedTrackedLedgerTransactionRepository:
-    """Fence ``repository`` behind ``tracker``, keeping its one-row capability when it has one."""
-    if isinstance(repository, RevisionGuardedTransactionRowWriterProtocol):
-        return RowTrackedLedgerTransactionRepository(repository, tracker)
-    return RevisionGuardedTrackedLedgerTransactionRepository(repository, tracker)
 
 
 def _final_attempt_effect(

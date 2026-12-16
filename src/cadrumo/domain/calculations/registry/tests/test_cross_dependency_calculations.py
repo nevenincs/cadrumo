@@ -55,14 +55,14 @@ from ..binding_temporal import BindingTemporalKind
 from ..bindings import RegistryModeloObservation, resolve_available_bound_inputs_by_casilla_id
 from ..bindings_previous_filing import resolve_previous_filing_binding_values
 from ..errors import RegistryValidationError
-from ..tests.published_authority import assert_projected_outside_support, published_snapshot
-from ..schema_references import TemporalProjectionDirection
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ..relation_dependency import RelationDependencyRole, RelationKind
 from ..relations import RegistryFoldRequirement, relation_prefill_bindings_for_period, relation_source_requirements
 from ..runtime_graph import expression_binding_refs
 from ..schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
 from ..schema_catalogues import RegistryCatalogues
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support, published_snapshot
 from ..withholding_bindings import WithholdingObservation, resolve_withholding_binding_values
 from .authored_editions import (
     authored_revisions,

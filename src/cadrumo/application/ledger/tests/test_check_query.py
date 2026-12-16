@@ -29,7 +29,6 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
-from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -112,11 +111,11 @@ class _Ledger(InMemoryPlainCounts):
         )
 
     @override
-    def partition_by_date_range(
+    def transaction_ids_in_window(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
-    ) -> LedgerDatePartition:
+    ) -> tuple[str, ...]:
         self.windows.append((start, end))
-        return super().partition_by_date_range(start, end, operation=operation)
+        return super().transaction_ids_in_window(start, end, operation=operation)
 
 
 def _read_ports(ledger: _Ledger, *, invoices: InvoiceCatalogue | None = None) -> InvoiceCatalogueReadPorts:

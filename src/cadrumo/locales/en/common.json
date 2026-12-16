@@ -5409,7 +5409,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "R&D free depreciation excludes buildings (LIS art. 12.3.b).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "Material R&D free depreciation requires a table class.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "The residual value must be below the cost that can be amortised.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "The available Modelo 100 edition begins after tax year %{tax_year}.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "The first revision of an element cannot replace another revision.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "A later revision must name the revision it replaces.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "This changed since you opened it. Refresh and try again.",
@@ -10937,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "baa6406192d80538a4984438b537b99acb0deea3f00d5bdf909e3ba371441adf"
+"source_sha256": "aacb824af66cd332395a1c15dbbe4220641b8e0e11f85140d9fb7acfbf209a4c"
 }

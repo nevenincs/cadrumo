@@ -21,7 +21,24 @@ from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.storage.errors import RepositoryError
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.application.invoices.catalogue_intake_contracts import InvoiceImportStreamRequest
+from cadrumo.application.invoices.catalogue_intake_operation import (
+    build_invoice_import_stream_definition,
+    build_invoice_intake_registration,
+)
+from cadrumo.application.invoices.catalogue_intake_operation_ports import InvoiceIntakePortsFactory
 from cadrumo.application.ledger.action_ports import LedgerActionPortsFactory
+from cadrumo.application.ledger.evidence_add_operation import (
+    LedgerEvidenceAddStreamRequest,
+    build_ledger_evidence_add_definition,
+    build_ledger_evidence_add_registration,
+)
+from cadrumo.application.ledger.evidence_ports import LedgerEvidencePortsFactory
+from cadrumo.application.ledger.import_operation import LedgerImportOperationPortsFactory, LedgerImportStreamRequest
+from cadrumo.application.ledger.import_stream_operation import (
+    build_ledger_import_stream_definition,
+    build_ledger_import_stream_registration,
+)
 from cadrumo.application.ledger.link_operation import (
     LEDGER_LINK_OPERATION_DEFINITION_ID,
     LedgerLinkRequest,
@@ -46,6 +63,7 @@ from cadrumo.application.operations.registry import OperationPublicDefinitionReg
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.operations import OperationLifecycle, profile_operation_subject
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from .supervisor_test_support import operation_repositories, operation_supervisor
@@ -152,3 +170,71 @@ def test_a_repeated_key_returns_the_first_operation_and_a_changed_payload_is_ref
         for refused_id in ("4" * 64, "5" * 64):
             with pytest.raises(RepositoryError):
                 asyncio.run(journal.load(refused_id))
+
+
+_STREAMED: dict[
+    str,
+    tuple[
+        Callable[[], OperationDefinition],
+        Callable[[OperationDefinition], OperationPublicDefinitionRegistrationV1],
+        BaseModel,
+    ],
+] = {
+    "ledger.evidence.add-stream": (
+        lambda: build_ledger_evidence_add_definition(_unused(LedgerEvidencePortsFactory), streamed=True),
+        build_ledger_evidence_add_registration,
+        LedgerEvidenceAddStreamRequest(profile_id=_PROFILE, source_path="invoice.pdf"),
+    ),
+    "ledger.import-stream": (
+        lambda: build_ledger_import_stream_definition(_unused(LedgerImportOperationPortsFactory)),
+        build_ledger_import_stream_registration,
+        LedgerImportStreamRequest(profile_id=_PROFILE),
+    ),
+    "ledger.invoice.import-stream": (
+        lambda: build_invoice_import_stream_definition(_unused(InvoiceIntakePortsFactory)),
+        build_invoice_intake_registration,
+        InvoiceImportStreamRequest(profile_id=_PROFILE, kind=InvoiceKind.RECEIVED),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_STREAMED))
+def test_a_streamed_write_refuses_a_key_its_one_use_document_could_not_be_bound_to(tmp_path: Path, name: str) -> None:
+    """The document arrives after admission, so a key would return the first operation for another document."""
+    build_definition, build_registration, payload = _STREAMED[name]
+    definition = build_definition()
+    assert definition.definition_id == name
+    assert definition.ephemeral_secret is not None
+    assert definition.capabilities.replay is OperationReplayPolicy.NONE
+    registry = OperationRegistry(definitions=(definition,), public_registrations=(build_registration(definition),))
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        supervisor = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="1" * 64, token="2" * 64
+        )
+
+        def submit(key: str | None, operation_id: str) -> str:
+            request = OperationRequest[BaseModel](
+                definition_id=name,
+                subject_ref=profile_operation_subject(str(_PROFILE)),
+                payload=payload,
+                idempotency_key=key,
+            )
+            return asyncio.run(supervisor.submit(request, operation_id=operation_id))
+
+        with pytest.raises(ValueError, match="refuses an idempotency key"):
+            submit(_KEY, "3" * 64)
+        with pytest.raises(RepositoryError):
+            asyncio.run(journal.load("3" * 64))
+
+        first = submit(None, "4" * 64)
+        asyncio.run(
+            supervisor.settle_refused_start(first, ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED))
+        )
+        # A retry under a key, whatever document it would carry, is refused and never names the first operation.
+        with pytest.raises(ValueError, match="refuses an idempotency key"):
+            submit(_KEY, "5" * 64)
+        with pytest.raises(RepositoryError):
+            asyncio.run(journal.load("5" * 64))

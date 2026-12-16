@@ -138,7 +138,8 @@ class _StoredLedger:
         return row.transaction_id
 
     def revision(self, *, operation: PinnedAuthorityOperation) -> str:
-        return self.repository().load_revisioned(operation=operation)[1]
+        del operation
+        return self.repository().load_revision()
 
     def row(self, transaction_id: str, *, operation: PinnedAuthorityOperation) -> Transaction:
         return every_transaction(self.repository(), operation=operation).transactions[transaction_id]

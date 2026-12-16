@@ -84,9 +84,11 @@ def _filed_capture_revisions_for_year(
     revisions: Sequence[ModeloRevision],
     *,
     year: int,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRevision, ...]:
-    """Return this modelo's revisions that cover the requested filing year."""
-    return tuple(revision for revision in revisions if revision.period_selector.includes_year(year))
+    """Return this modelo's revisions that cover the requested filing year, keyed into the declared span."""
+    keyed_year = operation.supported_filing_years().projection_coordinate(year)
+    return tuple(revision for revision in revisions if revision.period_selector.includes_year(keyed_year))
 
 
 def _registered_modelo_revisions(
@@ -112,7 +114,7 @@ def filed_capture_unsupported_reason(
     revisions = _registered_modelo_revisions(modelo, operation=operation)
     if revisions is None:
         return f"registry has no modelo definition for {modelo!r}"
-    revisions = _filed_capture_revisions_for_year(revisions, year=year)
+    revisions = _filed_capture_revisions_for_year(revisions, year=year, operation=operation)
     if not revisions:
         return f"registry has no revision for modelo {modelo!r} filing year {year}"
     if declares_filed_declarations_read_surface(revisions):

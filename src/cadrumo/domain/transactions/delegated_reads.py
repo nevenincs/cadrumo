@@ -10,7 +10,7 @@ It works with :class:`Transaction`, :class:`TransactionCatalogue`.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from typing import Protocol
 
@@ -23,6 +23,18 @@ __all__ = ["DelegatedTransactionReads", "KeyedTransactionReads"]
 
 class KeyedTransactionReads(Protocol):
     """The ledger reads answered from a date, a key or a page, as a transaction reader offers them."""
+
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named transactions with every admission check re-run on each; an id not held is omitted."""
+        ...
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the ids of the rows whose eligible date span overlaps ``[start, end]``, decrypting none."""
+        ...
 
     def load_dated_in_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
@@ -91,6 +103,18 @@ class DelegatedTransactionReads:
     @property
     def _keyed_reads(self) -> KeyedTransactionReads:
         raise NotImplementedError
+
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Re-validate the named transactions in the wrapped reader; a re-validation is never answered from a pass."""
+        return self._keyed_reads.load_fully_validated_by_ids(transaction_ids, operation=operation)
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Read the ids in the window from the wrapped reader's index."""
+        return self._keyed_reads.transaction_ids_in_window(start, end, operation=operation)
 
     def load_dated_in_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

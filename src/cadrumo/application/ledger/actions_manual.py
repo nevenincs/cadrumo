@@ -61,6 +61,7 @@ from .actions_common import (
     commit_with_guarded_events,
     normalise_timestamp,
     optional_decimal,
+    replace_transactions_and_events,
     require_actor,
     require_source_command,
     require_transaction,
@@ -68,8 +69,6 @@ from .actions_common import (
     resolve_bucket_event_repository,
     resolve_invoice_repository,
     resolve_transaction_repository,
-    save_transaction_catalogue_and_events,
-    upsert_transaction,
     verify_evidence_references,
     verify_usage_ratio_reference,
 )
@@ -83,9 +82,9 @@ from .models import (
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
     TransactionInsertWriterProtocol,
+    TransactionRowWriterProtocol,
 )
 from .rental_link_admission import verify_rental_link_references
 from .savings_link_admission import verify_savings_link_references
@@ -253,7 +252,7 @@ def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operati
     """Add the prepared row and its event in one transaction, guarded on the row and its idempotency key.
 
     A keyless add whose row is already stored (the same content at the same
-    instant) replaces that row, as an add through a loaded catalogue does. A
+    instant) replaces that row, guarded on the stored row it read. A
     keyed add that meets a stored row of its key was raced by another add of
     the same key and is refused; its retry returns the stored row.
     """
@@ -274,15 +273,15 @@ def _insert_prepared_transaction(prepared: PreparedManualTransaction, *, operati
             ),
         )
     except LedgerPersistenceConflictError:
-        if keyed or not isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
+        if keyed or not isinstance(repository, TransactionRowWriterProtocol):
             raise
-        catalogue, revision = repository.load_revisioned(operation=operation)
-        save_transaction_catalogue_and_events(
+        stored = repository.load_by_ids((transaction.transaction_id,), operation=operation)
+        replace_transactions_and_events(
             transaction_repository=repository,
             event_repository=prepared.event_repository,
-            catalogue=upsert_transaction(catalogue, transaction),
+            opened=tuple(stored.values()),
+            written=(transaction,),
             events=(prepared.event,),
-            expected_catalogue_revision=revision,
             operation=operation,
         )
 

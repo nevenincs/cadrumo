@@ -64,6 +64,26 @@ class TransactionCatalogueRepositoryProtocol(Protocol):
         """
         ...
 
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named rows with every admission check re-run on each, as the fully validated walk does.
+
+        Missing identifiers are omitted; a stored row the ordinary read
+        accepts but full validation refuses raises the walk's error.
+        """
+        ...
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the ids of the rows :meth:`partition_by_date_range` puts in the window, decrypting none.
+
+        The ids are exactly those of that partition's in-window half: the rows
+        whose eligible date span overlaps ``[start, end]``.
+        """
+        ...
+
     def load_dated_in_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:

@@ -20,7 +20,6 @@ from .calendar_models import (
     CalendarWarning,
     OverviewCalendar,
     OverviewCalendarEntry,
-    OverviewCalendarEntrySource,
     OverviewCalendarRange,
     calendar_attention_order_key,
     calendar_list_order_key,
@@ -131,11 +130,6 @@ class OverviewCalendarSnapshot(BaseModel):
     def _support_matches_range(self) -> Self:
         if self.support.state is not calendar_support_state(self.range, self.support.envelope()):
             raise ValueError("calendar support state differs from its range and envelope")
-        if self.support.unsupported and (
-            self.suppressed_entries
-            or any(row.source is OverviewCalendarEntrySource.REGISTRY_DEADLINE for row in self.entries)
-        ):
-            raise ValueError("a calendar range outside the filing-year envelope cannot carry registry deadlines")
         return self
 
     @classmethod

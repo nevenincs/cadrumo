@@ -20,13 +20,13 @@ import pytest
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.tests.published_authority import assert_projected_outside_support
-from ...calculations.registry.schema_references import TemporalProjectionDirection
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     activity_asset_amortization_casillas,
     renta_first_slice_binding_target_casillas,
 )
+from ...calculations.registry.schema_references import TemporalProjectionDirection
+from ...calculations.registry.tests.published_authority import assert_projected_outside_support
 from ...calculations.registry.tests.registry_tree import full_published_modelo
 from ...categories.spending_category import SpendingCategory
 from ...categories.spending_category_catalogue import (
@@ -226,7 +226,7 @@ def test_renta_first_slice_binding_target_casillas_is_revision_scoped(
 
     for revision in modelo_100.revisions.values():
         targets = renta_first_slice_binding_target_casillas(revision)
-        if not support.admits_filing_year(revision.valid_from.year):
+        if revision.valid_from.year < support.floor:
             assert targets == frozenset(), revision.id
             continue
         in_envelope += 1

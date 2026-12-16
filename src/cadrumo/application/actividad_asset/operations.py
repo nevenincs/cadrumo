@@ -626,7 +626,7 @@ class ActivityAssetOperations:
         ):
             return self._service.record_claim(claim)
         last_admitted_year = self._authority.projection_coordinate(forecast.tax_year)
-        if last_admitted_year is not None and last_admitted_year != forecast.tax_year:
+        if last_admitted_year < forecast.tax_year:
             raise ActividadAssetUnsupportedError(
                 context={"tax_year": forecast.tax_year, "last_admitted_year": last_admitted_year},
                 translated_message="ledger.actividad_asset.errors.claim_year_beyond_registry",

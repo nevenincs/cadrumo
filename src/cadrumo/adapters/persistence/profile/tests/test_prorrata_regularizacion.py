@@ -38,8 +38,6 @@ from .....domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_targets,
     declared_casilla_ids,
 )
-from .....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
-from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from .....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from .....domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_APLICADA_CASILLA,
@@ -52,6 +50,8 @@ from .....domain.calculations.registry.prorrata_regularizacion_bindings import (
     ProrrataRegularizacionProvider,
 )
 from .....domain.calculations.registry.schema import ModeloRevision
+from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
+from .....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.flow import IvaFlowDirection

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import replace
 from typing import Annotated
 from uuid import UUID
 
@@ -33,12 +32,10 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .actions_common import resolve_revision_guarded_transaction_repository
 from .actions_split_merge import merge_transactions
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .models import MergeTransactionsResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
-from .pinned_transaction_repository import PinnedRevisionedTransactionRepository
 from .read_access import resolve_ledger_request_commit_access
 
 LEDGER_MERGE_OPERATION_DEFINITION_ID = "ledger.merge"
@@ -134,7 +131,7 @@ class LedgerMergeExecutionResult(BaseModel):
 
 
 class LedgerMergeExecutor:
-    """Resolve every child prefix and merge against the same guarded snapshot."""
+    """Resolve every child prefix by the id index and merge the cohort, guarded on every row it reads."""
 
     def __init__(
         self,
@@ -166,27 +163,19 @@ class LedgerMergeExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            revisioned_repository = resolve_revision_guarded_transaction_repository(
-                bucket_id=bucket_id,
-                repository=ports.transaction_repository,
+            child_ids = tuple(
+                resolve_stored_transaction_id(prefix, ports.transaction_repository, operation=operation)
+                for prefix in payload.child_ids
             )
-            catalogue, revision_id = revisioned_repository.load_revisioned(operation=operation)
-            child_ids = tuple(resolve_transaction_id(prefix, catalogue.transactions) for prefix in payload.child_ids)
             _preflight_result(profile_id=payload.profile_id, child_ids=child_ids)
-            pinned_repository = PinnedRevisionedTransactionRepository(
-                repository=revisioned_repository,
-                catalogue=catalogue,
-                revision_id=revision_id,
-                action="merge",
-            )
-            pinned_ports = replace(ports, transaction_repository=pinned_repository)
+            # The merge reads the cohort by id and its group by key, and writes every row guarded on that read.
             result = merge_transactions(
                 bucket_id=bucket_id,
                 child_transaction_ids=child_ids,
                 actor=actor,
                 source_command="aeat app ledger merge",
                 reason=payload.reason,
-                ports=pinned_ports,
+                ports=ports,
             )
             return operation_result(
                 profile_id=payload.profile_id,

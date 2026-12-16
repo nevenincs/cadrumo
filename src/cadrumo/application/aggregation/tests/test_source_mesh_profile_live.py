@@ -22,9 +22,9 @@ from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.config import Settings
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
-from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.schema import RegistrySnapshot
+from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
+from ....domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from ....domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
     IvaCompensationWalletObservationProtocol,

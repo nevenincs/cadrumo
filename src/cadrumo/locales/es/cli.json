@@ -468,6 +468,7 @@
 "cli.app.ledger.rule.apply_dry_run_summary.one": "simulacro: %{count} transacción se clasificaría",
 "cli.app.ledger.rule.apply_dry_run_summary.other": "simulacro: %{count} transacciones se clasificarían",
 "cli.app.ledger.rule.apply_help": "Aplica las reglas de clasificación almacenadas a las transacciones ACTIVE sin clasificar.",
+"cli.app.ledger.rule.apply_period_help": "Ejecuta las reglas solo sobre las transacciones de este periodo, como código de periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses); combínalo con --year. Sin él, se prueban todas las transacciones sin clasificar. --reaffirm necesita un periodo.",
 "cli.app.ledger.rule.apply_reaffirm_help": "También reclasifica transacciones que ya se clasificaron manualmente.",
 "cli.app.ledger.rule.apply_summary": "reglas: %{rules}, escaneadas: %{scanned}, coincidencias: %{matched}, omitidas: %{skipped}, sin_coincidencia: %{no_match}",
 "cli.app.ledger.rule.category_id_help": "Categoría de gasto opcional a aplicar.",
@@ -2559,5 +2560,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cd6dc14ee37b227586e6306eefc141d6f2c938af623bf31a20c2b30712d16964"
+"source_sha256": "3b539844b998c547c05c9864f5532beec6c4ccdcac64bff95b731280d149e5fe"
 }

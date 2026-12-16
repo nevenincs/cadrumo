@@ -81,10 +81,6 @@ class Repository(InMemoryTransactionRepository):
         #: Revisions the next reads state in turn, as a ledger another writer moves; then the current one.
         self.revisions_read: list[str] = []
 
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        assert not self.fence.active
-        return self._catalogue, self.revision
-
     @override
     def save_with_secure_object_writes(
         self,
@@ -95,17 +91,10 @@ class Repository(InMemoryTransactionRepository):
     ) -> None:
         raise AssertionError("export/link must never enter an unguarded writer")
 
-    def save_if_revision_with_secure_object_writes(
-        self,
-        catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-        operation: PinnedAuthorityOperation,
-    ) -> None:
+    def _commit_guarded(self, catalogue: TransactionCatalogue, extra_writes: tuple[SecureObjectWrite, ...]) -> None:
         assert self.fence.active and extra_writes
         self.attempts += 1
-        if self.mode == "conflict" or expected_revision_id != self.revision:
+        if self.mode == "conflict":
             raise LedgerPersistenceConflictError("synthetic guarded no-write conflict")
         invoices = self.invoices._catalogue
         events = self.events._catalogue
@@ -137,21 +126,16 @@ class Repository(InMemoryTransactionRepository):
         *,
         operation: PinnedAuthorityOperation,
     ) -> None:
-        # A keyed unit commits through the same guarded boundary as a whole-catalogue one, so the
-        # fence, the conflict and the lost acknowledgement apply to it alike. An export opens and
-        # writes no row: only its event is committed.
+        # Every keyed unit commits through one guarded boundary, so the fence, the conflict and the
+        # lost acknowledgement apply to it alike. An export opens and writes no row: only its event
+        # is committed.
         opened_ids = {row.transaction_id for row in opened}
         for row in opened:
             if self._catalogue.get(row.transaction_id) != row:
                 raise LedgerPersistenceConflictError("transaction changed since it was opened")
         rows = {key: row for key, row in self._catalogue.transactions.items() if key not in opened_ids}
         rows.update((row.transaction_id, row) for row in written)
-        self.save_if_revision_with_secure_object_writes(
-            TransactionCatalogue.from_transactions(rows.values(), authority=operation),
-            expected_revision_id=self.revision,
-            extra_writes=extra_writes,
-            operation=operation,
-        )
+        self._commit_guarded(TransactionCatalogue.from_transactions(rows.values(), authority=operation), extra_writes)
 
 
 class Subject:

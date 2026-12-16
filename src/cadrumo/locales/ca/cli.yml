@@ -984,6 +984,10 @@ cli:
           other: 'simulacre: %{count} transaccions es classificarien'
         apply_help: Aplica les regles de classificació emmagatzemades a les transaccions
           ACTIVE sense classificar.
+        apply_period_help: 'Executa les regles només sobre les transaccions d''aquest
+          període, com a codi de període AEAT: 1T-4T (trimestres), 0A (anual), 01-12
+          (mesos); combina''l amb --year. Sense ell, es proven totes les transaccions
+          sense classificar. --reaffirm necessita un període.'
         apply_reaffirm_help: També reclassifica transaccions que ja es van classificar
           manualment.
         apply_summary: 'regles: %{rules}, escanejades: %{scanned}, coincidències:

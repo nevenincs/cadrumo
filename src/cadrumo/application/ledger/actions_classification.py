@@ -18,31 +18,36 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 from pydantic import ValidationError
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.transactions.ledger_walk import every_transaction
 
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from ...core.period import Period
     from ...domain.transactions.classification_rule import LedgerClassificationRule
     from ...domain.transactions.models import TransactionCatalogue
+    from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
     from .models import LedgerRemovalBlocker
     from .rule_repository import LedgerClassificationRuleRepositoryProtocol
 
-from ...core.errors.hierarchy import CadrumoError
+from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ...core.external_constants import CLASSIFIED_BY_MANUAL
 from ...core.pattern_search import PatternSearchOverrunError, PatternSearchUnreadableError, first_matching_patterns
 from ...domain.buckets.event import BucketEvent
 from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...domain.transactions.classification_effects import takes_changes
-from ...domain.transactions.enums import BusinessClassification, is_classified
+from ...domain.transactions.dates import transaction_filing_date
+from ...domain.transactions.enums import BusinessClassification, TransactionLifecycleState, is_classified
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
+from ...domain.transactions.facets import TransactionFacet
 from ...domain.transactions.models import Transaction
+from ...domain.transactions.state_tally import TransactionStateTally, tallied_count
 from .action_ports import LedgerActionPorts
 from .actions_common import (
     blockers_by_source_transaction_id,
@@ -56,6 +61,7 @@ from .actions_common import (
 )
 from .classify_patch import build_bulk_row_classification_patch
 from .id_resolution import resolve_stored_transaction_id, resolve_transaction_id
+from .manual_read import LedgerSelectionNeedsPeriodError, read_period_selection
 from .manual_update import command_from_patch, prepare_manual_transaction_update, update_manual_transaction_fields
 from .models import (
     BULK_CLASSIFY_ALLOWED_COLUMNS,
@@ -65,8 +71,12 @@ from .models import (
     ManualLedgerTransactionPatch,
     ManualLedgerTransactionResult,
 )
+from .read_ports import FacetMovementPageReader
+from .state_counts import ledger_state_tally
 from .validation_messages import ledger_refusal_sentence
 
+#: Rows decrypted by one read of the classification index while a rule run gathers its scope.
+_RULE_SCOPE_PAGE_ROWS: Final = 500
 _BULK_CLASSIFY_NON_PATCH_COLUMNS = frozenset({"transaction_id"})
 _BULK_CLASSIFY_PATCH_COLUMNS = BULK_CLASSIFY_ALLOWED_COLUMNS - _BULK_CLASSIFY_NON_PATCH_COLUMNS
 type _ParsedBulkClassifyRow = tuple[int, BulkClassifyRow, frozenset[str]]
@@ -531,24 +541,92 @@ def classification_rule_in_scope(transaction: Transaction, *, reaffirm: bool) ->
 
 
 def _classification_rule_scope(
-    catalogue: TransactionCatalogue,
+    transactions: Iterable[Transaction],
     *,
     reaffirm: bool,
 ) -> tuple[tuple[Transaction, ...], int]:
     """Collect in-scope rows and count active rows excluded from that scope."""
+    rows = tuple(transactions)
     in_scope = tuple(
-        transaction
-        for transaction in catalogue.transactions.values()
-        if classification_rule_in_scope(transaction, reaffirm=reaffirm)
+        transaction for transaction in rows if classification_rule_in_scope(transaction, reaffirm=reaffirm)
     )
     skipped_already_classified = sum(
         1
-        for transaction in catalogue.transactions.values()
+        for transaction in rows
         if takes_changes(transaction.lifecycle_state)
         and not classification_rule_in_scope(transaction, reaffirm=reaffirm)
         and transaction.business_classification is not BusinessClassification.NOT_YET_PROCESSED
     )
     return in_scope, skipped_already_classified
+
+
+def _unprocessed_rows(
+    repository: TransactionCatalogueRepositoryProtocol, start: date, end: date, *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
+    """Read the rows filed in ``[start, end]`` that are not yet processed, a page of the classification index at a time.
+
+    Raises:
+        InternalInvariantError: The repository keeps no classification index,
+            or the index names a row the store holds elsewhere.
+    """
+    if not isinstance(repository, FacetMovementPageReader):
+        raise InternalInvariantError("a rule run needs the ledger's classification index")
+    rows: list[Transaction] = []
+    after: tuple[date, str] | None = None
+    while True:
+        page = repository.load_facet_page(
+            start,
+            end,
+            facets=((TransactionFacet.CLASSIFICATION, BusinessClassification.NOT_YET_PROCESSED.value),),
+            descending=False,
+            after=after,
+            limit=_RULE_SCOPE_PAGE_ROWS,
+            operation=operation,
+        )
+        if page is None:
+            raise InternalInvariantError("the ledger's classification index names a row the store holds elsewhere")
+        found, _total = page
+        rows.extend(found)
+        if len(found) < _RULE_SCOPE_PAGE_ROWS:
+            return tuple(rows)
+        last = found[-1]
+        after = (transaction_filing_date(last), last.transaction_id)
+
+
+def _unprocessed_scope(
+    repository: TransactionCatalogueRepositoryProtocol,
+    period: Period | None,
+    *,
+    ports: LedgerActionPorts,
+    operation: PinnedAuthorityOperation,
+) -> tuple[tuple[Transaction, ...], int]:
+    """Read the active unprocessed rows filed in ``period`` (or anywhere), and count the active classified ones.
+
+    Raises:
+        LedgerSelectionNeedsPeriodError: ``period`` has no calendar date span.
+        InternalInvariantError: No plain tally is bound or it does not hold every row.
+    """
+    if period is not None and not period.has_date_span():
+        raise LedgerSelectionNeedsPeriodError
+    if ports.state_tally_reader is None:
+        raise InternalInvariantError("a rule run needs the ledger's plain tally to count the rows it skips")
+    tally = ledger_state_tally(ports.state_tally_reader, period, operation=operation)
+    if tally is None:
+        raise InternalInvariantError("a rule run needs the ledger's plain tally to count the rows it skips")
+    start, end = (date.min, date.max) if period is None else (period.start_date, period.end_date)
+    rows = _unprocessed_rows(repository, start, end, operation=operation)
+    in_scope = tuple(row for row in rows if classification_rule_in_scope(row, reaffirm=False))
+    return in_scope, _tallied_active_classified(tally)
+
+
+def _tallied_active_classified(tally: TransactionStateTally) -> int:
+    """Count the tallied rows that take changes and are already past ``NOT_YET_PROCESSED``."""
+    return sum(
+        tallied_count(tally, lifecycle_state=state)
+        - tallied_count(tally, lifecycle_state=state, business_classification=BusinessClassification.NOT_YET_PROCESSED)
+        for state in TransactionLifecycleState
+        if takes_changes(state)
+    )
 
 
 class ClassificationRuleSearchRefusedError(CadrumoError):
@@ -611,6 +689,7 @@ def plan_classification_rules(
     *,
     bucket_id: str,
     reaffirm: bool = False,
+    period: Period | None = None,
     ports: LedgerActionPorts,
     rule_repository: LedgerClassificationRuleRepositoryProtocol | None = None,
     operation: PinnedAuthorityOperation,
@@ -622,19 +701,30 @@ def plan_classification_rules(
     an outcome the run does not produce -- the failure mode of two engines that
     agree only until one of them is edited.
 
-    Scope is ACTIVE transactions in ``NOT_YET_PROCESSED``; ``reaffirm`` widens
-    it to ACTIVE rows already classified manually. Rules are evaluated in
-    stored priority order and the first match wins.
+    Scope is ACTIVE transactions in ``NOT_YET_PROCESSED`` filed in ``period``,
+    or anywhere in the ledger without one; only those rows are read, through
+    the classification index, and the rows skipped as already classified are
+    counted from the plain tally. ``reaffirm`` widens the scope to ACTIVE rows
+    already classified manually, which only the rows themselves show, so it
+    reads the rows filed in a dated ``period`` and is refused without one.
+    Rules are evaluated in stored priority order and the first match wins.
 
     Args:
         bucket_id: The owning profile bucket.
         reaffirm: Whether to re-run over manually classified rows.
+        period: The filing period whose rows the run covers.
         ports: Explicit ledger persistence bundle for the bucket.
         rule_repository: Injected rule store; resolved when omitted.
         operation: The pinned authority operation the caller holds.
 
     Returns:
         The planned matches and the counters describing the scan.
+
+    Raises:
+        LedgerSelectionNeedsPeriodError: ``reaffirm`` without a dated period,
+            or a period without a calendar date span.
+        InternalInvariantError: The ports bind no plain tally or classification
+            index, or the tally does not hold every row.
     """
     from .rule_repository import ledger_classification_rule_repository
 
@@ -643,9 +733,15 @@ def plan_classification_rules(
         rule_repository if rule_repository is not None else ledger_classification_rule_repository(bucket_id=bucket_id)
     )
     rules: tuple[LedgerClassificationRule, ...] = rule_repo.list_rules()
-    # Every unclassified row is tried against the rules, by its private text.
-    catalogue = every_transaction(tx_repo, operation=operation)
-    in_scope, skipped_already_classified = _classification_rule_scope(catalogue, reaffirm=reaffirm)
+    if reaffirm:
+        selection = read_period_selection(tx_repo, period, operation=operation)
+        # The selection is a superset chosen by eligible span; the run covers the rows filed in the period.
+        in_scope, skipped_already_classified = _classification_rule_scope(
+            (row for row in selection.values() if period is not None and period.contains(transaction_filing_date(row))),
+            reaffirm=True,
+        )
+    else:
+        in_scope, skipped_already_classified = _unprocessed_scope(tx_repo, period, ports=ports, operation=operation)
     no_match, matches = _planned_rule_matches(in_scope, rules)
 
     return ClassificationRulePlan(

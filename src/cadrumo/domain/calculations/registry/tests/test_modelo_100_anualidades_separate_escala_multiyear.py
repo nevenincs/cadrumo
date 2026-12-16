@@ -51,11 +51,11 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..authority import PinnedAuthorityOperation
-from ..tests.published_authority import assert_projected_outside_support
-from ..schema_references import TemporalProjectionDirection
 from ..formula_runtime import calculate_registry_snapshot
 from ..runtime_graph import expression_casilla_refs
 from ..schema import RegistrySnapshot
+from ..schema_references import TemporalProjectionDirection
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import (
     authored_revisions_where,
     filing_grade_exercises,

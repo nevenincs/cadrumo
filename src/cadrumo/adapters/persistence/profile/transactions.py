@@ -284,38 +284,11 @@ class TransactionCatalogueRepository:
             whole_namespace=True,
         )
 
-    @translating_transaction_storage_failures
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        """Return a catalogue whose entire decode is bracketed by one revision.
+    def _load_catalogue(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        """Assemble this bucket's catalogue, validating every row in full.
 
-        The write counter only advances, so equal revisions before and after
-        the read prove that no transaction row changed while the decoded
-        catalogue was assembled. A changing catalogue is retried briefly, then
-        refused.
-        """
-        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
-
-        for _attempt in range(3):
-            self.require_row_layout(operation=operation)
-            before = self.load_revision()
-            catalogue = self._load_catalogue(authenticated=True, operation=operation)
-            if before == self.load_revision():
-                return catalogue, before
-        raise LedgerPersistenceConflictError("transaction catalogue changed while loading its snapshot")
-
-    def _load_catalogue(
-        self,
-        *,
-        authenticated: bool,
-        operation: PinnedAuthorityOperation,
-    ) -> TransactionCatalogue:
-        """Assemble this bucket's catalogue, decoding rows as authenticated or in full.
-
-        An authenticated row was decrypted under its AEAD binding in this call,
-        so its derived-id re-hash is skipped while every structural, field and
-        registry check runs. Only the whole-catalogue snapshot a guarded
-        whole-catalogue write is derived from and the stored-layout upgrade
-        read every row this way; every other read names its rows.
+        Only the stored-layout upgrade reads every row, because it rebuilds the
+        indexes every other read names its rows through.
         """
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
@@ -349,7 +322,7 @@ class TransactionCatalogueRepository:
             transaction = self._validated_catalogue_row(
                 record.payload,
                 transaction_id,
-                authenticated=authenticated,
+                authenticated=False,
                 authority=operation,
             )
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
@@ -540,7 +513,7 @@ class TransactionCatalogueRepository:
             catalogue: The :class:`TransactionCatalogue` to persist.
             operation: The pinned authority the rows are validated and encoded under.
         """
-        self._commit_catalogue(catalogue, (), expected_revision_id=None, operation=operation)
+        self._commit_catalogue(catalogue, (), operation=operation)
 
     def save_with_secure_object_writes(
         self,
@@ -561,43 +534,13 @@ class TransactionCatalogueRepository:
             extra_writes: Additional secure object writes to commit atomically.
             operation: The pinned authority the rows are validated and encoded under.
         """
-        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None, operation=operation)
-
-    @translating_transaction_storage_failures
-    def save_if_revision_with_secure_object_writes(
-        self,
-        catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-        operation: PinnedAuthorityOperation,
-    ) -> None:
-        """Persist a full catalogue only while no transaction row changed since it was loaded.
-
-        The catalogue revision is asserted in the same serializable batch that
-        writes the catalogue and its related secure objects. This prevents a
-        stale full-catalogue diff from deleting a concurrent addition or
-        overwriting a concurrent edit to another row.
-
-        Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
-        """
-        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
-
-        if self.load_revision() != expected_revision_id:
-            raise LedgerPersistenceConflictError("transaction catalogue changed since the snapshot was loaded")
-        self._commit_catalogue(
-            catalogue,
-            extra_writes,
-            expected_revision_id=expected_revision_id,
-            operation=operation,
-        )
+        self._commit_catalogue(catalogue, extra_writes, operation=operation)
 
     def _commit_catalogue(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
-        expected_revision_id: str | None,
         operation: PinnedAuthorityOperation,
     ) -> None:
         """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
@@ -606,23 +549,21 @@ class TransactionCatalogueRepository:
             catalogue,
             operation=operation,
         )
-        assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
         self._apply_keeping_month_totals(
             (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
             deletions,
             written=written,
             removed=removed_ids,
-            assertions=assertions,
+            assertions=(),
             update_routing=update_index,
         )
         _log.info(
-            "saved transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d extra_writes=%d guarded=%s",
+            "saved transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d extra_writes=%d",
             self._bucket_id,
             len(catalogue.transactions),
             len(writes),
             len(deletions),
             len(extra_writes),
-            expected_revision_id is not None,
         )
 
     @translating_transaction_storage_failures
@@ -1482,6 +1423,26 @@ class TransactionCatalogueRepository:
         )
         return catalogue_from_loaded_transactions(transactions)
 
+    @translating_transaction_storage_failures
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named rows with every admission check re-run on each, as the fully validated walk does.
+
+        The explicit check of a period re-validates only that period's rows, so
+        it decodes them exactly as :meth:`iter_filed_pages` does with
+        ``fully_validated`` and refuses a stored row the ordinary read accepts
+        by the same error. Rows decoded before are bypassed; an id the bucket
+        does not hold is omitted.
+        """
+        self.require_row_layout(operation=operation)
+        selected_ids = tuple(sorted(set(transaction_ids)))
+        if not selected_ids:
+            return TransactionCatalogue()
+        return catalogue_from_loaded_transactions(
+            self._load_walk_page(selected_ids, authenticated=False, operation=operation)
+        )
+
     def _partition_from_complete_index(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> LedgerDatePartition:
@@ -1498,15 +1459,7 @@ class TransactionCatalogueRepository:
             ledger_transaction_index_table.c.eligible_to < start
         )
         with self._objects.guarded_session_scope() as session:
-            in_window_ids = set(
-                session.execute(
-                    select(ledger_transaction_index_table.c.transaction_id).where(
-                        ledger_transaction_index_table.c.bucket_id == self._bucket_id,
-                        ledger_transaction_index_table.c.eligible_from <= end,
-                        ledger_transaction_index_table.c.eligible_to >= start,
-                    ),
-                ).scalars(),
-            )
+            in_window_ids = self._in_window_ids(session, start, end)
             out_count, min_filing_date, max_filing_date = session.execute(
                 select(
                     func.count(ledger_transaction_index_table.c.id),
@@ -1630,6 +1583,34 @@ class TransactionCatalogueRepository:
         """
         self.require_row_layout(operation=operation)
         return self._partition_from_complete_index(start, end, operation=operation)
+
+    @translating_transaction_storage_failures
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the ids :meth:`partition_by_date_range` puts in the window, decrypting none.
+
+        The selection is the partition's own: the rows whose eligible date span
+        overlaps ``[start, end]``, a superset of the rows filed in it. A reader
+        that decodes the rows itself, such as the explicit re-validation of a
+        period, then decrypts each of them once.
+        """
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            return tuple(sorted(self._in_window_ids(session, start, end)))
+
+    def _in_window_ids(self, session: Connection, start: date, end: date) -> set[str]:
+        """Select from the plain index the ids of the rows whose eligible date span overlaps ``[start, end]``."""
+        return {
+            str(transaction_id)
+            for transaction_id in session.execute(
+                select(ledger_transaction_index_table.c.transaction_id).where(
+                    ledger_transaction_index_table.c.bucket_id == self._bucket_id,
+                    ledger_transaction_index_table.c.eligible_from <= end,
+                    ledger_transaction_index_table.c.eligible_to >= start,
+                ),
+            ).scalars()
+        }
 
     def _load_transactions_by_ids(
         self, transaction_ids: Iterable[str], *, read_context: str, operation: PinnedAuthorityOperation
@@ -2174,7 +2155,7 @@ class TransactionCatalogueRepository:
         if lineage_built and lookups_built and facets_built and tally_built and dated_built and months_held:
             return
         rows_revision = self._objects.namespace_revision(_NAMESPACE)
-        transactions = tuple(self._load_catalogue(authenticated=False, operation=operation).values())
+        transactions = tuple(self._load_catalogue(operation=operation).values())
         if not months_held:
             self._hold_months(transactions, rows_revision)
         if not facets_built:

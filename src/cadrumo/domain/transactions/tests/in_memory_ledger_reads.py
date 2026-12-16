@@ -8,7 +8,7 @@ index rows are written by.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
@@ -34,6 +34,24 @@ class InMemoryLedgerReads:
     def _filed(self, operation: PinnedAuthorityOperation) -> list[Transaction]:
         rows = self.load(operation=operation).values()
         return sorted(rows, key=lambda row: (transaction_filing_date(row), row.transaction_id))
+
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the named rows; a held row is a validated model, so re-validation finds what ``load`` holds."""
+        named = set(transaction_ids)
+        return catalogue_from_loaded_transactions(row for row in self._filed(operation) if row.transaction_id in named)
+
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Return, in order, the ids of the rows whose eligible date span overlaps the window, as the stored index does."""
+
+        def overlaps(row: Transaction) -> bool:
+            first, last = transaction_eligible_date_span(row, authority=operation)
+            return first <= end and last >= start
+
+        return tuple(sorted(row.transaction_id for row in self._filed(operation) if overlaps(row)))
 
     def load_for_date_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation

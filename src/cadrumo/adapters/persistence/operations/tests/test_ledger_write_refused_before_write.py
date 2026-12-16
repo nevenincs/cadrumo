@@ -137,7 +137,8 @@ class _Profile:
         return TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=self.objects)
 
     def revision(self, *, operation: PinnedAuthorityOperation) -> str:
-        return self.repository().load_revisioned(operation=operation)[1]
+        del operation
+        return self.repository().load_revision()
 
     def store(self, row: Transaction, *, operation: PinnedAuthorityOperation) -> str:
         self.repository().insert_with_secure_object_writes((row,), (), operation=operation)

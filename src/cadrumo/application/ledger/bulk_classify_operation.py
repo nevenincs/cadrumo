@@ -37,14 +37,14 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_e
 from .actions_classification import bulk_classify_from_csv
 from .commit_fence import (
     LedgerCommitAttemptTracker,
+    RowTrackedLedgerTransactionRepository,
     is_guaranteed_prewrite_failure,
     is_refused_before_any_write,
     run_with_ledger_commit_fence,
-    tracked_revision_guarded_repository,
 )
 from .models import BulkClassifyResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
-from .protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
+from .protocols import TransactionRowCoCommitWriterProtocol
 from .read_access import resolve_ledger_request_commit_access
 from .validation_messages import ledger_refusal_messages
 
@@ -135,10 +135,10 @@ def _require_revision_guarded_ports(
     *,
     bucket_id: str,
     operation: PinnedAuthorityOperation,
-) -> RevisionGuardedTransactionCatalogueCoCommitWriterProtocol:
+) -> TransactionRowCoCommitWriterProtocol:
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    if not isinstance(ports.transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        raise InternalInvariantError("CSV classification requires revision-guarded catalogue custody")
+    if not isinstance(ports.transaction_repository, TransactionRowCoCommitWriterProtocol):
+        raise InternalInvariantError("CSV classification requires keyed row persistence")
     return ports.transaction_repository
 
 
@@ -174,7 +174,9 @@ class LedgerBulkClassifyExecutor:
         tracker = LedgerCommitAttemptTracker()
         # The fence keeps the store's id index and one-row writes: the batch resolves its
         # handles and writes its rows by key instead of reading the whole ledger.
-        tracked_ports = replace(ports, transaction_repository=tracked_revision_guarded_repository(repository, tracker))
+        tracked_ports = replace(
+            ports, transaction_repository=RowTrackedLedgerTransactionRepository(repository, tracker)
+        )
 
         def classify() -> BulkClassifyResult:
             # Row refusal reasons cross the worker boundary already rendered.

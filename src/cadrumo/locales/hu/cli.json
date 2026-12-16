@@ -468,6 +468,7 @@
 "cli.app.ledger.rule.apply_dry_run_summary.one": "próba futtatás: %{count} tranzakció kerülne osztályozásra",
 "cli.app.ledger.rule.apply_dry_run_summary.other": "próba futtatás: %{count} tranzakció kerülne osztályozásra",
 "cli.app.ledger.rule.apply_help": "Tárolt osztályozási szabályok alkalmazása az osztályozatlan ACTIVE tranzakciókra.",
+"cli.app.ledger.rule.apply_period_help": "A szabályok csak az ebben az időszakban bevallott tranzakciókra futnak; add meg AEAT-időszakkódként: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok), a --year kapcsolóval együtt. Nélküle minden osztályozatlan tranzakció sorra kerül. A --reaffirm kapcsolóhoz időszak kell.",
 "cli.app.ledger.rule.apply_reaffirm_help": "A kézzel osztályozott tranzakciók újraosztályozása is.",
 "cli.app.ledger.rule.apply_summary": "szabályok: %{rules}, átvizsgálva: %{scanned}, egyezés: %{matched}, kihagyva: %{skipped}, nincs_egyezés: %{no_match}",
 "cli.app.ledger.rule.category_id_help": "Opcionális alkalmazandó kiadási kategória.",
@@ -2559,5 +2560,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c026ce6540070d5223343e45c97f5e875b8c7e18b810dbedc320ab183e50f76e"
+"source_sha256": "5620e3f92663d471d4b37e1e7e5d5dd6936f57e4921ac3b4f7d82d06396f60d5"
 }

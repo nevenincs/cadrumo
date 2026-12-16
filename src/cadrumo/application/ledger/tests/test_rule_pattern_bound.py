@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import IO, Final, cast
+from typing import IO, Final, cast, override
 from uuid import UUID
 
 import pytest
@@ -59,6 +59,7 @@ from ..rule_trial_operation import (
     LedgerRuleTrialExecutor,
     LedgerRuleTrialRequest,
 )
+from .in_memory_plain_counts import InMemoryPlainCounts
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -134,19 +135,21 @@ class _Rules:
     deleted = False
 
 
-class _Movements:
+class _Movements(InMemoryPlainCounts):
     """Holds rows; any write fails the test, since a refused scan must not reach one."""
 
     def __init__(self, *rows: Transaction) -> None:
         self.bucket_id = str(_PROFILE)
         self._rows = {row.transaction_id: row for row in rows}
 
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         return TransactionCatalogue(transactions=self._rows)
 
     def load_by_ids(self, transaction_ids: tuple[str, ...], *, operation: PinnedAuthorityOperation) -> SimpleNamespace:
         return SimpleNamespace(transactions={item: self._rows[item] for item in transaction_ids})
 
+    @override
     def load_date_page(
         self,
         start: date,
@@ -176,6 +179,7 @@ def _ports(movements: _Movements, operation: object) -> LedgerActionPorts:
         SimpleNamespace(
             operation=operation,
             transaction_repository=movements,
+            state_tally_reader=movements,
             invoice_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
             work_unit_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
             calculation_repository=SimpleNamespace(bucket_id=str(_PROFILE)),
@@ -414,7 +418,10 @@ def test_the_plan_finds_what_row_by_row_matching_found_over_a_table_of_rules(
         rule_repository=_Rules(*rules),
         operation=operation,
     )
-    expected = _row_by_row(rows, rules)
+    # The scan reads the unprocessed rows in filing-date then id order, as the classification index pages them.
+    expected = _row_by_row(
+        tuple(sorted(rows, key=lambda row: (transaction_filing_date(row), row.transaction_id))), rules
+    )
     assert [(row.transaction_id, row.matched_rule_id) for row in plan.matches] == expected
     assert plan.no_match == len(rows) - len(expected)
     assert plan.rules_evaluated == len(rules)

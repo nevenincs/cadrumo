@@ -15,21 +15,24 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import override
 
 import pytest
 
+from ....core.external_constants import CLASSIFIED_BY_MANUAL
+from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.classification_rule import LedgerClassificationRule
-from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.errors import ClassificationRuleError
 from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.usage_ratios.model import UsageRatioProfile
+from .. import actions_classification
 from ..action_ports import LedgerActionPorts
 from ..actions_classification import (
     ClassificationRulePlan,
@@ -37,6 +40,7 @@ from ..actions_classification import (
     apply_classification_rule_match,
     plan_classification_rules,
 )
+from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..rule_repository import LedgerClassificationRuleRepositoryProtocol
 from .action_port_fakes import (
     EmptyCalculationRepository,
@@ -77,13 +81,15 @@ class ClassificationScenario:
 
     def __init__(self, transactions: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         self.rule_repository = _InMemoryRuleRepository()
+        repository = InMemoryTransactionRepository(
+            bucket_id=BUCKET,
+            catalogue=transactions,
+            permit_secure_object_writes=True,
+        )
         self.ports = LedgerActionPorts(
             operation=operation,
-            transaction_repository=InMemoryTransactionRepository(
-                bucket_id=BUCKET,
-                catalogue=transactions,
-                permit_secure_object_writes=True,
-            ),
+            transaction_repository=repository,
+            state_tally_reader=repository,
             bucket_event_repository=InMemoryEventRepository(),
             invoice_repository=EmptyInvoiceRepository(bucket_id=BUCKET),
             attachment_store=InMemoryAttachmentStore(),
@@ -95,11 +101,22 @@ class ClassificationScenario:
         )
 
 
-def transaction(*, provider_id: str, description: str) -> Transaction:
+_BOOKED = date(2024, 4, 10)
+
+
+def transaction(
+    *,
+    provider_id: str,
+    description: str,
+    booked: date = _BOOKED,
+    classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED,
+    classified_by: str | None = None,
+    lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
+) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
-        booked_date=date(2024, 4, 10),
-        value_date=date(2024, 4, 10),
+        booked_date=booked,
+        value_date=booked,
         amount=Decimal("10.00"),
         currency="EUR",
         counterparty="Supplier SL",
@@ -118,11 +135,13 @@ def transaction(*, provider_id: str, description: str) -> Transaction:
         {
             "raw": raw,
             "direction": TransactionDirection.OUTGOING,
-            "business_classification": BusinessClassification.NOT_YET_PROCESSED,
+            "business_classification": classification,
+            "lifecycle_state": lifecycle_state,
             "source_jurisdiction": "ES",
             "group_label": None,
             "created_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
             "modified_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            **({} if classified_by is None else {"classified_by": classified_by}),
         }
     )
 
@@ -315,3 +334,117 @@ def test_the_rule_writer_stores_nothing_a_classification_write_could_not_carry_o
             bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
         )
         assert plan.rules_evaluated == 0
+
+
+_SECOND_QUARTER = Period.from_year_and_code(_BOOKED.year, "2T")
+_OTHER_QUARTER_DAY = _SECOND_QUARTER.end_date + timedelta(days=40)
+
+
+def _period_ledger() -> tuple[Transaction, ...]:
+    """Unprocessed and hand-classified rows inside the second quarter and after it, and an archived classified one."""
+    return (
+        transaction(provider_id="in-new", description="OFFICE SUPPLIES LTD"),
+        transaction(provider_id="out-new", description="OFFICE CHAIR", booked=_OTHER_QUARTER_DAY),
+        transaction(
+            provider_id="in-hand",
+            description="OFFICE LUNCH",
+            classification=BusinessClassification.PERSONAL,
+            classified_by=CLASSIFIED_BY_MANUAL,
+        ),
+        transaction(
+            provider_id="out-hand",
+            description="OFFICE TRIP",
+            booked=_OTHER_QUARTER_DAY,
+            classification=BusinessClassification.PERSONAL,
+            classified_by=CLASSIFIED_BY_MANUAL,
+        ),
+        transaction(
+            provider_id="in-archived",
+            description="OFFICE OLD",
+            classification=BusinessClassification.PERSONAL,
+            classified_by=CLASSIFIED_BY_MANUAL,
+            lifecycle_state=TransactionLifecycleState.ARCHIVED,
+        ),
+    )
+
+
+def test_a_run_over_a_period_scans_and_skips_only_the_rows_filed_in_it(operation: PinnedAuthorityOperation) -> None:
+    """The skipped count comes from the plain tally, yet means what counting the rows meant."""
+    with _stored(*_period_ledger()) as scenario:
+        everywhere = plan_classification_rules(
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
+        )
+        in_quarter = plan_classification_rules(
+            bucket_id=BUCKET,
+            period=_SECOND_QUARTER,
+            ports=scenario.ports,
+            rule_repository=scenario.rule_repository,
+            operation=operation,
+        )
+
+    assert (everywhere.transactions_scanned, everywhere.skipped_already_classified) == (2, 2)
+    assert (in_quarter.transactions_scanned, in_quarter.skipped_already_classified) == (1, 1)
+
+
+def test_reaffirm_without_a_period_is_refused(operation: PinnedAuthorityOperation) -> None:
+    """Rows classified by hand are found only by reading rows, so the run needs a period to read."""
+    with _stored(*_period_ledger()) as scenario, pytest.raises(LedgerSelectionNeedsPeriodError):
+        plan_classification_rules(
+            bucket_id=BUCKET,
+            reaffirm=True,
+            ports=scenario.ports,
+            rule_repository=scenario.rule_repository,
+            operation=operation,
+        )
+
+
+def test_reaffirm_over_a_period_takes_its_unprocessed_and_hand_classified_rows(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    with _stored(*_period_ledger()) as scenario:
+        add_classification_rule(
+            bucket_id=BUCKET,
+            description_pattern="OFFICE",
+            classification=BusinessClassification.BUSINESS,
+            actor="operator",
+            rule_repository=scenario.rule_repository,
+        )
+        plan = plan_classification_rules(
+            bucket_id=BUCKET,
+            reaffirm=True,
+            period=_SECOND_QUARTER,
+            ports=scenario.ports,
+            rule_repository=scenario.rule_repository,
+            operation=operation,
+        )
+        expected = {
+            row.transaction_id for row in _period_ledger() if row.raw.provider_transaction_id in {"in-new", "in-hand"}
+        }
+
+    assert (plan.transactions_scanned, plan.skipped_already_classified) == (2, 0)
+    assert {row.transaction_id for row in plan.matches} == expected
+
+
+def test_a_run_reads_every_page_of_unprocessed_rows(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scope is gathered a page at a time; no row is lost where one page ends and the next begins."""
+    monkeypatch.setattr(actions_classification, "_RULE_SCOPE_PAGE_ROWS", 2)
+    rows = tuple(
+        transaction(provider_id=f"row-{index}", description="OFFICE", booked=_BOOKED.replace(day=day))
+        for index, day in enumerate((1, 2, 2, 3, 4))
+    )
+    with _stored(*rows) as scenario:
+        add_classification_rule(
+            bucket_id=BUCKET,
+            description_pattern="OFFICE",
+            classification=BusinessClassification.BUSINESS,
+            actor="operator",
+            rule_repository=scenario.rule_repository,
+        )
+        plan = plan_classification_rules(
+            bucket_id=BUCKET, ports=scenario.ports, rule_repository=scenario.rule_repository, operation=operation
+        )
+
+    assert plan.transactions_scanned == len(rows)
+    assert {row.transaction_id for row in plan.matches} == {row.transaction_id for row in rows}

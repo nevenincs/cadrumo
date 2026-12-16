@@ -5409,7 +5409,6 @@
 "ledger.actividad_asset.errors.research_development_free_excludes_buildings": "A K+F szabad értékcsökkenés nem terjed ki épületekre (LIS 12.3.b cikk).",
 "ledger.actividad_asset.errors.research_development_free_table_class_required": "Az anyagi K+F szabad értékcsökkenéshez táblázati osztály szükséges.",
 "ledger.actividad_asset.errors.residual_value_not_below_basis": "A maradványértéknek kisebbnek kell lennie az értékcsökkenési alapnál.",
-"ledger.actividad_asset.errors.revision_begins_after_tax_year": "A rendelkezésre álló Modelo 100 kiadás a(z) %{tax_year}. adóév után kezdődik.",
 "ledger.actividad_asset.errors.revision_first_cannot_supersede": "Egy eszköz első változata nem válthat le másik változatot.",
 "ledger.actividad_asset.errors.revision_requires_superseded": "A későbbi változatnak meg kell neveznie a lecserélt változatot.",
 "ledger.actividad_asset.errors.schedule_authority_election_mismatch": "Ez megváltozott, mióta megnyitottad. Frissíts, és próbáld újra.",
@@ -10937,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7c63b0fddbb3d530b86a321b10faff10f7c25b2527b0986310b0784ea248440e"
+"source_sha256": "ebf8bd389c05d64d88eab6e52ac048536438bfa497505a55109e33144119ae0e"
 }

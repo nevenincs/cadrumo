@@ -62,7 +62,7 @@ def _target(year: int) -> WorkUnit:
 
 
 def _evidence(
-    source_year: int, *, outside_envelope: bool, blocker: CrossPeriodCleanStateBlocker | None = None
+    source_year: int, *, blocker: CrossPeriodCleanStateBlocker | None = None
 ) -> CrossPeriodDependencyEvidence:
     return CrossPeriodDependencyEvidence(
         requirement=CrossPeriodDependencyRequirement(
@@ -74,7 +74,6 @@ def _evidence(
             origin_ids=(_BINDING,),
             legal_refs=("rd-439-2007:art-110",),
             source_refs=("aeat-modelo-130-instrucciones",),
-            source_outside_envelope=outside_envelope,
         ),
         blockers=(CrossPeriodCleanStateBlocker.MISSING_OBSERVATION if blocker is None else blocker,),
     )
@@ -96,7 +95,9 @@ def _door(evidence: CrossPeriodDependencyEvidence, target: WorkUnit) -> CrossPer
 def test_the_statement_door_resolves_at_every_leaf_and_leaves_only_the_figure_to_the_filer(leaf: str) -> None:
     floor = filing_year_envelope().floor
     target = _target(floor)
-    scenario, arguments, alternatives = _door(_evidence(floor - 1, outside_envelope=True), target)
+    scenario, arguments, alternatives = _door(
+        _evidence(floor - 1, blocker=CrossPeriodCleanStateBlocker.HELD_SOURCE_SET_ASIDE), target
+    )
 
     assert alternatives == ()
     failure = build_modelo_precondition_failure_for_scenario(
@@ -140,9 +141,9 @@ def test_a_door_that_is_not_a_statement_leaves_nothing_to_the_filer() -> None:
     assert cross_period_door_operator_arguments("unclean") == ()
 
 
-def test_a_source_the_envelope_admits_keeps_its_own_door_and_names_no_statement() -> None:
+def test_an_absent_source_whose_statement_is_not_admitted_keeps_its_own_door_and_names_no_statement() -> None:
     floor = filing_year_envelope().floor
-    scenario, _, _ = _door(_evidence(floor, outside_envelope=False), _target(floor + 1))
+    scenario, _, _ = _door(_evidence(floor), _target(floor + 1))
 
     assert scenario != "attest_prior_value"
 
@@ -190,7 +191,7 @@ def _attestable_failure(leaf: str, blocker: CrossPeriodCleanStateBlocker) -> Mod
     floor = filing_year_envelope().floor
     target = _target(floor + 1)
     door = _door(
-        _evidence(floor, outside_envelope=False, blocker=blocker).model_copy(update={"attestation_admitted": True}),
+        _evidence(floor, blocker=blocker).model_copy(update={"attestation_admitted": True}),
         target,
     )
     return build_modelo_precondition_failure_for_scenario(

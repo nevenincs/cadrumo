@@ -104,11 +104,11 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.casilla_membership import text_family_casilla_ids
-from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
-from cadrumo.domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
+from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
+from cadrumo.domain.calculations.registry.tests.published_authority import assert_projected_outside_support
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
 from cadrumo.domain.identifiers import canonical_decimal_string
 from cadrumo.domain.user_profile.values import UserProfileFact

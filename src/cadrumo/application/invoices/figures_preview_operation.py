@@ -523,7 +523,7 @@ def _preview_invoice_figures(
         input_digest=digest,
         on_date=on_date,
         on_date_source=on_date_source,
-        rate_slots=() if slots is None else tuple(project_slot(slot) for slot in slots),
+        rate_slots=tuple(project_slot(slot) for slot in slots),
         lines=project_lines(request, lines),
         totals=project_totals(invoice),
         retention=project_retention(invoice),

@@ -187,8 +187,14 @@ def _check_period(
     """Preflight one period over its own rows and find the one-sided links among them and the linked movements."""
     repository = ports.transaction_reader
     # A period without a date span files no row; the preflight reports it as unsupported.
+    # The check is the explicit re-validation of stored rows: the period's rows are named
+    # by the plain date index and decoded once, with every admission check, so a stored
+    # row the ordinary read accepts but full validation refuses stops the check.
     rows = (
-        repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window
+        repository.load_fully_validated_by_ids(
+            repository.transaction_ids_in_window(period.start_date, period.end_date, operation=operation),
+            operation=operation,
+        )
         if period.has_date_span()
         else TransactionCatalogue()
     )

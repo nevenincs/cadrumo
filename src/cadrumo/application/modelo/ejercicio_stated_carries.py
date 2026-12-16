@@ -179,9 +179,7 @@ def statements_over_held_returns(
         period=work_unit.period.registry_token,
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    declared = frozenset(
-        declared_attestable_carry_requirements(snapshot, support=operation.supported_filing_years())
-    ).intersection(stated_binding_ids)
+    declared = frozenset(declared_attestable_carry_requirements(snapshot)).intersection(stated_binding_ids)
     if not declared:
         return frozenset[BindingId]()
     open_carries = attestable_carry_sources(

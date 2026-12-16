@@ -158,32 +158,6 @@ class TransactionCatalogueCoCommitWriterProtocol(TransactionCatalogueRepositoryP
 
 
 @runtime_checkable
-class RevisionGuardedTransactionCatalogueCoCommitWriterProtocol(
-    TransactionCatalogueCoCommitWriterProtocol,
-    Protocol,
-):
-    """Optional whole-catalogue snapshot/CAS capability for multi-row mutations."""
-
-    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-        """Return one decoded catalogue bounded by a stable whole-catalogue revision."""
-        ...
-
-    def save_if_revision_with_secure_object_writes(
-        self,
-        catalogue: TransactionCatalogue,
-        *,
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-        operation: PinnedAuthorityOperation,
-    ) -> None:
-        """Atomically persist only if the full loaded snapshot still matches.
-
-        Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
-        """
-        ...
-
-
-@runtime_checkable
 class TransactionInsertWriterProtocol(Protocol):
     """Optional capability to add transactions without reading the stored ledger.
 
@@ -236,8 +210,8 @@ class TransactionRowWriterProtocol(Protocol):
 
     A repository offering it resolves an id prefix through its id index and
     removes one opened row at a cost that does not depend on how many
-    transactions the ledger holds. A repository without it is read and written
-    through a loaded catalogue.
+    transactions the ledger holds. A ledger mutation that names its rows
+    requires it: no mutation reads or rewrites the whole ledger.
     """
 
     def transaction_ids_with_prefix(self, prefix: str, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
@@ -298,12 +272,12 @@ class TransactionRowWriterProtocol(Protocol):
 
 
 @runtime_checkable
-class RevisionGuardedTransactionRowWriterProtocol(
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+class TransactionRowCoCommitWriterProtocol(
+    TransactionCatalogueCoCommitWriterProtocol,
     TransactionRowWriterProtocol,
     Protocol,
 ):
-    """A revision-guarded catalogue port that also addresses and writes one stored row."""
+    """A co-commit catalogue port that addresses and writes the stored rows a mutation names."""
 
 
 @runtime_checkable
@@ -361,9 +335,8 @@ __all__ = [
     "InvoiceCatalogueCoCommitWriterProtocol",
     "ParsedLedgerRowProtocol",
     "ProviderValidationProtocol",
-    "RevisionGuardedTransactionCatalogueCoCommitWriterProtocol",
-    "RevisionGuardedTransactionRowWriterProtocol",
     "TransactionCatalogueCoCommitWriterProtocol",
     "TransactionInsertWriterProtocol",
+    "TransactionRowCoCommitWriterProtocol",
     "TransactionRowWriterProtocol",
 ]

@@ -8,18 +8,18 @@ from decimal import Decimal
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
+from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
 from ..binding_temporal import TargetPeriods
-from ..tests.published_authority import assert_projected_outside_support
-from ..schema_references import TemporalProjectionDirection
-from .....core.authority_grade import RegistryAuthorityGrade
 from ..formula_runtime import calculate_registry_snapshot
 from ..relations import relation_prefill_bindings_for_period, relation_source_requirements
 from ..schema import ModeloDefinition
 from ..schema_catalogues import RegistryCatalogues
 from ..schema_input_kind import InputKind
+from ..schema_references import TemporalProjectionDirection
 from ..schema_surfaces import CasillaDefinition
+from ..tests.published_authority import assert_projected_outside_support
 from .authored_editions import authored_revisions, newest_authored_edition
 from .published_authority import (
     PublishedGovernedFactSource,

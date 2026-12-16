@@ -1,25 +1,24 @@
-"""Executor harness for operations that commit through a full-catalogue revision guard."""
+"""Executor harness for operations that resolve by the id index and commit the rows they read."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from contextlib import asynccontextmanager
-from datetime import date
 from types import SimpleNamespace
 from typing import Any, cast, override
 from uuid import UUID
 
-import pytest
 from pydantic import BaseModel
 
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....core.secure_object_write import SecureObjectWrite
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...operations.owner import OperationExecutorContext
 from ..action_ports import LedgerActionPorts
-from ..persistence_ports import LedgerPersistenceConflictError
-from ..protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
+from ..protocols import TransactionRowWriterProtocol
 
 
 class _Events:
@@ -43,17 +42,18 @@ class _Operands:
         return self._result_ref
 
 
-class FullCatalogueCommitHarness:
-    """Ports, context and recorders for an executor that must commit under one fresh revision.
+class RowCommitHarness:
+    """Ports, context and recorders for an executor that must read and write named rows only.
 
-    The unguarded repository paths refuse, so a pass proves the executor used the
-    revision-guarded writer inside its irreversible section.
+    Every whole-catalogue read and write refuses, so a pass proves the executor
+    resolved its handles through the id index inside its irreversible section
+    and handed the action the row-writing repository itself.
     """
 
     def __init__(self, *, profile_id: UUID, catalogue: TransactionCatalogue, verb: str, result_ref: str) -> None:
         self.in_commit = False
-        self.revision_calls: list[TransactionCatalogue] = []
-        self.guarded_writes: list[str] = []
+        self.prefix_reads: list[str] = []
+        self.keyed_reads: list[tuple[str, ...]] = []
         self.catalogue = catalogue
         self.events = _Events()
         self.operands = _Operands(result_ref)
@@ -76,6 +76,8 @@ class FullCatalogueCommitHarness:
     def _build_repository(self, profile_id: UUID, verb: str) -> object:
         harness = self
         catalogue = self.catalogue
+        whole = f"{verb} must not read or write the whole ledger"
+        by_rows = f"{verb} commits through its guarded row write"
 
         class TransactionRepository(InMemoryLedgerReads):
             bucket_id = str(profile_id)
@@ -87,18 +89,26 @@ class FullCatalogueCommitHarness:
             def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
                 return catalogue
 
-            def load_by_ids(
-                self, _transaction_ids: object, *, operation: PinnedAuthorityOperation
-            ) -> TransactionCatalogue:
-                return catalogue
+            @override
+            def transaction_ids_with_prefix(
+                self, prefix: str, *, operation: PinnedAuthorityOperation
+            ) -> tuple[str, ...]:
+                assert harness.in_commit
+                harness.prefix_reads.append(prefix)
+                return super().transaction_ids_with_prefix(prefix, operation=operation)
 
-            def partition_by_date_range(
-                self, _start: date, _end: date, *, operation: PinnedAuthorityOperation
-            ) -> object:
-                raise AssertionError(f"{verb} should use the full revisioned catalogue")
+            def load_by_ids(
+                self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+            ) -> TransactionCatalogue:
+                assert harness.in_commit
+                named = tuple(sorted(transaction_ids))
+                harness.keyed_reads.append(named)
+                return catalogue_from_loaded_transactions(
+                    row for row in catalogue.transactions.values() if row.transaction_id in named
+                )
 
             def save(self, _catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
-                raise AssertionError(f"{verb} must use its full-catalogue revision guard")
+                raise AssertionError(whole)
 
             def save_with_secure_object_writes(
                 self,
@@ -107,7 +117,7 @@ class FullCatalogueCommitHarness:
                 *,
                 operation: PinnedAuthorityOperation,
             ) -> None:
-                raise AssertionError(f"{verb} must use its full-catalogue revision guard")
+                raise AssertionError(whole)
 
             def replace_if_current_with_secure_object_writes(
                 self,
@@ -117,40 +127,44 @@ class FullCatalogueCommitHarness:
                 *,
                 operation: PinnedAuthorityOperation,
             ) -> None:
-                raise AssertionError(f"{verb} must use its full-catalogue revision guard")
+                raise AssertionError(by_rows)
 
-            def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[TransactionCatalogue, str]:
-                assert harness.in_commit
-                harness.revision_calls.append(catalogue)
-                return catalogue, "revision-one"
-
-            def save_if_revision_with_secure_object_writes(
+            def replace_link_if_current_with_secure_object_writes(
                 self,
-                _new_catalogue: TransactionCatalogue,
+                _current: Transaction,
+                _replacement: Transaction,
+                _extra_writes: tuple[SecureObjectWrite, ...],
                 *,
-                expected_revision_id: str,
-                extra_writes: tuple[SecureObjectWrite, ...],
                 operation: PinnedAuthorityOperation,
             ) -> None:
-                assert harness.in_commit
-                assert extra_writes == ()
-                harness.guarded_writes.append(expected_revision_id)
+                raise AssertionError(by_rows)
+
+            def replace_rows_if_current_with_secure_object_writes(
+                self,
+                _opened: Sequence[Transaction],
+                _written: Sequence[Transaction],
+                _extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                operation: PinnedAuthorityOperation,
+            ) -> None:
+                raise AssertionError("the canonical action is replaced in these tests")
+
+            def remove_if_current_with_secure_object_writes(
+                self,
+                _current: Transaction,
+                _extra_writes: tuple[SecureObjectWrite, ...],
+                *,
+                operation: PinnedAuthorityOperation,
+            ) -> None:
+                raise AssertionError(by_rows)
 
         return TransactionRepository()
 
-    def exercise_pinned_commit(self, ports: LedgerActionPorts, *, operation: PinnedAuthorityOperation) -> None:
-        """Assert the action received a pinned guard and commit through it once."""
+    def require_row_writer(self, ports: LedgerActionPorts) -> None:
+        """Assert the action runs in the commit section with the row-writing repository itself."""
         assert self.in_commit
-        pinned = cast(RevisionGuardedTransactionCatalogueCoCommitWriterProtocol, ports.transaction_repository)
-        assert pinned is not self.repository
-        pinned_catalogue, pinned_revision = pinned.load_revisioned(operation=operation)
-        assert pinned_catalogue is self.catalogue
-        assert pinned_revision == "revision-one"
-        with pytest.raises(LedgerPersistenceConflictError):
-            pinned.save(self.catalogue, operation=operation)
-        pinned.save_if_revision_with_secure_object_writes(
-            self.catalogue, expected_revision_id=pinned_revision, extra_writes=(), operation=operation
-        )
+        assert ports.transaction_repository is self.repository
+        assert isinstance(ports.transaction_repository, TransactionRowWriterProtocol)
 
     def context(self, definition_id: str) -> OperationExecutorContext:
         """Return an executor context whose irreversible section marks the commit window."""

@@ -80,7 +80,7 @@ def _refuse_whole_ledger_reads(repository: TransactionCatalogueRepository, monke
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("resolving a superseded id read the whole stored ledger")
 
-    for reader in ("load", "load_revisioned", "load_fully_validated", "_load_catalogue", "_load_index_ids"):
+    for reader in ("iter_filed_pages", "_load_catalogue", "_load_index_ids"):
         monkeypatch.setattr(repository, reader, refuse)
 
 
