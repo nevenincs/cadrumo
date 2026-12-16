@@ -440,7 +440,7 @@ def _stored_disability_value(
     raw: str | None,
     *,
     index: int,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> int | None:
     """Read the stored disability grade, refusing a non-whole or unsupported governed value."""
     if raw is not None and not is_plain_whole_number(raw.strip()):
