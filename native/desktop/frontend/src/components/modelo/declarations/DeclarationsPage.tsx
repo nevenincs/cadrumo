@@ -533,8 +533,11 @@ export function DeclarationsPage({
       ownedMemory.returnTo = key;
       onOpen(row.work_unit_id);
     } else if (action === "aeat") setAeatRow(row);
-    else if (action === "help") setHelp(row);
-    else if (action === "start")
+    else if (action === "help") {
+      setHelp(row);
+      if (panes.end && !panes.end.open)
+        panes.end.control.setOpen(!panes.end.open);
+    } else if (action === "start")
       setCreating({
         modelo: row.modelo,
         period:
