@@ -74,6 +74,11 @@ _LITERAL_NON_PROFILE_EXCLUSIONS = (
         "warning metadata",
     ),
     _ProfileShapeExclusion(
+        "src/cadrumo/application/user_profile/tests/test_option_b_user_profile_services.py",
+        "test_completeness_and_filing_baseline_work_with_explicit_authority_outside_scope",
+        "completeness-reader input that must still report the unanswered IVA axes",
+    ),
+    _ProfileShapeExclusion(
         "src/cadrumo/application/user_profile/tests/test_profile_key_schema_required_parity.py",
         None,
         "schema-divergence metadata",
