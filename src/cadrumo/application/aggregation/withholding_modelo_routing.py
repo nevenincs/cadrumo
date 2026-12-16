@@ -58,7 +58,7 @@ def _routing(authority: GovernedFactSource | None = None) -> FormCodes:
     )
 
 
-def periodic_withholding_modelos(*, authority: GovernedFactSource | None = None) -> tuple[str, ...]:
+def periodic_withholding_modelos(*, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the periodic withholding modelos captured withholding is placed in."""
     return _routing(authority).ordered_codes("periodic.modelos")
 

@@ -152,13 +152,15 @@ class ModeloAggregateProjection(BaseModel):
         return self
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate periodic withholding window and annual-detail exclusivity against ``authority``."""
+        """Validate that exactly a periodic withholding aggregate carries a window, and no annual detail."""
         selected = require_explicit_authority(authority, subject="ModeloAggregateProjection")
         if self.outcome != "aggregated":
             return self
         periodic_modelos = periodic_withholding_modelos(authority=selected)
         if self.modelo in periodic_modelos and self.withholding_window is None:
             raise ValueError("withholding aggregate requires its exact window readback")
+        if self.modelo not in periodic_modelos and self.withholding_window is not None:
+            raise ValueError("only a periodic withholding aggregate carries a withholding window")
         has_rows = bool(self.clave_breakdown) or bool(self.absent_source_families)
         if self.modelo in periodic_modelos and (has_rows or self.calculation_revision_id is not None):
             raise ValueError("periodic withholding aggregate cannot carry annual detail metadata")

@@ -288,7 +288,7 @@ class ModeloAggregateExecutor:
                 ports.withholding_observation_service.read_window(
                     WithholdingWindowScope(modelo=command.modelo, period=command.period)
                 )
-                if command.modelo in periodic_withholding_modelos()
+                if command.modelo in periodic_withholding_modelos(authority=operation)
                 else None
             )
             command, invoice_findings = self._withholding_command(command, window_state, ports, operation)
@@ -383,9 +383,9 @@ class ModeloAggregateExecutor:
         withholding store. Every other modelo is an annual summary composed from
         stored windows, so it aggregates exactly what its calculation reads.
         """
-        if command.modelo in periodic_withholding_modelos() or not RetencionesAggregationSourceResolver.supports_modelo(
-            command.modelo
-        ):
+        if command.modelo in periodic_withholding_modelos(
+            authority=operation
+        ) or not RetencionesAggregationSourceResolver.supports_modelo(command.modelo):
             return None
         return load_calculation_withholding_rows(
             command.modelo,

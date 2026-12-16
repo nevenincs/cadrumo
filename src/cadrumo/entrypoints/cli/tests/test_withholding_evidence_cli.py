@@ -224,13 +224,6 @@ def test_modelo_aggregate_module_no_longer_exposes_direct_retencion_persistence(
         assert not hasattr(modelo_aggregate_commands, f"_{helper}")
 
 
-def test_modelo_aggregate_reads_the_capital_window_back() -> None:
-    """Modelo 123's window is only read back here; its invoice refusal belongs to the capture operation."""
-    from .. import modelo_aggregate_commands
-
-    assert "123" in modelo_aggregate_commands.periodic_withholding_modelos()
-
-
 def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFactSource) -> None:
     """Public rent capture cannot create periodic evidence that strands Modelo 180."""
     invoice = _invoice(authority=operation)

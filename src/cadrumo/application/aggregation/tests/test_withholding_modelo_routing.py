@@ -42,9 +42,9 @@ def _declared() -> dict[str, str]:
         return dict(resolve_form_codes("withholding-modelo-routing", authority=operation).entries)
 
 
-def test_each_route_a_consumer_reads_is_the_declared_entry() -> None:
+def test_each_route_a_consumer_reads_is_the_declared_entry(_pinned_authority: PinnedAuthorityOperation) -> None:
     declared = _declared()
-    assert ",".join(periodic_withholding_modelos()) == declared["periodic.modelos"]
+    assert ",".join(periodic_withholding_modelos(authority=_pinned_authority)) == declared["periodic.modelos"]
     for kind in WithholdingIncomeKind:
         assert modelo_for_income_kind(kind) == declared.get(f"income_kind.{kind.value}")
 
@@ -59,8 +59,8 @@ def test_evidence_scopes_follow_the_routes_of_the_kinds_they_prove(_pinned_autho
     }
 
 
-def test_every_routed_modelo_is_periodic_and_published() -> None:
-    periodic = set(periodic_withholding_modelos())
+def test_every_routed_modelo_is_periodic_and_published(_pinned_authority: PinnedAuthorityOperation) -> None:
+    periodic = set(periodic_withholding_modelos(authority=_pinned_authority))
     routed = {modelo_for_income_kind(kind) for kind in WithholdingIncomeKind} - {None}
     assert routed
     assert routed <= periodic
@@ -74,8 +74,13 @@ def test_a_modelo_no_route_names_reads_its_own_window() -> None:
     assert annual_source_observations_modelo("no-such-form") is None
 
 
-def test_each_annual_route_draws_on_a_periodic_modelo() -> None:
-    periodic = set(periodic_withholding_modelos())
+def test_modelo_123_capital_withholding_is_a_periodic_window(_pinned_authority: PinnedAuthorityOperation) -> None:
+    """Modelo 123's window is read back by the aggregate operation; its invoice refusal belongs to the capture."""
+    assert "123" in periodic_withholding_modelos(authority=_pinned_authority)
+
+
+def test_each_annual_route_draws_on_a_periodic_modelo(_pinned_authority: PinnedAuthorityOperation) -> None:
+    periodic = set(periodic_withholding_modelos(authority=_pinned_authority))
     declared = _declared()
     annual = [key.rsplit(".", 1)[1] for key in declared if key.startswith("annual.periodic_percepciones.")]
     annual += [key.rsplit(".", 1)[1] for key in declared if key.startswith("annual.capital_disclosure_retenciones.")]

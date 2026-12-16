@@ -14,9 +14,6 @@ from ...application.aggregation.invoice_retencion import (
 )
 from ...application.aggregation.ledger_payment_withholding import LedgerPaymentWithholdingEvidenceRequest
 from ...application.aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
-from ...application.aggregation.withholding_modelo_routing import (
-    periodic_withholding_modelos,
-)
 from ...application.modelo.aggregate_projection import (
     ModeloAggregateGenerationAudit,
     ModeloAggregateProjection,
@@ -102,7 +99,6 @@ def _aggregate_operation_result(projection: ModeloAggregateProjection) -> Modelo
     ):
         raise ValueError("registered modelo aggregate omitted its summary fields")
     window = projection.withholding_window
-    _require_aggregate_window(projection, window)
     audit = None if window is None else window.generation_audit
     return ModeloAggregateResult(
         modelo=ModeloCode(projection.modelo),
@@ -347,15 +343,6 @@ def aggregate_modelo(
         ]
     lines = _aggregate_output_lines(aggregate_result, notices=notices)
     emit_envelope(ctx, command="modelo.aggregate", result=aggregate_result, lines=lines, notices=notices)
-
-
-def _require_aggregate_window(projection: ModeloAggregateProjection, window: ModeloAggregateWindow | None) -> None:
-    """Require a window exactly for the established periodic withholding models."""
-    if projection.modelo in periodic_withholding_modelos():
-        if window is None:
-            raise ValueError("registered modelo aggregate omitted its withholding-window readback")
-    elif window is not None:
-        raise ValueError("registered modelo aggregate returned an unexpected withholding window")
 
 
 def _aggregate_window_payload(

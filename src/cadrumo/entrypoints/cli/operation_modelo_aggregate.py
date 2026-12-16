@@ -11,7 +11,6 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 
 from ...application.aggregation.ledger_payment_withholding import LedgerPaymentWithholdingEvidenceRequest
 from ...application.aggregation.service import PerModeloAggregationCommand
-from ...application.aggregation.withholding_modelo_routing import periodic_withholding_modelos
 from ...application.modelo.aggregate_contracts import (
     MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
     MODELO_AGGREGATE_REFUSAL_CODES,
@@ -129,12 +128,15 @@ def _missing_aggregate_success_payload(projection: ModeloAggregateProjection) ->
     )
 
 
-def _invalid_aggregate_window(projection: ModeloAggregateProjection, expects_window: bool) -> bool:
-    """Correlate the periodic withholding window and its baseline identity."""
+def _invalid_aggregate_window(projection: ModeloAggregateProjection) -> bool:
+    """Refuse a window beside annual detail or without its baseline identity.
+
+    Whether this modelo must carry a window is a registry fact the operation
+    validated under its pinned authority; the client checks only the shape.
+    """
     window = projection.withholding_window
     return bool(
-        (expects_window and (projection.clave_breakdown or projection.absent_source_families))
-        or expects_window != (window is not None)
+        (window is not None and (projection.clave_breakdown or projection.absent_source_families))
         or (
             window is not None
             and (not window.baseline.scope_token or not window.baseline.generation_id or window.generation < 0)
@@ -152,10 +154,9 @@ def _require_aggregate_success(
     expected_effects = (
         {OperationEffect.UPDATED, OperationEffect.NONE} if ledger_payment is not None else {OperationEffect.NONE}
     )
-    expects_window = command.modelo in periodic_withholding_modelos()
     if (
         _missing_aggregate_success_payload(projection)
-        or _invalid_aggregate_window(projection, expects_window)
+        or _invalid_aggregate_window(projection)
         or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
         or completed.effect not in expected_effects
