@@ -54,7 +54,9 @@ def _annual_snapshot_and_rows(
     M303RegimenSimplificadoSnapshot,
 ]:
     scope = M303RegimenSimplificadoScopeDecision(
-        scope=m303_regime_composition_simplified_scope("simplified", effective_date=period.end_date),
+        scope=m303_regime_composition_simplified_scope(
+            "simplified", effective_date=period.end_date, authority=authority
+        ),
     )
     snapshot = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=published_snapshot(

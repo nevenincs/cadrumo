@@ -175,7 +175,7 @@ class M303RegimeCompositionCatalogue:
 def resolve_m303_tax_territory_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303TaxTerritoryCatalogue:
     """Resolve the dated Modelo 303 territory vocabulary and semantics."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
@@ -243,7 +243,7 @@ def resolve_m303_tax_territory_catalogue(
 def resolve_m303_regime_composition_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303RegimeCompositionCatalogue:
     """Resolve the dated Modelo 303 regime-composition vocabulary."""
     entries = resolve_scoped_schema_entries(effective_date=effective_date, authority=authority)
@@ -340,7 +340,7 @@ def m303_tax_territory_state_attribution_ratio(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Decimal:
     """Return the registry-declared State-attribution ratio for one token."""
     catalogue = resolve_m303_tax_territory_catalogue(
@@ -422,7 +422,7 @@ def m303_regime_composition_simplified_scope(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M303RegimenSimplificadoScope:
     """Project the registry-declared simplified-regime scope for a composition."""
     scope = (

@@ -478,7 +478,9 @@ class ModeloFormReceipt(BaseModel):
 
 
 def _instalment_share(modelo: str, period: Period, *, authority: GovernedFactSource) -> Decimal | None:
-    return first_instalment_share(modelo, period_day=calculation_filing_date(period, authority=authority))
+    return first_instalment_share(
+        modelo, period_day=calculation_filing_date(period, authority=authority), authority=authority
+    )
 
 
 def asks_export_elections(modelo: str, period: Period, *, authority: GovernedFactSource) -> bool:

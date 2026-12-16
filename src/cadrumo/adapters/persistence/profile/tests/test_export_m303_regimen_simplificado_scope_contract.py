@@ -120,5 +120,5 @@ def test_export_scope_mapper_rejects_general_evidence_for_a_simplified_profile(
         }
     )
 
-    expected_scope = m303_regimen_simplificado_scope_for_profile(simplified_profile)
+    expected_scope = m303_regimen_simplificado_scope_for_profile(simplified_profile, authority=operation)
     assert filing_facts.regimen_simplificado.scope_decision != expected_scope

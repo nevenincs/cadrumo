@@ -84,7 +84,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_art104_tres_exclusion_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Art104TresExclusionCatalogue:
     """Resolve the complete art. 104.Tres catalogue through facts authority."""
     entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
@@ -146,7 +146,7 @@ def require_art104_tres_exclusion(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Art104TresExclusion:
     """Return one registry-declared opaque token or refuse it."""
     catalogue = resolve_art104_tres_exclusion_catalogue(

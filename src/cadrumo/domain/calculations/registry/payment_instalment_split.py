@@ -44,15 +44,13 @@ def _split_codes(period_day: date, authority: GovernedFactSource | None) -> Form
     return FormCodes(fact_id=_SPLIT_FACT, entries=entries)
 
 
-def two_instalments_declared(modelo: str, *, period_day: date, authority: GovernedFactSource | None = None) -> bool:
+def two_instalments_declared(modelo: str, *, period_day: date, authority: GovernedFactSource) -> bool:
     """Return whether ``modelo``'s positive result in the period holding ``period_day`` may be split in two."""
     codes = _split_codes(period_day, authority)
     return codes is not None and modelo in codes.codes("modelos")
 
 
-def first_instalment_share(
-    modelo: str, *, period_day: date, authority: GovernedFactSource | None = None
-) -> Decimal | None:
+def first_instalment_share(modelo: str, *, period_day: date, authority: GovernedFactSource) -> Decimal | None:
     """Return the share of the amount paid as the first instalment, or ``None`` when no split is declared.
 
     Raises:

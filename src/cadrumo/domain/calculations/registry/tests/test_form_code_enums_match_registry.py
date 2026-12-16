@@ -49,7 +49,7 @@ def test_the_modelo_349_enum_holds_exactly_the_claves_the_calculation_admits(
     day: date,
 ) -> None:
     letters = {member.value for member in IntracomOperationType}
-    assert letters == resolve_counterpart_operation_claves("349", effective_date=day)
+    assert letters == resolve_counterpart_operation_claves("349", effective_date=day, authority=registry_authority)
     keys = resolve_form_codes("detail-m349-m210-catalogues", effective_date=day, authority=registry_authority).codes(
         "m349.operation_keys"
     )

@@ -30,7 +30,7 @@ from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import CasillaId
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.export import derive_export_layouts_from_bindings
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.invoice_bindings import (
     InvoiceObservation,
@@ -70,8 +70,8 @@ def _m347_threshold() -> Decimal:
     return m347_threshold_decimal(resolve_m347_counterparty_annual_threshold(effective_date=_M347_EFFECTIVE_DATE))
 
 
-def _m347_clave_c_threshold() -> Decimal:
-    bucket = resolve_m347_threshold_buckets(effective_date=_M347_EFFECTIVE_DATE).bucket_of("C")
+def _m347_clave_c_threshold(*, authority: GovernedFactSource) -> Decimal:
+    bucket = resolve_m347_threshold_buckets(effective_date=_M347_EFFECTIVE_DATE, authority=authority).bucket_of("C")
     assert bucket.floor_fact is not None
     return m347_threshold_decimal(bucket.floor_fact)
 
@@ -220,7 +220,9 @@ def test_declaration_floor_gates_the_per_row_family_through_the_real_resolver(re
 
 
 @pytest.mark.parametrize("revision_id", _REPOINTED_REVISIONS)
-def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(revision_id: str) -> None:
+def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(
+    revision_id: str, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
     """RD 1065/2007 arts. 32.c/33.4's 300,51 EUR clave-C floor, through the real resolver.
 
     A beneficiary below the clave-C floor produces no row even though the
@@ -238,7 +240,7 @@ def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(revision_id:
             party_tax_id="B11111112",
             party_legal_name="Colegiado Bajo Umbral SL",
             transaction_date=date(_YEAR, 2, 10),
-            total=str(_m347_clave_c_threshold() - Decimal("0.01")),
+            total=str(_m347_clave_c_threshold(authority=_generation_pinned_authority) - Decimal("0.01")),
             operation_clave="C",
         ),
         _observation(
@@ -246,7 +248,7 @@ def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(revision_id:
             party_tax_id="C22222229",
             party_legal_name="Colegiado Sobre Umbral SA",
             transaction_date=date(_YEAR, 6, 15),
-            total=str(_m347_clave_c_threshold() + Decimal("0.01")),
+            total=str(_m347_clave_c_threshold(authority=_generation_pinned_authority) + Decimal("0.01")),
             operation_clave="C",
         ),
         _observation(
@@ -254,7 +256,7 @@ def test_clave_c_uses_its_own_lower_floor_alongside_the_general_one(revision_id:
             party_tax_id="B11111112",
             party_legal_name="Colegiado Bajo Umbral SL",
             transaction_date=date(_YEAR, 3, 1),
-            total=str(_m347_clave_c_threshold() + Decimal("100.00")),
+            total=str(_m347_clave_c_threshold(authority=_generation_pinned_authority) + Decimal("100.00")),
             operation_clave="B",
         ),
     )
@@ -537,7 +539,9 @@ def test_each_counterparty_renders_its_own_country_not_the_first_ones(revision_i
 
 
 @pytest.mark.parametrize("revision_id", _REPOINTED_REVISIONS)
-def test_declarante_totals_count_and_sum_the_emitted_declarado_records(revision_id: str) -> None:
+def test_declarante_totals_count_and_sum_the_emitted_declarado_records(
+    revision_id: str, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
     """Type 1 positions 136-144 and 145-160 summarise the type 2 records actually emitted.
 
     Both designs: the count is the number of declarado records, a declarado
@@ -550,7 +554,9 @@ def test_declarante_totals_count_and_sum_the_emitted_declarado_records(revision_
     """
     revision = _revision(revision_id)
     above_general = (_m347_threshold() + Decimal("1000.00")).quantize(Decimal("0.01"))
-    above_clave_c = (_m347_clave_c_threshold() + Decimal("50.00")).quantize(Decimal("0.01"))
+    above_clave_c = (_m347_clave_c_threshold(authority=_generation_pinned_authority) + Decimal("50.00")).quantize(
+        Decimal("0.01")
+    )
     observations = (
         _observation(
             invoice_id="sale",

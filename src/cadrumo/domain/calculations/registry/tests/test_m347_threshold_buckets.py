@@ -30,6 +30,7 @@ from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..errors import RegistryValidationError
 from ..facts.payloads import MappingFactEntry, MappingFactPayload
 from ..facts.resolution import GovernedFactQuery, ResolvedGovernedFact, ResolvedMappingFact
+from ..governed_fact_scope import GovernedFactSource
 from ..invoice_bindings import InvoiceObservation, resolve_invoice_binding_row_values, resolve_invoice_binding_values
 from ..m347_threshold import (
     M347ThresholdBuckets,
@@ -131,17 +132,19 @@ def _general_floor() -> Decimal:
     return m347_threshold_decimal(resolve_m347_counterparty_annual_threshold(effective_date=_FILING_NEWEST))
 
 
-def _clave_c_floor() -> Decimal:
-    bucket = resolve_m347_threshold_buckets(effective_date=_FILING_NEWEST).bucket_of("C")
+def _clave_c_floor(*, authority: GovernedFactSource) -> Decimal:
+    bucket = resolve_m347_threshold_buckets(effective_date=_FILING_NEWEST, authority=authority).bucket_of("C")
     assert bucket.floor_fact is not None
     return m347_threshold_decimal(bucket.floor_fact)
 
 
-def test_the_scenario_amounts_straddle_the_published_floors() -> None:
+def test_the_scenario_amounts_straddle_the_published_floors(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """Guard the premise every scenario below relies on, read from the facts themselves."""
     general = _general_floor()
     assert Decimal("2000") < general < Decimal("4000")
-    assert _clave_c_floor() < Decimal("500") < general
+    assert _clave_c_floor(authority=_generation_pinned_authority) < Decimal("500") < general
 
 
 def test_entregas_and_adquisiciones_below_the_floor_each_are_not_declared_together() -> None:
@@ -210,7 +213,9 @@ def test_clave_e_below_the_general_floor_is_declared_from_2025() -> None:
     assert declared.count == Decimal("1")
 
 
-def test_clave_e_below_the_general_floor_is_declared_for_2024_on_the_consolidated_reading() -> None:
+def test_clave_e_below_the_general_floor_is_declared_for_2024_on_the_consolidated_reading(
+    _generation_pinned_authority: PinnedAuthorityOperation,
+) -> None:
     """From 2014 the consolidated art. 33.3 relates subvenciones whatever their amount.
 
     The 2011 design still in use for 2024 states a floor; the bucket follows the
@@ -224,24 +229,29 @@ def test_clave_e_below_the_general_floor_is_declared_for_2024_on_the_consolidate
 
     assert declared.rows == frozenset({(_PARTY, "E")})
     assert declared.count == Decimal("1")
-    assert resolve_m347_threshold_buckets(effective_date=_FILING_PRIOR).bucket_of("E").reading_unsettled
+    assert (
+        resolve_m347_threshold_buckets(effective_date=_FILING_PRIOR, authority=_generation_pinned_authority)
+        .bucket_of("E")
+        .reading_unsettled
+    )
 
 
-def test_the_floor_must_be_exceeded_not_reached() -> None:
+def test_the_floor_must_be_exceeded_not_reached(_generation_pinned_authority: PinnedAuthorityOperation) -> None:
     """A bucket landing exactly on the floor is not declared; one cent above it is."""
     floor = _general_floor()
     declarable = m347_declarable_party_buckets(
         {("B00010157", "B"): floor, ("B00015016", "B"): floor + Decimal("0.01")},
         effective_date=_FILING_NEWEST,
+        authority=_generation_pinned_authority,
     )
 
     assert not declarable.admits("B00010157", "B")
     assert declarable.admits("B00015016", "B")
 
 
-def test_the_published_buckets_partition_every_clave() -> None:
+def test_the_published_buckets_partition_every_clave(_generation_pinned_authority: PinnedAuthorityOperation) -> None:
     """Every M347 clave sits in exactly one bucket, and each floor keeps its fact provenance."""
-    buckets = resolve_m347_threshold_buckets(effective_date=_FILING_NEWEST)
+    buckets = resolve_m347_threshold_buckets(effective_date=_FILING_NEWEST, authority=_generation_pinned_authority)
     by_clave = {clave: bucket for bucket in buckets.buckets for clave in bucket.claves}
 
     assert set(by_clave) == {"A", "B", "C", "D", "E", "F", "G"}

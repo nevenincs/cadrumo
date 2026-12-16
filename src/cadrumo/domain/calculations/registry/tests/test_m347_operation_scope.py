@@ -55,17 +55,18 @@ def _generation_pinned_authority() -> Iterator[PinnedAuthorityOperation]:
     ],
 )
 def test_estimacion_objetiva_filers_relate_the_directions_art_32_b_keeps(
-    iva_regime: str,
-    expected: frozenset[InvoiceKind] | None,
+    iva_regime: str, expected: frozenset[InvoiceKind] | None, _generation_pinned_authority: PinnedAuthorityOperation
 ) -> None:
-    scope = resolve_m347_estimacion_objetiva_scope(effective_date=_ON_DATE)
+    scope = resolve_m347_estimacion_objetiva_scope(effective_date=_ON_DATE, authority=_generation_pinned_authority)
 
     assert scope.invoice_kinds_for(irpf_estimation_regime=_objetiva(), iva_regime=IVARegime(iva_regime)) == expected
 
 
 @pytest.mark.parametrize("estimation", ["directa_normal", "directa_simplificada", None])
-def test_a_filer_outside_estimacion_objetiva_is_never_scoped(estimation: str | None) -> None:
-    scope = resolve_m347_estimacion_objetiva_scope(effective_date=_ON_DATE)
+def test_a_filer_outside_estimacion_objetiva_is_never_scoped(
+    estimation: str | None, _generation_pinned_authority: PinnedAuthorityOperation
+) -> None:
+    scope = resolve_m347_estimacion_objetiva_scope(effective_date=_ON_DATE, authority=_generation_pinned_authority)
     regime = None if estimation is None else IrpfEstimationRegime.from_registry(estimation)
 
     assert scope.invoice_kinds_for(irpf_estimation_regime=regime, iva_regime=IVARegime("RECARGO_EQUIVALENCIA")) is None

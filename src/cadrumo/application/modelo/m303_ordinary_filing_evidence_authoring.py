@@ -128,7 +128,7 @@ def author_ordinary_m303_filing_instance_evidence(
     _require_period_in_the_profile_filing_schedule(
         revision=registry_snapshot.revision, taxpayer=taxpayer, period=request.period
     )
-    scope = m303_regimen_simplificado_scope_for_profile(taxpayer)
+    scope = m303_regimen_simplificado_scope_for_profile(taxpayer, authority=operation)
     if not scope.is_not_claimed:
         raise M303FilingEvidenceError(
             "simplified-regime profile requires its unsupported evidence branch",

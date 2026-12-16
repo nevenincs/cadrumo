@@ -236,7 +236,7 @@ def _prepare_verification_profile(
         calculation_repository=repos.calculation,
         filing_repository=repos.filing,
         regimen_simplificado_applies=lambda: m303_regimen_simplificado_annual_summary_applies_to_profile(
-            taxpayer_profile_for_work(profile, authority=operation),
+            taxpayer_profile_for_work(profile, authority=operation), authority=operation
         ),
         operation=operation,
     )

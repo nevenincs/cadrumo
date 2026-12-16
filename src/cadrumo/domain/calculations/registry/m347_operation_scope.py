@@ -71,7 +71,7 @@ class M347EstimacionObjetivaScope:
 def resolve_m347_estimacion_objetiva_scope(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M347EstimacionObjetivaScope:
     """Resolve the filing period's art. 32.b operation scope.
 

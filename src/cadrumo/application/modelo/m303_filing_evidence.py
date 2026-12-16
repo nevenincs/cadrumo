@@ -161,7 +161,7 @@ def _validate_m303_simplified_filing_evidence(
         if profile is None
         else taxpayer_profile_for_work(profile, authority=operation)
     )
-    if regimen.scope_decision != m303_regimen_simplificado_scope_for_profile(taxpayer):
+    if regimen.scope_decision != m303_regimen_simplificado_scope_for_profile(taxpayer, authority=operation):
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(
                 "regimen_scope_profile_divergence",

@@ -67,7 +67,7 @@ def taxpayer_profile_for_work(profile: ModeloWorkProfile | None, *, authority: G
 
 
 def m303_regimen_simplificado_scope_for_profile(
-    profile: TaxpayerProfile,
+    profile: TaxpayerProfile, *, authority: GovernedFactSource
 ) -> M303RegimenSimplificadoScopeDecision:
     """Map the canonical secure IVA profile composition to the closed simplified-regime scope.
 
@@ -89,15 +89,15 @@ def m303_regimen_simplificado_scope_for_profile(
                 {"iva_profile_present": True},
             ),
         )
-    return m303_regimen_simplificado_scope_for_composition(iva_profile.regime_composition)
+    return m303_regimen_simplificado_scope_for_composition(iva_profile.regime_composition, authority=authority)
 
 
 def m303_regimen_simplificado_scope_for_composition(
-    composition: M303RegimeComposition | str,
+    composition: M303RegimeComposition | str, *, authority: GovernedFactSource
 ) -> M303RegimenSimplificadoScopeDecision:
     """Map one registry-projected IVA composition to its registry-projected scope."""
     try:
-        scope = m303_regime_composition_simplified_scope(composition)
+        scope = m303_regime_composition_simplified_scope(composition, authority=authority)
     except RegistryValidationError as exc:
         raise ModeloProfileReadinessError(
             precondition_failure=m303_profile_readiness_failure(
@@ -124,17 +124,19 @@ def m303_regimen_simplificado_annual_summary_applies(
     stated requirements.
     """
     return m303_regimen_simplificado_annual_summary_applies_to_profile(
-        active_taxpayer_profile(work_unit, operation=operation)
+        active_taxpayer_profile(work_unit, operation=operation), authority=operation
     )
 
 
-def m303_regimen_simplificado_annual_summary_applies_to_profile(profile: TaxpayerProfile) -> bool:
+def m303_regimen_simplificado_annual_summary_applies_to_profile(
+    profile: TaxpayerProfile, *, authority: GovernedFactSource
+) -> bool:
     """The same derivation as :func:`m303_regimen_simplificado_annual_summary_applies`, on a loaded profile.
 
     Core types:
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    return not m303_regimen_simplificado_scope_for_profile(profile).is_not_claimed
+    return not m303_regimen_simplificado_scope_for_profile(profile, authority=authority).is_not_claimed
 
 
 def m303_general_regime_claimed(composition: str | None) -> bool:

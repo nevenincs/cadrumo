@@ -68,7 +68,7 @@ _BUCKET_FIELDS: Final = frozenset({"claves", "floor_fact", "declared_regardless_
 
 
 def resolve_counterpart_operation_claves(
-    modelo: str, *, effective_date: date, authority: GovernedFactSource | None = None
+    modelo: str, *, effective_date: date, authority: GovernedFactSource
 ) -> frozenset[str]:
     """Resolve one modelo's operation letters from the pinned filing-period fact.
 
@@ -196,7 +196,7 @@ def m347_threshold_decimal(threshold: ResolvedScalarFact) -> Decimal:
 def resolve_m347_threshold_buckets(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M347ThresholdBuckets:
     """Resolve the filing period's clave buckets and each bucket's floor.
 
@@ -311,7 +311,7 @@ def m347_declarable_party_buckets(
     clave_totals: Mapping[tuple[str, str], Decimal],
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> M347DeclarableSet:
     """Return the (counterparty, bucket) pairs that pass their bucket's floor.
 

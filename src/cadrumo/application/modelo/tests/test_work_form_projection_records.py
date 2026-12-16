@@ -214,7 +214,9 @@ def _saved(
 ) -> CalculationRevision:
     year = snapshot.filing_year
     period = Period.from_year_and_code(year, "2T")
-    scope = M303RegimenSimplificadoScopeDecision(scope=m303_regime_composition_simplified_scope("simplified"))
+    scope = M303RegimenSimplificadoScopeDecision(
+        scope=m303_regime_composition_simplified_scope("simplified", authority=operation)
+    )
     regimen = resolve_m303_regimen_simplificado_snapshot(
         registry_snapshot=snapshot, scope_decision=scope, authority=operation
     )

@@ -1028,8 +1028,7 @@ def _resolve_m303_filing_facts_for_export(
         operation=operation,
     )
     require_m303_regimen_simplificado_scope_matches_profile(
-        filing_facts=filing_facts,
-        workflow_profile=workflow_profile,
+        filing_facts=filing_facts, workflow_profile=workflow_profile, authority=operation
     )
     return filing_facts
 

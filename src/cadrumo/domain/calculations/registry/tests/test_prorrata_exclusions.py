@@ -10,14 +10,15 @@ from __future__ import annotations
 
 import pytest
 
+from ..authority import PinnedAuthorityOperation
 from ..prorrata_exclusions import resolve_art104_tres_exclusion_catalogue
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 
-def test_art_104_tres_exclusion_has_exactly_the_six_law_members() -> None:
+def test_art_104_tres_exclusion_has_exactly_the_six_law_members(operation: PinnedAuthorityOperation) -> None:
     """The registry catalogue carries exactly the six art. 104.Tres exclusions."""
-    catalogue = resolve_art104_tres_exclusion_catalogue()
+    catalogue = resolve_art104_tres_exclusion_catalogue(authority=operation)
     assert {str(member) for member in catalogue.all_exclusions} == {
         "foreign_permanent_establishment",
         "direct_iva_cuotas",
@@ -28,9 +29,9 @@ def test_art_104_tres_exclusion_has_exactly_the_six_law_members() -> None:
     }
 
 
-def test_operator_declared_set_is_the_two_judgment_exclusions() -> None:
+def test_operator_declared_set_is_the_two_judgment_exclusions(operation: PinnedAuthorityOperation) -> None:
     """Only the PE and non-habitual judgment exclusions are operator-declared."""
-    catalogue = resolve_art104_tres_exclusion_catalogue()
+    catalogue = resolve_art104_tres_exclusion_catalogue(authority=operation)
     assert {str(member) for member in catalogue.operator_declared} == {
         "foreign_permanent_establishment",
         "non_habitual_real_estate_or_financial",
