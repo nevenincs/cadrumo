@@ -1551,14 +1551,14 @@ class TransactionCatalogueRepository:
         """Count the stored rows by their plain states, filed in ``[start, end]`` when given, decrypting none.
 
         Each key is a row's lifecycle, review status, classification and
-        direction tokens. ``None`` when the plain tally does not hold every
-        stored row (a store not yet upgraded), so the caller counts decoded
-        rows instead of a short tally.
+        direction tokens. A store whose plain tally does not hold every stored
+        row is refused as needing its upgrade: counting decoded rows instead
+        would cost a read of the whole ledger.
         """
         self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             if not self._tally_is_whole(session):
-                return None
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
             return tally_counts(session, self._bucket_id, start, end)
 
     @translating_transaction_storage_failures
@@ -1567,13 +1567,13 @@ class TransactionCatalogueRepository:
     ) -> tuple[int, ...] | None:
         """Return the filing years of the stored rows in ``lifecycle_state``, ascending, decrypting none.
 
-        ``None`` when the plain tally does not hold every stored row, as
-        :meth:`state_tally` answers, so the caller reads the decoded rows.
+        A store whose plain tally does not hold every stored row is refused,
+        as :meth:`state_tally` refuses it.
         """
         self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             if not self._tally_is_whole(session):
-                return None
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
             return tallied_filing_years(session, self._bucket_id, lifecycle_state=lifecycle_state.value)
 
     def _tally_is_whole(self, session: Connection) -> bool:
@@ -2079,12 +2079,13 @@ class TransactionCatalogueRepository:
         """Return the money totals and fingerprints of the rows filed in ``[start, end]``, decrypting no row.
 
         Both bounds must fall on month edges, or both be ``None`` for the whole
-        ledger. ``None`` when the month objects do not hold exactly the rows the
-        index files in those months, so the caller reads the rows instead.
+        ledger. A store whose month objects do not hold exactly the rows the
+        index files in those months is refused as needing its upgrade, which
+        rebuilds them when the profile is next opened.
         """
         self.require_row_layout(operation=operation)
         if not self._month_totals.is_held():
-            return None
+            raise ProfileStoreNeedsUpgradeError(store="ledger")
         with self._objects.guarded_session_scope() as session:
             days = filed_day_counts(session, self._bucket_id, start, end)
         filed: dict[str, int] = {}
@@ -2092,7 +2093,7 @@ class TransactionCatalogueRepository:
             filed[month_of(day)] = filed.get(month_of(day), 0) + count
         totals, held = self._month_totals.totals(filed)
         if any(held[month] != count for month, count in filed.items()):
-            return None
+            raise ProfileStoreNeedsUpgradeError(store="ledger")
         return totals
 
     def _mark_lineage_of_first_rows(self, session: Connection) -> None:

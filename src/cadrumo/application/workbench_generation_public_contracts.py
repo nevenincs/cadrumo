@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, NonNegativeInt, model_validator
 
 from cadrumo.application.aeat_sync.workspace import (
     AeatSyncAeatObservationState,
@@ -614,7 +614,7 @@ class PublicLedgerWorkspaceProjectionV1(BaseModel):
     bucket_id: str
     areas: tuple[LedgerWorkspaceAreaStateV1, ...]
     entries: tuple[LedgerWorkspaceEntryRefV1, ...]
-    review_transaction_ids: tuple[str, ...]
+    entry_total: NonNegativeInt
     invoice_reconciliations: tuple[LedgerInvoiceReconciliationRefV1, ...]
     link_inconsistencies: tuple[LedgerLinkInconsistencyRefV1, ...]
     affected_declarations: tuple[PublicLedgerAffectedDeclarationRefV1, ...]

@@ -49,7 +49,6 @@ from ...domain.modelos.verification_report import (
 )
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
-from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..calculations.cross_period_clean_state import (
     cross_period_dependency_requirements,
@@ -281,9 +280,7 @@ def modelo_202_instalment_resolver_for_snapshot(
             observations=stores.observations,
             work_units=WorkUnitCatalogue if work_units is None else work_units.load,
             calculations=stores.calculations,
-            transactions=None
-            if transactions is None
-            else partial(every_transaction, transactions, operation=operation),
+            transactions=None if transactions is None else partial(transactions.load_by_ids, operation=operation),
             activity_start_date=activity_start_date,
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

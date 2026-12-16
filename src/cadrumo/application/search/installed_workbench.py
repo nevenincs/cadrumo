@@ -99,7 +99,10 @@ def _ledger_documents(
     projection: LedgerWorkspaceProjectionV1,
     admission: WorkbenchDestinationAdmission,
 ) -> tuple[WorkbenchSearchDocument, ...]:
-    """Project Ledger entries so the operator can find them by what they recall.
+    """Project the workspace's newest Ledger entries so the operator can find them by what they recall.
+
+    The workspace carries a bounded page of entries, so older rows are found
+    through the ledger's own search, which is bound to a period.
 
     The counterparty, description, date and amount are what someone actually
     searches for; the transaction id is what the machine addresses the row by,

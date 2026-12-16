@@ -1,9 +1,10 @@
 """Frontend-neutral read projection for the local Ledger workspace.
 
-The provider in this module is deliberately pure.  Its callers load the
-bucket-scoped catalogues and canonical Ledger query results, then hand those
-facts in as one snapshot.  No repository, adapter, entrypoint, filesystem, or
-network dependency is resolved here.
+The provider in this module is deliberately pure.  Its callers read the
+bucket's plain counts, one bounded page of its newest entries and the few
+movements the invoices can concern, then hand those facts in.  No repository,
+adapter, entrypoint, filesystem, or network dependency is resolved here, and
+nothing here is given, or asks for, every row of the ledger.
 
 Only safe coordinates and aggregate state cross the frontend boundary.  The
 source catalogues can contain descriptions, counterparties, monetary values,
@@ -13,8 +14,7 @@ or exposed in the representation of :class:`LedgerWorkspaceProjectionV1`.
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from typing import Final, Protocol
 
@@ -24,7 +24,7 @@ from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId
-from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, TransactionId
+from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -39,14 +39,15 @@ from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.ledger_filing_snapshot import FiledRegisterState, LedgerFilingStalenessVerdict
 from ...domain.modelos.work_unit import WorkUnitCatalogue
-from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
-from ..review.filter import LedgerReviewStatus
 from .manual_read import ledger_transaction_review_payload
-from .models import LedgerReviewQueryResult, LedgerStatusReport, LedgerTransactionReviewPayload
+from .models import LedgerStatusReport, LedgerTransactionReviewPayload
 from .preflight import LedgerPreflightReport
 
-LEDGER_WORKSPACE_CONTRACT_VERSION: Final[int] = 1
+LEDGER_WORKSPACE_CONTRACT_VERSION: Final[int] = 2
+
+LEDGER_WORKSPACE_ENTRY_LIMIT: Final[int] = 200
+"""The newest entries the workspace carries; a client pages the rest through the ledger list."""
 
 
 class LedgerWorkspaceProjectionError(CadrumoError):
@@ -221,7 +222,11 @@ class LedgerAffectedDeclarationRefV1(BaseModel):
 
 
 class LedgerWorkspaceProjectionV1(BaseModel):
-    """Serializable safe index over one preloaded local Ledger snapshot."""
+    """Serializable safe index over the local Ledger: its counts, its newest entries and its open reconciliations.
+
+    ``entries`` holds at most :data:`LEDGER_WORKSPACE_ENTRY_LIMIT` rows, newest
+    first; ``entry_total`` is how many the ledger holds.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -229,7 +234,7 @@ class LedgerWorkspaceProjectionV1(BaseModel):
     bucket_id: str
     areas: tuple[LedgerWorkspaceAreaStateV1, ...]
     entries: tuple[LedgerWorkspaceEntryRefV1, ...]
-    review_transaction_ids: tuple[TransactionId, ...]
+    entry_total: NonNegativeInt
     invoice_reconciliations: tuple[LedgerInvoiceReconciliationRefV1, ...]
     link_inconsistencies: tuple[LedgerLinkInconsistencyRefV1, ...]
     affected_declarations: tuple[LedgerAffectedDeclarationRefV1, ...]
@@ -251,7 +256,6 @@ class LedgerFilingStalenessReaderProtocol(Protocol):
         self,
         *,
         revisions: Mapping[str, CalculationRevision],
-        catalogue: TransactionCatalogue,
     ) -> tuple[tuple[CalculationRevision, LedgerFilingStalenessVerdict], ...]:
         """Return only sealed revisions whose captured Ledger has drifted."""
         ...
@@ -289,7 +293,6 @@ def project_affected_declaration_reconciliations(
     *,
     bucket_id: str,
     revisions: Mapping[str, CalculationRevision],
-    transactions: TransactionCatalogue,
     work_units: WorkUnitCatalogue,
     staleness_reader: LedgerFilingStalenessReaderProtocol,
 ) -> tuple[LedgerAffectedDeclarationRefV1, ...]:
@@ -303,7 +306,7 @@ def project_affected_declaration_reconciliations(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     rows: list[LedgerAffectedDeclarationRefV1] = []
-    for revision, verdict in staleness_reader(revisions=revisions, catalogue=transactions):
+    for revision, verdict in staleness_reader(revisions=revisions):
         work_unit = work_units.get(revision.work_unit_id)
         if work_unit is None:
             raise LedgerWorkspaceProjectionError("affected revision has no declaration identity")
@@ -336,35 +339,18 @@ def project_affected_declaration_reconciliations(
     )
 
 
-def _assert_workspace_bucket_alignment(
-    *,
-    bucket_id: str,
-    preflight: LedgerPreflightReport | None,
-    review: LedgerReviewQueryResult,
-) -> None:
-    """Refuse a workspace assembled from facts belonging to different buckets."""
-    if review.bucket_id != bucket_id:
-        raise LedgerWorkspaceProjectionError("Ledger summary and review facts name different buckets")
+def _assert_workspace_bucket_alignment(*, bucket_id: str, preflight: LedgerPreflightReport | None) -> None:
+    """Refuse readiness facts that describe another bucket."""
     if preflight is not None and preflight.bucket_id != bucket_id:
-        raise LedgerWorkspaceProjectionError("Ledger summary and preflight facts name different buckets")
-
-
-def _project_entries_and_review_ids(
-    *, review: LedgerReviewQueryResult, transactions: TransactionCatalogue, authority: GovernedFactSource
-) -> tuple[tuple[LedgerWorkspaceEntryRefV1, ...], tuple[TransactionId, ...]]:
-    """Project the ordered entry facts and the review queue's original order."""
-    entries = tuple(
-        _entry_ref(ledger_transaction_review_payload(transaction, authority=authority))
-        for transaction in sorted(transactions.values(), key=lambda item: item.transaction_id)
-    )
-    return entries, tuple(row.id for row in review.rows)
+        raise LedgerWorkspaceProjectionError("Ledger workspace facts must describe one bucket")
 
 
 def _project_reconciliation_facts(
     *,
     bucket_id: str,
     invoices: InvoiceCatalogue,
-    transactions: TransactionCatalogue,
+    unlinked_candidates: TransactionCatalogue,
+    linked_movements: TransactionCatalogue,
     revisions: Mapping[str, CalculationRevision],
     work_units: WorkUnitCatalogue,
     invoice_reconciliation_reader: LedgerInvoiceReconciliationReaderProtocol,
@@ -385,11 +371,11 @@ def _project_reconciliation_facts(
             counterparty_match=row.counterparty_match,
             score=str(row.score),
             invoice_total=str(invoices.invoices[row.invoice_id].grand_total),
-            transaction_amount=str(transactions.transactions[row.transaction_id].raw.amount),
+            transaction_amount=str(unlinked_candidates.transactions[row.transaction_id].raw.amount),
             invoice_counterparty=invoices.invoices[row.invoice_id].counterparty_name or "",
-            transaction_counterparty=transactions.transactions[row.transaction_id].raw.counterparty or "",
+            transaction_counterparty=unlinked_candidates.transactions[row.transaction_id].raw.counterparty or "",
         )
-        for row in invoice_reconciliation_reader(invoices, transactions, authority=authority)
+        for row in invoice_reconciliation_reader(invoices, unlinked_candidates, authority=authority)
     )
     inconsistencies = tuple(
         LedgerLinkInconsistencyRefV1(
@@ -397,12 +383,11 @@ def _project_reconciliation_facts(
             transaction_id=row.transaction_id,
             direction=row.direction.value,
         )
-        for row in link_consistency_reader(invoices, transactions)
+        for row in link_consistency_reader(invoices, linked_movements)
     )
     affected = project_affected_declaration_reconciliations(
         bucket_id=bucket_id,
         revisions=revisions,
-        transactions=transactions,
         work_units=work_units,
         staleness_reader=filing_staleness_reader,
     )
@@ -411,8 +396,8 @@ def _project_reconciliation_facts(
 
 def project_workspace_areas(
     *,
-    entries: tuple[LedgerWorkspaceEntryRefV1, ...],
-    review_ids: tuple[TransactionId, ...],
+    entry_total: int,
+    active: int,
     pending: int,
     readiness_issues: int,
     affected: tuple[LedgerAffectedDeclarationRefV1, ...],
@@ -435,15 +420,14 @@ def project_workspace_areas(
         LedgerWorkspaceAreaStateV1(
             area=LedgerWorkspaceArea.ENTRIES,
             sources=(LedgerWorkspaceSource.LOCAL_LEDGER,),
-            status=LedgerWorkspaceStatus.EMPTY if not entries else LedgerWorkspaceStatus.READY,
-            item_count=len(entries),
+            status=LedgerWorkspaceStatus.EMPTY if not entry_total else LedgerWorkspaceStatus.READY,
+            item_count=entry_total,
         ),
         LedgerWorkspaceAreaStateV1(
             area=LedgerWorkspaceArea.REVIEW,
             sources=(LedgerWorkspaceSource.LOCAL_LEDGER,),
-            # The review list carries every row with its status; only the
-            # rows still pending are work, so a fully reviewed ledger is ready.
-            status=_review_area_status(review_ids=review_ids, pending=pending),
+            # Only the active rows still pending are work, so a fully reviewed ledger is ready.
+            status=_review_area_status(active=active, pending=pending),
             item_count=pending,
         ),
         LedgerWorkspaceAreaStateV1(
@@ -479,9 +463,9 @@ def project_workspace_areas(
     )
 
 
-def _review_area_status(*, review_ids: tuple[TransactionId, ...], pending: int) -> LedgerWorkspaceStatus:
+def _review_area_status(*, active: int, pending: int) -> LedgerWorkspaceStatus:
     """Keep an empty queue distinct from an all-reviewed queue and pending work."""
-    if not review_ids:
+    if not active:
         return LedgerWorkspaceStatus.EMPTY
     return LedgerWorkspaceStatus.NEEDS_ATTENTION if pending else LedgerWorkspaceStatus.READY
 
@@ -518,8 +502,9 @@ def project_ledger_workspace(
     *,
     summary: LedgerStatusReport,
     preflight: LedgerPreflightReport | None,
-    review: LedgerReviewQueryResult,
-    transactions: TransactionCatalogue,
+    newest_entries: Sequence[Transaction],
+    unlinked_candidates: TransactionCatalogue,
+    linked_movements: TransactionCatalogue,
     invoices: InvoiceCatalogue,
     revisions: Mapping[str, CalculationRevision],
     work_units: WorkUnitCatalogue,
@@ -532,27 +517,43 @@ def project_ledger_workspace(
 ) -> LedgerWorkspaceProjectionV1:
     """Build one deterministic, frontend-neutral snapshot from canonical facts.
 
+    Args:
+        summary: The ledger's counts, taken from the store's plain tally.
+        preflight: A period's readiness report, when the caller ran one.
+        newest_entries: At most :data:`LEDGER_WORKSPACE_ENTRY_LIMIT` rows, newest first.
+        unlinked_candidates: The movements that can settle an invoice still
+            without one: those moving its settlement amount.
+        linked_movements: The movements the invoices name and the ones citing them.
+        invoices: The bucket's invoices.
+        revisions: The calculation revisions whose filings may have drifted.
+        work_units: The work units those revisions are addressed through.
+        evidence_pending_review: The evidence queue, ``None`` when unmeasured.
+        last_import_count: Rows of the last import, ``None`` when none ran.
+        filing_staleness_reader: Compares each sealed revision with the rows its snapshot names.
+        invoice_reconciliation_reader: The match suggestion rule.
+        link_consistency_reader: The two-sided link rule.
+        authority: The pinned governed facts.
+
     Core types:
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
     :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     bucket_id = summary.bucket_id
-    _assert_workspace_bucket_alignment(bucket_id=bucket_id, preflight=preflight, review=review)
-    _validate_workspace_facts(
-        bucket_id=bucket_id,
-        summary=summary,
-        preflight=preflight,
-        review=review,
-        transactions=transactions,
-        invoices=invoices,
-        authority=authority,
+    _assert_workspace_bucket_alignment(bucket_id=bucket_id, preflight=preflight)
+    _assert_local_invoice_catalogue(bucket_id=bucket_id, invoices=invoices)
+    _assert_summary_matches_preflight(summary=summary, preflight=preflight)
+    if len(newest_entries) > LEDGER_WORKSPACE_ENTRY_LIMIT:
+        raise LedgerWorkspaceProjectionError("Ledger workspace entries exceed the bounded page")
+    entries = tuple(
+        _entry_ref(ledger_transaction_review_payload(transaction, authority=authority))
+        for transaction in newest_entries
     )
-    entries, review_ids = _project_entries_and_review_ids(review=review, transactions=transactions, authority=authority)
     suggestions, inconsistencies, affected = _project_reconciliation_facts(
         bucket_id=bucket_id,
         invoices=invoices,
-        transactions=transactions,
+        unlinked_candidates=unlinked_candidates,
+        linked_movements=linked_movements,
         revisions=revisions,
         work_units=work_units,
         invoice_reconciliation_reader=invoice_reconciliation_reader,
@@ -561,8 +562,8 @@ def project_ledger_workspace(
         authority=authority,
     )
     areas = project_workspace_areas(
-        entries=entries,
-        review_ids=review_ids,
+        entry_total=summary.total_count,
+        active=summary.active_count,
         pending=summary.pending_review_count,
         readiness_issues=0 if preflight is None else len(preflight.issues),
         affected=affected,
@@ -574,7 +575,7 @@ def project_ledger_workspace(
         bucket_id=bucket_id,
         areas=areas,
         entries=entries,
-        review_transaction_ids=review_ids,
+        entry_total=summary.total_count,
         invoice_reconciliations=suggestions,
         link_inconsistencies=inconsistencies,
         affected_declarations=affected,
@@ -602,37 +603,6 @@ def _assert_local_invoice_catalogue(*, bucket_id: str, invoices: InvoiceCatalogu
         raise LedgerWorkspaceProjectionError("invoice catalogue contains a foreign Ledger bucket")
 
 
-def _expected_transaction_summary_counts(
-    transaction_rows: tuple[Transaction, ...], *, authority: GovernedFactSource
-) -> dict[str, int]:
-    """Derive every transaction and active-review count from canonical rows."""
-    lifecycle_counts = Counter(transaction.lifecycle_state for transaction in transaction_rows)
-    active_statuses = tuple(
-        ledger_transaction_review_payload(transaction, authority=authority).review_status
-        for transaction in transaction_rows
-        if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
-    )
-    return {
-        "total_count": len(transaction_rows),
-        "active_count": lifecycle_counts[TransactionLifecycleState.ACTIVE],
-        "archived_count": lifecycle_counts[TransactionLifecycleState.ARCHIVED],
-        "stashed_count": lifecycle_counts[TransactionLifecycleState.STASHED],
-        "split_count": lifecycle_counts[TransactionLifecycleState.SPLIT],
-        "pending_review_count": active_statuses.count(LedgerReviewStatus.PENDING),
-        "reviewed_count": active_statuses.count(LedgerReviewStatus.REVIEWED),
-        "skipped_count": active_statuses.count(LedgerReviewStatus.SKIPPED),
-    }
-
-
-def _assert_summary_matches_transactions(
-    *, summary: LedgerStatusReport, transaction_rows: tuple[Transaction, ...], authority: GovernedFactSource
-) -> None:
-    """Refuse aggregate counts that disagree with the transaction catalogue."""
-    expected_counts = _expected_transaction_summary_counts(transaction_rows, authority=authority)
-    if any(getattr(summary, field_name) != expected for field_name, expected in expected_counts.items()):
-        raise LedgerWorkspaceProjectionError("Ledger summary counts contradict the supplied transaction catalogue")
-
-
 def _assert_summary_matches_preflight(
     *,
     summary: LedgerStatusReport,
@@ -657,82 +627,9 @@ def _assert_summary_matches_preflight(
         raise LedgerWorkspaceProjectionError("Ledger summary and preflight counts contradict each other")
 
 
-def _assert_review_matches_transactions(
-    *,
-    review: LedgerReviewQueryResult,
-    preflight: LedgerPreflightReport | None,
-    transaction_rows: tuple[Transaction, ...],
-    authority: GovernedFactSource,
-) -> None:
-    """Refuse review and preflight coordinates absent from the transaction rows."""
-    transaction_by_id = {transaction.transaction_id: transaction for transaction in transaction_rows}
-    review_ids = tuple(row.id for row in review.rows)
-    _assert_review_ids_are_unique(review_ids)
-    _assert_review_ids_are_known(review_ids, transaction_by_id)
-    _assert_review_statuses_match(review, transaction_by_id, authority=authority)
-    _assert_preflight_issue_ids_are_known(preflight, transaction_by_id)
-
-
-def _assert_review_ids_are_unique(review_ids: tuple[TransactionId, ...]) -> None:
-    """Refuse a review queue that repeats a transaction identity."""
-    if len(set(review_ids)) != len(review_ids):
-        raise LedgerWorkspaceProjectionError("Ledger review facts contain duplicate transaction identities")
-
-
-def _assert_review_ids_are_known(
-    review_ids: tuple[TransactionId, ...],
-    transaction_by_id: Mapping[str, Transaction],
-) -> None:
-    """Refuse review rows that name no supplied transaction."""
-    if any(transaction_id not in transaction_by_id for transaction_id in review_ids):
-        raise LedgerWorkspaceProjectionError("Ledger review facts name an absent transaction")
-
-
-def _assert_review_statuses_match(
-    review: LedgerReviewQueryResult, transaction_by_id: Mapping[str, Transaction], *, authority: GovernedFactSource
-) -> None:
-    """Refuse review statuses that disagree with canonical transaction facts."""
-    if any(
-        row.status != ledger_transaction_review_payload(transaction_by_id[row.id], authority=authority).review_status
-        for row in review.rows
-    ):
-        raise LedgerWorkspaceProjectionError("Ledger review status contradicts the supplied transaction catalogue")
-
-
-def _assert_preflight_issue_ids_are_known(
-    preflight: LedgerPreflightReport | None,
-    transaction_by_id: Mapping[str, Transaction],
-) -> None:
-    """Refuse preflight issues that name no supplied transaction."""
-    if preflight is not None and any(
-        issue.transaction_id != PERIOD_ISSUE_ANCHOR and issue.transaction_id not in transaction_by_id
-        for issue in preflight.issues
-    ):
-        raise LedgerWorkspaceProjectionError("Ledger preflight facts name an absent transaction")
-
-
-def _validate_workspace_facts(
-    *,
-    bucket_id: str,
-    summary: LedgerStatusReport,
-    preflight: LedgerPreflightReport | None,
-    review: LedgerReviewQueryResult,
-    transactions: TransactionCatalogue,
-    invoices: InvoiceCatalogue,
-    authority: GovernedFactSource,
-) -> None:
-    """Refuse cross-source contradictions before any downstream reader runs."""
-    _assert_local_invoice_catalogue(bucket_id=bucket_id, invoices=invoices)
-    transaction_rows = tuple(transactions.values())
-    _assert_summary_matches_transactions(summary=summary, transaction_rows=transaction_rows, authority=authority)
-    _assert_summary_matches_preflight(summary=summary, preflight=preflight)
-    _assert_review_matches_transactions(
-        review=review, preflight=preflight, transaction_rows=transaction_rows, authority=authority
-    )
-
-
 __all__ = [
     "LEDGER_WORKSPACE_CONTRACT_VERSION",
+    "LEDGER_WORKSPACE_ENTRY_LIMIT",
     "LedgerAffectedDeclarationRefV1",
     "LedgerFilingStalenessReaderProtocol",
     "LedgerInvoiceReconciliationReaderProtocol",

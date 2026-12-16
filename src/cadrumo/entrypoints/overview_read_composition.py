@@ -67,7 +67,6 @@ from ..domain.calculations.registry.governed_fact_scope import validating_govern
 from ..domain.calculations.registry.schema_base import DateAxis
 from ..domain.contribuyente.entity_type import entity_type_natural_person_token
 from ..domain.deadlines.models import TaxpayerProfile
-from ..domain.transactions.ledger_walk import every_transaction
 from ..domain.user_profile.values import UserProfileRecord
 from .adapter_composition_ports import build_operator_probe_ports
 from .adapter_composition_work_ports import (
@@ -209,8 +208,7 @@ def _modelo_202_instalment_facts(
                 profile_record=record,
             ).calculation_repository(),
             transactions=partial(
-                every_transaction,
-                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
+                TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects).load_by_ids,
                 operation=operation,
             ),
             activity_start_date=parse_iso8601_date(fact_value(record, "censo.activity_start_date")),

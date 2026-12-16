@@ -13,10 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
 from .preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
 from .readiness_outcomes import keep_readiness_report, readiness_state
@@ -24,7 +24,6 @@ from .state_counts import read_ledger_readiness_counts
 
 if TYPE_CHECKING:
     from ...domain.invoices.catalogue import InvoiceCatalogue
-    from ...domain.transactions.models import TransactionCatalogue
     from .action_ports import LedgerActionPorts
 
 _ANNUAL_CODE: Final = "0A"
@@ -79,34 +78,27 @@ def ledger_movements_to_fix(
     *,
     bucket_id: str,
     ports: LedgerActionPorts,
-    catalogue: TransactionCatalogue,
     invoices: InvoiceCatalogue,
     sources_revision: tuple[str, str] | None = None,
 ) -> int:
     """Count the active movements the readiness check finds something to fix in, over every year held.
 
-    ``catalogue`` and ``invoices`` are the whole bucket's
-    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and
-    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`, the snapshot
-    the caller projects beside the count; every year's check reads that one
-    snapshot rather than decoding the invoice store again. A missing
+    The years are those the store's plain tally files active movements in, and
+    each year's check reads only that year's rows. ``invoices`` is the bucket's
+    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`, read once by
+    the caller so no year's check decodes the invoice store again. A missing
     classification is not counted here: the ledger counts those movements as
     still to classify. A check that cannot run raises; it is never read as
     nothing to fix.
 
     Kept outcomes current for every year answer without a check. Otherwise
     each year is checked, and kept when ``sources_revision``, the ledger and
-    invoice store revisions the snapshot was decoded at, is the state now.
+    invoice store revisions the caller read beside the invoices, is the state now.
     """
     invoice_reader = _HeldInvoices(invoices)
-    years = sorted(
-        {
-            transaction_filing_date(transaction).year
-            for transaction in catalogue.values()
-            if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
-        }
-    )
-    periods = tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
+    periods = tallied_readiness_periods(ports, operation=ports.operation)
+    if periods is None:
+        raise InternalInvariantError("the count of movements to fix needs the ledger's plain tally")
     store = ports.readiness_store
     keeping = None
     if store is not None:
@@ -129,7 +121,6 @@ def ledger_movements_to_fix(
             invoice_reader=invoice_reader,
             operation=ports.operation,
             transaction_repository=ports.transaction_repository,
-            catalogue=catalogue,
         )
         if keeping is not None:
             keep_readiness_report(keeping[0], report, state=keeping[1])

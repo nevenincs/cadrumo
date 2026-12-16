@@ -757,7 +757,7 @@ def _modelo_202_instalment_resolver(
             observations=ports.observation_repository,
             work_units=ports.work_unit_repository.load,
             calculations=ports.calculation_repository,
-            transactions=partial(every_transaction, ports.transaction_repository, operation=operation),
+            transactions=partial(ports.transaction_repository.load_by_ids, operation=operation),
             activity_start_date=activity_start_date_for_bucket(bucket_id, profile_path_values_reader=path_values),
             election_for=art_40_3_election_reader_for_bucket(bucket_id, operation=operation),
         ),

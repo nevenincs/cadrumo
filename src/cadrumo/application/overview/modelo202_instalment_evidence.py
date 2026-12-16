@@ -15,7 +15,7 @@ The calculation is a :class:`CalculationRevision` and the catalogue a :class:`Tr
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -137,7 +137,7 @@ class Modelo202InstalmentStores:
         observations: The filed-observation store the base binding resolves from.
         work_units: Loads the bucket's work-unit catalogue once per read.
         calculations: The bucket's calculation-revision store.
-        transactions: Loads the bucket's live transaction catalogue; ``None`` where
+        transactions: Reads the named ledger rows as they stand now; ``None`` where
             the read holds no ledger, so no elected calculation counts as current.
         activity_start_date: The declared activity start, if any.
         election_for: The art. 40.3 election in force for an instalment; ``None``
@@ -148,7 +148,7 @@ class Modelo202InstalmentStores:
     observations: CalculationObservationRepositoryProtocol
     work_units: Callable[[], WorkUnitCatalogue]
     calculations: CalculationRevisionCatalogueRepositoryProtocol
-    transactions: Callable[[], TransactionCatalogue] | None
+    transactions: Callable[[Iterable[str]], TransactionCatalogue] | None
     activity_start_date: date | None
     election_for: Callable[[Period], bool | None]
 
@@ -200,7 +200,7 @@ def _attested_base(revision: CalculationRevision | None, source: Modelo202BaseSo
 def _calculation_is_current(
     revision: CalculationRevision,
     *,
-    transactions: Callable[[], TransactionCatalogue] | None,
+    transactions: Callable[[Iterable[str]], TransactionCatalogue] | None,
     operation: PinnedAuthorityOperation,
 ) -> bool:
     """Report whether the revision's registry stamp carries and its ledger anchor has not moved.
@@ -213,14 +213,18 @@ def _calculation_is_current(
     anchor = revision.ledger_filing_snapshot
     if anchor is None:
         return True
-    return transactions is not None and not evaluate_ledger_filing_staleness(anchor, transactions()).is_stale
+    if transactions is None:
+        return False
+    # The anchor names every row it fingerprinted, so only those rows are read.
+    anchored = transactions(row.transaction_id for row in anchor.rows)
+    return not evaluate_ledger_filing_staleness(anchor, anchored).is_stale
 
 
 def _calculation_reading(
     revision: CalculationRevision,
     *,
     modelo: str,
-    transactions: Callable[[], TransactionCatalogue] | None,
+    transactions: Callable[[Iterable[str]], TransactionCatalogue] | None,
     operation: PinnedAuthorityOperation,
 ) -> Modelo202CalculationReading | None:
     result_ids = result_disposition_casilla_ids(modelo, authority=operation)
@@ -266,12 +270,6 @@ def bind_modelo_202_instalment_facts(
     modelo = modelo_202_form(operation=operation)
     work_units: list[WorkUnitCatalogue] = []
     revisions: list[CalculationRevisionCatalogue] = []
-    ledgers: list[TransactionCatalogue] = []
-
-    def transactions() -> TransactionCatalogue:
-        if not ledgers and stores.transactions is not None:
-            ledgers.append(stores.transactions())
-        return ledgers[0]
 
     def catalogue() -> WorkUnitCatalogue:
         if not work_units:
@@ -315,7 +313,7 @@ def bind_modelo_202_instalment_facts(
             else _calculation_reading(
                 revision,
                 modelo=modelo,
-                transactions=None if stores.transactions is None else transactions,
+                transactions=stores.transactions,
                 operation=operation,
             ),
         )
