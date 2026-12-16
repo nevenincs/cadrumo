@@ -33,7 +33,9 @@ async function saved({
   await userEvent.click(cell);
   await userEvent.keyboard("{Enter}");
   const input = await found<HTMLInputElement>(body, ".ledger-cell-editor");
-  await typeAsAPerson(input, "Checked against the statement");
+  // The fixture answers the staged check only for recorded questions, and
+  // this description is the recorded one for the first movement.
+  await typeAsAPerson(input, "PAPELERIA TRAZO SL");
   await userEvent.click(await found(canvasElement, ".ledger-tray-review"));
   const save = await waitFor(() => {
     const button = body.querySelector<HTMLElement>(
