@@ -18,7 +18,7 @@ _FACT_ID: Final = "rirpf-art-7-cash-election-minimum-years"
 _UNIT: Final = "years"
 
 
-def cash_election_minimum_years(*, filing_year: int, authority: GovernedFactSource | None = None) -> int:
+def cash_election_minimum_years(*, filing_year: int, authority: GovernedFactSource) -> int:
     """Return the term in force for ``filing_year``'s ejercicio.
 
     A taxpayer's election can date from before the years the product files for, so

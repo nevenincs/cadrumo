@@ -220,7 +220,11 @@ def _receipt_unresolved(
     # ledger row carries a schedule: AEAT Manual Renta, ch. 6, citing STS 398/2022.
     if str(transaction.concepto_ingreso) == _CAPITAL_SUBSIDY_CONCEPT:
         return ImputationUnresolved.CAPITAL_SUBSIDY_SCHEDULE_UNKNOWN
-    if invoice is None or accrual is None or criteria.usable(accrual.year) is not ActivityImputationCriterion.DEVENGO:
+    if (
+        invoice is None
+        or accrual is None
+        or criteria.usable(accrual.year, authority=authority) is not ActivityImputationCriterion.DEVENGO
+    ):
         return None
     # Under accrual a correction reduces the year's income, so money coming in on one has no reading.
     if is_rectificativa(invoice, authority=authority):
@@ -249,7 +253,11 @@ def _imputed_income_date_or_issue(
     invoice = None if transaction.invoice_id is None else invoices.get(transaction.invoice_id)
     accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=authority)
     # A row the window has to account for, so a refusal must not read as nothing to place.
-    entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cumulative_end.year)
+    entry = (
+        None
+        if accrual is None
+        else accrual_entry_date(accrual, criteria, through_year=cumulative_end.year, authority=authority)
+    )
     in_window = any(
         on is not None and cumulative_start <= on <= cumulative_end
         for on in (cash, accrual, transaction.accrual_date, entry)

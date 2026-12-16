@@ -281,7 +281,7 @@ def fingerprint_scope_is_narrower(
     if snapshot.field_set_version >= _CORRECTION_FACTS_VERSION:
         return False
     return selection.oss or (
-        criteria.usable(work_unit.filing_year) is ActivityImputationCriterion.DEVENGO
+        criteria.usable(work_unit.filing_year, authority=authority) is ActivityImputationCriterion.DEVENGO
         and (selection.accrued_income or selection.accrued_expense)
     )
 

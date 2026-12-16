@@ -23,7 +23,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ....domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values,
@@ -66,8 +66,8 @@ def _row(name: str, category: SpendingCategory, charged: date, amount: Decimal =
     )
 
 
-def _quarter(rows: tuple[Transaction, ...], code: str) -> RentaGastoLedgerAggregation:
-    assert criteria().usable(YEAR) is ActivityImputationCriterion.DEVENGO
+def _quarter(rows: tuple[Transaction, ...], code: str, *, authority: GovernedFactSource) -> RentaGastoLedgerAggregation:
+    assert criteria().usable(YEAR, authority=authority) is ActivityImputationCriterion.DEVENGO
     with bundled_indexed_authority().operation() as operation:
         return aggregate_renta_gasto_ledger(
             TransactionCatalogue.from_transactions(rows),
@@ -86,21 +86,23 @@ def _total(result: RentaGastoLedgerAggregation) -> Decimal:
     return sum((o.deductible_amount for o in result.observations), Decimal("0.00"))
 
 
-def test_monthly_cuotas_without_an_invoice_are_placed_in_their_months() -> None:
+def test_monthly_cuotas_without_an_invoice_are_placed_in_their_months(operation: PinnedAuthorityOperation) -> None:
     rows = tuple(_row(f"reta-{month}", _RETA, date(YEAR, month, 28)) for month in (1, 2, 3))
 
-    result = _quarter(rows, "1T")
+    result = _quarter(rows, "1T", authority=operation)
 
     assert result.issues == ()
     assert _total(result) == Decimal("750.00")
 
 
-def test_a_cuota_charged_in_a_later_quarter_is_not_in_the_first() -> None:
-    assert _total(_quarter((_row("reta-abril", _RETA, date(YEAR, 4, 28)),), "1T")) == Decimal("0.00")
+def test_a_cuota_charged_in_a_later_quarter_is_not_in_the_first(operation: PinnedAuthorityOperation) -> None:
+    assert _total(_quarter((_row("reta-abril", _RETA, date(YEAR, 4, 28)),), "1T", authority=operation)) == Decimal(
+        "0.00"
+    )
 
 
-def test_an_expense_that_is_not_a_cuota_and_has_no_invoice_stays_unplaced() -> None:
-    result = _quarter((_row("asesoria", _ASESORIA, date(YEAR, 2, 10)),), "1T")
+def test_an_expense_that_is_not_a_cuota_and_has_no_invoice_stays_unplaced(operation: PinnedAuthorityOperation) -> None:
+    result = _quarter((_row("asesoria", _ASESORIA, date(YEAR, 2, 10)),), "1T", authority=operation)
 
     assert _total(result) == Decimal("0.00")
     assert [issue.reason.value for issue in result.issues] == ["imputation_unresolved"]

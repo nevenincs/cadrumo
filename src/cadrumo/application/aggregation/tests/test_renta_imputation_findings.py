@@ -252,38 +252,38 @@ def test_a_filed_return_contradicting_its_own_year_blocks(operation: PinnedAutho
     assert INCOME_0171 in unresolved_bindings(resolution)
 
 
-def test_counting_a_filed_election_lets_the_fourth_year_return() -> None:
+def test_counting_a_filed_election_lets_the_fourth_year_return(operation: PinnedAuthorityOperation) -> None:
     """A first cash year N binds N, N+1 and N+2; N+3 may return to accrual."""
     first = 2020
     filings = ImputationFilingHistory(stated={first: _COBROS, first + 1: _COBROS, first + 2: _COBROS})
     for year, expected in ((first + 2, None), (first + 3, _ACCRUAL)):
         criteria = ImputationCriteria(facts=declared((year, DEVENGO)), filings=filings)
         if year == first + 2:
-            assert criteria.filed_conflict(year) is not None
-        assert criteria.usable(year) is expected
+            assert criteria.filed_conflict(year, authority=operation) is not None
+        assert criteria.usable(year, authority=operation) is expected
 
 
-def test_losing_the_election_to_commercial_accounting_is_no_conflict() -> None:
+def test_losing_the_election_to_commercial_accounting_is_no_conflict(operation: PinnedAuthorityOperation) -> None:
     year = 2024
     facts = (*declared((year, DEVENGO)), in_year(ACCOUNTING, True, year))
     criteria = ImputationCriteria(facts=facts, filings=ImputationFilingHistory(stated={year - 1: _COBROS}))
-    assert criteria.usable(year) is _ACCRUAL
+    assert criteria.usable(year, authority=operation) is _ACCRUAL
 
 
-def test_a_filed_statement_never_fills_an_undeclared_year() -> None:
+def test_a_filed_statement_never_fills_an_undeclared_year(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(filings=ImputationFilingHistory(stated={2024: _ACCRUAL}))
     assert criteria.declared(2024) is None
-    assert criteria.usable(2024) is None
+    assert criteria.usable(2024, authority=operation) is None
 
 
-def test_an_undated_regime_opens_cash_as_setup_writes_it() -> None:
+def test_an_undated_regime_opens_cash_as_setup_writes_it(operation: PinnedAuthorityOperation) -> None:
     year = 2024
     facts = (
         in_year(CRITERION, CASH, year),
         in_year(ACCOUNTING, False, year),
         UserProfileFact(path=REGIME, value="directa_simplificada"),
     )
-    assert ImputationCriteria(facts=facts).usable(year) is _COBROS
+    assert ImputationCriteria(facts=facts).usable(year, authority=operation) is _COBROS
 
 
 def _flag_observation(year: int, casilla: str, value: str) -> RegistryModeloObservation:

@@ -64,7 +64,7 @@ def accrued_unpaid_income(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if criteria.usable(window_end.year) is not ActivityImputationCriterion.DEVENGO:
+    if criteria.usable(window_end.year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     active = {
         transaction.transaction_id: transaction
@@ -102,7 +102,7 @@ def invoice_enters_window(
     accrual = invoice_accrual_date(invoice, authority=authority)
     if invoice.kind is not kind or invoice.bucket_id != bucket_id or accrual is None:
         return False
-    entry = accrual_entry_date(accrual, criteria, through_year=window_end.year)
+    entry = accrual_entry_date(accrual, criteria, through_year=window_end.year, authority=authority)
     return entry is not None and window_start <= entry <= window_end
 
 
@@ -192,7 +192,7 @@ def accrued_without_eur_value(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if criteria.usable(window_end.year) is not ActivityImputationCriterion.DEVENGO:
+    if criteria.usable(window_end.year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     found: list[str] = []
     for invoice in invoices.values():
@@ -369,7 +369,7 @@ def rectificativa_reading(
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
     """
-    usable = criteria.usable(window_end.year)
+    usable = criteria.usable(window_end.year, authority=authority)
     if usable is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return RectificativaReading(
             refused=_cash_refund_refusals(
@@ -448,7 +448,7 @@ def received_rectificativa_reading(
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
     """
-    usable = criteria.usable(window_end.year)
+    usable = criteria.usable(window_end.year, authority=authority)
     if usable is ActivityImputationCriterion.COBROS_Y_PAGOS:
         return ReceivedRectificativaReading(
             fractions={},
@@ -775,7 +775,9 @@ def _late_retention_finding(
     """Report the retencion this receipt paid after the return of its accrual year was filed."""
     accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=authority)
     cash = transaction.raw.value_date or transaction.raw.booked_date
-    entry = None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cash.year)
+    entry = (
+        None if accrual is None else accrual_entry_date(accrual, criteria, through_year=cash.year, authority=authority)
+    )
     if entry is None:
         return None
     filed_on = criteria.filings.filed_on.get(entry.year)

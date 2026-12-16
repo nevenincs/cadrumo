@@ -579,32 +579,35 @@ def test_leaving_accrual_for_cash_does_not_compute_the_row_again(operation: Pinn
     assert later.binding_values[INCOME_0171] == ZERO
 
 
-def test_returning_to_accrual_inside_the_three_year_minimum_is_not_usable() -> None:
+def test_returning_to_accrual_inside_the_three_year_minimum_is_not_usable(operation: PinnedAuthorityOperation) -> None:
     cash_then_accrual = ImputationCriteria(facts=declared((EARLIER, CASH), (LATER, DEVENGO)))
-    assert cash_then_accrual.usable(LATER) is None
-    assert impute_row(date(LATER, 2, 1), date(LATER, 1, 1), cash_then_accrual) is ImputationUnresolved.ELECTION_NOT_OPEN
+    assert cash_then_accrual.usable(LATER, authority=operation) is None
+    assert (
+        impute_row(date(LATER, 2, 1), date(LATER, 1, 1), cash_then_accrual, authority=operation)
+        is ImputationUnresolved.ELECTION_NOT_OPEN
+    )
 
 
-def test_a_cash_election_three_years_old_may_end() -> None:
+def test_a_cash_election_three_years_old_may_end(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(
         facts=declared((LATER - 3, CASH), (LATER - 2, CASH), (LATER - 1, CASH), (LATER, DEVENGO))
     )
-    assert criteria.usable(LATER) is not None
+    assert criteria.usable(LATER, authority=operation) is not None
 
 
-def test_the_minimum_binds_an_election_older_than_the_supported_years() -> None:
+def test_the_minimum_binds_an_election_older_than_the_supported_years(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(facts=declared((2017, CASH), (2018, DEVENGO)))
-    assert criteria.usable(2018) is None
+    assert criteria.usable(2018, authority=operation) is None
 
 
-def test_a_year_before_the_reglamento_binds_no_election() -> None:
+def test_a_year_before_the_reglamento_binds_no_election(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(facts=declared((2005, CASH), (2006, DEVENGO)))
-    assert criteria.declared(2006) is criteria.usable(2006) is not None
+    assert criteria.declared(2006) is criteria.usable(2006, authority=operation) is not None
 
 
-def test_cash_without_a_declared_accounting_state_is_not_usable() -> None:
+def test_cash_without_a_declared_accounting_state_is_not_usable(operation: PinnedAuthorityOperation) -> None:
     criteria = ImputationCriteria(facts=(in_year(CRITERION, CASH, LATER),))
-    assert criteria.usable(LATER) is None
+    assert criteria.usable(LATER, authority=operation) is None
 
 
 def _blocking_messages(resolution: CalculationSourceResolution) -> list[str]:

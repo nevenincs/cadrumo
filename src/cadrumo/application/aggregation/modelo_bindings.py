@@ -548,7 +548,11 @@ class LedgerRentaIncomeAggregationSourceResolver:
     ) -> dict[BindingId, Decimal]:
         """State each declared retención binding's figure by payment year, when accrual can move a receipt."""
         withholding_ids = declared_withholding_binding_ids(context.revision)
-        if not withholding_ids or criteria.usable(context.filing_year) is not ActivityImputationCriterion.DEVENGO:
+        if (
+            not withholding_ids
+            or criteria.usable(context.filing_year, authority=context.operation)
+            is not ActivityImputationCriterion.DEVENGO
+        ):
             return {}
         paid = payment_dated_renta_m100_income_observations(
             bucket_id=context.bucket_id,
@@ -775,6 +779,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 ),
                 *aggregation.rectificativa_refused,
             ),
+            authority=context.operation,
         )
         agrarian = imputation_blocking_diagnostics(
             source_kind="ledger_renta_income_aggregation",
@@ -785,6 +790,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             year=context.filing_year,
             activity_present=bool(agrarian_observations or agrarian_unresolved),
             unresolved_details=tuple(issue.detail for issue in agrarian_unresolved),
+            authority=context.operation,
         )
         return main + agrarian
 

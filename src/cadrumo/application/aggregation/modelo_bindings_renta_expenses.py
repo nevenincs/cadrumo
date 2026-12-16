@@ -700,7 +700,7 @@ def _unpaid_received_invoices(
     authority: GovernedFactSource,
 ) -> tuple[_UnclassifiedInvoice, ...]:
     """Each accruing received invoice whose ledger rows leave part of its base unplaced."""
-    if criteria.usable(year) is not ActivityImputationCriterion.DEVENGO:
+    if criteria.usable(year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     found: list[_UnclassifiedInvoice] = []
     for invoice in accruing:
@@ -813,6 +813,7 @@ def _expense_imputation_diagnostics(
             criterion_dependent=dependent,
             unplaced_rows=unplaced_rows,
             unclassified_invoices=tuple(invoice.invoice_id for invoice in unpaid),
+            authority=context.operation,
         )
         + _unclassified_invoice_diagnostics(unpaid, source_kind=source_kind, resolver_id=resolver_id)
     )
