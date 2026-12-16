@@ -94,6 +94,8 @@ const preview: Preview = {
         // The application's pages first, Home first among them and each
         // page before its parts; then the reusable components.
         order: [
+          "App",
+          ["Window"],
           "Pages",
           [
             "Home",

@@ -1,0 +1,109 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useMemo } from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { App } from "@/App";
+import { findScenario } from "@/dev/scenarios";
+import { scenarioHost } from "@/dev/scenarioHost";
+import { translator } from "@/shell/strings";
+
+// The production window on the development harness's made-up host, built as
+// src/dev/main.tsx builds it. All values are synthetic fixture data; nothing
+// reaches a backend.
+
+const LANGUAGE = "en";
+// main.tsx's DEFAULT_LATENCY_MS, which that entry module does not export.
+const DEFAULT_LATENCY_MS = 600;
+
+type Args = {
+  /** The harness scenario the host plays. */
+  scenario: string;
+};
+
+function Window({ scenario }: Args) {
+  const host = useMemo(
+    () =>
+      scenarioHost(findScenario(scenario), {
+        docs: null,
+        language: LANGUAGE,
+        latencyMs: DEFAULT_LATENCY_MS,
+      }),
+    [scenario],
+  );
+  return <App host={host} />;
+}
+
+// App reopens on the page saved in localStorage, which all stories share: a
+// kept page would replace Home and make a play's rail click close its page.
+function clearSavedShellState() {
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith("cadrumo-shell-")) localStorage.removeItem(key);
+  return {};
+}
+
+const meta = {
+  title: "App/Window",
+  parameters: { fill: true, layout: "fullscreen" },
+  loaders: [clearSavedShellState],
+  args: { scenario: "censo-ready" },
+  render: (args) => <Window {...args} />,
+} satisfies Meta<Args>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const t = translator(LANGUAGE);
+
+/** Opens a page by its button in the left rail. */
+function openPage(label: string): NonNullable<Story["play"]> {
+  return async ({ canvasElement }) => {
+    const rail = await within(canvasElement).findByRole("navigation", {
+      name: t("desktop.rail.label"),
+    });
+    const button = await within(rail).findByRole("button", { name: label });
+    await waitFor(() =>
+      expect(button).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await userEvent.click(button);
+  };
+}
+
+/** The window as it opens. */
+export const Home: Story = {};
+
+export const Profile: Story = {
+  play: openPage(t("desktop.profile.title")),
+};
+
+export const Declarations: Story = {
+  play: openPage(t("workspace.declarations.destination.overview")),
+};
+
+export const Ledger: Story = {
+  play: openPage(t("desktop.ledger.title")),
+};
+
+/** The rail's Messages button: Home's AEAT sync tab, with the captured
+ * notifications listed first. Its name carries the unread count. */
+export const Messages: Story = {
+  play: async ({ canvasElement }) => {
+    const rail = await within(canvasElement).findByRole("navigation", {
+      name: t("desktop.rail.label"),
+    });
+    const button = await within(rail).findByRole("button", {
+      name: new RegExp(`^${t("desktop.rail.messages")}`),
+    });
+    await waitFor(() =>
+      expect(button).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await userEvent.click(button);
+    await within(canvasElement).findByText(
+      "Requerimiento de información sobre el modelo 303",
+    );
+  },
+};
+
+/** The window before anybody signs in. */
+export const SignedOut: Story = {
+  name: "Signed out",
+  args: { scenario: "signed-out" },
+};
