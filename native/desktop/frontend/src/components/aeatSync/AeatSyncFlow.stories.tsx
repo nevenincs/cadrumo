@@ -10,7 +10,7 @@ import type { SetupShape } from "@/dev/setupFixture";
 import { useProvisioning } from "../../shell/provisioning";
 import { AeatSyncFlow } from "./AeatSyncFlow";
 
-// What stands between "Update from AEAT" and the first read, over the
+// What stands between getting data from the AEAT and the first read, over the
 // scenario host's synthetic setup and AEAT checks: the browser
 // missing, installing and failing; AEAT access not set up; approval on the
 // phone; and a session that ran out part-way.

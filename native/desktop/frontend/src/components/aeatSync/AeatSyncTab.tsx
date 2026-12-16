@@ -1,23 +1,8 @@
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { useScrolls } from "@/components/ui/useScrolls";
@@ -27,7 +12,6 @@ import {
   aeatSyncFailure,
   useAeatSync,
   type AeatSyncArea,
-  type AeatSyncAreaId,
   type AeatSyncCountKind,
   type AeatSyncPort,
   type AeatSyncState,
@@ -40,14 +24,15 @@ import {
   type AeatSyncRunPort,
 } from "../../shell/aeatSyncRun";
 import { formatInstantDay } from "../../shared/dateFormats";
-import { listOf } from "../../shared/lists";
 import { useStrings, type Translate } from "../../shell/strings";
 import { AeatSyncFlow } from "./AeatSyncFlow";
 import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorGuide } from "./BorradorGuide";
 import { Results } from "./Results";
-import { UpdateChoice, type AeatSyncChoice } from "./UpdateChoice";
+import { AeatSyncButton } from "./AeatSyncButton";
+import { AeatSyncPanel, type AeatSyncChoice } from "./AeatSyncPanel";
 import type { AeatSyncBringArea } from "../../shell/aeatSyncContract";
+import type { AeatSyncPreselect } from "../../shell/useAeatSyncAsk";
 
 // An icon and a token colour for each standing, so the state reads at a glance.
 const STATE_LOOK: Record<AeatSyncState, { icon: IconName; tone: string }> = {
@@ -123,9 +108,9 @@ function lastTry(t: Translate, locale: string, area: AeatSyncArea) {
   return t(`desktop.aeat_sync.attempt.${attempt.outcome}`, { date });
 }
 
-// Where the tab stands: the overview of what was brought, the checks before
-// an update, or the update itself and then its results.
-type Stage = { kind: "overview" } | { kind: "before" } | { kind: "update" };
+// Where the tab stands: the overview of what was brought, or the update
+// itself and then its results.
+type Stage = { kind: "overview" } | { kind: "update" };
 
 /**
  * What the person has from AEAT, area by area: whether it was ever brought,
@@ -171,9 +156,9 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   onOpenExternal(url: string): void;
   /** Goes to the one review of the census against the profile. */
   onReviewCensus(): void;
-  /** Areas another page asked to update; the page asks the person first,
-   * as its own Update does, then runs its checks and the update. */
-  asked?: readonly AeatSyncBringArea[] | null;
+  /** Data another page asked for: the tab opens its panel with that choice
+   * made, as its own button does, then runs its checks and the update. */
+  asked?: AeatSyncPreselect | null;
   /** Told once the asked update is taken over or cannot be offered. */
   onAskedHandled?: () => void;
 }) {
@@ -184,19 +169,10 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   const [stage, setStage] = useState<Stage>({ kind: "overview" });
   // A paused update the person chose to leave for now.
   const [parked, setParked] = useState(false);
-  // An update asked for and waiting for the person's word, since starting
-  // it signs in to the AEAT and reads from it. "Update from AEAT" first lets
-  // the person choose what to bring.
-  const [asking, setAsking] = useState<{
-    areas: AeatSyncAreaId[];
-    title: string;
-    choose: boolean;
-  } | null>(null);
-  const wanted = useRef<AeatSyncChoice>({
-    kind: "queue",
-    request: { areas: [] },
-  });
-  const preparing = useRef(false);
+  // The panel that asks what to get, open with what was chosen for it.
+  const [panel, setPanel] = useState<{ preselect?: AeatSyncPreselect } | null>(
+    null,
+  );
   const { refresh } = status;
   const profile = status.data?.profile_id;
   const connected = prepare !== undefined && runPort !== undefined;
@@ -218,62 +194,35 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   // upon it already going.
   if (connected && going && !parked && stage.kind === "overview")
     setStage({ kind: "update" });
-  const request = useCallback(
-    async (choice: AeatSyncChoice) => {
-      if (profile === undefined) return;
-      if (choice.kind === "whole") await port.startWholeHistory(profile);
-      else await port.start(profile, choice.request);
-    },
-    [port, profile],
-  );
+  // The panel's checks passed and the person is signed in (or there is no
+  // check to make): the update is asked of the host, and the page follows it.
   const start = useCallback(
     async (choice: AeatSyncChoice) => {
-      if (profile === undefined || runUncertain || going) return;
-      setFailure(null);
-      if (connected) {
-        wanted.current = choice;
-        preparing.current = true;
-        setParked(false);
-        setStage({ kind: "before" });
+      setPanel(null);
+      if (profile === undefined) return;
+      if (runUncertain || going) {
+        refreshRun();
         return;
       }
+      setFailure(null);
       setStarting(true);
       try {
-        await request(choice);
+        if (choice.kind === "whole") await port.startWholeHistory(profile);
+        else await port.start(profile, choice.request);
+        if (connected) {
+          setParked(false);
+          setStage({ kind: "update" });
+        }
       } catch (error) {
         setFailure(aeatSyncFailure(error) === "unknown" ? "unknown" : "failed");
       } finally {
         setStarting(false);
         refresh();
+        if (connected) refreshRun();
       }
     },
-    [connected, profile, refresh, request, runUncertain, going],
+    [port, connected, profile, refresh, refreshRun, runUncertain, going],
   );
-  // The checks passed and the person is signed in: the update is asked of
-  // the host, and the page follows it.
-  const checked = useCallback(async () => {
-    if (!preparing.current) return;
-    preparing.current = false;
-    if (runUncertain || going) {
-      setStage({ kind: "overview" });
-      refreshRun();
-      return;
-    }
-    try {
-      await request(wanted.current);
-      setStage({ kind: "update" });
-    } catch (error) {
-      setFailure(aeatSyncFailure(error) === "unknown" ? "unknown" : "failed");
-      setStage({ kind: "overview" });
-    } finally {
-      refresh();
-      refreshRun();
-    }
-  }, [request, refresh, refreshRun, runUncertain, going]);
-  const leave = useCallback(() => {
-    preparing.current = false;
-    setStage({ kind: "overview" });
-  }, []);
   const park = useCallback(() => {
     setParked(true);
     setStage({ kind: "overview" });
@@ -292,39 +241,29 @@ export const AeatSyncTab = memo(function AeatSyncTab({
     .map((area) => area.area)
     .filter((area): area is AeatSyncBringArea => area !== "borrador");
 
-  // An update asked from another page waits for the served areas and the
+  // Data asked for from another page waits for the served areas and the
   // run's standing; an update already going is followed instead. Only the
-  // asked areas the host serves as brought from AEAT are offered.
+  // asked areas the host serves as brought from AEAT are chosen.
   const servedAreas = status.data?.areas;
   useEffect(() => {
     if (asked === null || !servedAreas || runUncertain) return;
-    const areas = asked.filter((area) =>
+    const areas = asked.areas.filter((area) =>
       servedAreas.some((held) => held.area === area && held.update === "bring"),
     );
     if (!going && areas.length > 0)
-      setAsking({
-        areas,
-        title: t("desktop.aeat_sync.update_area", {
-          area: listOf(
-            language,
-            areas.map((area) => t(`desktop.aeat_sync.area.${area}.name`)),
-          ),
-        }),
-        choose: false,
-      });
+      setPanel({ preselect: { ...asked, areas } });
     onAskedHandled?.();
-  }, [asked, servedAreas, runUncertain, going, t, language, onAskedHandled]);
+  }, [asked, servedAreas, runUncertain, going, onAskedHandled]);
   const title = t("desktop.aeat_sync.title");
   const hasResults =
     snapshot?.state === "done" || snapshot?.state === "stopped";
   const ended = !runUncertain && hasResults;
-  const before = prepare !== undefined && connected && stage.kind === "before";
   const updating =
     prepare !== undefined &&
     connected &&
     stage.kind === "update" &&
     (runUncertain || snapshot !== null);
-  const overview = !before && !updating;
+  const overview = !updating;
 
   let action: ReactNode = null;
   if (updating && ended)
@@ -335,33 +274,15 @@ export const AeatSyncTab = memo(function AeatSyncTab({
     );
   else if (overview)
     action = (
-      <Button
-        disabled={starting || going || runUncertain || bringable.length === 0}
-        onClick={() =>
-          setAsking({
-            areas: bringable,
-            title: t("desktop.aeat_sync.bring_all"),
-            choose: true,
-          })
-        }
-      >
-        {starting ? <Spinner /> : <Icon name="sync" size="sm" />}
-        {t("desktop.aeat_sync.bring_all")}
-      </Button>
+      <AeatSyncButton
+        pending={starting}
+        disabled={going || runUncertain || bringable.length === 0}
+        onAsk={() => setPanel({})}
+      />
     );
 
   let content: ReactNode;
-  if (before && prepare)
-    content = (
-      <AeatSyncFlow
-        port={prepare}
-        locale={language}
-        onReady={checked}
-        onClose={leave}
-        onOpenAccess={onOpenAccess}
-      />
-    );
-  else if (updating && prepare)
+  if (updating && prepare)
     content = (
       <>
         {/* A finished update with every part in order is told by its
@@ -462,27 +383,14 @@ export const AeatSyncTab = memo(function AeatSyncTab({
                     <h3 className="max-w-full min-w-0 text-base font-semibold [overflow-wrap:anywhere] text-foreground">
                       {name}
                     </h3>
-                    {!importing && (
-                      <Button
-                        size="xs"
-                        variant="outline"
+                    {!importing && id !== "borrador" && (
+                      <AeatSyncButton
                         className="shrink-0"
-                        aria-label={t("desktop.aeat_sync.update_area", {
-                          area: name,
-                        })}
+                        name={name}
+                        preselect={{ areas: [id] }}
                         disabled={starting || going || runUncertain || !area}
-                        onClick={() =>
-                          setAsking({
-                            areas: [id],
-                            title: t("desktop.aeat_sync.update_area", {
-                              area: name,
-                            }),
-                            choose: false,
-                          })
-                        }
-                      >
-                        {t("desktop.aeat_sync.update")}
-                      </Button>
+                        onAsk={(preselect) => setPanel({ preselect })}
+                      />
                     )}
                   </div>
                   <p className="flex items-center gap-2 text-sm text-foreground">
@@ -551,60 +459,18 @@ export const AeatSyncTab = memo(function AeatSyncTab({
       <SyncBody label={title}>
         <div className="flex w-full flex-col gap-4 px-4 pb-4">{content}</div>
       </SyncBody>
-      {overview && (
-        <Dialog
-          open={asking !== null}
-          onOpenChange={(value) => {
-            if (!value) setAsking(null);
-          }}
-        >
-          <DialogContent
-            windowName="aeat-sync-choice"
-            closeLabel={t("desktop.aeat_sync.before.cancel")}
-          >
-            {asking?.choose && profile !== undefined ? (
-              <UpdateChoice
-                port={port}
-                profile={profile}
-                offered={bringable}
-                title={asking.title}
-                onCancel={() => setAsking(null)}
-                onChoose={(choice) => {
-                  setAsking(null);
-                  void start(choice);
-                }}
-              />
-            ) : (
-              <>
-                <DialogHeader>
-                  <DialogTitle>{asking?.title}</DialogTitle>
-                  <DialogDescription>
-                    {t("desktop.aeat_sync.confirm")}
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setAsking(null)}>
-                    {t("desktop.aeat_sync.before.cancel")}
-                  </Button>
-                  <Button
-                    className="aeat-sync-confirm"
-                    onClick={() => {
-                      const areas = (asking?.areas ?? []).filter(
-                        (area): area is AeatSyncBringArea =>
-                          area !== "borrador",
-                      );
-                      setAsking(null);
-                      void start({ kind: "queue", request: { areas } });
-                    }}
-                  >
-                    <Icon name="sync" size="xs" />
-                    {t("desktop.aeat_sync.update")}
-                  </Button>
-                </DialogFooter>
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
+      {overview && panel && profile !== undefined && (
+        <AeatSyncPanel
+          port={port}
+          prepare={connected ? prepare : undefined}
+          profile={profile}
+          offered={bringable}
+          preselect={panel.preselect}
+          locale={language}
+          onOpenAccess={onOpenAccess}
+          onChoose={(choice) => void start(choice)}
+          onClose={() => setPanel(null)}
+        />
       )}
     </section>
   );

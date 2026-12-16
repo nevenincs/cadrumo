@@ -1233,22 +1233,26 @@ desktop:
           other: '{count} érték megőrizve a bevallásodhoz'
       steps: A Renta-tervezet importálásának lépései
       title: Szerezd be a Renta-tervezetedet
-    bring_all: Frissítés az AEAT-ból
     choose:
-      areas: Mit frissítesz
+      all: Mind kijelölése
+      areas: Mit szeretnél lekérni
+      clear: Kijelölés törlése
       form: Modelo {form}
       forms: A benyújtott nyilatkozatok modelljei
       none: Mindegyikből válassz legalább egyet.
-      unavailable: Nem sikerült betölteni, mit választhatsz, ezért minden frissül.
+      unavailable: A választási lehetőségeket nem sikerült betölteni, ezért a rendszer
+        az összes kért adatot beolvassa.
       years: A benyújtott nyilatkozatok évei
-    confirm: A Cadrumo ellenőrzi az AEAT-hozzáférésedet, bejelentkezik, és beolvassa
-      ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
+    confirm: A Cadrumo bejelentkezik az AEAT-hoz, és átmásolja ezeket az adatokat
+      a Cadrumóba. Az AEAT-nál semmit nem nyújt be és nem módosít.
     count:
       borrador_refused: '{count} nem használható'
       expediente_declarations: '{count} a nyilvántartásban'
       filed_aeat_only: '{count} csak az AEAT-nál van'
       filed_differing: '{count} eltér'
       unread_notifications: '{count} olvasatlan'
+    get: Adatok lekérése az AEAT-tól
+    get_area: '{area} lekérése az AEAT-tól'
     loading: Betöltés…
     part:
       document: Dokumentum
@@ -1468,13 +1472,11 @@ desktop:
     title: AEAT-adatok
     unavailable: Az AEAT-adatok most nem jeleníthetők meg.
     update: Frissítés
-    update_area: '{area} frissítése'
     whole:
       action: Teljes előzmények egy lépésben
-      confirm: A Cadrumo bejelentkezik az AEAT-hoz, és egy lépésben beolvassa a benyújtott
-        nyilatkozataidat, az áfa-egyenlegedet és az értesítéseidet. Indítás után nem
-        állítható le. Ha egy része nem sikerül, a beolvasott adatok megmaradnak. Az
-        AEAT-nál semmi nem kerül benyújtásra és semmi nem változik.
+      confirm: Az összes év benyújtott nyilatkozatai, áfa-egyenlege és értesítései
+        egy lépésben. Indítás után nem állítható le; ha egy része meghiúsul, a már
+        beolvasott adatok megmaradnak.
   background_tasks:
     active: '{count} folyamatban'
     active_one: '{count} folyamatban'

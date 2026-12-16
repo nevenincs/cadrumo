@@ -21,8 +21,8 @@ import { useProvisioning } from "../../shell/provisioning";
 import { translator } from "../../shell/strings";
 import { AeatSyncTab } from "./AeatSyncTab";
 
-// The AEAT sync tab of Home over synthetic ports: the overview, "Update from
-// AEAT" through the checks that block (the browser, AEAT access) or
+// The AEAT sync tab of Home over synthetic ports: the overview, its panel
+// and the checks that block (the browser, AEAT access) or
 // straight on, the update as it goes, and its results. Nothing is read from
 // AEAT; each story names where the update ends. Each is drawn in Home, in
 // the tab's place, so its notices land in Home's status pane as they do in
@@ -125,7 +125,7 @@ const meta: Meta<Args> = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** Opens the choice before "Update from AEAT". */
+/** Opens the AEAT sync panel with its own button. */
 const choose: NonNullable<Story["play"]> = async ({
   canvasElement,
   globals,
@@ -133,43 +133,46 @@ const choose: NonNullable<Story["play"]> = async ({
   const words = translator(String(globals.locale ?? "en"));
   const canvas = within(canvasElement);
   const button = await canvas.findByRole("button", {
-    name: words("desktop.aeat_sync.bring_all"),
+    name: words("desktop.aeat_sync.get"),
   });
   await waitFor(() => expect(button).toBeEnabled());
   await userEvent.click(button);
 };
 
+/** The panel, once it is open. */
+const panel = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+
 const update: NonNullable<Story["play"]> = async (context) => {
   await choose(context);
   const words = translator(String(context.globals.locale ?? "en"));
   // The update signs in to the AEAT, so it starts on the person's word.
-  const confirm = await within(
-    context.canvasElement.ownerDocument.body,
-  ).findByRole("button", { name: words("desktop.aeat_sync.update") });
+  const confirm = await (
+    await panel(context.canvasElement)
+  ).findByRole("button", { name: words("desktop.aeat_sync.get") });
   await waitFor(() => expect(confirm).toBeEnabled());
   await userEvent.click(confirm);
 };
 
-/** The whole history in one step, after the warning that it cannot be
- * stopped. */
+/** The whole history in one step, chosen in the panel beside its warning
+ * that it cannot be stopped. */
 const wholeHistory: NonNullable<Story["play"]> = async (context) => {
   await choose(context);
   const words = translator(String(context.globals.locale ?? "en"));
-  const body = within(context.canvasElement.ownerDocument.body);
+  const body = await panel(context.canvasElement);
   await userEvent.click(
-    await body.findByRole("button", {
-      name: words("desktop.aeat_sync.whole.action"),
+    await body.findByRole("checkbox", {
+      name: new RegExp(words("desktop.aeat_sync.whole.action")),
     }),
   );
-  await body.findByText(words("desktop.aeat_sync.whole.confirm"));
-  await userEvent.click(
-    await body.findByRole("button", {
-      name: words("desktop.aeat_sync.update"),
-    }),
-  );
+  const confirm = await body.findByRole("button", {
+    name: words("desktop.aeat_sync.get"),
+  });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
 };
 
-/** What was brought and when, with "Update from AEAT". */
+/** What was brought and when, with the AEAT sync button. */
 export const Overview: Story = {};
 /** Nothing was ever brought. */
 export const NeverBrought: Story = { args: { status: "never" } };
@@ -186,7 +189,7 @@ export const Unavailable: Story = { args: { status: "unavailable" } };
 export const Choose: Story = { play: choose };
 /** The whole history in one step: it has no stop and ends partly. */
 export const WholeHistory: Story = { play: wholeHistory };
-/** Update from AEAT: nothing blocks, the update goes on in view and ends in
+/** Getting data from AEAT: nothing blocks, the update goes on in view and ends in
  * its results. */
 export const UpdateToResults: Story = { play: update };
 /** The update goes on until it is stopped. */

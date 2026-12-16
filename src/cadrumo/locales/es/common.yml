@@ -1255,22 +1255,26 @@ desktop:
           other: '{count} valores guardados para tu declaración'
       steps: Pasos para importar tu borrador de la Renta
       title: Consigue tu borrador de la Renta
-    bring_all: Actualizar desde la AEAT
     choose:
-      areas: Qué quieres actualizar
+      all: Marcar todo
+      areas: Qué datos obtener
+      clear: Desmarcar todo
       form: Modelo {form}
       forms: Modelos de las declaraciones presentadas
       none: Elige al menos uno de cada.
-      unavailable: No se pudo cargar qué puedes elegir, así que se actualiza todo.
+      unavailable: No se pudieron cargar las opciones, así que se leen todos los datos
+        pedidos.
       years: Años de las declaraciones presentadas
-    confirm: Cadrumo comprobará tu acceso a la AEAT, iniciará sesión y leerá estos
-      datos. No se presenta ni se cambia nada en la AEAT.
+    confirm: Cadrumo inicia sesión en la AEAT y copia estos datos en Cadrumo. No se
+      presenta ni se cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
       expediente_declarations: '{count} en el registro'
       filed_aeat_only: '{count} solo en la AEAT'
       filed_differing: '{count} difieren'
       unread_notifications: '{count} sin leer'
+    get: Obtener datos de la AEAT
+    get_area: Obtener {area} de la AEAT
     loading: Cargando…
     part:
       document: Documento
@@ -1491,13 +1495,11 @@ desktop:
     title: Datos de la AEAT
     unavailable: Ahora no se pueden mostrar los datos de la AEAT.
     update: Actualizar
-    update_area: Actualizar {area}
     whole:
       action: Todo el historial de una vez
-      confirm: Cadrumo iniciará sesión en la AEAT y leerá tus declaraciones presentadas,
-        tu saldo de IVA y tus notificaciones de una vez. Una vez iniciada no se puede
-        detener. Si una parte falla, se guarda lo que se haya leído. No se presenta
-        ni se cambia nada en la AEAT.
+      confirm: Declaraciones presentadas, saldo de IVA y notificaciones de todos los
+        años, de una vez. No se puede detener una vez iniciado; si una parte falla,
+        se conserva lo leído.
   background_tasks:
     active: '{count} en curso'
     active_one: '{count} en curso'

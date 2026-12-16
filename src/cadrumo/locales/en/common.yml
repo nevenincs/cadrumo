@@ -1203,15 +1203,16 @@ desktop:
           other: '{count} values kept for your declaration'
       steps: Steps to import your Renta draft
       title: Get your Renta draft
-    bring_all: Update from AEAT
     choose:
-      areas: What to update
+      all: Select all
+      areas: What to get
+      clear: Select none
       form: Modelo {form}
       forms: Modelos of filed declarations
       none: Choose at least one of each.
-      unavailable: Couldn't load what you can choose, so everything is updated.
+      unavailable: Couldn't load the choices, so all the data asked for is read.
       years: Years of filed declarations
-    confirm: Cadrumo will check your AEAT access, sign in and read this data. Nothing
+    confirm: Cadrumo signs in to the AEAT and copies this data into Cadrumo. Nothing
       is filed or changed at the AEAT.
     count:
       borrador_refused: '{count} can''t be used'
@@ -1219,6 +1220,8 @@ desktop:
       filed_aeat_only: '{count} only at AEAT'
       filed_differing: '{count} differ'
       unread_notifications: '{count} unread'
+    get: Get data from AEAT
+    get_area: Get {area} from AEAT
     loading: Loading…
     part:
       document: Document
@@ -1436,13 +1439,11 @@ desktop:
     title: AEAT data
     unavailable: Can't show AEAT data right now.
     update: Update
-    update_area: Update {area}
     whole:
       action: Whole history in one step
-      confirm: Cadrumo will sign in to the AEAT and read your filed declarations,
-        VAT balance and notifications in one step. Once started it can't be stopped.
-        If part of it fails, what was read is kept. Nothing is filed or changed at
-        the AEAT.
+      confirm: Filed declarations, VAT balance and notifications of every year, in
+        one step. It can't be stopped once started; if part of it fails, what was
+        read is kept.
   background_tasks:
     active: '{count} in progress'
     active_one: '{count} in progress'

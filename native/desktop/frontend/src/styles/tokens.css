@@ -169,6 +169,12 @@
   --calendar-month-min: 16rem;
   --calendar-list-min: 20rem;
   --calendar-list-size: 26rem;
+  /* The AEAT sync panel keeps one height whatever it holds, and lists its
+     choices in columns no narrower than these: kinds of data, years, modelos. */
+  --aeat-sync-panel-h: 36rem;
+  --aeat-sync-area-min: 11rem;
+  --aeat-sync-year-min: 4.5rem;
+  --aeat-sync-form-min: 7rem;
   /* The Modelo form's least height: the short one on a window this tall, the
      tall one from this much taller, growing with the window between. */
   --form-least-short: 10rem;

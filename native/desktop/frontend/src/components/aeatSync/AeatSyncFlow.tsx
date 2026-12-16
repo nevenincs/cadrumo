@@ -13,7 +13,7 @@ import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings } from "../../shell/strings";
 import { AccessCheck, BrowserCheck, PreflightCard } from "./Preflight";
 
-// What stands between "Update from AEAT" and the first read. The person is
+// What stands between getting data from the AEAT and the first read. The person is
 // signed in already, so nothing is asked unless something blocks: AEAT access
 // is not set up, the secure browser is missing, AEAT waits for approval on
 // the phone, or the session ran out part-way through an update.
