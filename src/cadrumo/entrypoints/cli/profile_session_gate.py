@@ -222,11 +222,7 @@ def activate_profile_session(
     command_path: tuple[str, ...],
     authenticate_root: RootAuthenticator,
 ) -> None:
-    """Apply write policy and exact-target session proof from parsed authority.
-
-    The authentication gate has already raised any refusal the arguments alone
-    settle, before this or any profile-connection route.
-    """
+    """Apply write policy and exact-target session proof from parsed authority."""
     from ...application.storage_write_policy import inspect_storage_write_policy
     from ...core.bucket_pointer import resolve_active_bucket_id
 

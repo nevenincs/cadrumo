@@ -19,6 +19,7 @@ from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATI
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.entrypoints.tests import modelo_operation_test_support
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
 from cadrumo_client.contracts.access_vocabulary import (
@@ -358,3 +359,44 @@ def test_native_applicability_refusal_detail_requires_result_permission(
         observed = session.invoke_password("app", "modelo", "work", "list")
         assert observed.exit_code == 0, observed.output
         assert all(unit["modelo"] != "202" for unit in unwrap_cli_result(observed)["work_units"])
+
+
+@pytest.mark.parametrize(
+    ("causante_ccaa", "expected_tokens"),
+    (
+        pytest.param("pais_vasco", ("Concierto", "Ley 12/2002", "Hacienda Foral"), id="pais_vasco"),
+        pytest.param("navarra", ("Convenio", "Ley 28/1990", "Navarra"), id="navarra"),
+    ),
+)
+def test_native_foral_causante_is_refused_by_the_operation_before_the_ceded_redirect(
+    tmp_path: Path, causante_ccaa: str, expected_tokens: tuple[str, ...]
+) -> None:
+    """A foral causante names its own concierto or convenio, refused by the operation under its pinned authority.
+
+    Modelo 650 is also redirected to the autonomous community, so the foral route must come first.
+    """
+    support = published_supported_filing_years()
+    assert support is not None
+    with native_cli_profile_scope(tmp_path) as fixture:
+        fixture.register(label=_LABEL, facts=_facts())
+        close_active_bucket_session()
+        refused = _invoke(
+            fixture,
+            "--modelo",
+            "650",
+            "--year",
+            str(support.horizon),
+            "--period",
+            "0A",
+            "--causante-ccaa",
+            causante_ccaa,
+        )
+
+    assert refused.exit_code != 0, refused.output
+    assert "Traceback" not in refused.output
+    error = require_error_document(refused.output)["error"]
+    assert error["code"] == "REFUSED_PROFILE_FORAL_REGIME", error
+    assert error["context"]["terminal_condition"] == "refused"
+    assert error["context"]["effect"] == "none"
+    assert error["context"]["tax_region"] == causante_ccaa
+    assert any(token in error["message"] for token in expected_tokens), error["message"]

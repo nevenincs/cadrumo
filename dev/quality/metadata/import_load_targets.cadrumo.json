@@ -3305,7 +3305,6 @@
         "cadrumo.entrypoints.cli.app_quickfile_command_specs",
         "cadrumo.entrypoints.cli.app_quickfile_commands",
         "cadrumo.entrypoints.cli.app_quickfile_results",
-        "cadrumo.entrypoints.cli.argument_only_refusals",
         "cadrumo.entrypoints.cli.bienes_inversion_commands",
         "cadrumo.entrypoints.cli.bienes_inversion_results",
         "cadrumo.entrypoints.cli.bootstrap_exempt",

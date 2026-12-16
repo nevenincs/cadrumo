@@ -304,6 +304,13 @@ class ModeloWorkCreateExecutor:
         period = payload.period.to_period()
 
         def prepare() -> _PreparedRefusal | tuple[WorkLifecyclePorts, ModeloWorkProfile, CCAA | None, tuple[str, ...]]:
+            # A foral causante levies under its own concierto or convenio, whatever the modelo:
+            # that route is named before any other refusal.
+            causante = (
+                parse_tax_region(payload.causante_ccaa, authority=operation)
+                if payload.causante_ccaa is not None
+                else None
+            )
             # Another administration's tax is redirected before any gate that depends on the profile.
             locale_key = modelo_work_create_refusal_locale_key(payload.modelo, authority=operation)
             if locale_key is not None:
@@ -375,11 +382,6 @@ class ModeloWorkCreateExecutor:
                 profile_decode_context=operation.profile_decode_context(),
                 operation=operation,
                 profile=profile,
-            )
-            causante = (
-                parse_tax_region(payload.causante_ccaa, authority=operation)
-                if payload.causante_ccaa is not None
-                else None
             )
             advisory_keys = (
                 build_filing_obligation_advisories(
