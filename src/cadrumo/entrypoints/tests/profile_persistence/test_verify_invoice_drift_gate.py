@@ -44,13 +44,14 @@ from cadrumo.application.aggregation.invoice_filing_fingerprint import (
     fingerprint_scope_is_narrower,
     invoice_row_fingerprint,
 )
-from cadrumo.application.aggregation.renta_imputation import declared_imputation_criteria
+from cadrumo.application.aggregation.renta_imputation import ImputationCriteria, declared_imputation_criteria
 from cadrumo.application.invoices.catalogue_lifecycle import (
     CatalogueInvoicePatch,
     remove_catalogue_invoice,
     update_catalogue_invoice,
 )
 from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
+from cadrumo.application.modelo import quickfile_operation as quickfile_operation_module
 from cadrumo.application.modelo import verification_actions as verification_module
 from cadrumo.application.modelo.action_errors import ModeloVerificationRaceError
 from cadrumo.application.modelo.calculation_bucket_actions import (
@@ -83,6 +84,7 @@ from cadrumo.application.tests.operation_host_fakes import RecordingEvents, Reco
 from cadrumo.application.user_profile import profile_record_repository
 from cadrumo.application.user_profile.capsule_record import ProfileRecordMigrationRequiredError, ProfileRecordStore
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.application.wizard.status import taxpayer_profile_from_record
 from cadrumo.application.workflow.run_models import WorkflowResult
 from cadrumo.core.config import override_settings
 from cadrumo.core.errors.error_codes import get_registered_error_code
@@ -117,6 +119,7 @@ from cadrumo.domain.modelos.verification_report import (
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
@@ -567,7 +570,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(
     executor = ModeloWorkVerifyExecutor(
         certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-        profile_resolver=lambda _operation: workflow_profile(),
+        profile_resolver=lambda _operation, as_of=None: workflow_profile(),
         verification_repository_bundle_factory=factory,
     )
     request = OperationRequest[ModeloWorkVerifyRequest](
@@ -680,16 +683,21 @@ def test_quickfile_verifies_the_profile_edited_after_ports_are_built(
         before_edit = build_quickfile_operation_ports(
             profile_id=profile_id, operation=operation, mutation_writer=mutation_writer
         )
-        assert before_edit.workflow_profile.colegio_concertado is False
+        before_edit_taxpayer = taxpayer_profile_from_record(
+            before_edit.profile.record, schema=operation.profile_schema(), authority=operation
+        )
+        assert before_edit_taxpayer.colegio_concertado is False
+        # Quickfile's own taxpayer stays the one captured before the edit.
+        monkeypatch.setattr(
+            quickfile_operation_module, "taxpayer_profile_from_record", lambda *_args, **_kwargs: before_edit_taxpayer
+        )
         upsert_test_profile_facts(_BUCKET, (UserProfileFact(path="withholding.colegio_concertado", value=True),))
         current = build_quickfile_operation_ports(
             profile_id=profile_id, operation=operation, mutation_writer=mutation_writer
         )
-        # Calculate against the new record while retaining the workflow profile
-        # Quickfile captured before the edit.
+        # Calculate against the new record.
         return replace(
             current,
-            workflow_profile=before_edit.workflow_profile,
             certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
         )
 
@@ -1128,10 +1136,11 @@ def test_m303_paying_movement_reclassified_after_calculation_registers_as_invoic
         assert refused.value.context["reason"] == "invoice_deduction_family_unresolved"
 
 
-def test_m130_scope_is_the_invoices_linked_to_a_contributor(
+def test_m130_scope_under_cash_is_the_invoices_linked_to_a_contributor(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    """Income evidence reads a retention only through the row the invoice is linked to."""
+    """Under cash, income evidence reads a retention only through the row the invoice is linked to."""
+    criteria = ImputationCriteria(facts=cash_criterion_facts(2026))
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         contributor = "a" * 64
         linked = _invoice("V-LINK", kind=InvoiceKind.ISSUED, issued_at=date(2026, 2, 2)).model_copy(
@@ -1152,7 +1161,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(
                 revision=revision,
                 contributors=frozenset({contributor}),
                 ports=ports,
-                criteria=declared_imputation_criteria(None),
+                criteria=criteria,
                 captured_at=_T1,
                 authority=operation,
             )
@@ -1169,7 +1178,7 @@ def test_m130_scope_is_the_invoices_linked_to_a_contributor(
                 revision=revision,
                 contributors=frozenset({contributor}),
                 ports=ports,
-                criteria=declared_imputation_criteria(None),
+                criteria=criteria,
                 authority=operation,
             )
     assert verdict.changed == (linked.invoice_id,)

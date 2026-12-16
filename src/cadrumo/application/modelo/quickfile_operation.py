@@ -31,7 +31,7 @@ from ...core.operations import (
     profile_operation_subject,
 )
 from ...core.period import Period
-from ...core.time.clock import now
+from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..ledger.commit_fence import LedgerCommitAttemptTracker, run_with_ledger_commit_fence
@@ -64,6 +64,7 @@ from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from ..wizard.status import taxpayer_profile_from_record
 from .action_errors import M303FilingEvidenceError
 from .calculate_input import WorkCalculateInputBundle
 from .m303_filing_evidence import m303_filing_evidence_failure
@@ -72,6 +73,7 @@ from .quickfile import QuickfileCommand, QuickfileStage, run_modelo_quickfile
 from .quickfile_operation_contracts import QuickfileRequest
 from .quickfile_operation_ports import QuickfileOperationPorts, QuickfileOperationPortsFactory
 from .quickfile_operation_projections import QuickfileProjection
+from .work_create_policy import work_profile_as_of
 
 QUICKFILE_OPERATION_DEFINITION_ID = "modelo.quickfile"
 
@@ -242,7 +244,12 @@ class QuickfileExecutor:
                     calculation_action_ports=ports.calculation,
                     modelo_export_ports=ports.export,
                     read_ports=ports.read,
-                    workflow_profile=ports.workflow_profile,
+                    workflow_profile=taxpayer_profile_from_record(
+                        ports.profile.record,
+                        schema=ports.operation.profile_schema(),
+                        as_of=work_profile_as_of(payload.period.to_period(), today=today_madrid()),
+                        authority=ports.operation,
+                    ),
                     build_calculation_inputs=lambda work_unit_id: _inputs(payload, ports, work_unit_id),
                     profile=ports.profile,
                     before_stage=before_stage,

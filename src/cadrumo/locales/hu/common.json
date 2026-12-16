@@ -6003,6 +6003,10 @@
 "operation.definition.ledger.archive.description": "Archivál egy tételt a nyilvántartásodban.",
 "operation.definition.ledger.archive.name": "Tétel archiválása",
 "operation.definition.ledger.archive.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
+"operation.definition.ledger.attach.batch.description": "Már tárolt igazoló dokumentumokat csatol több tételhez.",
+"operation.definition.ledger.attach.batch.name": "Dokumentumok csatolása több tételhez",
+"operation.definition.ledger.attach.batch.request.model.LedgerAttachBatchRow.summary": "Egy tétel és a hozzá csatolandó tárolt igazolás.",
+"operation.definition.ledger.attach.batch.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.ledger.attach.description": "Egy már tárolt igazoló dokumentumot csatol egy tételhez.",
 "operation.definition.ledger.attach.name": "Dokumentum csatolása egy tételhez",
 "operation.definition.ledger.attach.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
@@ -6122,6 +6126,10 @@
 "operation.definition.ledger.evidence.verify.name": "Dokumentum ellenőrzése sértetlenségre",
 "operation.definition.ledger.evidence.view.description": "Megmutat egy tárolt dokumentumot és az adatait.",
 "operation.definition.ledger.evidence.view.name": "Dokumentum megtekintése",
+"operation.definition.ledger.exclude.batch.description": "Több átnézett tételt szándékosan kizártnak jelöl a bevallásokból.",
+"operation.definition.ledger.exclude.batch.name": "Több tétel kizárása a bevallásokból",
+"operation.definition.ledger.exclude.batch.request.model.LedgerExcludeBatchRow.summary": "Egy tétel, amelyet átnézettnek és a bevallásokból kizártnak kell jelölni.",
+"operation.definition.ledger.exclude.batch.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.ledger.exclude.description": "Szándékosan kizártnak jelöl egy átnézett tételt a bevallásokból.",
 "operation.definition.ledger.exclude.name": "Tétel kizárása a bevallásokból",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
@@ -6301,6 +6309,10 @@
 "operation.definition.ledger.known-values.description": "Listázza a nyilvántartásodban már használt értékeket újrafelhasználásra.",
 "operation.definition.ledger.known-values.name": "Korábban használt értékek",
 "operation.definition.ledger.known-values.request.model.LedgerKnownValueKind.summary": "Az értékek egy családja, amelyet a könyv, a számlái és az eszközei már megadnak.",
+"operation.definition.ledger.link.batch.description": "Összekapcsol több tételt a nyilvántartásod számláival.",
+"operation.definition.ledger.link.batch.name": "Több tétel összekapcsolása számlákkal",
+"operation.definition.ledger.link.batch.request.model.LedgerLinkBatchRow.summary": "Egy tétel és a vele összekapcsolandó tárolt számla pontos azonosítója.",
+"operation.definition.ledger.link.batch.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.ledger.link.description": "Összekapcsol egy tételt a nyilvántartásod egy számlájával.",
 "operation.definition.ledger.link.name": "Tétel összekapcsolása számlával",
 "operation.definition.ledger.link.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
@@ -10945,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "550638b15b618e6c452a625b9289773469954e623bbfe63ec141911495698a5f"
+"source_sha256": "fbf3b9486d2f58e9af94d07b1430a3496067f32d2338f17fcdf8ccbe98a2738c"
 }

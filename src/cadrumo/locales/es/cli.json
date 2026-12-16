@@ -635,6 +635,8 @@
 "cli.app.modelo.aggregate.period_help": "Token de periodo de agregación: 0A anual, 1T-4T trimestres, 01-12 meses.",
 "cli.app.modelo.aggregate.received_invoice_finding.one": "Modelo {modelo} {period} {filing_year}: {invoice_count} factura recibida declara una retención que este periodo no puede declarar ({reason}), así que su cálculo queda retenido. Calcula el modelo para ver la factura y corrígela.",
 "cli.app.modelo.aggregate.received_invoice_finding.other": "Modelo {modelo} {period} {filing_year}: {invoice_count} facturas recibidas declaran una retención que este periodo no puede declarar ({reason}), así que su cálculo queda retenido. Calcula el modelo para ver cada factura y corrígela.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.one": "Modelo {modelo} {period} {filing_year}: {invoice_count} factura recibida con retención está pagada solo en parte, así que se declara solo la parte pagada. Calcula el modelo para ver la factura.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.other": "Modelo {modelo} {period} {filing_year}: {invoice_count} facturas recibidas con retención están pagadas solo en parte, así que se declara solo la parte pagada. Calcula el modelo para ver las facturas.",
 "cli.app.modelo.aggregate.received_invoice_retencion_help": "JSON `InvoiceWithholdingEvidenceRequest`: una asignación de retención de una factura recibida, con su prueba de pago o de exigibilidad. Una asignación por comando; el valor del campo `scheme` es un hecho legal sobre la actividad del perceptor y nunca se infiere de la factura.",
 "cli.app.modelo.aggregate_help": "Agrega las cifras de un modelo y un periodo. Las observaciones de contrapartes y de bienes en el extranjero se pasan como opciones JSON. Los modelos de retenciones leen las filas ya almacenadas para el periodo, después de registrar la única retención de una factura recibida o de un pago de tus registros que pueda llevar un comando.",
 "cli.app.modelo.app_help": "Consultar las definiciones de los modelos: el catálogo de modelos tributarios de la AEAT",
@@ -2455,7 +2457,7 @@
 "cli.overview.warning.administracion_publica_unset": "En tu perfil aún no consta si eres una Administración pública cuyo presupuesto anual supera el umbral que hace mensuales las autoliquidaciones de retenciones.",
 "cli.overview.warning.aeat_evidence_conflict": "Los registros de la AEAT no coinciden sobre una declaración presentada",
 "cli.overview.warning.applicability_evidence_disagreement": "Tu respuesta en el perfil y tus facturas registradas no coinciden sobre si estas obligaciones aplican; las filas siguen visibles hasta que corrijas una de las dos.",
-"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "En tu perfil aún no consta si al menos el 70% de los ingresos de tu actividad empresarial o profesional están sujetos a retención.",
+"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "En tu perfil aún no consta, para cada ejercicio mostrado, si al menos el 70 % de los ingresos de actividad del año anterior estuvo sujeto a retención. Sin la respuesta de ese ejercicio, el Modelo 130 queda sin decidir.",
 "cli.overview.warning.bienes_extranjero_unset": "En tu perfil aún no consta si tus bienes y derechos situados en el extranjero superan el umbral de declaración.",
 "cli.overview.warning.censo_enrolment_unverified": "No se ha verificado el alta en el censo",
 "cli.overview.warning.criterio_caja_unset": "En tu perfil aún no consta si estás acogido al régimen especial del criterio de caja del IVA.",
@@ -2560,5 +2562,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3b539844b998c547c05c9864f5532beec6c4ccdcac64bff95b731280d149e5fe"
+"source_sha256": "5abd1dc27abb35e5da9773d11d9afc879640348c4f98895ecc4faa5b9cf299e8"
 }

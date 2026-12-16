@@ -8,6 +8,7 @@ unanswered or negative fact keeps Modelo 130 applicable and the relation unresol
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from .....core.modelo import Modelo
 from .....core.period import Period
 from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.relations import relation_source_requirements
+from .....domain.user_profile.setup_answers import ART109_COVERAGE_PROFILE_PATH
 from .....domain.user_profile.values import UserProfileFact
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..calculation_observations import CalculationObservationRepository
@@ -53,7 +55,17 @@ def _relations(art109: bool | None, tmp_path: Path) -> dict[str, Decimal | None]
     extra = (
         _FACTS
         if art109 is None
-        else (*_FACTS, UserProfileFact(path="irpf.art109_activity_income_withholding_ge_70pct", value=art109))
+        else (
+            *_FACTS,
+            UserProfileFact(
+                path=ART109_COVERAGE_PROFILE_PATH,
+                value=art109,
+                valid_from=date(_YEAR, 1, 1),
+                valid_to=date(_YEAR, 12, 31),
+            ),
+            # The following year's answer says the opposite and must not be read for this one.
+            UserProfileFact(path=ART109_COVERAGE_PROFILE_PATH, value=not art109, valid_from=date(_YEAR + 1, 1, 1)),
+        )
     )
     with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
         resolution = RelationPrefillSourceResolver(

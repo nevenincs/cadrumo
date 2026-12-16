@@ -6003,6 +6003,10 @@
 "operation.definition.ledger.archive.description": "Arxiva un moviment dels teus registres.",
 "operation.definition.ledger.archive.name": "Arxivar un moviment",
 "operation.definition.ledger.archive.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
+"operation.definition.ledger.attach.batch.description": "Adjunta a diversos moviments justificants que ja tens desats.",
+"operation.definition.ledger.attach.batch.name": "Adjuntar documents a molts moviments",
+"operation.definition.ledger.attach.batch.request.model.LedgerAttachBatchRow.summary": "Un moviment i el justificant desat que cal adjuntar-hi.",
+"operation.definition.ledger.attach.batch.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.ledger.attach.description": "Adjunta a un moviment un justificant que ja tens desat.",
 "operation.definition.ledger.attach.name": "Adjuntar un document a un moviment",
 "operation.definition.ledger.attach.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
@@ -6122,6 +6126,10 @@
 "operation.definition.ledger.evidence.verify.name": "Verificar un document",
 "operation.definition.ledger.evidence.view.description": "Mostra un document desat i les seves dades.",
 "operation.definition.ledger.evidence.view.name": "Veure un document",
+"operation.definition.ledger.exclude.batch.description": "Marca diversos moviments revisats com a exclosos expressament de les declaracions.",
+"operation.definition.ledger.exclude.batch.name": "Excloure molts moviments de les declaracions",
+"operation.definition.ledger.exclude.batch.request.model.LedgerExcludeBatchRow.summary": "Un moviment que cal marcar com a revisat i exclòs de les declaracions.",
+"operation.definition.ledger.exclude.batch.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.ledger.exclude.description": "Marca un moviment revisat com a exclòs expressament de les declaracions.",
 "operation.definition.ledger.exclude.name": "Excloure un moviment de les declaracions",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
@@ -6301,6 +6309,10 @@
 "operation.definition.ledger.known-values.description": "Llista els valors ja usats als teus registres per reutilitzar-los.",
 "operation.definition.ledger.known-values.name": "Valors ja usats",
 "operation.definition.ledger.known-values.request.model.LedgerKnownValueKind.summary": "Una família de valors que el llibre, les seves factures i els seus elements de l'immobilitzat ja declaren.",
+"operation.definition.ledger.link.batch.description": "Vincula diversos moviments amb factures dels teus registres.",
+"operation.definition.ledger.link.batch.name": "Vincular molts moviments a factures",
+"operation.definition.ledger.link.batch.request.model.LedgerLinkBatchRow.summary": "Un moviment i l'id exacte de la factura desada que cal vincular-hi.",
+"operation.definition.ledger.link.batch.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.ledger.link.description": "Vincula un moviment amb una factura dels teus registres.",
 "operation.definition.ledger.link.name": "Vincular un moviment a una factura",
 "operation.definition.ledger.link.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
@@ -10945,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c5244d706f982bd7253257ce695656d53fc31730611a9fa82f7cd58b5f968e98"
+"source_sha256": "ffceef8cbdcd22f573f04d991654a870d9a2f4f0cdac5a768cf2a9707056a9e9"
 }

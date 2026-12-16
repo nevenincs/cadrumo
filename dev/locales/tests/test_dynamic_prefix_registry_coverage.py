@@ -547,6 +547,9 @@ _SANCTIONED_LANGUAGE_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         # apply, inside one synchronous with-block before the result leaves the worker.
         ("application/ledger/batch_update_operation.py", "preview"),
         ("application/ledger/batch_update_operation.py", "apply"),
+        # The batch exclude, link and attach word each row's refusal inside one synchronous
+        # with-block; the language is restored before the result leaves the worker.
+        ("application/ledger/row_batch_operation.py", "run"),
         # AEAT access results the desktop shows are said in the request's language:
         # the certificate check and the diagnostic absence refusal inside one
         # synchronous with-block, the apoderado operation inside the with-block of its
@@ -601,6 +604,7 @@ _PROJECTION_SCOPED_OVERRIDE_SITES: frozenset[tuple[str, str]] = frozenset(
         ("application/ledger/bulk_classify_operation.py", "classify"),
         ("application/ledger/batch_update_operation.py", "preview"),
         ("application/ledger/batch_update_operation.py", "apply"),
+        ("application/ledger/row_batch_operation.py", "run"),
     }
 )
 

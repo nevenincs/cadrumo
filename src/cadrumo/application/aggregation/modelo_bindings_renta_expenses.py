@@ -114,6 +114,7 @@ from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
     ImputationFilingHistory,
+    accrual_default_provenance,
     accruing_invoices,
     criterion_dependent_invoices,
     declared_imputation_criteria,
@@ -130,7 +131,7 @@ from .renta_ledger_models import (
     RentaLedgerAggregationIssueReason,
     RentaLedgerExpenseAggregation,
 )
-from .renta_unplaced_rows import unplaced_row_diagnostics, unplaced_rows
+from .renta_unplaced_rows import UnplacedRowIssue, unplaced_row_diagnostics, unplaced_rows
 from .source_mesh import (
     CalculationSourceContext,
     CalculationSourceDiagnostic,
@@ -382,6 +383,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                     if issue.reason is RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
                 ),
                 unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(split.issues)),
+                touched_years=aggregation.imputation_years,
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
                 invoices=diagnosed_invoices,
@@ -583,7 +585,17 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 unrouted=unrouted,
                 not_activity_row_reasons=applicability.not_activity_row_reasons,
             ),
-            provenance=self._provenance(split, asset_projection),
+            provenance=(
+                *self._provenance(split, asset_projection),
+                *_expense_accrual_default_provenance(
+                    context,
+                    split,
+                    aggregation.imputation_years,
+                    filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
+                    resolver_id=self.resolver_id,
+                    source=BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION,
+                ),
+            ),
         )
 
 
@@ -764,6 +776,7 @@ def _expense_imputation_diagnostics(
     transactions: TransactionCatalogue,
     filings: ImputationFilingHistory | None = None,
     unplaced_rows: Sequence[str] = (),
+    touched_years: Iterable[int] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold the expense boxes while a row or an unpaid received invoice cannot be placed.
 
@@ -787,7 +800,7 @@ def _expense_imputation_diagnostics(
     unpaid = _unpaid_received_invoices(
         accruing, rows_by_invoice, criteria, period.filing_year, authority=context.operation
     )
-    # With no criterion declared, an invoice the window's payments leave unpaid is placed by the election.
+    # With the criterion unsettled, an invoice the window's payments leave unpaid is placed by the election.
     dependent = (
         criterion_dependent_invoices(
             accruing,
@@ -798,7 +811,7 @@ def _expense_imputation_diagnostics(
             end=period.end_date,
             authority=context.operation,
         )
-        if criteria.declared(period.filing_year) is None
+        if criteria.unsettled(period.filing_year, authority=context.operation) is not None
         else ()
     )
     corrected = received_rectificativa_reading(
@@ -824,9 +837,30 @@ def _expense_imputation_diagnostics(
             criterion_dependent=dependent,
             unplaced_rows=unplaced_rows,
             unclassified_invoices=tuple(invoice.invoice_id for invoice in unpaid),
+            touched_years=touched_years,
             authority=context.operation,
         )
         + _unclassified_invoice_diagnostics(unpaid, source_kind=source_kind, resolver_id=resolver_id)
+    )
+
+
+def _expense_accrual_default_provenance[IssueT: UnplacedRowIssue, LedgerT: _TransactionRow, AssetT](
+    context: CalculationSourceContext,
+    split: _RegisterSplit[IssueT, LedgerT, AssetT],
+    imputation_years: Iterable[int],
+    *,
+    filings: ImputationFilingHistory | None,
+    resolver_id: str,
+    source: BindingSourceKind,
+) -> tuple[CalculationSourceProvenance, ...]:
+    """State each ejercicio whose expenses accrual placed as the legal default, the window's when it holds any."""
+    placed = split.ledger_observations or unplaced_rows(split.issues)
+    return accrual_default_provenance(
+        (*imputation_years, *((context.filing_year,) if placed else ())),
+        declared_imputation_criteria(context.profile.record if context.profile is not None else None, filings),
+        resolver_id=resolver_id,
+        source=source,
+        authority=context.operation,
     )
 
 
@@ -1013,6 +1047,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     if issue.reason is RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
                 ),
                 unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(split.issues)),
+                touched_years=aggregation.imputation_years,
                 rows_present=bool(split.ledger_observations),
                 period=period,
                 invoices=invoices,
@@ -1207,7 +1242,17 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 may_be_durable=may_be_durable,
                 unrouted=unrouted,
             ),
-            provenance=self._provenance(split, asset_projection),
+            provenance=(
+                *self._provenance(split, asset_projection),
+                *_expense_accrual_default_provenance(
+                    context,
+                    split,
+                    aggregation.imputation_years,
+                    filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
+                    resolver_id=self.resolver_id,
+                    source=BindingSourceKind.LEDGER_RENTA_GASTOS_PAGO_FRACCIONADO_AGGREGATION,
+                ),
+            ),
         )
 
 

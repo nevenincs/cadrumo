@@ -1305,6 +1305,13 @@ cli:
             rebudes declaren una retenció que aquest període no pot declarar ({reason}),
             de manera que el seu càlcul queda retingut. Calcula el model per veure
             cada factura i corregeix-la.'
+        received_invoice_partly_paid:
+          one: 'Model {modelo} {period} {filing_year}: {invoice_count} factura rebuda
+            amb retenció només està pagada en part, així que només se''n declara la
+            part pagada. Calcula el model per veure la factura.'
+          other: 'Model {modelo} {period} {filing_year}: {invoice_count} factures
+            rebudes amb retenció només estan pagades en part, així que només se''n
+            declara la part pagada. Calcula el model per veure les factures.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una assignació de retenció d''una factura rebuda, amb la seva prova de pagament
           o d''exigibilitat. Una assignació per ordre; el valor del camp `scheme`
@@ -4867,9 +4874,10 @@ cli:
       applicability_evidence_disagreement: La teva resposta al perfil i les teves
         factures registrades no coincideixen sobre si aquestes obligacions s'apliquen;
         les files continuen visibles fins que corregeixis una de les dues.
-      art109_activity_income_withholding_ge_70pct_unset: Al teu perfil encara no consta
-        si almenys el 70% dels ingressos de la teva activitat empresarial o professional
-        estan subjectes a retenció.
+      art109_activity_income_withholding_ge_70pct_unset: Al teu perfil encara no consta,
+        per a cada exercici mostrat, si almenys el 70 % dels ingressos d'activitat
+        de l'any anterior va estar subjecte a retenció. Sense la resposta d'aquest
+        exercici, el Modelo 130 queda sense decidir.
       bienes_extranjero_unset: Al teu perfil encara no consta si els teus béns i drets
         situats a l’estranger superen el llindar de declaració.
       censo_enrolment_unverified: No s'ha verificat l'alta al cens

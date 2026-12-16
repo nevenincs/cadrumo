@@ -1536,6 +1536,9 @@ errors:
       újra a munkacélt, és próbáld meg ismét.
     modelo_work_discard_approval_stale: A munkaegység az elvetés jóváhagyása után
       megváltozott; tekintsd át és hagyd jóvá újra.
+    modelo_work_not_calculated: A Modelo %{modelo} bevallásnak %{period} időszakra
+      még nincs számítása. Előbb számold ki; ha a számítás elutasítással végződött,
+      előbb javítsd ki, amit megjelölt.
     modelo_work_period_token: Érvénytelen bevallási időszak.
     modelo_work_registry_year_mismatch: A kiválasztott nyilvántartási revízió nem
       fedi le a kért benyújtási évet.

@@ -1,7 +1,8 @@
-"""Period-scoped Art. 109 activity-income coverage from ledger evidence.
+"""Art. 109 activity-income coverage from ledger evidence.
 
 The coverage helper derives the RIRPF Art. 109 70 percent withholding fact from
-current-period ledger rows in a
+the ledger rows of the previous calendar year, or of the payment period itself
+in the year the activity starts (art. 109.5), in a
 :class:`~domain.transactions.models.TransactionCatalogue`. Work-unit consumers use
 the application-facing :class:`~domain.transactions.protocols.TransactionCatalogueRepositoryProtocol`
 to load that catalogue before applying the same pure calculation.
@@ -137,7 +138,7 @@ def _art109_registry_declarations(
 
 
 class Art109ActivityIncomeCoverageStatus(StrEnum):
-    """Whether current-period ledger evidence proves the Art. 109 threshold."""
+    """Whether the measured span's ledger evidence proves the Art. 109 threshold."""
 
     PROVEN = "proven"
     INSUFFICIENT = "insufficient"
@@ -159,16 +160,31 @@ class Art109ActivityIncomeCoverage:
         return self.status is Art109ActivityIncomeCoverageStatus.PROVEN
 
 
+def art109_measured_period(period: Period, *, activity_start_date: date | None) -> Period:
+    """Return the span whose income decides the payment for ``period``.
+
+    It is the previous calendar year (art. 109.2 to 109.4), or the payment
+    period itself in the year the activity starts (art. 109.5).
+    """
+    if activity_start_date is not None and activity_start_date.year == period.filing_year:
+        return period
+    return Period.from_year_and_code(period.filing_year - 1, "0A")
+
+
 def derive_art109_activity_income_coverage_for_work_unit(
     work_unit: WorkUnit,
     *,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    activity_start_date: date | None,
     operation: PinnedAuthorityOperation,
 ) -> Art109ActivityIncomeCoverage:
-    """Derive the Art. 109 current-payment-period coverage fact for an M130 work unit.
+    """Derive the Art. 109 coverage fact that governs an M130 work unit's payment.
 
-    The returned :class:`Art109ActivityIncomeCoverage` is proven only from
-    current-period ledger rows, not from M130 output casillas. A row proves
+    Apartados 2 to 4 measure the previous calendar year. Apartado 5 measures
+    the payment period itself when the activity starts, so a work unit in the
+    year of ``activity_start_date`` reads its own period. The returned
+    :class:`Art109ActivityIncomeCoverage` is proven only from the measured
+    span's ledger rows, not from M130 output casillas. A row proves
     the denominator and withholding status only when it carries invoice
     substrate (``taxable_base`` and ``iva_amount``); gross-only bank
     movements fail closed because they cannot prove whether the receipt was
@@ -182,9 +198,11 @@ def derive_art109_activity_income_coverage_for_work_unit(
     repository = transaction_repository
     if repository.bucket_id != work_unit.bucket_id:
         return _insufficient("repository_bucket_mismatch")
+    measured = art109_measured_period(period, activity_start_date=activity_start_date)
     return derive_art109_activity_income_coverage(
-        repository.load_dated_in_range(date(period.filing_year, 1, 1), period.end_date, operation=operation),
+        repository.load_dated_in_range(date(measured.filing_year, 1, 1), measured.end_date, operation=operation),
         period=period,
+        measured_period=measured,
         operation=operation,
     )
 
@@ -228,14 +246,16 @@ def derive_art109_activity_income_coverage(
     catalogue: TransactionCatalogue,
     *,
     period: Period,
+    measured_period: Period | None = None,
     operation: PinnedAuthorityOperation,
 ) -> Art109ActivityIncomeCoverage:
-    """Derive Art. 109 current-period coverage from a transaction catalogue.
+    """Derive Art. 109 coverage from a transaction catalogue.
 
     Args:
         catalogue: :class:`~domain.transactions.models.TransactionCatalogue`
-            containing the ledger rows to classify for the target period.
-        period: Filing period whose date span selects the current-payment rows.
+            containing the ledger rows to classify for the measured span.
+        period: Filing period whose governing revision declares the ratio.
+        measured_period: Span whose rows are measured; ``period`` when omitted.
         operation: Generation-pinned authority operation.
 
     Returns:
@@ -276,7 +296,7 @@ def derive_art109_activity_income_coverage(
     for transaction in catalogue.values():
         computable_income, insufficient_reason = _current_period_income_contribution(
             transaction,
-            period=period,
+            period=measured_period or period,
             exempt_activities=exempt_activities,
             net_of_subvenciones_activities=net_of_subvenciones_activities,
             operation=operation,

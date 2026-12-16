@@ -19,6 +19,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
+
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -186,7 +188,9 @@ def test_a_receipt_above_its_invoice_banked_after_the_quarter_still_waits_on_the
     """Accrual places the invoice in the first quarter and cash in the second, whatever the excess is."""
     row, invoices = _collected("1071.74", on=date(LATER, 4, 10), authority=operation)
 
-    assert _asks_for_the_criterion(_box_note(_first_quarter(operation, (), row, invoices)).fact)
+    assert _asks_for_the_criterion(
+        _box_note(_first_quarter(operation, conflicting_criterion_facts(LATER), row, invoices)).fact
+    )
 
 
 def test_an_uncollected_invoice_beside_an_overpaid_one_still_asks_for_the_criterion(
@@ -195,7 +199,7 @@ def test_an_uncollected_invoice_beside_an_overpaid_one_still_asks_for_the_criter
     row, invoices = _collected("1071.74", authority=operation)
     uncollected = issued(_ACCRUED, number="F-9", authority=operation)
 
-    resolution = _first_quarter(operation, (), row, (*invoices, uncollected))
+    resolution = _first_quarter(operation, conflicting_criterion_facts(LATER), row, (*invoices, uncollected))
 
     note = _box_note(resolution)
     assert _asks_for_the_criterion(note.fact)

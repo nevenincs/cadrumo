@@ -1,4 +1,7 @@
-"""Art. 109 current-period activity-income coverage tests.
+"""Art. 109 activity-income coverage tests.
+
+The activity starts in the quarter's own year unless a test says otherwise, so art. 109.5
+measures the payment period; for an older activity the previous calendar year governs.
 
 The advisory is built by the verification finding collector from the quarter's
 persisted ledger rows. The rows are bank movements linking no invoice, which only
@@ -71,6 +74,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _BUCKET_ID = "13000000-0000-4000-8000-000000000408"
 _Q1_2026 = Period.from_year_and_code(2026, "1T")
 _ADVISORY_BINDING_VALUE = "advisory_binding_value"
+_STARTED_THIS_YEAR = date(2026, 1, 1)
+_STARTED_EARLIER = date(2024, 1, 1)
 
 
 def _raw_transaction(provider_id: str, *, value_date: date, amount: Decimal) -> RawTransaction:
@@ -236,6 +241,43 @@ def test_art109_period_evidence_fails_closed_when_gross_only_receipt_cannot_prov
     assert len(findings) == 1
 
 
+def test_art109_evidence_for_an_older_activity_is_the_previous_calendar_year(
+    objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    """The quarter is fully withheld but the year before was not, so the payment is still owed."""
+    previous_year = _activity_invoice(
+        "previous-year-not-withheld",
+        value_date=date(2025, 6, 15),
+        base=Decimal("1000.00"),
+        iva=Decimal("210.00"),
+        withholding=Decimal("0.00"),
+    )
+    findings = _art109_findings(
+        objects,
+        transactions=(*_positive_threshold_transactions(), previous_year),
+        profile_flag=True,
+        activity_start_date=_STARTED_EARLIER,
+        operation=operation,
+    )
+
+    assert findings == []
+
+
+def test_art109_quarter_evidence_does_not_answer_for_an_older_activity(
+    objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    """Without previous-year rows nothing is proven, so the stated answer stands."""
+    findings = _art109_findings(
+        objects,
+        transactions=_positive_threshold_transactions(),
+        profile_flag=False,
+        activity_start_date=_STARTED_EARLIER,
+        operation=operation,
+    )
+
+    assert findings == []
+
+
 @pytest.fixture
 def objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
@@ -294,10 +336,13 @@ def _art109_findings(
     transactions: tuple[Transaction, ...],
     profile_flag: bool,
     operation: PinnedAuthorityOperation,
+    activity_start_date: date = _STARTED_THIS_YEAR,
 ) -> list[ModeloVerificationFinding]:
     """Collect the Art. 109 advisories the verification builds for the persisted calculation."""
     _, revision = _calculate_over_quarter_ledger(objects, transactions=transactions, operation=operation)
-    return _collect_art109_findings(objects, revision=revision, profile_flag=profile_flag)
+    return _collect_art109_findings(
+        objects, revision=revision, profile_flag=profile_flag, activity_start_date=activity_start_date
+    )
 
 
 def _calculate_over_quarter_ledger(
@@ -317,13 +362,14 @@ def _collect_art109_findings(
     *,
     revision: CalculationRevision,
     profile_flag: bool,
+    activity_start_date: date = _STARTED_THIS_YEAR,
 ) -> list[ModeloVerificationFinding]:
     work_unit = WorkUnitCatalogueRepository(objects=objects).load().work_units[revision.work_unit_id]
     with bundled_indexed_authority().operation() as verify_operation:
         findings, _resolved, _missing, _failures = collect_revision_verification_findings(
             work_unit=work_unit,
             target=revision,
-            profile=workflow_profile().model_copy(
+            profile=workflow_profile(activity_start_date=activity_start_date).model_copy(
                 update={"art109_activity_income_withholding_ge_70pct": profile_flag},
             ),
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects),

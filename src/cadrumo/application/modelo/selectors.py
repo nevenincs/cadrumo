@@ -56,6 +56,14 @@ class ModeloCalculationRevisionSelectorNotFoundError(ModeloCalculationRevisionSe
     """Raised when a requested calculation revision cannot be selected."""
 
 
+class ModeloWorkNotCalculatedError(ModeloCalculationRevisionSelectorNotFoundError):
+    """Raised when a declaration holds no calculation: it was never calculated, was refused, or was withdrawn.
+
+    Distinct from a revision id or state that matches nothing: no choice of
+    revision can succeed here, and the one door is calculating the declaration.
+    """
+
+
 class ModeloCalculationRevisionSelectorStateError(ModeloPreconditionErrorMixin, ModeloCalculationRevisionSelectorError):
     """Raised when a command-specific selector finds a revision in the wrong state."""
 
@@ -179,6 +187,8 @@ def select_modelo_calculation_revision(
             translated_message="errors.refused.modelo_calculation_revision_selector_state",
             precondition_verdict=operator_choice_verdict("revision_selector_id_with_selector"),
         )
+    if not revisions:
+        require_work_unit_holds_a_calculation(work_unit)
 
     selected = {
         ModeloCalculationRevisionSelector.CURRENT: lambda: _current_revision(
@@ -375,13 +385,17 @@ def require_work_unit_holds_a_calculation(work_unit: WorkUnit) -> None:
     """
     if work_unit.current_calculation_revision_id is not None:
         return
-    raise ModeloCalculationRevisionSelectorNotFoundError(
-        translated_message="errors.error.modelo_calculation_revision_pointer_not_found",
+    from ..operations.error_detail import served_words_language
+    from .work_form_wording import period_words
+
+    raise ModeloWorkNotCalculatedError(
+        translated_message="errors.refused.modelo_work_not_calculated",
         context={
             "selection": "pointer",
             "pointer_name": "current_calculation_revision_id",
             "work_unit_id": work_unit.work_unit_id,
             "modelo": str(work_unit.modelo),
+            "period": period_words(work_unit.period, served_words_language()),
         },
         precondition_verdict=unit_calculate_verdict("current_calculation_absent", work_unit.work_unit_id),
     )
@@ -570,6 +584,7 @@ __all__ = [
     "ModeloCalculationRevisionSelectorError",
     "ModeloCalculationRevisionSelectorNotFoundError",
     "ModeloCalculationRevisionSelectorStateError",
+    "ModeloWorkNotCalculatedError",
     "require_work_unit_holds_a_calculation",
     "resolve_modelo_calculation_revision_pick",
     "select_current_verified_revision",

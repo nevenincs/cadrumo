@@ -1,7 +1,7 @@
 """A Modelo 130 quarter whose retenciones wait on the imputation criterion calculates, publishes and names box 06.
 
-A professional in estimación directa simplificada (IAE 763) answered the RIRPF
-art. 7 imputation criterion for the year before only, and has not stated last
+A professional in estimación directa simplificada (IAE 763) stated both RIRPF
+art. 7 imputation criteria for the year, and has not stated last
 year's net activity income that box 13 reads (RIRPF art. 110.3.c). The first two
 quarters are recorded as filed: a sale of base 1.000,00 issued and collected in
 April gives box 07 of the second quarter 20 % (RIRPF art. 110.1.a) of 1.000,00
@@ -9,7 +9,7 @@ less the provision for gastos de difícil justificación of RIRPF art. 30.2.4.ª
 the rate the registry holds for the year, and box 05 of the third quarter carries
 it. In August a second sale of base 2.000,00 is issued and
 collected only in October, so accrual places it in the third quarter and cash in
-the fourth: with no criterion box 01 cannot be read, and neither can the
+the fourth: with neither criterion settled box 01 cannot be read, and neither can the
 retenciones of the window, which follow the income they were practised on (LIRPF
 art. 14.1.b; RIRPF art. 79) and which the governed routing fact writes to box 06.
 
@@ -82,7 +82,7 @@ from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from cadrumo.domain.user_profile.values import UserProfileFact
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
 from cadrumo.entrypoints.tests.dependency_operation_gating_support import supervisor_with_projections
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
 
@@ -95,7 +95,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _BUCKET = "44444444-4444-4444-8444-444444440192"
 #: Estimación directa simplificada, one professional activity of IAE 763.
 _PERSONA = "intracomunitario-desarrollador"
-_CRITERION = "irpf.activity_income_imputation_criterion"
 _PRIOR_INCOME = "irpf.previous_year_economic_activity_net_income"
 _INCOME = "modelo-130-actividad-economica-ingresos-cumulative"
 _WITHHOLDING = "modelo-130-actividad-economica-retenciones-cumulative"
@@ -194,10 +193,7 @@ def _calculate_third_quarter(
     Also returns the instalments the two filed quarters paid, the figure box 05 carries.
     """
     kept_at = datetime(year, 11, 30, 9, 0, tzinfo=UTC)
-    earlier_year_only = UserProfileFact.model_validate(
-        {"path": _CRITERION, "value": "devengo", "valid_from": date(year - 1, 1, 1), "valid_to": date(year - 1, 12, 31)}
-    )
-    seed_persona_profile(_PERSONA, bucket_id=_BUCKET, at=kept_at, facts=(earlier_year_only,))
+    seed_persona_profile(_PERSONA, bucket_id=_BUCKET, at=kept_at, facts=conflicting_criterion_facts(year))
     _keep_the_sales(secure_objects, year, kept_at, operation=operation)
     work_units = WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)

@@ -71,6 +71,7 @@ from ..aggregation.source_mesh import CalculationSourceDiagnostic
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
 from .disagreement_words import CROSS_CHECK_LABEL_LOCALE_KEYS, sources_facts_words, value_facts_words
 from .inventory_purchase_claim_gate import inventory_purchase_claim_verdict
+from .period_wording import period_coordinate_words
 from .preconditions import ATTEST_PRIOR_VALUE_ACTION_ID
 from .value_presentation import format_casilla_value
 from .work_form_findings import ModeloFormAttention
@@ -95,12 +96,13 @@ GATE_REFUSED_REASONS: Final[frozenset[str]] = frozenset(
         "household_row_fact_unstated",
         "ascendant_disability_minimum_not_computed",
         "income_family_not_computed",
+        "prior_period_unfiled",
     }
 )
 """Reasons the calculation-note gate refuses checking, exporting and recording on.
 
 A figure left out or unworked, an intra-community operation whose clave no
-record states, or a figure whose binding's declared grade cap
+record states, a figure read from an earlier period that is not filed, or a figure whose binding's declared grade cap
 stops it at calculation; a capped figure the resolver proved to be zero is the
 one such note the gate passes (:func:`note_attention`).
 """
@@ -201,6 +203,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "invoice_recargo_not_attributable_to_a_tier": _C,
         "invoice_rectificativa_declared_in_another_period": _C,
         "administrador_retencion_rate_mismatch": _C,
+        # Declared in proportion to the payments linked: right unless a payment was made and not linked.
+        "withholding_invoice_partly_paid": _C,
         "prorrata_especial_obligatoria": _C,
         "ungrounded_income_substrate": _C,
         "unusable_sales_invoice_evidence": _C,
@@ -232,6 +236,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "dt12_parcial_rescate_guidance": _I,
         # Rows of another period, left out of this one: nothing here is missing.
         "ledger_rows_outside_period": _I,
+        # A zero the profile states, for a period no return is presented for.
+        "withholding_period_attested_empty": _I,
     }
 )
 """The one place on the filer's scale of every reason a calculation diagnostic can carry."""
@@ -268,6 +274,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "inferred_retencion_rate_unmatched",
         "inferred_retencion_sectoral_rate_unconfirmed",
         "administrador_retencion_rate_mismatch",
+        "withholding_invoice_partly_paid",
         "unconverted_foreign_currency",
         "unclassified_declarant_role_fact",
         "invoice_category_counterparty_mismatch",
@@ -290,6 +297,7 @@ PROFILE_REASONS: Final[frozenset[str]] = frozenset(
         "household_row_fact_unstated",
         "ascendant_disability_minimum_not_computed",
         "descendant_minimum_not_computed",
+        "withholding_period_attested_empty",
     }
 )
 """Reasons whose cause is a fact the filer keeps in their profile, where the note is put right."""
@@ -375,6 +383,7 @@ _CROSS_CHECK_VALUE: Final[str] = "cross_check"
 _ACCEPTED_VALUE: Final[str] = "accepted"
 _SOURCES_VALUE: Final[str] = "sources"
 _FIGURE_VALUE: Final[str] = "figure"
+_PERIOD_VALUE: Final[str] = "period"
 _PRIOR_FIGURE_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "irpf.previous_year_economic_activity_net_income": (
@@ -654,6 +663,9 @@ def _fact_value_text(name: str, value: str, language: OutputLanguage) -> str:
         return value_facts_words(value, language)
     if name == _SOURCES_VALUE:
         return sources_facts_words(value, language)
+    if name == _PERIOD_VALUE:
+        code, _, year = value.partition(" ")
+        return period_coordinate_words(code, year, language)
     if name == _FIGURE_VALUE:
         return tr(_PRIOR_FIGURE_LOCALE_KEYS.get(value, _OTHER_PRIOR_FIGURE_LOCALE_KEY), locale=language.value)
     return value

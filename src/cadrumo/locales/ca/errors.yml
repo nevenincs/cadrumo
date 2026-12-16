@@ -1648,6 +1648,8 @@ errors:
       a llegir l'objectiu de treball i prova-ho de nou.
     modelo_work_discard_approval_stale: La unitat de treball ha canviat després d'aprovar-se
       el descart; revisa-la i aprova-la de nou.
+    modelo_work_not_calculated: El Model %{modelo} de %{period} encara no té cap càlcul.
+      Calcula'l primer; si el càlcul es va rebutjar, corregeix abans el que indicava.
     modelo_work_period_token: Període de model no vàlid.
     modelo_work_registry_year_mismatch: La revisió de registre seleccionada no cobreix
       l'exercici fiscal sol·licitat.

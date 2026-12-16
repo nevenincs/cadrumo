@@ -12,6 +12,7 @@ from cadrumo_client.commands.payloads import (
     ConfigProfileValidateResult,
     ConfigProfileViewResult,
     ProfileFactPayload,
+    ProfileFactStatementPayload,
     ProfileIssuePayload,
 )
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -39,7 +40,7 @@ _VIEW_TIMEOUT_SECONDS = 60.0
 
 def _profile_view_values(
     details: ProfileViewCollection, issues: tuple[ProfileViewIssueItem, ...], facts: tuple[ProfileViewFactItem, ...]
-) -> tuple[int, tuple[tuple[str, str], ...]]:
+) -> tuple[int, tuple[ProfileViewFactItem, ...]]:
     """Profile view values."""
     blocking_count = sum(
         issue.severity.value == "error"
@@ -48,10 +49,17 @@ def _profile_view_values(
     )
     if details.valid == bool(blocking_count):
         raise RefusalError(RefusalCode.INVALID_FRAME)
-    ordered_values = tuple(sorted((fact.path, fact.value) for fact in facts))
-    if len({path for path, _ in ordered_values}) != len(ordered_values):
+    ordered_facts = tuple(sorted(facts, key=lambda fact: fact.path))
+    if len({fact.path for fact in ordered_facts}) != len(ordered_facts):
         raise RefusalError(RefusalCode.INVALID_FRAME)
-    return blocking_count, ordered_values
+    return blocking_count, ordered_facts
+
+
+def _fact_lines(fact: ProfileViewFactItem) -> tuple[str, ...]:
+    """Render one fact, or one line per ejercicio for a fact stated per ejercicio."""
+    if not fact.statements:
+        return (f"{fact.path}\t{fact.value}",)
+    return tuple(f"{fact.path}\t{statement.value}\t{statement.ejercicio}" for statement in fact.statements)
 
 
 def _profile_view_presentation(
@@ -61,7 +69,7 @@ def _profile_view_presentation(
     issues: tuple[ProfileViewIssueItem, ...],
     notices: tuple[ProfileViewNoticeItem, ...],
     blocking_count: int,
-    ordered_values: tuple[tuple[str, str], ...],
+    ordered_facts: tuple[ProfileViewFactItem, ...],
 ) -> CliProfileView:
     """Profile view presentation."""
     result = ConfigProfileViewResult(
@@ -79,7 +87,17 @@ def _profile_view_presentation(
             )
             for issue in issues
         ],
-        facts=[ProfileFactPayload(path=path, value=value) for path, value in ordered_values],
+        facts=[
+            ProfileFactPayload(
+                path=fact.path,
+                value=fact.value,
+                statements=[
+                    ProfileFactStatementPayload(ejercicio=statement.ejercicio, value=statement.value)
+                    for statement in fact.statements
+                ],
+            )
+            for fact in ordered_facts
+        ],
     )
     if blocking_count:
         prose = tr(
@@ -99,7 +117,7 @@ def _profile_view_presentation(
         f"display_name\t{display_name}",
         f"setup_state\t{details.setup_state.value}",
         *(f"{issue.severity.value}\t{issue.code}\t{issue.path or '-'}\t{issue.message}" for issue in issues),
-        *(f"{path}\t{value}" for path, value in ordered_values),
+        *(line for fact in ordered_facts for line in _fact_lines(fact)),
     )
     return CliProfileView(
         result=result,
@@ -202,8 +220,8 @@ def project_profile_view(
     notices = tuple(
         item for item in details.items(ProfileViewPageKind.OVERVIEW) if isinstance(item, ProfileViewNoticeItem)
     )
-    blocking_count, ordered_values = _profile_view_values(details, issues, facts)
-    return _profile_view_presentation(client, display_name, details, issues, notices, blocking_count, ordered_values)
+    blocking_count, ordered_facts = _profile_view_values(details, issues, facts)
+    return _profile_view_presentation(client, display_name, details, issues, notices, blocking_count, ordered_facts)
 
 
 def project_profile_validate(

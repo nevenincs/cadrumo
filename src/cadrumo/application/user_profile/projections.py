@@ -30,6 +30,7 @@ from ...domain.deadlines.models import IVARegime, TaxpayerProfile
 from ...domain.deadlines.profiles import taxpayer_profile_from_mapping
 from ...domain.user_profile.errors import ProfileFactUnreadableError, UserProfileValidationError
 from ...domain.user_profile.schema import ProfileSchemaDefinition
+from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS
 from ...domain.user_profile.values import (
     UserProfileFact,
     UserProfileFactValue,
@@ -218,7 +219,13 @@ in_window_order = _in_window_order
 
 
 def _fact_in_force(fact: UserProfileFact, as_of: date) -> bool:
-    """Whether ``fact``'s effective window contains ``as_of``; an absent bound is open."""
+    """Whether ``fact``'s effective window contains ``as_of``; an absent bound is open.
+
+    A path stated per ejercicio is the exception: its undated fact says which
+    answer was given but not for which year, so it is in force on no date.
+    """
+    if fact.path in EJERCICIO_STATED_PROFILE_PATHS and fact.valid_from is None and fact.valid_to is None:
+        return False
     return (fact.valid_from is None or fact.valid_from <= as_of) and (fact.valid_to is None or as_of <= fact.valid_to)
 
 
@@ -242,7 +249,8 @@ def _effective_facts_by_path(
 
     With ``as_of``, only the facts whose window contains that date compete, so
     a fact that starts later or ended earlier does not resolve; without it,
-    every fact competes and the latest ``valid_from`` wins.
+    every fact competes and the latest ``valid_from`` wins. An undated fact at
+    a path stated per ejercicio names no year, so it answers no date.
     """
     effective: dict[str, UserProfileFact] = {}
     for fact in _in_window_order(facts):

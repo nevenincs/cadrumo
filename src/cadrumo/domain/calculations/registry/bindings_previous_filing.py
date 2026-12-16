@@ -19,7 +19,7 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -57,6 +57,7 @@ from .relation_dependency import (
 from .relation_prefill_bindings import RelationPrefillProvider
 from .relations import RegistryFoldRequirement
 from .schema_base import filing_period_from_scope
+from .unshown_casilla_derivation import SettledCasilla, settled_unshown_casilla
 
 if TYPE_CHECKING:
     from .governed_fact_scope import GovernedFactSource
@@ -325,33 +326,42 @@ def _observed_casilla_values(
     match: _RegistryModeloObservationLike,
     expected_year: int,
     required_period: str,
+    settled: Mapping[_SettledSourceKey, Decimal],
 ) -> list[Decimal] | _UnobservedCasillas:
     source_ids = _previous_filing_source_ids(selector)
-    unobserved_ids = _refusing_unobserved_casilla_ids(selector, match, source_ids)
+    source_key = (selector.source_modelo, expected_year, required_period)
+    values = {
+        **{
+            casilla_id: settled[(binding.id, source_key, casilla_id)]
+            for casilla_id in source_ids
+            if (binding.id, source_key, casilla_id) in settled
+        },
+        **match.casilla_values,
+    }
+    unobserved_ids = _refusing_unobserved_casilla_ids(selector, values, source_ids)
     if unobserved_ids:
-        return _UnobservedCasillas(
-            binding_id=binding.id,
-            source_key=(selector.source_modelo, expected_year, required_period),
-            casilla_ids=unobserved_ids,
-        )
-    return [_observed_or_zero(match, casilla_id) for casilla_id in source_ids]
+        return _UnobservedCasillas(binding_id=binding.id, source_key=source_key, casilla_ids=unobserved_ids)
+    return [values.get(casilla_id, Decimal("0")) for casilla_id in source_ids]
+
+
+def _required_source_ids(selector: PreviousFilingProvider) -> frozenset[CasillaId]:
+    """The boxes the earlier return must show, every source box unless the binding names fewer."""
+    if selector.required_source_casilla_ids is None:
+        return frozenset(_previous_filing_source_ids(selector))
+    return frozenset(selector.required_source_casilla_ids)
 
 
 def _refusing_unobserved_casilla_ids(
     selector: PreviousFilingProvider,
-    match: _RegistryModeloObservationLike,
+    values: Mapping[CasillaId, Decimal],
     source_ids: tuple[CasillaId, ...],
 ) -> tuple[CasillaId, ...]:
     """Return the unshown boxes that refuse the match, or ``()`` when it resolves.
 
     A missing required box refuses; so does a match showing none of the boxes.
     """
-    required_ids = (
-        frozenset(source_ids)
-        if selector.required_source_casilla_ids is None
-        else frozenset(selector.required_source_casilla_ids)
-    )
-    unobserved = tuple(casilla_id for casilla_id in source_ids if match.casilla_values.get(casilla_id) is None)
+    required_ids = _required_source_ids(selector)
+    unobserved = tuple(casilla_id for casilla_id in source_ids if casilla_id not in values)
     missing_required = tuple(casilla_id for casilla_id in unobserved if casilla_id in required_ids)
     if missing_required:
         return missing_required
@@ -360,9 +370,74 @@ def _refusing_unobserved_casilla_ids(
     return ()
 
 
-def _observed_or_zero(match: _RegistryModeloObservationLike, casilla_id: CasillaId) -> Decimal:
-    casilla_value = match.casilla_values.get(casilla_id)
-    return Decimal("0") if casilla_value is None else casilla_value
+_SettledSourceKey = tuple[BindingId, _PreviousFilingRequirementKey, CasillaId]
+
+
+@dataclass(frozen=True, slots=True)
+class SettledPreviousFilingCasilla:
+    """A box an earlier return does not show, settled for one carry by that return's own design."""
+
+    binding_id: BindingId
+    source_modelo: ModeloId
+    source_filing_year: int
+    source_period: str
+    casilla_id: CasillaId
+    settled: SettledCasilla
+
+    @property
+    def key(self) -> _SettledSourceKey:
+        """The carry, the earlier return and the box this settles."""
+        return self.binding_id, (self.source_modelo, self.source_filing_year, self.source_period), self.casilla_id
+
+
+def positive_part_source_casilla_ids(binding: BindingDefinition) -> tuple[CasillaId, ...]:
+    """The source boxes ``binding`` reads only for what they hold above zero.
+
+    Modelo 130 casilla 05 takes "la suma de las cantidades positivas consignadas
+    en la casilla 07" of the earlier quarters, so a quarter whose 07 is not
+    positive adds nothing.
+    """
+    if binding_aggregation_op(binding) is not BindingAggregationOp.PRIOR_PAGOS_FRACCIONADOS:
+        return ()
+    return _previous_filing_source_ids(_previous_filing_selector(binding))[:1]
+
+
+def settled_previous_filing_casillas(
+    revision: ModeloRevision,
+    observations: Iterable[_RegistryModeloObservationLike],
+    *,
+    filing_year: int,
+    period: str,
+    source_revision: Callable[[_PreviousFilingRequirementKey], ModeloRevision | None],
+) -> tuple[SettledPreviousFilingCasilla, ...]:
+    """Settle the required boxes the observed earlier returns do not show, where their own design settles them.
+
+    ``source_revision`` gives the edition an earlier return was filed under,
+    and is asked only for a return that leaves a required box unshown.
+    """
+    available = tuple(observations)
+    found: list[SettledPreviousFilingCasilla] = []
+    for binding, selector in _direct_previous_filing_selectors(revision):
+        if selector.grouping == "per_grupo_member":
+            continue
+        positive_part = positive_part_source_casilla_ids(binding)
+        for year_delta, source_period in selector.required_period_anchors_for_target(period):
+            key = (selector.source_modelo, filing_year + year_delta, source_period)
+            matches = tuple(item for item in available if (item.modelo, item.filing_year, item.period) == key)
+            if len(matches) != 1:
+                continue
+            shown = matches[0].casilla_values
+            unshown = sorted(_required_source_ids(selector) - set(shown))
+            edition = source_revision(key) if unshown else None
+            if edition is None:
+                continue
+            for casilla_id in unshown:
+                settled = settled_unshown_casilla(
+                    edition, shown, casilla_id, positive_part_only=casilla_id in positive_part
+                )
+                if settled is not None:
+                    found.append(SettledPreviousFilingCasilla(binding.id, *key, casilla_id, settled))
+    return tuple(found)
 
 
 @dataclass(frozen=True)
@@ -407,6 +482,7 @@ def _resolve_anchor_values(
     *,
     expected_year: int,
     required_period: str,
+    settled: Mapping[_SettledSourceKey, Decimal],
 ) -> list[Decimal] | _UnobservedCasillas:
     matches = tuple(
         observation
@@ -422,6 +498,7 @@ def _resolve_anchor_values(
             matches,
             expected_year=expected_year,
             required_period=required_period,
+            settled=settled,
         )
     if not matches:
         raise PreviousFilingObservationAbsentError(
@@ -434,7 +511,7 @@ def _resolve_anchor_values(
             f"{selector.source_modelo!r}/{expected_year}/{required_period!r}, found {len(matches)}",
         )
     single_match = next(iter(matches))
-    return _observed_casilla_values(binding, selector, single_match, expected_year, required_period)
+    return _observed_casilla_values(binding, selector, single_match, expected_year, required_period, settled)
 
 
 def _per_grupo_member_values(
@@ -444,6 +521,7 @@ def _per_grupo_member_values(
     *,
     expected_year: int,
     required_period: str,
+    settled: Mapping[_SettledSourceKey, Decimal],
 ) -> list[Decimal] | _UnobservedCasillas:
     if not matches:
         raise PreviousFilingObservationAbsentError(
@@ -452,7 +530,9 @@ def _per_grupo_member_values(
         )
     values: list[Decimal] = []
     for member_match in matches:
-        member_values = _observed_casilla_values(binding, selector, member_match, expected_year, required_period)
+        member_values = _observed_casilla_values(
+            binding, selector, member_match, expected_year, required_period, settled
+        )
         if isinstance(member_values, _UnobservedCasillas):
             return member_values
         values.extend(member_values)
@@ -466,6 +546,7 @@ def _resolve_binding_values(
     filing_year: int,
     period: str,
     activity_start_date: date | None = None,
+    settled: Mapping[_SettledSourceKey, Decimal],
 ) -> list[Decimal] | _UnobservedCasillas | None:
     selector = _previous_filing_selector(binding)
     required_anchors = selector.required_period_anchors_for_target(period)
@@ -492,6 +573,7 @@ def _resolve_binding_values(
                 available,
                 expected_year=expected_year,
                 required_period=required_period,
+                settled=settled,
             )
         except PreviousFilingObservationAbsentError:
             # The whole binding resolves to unsatisfied rather than a partial
@@ -516,6 +598,7 @@ def resolve_previous_filing_binding_values(
     activity_start_date: date | None = None,
     excluded_binding_ids: frozenset[BindingId] | None = None,
     answered_binding_ids: frozenset[BindingId] = frozenset(),
+    settled_casillas: Iterable[SettledPreviousFilingCasilla] = (),
 ) -> dict[BindingId, Decimal]:
     """Resolve direct previous-filing bindings from observed filed declarations.
 
@@ -530,8 +613,12 @@ def resolve_previous_filing_binding_values(
     unknown, so it is left unresolved for that answer rather than refused; one
     the return does show still resolves, so a differing answer stays a
     disagreement the calculation records.
+
+    ``settled_casillas`` are the boxes :func:`settled_previous_filing_casillas`
+    settled; a box the return shows is always read as shown.
     """
     available = tuple(observations)
+    settled = {item.key: item.settled.value for item in settled_casillas}
     resolved: dict[BindingId, Decimal] = {}
     excluded = excluded_binding_ids or frozenset()
     unobserved: list[_UnobservedCasillas] = []
@@ -544,6 +631,7 @@ def resolve_previous_filing_binding_values(
             filing_year=filing_year,
             period=period,
             activity_start_date=activity_start_date,
+            settled=settled,
         )
         if isinstance(values, _UnobservedCasillas):
             if binding.id not in answered_binding_ids:

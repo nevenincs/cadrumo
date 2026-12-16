@@ -73,6 +73,10 @@ def _durable_register_note_reason(diagnostic: CalculationSourceDiagnostic) -> _D
 def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
     if diagnostic.reason == "ledger_expense_may_be_durable":
         return "ledger_expense_may_be_durable"
+    if diagnostic.reason == "withholding_invoice_partly_paid":
+        return "withholding_invoice_partly_paid"
+    if diagnostic.reason == "withholding_period_attested_empty":
+        return "withholding_period_attested_empty"
     return _durable_household_note_reason(diagnostic)
 
 
@@ -90,6 +94,8 @@ def _durable_household_note_reason(diagnostic: CalculationSourceDiagnostic) -> _
         return "income_family_not_computed"
     if diagnostic.reason == "prior_value_not_applied":
         return "prior_value_not_applied"
+    if diagnostic.reason == "prior_period_unfiled":
+        return "prior_period_unfiled"
     return None
 
 
@@ -235,6 +241,9 @@ _DurableSourceIssueReason = Literal[
     "descendant_minimum_not_computed",
     "income_family_not_computed",
     "prior_value_not_applied",
+    "prior_period_unfiled",
+    "withholding_invoice_partly_paid",
+    "withholding_period_attested_empty",
     "advisory_binding_value",
     "credit_source_disagreement",
     "credit_cross_check_absent",

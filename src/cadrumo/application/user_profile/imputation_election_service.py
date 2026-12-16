@@ -70,7 +70,7 @@ def _answer(facts: Iterable[UserProfileFact], path: str, year: int) -> ProfileIm
 
 
 def _criterion_answer(record: UserProfileRecord, year: int) -> ProfileImputationElectionAnswer:
-    """Serve the criterion the imputation resolver reads for ``year``, never a default."""
+    """Serve what the profile states for ``year``; an undeclared year runs under accrual, the legal default."""
     declared = declared_imputation_criteria(record).declared(year)
     if declared is not None:
         return ProfileImputationElectionAnswer(state="declared", value=declared.value)

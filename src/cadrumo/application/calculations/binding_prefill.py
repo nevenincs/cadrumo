@@ -38,7 +38,7 @@ this module is the application reader that supplies local observations from
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
@@ -46,12 +46,14 @@ from typing import Final
 from pydantic import BaseModel
 
 from ...core.casilla_id import CasillaId
+from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
+from ...domain.calculations.registry.binding_temporal import PriorQuarterExpandingSpan
 from ...domain.calculations.registry.bindings import (
     CasillaObservation,
     RegistryModeloObservation,
@@ -59,8 +61,10 @@ from ...domain.calculations.registry.bindings import (
 )
 from ...domain.calculations.registry.bindings_previous_filing import (
     PreviousFilingProvider,
+    SettledPreviousFilingCasilla,
     previous_filing_observation_requirements,
     resolve_previous_filing_binding_values,
+    settled_previous_filing_casillas,
 )
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -98,6 +102,77 @@ _IVA_COMPENSATION_HISTORY_SOURCE_KIND: Final = "aeat_sede_iva_compensation_histo
 _MIXED_OBSERVATION_SOURCE_KIND: Final = "mixed_observation_sources"
 
 
+LOCAL_CALCULATION_SOURCE_KIND: Final = "local_calculation"
+"""The source channel of an earlier quarter read from its own calculation, which no filed return backs yet."""
+
+
+class LocalPeriodCalculation(BaseModel):
+    """The latest calculation of an earlier period that is not filed, read as the observation a filing would leave."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    calculation_revision_id: CalculationRevisionId
+    observation: RegistryModeloObservation
+    registry_snapshot_ref: RegistrySnapshotRef
+
+
+type LocalCalculationReader = Callable[[RegistryFoldRequirement], LocalPeriodCalculation | None]
+"""Reads an unfiled period's own latest calculation, or ``None`` when it holds none the carry can use."""
+
+
+def own_ejercicio_quarter_requirements(
+    snapshot: RegistrySnapshot,
+    *,
+    answered_binding_ids: frozenset[BindingId] = frozenset(),
+) -> tuple[RegistryFoldRequirement, ...]:
+    """The earlier quarters of this very declaration's ejercicio its instalment carries read.
+
+    These are the quarters a calculation may read from their own latest
+    calculation while they are not filed: each instalment is worked out from
+    the ones before it, and the taxpayer works them out in order. A carry the
+    caller answers reads none.
+    """
+    span_binding_ids = {
+        binding.id
+        for binding in snapshot.revision.bindings
+        if isinstance(binding.provider, PreviousFilingProvider)
+        and isinstance(binding.provider.temporal, PriorQuarterExpandingSpan)
+        and binding.provider.source_modelo == snapshot.modelo.id
+        and binding.id not in answered_binding_ids
+    }
+    if not span_binding_ids:
+        return ()
+    return tuple(
+        requirement
+        for requirement in previous_filing_observation_requirements(
+            snapshot.revision, filing_year=snapshot.filing_year, period=snapshot.period
+        )
+        if requirement.filing_year == snapshot.filing_year and span_binding_ids.intersection(requirement.binding_ids)
+    )
+
+
+def unfiled_quarter_calculations(
+    requirements: tuple[RegistryFoldRequirement, ...],
+    *,
+    repository: CalculationObservationRepositoryProtocol,
+    read_local_calculation: LocalCalculationReader,
+) -> dict[tuple[str, int, str], LocalPeriodCalculation]:
+    """The own calculation of each required quarter no filed return is stored for, by its source coordinate.
+
+    A quarter with a stored return is never read from its calculation, even
+    where that return is refused: what was filed is the fact the carry needs.
+    """
+    found: dict[tuple[str, int, str], LocalPeriodCalculation] = {}
+    for requirement in requirements:
+        period = Period.from_year_and_code(requirement.filing_year, requirement.periods[0])
+        if repository.load_observation(requirement.source_modelo, period) is not None:
+            continue
+        local = read_local_calculation(requirement)
+        if local is not None:
+            found[(requirement.source_modelo, requirement.filing_year, requirement.periods[0])] = local
+    return found
+
+
 def _revision_carry_outcome(
     payload: ObservationEnvelopePayload,
     *,
@@ -124,6 +199,8 @@ class _GatheredObservation(BaseModel):
     registry_snapshot_ref: RegistrySnapshotRef
     source_kind: str
     casilla_source_kinds: Mapping[CasillaId, str]
+    calculation_revision_id: CalculationRevisionId | None = None
+    """The calculation the values were read from, where no filing holds them yet."""
 
 
 def _gathered_observation(
@@ -229,6 +306,10 @@ class PrefilledBinding(BaseModel):
     source_periods: tuple[str, ...]
     source_registry_snapshot_refs: tuple[RegistrySnapshotRef, ...]
     resolved_at: datetime
+    unfiled_calculations: tuple[LocalPeriodCalculation, ...] = ()
+    """The earlier periods this value was read from their own calculation for, as they are not filed."""
+    settled_casillas: tuple[SettledPreviousFilingCasilla, ...] = ()
+    """The boxes an earlier return does not show and its own design settles."""
 
 
 class UnsatisfiedBinding(BaseModel):
@@ -393,6 +474,7 @@ def _gather_observations(
     iva_history_repository: IvaCompensationHistoryRepositoryProtocol,
     excluded_binding_ids: frozenset[BindingId] | None = None,
     operation: PinnedAuthorityOperation,
+    local_calculations: Mapping[tuple[str, int, str], LocalPeriodCalculation],
 ) -> tuple[_GatheredObservation, ...]:
     """Walk every previous_filing binding in the revision and pull matching observations from the local store.
 
@@ -403,6 +485,9 @@ def _gather_observations(
     aggregation), EVERY member's filing for that ``(modelo, filing_year, period)``
     must be gathered (:func:`_gather_grouped_member_observations`), so the resolver
     can sum across members.
+
+    ``local_calculations`` stand in for the unfiled periods they are keyed by,
+    and only where the store holds nothing the carry can read.
     """
     grouped_keys = per_grupo_member_requirement_keys(
         snapshot.revision,
@@ -437,6 +522,13 @@ def _gather_observations(
             iva_history_repository=iva_history_repository,
             operation=operation,
         )
+        local = local_calculations.get(req_key)
+        if gathered is None and local is not None:
+            gathered = _gathered_observation(
+                local.observation,
+                registry_snapshot_ref=local.registry_snapshot_ref,
+                source_kind=LOCAL_CALCULATION_SOURCE_KIND,
+            ).model_copy(update={"calculation_revision_id": local.calculation_revision_id})
         if gathered is None:
             continue
         obs = gathered.observation
@@ -743,6 +835,25 @@ def _source_kind_for_binding(
     return _LOCAL_FILING_PROVENANCE
 
 
+def _unfiled_calculations_read(
+    observations: tuple[_GatheredObservation, ...],
+    source_return: tuple[str | None, int | None],
+    source_periods: tuple[str, ...],
+) -> tuple[LocalPeriodCalculation, ...]:
+    """The calculations standing in for unfiled periods among the observations one carry reads."""
+    return tuple(
+        LocalPeriodCalculation(
+            calculation_revision_id=item.calculation_revision_id,
+            observation=item.observation,
+            registry_snapshot_ref=item.registry_snapshot_ref,
+        )
+        for item in observations
+        if item.calculation_revision_id is not None
+        and (item.observation.modelo, item.observation.filing_year) == source_return
+        and item.observation.period in source_periods
+    )
+
+
 def prefilled_bindings(
     snapshot: RegistrySnapshot,
     resolved_map: Mapping[BindingId, Decimal],
@@ -750,6 +861,7 @@ def prefilled_bindings(
     observations: tuple[_GatheredObservation, ...],
     activity_start_date: date | None,
     resolved_at: datetime,
+    settled_casillas: tuple[SettledPreviousFilingCasilla, ...] = (),
 ) -> tuple[PrefilledBinding, ...]:
     """Project each resolved previous-filing binding into its provenance record.
 
@@ -814,6 +926,10 @@ def prefilled_bindings(
                 ),
                 dependency_treatment=dependency_treatment,
                 resolved_at=resolved_at,
+                unfiled_calculations=_unfiled_calculations_read(
+                    observations, (source_modelo, source_filing_year), source_periods
+                ),
+                settled_casillas=tuple(item for item in settled_casillas if item.binding_id == binding_id),
             ),
         )
     return tuple(prefilled)
@@ -829,6 +945,7 @@ def resolve_bindings_from_local_store(
     activity_start_date: date | None = None,
     excluded_binding_ids: frozenset[BindingId] | None = None,
     answered_binding_ids: frozenset[BindingId] = frozenset(),
+    read_local_calculation: LocalCalculationReader | None = None,
 ) -> BindingPrefillReport:
     """Resolve every ``previous_filing`` binding the revision declares against observations in the local store.
 
@@ -858,6 +975,9 @@ def resolve_bindings_from_local_store(
         answered_binding_ids: Previous-filing binding ids the caller already
             supplies a value for; one an observed return cannot show is left
             unresolved for that value instead of refused.
+        read_local_calculation: Reads an earlier quarter of this ejercicio from
+            its own latest calculation while no filed return is stored for it.
+            Without it only stored returns are read.
 
     Returns a :class:`BindingPrefillReport` carrying the resolved
     ``binding_values`` mapping (suitable for passing through
@@ -882,12 +1002,24 @@ def resolve_bindings_from_local_store(
     # excluded from this source; the wallet-feeding path uses the same required
     # capability to reconstruct the local recurrence consumed by reconciliation.
     when = captured_at if captured_at is not None else now()
+    local_calculations = (
+        {}
+        if read_local_calculation is None
+        else unfiled_quarter_calculations(
+            own_ejercicio_quarter_requirements(
+                snapshot, answered_binding_ids=answered_binding_ids | (excluded_binding_ids or frozenset())
+            ),
+            repository=repo,
+            read_local_calculation=read_local_calculation,
+        )
+    )
     observations = _gather_observations(
         snapshot,
         repository=repo,
         iva_history_repository=iva_history_repository,
         excluded_binding_ids=excluded_binding_ids,
         operation=operation,
+        local_calculations=local_calculations,
     )
 
     if not observations and activity_start_date is None:
@@ -903,6 +1035,17 @@ def resolve_bindings_from_local_store(
             ),
         )
 
+    filed_under = {
+        (item.observation.modelo, item.observation.filing_year, item.observation.period): item.registry_snapshot_ref
+        for item in observations
+    }
+    settled_casillas = settled_previous_filing_casillas(
+        snapshot.revision,
+        tuple(item.observation for item in observations),
+        filing_year=snapshot.filing_year,
+        period=snapshot.period,
+        source_revision=lambda key: operation.revision(filed_under[key].modelo, filed_under[key].revision_id),
+    )
     resolved_map = resolve_previous_filing_binding_values(
         snapshot.revision,
         tuple(item.observation for item in observations),
@@ -911,16 +1054,25 @@ def resolve_bindings_from_local_store(
         activity_start_date=activity_start_date,
         excluded_binding_ids=excluded_binding_ids,
         answered_binding_ids=answered_binding_ids,
+        settled_casillas=settled_casillas,
     )
-
-    return BindingPrefillReport(
-        prefilled=prefilled_bindings(
+    prefilled = tuple(
+        item
+        for item in prefilled_bindings(
             snapshot,
             resolved_map,
             observations=observations,
             activity_start_date=activity_start_date,
             resolved_at=when,
-        ),
+            settled_casillas=settled_casillas,
+        )
+        # The figure the caller states stands for an unfiled quarter; its calculation never disputes it.
+        if not (item.unfiled_calculations and item.binding_id in answered_binding_ids)
+    )
+    resolved_map = {item.binding_id: item.value for item in prefilled}
+
+    return BindingPrefillReport(
+        prefilled=prefilled,
         binding_values=dict(resolved_map),
         unsatisfied=_unsatisfied_previous_filing_bindings(
             snapshot,

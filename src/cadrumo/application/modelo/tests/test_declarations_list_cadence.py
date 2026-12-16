@@ -22,6 +22,7 @@ from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.user_profile.labels import profile_field_label_key
+from ....domain.user_profile.setup_answers import ART109_COVERAGE_PROFILE_PATH
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...tests.workbench_generation_support import PROFILE_ID, Repository, plain_generation_door
 from ..declaration_targets import declaration_targets, registry_deadline
@@ -61,7 +62,11 @@ def _list(operation: PinnedAuthorityOperation, **answers: object) -> ModeloDecla
         context=operation.profile_create_context(),
         profile_id=PROFILE_ID,
         setup_state=ProfileSetupState.COMPLETE,
-        facts=tuple(UserProfileFact(path=path, value=value) for path, value in facts.items() if value is not None),
+        facts=tuple(
+            value if isinstance(value, UserProfileFact) else UserProfileFact(path=path, value=value)
+            for path, value in facts.items()
+            if value is not None
+        ),
     )
     door = plain_generation_door(operation, profile=cast(Any, Repository(record)))
     inputs = door.read_declaration_list_inputs()
@@ -153,9 +158,15 @@ def test_a_modelo_whose_schedule_no_profile_fact_splits_is_offered_unchanged(
         if target.modelo == "130"
     }
     assert unfiltered
-    # The RIRPF art. 109 coverage fact is stated so that Modelo 130 is decided: an undecided modelo names
+    # The RIRPF art. 109 coverage fact is stated for every offered year so that Modelo 130 is decided: an undecided modelo names
     # the facts its applicability waits on, which is not a schedule split.
-    decided = {"irpf__art109_activity_income_withholding_ge_70pct": False}
+    decided = {
+        "irpf__art109_activity_income_withholding_ge_70pct": UserProfileFact(
+            path=ART109_COVERAGE_PROFILE_PATH,
+            value=False,
+            valid_from=date(min(year for year, _ in unfiltered), 1, 1),
+        )
+    }
     for answers in ({"censo__large_company": False}, {"iva__redeme_enrolled": True}, {}):
         listed = _list(authority_operation, **decided, **answers)
         offered = {(target.filing_year, target.period_code) for target in _targets(listed, "130")}

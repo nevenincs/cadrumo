@@ -123,7 +123,7 @@ class ProfileOverviewWriteMixin:
         self.app.push_screen(
             FieldEditScreen(
                 year_field,
-                prompt_key="wizard.setup.obligations.irpf-activity-income-imputation-year.prompt",
+                prompt_key=f"wizard.setup.obligations.{answer.year_question_id}.prompt",
                 context=_stated_ejercicios(answer),
             ),
             _answered,

@@ -57,6 +57,7 @@ from .m303_regimen_simplificado_scope import (
 )
 from .prior_return_held import prior_return_held
 from .transaction_catalogue_cache import MemoizedTransactionCatalogueRepository
+from .unfiled_quarter_calculation import local_calculation_reader
 from .work_profile import ModeloWorkProfile, ModeloWorkProfilePathValues
 
 if TYPE_CHECKING:
@@ -530,6 +531,15 @@ def _resolve_mesh_families(
     """
     from ..aggregation.prorrata_register_activity import ProrrataRegisterActivitySourceResolver
 
+    # Read first: an earlier return that does not show what a carry needs refuses before any ledger row is read.
+    cross_period_resolutions = _resolve_cross_period_families(
+        resolve_declared,
+        snapshot,
+        ports,
+        profile_read_ports,
+        work_unit.bucket_id,
+        held_sources_set_aside=held_sources_set_aside,
+    )
     return (
         *_resolve_ledger_income_families(
             resolve_declared,
@@ -551,14 +561,7 @@ def _resolve_mesh_families(
             foreign_asset_row_observations,
         ),
         *inventory_resolutions,
-        *_resolve_cross_period_families(
-            resolve_declared,
-            snapshot,
-            ports,
-            profile_read_ports,
-            work_unit.bucket_id,
-            held_sources_set_aside=held_sources_set_aside,
-        ),
+        *cross_period_resolutions,
         *annual_summary_resolutions,
     )
 
@@ -670,6 +673,7 @@ def _resolve_observation_families(
     from ..aggregation.prevision_social_contribution_source import PrevisionSocialContributionSourceResolver
     from ..aggregation.retencion_soportada_source import RetencionSoportadaSourceResolver
     from ..aggregation.withholding_source import WithholdingSourceResolver
+    from ..calculations.m111_no_retenciones import m111_no_retenciones_periods_for_bucket
     from ..calculations.m115_no_relevant_payments import m115_no_relevant_payment_periods_for_bucket
     from ..invoices.source_resolver import InvoiceCatalogueSourceResolver
 
@@ -682,6 +686,10 @@ def _resolve_observation_families(
         resolve_declared(
             RetencionesAggregationSourceResolver(
                 ports=ports.retencion_observation_ports,
+                m111_no_retenciones_periods=m111_no_retenciones_periods_for_bucket(
+                    work_unit.bucket_id,
+                    profile_path_values_reader=profile_read_ports.path_values,
+                ),
                 m115_no_relevant_payment_periods=m115_no_relevant_payment_periods_for_bucket(
                     work_unit.bucket_id,
                     profile_path_values_reader=profile_read_ports.path_values,
@@ -800,6 +808,7 @@ def _resolve_cross_period_families(
                     authority=ports.operation,
                 )
                 | held_sources_set_aside,
+                read_local_calculation=local_calculation_reader(bucket_id, ports=ports),
                 operation=ports.operation,
             )
         ),

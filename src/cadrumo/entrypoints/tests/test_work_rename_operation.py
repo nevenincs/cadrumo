@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import inspect
 import textwrap
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -97,8 +97,8 @@ _CERTIFICATE_SECRET_BACKEND_FACTORY = InMemoryCertificateSecretBackendFactory()
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
-def _test_profile_resolver(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
-    del operation
+def _test_profile_resolver(operation: PinnedAuthorityOperation, /, as_of: date | None = None) -> TaxpayerProfile:
+    del operation, as_of
     return TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
 
 

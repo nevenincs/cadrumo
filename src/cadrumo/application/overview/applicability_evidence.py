@@ -44,6 +44,7 @@ from ...domain.calculations.registry.applicability_payer_facts import (
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.deadlines.models import TaxpayerProfile
+from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS
 from ..aggregation.m232_related_party_obligation import StatedRecordsDerivation, stated_records_derivation
 from ..aggregation.m232_related_party_repository import Modelo232RelatedPartyReader
 from ..aggregation.source_mesh import CalculationSourceResolution
@@ -245,7 +246,11 @@ def bind_filing_year_applicability_evidence(
         return derived, records_notes
 
     derivations_for_year = _memoized(ledger_for_year)
-    has_dated_facts = any(fact.valid_from is not None or fact.valid_to is not None for fact in record.facts)
+    # An undated answer at a path stated per ejercicio holds for no period, so it is also read per period.
+    has_dated_facts = any(
+        fact.valid_from is not None or fact.valid_to is not None or fact.path in EJERCICIO_STATED_PROFILE_PATHS
+        for fact in record.facts
+    )
     return FilingYearApplicabilityEvidence(
         profile_for_year=lambda year: profile_at(date(year, 12, 31)),
         ledger_payer_facts_for_year=lambda filing_year: derivations_for_year(filing_year)[0],

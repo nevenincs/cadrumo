@@ -130,7 +130,8 @@
 "wizard.setup.flags.activity-start-date.help": "Data d'alta al cens / inici de l'activitat econòmica (AAAA-MM-DD). Opcional; si s'indica, no es mostren obligacions de períodes anteriors a aquesta data.",
 "wizard.setup.flags.activity.help": "Activitat econòmica en text normal, o epígraf IAE si el coneixes",
 "wizard.setup.flags.address-postcode.help": "Codi postal del domicili fiscal",
-"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Cobertura Art. 109 - almenys 70% dels ingressos d'activitats professionals, agrícoles, ramaderes o forestals subjectes a retenció o ingrés a compte",
+"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Cobertura de l'art. 109 per a l'exercici indicat amb --art109-activity-income-withholding-year: l'any natural anterior, almenys el 70 % dels teus ingressos d'activitats professionals, agrícoles, ramaderes o forestals va estar subjecte a retenció o ingrés a compte",
+"wizard.setup.flags.art109-activity-income-withholding-year.help": "Exercici de quatre xifres els pagaments del Modelo 130 del qual decideix la resposta de l'art. 109; els ingressos que es mesuren són els de l'any anterior. Obligatori amb la resposta; les respostes d'altres exercicis es conserven.",
 "wizard.setup.flags.bienes-extranjero-above-threshold.help": "Béns a l'estranger superen el llindar legal",
 "wizard.setup.flags.cloud-evidence-upload.help": "Permetre pujar evidència sensible a proveïdors LLM al núvol (desactivat per defecte).",
 "wizard.setup.flags.country-of-fiscal-residence.help": "Codi ISO 3166-1 alfa-2 del país de residència fiscal (p.ex. GB, DE, FR). Obligatori quan fiscal-residency és non_resident_irnr.",
@@ -243,7 +244,9 @@
 "wizard.setup.iva.m303-regime-composition.choices.simplified.label": "Només règim simplificat",
 "wizard.setup.iva.m303-regime-composition.prompt": "Quina composició de règims s'aplica al Model 303?",
 "wizard.setup.iva.title": "IVA configuració",
-"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "Aplica l'excepció Art. 109 per cobertura del 70% dels ingressos d'activitat",
+"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "L'any natural anterior, almenys el 70 % dels teus ingressos d'activitat va estar subjecte a retenció (excepció de l'art. 109)?",
+"wizard.setup.obligations.art109-activity-income-withholding-year.help": "Es mesuren els ingressos de l'any natural anterior (art. 109 RIRPF). L'any en què comença l'activitat es mesuren els d'aquell mateix any. La resposta es desa només per a aquest exercici i les d'altres exercicis no canvien.",
+"wizard.setup.obligations.art109-activity-income-withholding-year.prompt": "Els pagaments del Modelo 130 de quin exercici decideix aquesta resposta? Escriu quatre xifres.",
 "wizard.setup.obligations.bienes-extranjero-above-threshold.prompt": "Béns a l'estranger superen el llindar legal",
 "wizard.setup.obligations.does-intracomunitario.prompt": "Realitza operacions intracomunitàries",
 "wizard.setup.obligations.has-employees.prompt": "Té empleats i paga salaris amb retenció",
@@ -251,7 +254,7 @@
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.cobros-y-pagos.label": "Cobraments i pagaments",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.description": "El més habitual: els ingressos i les despeses compten a l'exercici en què es generen, sigui quina sigui la data de cobrament o pagament.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.label": "Meritació",
-"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "La meritació és el més habitual: els ingressos i les despeses pertanyen a l'exercici en què es generen, sigui quina sigui la data de cobrament o pagament. Cobraments i pagaments és una opció que només pots fer servir si no portes comptabilitat ajustada al Código de Comercio (art. 7.2 RIRPF); et vincula almenys tres anys i es manifesta a la declaració. Si no n'estàs segur, deixa-ho en blanc: les caselles d'activitat queden sense resoldre fins que ho indiquis.",
+"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "La meritació és el més habitual: els ingressos i les despeses pertanyen a l'exercici en què es generen, sigui quina sigui la data de cobrament o pagament. Cobraments i pagaments és una opció que només pots fer servir si no portes comptabilitat ajustada al Código de Comercio (art. 7.2 RIRPF); et vincula almenys tres anys i es manifesta a la declaració. Si ho deixes en blanc, s'aplica la meritació, que és la regla general de la llei.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.prompt": "Quin criteri fas servir per imputar a cada exercici els ingressos i les despeses de la teva activitat? El més habitual és la meritació.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.help": "L'opció es tria exercici a exercici, de manera que la resposta es desa només per a aquest exercici i les d'altres exercicis no canvien.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.prompt": "Per a quin exercici és aquesta resposta? Escriu quatre xifres.",
@@ -452,5 +455,5 @@
 "wizard.test.title": "Prova"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "510a2a2530e0a3e576af5d451fd87a51efab0e3ff59fbcd99c57f6b485c5ee87"
+"source_sha256": "e637ab54bf79c4c43aee97635d541ff5cc38cdb30353152372fa7a538199870e"
 }

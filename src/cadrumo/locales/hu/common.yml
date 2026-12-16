@@ -8788,6 +8788,22 @@ operation:
                 a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                 a betöltő oldali ellenőrzések szinkronban maradjanak.'
       attach:
+        batch:
+          description: Már tárolt igazoló dokumentumokat csatol több tételhez.
+          name: Dokumentumok csatolása több tételhez
+          request:
+            model:
+              LedgerAttachBatchRow:
+                summary: Egy tétel és a hozzá csatolandó tárolt igazolás.
+              OutputLanguage:
+                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
+                  zárt felsorolás.
+
+
+                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Egy már tárolt igazoló dokumentumot csatol egy tételhez.
         name: Dokumentum csatolása egy tételhez
         request:
@@ -9151,6 +9167,23 @@ operation:
           description: Megmutat egy tárolt dokumentumot és az adatait.
           name: Dokumentum megtekintése
       exclude:
+        batch:
+          description: Több átnézett tételt szándékosan kizártnak jelöl a bevallásokból.
+          name: Több tétel kizárása a bevallásokból
+          request:
+            model:
+              LedgerExcludeBatchRow:
+                summary: Egy tétel, amelyet átnézettnek és a bevallásokból kizártnak
+                  kell jelölni.
+              OutputLanguage:
+                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
+                  zárt felsorolás.
+
+
+                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Szándékosan kizártnak jelöl egy átnézett tételt a bevallásokból.
         name: Tétel kizárása a bevallásokból
         request:
@@ -9761,6 +9794,23 @@ operation:
               summary: Az értékek egy családja, amelyet a könyv, a számlái és az eszközei
                 már megadnak.
       link:
+        batch:
+          description: Összekapcsol több tételt a nyilvántartásod számláival.
+          name: Több tétel összekapcsolása számlákkal
+          request:
+            model:
+              LedgerLinkBatchRow:
+                summary: Egy tétel és a vele összekapcsolandó tárolt számla pontos
+                  azonosítója.
+              OutputLanguage:
+                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
+                  zárt felsorolás.
+
+
+                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Összekapcsol egy tételt a nyilvántartásod egy számlájával.
         name: Tétel összekapcsolása számlával
         request:

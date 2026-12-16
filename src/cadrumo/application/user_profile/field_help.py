@@ -78,14 +78,14 @@ def profile_field_ejercicio_answers(
 ) -> Mapping[str, ProfileFieldEjercicioAnswer]:
     """Return, per path the setup flow states per ejercicio, its questions and its stored statements."""
     from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS
-    from ..wizard.imputation_election import YEAR_QUESTION_ID
+    from ..wizard.imputation_election import year_question_id
 
     stored = tuple(facts)
     return {
         question.profile_key: ProfileFieldEjercicioAnswer(
             question_id=question.id,
-            year_question_id=YEAR_QUESTION_ID,
-            statements=_ejercicio_statements(question.profile_key, stored),
+            year_question_id=year_question_id(question.id),
+            statements=ejercicio_statements(question.profile_key, stored),
         )
         for section in flow.sections
         for question in section.questions
@@ -93,7 +93,8 @@ def profile_field_ejercicio_answers(
     }
 
 
-def _ejercicio_statements(path: str, facts: tuple[UserProfileFact, ...]) -> tuple[ProfileFieldEjercicioStatement, ...]:
+def ejercicio_statements(path: str, facts: Iterable[UserProfileFact]) -> tuple[ProfileFieldEjercicioStatement, ...]:
+    """Return what ``path`` states for each ejercicio, in ejercicio order; an undated fact states none."""
     statements: list[ProfileFieldEjercicioStatement] = []
     for fact in facts:
         if fact.path == path and fact.valid_from is not None and fact.value is not None:

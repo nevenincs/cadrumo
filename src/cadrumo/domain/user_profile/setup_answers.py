@@ -139,10 +139,22 @@ def _parse_optional_bool_token(value: object, *, field_name: str) -> OptionalWiz
 PROFILE_OUTPUT_LANGUAGE_PATH: Final[str] = "preferences.output_language"
 """Dotted profile-record path for the setup flow's output-language answer."""
 
-EJERCICIO_STATED_PROFILE_PATHS: Final[frozenset[str]] = frozenset(
+ART109_COVERAGE_PROFILE_PATH: Final[str] = "irpf.art109_activity_income_withholding_ge_70pct"
+"""Path of the RIRPF art. 109 coverage answer, dated into the ejercicio whose payments it decides."""
+
+WHOLE_EJERCICIO_PROFILE_PATHS: Final[frozenset[str]] = frozenset(
     {"irpf.activity_income_imputation_criterion", "irpf.codigo_comercio_accounting"}
 )
-"""Paths the RIRPF art. 7 resolver reads only from a fact dated into an ejercicio; an undated value answers nothing."""
+"""Paths stated only for a whole ejercicio: the RIRPF art. 7 election has no shorter interval."""
+
+EJERCICIO_STATED_PROFILE_PATHS: Final[frozenset[str]] = WHOLE_EJERCICIO_PROFILE_PATHS | {ART109_COVERAGE_PROFILE_PATH}
+"""Paths read only from a fact dated into an ejercicio; an undated value answers nothing.
+
+RIRPF art. 109.2 to 109.4 decide each year's pagos fraccionados on the previous
+calendar year, so one coverage answer holds for one ejercicio. In the year an
+activity starts, art. 109.5 reads each payment period instead, so that path may
+also be stated for a shorter interval.
+"""
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +286,8 @@ class SetupAnswers(BaseModel):
     """Three-state payer fact: ``True``, ``False`` or blank when unanswered."""
     art109_activity_income_withholding_ge_70pct: OptionalWizardBool = ""
     """Three-state payer fact: ``True``, ``False`` or blank when unanswered."""
+    art109_activity_income_withholding_year: str = ""
+    """Four-digit ejercicio whose pagos fraccionados the art. 109 answer above decides."""
     pays_rent_with_retencion: OptionalWizardBool = ""
     """Three-state payer fact: ``True``, ``False`` or blank when unanswered."""
     pays_capital_income_with_retencion: OptionalWizardBool = ""
@@ -407,16 +421,14 @@ class SetupAnswers(BaseModel):
     def _parse_optional_commercial_accounting_bool(cls, value: object) -> OptionalWizardBool:
         return _parse_optional_bool_token(value, field_name="irpf_codigo_comercio_accounting")
 
-    @field_validator("irpf_activity_income_imputation_year")
+    @field_validator("irpf_activity_income_imputation_year", "art109_activity_income_withholding_year")
     @classmethod
     @pydantic_validation_boundary
-    def _validate_irpf_activity_income_imputation_year(cls, value: str) -> str:
+    def _validate_stated_ejercicio(cls, value: str, info: ValidationInfo) -> str:
         if value == "":
             return value
         if len(value) != YEAR_DIGITS or not (value.isascii() and value.isdigit()) or not is_four_digit_year(int(value)):
-            raise ValueError(
-                f"irpf_activity_income_imputation_year must be a four-digit ejercicio (YYYY), got {value!r}"
-            )
+            raise ValueError(f"{info.field_name} must be a four-digit ejercicio (YYYY), got {value!r}")
         return value
 
     @field_validator("premio_loteria_gravamen_especial_trimestres")
@@ -1004,8 +1016,10 @@ def load_setup_answers_json(
 
 
 __all__ = [
+    "ART109_COVERAGE_PROFILE_PATH",
     "EJERCICIO_STATED_PROFILE_PATHS",
     "PROFILE_OUTPUT_LANGUAGE_PATH",
+    "WHOLE_EJERCICIO_PROFILE_PATHS",
     "SetupAnswers",
     "create_setup_answers",
     "load_setup_answers",

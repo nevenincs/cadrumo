@@ -8814,6 +8814,22 @@ operation:
                 cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                 de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       attach:
+        batch:
+          description: Adjunta a diversos moviments justificants que ja tens desats.
+          name: Adjuntar documents a molts moviments
+          request:
+            model:
+              LedgerAttachBatchRow:
+                summary: Un moviment i el justificant desat que cal adjuntar-hi.
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Adjunta a un moviment un justificant que ja tens desat.
         name: Adjuntar un document a un moviment
         request:
@@ -9179,6 +9195,24 @@ operation:
           description: Mostra un document desat i les seves dades.
           name: Veure un document
       exclude:
+        batch:
+          description: Marca diversos moviments revisats com a exclosos expressament
+            de les declaracions.
+          name: Excloure molts moviments de les declaracions
+          request:
+            model:
+              LedgerExcludeBatchRow:
+                summary: Un moviment que cal marcar com a revisat i exclòs de les
+                  declaracions.
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Marca un moviment revisat com a exclòs expressament de les declaracions.
         name: Excloure un moviment de les declaracions
         request:
@@ -9795,6 +9829,22 @@ operation:
               summary: Una família de valors que el llibre, les seves factures i els
                 seus elements de l'immobilitzat ja declaren.
       link:
+        batch:
+          description: Vincula diversos moviments amb factures dels teus registres.
+          name: Vincular molts moviments a factures
+          request:
+            model:
+              LedgerLinkBatchRow:
+                summary: Un moviment i l'id exacte de la factura desada que cal vincular-hi.
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Vincula un moviment amb una factura dels teus registres.
         name: Vincular un moviment a una factura
         request:

@@ -13,6 +13,8 @@ from ....domain.user_profile.values import UserProfileFact
 from ...wizard.catalogue import build_setup_flow
 from ...wizard.imputation_election import (
     ACCOUNTING_QUESTION_ID,
+    ART109_QUESTION_ID,
+    ART109_YEAR_QUESTION_ID,
     CRITERION_PROFILE_PATH,
     CRITERION_QUESTION_ID,
     YEAR_QUESTION_ID,
@@ -80,11 +82,14 @@ def test_an_answer_stated_per_ejercicio_names_its_tax_year_question_and_what_it_
         assert answer is not None
         assert answer.question_id == question_id
         assert answer.year_question_id == YEAR_QUESTION_ID
+    coverage = items[ART109_QUESTION_ID].ejercicio_answer
+    assert coverage is not None
+    assert coverage.year_question_id == ART109_YEAR_QUESTION_ID
     criterion = items[CRITERION_QUESTION_ID].ejercicio_answer
     assert criterion is not None
     assert [(statement.ejercicio, statement.value) for statement in criterion.statements] == [(year, "devengo")]
     assert all(
         item.ejercicio_answer is None
         for key, item in items.items()
-        if key not in {CRITERION_QUESTION_ID, ACCOUNTING_QUESTION_ID}
+        if key not in {CRITERION_QUESTION_ID, ACCOUNTING_QUESTION_ID, ART109_QUESTION_ID}
     )

@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import NonNegativeInt
+from pydantic import Field, NonNegativeInt
 
 from cadrumo.adapters.persistence.storage.custody.records import PostChangePasswordGeneration
 from cadrumo.application.auth.apoderado_service import RepresentedNif
@@ -89,15 +89,26 @@ class ProfileIssuePayload(OutputSchema):
     message: str
 
 
+class ProfileFactStatementPayload(OutputSchema):
+    """What a fact stated per ejercicio says for one of them."""
+
+    ejercicio: int
+    value: str
+
+
 class ProfileFactPayload(OutputSchema):
     """One schema-backed fact key/value pair in ``config profile view``.
 
     Values are the operator-display projection of profile facts, not the
-    encrypted :class:`UserProfileRecord` itself.
+    encrypted :class:`UserProfileRecord` itself. ``statements`` lists what a
+    fact stated per ejercicio says for each one; ``value`` is then the latest.
     """
 
     path: str
     value: str
+    statements: list[ProfileFactStatementPayload] = Field(
+        default_factory=list[ProfileFactStatementPayload], exclude_if=lambda statements: not statements
+    )
 
 
 # P05 — repair verb result schemas

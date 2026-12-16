@@ -73,9 +73,10 @@ def test_an_addressable_record_family_demands_an_evidence_fingerprint() -> None:
 
 def test_a_folded_family_does_not_demand_a_fingerprint_it_cannot_produce() -> None:
     """A fold over an already-filed modelo has no single record to fingerprint."""
-    (expectation,) = expected_terminal_origins(BindingSourceKind.PREVIOUS_FILING)
+    expectations = expected_terminal_origins(BindingSourceKind.PREVIOUS_FILING)
 
-    assert expectation.fingerprint == "optional"
+    assert expectations
+    assert all(expectation.fingerprint == "optional" for expectation in expectations)
 
 
 def test_a_deferred_or_non_runtime_kind_never_demands_a_fingerprint() -> None:

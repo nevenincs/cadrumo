@@ -100,6 +100,8 @@ class RentaLedgerExpenseAggregation(
     """
 
     profile_year: FilingYear
+    imputation_years: tuple[int, ...] = ()
+    """The ejercicios whose criterion placed the rows with a known accrual; empty when no criterion was read."""
     advisories: tuple[RentaExpenseAdvisory, ...] = ()
     """Rows that keep their figure under a reading of the law the operator should review."""
 

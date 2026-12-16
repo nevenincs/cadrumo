@@ -110,6 +110,7 @@ export type DependencyRequirementSnapshot = {
   source_casilla_ids: CasillaId[];
   required_source_casilla_ids: CasillaId[] | null;
   source_presence_groups: CasillaId[][];
+  positive_part_casilla_ids: CasillaId[];
   origin: CrossPeriodDependencyOrigin;
   origin_ids: string[];
   legal_refs: LegalRefId[];

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -28,10 +27,9 @@ from ...core.operations import (
 from ...core.payment_election import PaymentElection
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.refund_election import RefundElection
-from ...core.time.clock import now
+from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.modelos.filing_text import ModeloActorLabel
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..filing.export_verification import FilingExportValidatedPayload
@@ -66,9 +64,11 @@ from .export_archive_text import ExportArchiveNote
 from .export_contracts import ModeloExportCommand, ModeloExportResult
 from .export_ports import ModeloExportPortsFactory
 from .lifecycle_view_refusal_doors import unit_status_verdict
+from .operation_shared import ModeloWorkVerifyProfileResolver
 from .profile_export_binding import resolve_export_identity
 from .refusal_door_verdicts import caller_defect_verdict
 from .verification_repository_ports import VerificationRepositoryBundleFactory
+from .work_create_policy import work_profile_as_of
 
 MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID = "modelo.export_archive.build"
 
@@ -207,7 +207,7 @@ class ModeloExportArchiveBuildExecutor:
     def __init__(
         self,
         *,
-        profile_resolver: Callable[[PinnedAuthorityOperation], TaxpayerProfile],
+        profile_resolver: ModeloWorkVerifyProfileResolver,
         export_ports_factory: ModeloExportPortsFactory,
         repositories: VerificationRepositoryBundleFactory,
         execution_caller_reader: OperationExecutionCallerReader | None = None,
@@ -252,7 +252,9 @@ class ModeloExportArchiveBuildExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             output = Path(payload.output_path)
             with validating_governed_facts(context.authority_operation):
-                workflow_profile = self._profile_resolver(context.authority_operation)
+                workflow_profile = self._profile_resolver(
+                    context.authority_operation, as_of=work_profile_as_of(unit.period, today=today_madrid())
+                )
                 # The filing file bytes stay in memory until they are archived:
                 # the archive at ``output`` is the only artefact that carries them.
                 draft = _DraftPayloadCollector()
@@ -341,7 +343,7 @@ class ModeloExportArchiveBuildExecutor:
 
 def build_modelo_export_archive_build_definition(
     *,
-    profile_resolver: Callable[[PinnedAuthorityOperation], TaxpayerProfile],
+    profile_resolver: ModeloWorkVerifyProfileResolver,
     export_ports_factory: ModeloExportPortsFactory,
     repositories: VerificationRepositoryBundleFactory,
     execution_caller_reader: OperationExecutionCallerReader | None = None,

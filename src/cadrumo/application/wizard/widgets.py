@@ -31,7 +31,7 @@ from ...core.spanish_postcode import is_spanish_postcode
 from ...core.type_guards import is_object_list_or_tuple
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
 from .errors import WizardValidationError
-from .imputation_election import YEAR_QUESTION_ID
+from .imputation_election import YEAR_QUESTION_IDS
 from .models import WizardQuestion, WizardWidget
 
 if TYPE_CHECKING:
@@ -42,8 +42,6 @@ _TAX_ID_QUESTION_IDS: frozenset[str] = frozenset({"tax-id", "spouse-tax-id"})
 POSTCODE_QUESTION_IDS: frozenset[str] = frozenset({"address-postcode"})
 """Question ids whose answer must be a Spanish 5-digit postcode."""
 
-_YEAR_QUESTION_IDS: frozenset[str] = frozenset({YEAR_QUESTION_ID})
-"""Question ids whose answer must be a four-digit ejercicio."""
 
 WIZARD_VALIDATION_REASON_CODES: Final[tuple[str, ...]] = (
     "blank_text",
@@ -136,7 +134,7 @@ def _validate_text_postcode(value: str, raw: str, question: WizardQuestion) -> N
 
 def _validate_text_year(value: str, raw: str, question: WizardQuestion) -> None:
     """Require a four-digit ejercicio; the digits stay text so no leading zero is lost."""
-    if not value or question.id not in _YEAR_QUESTION_IDS:
+    if not value or question.id not in YEAR_QUESTION_IDS:
         return
     if len(value) != YEAR_DIGITS or not (value.isascii() and value.isdigit()) or not is_four_digit_year(int(value)):
         raise _fail(question, "invalid_year", raw=raw)

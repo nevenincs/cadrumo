@@ -80,6 +80,8 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "oss_no_live_source"
     | "autonomic_deducciones_not_enrolled"
     | "withholding_detail_absent"
+    | "withholding_period_attested_empty"
+    | "withholding_invoice_partly_paid"
     | "m347_declarado_provincia_unrecorded"
     | "declared_party_name_unresolved"
     | "m347_metalico_unrecorded"
@@ -142,6 +144,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "ascendant_disability_minimum_not_computed"
     | "descendant_minimum_not_computed"
     | "prior_value_not_applied"
+    | "prior_period_unfiled"
     | "income_family_not_computed";
   source_kind: string;
   binding_source: BindingSourceKind | null;

@@ -103,9 +103,17 @@ class _Operands:
 
 
 class _Authority:
-    def __init__(self, error: Exception | None = None) -> None:
+    """Record the snapshot coordinates; answer governed-fact reads from ``source`` when one is held."""
+
+    def __init__(self, error: Exception | None = None, *, source: PinnedAuthorityOperation | None = None) -> None:
         self.error = error
+        self.source = source
         self.coordinates: list[tuple[str, int, str]] = []
+
+    def __getattr__(self, name: str) -> object:
+        if self.source is None:
+            raise AttributeError(name)
+        return getattr(self.source, name)
 
     def reachable_authority_grade(self, modelo: str, *, filing_year: int, period: str) -> RegistryAuthorityGrade:
         return RegistryAuthorityGrade.CALCULATION
@@ -319,10 +327,12 @@ def test_access_is_exact_profile_period_scoped_and_requires_commit(
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_seed_executor_uses_pinned_authority_and_refuses_ungrounded_state(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_seed_executor_uses_pinned_authority_and_refuses_ungrounded_state(
+    monkeypatch: pytest.MonkeyPatch, _pinned_authority: PinnedAuthorityOperation
+) -> None:
     events = RecordingEvents()
     operands = _Operands()
-    authority = _Authority()
+    authority = _Authority(source=_pinned_authority)
     factory = _Factory()
     seen: list[dict[str, object]] = []
     monkeypatch.setattr(

@@ -162,6 +162,10 @@ BOUND_BINDING_SOURCE_REF_PREFIX: Final[str] = "bound_binding:"
 """Marks a source node that names one binding value a resolver supplied where the registry leaves it to the filer."""
 
 
+IMPUTATION_DEFAULT_SOURCE_REF_PREFIX: Final[str] = "imputation_default:"
+"""Marks a source node saying accrual placed a source's rows in an ejercicio because no election is recorded for it."""
+
+
 def bound_binding_source_ref(binding_id: BindingId) -> str:
     """Return the source reference of the node recording that a resolver supplied ``binding_id``."""
     return f"{BOUND_BINDING_SOURCE_REF_PREFIX}{binding_id}"
@@ -289,6 +293,8 @@ class CalculationNoteSentence(StrEnum):
     """An income family's ledger rows changed after the operator entered its figures by hand."""
     PRIOR_FILING_UNRECORDED = "prior_filing_unrecorded"
     """A box is built on a figure of an earlier filing, and that filing is not recorded, so the box stays open."""
+    PRIOR_PERIOD_READ_FROM_CALCULATION = "prior_period_read_from_calculation"
+    """An earlier period is not filed, so this calculation reads its figures from that period's own calculation."""
     PRIOR_VALUE_UNSTATED = "prior_value_unstated"
     """A box is built on a figure of an earlier filing the filer may state, and neither it nor the filing is held."""
     PRIOR_VALUE_NOT_APPLIED = "prior_value_not_applied"
@@ -309,6 +315,10 @@ class CalculationNoteSentence(StrEnum):
     """A received invoice states a retención on rent at a rate matching neither art. 100.2 rate."""
     WITHHOLDING_INVOICE_INCOMPLETE = "withholding_invoice_incomplete"
     """A received invoice states a retención and lacks the supplier's NIF or a euro value."""
+    WITHHOLDING_INVOICE_PARTLY_PAID = "withholding_invoice_partly_paid"
+    """A received invoice's linked payments cover part of it, so part of its retención is declared."""
+    WITHHOLDING_PERIOD_ATTESTED_EMPTY = "withholding_period_attested_empty"
+    """The profile states the period paid nothing subject to retención: its figures are zero and no return is due."""
     PRIZE_PAYMENT_WITHHOLDING_UNCAPTURED = "prize_payment_withholding_uncaptured"
     """A paid prize the ledger records bears retención, and no captured allocation declares it."""
     M347_PROVINCIA_UNRECORDED = "m347_provincia_unrecorded"
@@ -564,6 +574,15 @@ class CalculationSourceIssue(BaseModel):
     figure of an earlier return holds, left out of the result while the filer has
     not stated that figure; it withholds nothing, since leaving a reduction out
     cannot lower the tax.
+    ``prior_period_unfiled`` is an earlier period of this ejercicio that is not
+    filed, whose figures were read from its own latest calculation: it withholds
+    checking, exporting and filing until that period is filed and this
+    declaration is calculated again.
+    ``withholding_invoice_partly_paid`` is a received invoice whose retención is
+    declared in proportion to the payments linked to it, and
+    ``withholding_period_attested_empty`` a withholding period whose zero rests on
+    the profile's statement that it paid nothing subject to retención; neither
+    withholds anything.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the
@@ -614,6 +633,9 @@ class CalculationSourceIssue(BaseModel):
         "descendant_minimum_not_computed",
         "income_family_not_computed",
         "prior_value_not_applied",
+        "prior_period_unfiled",
+        "withholding_invoice_partly_paid",
+        "withholding_period_attested_empty",
         "advisory_binding_value",
         "credit_source_disagreement",
         "credit_cross_check_absent",

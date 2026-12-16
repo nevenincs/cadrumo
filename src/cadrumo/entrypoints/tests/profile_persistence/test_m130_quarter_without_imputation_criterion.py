@@ -1,4 +1,4 @@
-"""A Modelo 130 quarter computes every row the two imputation criteria place alike, and names the criterion otherwise.
+"""A Modelo 130 quarter runs under accrual when no imputation criterion is stated, and names a contradictory one.
 
 A professional in estimación directa simplificada (IAE 763) whose profile states no
 imputation criterion for the year, as a setup that skipped the question leaves it,
@@ -19,10 +19,11 @@ outside the quarter. Worked by hand for the third quarter:
   9.000,00, so art. 110.3.c lowers the payment by 100,00 (box 13), and with no negative
   results to carry box 19 is 261,00.
 * Collected only in October, the sale is income of the quarter under accrual and of the
-  next one under cash. With no criterion stated box 01 cannot be read, and the note on
-  it, and on the retenciones handed to box 06, names the profile fact and leads to the
-  profile. The same holds for the expense paid in October. Declaring accrual for the
-  year places the sale in the quarter again: box 01 is 2.000,00.
+  next one under cash. With no election the law imputes by accrual, so box 01 is
+  2.000,00, and so is the expense paid in October deducted in the quarter. A profile
+  stating both criteria for the year settles neither: box 01 cannot be read, and the
+  note on it, and on the retenciones handed to box 06, names the profile fact and leads
+  to the profile. The same holds for the expense paid in October.
 
 Synthetic records only; the real source mesh, encrypted store and published authority.
 """
@@ -73,6 +74,7 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.domain.user_profile.labels import profile_field_label_key
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import calculation_ports_for_test
 
@@ -308,7 +310,13 @@ def test_a_sale_collected_after_the_quarter_names_the_criterion_on_its_boxes(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     year = _year()
-    quarter = _calculate(secure_objects, operation, sale_paid=date(year, 10, 2), purchase_paid=date(year, 9, 20))
+    quarter = _calculate(
+        secure_objects,
+        operation,
+        sale_paid=date(year, 10, 2),
+        purchase_paid=date(year, 9, 20),
+        facts=conflicting_criterion_facts(year),
+    )
 
     assert quarter.flagged[_INCOME] == "01"
     assert quarter.flagged[_WITHHOLDING] == "06"
@@ -323,7 +331,13 @@ def test_an_expense_paid_after_the_quarter_names_the_criterion_on_the_box_it_fee
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     year = _year()
-    quarter = _calculate(secure_objects, operation, sale_paid=date(year, 9, 15), purchase_paid=date(year, 10, 2))
+    quarter = _calculate(
+        secure_objects,
+        operation,
+        sale_paid=date(year, 9, 15),
+        purchase_paid=date(year, 10, 2),
+        facts=conflicting_criterion_facts(year),
+    )
 
     assert quarter.flagged == {_EXPENSES: "gastos-deducibles-previos"}
     assert quarter.box("01") == Decimal("2000.00")
@@ -337,32 +351,22 @@ def test_an_expense_paid_after_the_quarter_names_the_criterion_on_the_box_it_fee
     _criterion_named(line, "02")
 
 
-def test_declaring_accrual_places_the_late_collected_sale_in_its_quarter(
-    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+@pytest.mark.parametrize("stated_years_back", [None, 0, 1], ids=["no-election", "accrual", "accrual-last-year-only"])
+def test_accrual_places_the_late_paid_sale_and_expense_in_their_quarter(
+    secure_objects: SecureObjectRepository, stated_years_back: int | None, *, operation: PinnedAuthorityOperation
 ) -> None:
     year = _year()
-    devengo = UserProfileFact.model_validate(
-        {"path": _CRITERION, "value": "devengo", "valid_from": date(year, 1, 1), "valid_to": date(year, 12, 31)}
-    )
+    facts: tuple[UserProfileFact, ...] = ()
+    if stated_years_back is not None:
+        stated = year - stated_years_back
+        window = {"valid_from": date(stated, 1, 1), "valid_to": date(stated, 12, 31)}
+        facts = (UserProfileFact.model_validate({"path": _CRITERION, "value": "devengo", **window}),)
     quarter = _calculate(
-        secure_objects, operation, sale_paid=date(year, 10, 2), purchase_paid=date(year, 9, 20), facts=(devengo,)
+        secure_objects, operation, sale_paid=date(year, 10, 2), purchase_paid=date(year, 10, 2), facts=facts
     )
 
-    assert _INCOME not in quarter.flagged
+    assert not {_INCOME, _EXPENSES, _WITHHOLDING}.intersection(quarter.flagged)
     assert quarter.box("01") == Decimal("2000.00")
+    assert quarter.box("gastos-deducibles-previos") == Decimal("100.00")
     assert quarter.box("04") == Decimal("361.00")
-
-
-def test_a_criterion_stated_for_the_previous_ejercicio_only_still_asks_for_this_one_by_its_year(
-    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
-) -> None:
-    year = _year()
-    previous = UserProfileFact.model_validate(
-        {"path": _CRITERION, "value": "devengo", "valid_from": date(year - 1, 1, 1), "valid_to": date(year - 1, 12, 31)}
-    )
-    quarter = _calculate(
-        secure_objects, operation, sale_paid=date(year, 10, 2), purchase_paid=date(year, 9, 20), facts=(previous,)
-    )
-
-    assert quarter.flagged[_INCOME] == "01"
-    _criterion_named(quarter.line("01"), "01")
+    assert not [line for line in quarter.lines if line.level is ModeloFormAttention.BLOCKS]

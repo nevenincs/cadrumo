@@ -1290,6 +1290,13 @@ cli:
             számla olyan visszatartást (retención) tüntet fel, amelyet ez az időszak
             nem tud bevallani ({reason}), ezért a számítása visszatartva marad. Számold
             ki a modelót, hogy lásd az egyes számlákat, és javítsd őket.'
+        received_invoice_partly_paid:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} levonást tartalmazó
+            kapott számla csak részben van kifizetve, ezért csak a kifizetett rész
+            kerül bevallásra. Számold ki a bevallást a számla megtekintéséhez.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} levonást
+            tartalmazó kapott számla csak részben van kifizetve, ezért csak a kifizetett
+            rész kerül bevallásra. Számold ki a bevallást a számlák megtekintéséhez.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           egy beérkezett számla egy levonás-felosztása, a fizetési vagy esedékességi
           bizonyítékával. Parancsonként egy felosztás; a `scheme` értéke a jövedelem
@@ -4827,9 +4834,10 @@ cli:
       applicability_evidence_disagreement: A profilban adott válaszod és a rögzített
         számláid eltérnek abban, hogy ezek a kötelezettségek vonatkoznak-e rád; a
         sorok láthatók maradnak, amíg a kettő közül az egyiket ki nem javítod.
-      art109_activity_income_withholding_ge_70pct_unset: A profilodban még nem szerepel,
-        hogy vállalkozói vagy szakmai tevékenységed bevételének legalább 70%-ából
-        vonnak-e le adóelőleget.
+      art109_activity_income_withholding_ge_70pct_unset: A profilodban még nem szerepel
+        minden megjelenített adóévre, hogy az előző évi tevékenységi bevétel legalább
+        70%-a forrásadó alá esett-e. Az adott év válasza nélkül a Modelo 130 eldöntetlen
+        marad.
       bienes_extranjero_unset: A profilodban még nem szerepel, hogy a külföldön lévő
         vagyonod és jogaid meghaladják-e a bejelentési értékhatárt.
       censo_enrolment_unverified: A nyilvántartásba vételt még nem ellenőrizték

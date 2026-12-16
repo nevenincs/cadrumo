@@ -130,7 +130,8 @@
 "wizard.setup.flags.activity-start-date.help": "Adóhatósághoz bejelentkezés / tevékenység kezdési dátuma (ÉÉÉÉ-HH-NN). Opcionális; ha meg van adva, az előtte lévő időszakok kötelezettségei nem jelennek meg.",
 "wizard.setup.flags.activity.help": "Gazdasági tevékenység egyszerű szövegként, vagy IAE fejezet, ha ismeri",
 "wizard.setup.flags.address-postcode.help": "Adóügyi lakcím irányítószáma",
-"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Art. 109 fedezet - a lefedett szakmai, mezőgazdasági, állattenyésztési vagy erdészeti tevékenységi jövedelem legalább 70%-a forrásadóval vagy számlára történő befizetéssel terhelt",
+"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Art. 109 szerinti fedezet a --art109-activity-income-withholding-year által megadott adóévre: az előző naptári évben a szakmai, mezőgazdasági, állattenyésztési vagy erdészeti tevékenységi bevételed legalább 70%-a forrásadó vagy számlára történő befizetés alá esett",
+"wizard.setup.flags.art109-activity-income-withholding-year.help": "Négyjegyű adóév (`ejercicio`), amelynek Modelo 130 befizetéseiről az Art. 109 szerinti válasz dönt; a mért bevétel az előző évé. A válaszhoz kötelező; a többi adóév válasza megmarad.",
 "wizard.setup.flags.bienes-extranjero-above-threshold.help": "Külföldi vagyon meghaladja a jogszabályi küszöbértéket",
 "wizard.setup.flags.cloud-evidence-upload.help": "Érzékeny bizonylatok feltöltésének engedélyezése felhő LLM-szolgáltatókhoz (alapból kikapcsolva).",
 "wizard.setup.flags.country-of-fiscal-residence.help": "Az adóügyi lakóhely szerinti ország ISO 3166-1 alfa-2 kódja (pl. GB, DE, FR). Kötelező, ha a fiscal-residency értéke non_resident_irnr.",
@@ -243,7 +244,9 @@
 "wizard.setup.iva.m303-regime-composition.choices.simplified.label": "Csak egyszerűsített rendszer",
 "wizard.setup.iva.m303-regime-composition.prompt": "Melyik Modelo 303 rendszerösszetétel alkalmazandó?",
 "wizard.setup.iva.title": "IVA",
-"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "Alkalmazandó az Art. 109 szerinti 70%-os tevékenységi jövedelemfedezeti kivétel",
+"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "Az előző naptári évben a tevékenységi bevételed legalább 70%-a forrásadó alá esett (Art. 109 szerinti kivétel)?",
+"wizard.setup.obligations.art109-activity-income-withholding-year.help": "A mért bevétel az előző naptári évé (RIRPF art. 109). A tevékenység kezdésének évében az adott év bevétele számít. A válasz csak arra az adóévre kerül mentésre, a többi adóév válasza nem változik.",
+"wizard.setup.obligations.art109-activity-income-withholding-year.prompt": "Melyik adóév Modelo 130 befizetéseiről dönt ez a válasz? Négy számjegyet írj.",
 "wizard.setup.obligations.bienes-extranjero-above-threshold.prompt": "Külföldi vagyon meghaladja a jogszabályi küszöbértéket",
 "wizard.setup.obligations.does-intracomunitario.prompt": "Végez intraközösségi ügyleteket",
 "wizard.setup.obligations.has-employees.prompt": "Alkalmazottai vannak és forrásadóval terhelt béreket fizet",
@@ -251,7 +254,7 @@
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.cobros-y-pagos.label": "Pénzforgalmi (cobros y pagos)",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.description": "A szokásos: a bevétel és a kiadás abban az adóévben számít, amelyben keletkezik, a fizetés időpontjától függetlenül.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.label": "Teljesítés szerint (devengo)",
-"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "A teljesítés szerinti elszámolás (devengo) a szokásos: a bevétel és a kiadás abba az adóévbe tartozik, amelyben keletkezik, a fizetés időpontjától függetlenül. A pénzforgalmi elv (cobros y pagos) választható lehetőség, amelyet csak akkor használhatsz, ha nem vezetsz a Código de Comercio szerinti könyvvitelt (RIRPF 7. cikk 2. pont); legalább három évre köt, és az adóbevallásban jelzed. Ha nem vagy biztos benne, hagyd üresen: a tevékenységi rovatok addig feloldatlanok maradnak, amíg meg nem adod.",
+"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "A teljesítés szerinti elszámolás (devengo) a szokásos: a bevétel és a kiadás abba az adóévbe tartozik, amelyben keletkezik, a fizetés időpontjától függetlenül. A pénzforgalmi elv (cobros y pagos) választható lehetőség, amelyet csak akkor használhatsz, ha nem vezetsz a Código de Comercio szerinti könyvvitelt (RIRPF 7. cikk 2. pont); legalább három évre köt, és az adóbevallásban jelzed. Ha üresen hagyod, a teljesítés szerinti elszámolás (devengo) érvényes, mert ez a törvény általános szabálya.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.prompt": "Melyik elv szerint rendeled az adóévekhez a vállalkozói tevékenységed bevételeit és kiadásait? A szokásos a teljesítés szerinti elszámolás (devengo).",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.help": "Az elvet adóévenként választod, ezért a válasz csak arra az adóévre kerül mentésre, a többi adóév válasza nem változik.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.prompt": "Melyik adóévre vonatkozik ez a válasz? Négy számjegyet írj.",
@@ -452,5 +455,5 @@
 "wizard.test.title": "Teszt"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "36dc335932e6b9a91cf647dcb74da18e9b46dd1b35e6abe54e4396dcf8a1ad2f"
+"source_sha256": "d825349f13fa4d72d66a1b3a8920be8a18ed69a1457dbdebcefe16ab244aa6a4"
 }

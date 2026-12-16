@@ -20,7 +20,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Protocol
 
-from ...core.aggregation import BindingSourceKind, BindingValueOutcome
+from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
@@ -33,7 +33,11 @@ from ...domain.categories.spending_category import SpendingCategory
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
-from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
+from ...domain.modelos.calculation_revision_sources import (
+    IMPUTATION_DEFAULT_SOURCE_REF_PREFIX,
+    CalculationNoteFact,
+    CalculationNoteSentence,
+)
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.dates import TransactionDateKind, transaction_operation_date
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
@@ -43,13 +47,13 @@ from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from ..modelo.printed_boxes import first_printed_box_from
 from ..user_profile.profile_read_recorder import profile_facts_at
 from .renta_income_evidence import settlement_comparison
-from .source_mesh import DIAGNOSTIC_MESSAGE_MAX_LENGTH, CalculationSourceDiagnostic
+from .source_mesh import DIAGNOSTIC_MESSAGE_MAX_LENGTH, CalculationSourceDiagnostic, CalculationSourceProvenance
 from .source_resolution_operations import unresolved_binding_diagnostics
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.bindings import RegistryModeloObservation
-    from ...domain.calculations.registry.ids import BindingId
+    from ...domain.calculations.registry.ids import BindingId, LegalRefId
     from ...domain.calculations.registry.schema import ModeloRevision
     from ...domain.modelos.filing_record import ModeloRecordCatalogue
 
@@ -113,8 +117,8 @@ class ActivityImputationCriterion(StrEnum):
 class ImputationUnresolved(StrEnum):
     """Why one row cannot be placed in an ejercicio."""
 
-    CRITERION_UNDECLARED = "criterion_undeclared"
-    """A year the row touches has no usable declared criterion."""
+    CRITERION_UNSETTLED = "criterion_unsettled"
+    """A year the row touches has no criterion to apply: its statements conflict, or the one it states is shut."""
 
     ACCRUAL_UNKNOWN = "accrual_unknown"
     """Under accrual, the row has no document stating when it accrued."""
@@ -173,6 +177,12 @@ IMPUTATION_CRITERION_SOURCES: Final[frozenset[BindingSourceKind]] = frozenset(
     }
 )
 
+ACCRUAL_DEFAULT_SOURCE_KIND: Final[str] = "irpf_accrual_legal_default"
+"""The contributor kind of a provenance node saying accrual was applied because no election is recorded."""
+
+ACCRUAL_DEFAULT_LEGAL_REFS: Final[tuple[LegalRefId, ...]] = ("ley-35-2006:art-14", "rd-439-2007:art-7")
+"""LIRPF art. 14.1.b and RIRPF art. 7: activity income and expense follow accrual unless cash is elected."""
+
 _CRITERION_PATH: Final[str] = "irpf.activity_income_imputation_criterion"
 _COMMERCIAL_ACCOUNTING_PATH: Final[str] = "irpf.codigo_comercio_accounting"
 _ESTIMATION_REGIME_PATH: Final[str] = "irpf.estimation_regime"
@@ -211,12 +221,13 @@ class ImputationFilingHistory:
 class ImputationCriteria:
     """The dated election as the profile declares it, read one ejercicio at a time.
 
-    Absence and conflict both read as ``None``. Nothing here supplies accrual as
-    a default: a cash election made in an earlier return is invisible to a fresh
-    profile and binds for three years, so an unstated year is unknown.
+    A year that records no election is imputed by accrual, because LIRPF art. 14.1.b and
+    RIRPF art. 7.1 impute by accrual and cash applies only to who elects it (RIRPF art.
+    7.2). :meth:`declared` is what the profile states and never reads that default as a
+    statement; :meth:`applied` is the criterion the year runs under.
 
     ``filings`` is what the taxpayer's own returns say about those years. A filed
-    statement never fills an undeclared year: it can only contradict one.
+    statement never fills an undeclared year: it can only contradict the one it runs under.
     """
 
     facts: tuple[UserProfileFact, ...] = ()
@@ -228,6 +239,47 @@ class ImputationCriteria:
         if len(values) != 1:
             return None
         return ActivityImputationCriterion(str(next(iter(values))))
+
+    def unsettled(self, year: int, *, authority: GovernedFactSource) -> str | None:
+        """Say why ``year`` states no single criterion and the legal default cannot stand for it, or ``None``.
+
+        The default answers for a year in which nothing was elected. It cannot answer for a
+        year stated two ways, for a cash election recorded without its ejercicio, nor for one
+        a filed return states as cash or an earlier cash election still binds (RIRPF art. 7.2.1).
+        """
+        stated = {str(value) for value in _dated_values(self.facts, _CRITERION_PATH, year)}
+        if len(stated) > 1:
+            return f"the profile states {' and '.join(sorted(stated))} for {year}"
+        if stated:
+            return None
+        cash = ActivityImputationCriterion.COBROS_Y_PAGOS
+        if any(
+            fact.valid_from is None and str(fact.value) == cash.value
+            for fact in profile_facts_at(self.facts, _CRITERION_PATH)
+        ):
+            return f"the profile states {cash.value} without the ejercicio it is for, and none for {year}"
+        if self.filings.stated.get(year) is cash:
+            return f"the filed return of {year} states {cash.value} but the profile records no election for it"
+        if self._commercial_accounting(year) is True:
+            return None
+        bound = self._binding_cash_run(year, authority=authority)
+        if bound is None:
+            return None
+        first, last = bound
+        return (
+            f"the {cash.value} criterion first applied in {first} binds through {last} (RIRPF art. 7.2.1), "
+            f"but the profile records no election for {year}"
+        )
+
+    def legal_default_applies(self, year: int, *, authority: GovernedFactSource) -> bool:
+        """Whether ``year`` is imputed by accrual because the law says so and no election says otherwise."""
+        return self.declared(year) is None and self.unsettled(year, authority=authority) is None
+
+    def applied(self, year: int, *, authority: GovernedFactSource) -> ActivityImputationCriterion | None:
+        """Return the criterion ``year`` runs under: the declared one, else the legal default where it can stand."""
+        if self.legal_default_applies(year, authority=authority):
+            return ActivityImputationCriterion.DEVENGO
+        return self.declared(year)
 
     def _regime_declared(self, year: int) -> bool:
         """Whether a regime is stated for ``year``; setup writes the regime in force undated, which answers it."""
@@ -251,7 +303,8 @@ class ImputationCriteria:
         Cash needs a declared regime and a declared absence of Codigo de Comercio
         accounting (art. 7.2.3). Returning to accrual inside the three-year
         minimum (art. 7.2.1) conflicts unless the election lost effect (art. 7.2.2).
-        A year that declares nothing has nothing to refuse.
+        A year that declares nothing has nothing to refuse; :meth:`unsettled` says when
+        the legal default cannot stand for it.
         """
         declared = self.declared(year)
         if declared is None:
@@ -281,15 +334,13 @@ class ImputationCriteria:
     def _return_to_accrual_refusal(self, year: int, *, authority: GovernedFactSource) -> str | None:
         if self._commercial_accounting(year) is True:
             return None
-        first_cash_year = self._first_binding_cash_year(year, authority=authority)
-        if first_cash_year is None:
+        bound = self._binding_cash_run(year, authority=authority)
+        if bound is None:
             return None
-        minimum_years = cash_election_minimum_years(filing_year=year, authority=authority)
-        if year - first_cash_year >= minimum_years:
-            return None
+        first_cash_year, last_bound_year = bound
         return (
             f"the cobros_y_pagos criterion first applied in {first_cash_year} binds through "
-            f"{first_cash_year + minimum_years - 1} (RIRPF art. 7.2.1), but the profile declares devengo for {year}"
+            f"{last_bound_year} (RIRPF art. 7.2.1), but the profile declares devengo for {year}"
         )
 
     def _in_force(self, year: int) -> ActivityImputationCriterion | None:
@@ -311,6 +362,14 @@ class ImputationCriteria:
                 return first
         return None
 
+    def _binding_cash_run(self, year: int, *, authority: GovernedFactSource) -> tuple[int, int] | None:
+        """Return the first year of a cash run still binding ``year`` and the last year it binds, if one does."""
+        first_cash_year = self._first_binding_cash_year(year, authority=authority)
+        if first_cash_year is None:
+            return None
+        last_bound_year = first_cash_year + cash_election_minimum_years(filing_year=year, authority=authority) - 1
+        return (first_cash_year, last_bound_year) if year <= last_bound_year else None
+
     def filed_conflict(self, year: int, *, authority: GovernedFactSource) -> str | None:
         """Name the filed return that contradicts ``year``'s declaration, or the election it still binds.
 
@@ -331,12 +390,10 @@ class ImputationCriteria:
         """Name the filed cash return whose three-year election still binds a declared accrual ``year``."""
         if declared is not ActivityImputationCriterion.DEVENGO or self._commercial_accounting(year) is True:
             return None
-        first_cash_year = self._first_binding_cash_year(year, authority=authority)
-        if first_cash_year is None:
+        bound = self._binding_cash_run(year, authority=authority)
+        if bound is None:
             return None
-        minimum_years = cash_election_minimum_years(filing_year=year, authority=authority)
-        if year - first_cash_year >= minimum_years:
-            return None
+        first_cash_year, last_bound_year = bound
         filed = sorted(
             on_file
             for on_file, criterion in self.filings.stated.items()
@@ -346,13 +403,12 @@ class ImputationCriteria:
             return None
         return (
             f"the filed return of {filed[0]} states cobros_y_pagos, which binds through "
-            f"{first_cash_year + minimum_years - 1} (RIRPF art. 7.2.1), but the profile declares "
-            f"{declared.value} for {year}"
+            f"{last_bound_year} (RIRPF art. 7.2.1), but the profile declares {declared.value} for {year}"
         )
 
     def usable(self, year: int, *, authority: GovernedFactSource) -> ActivityImputationCriterion | None:
-        """Return ``year``'s criterion when it is declared and admissible."""
-        return self.declared(year) if self.election_open(year, authority=authority) else None
+        """Return the criterion ``year`` runs under, or ``None`` when it is shut or cannot be told."""
+        return self.applied(year, authority=authority) if self.election_open(year, authority=authority) else None
 
 
 def declared_imputation_criteria(
@@ -446,7 +502,7 @@ def accrual_entry_date(
     Under accrual that is the accrual date. Accrued under cash and still uncollected when
     accrual begins, RIRPF art. 7.4 forbids leaving it uncomputed, so it enters the first
     accrual year on its first day: :func:`impute_row` places a banked row the same way. A
-    year that states no usable criterion, or a cash run reaching ``through_year``, gives
+    year with no usable criterion, or a cash run reaching ``through_year``, gives
     ``None``.
     """
     at_accrual = criteria.usable(accrual.year, authority=authority)
@@ -475,7 +531,7 @@ def _impute_without_accrual(cash: date, at_cash: ActivityImputationCriterion | N
         return cash
     if at_cash is ActivityImputationCriterion.DEVENGO:
         return ImputationUnresolved.ACCRUAL_UNKNOWN
-    return ImputationUnresolved.CRITERION_UNDECLARED
+    return ImputationUnresolved.CRITERION_UNSETTLED
 
 
 def _impute_within_year(
@@ -485,7 +541,7 @@ def _impute_within_year(
         return cash
     if at_cash is ActivityImputationCriterion.DEVENGO:
         return accrual
-    return cash if _same_quarter(cash, accrual) else ImputationUnresolved.CRITERION_UNDECLARED
+    return cash if _same_quarter(cash, accrual) else ImputationUnresolved.CRITERION_UNSETTLED
 
 
 def _impute_accrued_before_cash(
@@ -504,7 +560,7 @@ def _impute_accrued_before_cash(
     for year in range(accrual.year + 1, cash.year + 1):
         between = criteria.usable(year, authority=authority)
         if between is None:
-            return ImputationUnresolved.CRITERION_UNDECLARED
+            return ImputationUnresolved.CRITERION_UNSETTLED
         if between is ActivityImputationCriterion.DEVENGO:
             return date(year, 1, 1)
     return ImputationUnresolved.UNCOMPUTED_ACROSS_CHANGE
@@ -530,7 +586,7 @@ def impute_row(
         return _impute_within_year(cash, accrual, at_cash)
     at_accrual = criteria.usable(accrual.year, authority=authority)
     if at_cash is None or at_accrual is None:
-        return ImputationUnresolved.CRITERION_UNDECLARED
+        return ImputationUnresolved.CRITERION_UNSETTLED
     if accrual < cash:
         return _impute_accrued_before_cash(cash, accrual, criteria, at_cash, at_accrual, authority=authority)
     if at_cash is ActivityImputationCriterion.COBROS_Y_PAGOS:
@@ -538,6 +594,62 @@ def impute_row(
     if at_accrual is ActivityImputationCriterion.DEVENGO:
         return accrual
     return ImputationUnresolved.UNCOMPUTED_ACROSS_CHANGE
+
+
+def touched_imputation_years(
+    rows: Iterable[Transaction],
+    invoice_of: Callable[[Transaction], Invoice | None],
+    *,
+    kind: InvoiceKind,
+    start: date,
+    end: date,
+    authority: GovernedFactSource,
+) -> tuple[int, ...]:
+    """Return the ejercicios whose criterion decides where the rows with a known accrual fall.
+
+    A row is the window's when it is banked or accrues in it. Both its years decide where it
+    lands: a payment of an invoice accrued a year earlier stays out of the window because of
+    the earlier year's criterion, so that year counts as much as the window's.
+    """
+    years: set[int] = set()
+    for row in rows:
+        if row.lifecycle_state is not TransactionLifecycleState.ACTIVE:
+            continue
+        cash = row.raw.value_date or row.raw.booked_date
+        accrual = row_accrual_date(row, invoice_of(row), kind=kind, authority=authority)
+        if isinstance(accrual, date) and (start <= cash <= end or start <= accrual <= end):
+            years |= {cash.year, accrual.year}
+    return tuple(sorted(years))
+
+
+def accrual_default_provenance(
+    years: Iterable[int],
+    criteria: ImputationCriteria,
+    *,
+    resolver_id: str,
+    source: BindingSourceKind,
+    authority: GovernedFactSource,
+) -> tuple[CalculationSourceProvenance, ...]:
+    """State, one node per ejercicio, that accrual was applied as the legal default because no election is recorded.
+
+    The node names the rule that placed the rows rather than a fact behind a figure, so it
+    carries no terminal origin.
+    """
+    return tuple(
+        CalculationSourceProvenance(
+            resolver_id=resolver_id,
+            resolved_binding_source=source,
+            contributor_source_kind=ACCRUAL_DEFAULT_SOURCE_KIND,
+            contributor_binding_source=None,
+            lineage_role=CalculationSourceLineageRole.PRIMARY,
+            source_ref=f"{IMPUTATION_DEFAULT_SOURCE_REF_PREFIX}{source.value}:{year}",
+            parent_source_ref=None,
+            source_filing_year=year,
+            legal_refs=ACCRUAL_DEFAULT_LEGAL_REFS,
+        )
+        for year in sorted(set(years))
+        if criteria.legal_default_applies(year, authority=authority)
+    )
 
 
 def received_invoice_reference(row: Transaction) -> str | None:
@@ -830,8 +942,8 @@ def criterion_dependent_invoices(
     """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window do not settle.
 
     Accrual computes such an invoice in the window and cash computes it, or the unpaid part of it,
-    in another (RIRPF art. 7), so while no criterion is declared the window's figure depends on the
-    election. ``rows_of`` gives the ledger rows linked to an invoice.
+    in another (RIRPF art. 7), so while the year's criterion is unsettled the window's figure depends on
+    the election. ``rows_of`` gives the ledger rows linked to an invoice.
 
     ``held_rows`` are the movements that already hold the window's figure for a reason of their own.
     An invoice they pay above what it leaves to be paid has nothing left for either criterion to place
@@ -856,7 +968,7 @@ def criterion_dependent_invoices(
         ):
             continue
         found.append(
-            f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "
+            f"{ImputationUnresolved.CRITERION_UNSETTLED.value}: {kind.value} invoice {invoice.invoice_number} "
             f"accrues on {accrual} and the window's rows do not match what it leaves to be paid"
         )
     return tuple(found)
@@ -876,16 +988,19 @@ def imputation_blocking_diagnostics(
     routed_casillas: Mapping[BindingId, CasillaId] | None = None,
     unplaced_rows: Sequence[str] = (),
     unclassified_invoices: Sequence[str] = (),
+    touched_years: Iterable[int] = (),
     authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
 
     A declared criterion that RIRPF art. 7.2 shuts places nothing, so any activity in
-    the window withholds the boxes. A criterion that is not declared withholds only
-    what the two criteria would place differently: the rows reported
-    ``criterion_undeclared`` and the ``criterion_dependent`` invoices. A row both
+    the window withholds the boxes. A year that records no election runs under accrual
+    and withholds nothing on that account. A year whose criterion is unsettled withholds
+    only what the two criteria would place differently: the rows reported
+    ``criterion_unsettled`` and the ``criterion_dependent`` invoices. A row both
     criteria place in the same window is computed there either way, so it raises
-    nothing. Such a note names the profile fact that settles it. A year with no
+    nothing. Such a note names the profile fact that settles it, for the ejercicio
+    among the window's and ``touched_years`` that waits on it. A year with no
     activity has nothing to place and raises nothing.
 
     ``routed_casillas`` names the box a binding no casilla binds is handed to, so its note names that box.
@@ -903,20 +1018,18 @@ def imputation_blocking_diagnostics(
     shut = activity_present and refusal is not None
     hinges = (
         *criterion_dependent,
-        *(
-            detail
-            for detail in unresolved_details
-            if detail.startswith(ImputationUnresolved.CRITERION_UNDECLARED.value)
-        ),
+        *(detail for detail in unresolved_details if detail.startswith(ImputationUnresolved.CRITERION_UNSETTLED.value)),
     )
     if not shut and not hinges and not unresolved_details:
         return ()
+    waiting = _year_waiting_on_criterion(criteria, year, touched_years, authority=authority)
     message = (
         f"ejercicio {year} cannot be placed: {refusal}; correct the declared facts or rectify that return"
         if shut
         else f"{len(hinges)} item(s) fall in different windows under devengo and under cobros_y_pagos, and no "
-        f"usable income imputation criterion ({_CRITERION_PATH}, RIRPF art. 7) is declared for the year they "
-        "touch; declare devengo or cobros_y_pagos dated for that year: " + "; ".join(hinges[:3])
+        f"income imputation criterion ({_CRITERION_PATH}, RIRPF art. 7) can be applied for {waiting}: "
+        f"{criteria.unsettled(waiting, authority=authority) or criteria.refusal(waiting, authority=authority)}; "
+        f"declare devengo or cobros_y_pagos dated for {waiting}: " + "; ".join(hinges[:3])
         if hinges
         else f"{len(unresolved_details)} row(s) cannot be placed in an ejercicio under RIRPF art. 7: "
         + "; ".join(unresolved_details[:3])
@@ -938,7 +1051,17 @@ def imputation_blocking_diagnostics(
         if not held_by or held_by != len(unresolved_details):
             return diagnostics
         return tuple(_naming_the_items(diagnostic, unplaced_rows, unclassified_invoices) for diagnostic in diagnostics)
-    return tuple(_naming_the_criterion(diagnostic, revision, year) for diagnostic in diagnostics)
+    return tuple(_naming_the_criterion(diagnostic, revision, waiting) for diagnostic in diagnostics)
+
+
+def _year_waiting_on_criterion(
+    criteria: ImputationCriteria, year: int, touched_years: Iterable[int], *, authority: GovernedFactSource
+) -> int:
+    """Return the ejercicio whose criterion has to be stated: the window's own first, else the latest touched one."""
+    for candidate in (year, *sorted(set(touched_years) - {year}, reverse=True)):
+        if criteria.usable(candidate, authority=authority) is None:
+            return candidate
+    return year
 
 
 def _naming_the_items(
@@ -999,11 +1122,14 @@ def _naming_the_criterion(
 
 
 __all__ = [
+    "ACCRUAL_DEFAULT_LEGAL_REFS",
+    "ACCRUAL_DEFAULT_SOURCE_KIND",
     "IMPUTATION_CRITERION_SOURCES",
     "ActivityImputationCriterion",
     "ImputationCriteria",
     "ImputationFilingHistory",
     "ImputationUnresolved",
+    "accrual_default_provenance",
     "accrual_entry_date",
     "accruing_invoices",
     "criterion_dependent_invoices",
@@ -1019,4 +1145,5 @@ __all__ = [
     "read_rows_touching_window",
     "revision_reads_imputation_criterion",
     "row_accrual_date",
+    "touched_imputation_years",
 ]

@@ -1228,6 +1228,13 @@ cli:
             invoices state a withholding this window cannot declare ({reason}), so
             its calculation is held back. Calculate the modelo to see each invoice
             and correct it.'
+        received_invoice_partly_paid:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} received invoice
+            with withholding is only partly paid, so only the paid share is declared.
+            Calculate the modelo to see the invoice.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} received
+            invoices with withholding are only partly paid, so only the paid share
+            is declared. Calculate the modelo to see the invoices.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           one withholding allocation from a received invoice, with its payment or
           exigibility evidence. One allocation per command; the `scheme` value is
@@ -4578,8 +4585,9 @@ cli:
         disagree on whether these obligations apply; the rows stay visible until you
         correct one of the two.
       art109_activity_income_withholding_ge_70pct_unset: Your profile does not yet
-        record whether at least 70% of your business or professional income is subject
-        to withholding.
+        record, for each tax year shown, whether at least 70% of the previous year's
+        activity income was subject to withholding. Without that year's answer, Modelo
+        130 stays undecided.
       bienes_extranjero_unset: Your profile does not yet record whether your assets
         and rights abroad exceed the reporting threshold.
       censo_enrolment_unverified: Census enrolment has not been verified

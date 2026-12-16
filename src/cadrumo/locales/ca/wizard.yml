@@ -291,8 +291,15 @@ wizard:
       address-postcode:
         help: Codi postal del domicili fiscal
       art109-activity-income-withholding-ge-70pct:
-        help: Cobertura Art. 109 - almenys 70% dels ingressos d'activitats professionals,
-          agrícoles, ramaderes o forestals subjectes a retenció o ingrés a compte
+        help: 'Cobertura de l''art. 109 per a l''exercici indicat amb --art109-activity-income-withholding-year:
+          l''any natural anterior, almenys el 70 % dels teus ingressos d''activitats
+          professionals, agrícoles, ramaderes o forestals va estar subjecte a retenció
+          o ingrés a compte'
+      art109-activity-income-withholding-year:
+        help: Exercici de quatre xifres els pagaments del Modelo 130 del qual decideix
+          la resposta de l'art. 109; els ingressos que es mesuren són els de l'any
+          anterior. Obligatori amb la resposta; les respostes d'altres exercicis es
+          conserven.
       bienes-extranjero-above-threshold:
         help: Béns a l'estranger superen el llindar legal
       cloud-evidence-upload:
@@ -580,7 +587,15 @@ wizard:
       title: IVA configuració
     obligations:
       art109-activity-income-withholding-ge-70pct:
-        prompt: Aplica l'excepció Art. 109 per cobertura del 70% dels ingressos d'activitat
+        prompt: L'any natural anterior, almenys el 70 % dels teus ingressos d'activitat
+          va estar subjecte a retenció (excepció de l'art. 109)?
+      art109-activity-income-withholding-year:
+        help: Es mesuren els ingressos de l'any natural anterior (art. 109 RIRPF).
+          L'any en què comença l'activitat es mesuren els d'aquell mateix any. La
+          resposta es desa només per a aquest exercici i les d'altres exercicis no
+          canvien.
+        prompt: Els pagaments del Modelo 130 de quin exercici decideix aquesta resposta?
+          Escriu quatre xifres.
       bienes-extranjero-above-threshold:
         prompt: Béns a l'estranger superen el llindar legal
       does-intracomunitario:
@@ -602,9 +617,8 @@ wizard:
           a l''exercici en què es generen, sigui quina sigui la data de cobrament
           o pagament. Cobraments i pagaments és una opció que només pots fer servir
           si no portes comptabilitat ajustada al Código de Comercio (art. 7.2 RIRPF);
-          et vincula almenys tres anys i es manifesta a la declaració. Si no n''estàs
-          segur, deixa-ho en blanc: les caselles d''activitat queden sense resoldre
-          fins que ho indiquis.'
+          et vincula almenys tres anys i es manifesta a la declaració. Si ho deixes
+          en blanc, s''aplica la meritació, que és la regla general de la llei.'
         prompt: Quin criteri fas servir per imputar a cada exercici els ingressos
           i les despeses de la teva activitat? El més habitual és la meritació.
       irpf-activity-income-imputation-year:

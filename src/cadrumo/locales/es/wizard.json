@@ -130,7 +130,8 @@
 "wizard.setup.flags.activity-start-date.help": "Fecha de alta en el censo / inicio de la actividad económica (AAAA-MM-DD). Opcional; si se indica, no se muestran obligaciones de periodos anteriores a esa fecha.",
 "wizard.setup.flags.activity.help": "Actividad económica en texto normal, o epígrafe IAE si lo conoces",
 "wizard.setup.flags.address-postcode.help": "Código postal del domicilio fiscal",
-"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Cobertura Art. 109 - al menos 70% de ingresos de actividades profesionales, agrícolas, ganaderas o forestales sujetos a retención o ingreso a cuenta",
+"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Cobertura del art. 109 para el ejercicio indicado con --art109-activity-income-withholding-year: en el año natural anterior, al menos el 70 % de tus ingresos de actividades profesionales, agrícolas, ganaderas o forestales estuvo sujeto a retención o ingreso a cuenta",
+"wizard.setup.flags.art109-activity-income-withholding-year.help": "Ejercicio de cuatro cifras cuyos pagos del Modelo 130 decide la respuesta del art. 109; los ingresos que se miden son los del año anterior. Obligatorio con la respuesta; las respuestas de otros ejercicios se conservan.",
 "wizard.setup.flags.bienes-extranjero-above-threshold.help": "Bienes en el extranjero superan el umbral legal",
 "wizard.setup.flags.cloud-evidence-upload.help": "Permitir subir evidencia sensible a proveedores LLM en la nube (desactivado por defecto).",
 "wizard.setup.flags.country-of-fiscal-residence.help": "Código ISO 3166-1 alfa-2 del país de residencia fiscal (p.ej. GB, DE, FR). Obligatorio cuando fiscal-residency es non_resident_irnr.",
@@ -243,7 +244,9 @@
 "wizard.setup.iva.m303-regime-composition.choices.simplified.label": "Solo régimen simplificado",
 "wizard.setup.iva.m303-regime-composition.prompt": "¿Qué composición de regímenes se aplica al Modelo 303?",
 "wizard.setup.iva.title": "IVA",
-"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "Aplica la excepción Art. 109 por cobertura del 70% de ingresos de actividad",
+"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "En el año natural anterior, ¿al menos el 70 % de tus ingresos de actividad estuvo sujeto a retención (excepción del art. 109)?",
+"wizard.setup.obligations.art109-activity-income-withholding-year.help": "Se miden los ingresos del año natural anterior (art. 109 RIRPF). En el año en que empieza la actividad se miden los de ese mismo año. La respuesta se guarda solo para ese ejercicio y las de otros ejercicios no cambian.",
+"wizard.setup.obligations.art109-activity-income-withholding-year.prompt": "¿Los pagos del Modelo 130 de qué ejercicio decide esta respuesta? Escribe cuatro cifras.",
 "wizard.setup.obligations.bienes-extranjero-above-threshold.prompt": "Bienes en el extranjero superan el umbral legal",
 "wizard.setup.obligations.does-intracomunitario.prompt": "Realiza operaciones intracomunitarias",
 "wizard.setup.obligations.has-employees.prompt": "Tiene empleados y paga salarios con retención",
@@ -251,7 +254,7 @@
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.cobros-y-pagos.label": "Cobros y pagos",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.description": "Lo habitual: los ingresos y gastos cuentan en el ejercicio en que se generan, sea cual sea la fecha de cobro o pago.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.label": "Devengo",
-"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "El devengo es lo habitual: los ingresos y gastos pertenecen al ejercicio en que se generan, sea cual sea la fecha de cobro o pago. Cobros y pagos es una opción que solo puedes usar si no llevas contabilidad ajustada al Código de Comercio (art. 7.2 RIRPF); te vincula al menos tres años y se manifiesta en la declaración. Si no estás seguro, déjalo en blanco: las casillas de actividad quedan sin resolver hasta que lo indiques.",
+"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "El devengo es lo habitual: los ingresos y gastos pertenecen al ejercicio en que se generan, sea cual sea la fecha de cobro o pago. Cobros y pagos es una opción que solo puedes usar si no llevas contabilidad ajustada al Código de Comercio (art. 7.2 RIRPF); te vincula al menos tres años y se manifiesta en la declaración. Si lo dejas en blanco, se aplica el devengo, que es la regla general de la ley.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.prompt": "¿Qué criterio usas para imputar a cada ejercicio los ingresos y gastos de tu actividad? Lo habitual es el devengo.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.help": "La opción se elige ejercicio a ejercicio, así que la respuesta se guarda solo para ese ejercicio y las de otros ejercicios no cambian.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.prompt": "¿Para qué ejercicio es esta respuesta? Escribe cuatro cifras.",
@@ -452,5 +455,5 @@
 "wizard.test.title": "Prueba"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9100e04a8cc04d72dcbbed86eb01ecd94993859eb18fccd640950ff222b0c277"
+"source_sha256": "953f0eb4a520c93fb2d8df8e117c7bb7a3d3cf5972f779f186162427f0c73f65"
 }

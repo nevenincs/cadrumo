@@ -54,6 +54,7 @@ from .renta_imputation import (
     ImputationCriteria,
     read_invoice_and_window_rows,
     read_rows_touching_window,
+    touched_imputation_years,
 )
 from .renta_income_classification import classify_income_transaction
 from .renta_income_diagnostics import (
@@ -95,6 +96,8 @@ class RentaIncomeLedgerAggregation(
 
     out_of_window_summary: OutOfWindowTransactionSummary | None = None
     unadmitted_activity_income: UnadmittedActivityIncome | None = None
+    imputation_years: tuple[int, ...] = ()
+    """The ejercicios whose criterion placed the rows with a known accrual; empty when no criterion was read."""
     accrued_unpaid: tuple[AccruedUnpaidIncome, ...] = ()
     accrued_without_eur_value: tuple[str, ...] = ()
     """The numbers of the issued invoices that accrue unsettled with no EUR value to count."""
@@ -114,6 +117,20 @@ def _load_income_invoices(*, ports: InvoiceCatalogueReadPorts, operation: Pinned
     grounding differently -- the asymmetry this evidence path exists to remove.
     """
     return ports.invoice_reader.load(operation=operation)
+
+
+def _income_imputation_years(
+    rows: TransactionCatalogue, invoices: InvoiceCatalogue, *, start: date, end: date, authority: GovernedFactSource
+) -> tuple[int, ...]:
+    """Return the ejercicios whose criterion decides where the receipts of the window fall."""
+    return touched_imputation_years(
+        rows.values(),
+        lambda row: None if row.invoice_id is None else invoices.get(row.invoice_id),
+        kind=InvoiceKind.ISSUED,
+        start=start,
+        end=end,
+        authority=authority,
+    )
 
 
 def _invoices_linked_from_either_side(
@@ -177,7 +194,14 @@ def aggregate_renta_income_ledger_from_repositories(
             criteria=criteria,
             excluded_activity_codes=excluded_activity_codes,
             authority=authority,
-        ).model_copy(update={"out_of_window_summary": left_out})
+        ).model_copy(
+            update={
+                "out_of_window_summary": left_out,
+                "imputation_years": _income_imputation_years(
+                    touching, invoices, start=window.start, end=window.end, authority=authority
+                ),
+            }
+        )
     # Only the cumulative in-window subset is decrypted and classified. The
     # out-of-window remainder comes from the plaintext date index and is
     # reported uniformly as ``OUTSIDE_PERIOD``.
@@ -436,7 +460,18 @@ def aggregate_renta_m100_income_ledger_from_repositories(
             criteria=criteria,
             rental=rental,
             authority=authority,
-        ).model_copy(update={"out_of_window_summary": left_out})
+        ).model_copy(
+            update={
+                "out_of_window_summary": left_out,
+                "imputation_years": _income_imputation_years(
+                    touching,
+                    invoices,
+                    start=date(period.filing_year, 1, 1),
+                    end=period.end_date,
+                    authority=authority,
+                ),
+            }
+        )
     if period.kind is not PeriodKind.ANNUAL:
         return aggregate_renta_m100_income_ledger(
             TransactionCatalogue.from_transactions((), authority=authority),

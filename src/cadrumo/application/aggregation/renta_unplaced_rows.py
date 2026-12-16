@@ -29,13 +29,13 @@ def unplaced_rows[IssueT: UnplacedRowIssue](issues: Iterable[IssueT]) -> tuple[I
     """The movements RIRPF art. 7 places in no ejercicio for a reason of their own.
 
     Only an unplaced row carries ``unplaced_by``. A movement unplaced only because
-    the year declares no criterion is not among them: the box's note names the
+    the criterion of a year it touches is unsettled is not among them: the box's note names the
     profile fact that places every such movement at once.
     """
     return tuple(
         issue
         for issue in issues
-        if issue.unplaced_by is not None and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNDECLARED
+        if issue.unplaced_by is not None and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNSETTLED
     )
 
 

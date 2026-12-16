@@ -23,14 +23,16 @@ export type ModeloWorkCreateProjection = {
 };
 
 /**
- * Only the canonical applicability reason, and the words that say it, cross
- * the refusal detail door.
+ * Only the canonical refusal reason, and the words that say it, cross the
+ * refusal detail door.
  *
- * `refusal_words` tell the filer why no declaration was created, in
- * `refusal_words_language`, the language the worker's catalogue renders, so a
- * frontend shows them and words none of its own. The refusal names no next
- * step: whether a modelo applies is the AEAT's rule, read from the profile,
- * not a choice the filer makes here.
+ * Under the applicability code `reason` is the profile's applicability reason;
+ * under the ceded code it is the locale key of the regional redirect for a tax
+ * another administration manages. `refusal_words` tell the filer why no
+ * declaration was created, in `refusal_words_language`, the language the
+ * worker's catalogue renders, so a frontend shows them and words none of its
+ * own. The refusal names no next step: whether a modelo applies is the AEAT's
+ * rule, read from the profile, not a choice the filer makes here.
  */
 export type ModeloWorkCreateRefusal = {
   kind: "refused";

@@ -44,13 +44,13 @@ application:
       window_empty_lease: 'No hay ninguna retención que declarar en el Modelo %{modelo}
         de %{period}: no consta ningún pago de alquiler del periodo que la lleve.
         Si pagaste el alquiler de un local con retención, registra la factura recibida
-        y su pago; si no hubo ninguno, indica en tu perfil que este periodo no tuvo
-        pagos de alquiler con retención. No se ha guardado nada.'
+        y su pago. Si no pagaste ninguno, añade %{answer} a «%{question}» en tu perfil.
+        No se ha guardado nada.'
       window_empty_work: 'No hay ninguna retención que declarar en el Modelo %{modelo}
         de %{period}: no consta ningún pago del periodo que la lleve. Si pagaste a
         profesionales o a trabajadores con retención, registra la factura recibida
-        y su pago; si no hubo ninguno, indica en tu perfil que este periodo no tuvo
-        retenciones. No se ha guardado nada.'
+        y su pago. Si no pagaste nada sujeto a retención, añade %{answer} a «%{question}»
+        en tu perfil. No se ha guardado nada.'
   auth:
     acquisition_lock:
       errors:
@@ -2317,6 +2317,13 @@ application:
         what: Registraste un trimestre anterior como presentado, pero la casilla {box}
           no descuenta lo que pagaste entonces.
         what_to_do: Escribe en la casilla {box} lo que pagaste en los trimestres anteriores.
+      prior_period_unfiled:
+        what: Un periodo anterior de este ejercicio aún no está presentado, así que
+          sus cifras se han leído de su último cálculo. La declaración queda calculada,
+          pero no puede comprobarse, exportarse ni registrarse como presentada hasta
+          que lo esté ese periodo.
+        what_to_do: Presenta el periodo anterior, regístralo como presentado y vuelve
+          a calcular esta declaración.
       prior_value_not_applied:
         what: Una reducción que depende de un importe de una declaración anterior
           no se ha aplicado, porque ese importe no consta; el resultado se ha calculado
@@ -2454,6 +2461,19 @@ application:
         what: No hay detalle de retenciones por perceptor en el año, así que se muestra
           un cero sin respaldo.
         what_to_do: Añade en tus registros el detalle del año y vuelve a calcular.
+      withholding_invoice_partly_paid:
+        what: Una factura recibida con retención está pagada solo en parte, así que
+          esta declaración incluye solo la parte de la retención que corresponde a
+          lo pagado.
+        what_to_do: 'Si ya pagaste el resto, vincula ese pago a la factura y vuelve
+          a calcular. Si no, no tienes que hacer nada: el resto se declara cuando
+          lo pagues.'
+      withholding_period_attested_empty:
+        what: Tu perfil indica que en este periodo no pagaste nada sujeto a esta retención,
+          así que las cifras son cero.
+        what_to_do: 'No presentes esta declaración: no corresponde cuando no se ha
+          pagado nada sujeto a retención. Si pagaste algo, quita el periodo de tu
+          perfil, registra la factura y su pago, y vuelve a calcular.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: no se ha podido calcular su dotación, así que
         no se incluye.'
@@ -2630,6 +2650,8 @@ application:
         esperan a que los textos de este ejercicio lo confirmen.'
       prior_filing_unrecorded: Para calcular la casilla {box}, registra tu Modelo
         {modelo} de {year}.
+      prior_period_read_from_calculation: El Modelo {modelo} del {period} no consta
+        como presentado; se ha usado su último cálculo.
       prior_value_not_applied: La reducción de la casilla {box} no se ha aplicado
         porque falta {figure} de {year}, tal como consta en tu Modelo {modelo} de
         ese año; el resultado se ha calculado sin ella. Indica ese importe o registra
@@ -2818,6 +2840,9 @@ application:
         declara una retención de {amount}, pero quien la emite no reside en España,
         así que esa retención no se declara en este modelo. Comprueba el país y el
         NIF de la factura.
+      withholding_invoice_partly_paid: La factura recibida {invoice} de {counterparty}
+        lleva una retención de {amount}. En este periodo se declaran {paid}, y quedan
+        {remainder} sin ningún pago vinculado.
       withholding_invoice_rate_unrecognised: La factura recibida {invoice} de {counterparty}
         declara una retención de {amount} que no corresponde a ningún tipo de retención
         de actividades. Comprueba la base y la retención de la factura.
@@ -2829,6 +2854,8 @@ application:
         {counterparty} declara una retención de {amount} sobre un alquiler que no
         coincide ni con el tipo general de retención sobre alquileres ni con el de
         Ceuta y Melilla para su fecha. Comprueba la base y la retención de la factura.
+      withholding_period_attested_empty: 'Modelo {modelo}, del {start} al {end}: tu
+        perfil indica que no hubo pagos sujetos a retención.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: apellidos y nombre
@@ -5951,6 +5978,9 @@ application:
         valor_catastral: Valor catastral
   wizard:
     errors:
+      art109_year_required: La respuesta del art. 109 se indica para un ejercicio.
+        Da en el mismo cambio el ejercicio cuyos pagos del Modelo 130 decide, como
+        la respuesta %{year_question}.
       command_input_invalid: 'Los datos del perfil no superaron la validación: %{details}'
       command_input_invalid_fallback: uno o más campos del perfil no superaron la
         validación

@@ -128,7 +128,7 @@ legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-30"]
 pattern = "irpf.activity_income_cash_criterion_elected"
 derived_from = ["irpf.activity_income_imputation_criterion", "irpf.estimation_regime"]
 entry_surface = "aeat config profile edit --irpf-activity-income-imputation-criterion CRITERION --irpf-activity-income-imputation-year YEAR"
-description = "Opcion por el criterio de cobros y pagos (casilla 0169 del Modelo 100) para el ejercicio, solo en estimacion directa; ausente si el criterio no esta declarado."
+description = "Opcion por el criterio de cobros y pagos (casilla 0169 del Modelo 100) para el ejercicio, solo en estimacion directa; sin marcar por devengo, tambien cuando rige por defecto legal; ausente si lo declarado no determina un solo criterio."
 legal_refs = ["rd-439-2007:art-7"]
 
 [[sections]]
@@ -2348,7 +2348,7 @@ type = "enum"
 required = false
 sensitivity = "financial"
 effective_dated = true
-description = "The criterion placing economic-activity income and expenses in an ejercicio: devengo (RIRPF art. 7.1) or cobros_y_pagos (art. 7.2, kept at least three years). The election is stated in the return (Modelo 100 casillas 0169, 1443, 1487), not in Modelo 036 or 037. One dated value per ejercicio. Operator-declared; absent means undeclared and must not be read as either value."
+description = "The criterion placing economic-activity income and expenses in an ejercicio: devengo (RIRPF art. 7.1) or cobros_y_pagos (art. 7.2, kept at least three years). The election is stated in the return (Modelo 100 casillas 0169, 1443, 1487), not in Modelo 036 or 037. One dated value per ejercicio. Operator-declared; absent means no election was made, so the ejercicio is imputed by devengo, the legal default (LIRPF art. 14.1.b, RIRPF art. 7.1)."
 enum_values = ["devengo", "cobros_y_pagos"]
 model_selectors = ["irpf.activity_income_imputation_criterion"]
 legal_refs = [

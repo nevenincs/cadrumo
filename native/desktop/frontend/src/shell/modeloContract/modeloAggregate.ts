@@ -56,8 +56,8 @@ export type ModeloAggregateGenerationAudit = {
 };
 
 /**
- * How many received invoices state a retención the window cannot place, for
- * one reason.
+ * How many received invoices state a retención the window leaves out, whole or
+ * in part, for one reason.
  *
  * The invoices themselves stay in custody; the calculation names each one.
  */
@@ -84,8 +84,9 @@ export type ModeloAggregateOperationRequest = {
  * data rather than as a proven zero. `calculation_revision_id` identifies the
  * revision whose calculation rows were read and is present whenever any are.
  * `received_invoice_findings` counts, by reason, the received invoices whose
- * stated retención holds a periodic window's calculation back, exactly as the
- * calculation finds them.
+ * stated retención holds a periodic window's calculation back, or is declared
+ * only in part because the invoice is partly paid, as the calculation finds
+ * them.
  */
 export type ModeloAggregateProjection = {
   outcome: "aggregated" | "refused";
@@ -140,6 +141,7 @@ export type ModeloInvoiceWithholdingCaptureProjection = {
   withholding_window: ModeloInvoiceWithholdingWindow | null;
   refusal_reason: string | null;
   refusal_defects: InvoiceRetencionProjectionDefect[] | null;
+  refusal_accepted_modelos: string[] | null;
 };
 
 /**
@@ -458,7 +460,8 @@ export type PublicWithholdingBaseline = {
 };
 
 /**
- * Why a received invoice's stated retención reaches no declaration.
+ * Why a received invoice's stated retención, or a part of it, reaches no
+ * declaration.
  */
 export type ReceivedInvoiceWithholdingFindingKind =
   | "received_invoice_income_kind_undeclared"
@@ -467,7 +470,8 @@ export type ReceivedInvoiceWithholdingFindingKind =
   | "received_invoice_non_resident"
   | "received_invoice_rate_unrecognised"
   | "received_invoice_rent_rate_unrecognised"
-  | "received_invoice_invoice_incomplete";
+  | "received_invoice_invoice_incomplete"
+  | "received_invoice_partly_paid";
 
 /**
  * Income kinds with a distinct recognition treatment.

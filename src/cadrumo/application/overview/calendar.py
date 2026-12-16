@@ -1267,7 +1267,7 @@ def build_overview_calendar(
     coverage = None if share is None else share.coverage.get(coverage_key)
     if coverage is None:
         coverage = build_obligation_coverage(
-            profile,
+            profile if applicability_evidence is None else applicability_evidence.profile_for_year(today.year),
             coverage_surface_modelos,
             today=today,
             operation=operation,
