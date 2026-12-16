@@ -34,9 +34,9 @@ _FILING_YEAR = 2025
 _PERIOD_END = date(_FILING_YEAR, 3, 31)
 
 
-def test_output_casilla_is_the_registry_validated_casilla_id() -> None:
+def test_output_casilla_is_the_registry_validated_casilla_id(operation: PinnedAuthorityOperation) -> None:
     """The constant is a real, validated casilla id -- "06", not a bare string literal."""
-    assert resolve_m130_retenciones_route(effective_date=_PERIOD_END).output_casilla == "06"
+    assert resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation).output_casilla == "06"
 
 
 def test_retenciones_check_is_registered_with_the_registry_validator() -> None:
@@ -72,7 +72,7 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report(operat
     passed through unused, so an empty and a populated value must produce
     the same result.
     """
-    route = resolve_m130_retenciones_route(effective_date=_PERIOD_END)
+    route = resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation)
     unrelated_targets = frozenset({"0183"})
     declared = frozenset({route.binding_id})
 
@@ -134,7 +134,7 @@ def test_check_fires_only_when_the_declared_binding_has_nowhere_to_report(operat
     )
 
 
-def test_modelo_130_revisions_declare_the_output_casilla() -> None:
+def test_modelo_130_revisions_declare_the_output_casilla(operation: PinnedAuthorityOperation) -> None:
     """Every committed Modelo 130 revision declares the retenciones output casilla.
 
     Domain-layer mirror of the snapshot-time gate: every revision's own
@@ -143,7 +143,7 @@ def test_modelo_130_revisions_declare_the_output_casilla() -> None:
     constant reproduces the exact defect the registered check guards
     against.
     """
-    output_casilla = resolve_m130_retenciones_route(effective_date=_PERIOD_END).output_casilla
+    output_casilla = resolve_m130_retenciones_route(effective_date=_PERIOD_END, authority=operation).output_casilla
     with bundled_indexed_authority().operation() as operation:
         modelo_130 = full_published_modelo(operation, "130")
 
