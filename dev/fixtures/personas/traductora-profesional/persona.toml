@@ -51,7 +51,6 @@ as_of = { year = "horizon", month = 2, day = 16 }
 "pays-professionals-with-retencion" = true
 "pays-rent-with-retencion" = false
 "pays-capital-income-with-retencion" = false
-"art109-activity-income-withholding-ge-70pct" = true
 "irpf-estimation-regime" = "directa_simplificada"
 "irpf-codigo-comercio-accounting" = false
 "does-intracomunitario" = false
@@ -87,6 +86,11 @@ statement = "La actividad de traducción e interpretación no mantuvo existencia
 [[elections]]
 question = "irpf-activity-income-imputation-criterion"
 value = "devengo"
+year = "horizon-1"
+
+[[elections]]
+question = "art109-activity-income-withholding-ge-70pct"
+value = "true"
 year = "horizon-1"
 
 # Her own copy of the previous year's Renta: no negative general base was left

@@ -52,6 +52,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from functools import cache, partial
 from typing import TYPE_CHECKING, Final
 
 from ...core.casilla_id import CasillaId
@@ -141,6 +142,7 @@ from .profile_read_recording import calculation_profile_read_fingerprint
 from .profile_readiness_gate import load_modelo_work_profile
 from .reconciliation_sources import ReconciliationSourceNeed, reconciliation_source_needs, source_period_needs
 from .revision_persistence import persist_calculation_revision
+from .unfiled_quarter_calculation import periods_read_from_own_calculation, unanswered_quarter_carry
 from .work_missing_input import (
     ModeloWorkMissingInputError,
     input_required,
@@ -846,12 +848,16 @@ def calculation_source_period_needs(
     work_unit: WorkUnit,
     periods: Iterable[tuple[str, Period]],
     *,
+    snapshot: RegistrySnapshot,
     ports: CalculationActionPorts,
 ) -> tuple[ReconciliationSourceNeed, ...]:
-    """Where each earlier (modelo, period) a calculation reads stands, read from the calculation's ports.
+    """Where each earlier (modelo, period) a calculation of ``snapshot`` reads stands, read from its ports.
 
     A period that ended before the activity started owes no return, so it is
-    never named as one the calculation waits on.
+    never named as one the calculation waits on. Neither is an unfiled quarter
+    the calculation reads from that quarter's own latest calculation.
+
+    ``snapshot`` is the :class:`RegistrySnapshot` it uses.
     """
     activity_start = activity_start_date_for_bucket(
         work_unit.bucket_id, profile_path_values_reader=ports.profile_read_ports.path_values
@@ -863,8 +869,9 @@ def calculation_source_period_needs(
     )
     if not owed:
         return ()
+    supplied = periods_read_from_own_calculation(work_unit, snapshot, ports=ports)
     return source_period_needs(
-        owed,
+        (key for key in owed if key not in supplied),
         bucket_id=work_unit.bucket_id,
         work_catalogue=ports.work_unit_repository.load(),
         calculation_catalogue=ports.calculation_repository.load(operation=ports.operation),
@@ -903,6 +910,69 @@ def calculation_reconciliation_source_needs(
     )
 
 
+def refuse_unfiled_quarter_carry(
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    *,
+    ports: CalculationActionPorts,
+    answered_binding_ids: frozenset[BindingId],
+    casilla_inputs: Mapping[CasillaId, Decimal],
+) -> None:
+    """Refuse, before any ledger row is read, a quarter whose earlier ones hold neither a filing nor a calculation.
+
+    The engine refuses the same carry once every source has been resolved; no
+    source but the earlier quarters or the filer can answer it, so asking them
+    first gives the same refusal without the work.
+
+    ``snapshot`` is the :class:`RegistrySnapshot` it uses.
+    """
+    error = unanswered_quarter_carry(snapshot, answered_binding_ids=answered_binding_ids, casilla_inputs=casilla_inputs)
+    missing = (
+        None
+        if error is None
+        else ModeloWorkMissingInputError.from_registry_error(
+            error, precondition_verdict=missing_input_listing_verdict(work_unit)
+        )
+    )
+    if missing is None:
+        return
+
+    @cache
+    def source_needs(periods: tuple[tuple[str, Period], ...]) -> tuple[ReconciliationSourceNeed, ...]:
+        return calculation_source_period_needs(work_unit, periods, snapshot=snapshot, ports=ports)
+
+    refusal = partial(prior_period_unfiled, missing, work_unit=work_unit, snapshot=snapshot, source_needs=source_needs)
+    if refusal() is None:
+        return
+    unfiled = refusal(
+        stated_figure=_stated_figure_admitted(
+            missing, work_unit=work_unit, snapshot=snapshot, ports=ports, current_values=casilla_inputs
+        )
+    )
+    if unfiled is not None:
+        raise unfiled from error
+
+
+def _stated_figure_admitted(
+    missing: ModeloWorkMissingInputError,
+    *,
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    ports: CalculationActionPorts,
+    current_values: Mapping[CasillaId, Decimal],
+) -> bool:
+    """Whether the filer may state the earlier return's figure ``missing`` waits on."""
+    return _override_admitted(
+        missing, work_unit=work_unit, snapshot=snapshot, ports=ports
+    ) and missing.binding_id in attestable_carry_binding_ids(
+        snapshot,
+        operation=ports.operation,
+        observation_repository=ports.observation_repository,
+        filing_catalogue=ports.filing_repository.load(operation=ports.operation),
+        set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
+    )
+
+
 def _refused_missing_input(
     missing: ModeloWorkMissingInputError,
     *,
@@ -936,18 +1006,16 @@ def _refused_missing_input(
     if unstated is not None:
         return unstated
     overridable = _override_admitted(missing, work_unit=work_unit, snapshot=snapshot, ports=ports)
-    attestable = overridable and missing.binding_id in attestable_carry_binding_ids(
-        snapshot,
-        operation=ports.operation,
-        observation_repository=ports.observation_repository,
-        filing_catalogue=ports.filing_repository.load(operation=ports.operation),
-        set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, current_values),
+    attestable = _stated_figure_admitted(
+        missing, work_unit=work_unit, snapshot=snapshot, ports=ports, current_values=current_values
     )
     unfiled = prior_period_unfiled(
         missing,
         work_unit=work_unit,
         snapshot=snapshot,
-        source_needs=lambda periods: calculation_source_period_needs(work_unit, periods, ports=ports),
+        source_needs=lambda periods: calculation_source_period_needs(
+            work_unit, periods, snapshot=snapshot, ports=ports
+        ),
         stated_figure=attestable,
     )
     if unfiled is not None:

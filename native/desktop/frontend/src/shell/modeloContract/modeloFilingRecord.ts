@@ -119,17 +119,25 @@ import type {
  * it withholds nothing. `prior_value_not_applied` is an amount the official
  * text applies only when a figure of an earlier return holds, left out of the
  * result while the filer has not stated that figure; it withholds nothing,
- * since leaving a reduction out cannot lower the tax.
- * `income_family_not_computed` is an income family the taxpayer has, by
- * classified ledger rows or a profile declaration, and the application has no
- * calculator for: it withholds checking, exporting and filing until the
- * family's casillas are entered by hand. `fact` states such a note's own row,
- * element, interval and amount. `binding_source` is `None` only where the
- * condition names no binding source kind. `precedence_tier_divergence` is a
- * filed figure for which a higher source tier replaced a different value a
- * lower tier held; `disagreement` states every tier's value and which one the
- * calculation used, and it withholds filing until the sources agree.
- * `disagreement` is carried by exactly the reasons in `DISAGREEMENT_REASONS`.
+ * since leaving a reduction out cannot lower the tax. `prior_period_unfiled`
+ * is an earlier period of this ejercicio that is not filed, whose figures were
+ * read from its own latest calculation: it withholds checking, exporting and
+ * filing until that period is filed and this declaration is calculated again.
+ * `withholding_invoice_partly_paid` is a received invoice whose retención is
+ * declared in proportion to the payments linked to it, and
+ * `withholding_period_attested_empty` a withholding period whose zero rests on
+ * the profile's statement that it paid nothing subject to retención; neither
+ * withholds anything. `income_family_not_computed` is an income family the
+ * taxpayer has, by classified ledger rows or a profile declaration, and the
+ * application has no calculator for: it withholds checking, exporting and
+ * filing until the family's casillas are entered by hand. `fact` states such a
+ * note's own row, element, interval and amount. `binding_source` is `None`
+ * only where the condition names no binding source kind.
+ * `precedence_tier_divergence` is a filed figure for which a higher source
+ * tier replaced a different value a lower tier held; `disagreement` states
+ * every tier's value and which one the calculation used, and it withholds
+ * filing until the sources agree. `disagreement` is carried by exactly the
+ * reasons in `DISAGREEMENT_REASONS`.
  */
 export type CalculationSourceIssue = {
   reason:
@@ -167,6 +175,9 @@ export type CalculationSourceIssue = {
     | "descendant_minimum_not_computed"
     | "income_family_not_computed"
     | "prior_value_not_applied"
+    | "prior_period_unfiled"
+    | "withholding_invoice_partly_paid"
+    | "withholding_period_attested_empty"
     | "advisory_binding_value"
     | "credit_source_disagreement"
     | "credit_cross_check_absent"

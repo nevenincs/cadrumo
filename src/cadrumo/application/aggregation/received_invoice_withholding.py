@@ -27,7 +27,9 @@ Each fact comes from its owner, never from a guess:
 
 What stops an invoice is reported as a :class:`ReceivedInvoiceWithholdingFinding`
 rather than dropped, so a declaration is never completed without a retención the
-person recorded. A finding belongs to the quarter of the invoice's first payment,
+person recorded. An invoice whose payments up to the period's end cover only part
+of it is declared in that proportion and reported by a finding that stops nothing,
+so the part left out is named. A finding belongs to the quarter of the invoice's first payment,
 or of its date while it is unpaid. An unpaid invoice whose retención follows
 payment is otherwise simply not yet due and raises nothing.
 """
@@ -35,7 +37,7 @@ payment is otherwise simply not yet due and raises nothing.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -83,7 +85,7 @@ _SPANISH_COUNTRY_CODE: Final = "ES"
 
 
 class ReceivedInvoiceWithholdingFindingKind(StrEnum):
-    """Why a received invoice's stated retención reaches no declaration."""
+    """Why a received invoice's stated retención, or a part of it, reaches no declaration."""
 
     INCOME_KIND_UNDECLARED = "received_invoice_income_kind_undeclared"
     """No paying movement says whether the payment is rent or an activity's fee, or they disagree."""
@@ -106,10 +108,13 @@ class ReceivedInvoiceWithholdingFindingKind(StrEnum):
     INVOICE_INCOMPLETE = "received_invoice_invoice_incomplete"
     """The invoice lacks a fact the declaration needs: the supplier's NIF, a euro value, or a liability role."""
 
+    PARTLY_PAID = "received_invoice_partly_paid"
+    """The payments linked up to the period's end cover part of the invoice, so part of its retención is declared."""
+
 
 @dataclass(frozen=True, slots=True)
 class ReceivedInvoiceWithholdingFinding:
-    """One received invoice whose stated retención reaches no declaration, and why."""
+    """One received invoice whose stated retención, or a part of it, reaches no declaration, and why."""
 
     invoice_id: str
     invoice_number: str
@@ -120,8 +125,15 @@ class ReceivedInvoiceWithholdingFinding:
     """The modelo the retención would reach, or ``None`` where the income kind is not known."""
     legal_refs: tuple[LegalRefId, ...] = ()
     """The provisions the finding rests on, as the registry fact cites them; empty where none is cited."""
-    blocking: bool = True
-    """Whether the finding holds the declaration back until the invoice is corrected."""
+    recognised_retencion: Decimal | None = None
+    """The euro retención the period declares of a partly paid invoice; ``None`` for every other finding."""
+    outstanding_retencion: Decimal | None = None
+    """The euro retención no payment up to the period's end recognises; ``None`` for every other finding."""
+
+    @property
+    def blocking(self) -> bool:
+        """Whether the finding holds the declaration back until the invoice is corrected."""
+        return self.kind is not ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,8 +318,8 @@ def received_invoice_withholding(
         read = _read_invoice(_assess_invoice(invoice, payments, authority=authority), modelo=modelo, period=period)
         observations.extend(read.observations)
         found_on = _paid_on(payments[0]) if payments else invoice.issued_at
-        if period.start_date <= found_on <= period.end_date:
-            findings.extend(read.findings)
+        in_period = period.start_date <= found_on <= period.end_date
+        findings.extend(finding for finding in read.findings if in_period or not finding.blocking)
     return ReceivedInvoiceWithholding(observations=tuple(observations), findings=tuple(findings))
 
 
@@ -514,6 +526,7 @@ def _read_invoice(assessment: _Assessment, *, modelo: str, period: Period) -> Re
     if assessment.target != modelo or assessment.scheme is None:
         return _NOTHING
     invoice, scheme = assessment.invoice, assessment.scheme
+    partly_paid = _partly_paid_finding(assessment, period=period)
     return ReceivedInvoiceWithholding(
         observations=tuple(
             RetencionObservation(
@@ -529,7 +542,33 @@ def _read_invoice(assessment: _Assessment, *, modelo: str, period: Period) -> Re
             for row in assessment.recognitions
             if period.start_date <= row.recognised_on <= period.end_date and (row.base or row.retencion)
         ),
-        findings=(),
+        findings=() if partly_paid is None else (partly_paid,),
+    )
+
+
+def _partly_paid_finding(assessment: _Assessment, *, period: Period) -> ReceivedInvoiceWithholdingFinding | None:
+    """Name the invoice when ``period`` declares a share of it and its payments so far leave a part undeclared.
+
+    Payments after the period are not read: they change neither what it declares
+    nor what it left for later.
+    """
+    stated = assessment.invoice.retention_amount_eur
+    in_period = [
+        row
+        for row in assessment.recognitions
+        if period.start_date <= row.recognised_on <= period.end_date and (row.base or row.retencion)
+    ]
+    if stated is None or not in_period:
+        return None
+    so_far = sum((row.retencion for row in assessment.recognitions if row.recognised_on <= period.end_date), Decimal())
+    outstanding = round_to_cents(stated) - so_far
+    if outstanding <= Decimal("0"):
+        return None
+    return replace(
+        _finding(assessment.invoice, ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID, assessment.target),
+        retencion=round_to_cents(stated),
+        recognised_retencion=sum((row.retencion for row in in_period), Decimal()),
+        outstanding_retencion=outstanding,
     )
 
 

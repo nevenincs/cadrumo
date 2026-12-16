@@ -22,6 +22,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
 )
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.period import Period
@@ -406,31 +407,43 @@ def test_under_cash_no_payment_year_figure_is_stated(operation: PinnedAuthorityO
     assert later.payment_year_binding_values == {}
 
 
-def test_an_unset_criterion_picks_no_year_and_keeps_the_box_withheld(operation: PinnedAuthorityOperation) -> None:
+def test_a_contradictory_criterion_picks_no_year_and_keeps_the_box_withheld(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row, invoice = paid_invoice(*_BOTH_YEARS, authority=operation)
     for year in (EARLIER, LATER):
-        resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=year)
+        resolution = resolve(
+            operation, conflicting_criterion_facts(EARLIER, LATER), rows=(row,), invoices=(invoice,), year=year
+        )
         assert resolution.binding_values[INCOME_0171] == ZERO
         assert INCOME_0171 in unresolved_bindings(resolution)
 
 
-def test_an_unset_criterion_places_a_receipt_both_criteria_put_in_the_quarter(
+def test_a_contradictory_criterion_places_a_receipt_both_criteria_put_in_the_quarter(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Accrued and collected in the same quarter, the receipt is computed there under either criterion."""
     row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 7, 20), authority=operation)
-    resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    resolution = resolve(
+        operation,
+        conflicting_criterion_facts(LATER),
+        rows=(row,),
+        invoices=(invoice,),
+        year=LATER,
+        modelo="130",
+        period="3T",
+    )
     assert not unresolved_bindings(resolution)
     assert resolution.binding_values[INCOME_M130_01] == BASE
 
 
-def test_an_unset_criterion_withholds_an_invoice_the_quarter_leaves_uncollected(
+def test_a_contradictory_criterion_withholds_an_invoice_the_quarter_leaves_uncollected(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Accrual computes an unpaid invoice in its quarter and cash does not, so the box waits on the criterion."""
     resolution = resolve(
         operation,
-        (),
+        conflicting_criterion_facts(LATER),
         invoices=(issued(date(LATER, 7, 10), authority=operation),),
         year=LATER,
         modelo="130",
@@ -448,7 +461,7 @@ def test_a_year_with_no_activity_needs_no_criterion(operation: PinnedAuthorityOp
 M130_AGRARIAN_BINDINGS = frozenset({"modelo-130-volumen-ingresos-agrario", "modelo-130-retenciones-agrarias"})
 
 
-def test_an_unset_criterion_leaves_the_agrarian_quarter_alone_with_no_agrarian_row(
+def test_a_contradictory_criterion_leaves_the_agrarian_quarter_alone_with_no_agrarian_row(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Box 08 admits only rows of an agrarian activity, so a professional's receipt has nothing to place there.
@@ -456,13 +469,21 @@ def test_an_unset_criterion_leaves_the_agrarian_quarter_alone_with_no_agrarian_r
     Accrued in the quarter and collected after it, the receipt is placed by the criterion, so box 01 waits on it.
     """
     row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 10, 20), authority=operation)
-    resolution = resolve(operation, (), rows=(row,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    resolution = resolve(
+        operation,
+        conflicting_criterion_facts(LATER),
+        rows=(row,),
+        invoices=(invoice,),
+        year=LATER,
+        modelo="130",
+        period="3T",
+    )
     flagged = unresolved_bindings(resolution)
     assert INCOME_M130_01 in flagged
     assert not M130_AGRARIAN_BINDINGS.intersection(flagged)
 
 
-def test_an_unset_criterion_withholds_the_agrarian_quarter_of_an_agrarian_row(
+def test_a_contradictory_criterion_withholds_the_agrarian_quarter_of_an_agrarian_row(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A receipt tagged with an activity of RIRPF art. 110.1.c reaches box 08, so it needs placing there."""
@@ -470,7 +491,15 @@ def test_an_unset_criterion_withholds_the_agrarian_quarter_of_an_agrarian_row(
     agrarian = min(agrarian_instalment_activity_codes(effective_date=period_end, authority=operation))
     row, invoice = paid_invoice(date(LATER, 7, 10), date(LATER, 10, 20), authority=operation)
     tagged = row.model_copy(update={"tipo_actividad": TipoActividad(agrarian)})
-    resolution = resolve(operation, (), rows=(tagged,), invoices=(invoice,), year=LATER, modelo="130", period="3T")
+    resolution = resolve(
+        operation,
+        conflicting_criterion_facts(LATER),
+        rows=(tagged,),
+        invoices=(invoice,),
+        year=LATER,
+        modelo="130",
+        period="3T",
+    )
     assert M130_AGRARIAN_BINDINGS.issubset(unresolved_bindings(resolution))
 
 
@@ -664,7 +693,7 @@ def test_a_declaration_the_provisions_admit_blocks_nothing(operation: PinnedAuth
     assert _blocking_messages(resolution) == []
 
 
-def test_contradictory_criteria_in_one_year_read_as_undeclared() -> None:
+def test_contradictory_criteria_in_one_year_state_none() -> None:
     criteria = ImputationCriteria(facts=(in_year(CRITERION, CASH, LATER), in_year(CRITERION, DEVENGO, LATER)))
     assert criteria.declared(LATER) is None
 
@@ -775,7 +804,7 @@ def test_an_expense_row_with_no_invoice_under_accrual_stays_unresolved(operation
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
 
 
-def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthorityOperation) -> None:
+def test_a_contradictory_criterion_withholds_the_expense_box(operation: PinnedAuthorityOperation) -> None:
     """Accrued in the quarter and paid after it, the expense is placed by the criterion."""
     accrued = date(2025, 4, 1)
     row, invoices = expense_ledger(accrued, accrued.replace(month=7, day=2))
@@ -783,7 +812,7 @@ def test_an_unset_criterion_withholds_the_expense_box(operation: PinnedAuthority
         ActivityAssetHistory(),
         "2T",
         rows=(row,),
-        profile=renta_imputation_criterion_profile(operation, ()),
+        profile=renta_imputation_criterion_profile(operation, conflicting_criterion_facts(2025)),
         invoices=invoices,
         operation=operation,
     )

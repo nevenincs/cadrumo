@@ -36,6 +36,7 @@ from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevi
 from ...domain.modelos.calculation_revision_sources import (
     BOUND_BINDING_SOURCE_REF_PREFIX,
     BOUND_INPUT_SOURCE_REF_PREFIX,
+    IMPUTATION_DEFAULT_SOURCE_REF_PREFIX,
 )
 from .source_mesh import (
     CalculationSourceDiagnostic,
@@ -72,12 +73,13 @@ def _primaries_by_source(
     does not carry. A bound-input node names a casilla the resolver supplied
     directly, apart from every binding, so it stands behind no binding's value
     and is left out. A bound-binding node names one slot the resolver filled
-    rather than the fold behind the family's values, so it is left out too.
+    rather than the fold behind the family's values, so it is left out too, as is
+    an imputation-default node, which names the rule that dated the rows.
     """
     grouped: dict[BindingSourceKind, list[CalculationSourceProvenance]] = defaultdict(list)
     for row in provenance:
         if row.lineage_role is CalculationSourceLineageRole.PRIMARY and not row.source_ref.startswith(
-            (BOUND_INPUT_SOURCE_REF_PREFIX, BOUND_BINDING_SOURCE_REF_PREFIX)
+            (BOUND_INPUT_SOURCE_REF_PREFIX, BOUND_BINDING_SOURCE_REF_PREFIX, IMPUTATION_DEFAULT_SOURCE_REF_PREFIX)
         ):
             grouped[row.resolved_binding_source].append(row)
     return {source: tuple(rows) for source, rows in grouped.items()}

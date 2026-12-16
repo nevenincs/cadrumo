@@ -439,20 +439,17 @@ def test_a_first_quarter_with_no_calculation_is_the_import_target(
     assert step.model_dump()["work_unit_id"] == first_quarter.work_unit_id
 
 
-def test_a_calculated_first_quarter_is_the_import_target(
+def test_a_calculated_first_quarter_supplies_the_second_instead_of_refusing_it(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     year = operation.supported_filing_years().floor
     _seed_profile(year, "actividad_economica")
-    first_quarter = _calculate_m130_quarter(objects, operation, year=year, period_code="1T")
+    _calculate_m130_quarter(objects, operation, year=year, period_code="1T")
 
-    refused = _refused_quarter(objects, operation, year=year)
+    result = _calculate_m130_quarter(objects, operation, year=year)
 
-    assert refused.source_needs[0].standing is ReconciliationSourceStanding.UNVERIFIED
-    assert _door(refused) == (
-        "operator.modelo.filing_record.import",
-        {"work_unit_id": first_quarter.revision.work_unit_id},
-    )
+    assert "05" in result.revision.casilla_values
+    assert [issue.reason for issue in result.revision.source_issues].count("prior_period_unfiled") == 1
 
 
 def test_a_stored_first_quarter_the_fold_drops_as_stale_is_not_filed(

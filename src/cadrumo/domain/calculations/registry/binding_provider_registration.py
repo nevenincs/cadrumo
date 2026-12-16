@@ -505,7 +505,8 @@ _REGISTRATIONS: Final[tuple[BindingProviderRegistration, ...]] = (
         | frozenset(
             {BindingAggregationOp.PRIOR_PAGOS_FRACCIONADOS, BindingAggregationOp.PRIOR_NEGATIVE_RESULTS_UNDEDUCTED}
         ),
-        origins=frozenset({TerminalOriginClass.FILED_MODELO_CASILLA}),
+        # An unfiled earlier quarter of the same ejercicio is read from its own calculation.
+        origins=frozenset({TerminalOriginClass.FILED_MODELO_CASILLA, TerminalOriginClass.DERIVED_CALCULATION}),
         output="scalar",
         resolver_id="previous_filing",
         stage="mesh",
@@ -659,7 +660,9 @@ _REGISTRATIONS: Final[tuple[BindingProviderRegistration, ...]] = (
         # same provider, so both are permitted.
         channels=_MONEY_OR_COUNT_CHANNELS | _ROW_CHANNELS,
         ops=_FOLD_OPS | _ROW_OPS,
-        origins=frozenset({TerminalOriginClass.PERCEPTOR_OBSERVATION}),
+        # An empty window's zero rests on the profile's statement that the period
+        # paid nothing subject to the retención, never on the store's silence.
+        origins=frozenset({TerminalOriginClass.PERCEPTOR_OBSERVATION, TerminalOriginClass.PROFILE_FIELD}),
         output="scalar_and_rows",
         resolver_id="retenciones_aggregation",
         stage="mesh",

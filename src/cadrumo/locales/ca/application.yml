@@ -44,13 +44,13 @@ application:
       window_empty_lease: 'No hi ha cap retenció per declarar al Model %{modelo} de
         %{period}: no consta cap pagament de lloguer del període que en porti. Si
         vas pagar el lloguer d''un local amb retenció, registra la factura rebuda
-        i el seu pagament; si no n''hi va haver cap, indica al teu perfil que aquest
-        període no va tenir pagaments de lloguer amb retenció. No s''ha desat res.'
+        i el seu pagament. Si no en vas pagar cap, afegeix %{answer} a «%{question}»
+        al teu perfil. No s''ha desat res.'
       window_empty_work: 'No hi ha cap retenció per declarar al Model %{modelo} de
         %{period}: no consta cap pagament del període que en porti. Si vas pagar professionals
-        o treballadors amb retenció, registra la factura rebuda i el seu pagament;
-        si no n''hi va haver cap, indica al teu perfil que aquest període no va tenir
-        retencions. No s''ha desat res.'
+        o treballadors amb retenció, registra la factura rebuda i el seu pagament.
+        Si no vas pagar res subjecte a retenció, afegeix %{answer} a «%{question}»
+        al teu perfil. No s''ha desat res.'
   auth:
     acquisition_lock:
       errors:
@@ -2309,6 +2309,13 @@ application:
         what: Vas registrar un trimestre anterior com a presentat, però la casella
           {box} no descompta el que vas pagar llavors.
         what_to_do: Escriu a la casella {box} el que vas pagar en els trimestres anteriors.
+      prior_period_unfiled:
+        what: Un període anterior d'aquest exercici encara no està presentat, així
+          que les seves xifres s'han llegit del seu últim càlcul. La declaració queda
+          calculada, però no es pot comprovar, exportar ni registrar com a presentada
+          fins que ho estigui aquell període.
+        what_to_do: Presenta el període anterior, registra'l com a presentat i torna
+          a calcular aquesta declaració.
       prior_value_not_applied:
         what: Una reducció que depèn d'un import d'una declaració anterior no s'ha
           aplicat, perquè aquest import no consta; el resultat s'ha calculat sense
@@ -2447,6 +2454,19 @@ application:
         what: No hi ha detall de retencions per perceptor durant l'any, així que es
           mostra un zero sense suport.
         what_to_do: Afegeix als teus registres el detall de l'any i torna a calcular.
+      withholding_invoice_partly_paid:
+        what: Una factura rebuda amb retenció només està pagada en part, així que
+          aquesta declaració inclou només la part de la retenció que correspon al
+          que s'ha pagat.
+        what_to_do: 'Si ja has pagat la resta, vincula aquest pagament a la factura
+          i torna a calcular. Si no, no has de fer res: la resta es declara quan la
+          paguis.'
+      withholding_period_attested_empty:
+        what: El teu perfil indica que en aquest període no vas pagar res subjecte
+          a aquesta retenció, així que les xifres són zero.
+        what_to_do: 'No presentis aquesta declaració: no correspon quan no s''ha pagat
+          res subjecte a retenció. Si vas pagar alguna cosa, treu el període del teu
+          perfil, registra la factura i el seu pagament, i torna a calcular.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: no s''ha pogut calcular la seva dotació, de
         manera que no s''inclou.'
@@ -2629,6 +2649,8 @@ application:
         que els textos d''aquest exercici ho confirmin.'
       prior_filing_unrecorded: Per calcular la casella {box}, registra el teu Modelo
         {modelo} de {year}.
+      prior_period_read_from_calculation: El Modelo {modelo} del {period} no consta
+        com a presentat; s'ha fet servir el seu últim càlcul.
       prior_value_not_applied: La reducció de la casella {box} no s'ha aplicat perquè
         falta {figure} de {year}, tal com consta al teu Modelo {modelo} d'aquell any;
         el resultat s'ha calculat sense ella. Indica aquest import o registra aquesta
@@ -2820,6 +2842,9 @@ application:
         declara una retenció de {amount}, però qui l'emet no resideix a Espanya, així
         que aquesta retenció no es declara en aquest model. Comprova el país i el
         NIF de la factura.
+      withholding_invoice_partly_paid: La factura rebuda {invoice} de {counterparty}
+        porta una retenció de {amount}. En aquest període es declaren {paid}, i queden
+        {remainder} sense cap pagament vinculat.
       withholding_invoice_rate_unrecognised: La factura rebuda {invoice} de {counterparty}
         declara una retenció de {amount} que no correspon a cap tipus de retenció
         d'activitats. Comprova la base i la retenció de la factura.
@@ -2830,6 +2855,8 @@ application:
         declara una retenció de {amount} sobre un lloguer que no coincideix ni amb
         el tipus general de retenció sobre lloguers ni amb el de Ceuta i Melilla per
         a la seva data. Comprova la base i la retenció de la factura.
+      withholding_period_attested_empty: 'Model {modelo}, del {start} al {end}: el
+        teu perfil indica que no hi va haver pagaments subjectes a retenció.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: cognoms i nom
@@ -5941,6 +5968,9 @@ application:
         valor_catastral: Valor cadastral
   wizard:
     errors:
+      art109_year_required: La resposta de l'art. 109 s'indica per a un exercici.
+        Dona en el mateix canvi l'exercici els pagaments del Modelo 130 del qual decideix,
+        com la resposta %{year_question}.
       command_input_invalid: 'Les dades del perfil no han superat la validació: %{details}'
       command_input_invalid_fallback: un o més camps del perfil no han superat la
         validació

@@ -130,7 +130,8 @@
 "wizard.setup.flags.activity-start-date.help": "Censo registration / start-of-activity date (YYYY-MM-DD). Optional; when set, obligations for periods before this date are not shown.",
 "wizard.setup.flags.activity.help": "Business activity as plain text, or the IAE heading if you know it",
 "wizard.setup.flags.address-postcode.help": "Tax address postcode",
-"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Art. 109 coverage - at least 70% of covered professional, agricultural, livestock, or forestry activity income subject to withholding or payment on account",
+"wizard.setup.flags.art109-activity-income-withholding-ge-70pct.help": "Art. 109 coverage for the tax year given by --art109-activity-income-withholding-year: in the previous calendar year, at least 70% of your professional, agricultural, livestock, or forestry activity income was subject to withholding or payment on account",
+"wizard.setup.flags.art109-activity-income-withholding-year.help": "Four-digit tax year (ejercicio) whose Modelo 130 payments the Art. 109 answer decides; the income measured is the previous year's. Required with the answer; the answers for other years are kept.",
 "wizard.setup.flags.bienes-extranjero-above-threshold.help": "Foreign-held assets above legal threshold",
 "wizard.setup.flags.cloud-evidence-upload.help": "Allow uploading sensitive evidence to cloud LLM providers (off by default).",
 "wizard.setup.flags.country-of-fiscal-residence.help": "ISO 3166-1 alpha-2 code of the country of fiscal residence (e.g. GB, DE, FR). Required when fiscal-residency is non_resident_irnr.",
@@ -243,7 +244,9 @@
 "wizard.setup.iva.m303-regime-composition.choices.simplified.label": "Simplified regime only",
 "wizard.setup.iva.m303-regime-composition.prompt": "Which Modelo 303 regime composition applies?",
 "wizard.setup.iva.title": "IVA",
-"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "Art. 109 70% activity-income coverage exception applies",
+"wizard.setup.obligations.art109-activity-income-withholding-ge-70pct.prompt": "In the previous calendar year, was at least 70% of your activity income subject to withholding (Art. 109 exception)?",
+"wizard.setup.obligations.art109-activity-income-withholding-year.help": "The income measured is the previous calendar year's (RIRPF art. 109). In the year the activity starts it is that year's own. The answer is saved for that tax year only and the answers for other years stay as they are.",
+"wizard.setup.obligations.art109-activity-income-withholding-year.prompt": "Which tax year's Modelo 130 payments does this answer decide? Enter four digits.",
 "wizard.setup.obligations.bienes-extranjero-above-threshold.prompt": "Foreign-held assets above legal threshold",
 "wizard.setup.obligations.does-intracomunitario.prompt": "Conducts intra-EU operations",
 "wizard.setup.obligations.has-employees.prompt": "Do you have employees and pay salaries subject to withholding?",
@@ -251,7 +254,7 @@
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.cobros-y-pagos.label": "Cash (cobros y pagos)",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.description": "The usual answer: income and expenses count in the year they arise, whatever the payment date.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.choices.devengo.label": "Accrual (devengo)",
-"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "Accrual (devengo) is the usual answer: income and expenses belong to the year they arise, whatever the payment date. Cash (cobros y pagos) is an election open only if you do not keep Código de Comercio accounting (RIRPF art. 7.2); it binds you for at least three years and is stated in your return. If you are not sure, leave this blank: the activity boxes stay unresolved until you state it.",
+"wizard.setup.obligations.irpf-activity-income-imputation-criterion.help": "Accrual (devengo) is the usual answer: income and expenses belong to the year they arise, whatever the payment date. Cash (cobros y pagos) is an election open only if you do not keep Código de Comercio accounting (RIRPF art. 7.2); it binds you for at least three years and is stated in your return. If you leave this blank, accrual applies, which is the general rule in law.",
 "wizard.setup.obligations.irpf-activity-income-imputation-criterion.prompt": "Which criterion do you use to place your business income and expenses in a tax year? Accrual (devengo) is the usual answer.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.help": "The election is made year by year, so the answer is saved for that year only and the answers for other years stay as they are.",
 "wizard.setup.obligations.irpf-activity-income-imputation-year.prompt": "Which tax year (ejercicio) is this answer for? Enter four digits.",
@@ -452,5 +455,5 @@
 "wizard.test.title": "Test"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1a6970888cbc0ca5e55e34ba53ac5d7534be6a6902e7cd9ef147ba2ee20de37e"
+"source_sha256": "56139eaee51c4a5ecc19d6cf7c91035b9d10fd3ef9b7c095f2833ea066ea8a44"
 }

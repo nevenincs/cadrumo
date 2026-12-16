@@ -10,6 +10,7 @@ to obtain an ``TaxpayerProfile`` from the active profile bucket.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -181,6 +182,7 @@ def load_active_taxpayer_profile(
     *,
     operation: PinnedAuthorityOperation,
     schema: ProfileSchemaDefinition | None = None,
+    as_of: date | None = None,
 ) -> TaxpayerProfile:
     """Build an :class:`TaxpayerProfile` from the active profile values.
 
@@ -196,6 +198,7 @@ def load_active_taxpayer_profile(
         schema: The profile schema supplied by the enclosing authority
             operation. It is required when ``state`` contains a profile
             record; no bundled-schema fallback is permitted.
+        as_of: Project only the facts in force on this date, when given.
 
     Returns:
         A :class:`TaxpayerProfile` populated from the active profile's
@@ -221,13 +224,20 @@ def load_active_taxpayer_profile(
         raise WizardStatusError(
             "active taxpayer projection requires the schema pinned to the authority operation",
         )
-    return taxpayer_profile_from_record(record, schema=schema, authority=operation)
+    return taxpayer_profile_from_record(record, schema=schema, authority=operation, as_of=as_of)
 
 
 def taxpayer_profile_from_record(
-    record: UserProfileRecord, *, schema: ProfileSchemaDefinition, authority: GovernedFactSource
+    record: UserProfileRecord,
+    *,
+    schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource,
+    as_of: date | None = None,
 ) -> TaxpayerProfile:
     """Apply canonical taxpayer readiness to an explicitly captured profile record.
+
+    ``as_of`` projects the facts in force on that date, for a reader that
+    judges one filing period.
 
     Parameter types: ``record`` (:class:`~cadrumo.domain.user_profile.values.UserProfileRecord`).
     """
@@ -238,7 +248,7 @@ def taxpayer_profile_from_record(
             active_profile=record.profile_id,
             requirement=grounded_tax_id_requirement(schema=schema),
         )
-    return projection_for_taxpayer(record, schema=schema, authority=authority)
+    return projection_for_taxpayer(record, schema=schema, as_of=as_of, authority=authority)
 
 
 TAX_ID_PATH = "identity.tax_id"

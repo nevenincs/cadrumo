@@ -816,6 +816,7 @@ def profile_with_art109_period_evidence(
     coverage = derive_art109_activity_income_coverage_for_work_unit(
         work_unit,
         transaction_repository=transaction_repository,
+        activity_start_date=profile.activity_start_date,
         operation=operation,
     )
     if not coverage.is_proven or coverage.meets_threshold is None:

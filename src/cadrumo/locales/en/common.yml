@@ -8569,6 +8569,21 @@ operation:
                 first and then extending this enum so the loader-side gates remain
                 in sync.'
       attach:
+        batch:
+          description: Attach supporting documents you already keep to several movements.
+          name: Attach documents to many movements
+          request:
+            model:
+              LedgerAttachBatchRow:
+                summary: One movement and the stored evidence to attach to it.
+              OutputLanguage:
+                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
+
+
+                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
+                  Adding a new operator-facing language requires landing the catalogue
+                  first and then extending this enum so the loader-side gates remain
+                  in sync.'
         description: Attach a supporting document you already keep to a movement.
         name: Attach a document to a movement
         request:
@@ -8910,6 +8925,22 @@ operation:
           description: Show one stored document and its details.
           name: View a document
       exclude:
+        batch:
+          description: Mark several reviewed movements as deliberately left out of
+            the declarations.
+          name: Exclude many movements from filing
+          request:
+            model:
+              LedgerExcludeBatchRow:
+                summary: One movement to mark reviewed and excluded from filing.
+              OutputLanguage:
+                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
+
+
+                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
+                  Adding a new operator-facing language requires landing the catalogue
+                  first and then extending this enum so the loader-side gates remain
+                  in sync.'
         description: Mark a reviewed movement as deliberately left out of the declarations.
         name: Exclude a movement from filing
         request:
@@ -9499,6 +9530,22 @@ operation:
               summary: One family of value the ledger, its invoices and its assets
                 already state.
       link:
+        batch:
+          description: Link several movements to invoices in your records.
+          name: Link many movements to invoices
+          request:
+            model:
+              LedgerLinkBatchRow:
+                summary: One movement and the exact id of the stored invoice to link
+                  to it.
+              OutputLanguage:
+                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
+
+
+                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
+                  Adding a new operator-facing language requires landing the catalogue
+                  first and then extending this enum so the loader-side gates remain
+                  in sync.'
         description: Link a movement to an invoice in your records.
         name: Link a movement to an invoice
         request:

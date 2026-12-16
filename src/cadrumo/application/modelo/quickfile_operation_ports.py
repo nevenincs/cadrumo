@@ -12,7 +12,6 @@ from uuid import UUID
 
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.deadlines.models import TaxpayerProfile
 from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
 from ..auth.operator_probe_ports import OperatorProbePorts
 from ..auth.operator_scope_ports import OperatorScopePorts
@@ -30,7 +29,6 @@ class QuickfileOperationPorts:
     profile_id: UUID
     operation: PinnedAuthorityOperation
     profile: ModeloWorkProfile
-    workflow_profile: TaxpayerProfile
     calculation: CalculationActionPorts
     verification: VerificationRepositoryBundle
     export: ModeloExportPorts

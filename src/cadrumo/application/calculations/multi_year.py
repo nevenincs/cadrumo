@@ -35,7 +35,7 @@ from .iva_compensation_history_ports import (
 from .observations_repository import CalculationObservationRepositoryProtocol
 
 if TYPE_CHECKING:
-    from .binding_prefill import PrefilledBinding, UnsatisfiedBinding
+    from .binding_prefill import LocalCalculationReader, PrefilledBinding, UnsatisfiedBinding
 
 
 def _prefill_source_ref(item: PrefilledBinding, unknown: str) -> str:
@@ -139,6 +139,102 @@ def _unsatisfied_diagnostics(
     )
 
 
+def _prefilled_provenance(
+    item: PrefilledBinding, *, resolver_id: str, unknown: str
+) -> tuple[CalculationSourceProvenance, ...]:
+    """Trace one carry to the returns it read, the calculations that stood in for unfiled ones, and settled boxes.
+
+    A carry any earlier period's calculation stands in for rests on a derived
+    figure, never on a filed one, so its terminal origin says so.
+    """
+    primary_ref = _prefill_source_ref(item, unknown)
+    primary = CalculationSourceProvenance(
+        resolver_id=resolver_id,
+        resolved_binding_source=BindingSourceKind.PREVIOUS_FILING,
+        contributor_source_kind="previous_filing",
+        contributor_binding_source=BindingSourceKind.PREVIOUS_FILING,
+        lineage_role=CalculationSourceLineageRole.PRIMARY,
+        source_ref=primary_ref,
+        parent_source_ref=None,
+        terminal_origin=(
+            TerminalOriginClass.DERIVED_CALCULATION
+            if item.unfiled_calculations
+            else TerminalOriginClass.FILED_MODELO_CASILLA
+        ),
+        dependency_treatment=item.dependency_treatment,
+    )
+    calculations = tuple(
+        CalculationSourceProvenance(
+            resolver_id=resolver_id,
+            resolved_binding_source=BindingSourceKind.PREVIOUS_FILING,
+            contributor_source_kind="local_calculation",
+            contributor_binding_source=None,
+            lineage_role=CalculationSourceLineageRole.CONTRIBUTOR,
+            source_ref=f"{primary_ref}:{local.observation.period}:{local.calculation_revision_id}",
+            parent_source_ref=primary_ref,
+            fingerprint=local.calculation_revision_id,
+            source_modelo=local.observation.modelo,
+            source_filing_year=local.observation.filing_year,
+            source_periods=(local.observation.period,),
+        )
+        for local in item.unfiled_calculations
+    )
+    settled = tuple(
+        CalculationSourceProvenance(
+            resolver_id=resolver_id,
+            resolved_binding_source=BindingSourceKind.PREVIOUS_FILING,
+            contributor_source_kind="settled_by_design",
+            contributor_binding_source=None,
+            lineage_role=CalculationSourceLineageRole.CONTRIBUTOR,
+            source_ref=f"{primary_ref}:{box.source_period}:{box.casilla_id}:{'+'.join(box.settled.formula_ids)}",
+            parent_source_ref=primary_ref,
+            source_modelo=box.source_modelo,
+            source_filing_year=box.source_filing_year,
+            source_periods=(box.source_period,),
+            source_casilla_ids=(box.casilla_id,),
+            legal_refs=box.settled.legal_refs,
+            source_refs=box.settled.source_refs,
+        )
+        for box in item.settled_casillas
+    )
+    return (primary, *calculations, *settled)
+
+
+def _unfiled_period_diagnostics(
+    prefilled: tuple[PrefilledBinding, ...], *, resolver_id: str
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each earlier period whose own calculation stood in for its filed return, once per period.
+
+    The figure may change until that period is filed, so the calculation is
+    kept and shown while checking, exporting and recording wait.
+    """
+    notes: dict[str, CalculationSourceDiagnostic] = {}
+    for item in prefilled:
+        for local in item.unfiled_calculations:
+            source = local.observation
+            notes.setdefault(
+                source.period,
+                CalculationSourceDiagnostic(
+                    reason="prior_period_unfiled",
+                    source_kind="previous_filing",
+                    binding_source=BindingSourceKind.PREVIOUS_FILING,
+                    resolver_id=resolver_id,
+                    binding_id=item.binding_id,
+                    source_ref=local.calculation_revision_id,
+                    message=(
+                        f"Modelo {source.modelo} {source.period} {source.filing_year} is not filed, so its figures "
+                        "were read from its latest calculation. File it, then calculate this declaration again."
+                    ),
+                    fact=CalculationNoteFact.of(
+                        CalculationNoteSentence.PRIOR_PERIOD_READ_FROM_CALCULATION,
+                        modelo=source.modelo,
+                        period=f"{source.period} {source.filing_year}",
+                    ),
+                ),
+            )
+    return tuple(notes[period] for period in sorted(notes))
+
+
 class PreviousFilingSourceResolver:
     """Resolve previous-filing bindings from the prior-year local store."""
 
@@ -154,6 +250,7 @@ class PreviousFilingSourceResolver:
         profile_read_ports: ProfileReadPorts,
         registry_snapshot: RegistrySnapshot | None = None,
         excluded_binding_ids: frozenset[BindingId] | None = None,
+        read_local_calculation: LocalCalculationReader | None = None,
     ) -> None:
         """Bind the composed observation repository and registry collaborators."""
         self._repository = repository
@@ -162,6 +259,7 @@ class PreviousFilingSourceResolver:
         self._profile_read_ports = profile_read_ports
         self._registry_snapshot = registry_snapshot
         self._excluded_binding_ids = excluded_binding_ids or frozenset()
+        self._read_local_calculation = read_local_calculation
 
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
         """Resolve prior-filing bindings for one calculation context."""
@@ -191,6 +289,7 @@ class PreviousFilingSourceResolver:
                 # in an earlier return that cannot show it: the answer is its value.
                 answered_binding_ids=frozenset(context.caller_binding_values)
                 | frozenset(context.caller_enum_binding_values),
+                read_local_calculation=self._read_local_calculation,
             )
         except (PersistenceDegradationError, IvaCompensationHistoryPersistenceError) as exc:
             return storage_degradation_resolution(
@@ -215,20 +314,12 @@ class PreviousFilingSourceResolver:
                     resolver_id=self.resolver_id,
                     attestable=item.binding_id in attestable,
                 )
-            ),
+            )
+            + _unfiled_period_diagnostics(report.prefilled, resolver_id=self.resolver_id),
             provenance=tuple(
-                CalculationSourceProvenance(
-                    resolver_id=self.resolver_id,
-                    resolved_binding_source=BindingSourceKind.PREVIOUS_FILING,
-                    contributor_source_kind="previous_filing",
-                    contributor_binding_source=BindingSourceKind.PREVIOUS_FILING,
-                    lineage_role=CalculationSourceLineageRole.PRIMARY,
-                    source_ref=_prefill_source_ref(item, UNKNOWN_SOURCE_COORDINATE),
-                    parent_source_ref=None,
-                    terminal_origin=TerminalOriginClass.FILED_MODELO_CASILLA,
-                    dependency_treatment=item.dependency_treatment,
-                )
+                row
                 for item in report.prefilled
+                for row in _prefilled_provenance(item, resolver_id=self.resolver_id, unknown=UNKNOWN_SOURCE_COORDINATE)
             ),
         )
 

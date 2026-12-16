@@ -752,6 +752,7 @@
 "errors.refused.modelo_revision_pick": "No se pudo seleccionar la revisión de cálculo indicada.",
 "errors.refused.modelo_work_capture_not_current": "La selección de trabajo ya no es actual. Vuelve a leer el objetivo de trabajo e inténtalo de nuevo.",
 "errors.refused.modelo_work_discard_approval_stale": "La unidad de trabajo cambió después de aprobarse el descarte; revísela y apruebe de nuevo.",
+"errors.refused.modelo_work_not_calculated": "El Modelo %{modelo} de %{period} aún no tiene ningún cálculo. Calcúlalo primero; si el cálculo se rechazó, corrige antes lo que indicaba.",
 "errors.refused.modelo_work_period_token": "Periodo de modelo no válido.",
 "errors.refused.modelo_work_registry_year_mismatch": "La revisión de registro seleccionada no cubre el ejercicio fiscal solicitado.",
 "errors.refused.modelo_work_rename_approval_stale": "El trabajo ha cambiado desde que se consultó. Vuelve a consultarlo antes de cambiarle el nombre.",
@@ -1127,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "550cc9a188e17dea11f1978cfbe126897fbbac40b6730f5671e478a5998ef004"
+"source_sha256": "e53ecb370569b79c07006b373aa6515988fb2abf0483c56f43d0530043e4a417"
 }

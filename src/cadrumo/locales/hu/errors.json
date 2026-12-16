@@ -752,6 +752,7 @@
 "errors.refused.modelo_revision_pick": "A nyomtatványváltozat kiválasztása érvénytelen.",
 "errors.refused.modelo_work_capture_not_current": "A munkakiválasztás mar nem aktuális. Olvasd be újra a munkacélt, és próbáld meg ismét.",
 "errors.refused.modelo_work_discard_approval_stale": "A munkaegység az elvetés jóváhagyása után megváltozott; tekintsd át és hagyd jóvá újra.",
+"errors.refused.modelo_work_not_calculated": "A Modelo %{modelo} bevallásnak %{period} időszakra még nincs számítása. Előbb számold ki; ha a számítás elutasítással végződött, előbb javítsd ki, amit megjelölt.",
 "errors.refused.modelo_work_period_token": "Érvénytelen bevallási időszak.",
 "errors.refused.modelo_work_registry_year_mismatch": "A kiválasztott nyilvántartási revízió nem fedi le a kért benyújtási évet.",
 "errors.refused.modelo_work_rename_approval_stale": "A munka megváltozott a beolvasása óta. Átnevezés előtt olvasd be újra.",
@@ -1127,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c4adc59a96ae30692d5f3840f5b59a7a727dac7e8e3059e1f0e43171c5f7af85"
+"source_sha256": "d953ec29414da2bd190ed421c656786d28f29c7d0c7f8f9e04596bb490ca9707"
 }

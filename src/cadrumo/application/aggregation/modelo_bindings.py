@@ -110,6 +110,7 @@ from .renta_imputation import (
     ImputationCriteria,
     ImputationFilingHistory,
     ImputationUnresolved,
+    accrual_default_provenance,
     accruing_invoices,
     criterion_dependent_invoices,
     declared_imputation_criteria,
@@ -168,7 +169,7 @@ _M100_RENTAL_ACTIVITY_SELECTOR = "modelo-100:selector-m036-arrendadores-inmueble
 def _unresolved_rows(
     issues: Iterable[RentaIncomeLedgerAggregationIssue],
 ) -> tuple[RentaIncomeLedgerAggregationIssue, ...]:
-    """The receipts no ejercicio takes, each with one reason of its own beside the undeclared criterion.
+    """The receipts no ejercicio takes, each with one reason of its own beside the unsettled criterion.
 
     A receipt above its invoice is reported by the row and again by the invoice; the
     invoice's reason comes last and is the one that says what to correct.
@@ -176,7 +177,7 @@ def _unresolved_rows(
     found: dict[tuple[str, bool], RentaIncomeLedgerAggregationIssue] = {}
     for issue in issues:
         if issue.reason is RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED:
-            hinges = issue.unplaced_by is ImputationUnresolved.CRITERION_UNDECLARED
+            hinges = issue.unplaced_by is ImputationUnresolved.CRITERION_UNSETTLED
             found[issue.transaction_id, hinges] = issue
     return tuple(found.values())
 
@@ -537,6 +538,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             update={
                 "observations": (*aggregation.observations, *agrarian.observations),
                 "issues": (*aggregation.issues, *agrarian.issues),
+                "imputation_years": tuple(sorted({*aggregation.imputation_years, *agrarian.imputation_years})),
             }
         )
 
@@ -688,7 +690,10 @@ class LedgerRentaIncomeAggregationSourceResolver:
             source_transaction_ids=source_transaction_ids,
             diagnostics=diagnostics,
             value_outcomes=value_outcomes,
-            provenance=self._income_provenance(declared_excess, aggregation),
+            provenance=(
+                *self._income_provenance(declared_excess, aggregation),
+                *self._accrual_default_provenance(context, aggregation, criteria, unresolved_rows),
+            ),
         )
 
     def _ledger_screening_diagnostics(
@@ -813,6 +818,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 *aggregation.rectificativa_refused,
             ),
             unplaced_rows=held_rows,
+            touched_years=aggregation.imputation_years,
             authority=context.operation,
         )
         agrarian = imputation_blocking_diagnostics(
@@ -825,6 +831,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             activity_present=bool(agrarian_observations or agrarian_unresolved),
             unresolved_details=tuple(issue.detail for issue in agrarian_unresolved),
             unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(agrarian_unresolved)),
+            touched_years=aggregation.imputation_years,
             authority=context.operation,
         )
         return (
@@ -847,8 +854,8 @@ class LedgerRentaIncomeAggregationSourceResolver:
         start: date,
         held_rows: Collection[str],
     ) -> tuple[str, ...]:
-        """While the year's criterion is undeclared, name the issued invoices it would place differently."""
-        if criteria.declared(context.filing_year) is not None:
+        """While the year's criterion is unsettled, name the issued invoices it would place differently."""
+        if criteria.unsettled(context.filing_year, authority=context.operation) is None:
             return ()
 
         def receipts(invoice: Invoice) -> tuple[Transaction, ...]:
@@ -939,6 +946,33 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 if context.modelo == form_for_role("renta.objective_instalment", authority=context.operation)
                 else ()
             )
+        )
+
+    def _accrual_default_provenance(
+        self,
+        context: CalculationSourceContext,
+        aggregation: RentaIncomeLedgerAggregation,
+        criteria: ImputationCriteria,
+        unresolved_rows: Sequence[RentaIncomeLedgerAggregationIssue],
+    ) -> tuple[CalculationSourceProvenance, ...]:
+        """State each ejercicio whose income accrual placed as the legal default, the window's when it holds any.
+
+        The objective-estimation instalment takes its volume by bank date and reads no criterion.
+        """
+        if context.modelo == form_for_role("renta.objective_instalment", authority=context.operation):
+            return ()
+        placed = (
+            aggregation.observations
+            or aggregation.accrued_unpaid
+            or aggregation.rectificativa_corrections
+            or unresolved_rows
+        )
+        return accrual_default_provenance(
+            (*aggregation.imputation_years, *((context.filing_year,) if placed else ())),
+            criteria,
+            resolver_id=self.resolver_id,
+            source=BindingSourceKind.LEDGER_RENTA_INCOME_AGGREGATION,
+            authority=context.operation,
         )
 
     def _income_provenance(

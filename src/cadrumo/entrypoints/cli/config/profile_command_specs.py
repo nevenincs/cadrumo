@@ -354,6 +354,7 @@ _WIZARD_FIELDS = (
     "has-employees",
     "pays-professionals-with-retencion",
     "art109-activity-income-withholding-ge-70pct",
+    "art109-activity-income-withholding-year",
     "pays-rent-with-retencion",
     "pays-capital-income-with-retencion",
     "modelo-111-no-retenciones-periods",

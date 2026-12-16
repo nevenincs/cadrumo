@@ -354,7 +354,7 @@ def _registry_not_applicable_source_modelos(
     """Return the conditional sources the registry's applicability rule positively excludes for the profile.
 
     The rule is the one the overview reads, so a source modelo the taxpayer is exempt from for the
-    whole ejercicio (RIRPF art. 109.1 for Modelo 130) resolves its relation to a proven zero the way
+    whole ejercicio (RIRPF art. 109.2 for Modelo 130) resolves its relation to a proven zero the way
     a pre-activity source does. Only a positive ``NOT_APPLICABLE`` verdict counts: an incomplete or
     undetermined verdict, a derivation that cannot run, or a context with no profile leaves the
     relation unresolved.
@@ -363,7 +363,10 @@ def _registry_not_applicable_source_modelos(
         return frozenset[str]()
     try:
         taxpayer = projection_for_taxpayer(
-            context.profile.record, schema=operation.profile_schema(), authority=operation
+            context.profile.record,
+            schema=operation.profile_schema(),
+            as_of=date(context.filing_year, 12, 31),
+            authority=operation,
         )
     except ProfileError:
         return frozenset[str]()

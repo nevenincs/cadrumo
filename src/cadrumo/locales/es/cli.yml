@@ -1310,6 +1310,13 @@ cli:
             recibidas declaran una retención que este periodo no puede declarar ({reason}),
             así que su cálculo queda retenido. Calcula el modelo para ver cada factura
             y corrígela.'
+        received_invoice_partly_paid:
+          one: 'Modelo {modelo} {period} {filing_year}: {invoice_count} factura recibida
+            con retención está pagada solo en parte, así que se declara solo la parte
+            pagada. Calcula el modelo para ver la factura.'
+          other: 'Modelo {modelo} {period} {filing_year}: {invoice_count} facturas
+            recibidas con retención están pagadas solo en parte, así que se declara
+            solo la parte pagada. Calcula el modelo para ver las facturas.'
         received_invoice_retencion_help: 'JSON `InvoiceWithholdingEvidenceRequest`:
           una asignación de retención de una factura recibida, con su prueba de pago
           o de exigibilidad. Una asignación por comando; el valor del campo `scheme`
@@ -4891,9 +4898,10 @@ cli:
       applicability_evidence_disagreement: Tu respuesta en el perfil y tus facturas
         registradas no coinciden sobre si estas obligaciones aplican; las filas siguen
         visibles hasta que corrijas una de las dos.
-      art109_activity_income_withholding_ge_70pct_unset: En tu perfil aún no consta
-        si al menos el 70% de los ingresos de tu actividad empresarial o profesional
-        están sujetos a retención.
+      art109_activity_income_withholding_ge_70pct_unset: En tu perfil aún no consta,
+        para cada ejercicio mostrado, si al menos el 70 % de los ingresos de actividad
+        del año anterior estuvo sujeto a retención. Sin la respuesta de ese ejercicio,
+        el Modelo 130 queda sin decidir.
       bienes_extranjero_unset: En tu perfil aún no consta si tus bienes y derechos
         situados en el extranjero superan el umbral de declaración.
       censo_enrolment_unverified: No se ha verificado el alta en el censo

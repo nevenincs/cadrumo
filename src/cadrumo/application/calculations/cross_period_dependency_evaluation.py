@@ -19,6 +19,7 @@ from ...domain.calculations.registry.relations import (
     source_presence_gaps,
 )
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
+from ...domain.calculations.registry.unshown_casilla_derivation import settled_unshown_casilla
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
 from ...domain.modelos.filing_kind_evidence import (
@@ -325,9 +326,10 @@ def declared_source_blockers(
     """Return the presence and filing-kind blockers of one source observation.
 
     A declared source casilla counts as present when it was observed or when the
-    shared complementaria-only predicate proves it zero for an admitted original.
-    A proven zero satisfies presence only; every other clean-state requirement
-    still applies to the source filing.
+    shared complementaria-only predicate proves it zero for an admitted original,
+    or when the edition the return was filed under settles it from the boxes the
+    return does show. Either satisfies presence only; every other clean-state
+    requirement still applies to the source filing.
     """
     values = payload.observation.casilla_values
     evidence = source_filing_kind_evidence(payload, operation=operation)
@@ -343,6 +345,7 @@ def declared_source_blockers(
         if outcome is ComplementariaOnlySourceOutcome.PROVEN_ZERO:
             present.add(casilla_id)
         contradicted = contradicted or outcome is ComplementariaOnlySourceOutcome.CONTRADICTED
+    present.update(_settled_by_design(requirement, payload, operation=operation, present=present))
     reads_complementaria_only = bool(set(requirement.source_casilla_ids) & evidence.complementaria_only_casilla_ids)
     disagreement = evidence.filing_kind.unknown_reason is FilingKindUnknownReason.DISAGREEMENT
     blockers: list[CrossPeriodCleanStateBlocker] = []
@@ -356,6 +359,37 @@ def declared_source_blockers(
     if contradicted or (disagreement and reads_complementaria_only):
         blockers.append(CrossPeriodCleanStateBlocker.FILING_KIND_DISAGREEMENT)
     return blockers
+
+
+def _settled_by_design(
+    requirement: CrossPeriodDependencyRequirement,
+    payload: ObservationPayload,
+    *,
+    operation: PinnedAuthorityOperation,
+    present: set[CasillaId],
+) -> set[CasillaId]:
+    """The mandatory casillas the return leaves unshown and its own edition settles, as the carry reads them."""
+    unshown = set(requirement.enforced_source_casilla_ids) - present
+    if not unshown or _revision_carry_check(
+        payload.stamped_revision_id,
+        requirement.source_modelo,
+        requirement.filing_year,
+        requirement.period,
+        operation=operation,
+    ):
+        return set()
+    edition = operation.revision(requirement.source_modelo, payload.stamped_revision_id)
+    return {
+        casilla_id
+        for casilla_id in unshown
+        if settled_unshown_casilla(
+            edition,
+            payload.observation.casilla_values,
+            casilla_id,
+            positive_part_only=casilla_id in requirement.positive_part_casilla_ids,
+        )
+        is not None
+    }
 
 
 def _member_observation_values(

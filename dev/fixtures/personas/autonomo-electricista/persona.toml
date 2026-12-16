@@ -59,7 +59,6 @@ as_of = { year = "horizon", month = 2, day = 16 }
 "pays-professionals-with-retencion" = false
 "pays-rent-with-retencion" = false
 "pays-capital-income-with-retencion" = false
-"art109-activity-income-withholding-ge-70pct" = false
 "irpf-estimation-regime" = "directa_normal"
 "irpf-codigo-comercio-accounting" = true
 "does-intracomunitario" = false
@@ -89,6 +88,11 @@ statement = "La actividad de instalaciones eléctricas no mantuvo existencias en
 [[elections]]
 question = "irpf-activity-income-imputation-criterion"
 value = "devengo"
+year = "horizon-1"
+
+[[elections]]
+question = "art109-activity-income-withholding-ge-70pct"
+value = "false"
 year = "horizon-1"
 
 # Single, with no descendants and no ascendants in his care: both families are

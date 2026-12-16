@@ -28,6 +28,7 @@ from ..workflow.profile_health import ProfileHealthStatus
 from .commands import PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH, PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH
 from .family_question import ProfileViewFamilyQuestionItem
 from .family_rows import ProfileViewFamilyDraftItem, ProfileViewFamilyGroupItem, ProfileViewFamilyRowItem
+from .field_help import ProfileFieldEjercicioStatement
 from .overview import ProfileFieldView
 from .question_view import ProfileViewQuestionItem
 
@@ -169,6 +170,12 @@ class ProfileViewFactItem(BaseModel):
     kind: Literal["fact"] = "fact"
     path: str
     value: str
+    statements: tuple[ProfileFieldEjercicioStatement, ...] = Field(
+        default=(),
+        exclude_if=lambda statements: not statements,
+        description="What a fact stated per ejercicio says for each one, in ejercicio order; value is then only the "
+        "latest of them. Omitted for a fact that states no ejercicio.",
+    )
 
 
 class ProfileViewEvidenceValue(BaseModel):

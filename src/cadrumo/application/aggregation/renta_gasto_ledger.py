@@ -126,6 +126,7 @@ from .renta_imputation import (
     impute_ledger_row,
     read_rows_touching_window,
     received_invoice_reference,
+    touched_imputation_years,
 )
 from .renta_income_diagnostics import received_rectificativa_reading
 from .renta_ledger import (
@@ -256,6 +257,8 @@ class RentaGastoLedgerAggregation(
     """
 
     out_of_window_summary: OutOfWindowTransactionSummary | None = None
+    imputation_years: tuple[int, ...] = ()
+    """The ejercicios whose criterion placed the rows with a known accrual; empty when no criterion was read."""
     advisories: tuple[RentaExpenseAdvisory, ...] = ()
     """Rows that keep their figure under a reading of the law the operator should review."""
 
@@ -303,6 +306,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
     # reported uniformly as ``OUTSIDE_PERIOD``.
     window = cumulative_year_to_date_window(period)
     left_out: OutOfWindowTransactionSummary | None = None
+    imputation_years: tuple[int, ...] = ()
     if criteria is None or invoices is None:
         partition = repository.partition_by_date_range(window.start, window.end, operation=operation)
         catalogue = partition.in_window
@@ -318,6 +322,14 @@ def aggregate_renta_gasto_ledger_from_repositories(
             end=window.end,
             criteria=criteria,
             operation=operation,
+        )
+        imputation_years = touched_imputation_years(
+            catalogue.values(),
+            lambda row: invoices.get(received_invoice_reference(row) or ""),
+            kind=InvoiceKind.RECEIVED,
+            start=window.start,
+            end=window.end,
+            authority=operation,
         )
     iva_deduction_ratio = resolve_iva_deduction_ratio(
         bucket_id=bucket_id,
@@ -354,7 +366,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
         or OutOfWindowTransactionSummary.from_index_entries(partition.out_of_window)
     )
     return result.model_copy(
-        update={"out_of_window_summary": out_of_window_summary},
+        update={"out_of_window_summary": out_of_window_summary, "imputation_years": imputation_years},
     )
 
 

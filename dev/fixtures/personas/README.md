@@ -178,7 +178,9 @@ profile schema.
 `activities` section; keys are that section's field keys. `[[elections]]` submit
 the question and its dated year companion (for
 `irpf-activity-income-imputation-criterion`, the year goes to
-`irpf-activity-income-imputation-year`).
+`irpf-activity-income-imputation-year`; for
+`art109-activity-income-withholding-ge-70pct`, the year whose Modelo 130
+payments the answer decides goes to `art109-activity-income-withholding-year`).
 
 `[[profile_rows]]` rows go through the same repeatable-row mutation, one row
 each, for any section without a block of its own (`activities` is refused

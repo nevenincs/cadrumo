@@ -304,9 +304,14 @@ wizard:
       address-postcode:
         help: Adóügyi lakcím irányítószáma
       art109-activity-income-withholding-ge-70pct:
-        help: Art. 109 fedezet - a lefedett szakmai, mezőgazdasági, állattenyésztési
-          vagy erdészeti tevékenységi jövedelem legalább 70%-a forrásadóval vagy számlára
-          történő befizetéssel terhelt
+        help: 'Art. 109 szerinti fedezet a --art109-activity-income-withholding-year
+          által megadott adóévre: az előző naptári évben a szakmai, mezőgazdasági,
+          állattenyésztési vagy erdészeti tevékenységi bevételed legalább 70%-a forrásadó
+          vagy számlára történő befizetés alá esett'
+      art109-activity-income-withholding-year:
+        help: Négyjegyű adóév (`ejercicio`), amelynek Modelo 130 befizetéseiről az
+          Art. 109 szerinti válasz dönt; a mért bevétel az előző évé. A válaszhoz
+          kötelező; a többi adóév válasza megmarad.
       bienes-extranjero-above-threshold:
         help: Külföldi vagyon meghaladja a jogszabályi küszöbértéket
       cloud-evidence-upload:
@@ -594,8 +599,14 @@ wizard:
       title: IVA
     obligations:
       art109-activity-income-withholding-ge-70pct:
-        prompt: Alkalmazandó az Art. 109 szerinti 70%-os tevékenységi jövedelemfedezeti
-          kivétel
+        prompt: Az előző naptári évben a tevékenységi bevételed legalább 70%-a forrásadó
+          alá esett (Art. 109 szerinti kivétel)?
+      art109-activity-income-withholding-year:
+        help: A mért bevétel az előző naptári évé (RIRPF art. 109). A tevékenység
+          kezdésének évében az adott év bevétele számít. A válasz csak arra az adóévre
+          kerül mentésre, a többi adóév válasza nem változik.
+        prompt: Melyik adóév Modelo 130 befizetéseiről dönt ez a válasz? Négy számjegyet
+          írj.
       bienes-extranjero-above-threshold:
         prompt: Külföldi vagyon meghaladja a jogszabályi küszöbértéket
       does-intracomunitario:
@@ -617,8 +628,8 @@ wizard:
           függetlenül. A pénzforgalmi elv (cobros y pagos) választható lehetőség,
           amelyet csak akkor használhatsz, ha nem vezetsz a Código de Comercio szerinti
           könyvvitelt (RIRPF 7. cikk 2. pont); legalább három évre köt, és az adóbevallásban
-          jelzed. Ha nem vagy biztos benne, hagyd üresen: a tevékenységi rovatok addig
-          feloldatlanok maradnak, amíg meg nem adod.'
+          jelzed. Ha üresen hagyod, a teljesítés szerinti elszámolás (devengo) érvényes,
+          mert ez a törvény általános szabálya.'
         prompt: Melyik elv szerint rendeled az adóévekhez a vállalkozói tevékenységed
           bevételeit és kiadásait? A szokásos a teljesítés szerinti elszámolás (devengo).
       irpf-activity-income-imputation-year:

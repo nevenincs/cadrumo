@@ -1,4 +1,4 @@
-"""Profile facts that elect the cash imputation criterion for activity income and expense.
+"""Profile facts that state the imputation criterion for activity income and expense.
 
 RIRPF art. 7.2 opens the cobros y pagos election only to a taxpayer in an
 estimacion directa regime who does not keep Codigo de Comercio accounting, so
@@ -30,3 +30,19 @@ def cash_criterion_facts(*years: int, estimation_regime: str = "directa_simplifi
         ):
             facts.append(UserProfileFact.model_validate({"path": path, "value": value, **window}))
     return tuple(facts)
+
+
+def conflicting_criterion_facts(*years: int) -> tuple[UserProfileFact, ...]:
+    """State both criteria for each ejercicio, which settles neither: the legal default stands only for silence."""
+    return tuple(
+        UserProfileFact.model_validate(
+            {
+                "path": "irpf.activity_income_imputation_criterion",
+                "value": criterion,
+                "valid_from": date(year, 1, 1),
+                "valid_to": date(year, 12, 31),
+            }
+        )
+        for year in years
+        for criterion in ("cobros_y_pagos", "devengo")
+    )

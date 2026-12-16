@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar
 
 from ...core.aggregation import BindingSourceKind, CalculationSourceLineageRole
+from ...core.i18n.render import tr as render
 from ...core.i18n.translatable import Translatable as tr
 from ...core.modelo import Modelo
 from ...core.period import Period
@@ -18,7 +19,12 @@ from ...domain.calculations.registry.retenciones_bindings import (
 )
 from ...domain.filing.declared_party_name_filing import PartyNameRefusals
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
-from ..calculations.m115_no_relevant_payments import is_m115_no_relevant_payment_period
+from ...domain.user_profile.labels import profile_field_label_key
+from ..calculations.m111_no_retenciones import M111_NO_RETENCIONES_PROFILE_PATH, is_m111_no_retenciones_period
+from ..calculations.m115_no_relevant_payments import (
+    M115_NO_RELEVANT_PAYMENT_PROFILE_PATH,
+    is_m115_no_relevant_payment_period,
+)
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader, InvoiceSourcePersistenceError
 from .errors import RetencionesWindowEmptyError
 from .ledger_payment_withholding import (
@@ -74,6 +80,7 @@ from .withholding_modelo_routing import annual_source_observations_modelo, invoi
 from .withholding_party_names import PerceptorReference, declare_perceptors, perceptor_name_refusal_diagnostics
 
 if TYPE_CHECKING:
+    from ...core.external_constants import OutputLanguage
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.ids import BindingId
     from ...domain.calculations.registry.schema import ModeloRevision
@@ -118,18 +125,23 @@ class RetencionesAggregationSourceResolver:
         self,
         *,
         ports: RetencionObservationPorts,
+        m111_no_retenciones_periods: frozenset[tuple[int, str]] = frozenset(),
         m115_no_relevant_payment_periods: frozenset[tuple[int, str]] = frozenset(),
         invoice_catalogue: InvoiceCatalogueReadPorts | None = None,
         filing_names: CounterpartyFilingNameReader | None = None,
     ) -> None:
         """Use the required retención-observation capability bundle.
 
+        ``m111_no_retenciones_periods`` and ``m115_no_relevant_payment_periods``
+        are the periods the profile states paid nothing subject to the modelo's
+        retención; only they let an empty window calculate, at zero.
         ``invoice_catalogue`` lets a periodic modelo read the received invoices
         that state a retención beside the stored allocations; without it only
         the store is read. ``filing_names`` is absent where no record naming a
         perceptor is built; no name slot is then filled and none is reported.
         """
         self._ports = ports
+        self._m111_no_retenciones_periods = m111_no_retenciones_periods
         self._m115_no_relevant_payment_periods = m115_no_relevant_payment_periods
         self._invoice_catalogue = invoice_catalogue
         self._filing_names = filing_names
@@ -309,7 +321,7 @@ class RetencionesAggregationSourceResolver:
 
         The window is refused when it holds no stored or invoice-stated
         retención, no finding about one, no paid prize awaiting capture, and is
-        not an attested Modelo 115 period without relevant payments. A store
+        not a period the profile states paid nothing subject to it. A store
         that cannot be read is not judged here: :meth:`resolve` reports it as
         degraded.
         """
@@ -322,7 +334,7 @@ class RetencionesAggregationSourceResolver:
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS):
             return None
-        if stored is None or stored or self._m115_attested(context):
+        if stored is None or stored or self._attested_empty_profile_path(context) is not None:
             return None
         # Each reading is taken only while the window can still be empty, so a held invoice spares the prize read.
         movements = self._movements_read_once()
@@ -352,14 +364,62 @@ class RetencionesAggregationSourceResolver:
             None if self._invoice_catalogue is None else _MovementsReadOnce(self._invoice_catalogue.transaction_reader)
         )
 
-    def _m115_attested(self, context: CalculationSourceContext) -> bool:
-        """Report whether ``context`` is a Modelo 115 period attested to have no relevant payment."""
-        return context.modelo == form_for_role(
+    def _attested_empty_profile_path(self, context: CalculationSourceContext) -> str | None:
+        """Return the profile detail stating ``context``'s period paid nothing subject to its retención, or ``None``."""
+        if is_m111_no_retenciones_period(
+            source_modelo=context.modelo,
+            filing_year=context.filing_year,
+            period_token=context.period.registry_token,
+            attested_periods=self._m111_no_retenciones_periods,
+            operation=context.operation,
+        ):
+            return M111_NO_RETENCIONES_PROFILE_PATH
+        if context.modelo == form_for_role(
             "withholding.lease_periodic", authority=context.operation
         ) and is_m115_no_relevant_payment_period(
             filing_year=context.filing_year,
             period_token=context.period.registry_token,
             attested_periods=self._m115_no_relevant_payment_periods,
+        ):
+            return M115_NO_RELEVANT_PAYMENT_PROFILE_PATH
+        return None
+
+    def _attested_empty_resolution(
+        self, context: CalculationSourceContext, profile_path: str
+    ) -> CalculationSourceResolution:
+        """Materialise the zero the profile detail at ``profile_path`` proves, resting its provenance on that detail."""
+        with source_context_operation(context) as operation:
+            aggregation = self.aggregate(context.modelo, (), period=context.period, operation=operation)
+            try:
+                rows, name_diagnostics = self._row_values_and_name_diagnostics(
+                    context, aggregation, operation=operation
+                )
+            except InvoiceSourcePersistenceError as exc:
+                return self._degraded(exc)
+        source_ref = f"profile:{context.bucket_id}:{profile_path}:{context.filing_year}:{context.period.registry_token}"
+        return CalculationSourceResolution(
+            resolver_id=self.resolver_id,
+            owned_sources=self.owned_sources,
+            binding_values=resolve_retenciones_aggregation_binding_values(
+                context.revision, aggregation, authority=context.operation
+            ),
+            row_binding_values=rows,
+            diagnostics=(
+                *name_diagnostics,
+                _attested_empty_diagnostic(self.resolver_id, context, source_ref=source_ref),
+            ),
+            provenance=(
+                CalculationSourceProvenance(
+                    resolver_id=self.resolver_id,
+                    resolved_binding_source=BindingSourceKind.RETENCIONES_AGGREGATION,
+                    contributor_source_kind=BindingSourceKind.RETENCIONES_AGGREGATION.value,
+                    contributor_binding_source=BindingSourceKind.RETENCIONES_AGGREGATION,
+                    lineage_role=CalculationSourceLineageRole.PRIMARY,
+                    source_ref=source_ref,
+                    parent_source_ref=None,
+                    terminal_origin=TerminalOriginClass.PROFILE_FIELD,
+                ),
+            ),
         )
 
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
@@ -409,36 +469,9 @@ class RetencionesAggregationSourceResolver:
                 diagnostics=findings,
             )
         if not observations:
-            if self._m115_attested(context):
-                with source_context_operation(context) as operation:
-                    aggregation = self.aggregate(context.modelo, (), period=context.period, operation=operation)
-                    try:
-                        attested_rows, attested_name_diagnostics = self._row_values_and_name_diagnostics(
-                            context, aggregation, operation=operation
-                        )
-                    except InvoiceSourcePersistenceError as exc:
-                        return self._degraded(exc)
-                return CalculationSourceResolution(
-                    resolver_id=self.resolver_id,
-                    owned_sources=self.owned_sources,
-                    binding_values=resolve_retenciones_aggregation_binding_values(
-                        context.revision, aggregation, authority=context.operation
-                    ),
-                    row_binding_values=attested_rows,
-                    diagnostics=(
-                        *attested_name_diagnostics,
-                        CalculationSourceDiagnostic(
-                            reason="source_issue",
-                            source_kind="retenciones_aggregation",
-                            resolver_id=self.resolver_id,
-                            message=(
-                                f"Modelo 115 {context.filing_year} {context.period.registry_token} has an explicit "
-                                "no-relevant-payment attestation; its retention values are materialised as zero. "
-                                "This is local preparation evidence, not AEAT submission evidence."
-                            ),
-                        ),
-                    ),
-                )
+            profile_path = self._attested_empty_profile_path(context)
+            if profile_path is not None:
+                return self._attested_empty_resolution(context, profile_path)
             raise _empty_window_refusal(context)
         with source_context_operation(context) as operation:
             aggregation = self.aggregate(
@@ -514,29 +547,37 @@ def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindo
     """Refuse a withholding period that holds no retención, offering the profile detail that records none.
 
     Modelo 111 and Modelo 115 each have a profile detail saying the period paid
-    nothing subject to retención; a period recorded there is never filed blank,
-    so it is the door. Any other withholding modelo has no such detail, and its
+    nothing subject to retención, and a period recorded there calculates at zero,
+    so it is the door: the words name that question and the answer it takes for
+    this period. Any other withholding modelo has no such detail, and its
     words say only what is missing.
     """
-    from ..calculations.m111_no_retenciones import M111_NO_RETENCIONES_PROFILE_PATH
-    from ..calculations.m115_no_relevant_payments import M115_NO_RELEVANT_PAYMENT_PROFILE_PATH
     from ..modelo.work_form_wording import period_words
     from ..operations.error_detail import served_words_language
 
     modelo = str(context.modelo)
-    period = period_words(context.period, served_words_language())
+    language = served_words_language()
+    period = period_words(context.period, language)
     if context.modelo == form_for_role("withholding.work_periodic", authority=context.operation):
         return _refusal_with_words(
             tr("application.aggregation.retenciones.window_empty_work"),
             source=context,
-            context={"modelo": modelo, "period": period},
+            context={
+                "modelo": modelo,
+                "period": period,
+                **_attestation_question(context, M111_NO_RETENCIONES_PROFILE_PATH, language),
+            },
             profile_path=M111_NO_RETENCIONES_PROFILE_PATH,
         )
     if context.modelo == form_for_role("withholding.lease_periodic", authority=context.operation):
         return _refusal_with_words(
             tr("application.aggregation.retenciones.window_empty_lease"),
             source=context,
-            context={"modelo": modelo, "period": period},
+            context={
+                "modelo": modelo,
+                "period": period,
+                **_attestation_question(context, M115_NO_RELEVANT_PAYMENT_PROFILE_PATH, language),
+            },
             profile_path=M115_NO_RELEVANT_PAYMENT_PROFILE_PATH,
         )
     return _refusal_with_words(
@@ -545,6 +586,19 @@ def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindo
         context={"modelo": modelo, "period": period},
         profile_path=None,
     )
+
+
+def _attestation_question(
+    context: CalculationSourceContext, profile_path: str, language: OutputLanguage
+) -> dict[str, str]:
+    """Name the profile question at ``profile_path`` and the answer that states ``context``'s period paid nothing."""
+    section, _, field = profile_path.partition(".")
+    label_key = profile_field_label_key(section, field)
+    return {
+        "question": render(label_key, locale=language.value),
+        "answer": f"{context.filing_year}:{context.period.registry_token}",
+        "profile_path": profile_path,
+    }
 
 
 def _refusal_with_words(
@@ -592,15 +646,75 @@ _FINDING_SENTENCES = {
     ),
     ReceivedInvoiceWithholdingFindingKind.INVOICE_INCOMPLETE: CalculationNoteSentence.WITHHOLDING_INVOICE_INCOMPLETE,
 }
-"""The sentence that states each reason a received invoice's retención reaches no declaration."""
+"""The sentence that states each reason a received invoice's whole retención reaches no declaration."""
+
+
+def _attested_empty_diagnostic(
+    resolver_id: str, context: CalculationSourceContext, *, source_ref: str
+) -> CalculationSourceDiagnostic:
+    """Say the zero rests on the profile's statement, and that no return is due for such a period.
+
+    RIRPF art. 108.1: no negative return is presented for a period in which no
+    income subject to retención was paid.
+    """
+    return CalculationSourceDiagnostic(
+        reason="withholding_period_attested_empty",
+        source_kind="retenciones_aggregation",
+        resolver_id=resolver_id,
+        source_ref=source_ref,
+        message=(
+            f"Modelo {context.modelo} {context.filing_year} {context.period.registry_token} has an explicit "
+            "no-relevant-payment attestation; its retention values are materialised as zero. "
+            "This is local preparation evidence, not AEAT submission evidence."
+        ),
+        fact=CalculationNoteFact.of(
+            CalculationNoteSentence.WITHHOLDING_PERIOD_ATTESTED_EMPTY,
+            modelo=str(context.modelo),
+            start=context.period.start_date.isoformat(),
+            end=context.period.end_date.isoformat(),
+        ),
+        legal_refs=("rd-439-2007:art-108",),
+    )
+
+
+def _partly_paid_diagnostic(
+    resolver_id: str, finding: ReceivedInvoiceWithholdingFinding
+) -> CalculationSourceDiagnostic:
+    """Name an invoice declared in proportion to its payments, with the share declared and the share left out.
+
+    The figure is right for the payments recorded (RIRPF art. 78), so nothing is
+    held back; a payment the person made and did not link is what this reveals.
+    """
+    return CalculationSourceDiagnostic(
+        reason="withholding_invoice_partly_paid",
+        source_kind="retenciones_aggregation",
+        resolver_id=resolver_id,
+        source_ref=f"invoice:{finding.invoice_id}",
+        message=(
+            f"received invoice {finding.invoice_id} is partly paid: {finding.recognised_retencion} of its "
+            f"{finding.retencion} retención is declared in this period and {finding.outstanding_retencion} is "
+            "recognised by no payment yet"
+        ),
+        fact=CalculationNoteFact.of(
+            CalculationNoteSentence.WITHHOLDING_INVOICE_PARTLY_PAID,
+            invoice=finding.invoice_number,
+            counterparty=finding.counterparty_name,
+            amount=finding.retencion,
+            paid=finding.recognised_retencion,
+            remainder=finding.outstanding_retencion,
+        ),
+    )
 
 
 def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFinding) -> CalculationSourceDiagnostic:
     """Hold back the declaration on a received invoice whose stated retención it cannot place.
 
     The retención was recorded, so completing the declaration without it would
-    under-declare; the note names the invoice so the person can put it right.
+    under-declare; the note names the invoice so the person can put it right. A
+    partly paid invoice is declared in proportion, so it is only named.
     """
+    if finding.kind is ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID:
+        return _partly_paid_diagnostic(resolver_id, finding)
     return CalculationSourceDiagnostic(
         reason="source_domain_not_ready",
         source_kind="retenciones_aggregation",

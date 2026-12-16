@@ -50,7 +50,6 @@ as_of = { year = "horizon", month = 2, day = 16 }
 "pays-professionals-with-retencion" = false
 "pays-rent-with-retencion" = false
 "pays-capital-income-with-retencion" = false
-"art109-activity-income-withholding-ge-70pct" = false
 "irpf-estimation-regime" = "directa_simplificada"
 "irpf-codigo-comercio-accounting" = false
 "does-intracomunitario" = false
@@ -84,6 +83,11 @@ purchases = ["MIN-COM-1", "MIN-COM-2", "MIN-COM-3", "MIN-COM-4"]
 [[elections]]
 question = "irpf-activity-income-imputation-criterion"
 value = "devengo"
+year = "horizon-1"
+
+[[elections]]
+question = "art109-activity-income-withholding-ge-70pct"
+value = "false"
 year = "horizon-1"
 
 # The previous year's Renta as the AEAT holds it: her justificante and the filed

@@ -16,7 +16,7 @@ from ...core.config import Settings
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.secure_object_write import SecureObjectWriteUnit
-from ...core.time.clock import MADRID_TZ
+from ...core.time.clock import MADRID_TZ, today_madrid
 from ...core.time.clock import now as clock_utc_now
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
@@ -92,6 +92,7 @@ from .verification_report_facts import (
     verification_sources_digest,
 )
 from .verification_repository_ports import VerificationRepositoryBundle
+from .work_create_policy import work_profile_as_of
 from .work_lifecycle import RevisionParentOperation, require_revision_parent_active
 from .workflow_gate import build_revision_workflow_engine, run_revision_workflow_gate
 
@@ -312,7 +313,10 @@ def verify_modelo_revision_with_preconditions(
 
     checked_profile = _prepare_verification_profile(target, work_unit, repos, operation)
     taxpayer = taxpayer_profile_from_record(
-        checked_profile.record, schema=operation.profile_schema(), authority=operation
+        checked_profile.record,
+        schema=operation.profile_schema(),
+        as_of=work_profile_as_of(work_unit.period, today=today_madrid()),
+        authority=operation,
     )
 
     inputs = _VerificationInputs(
@@ -604,7 +608,10 @@ def _refresh_grant_profile(
     if fresh_profile.record == checked_profile.record:
         return inputs, fresh_profile
     taxpayer = taxpayer_profile_from_record(
-        fresh_profile.record, schema=operation.profile_schema(), authority=operation
+        fresh_profile.record,
+        schema=operation.profile_schema(),
+        as_of=work_profile_as_of(work_unit.period, today=today_madrid()),
+        authority=operation,
     )
     return replace(inputs, workflow_profile=taxpayer), fresh_profile
 

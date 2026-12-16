@@ -1626,6 +1626,8 @@ errors:
       a leer el objetivo de trabajo e inténtalo de nuevo.
     modelo_work_discard_approval_stale: La unidad de trabajo cambió después de aprobarse
       el descarte; revísela y apruebe de nuevo.
+    modelo_work_not_calculated: El Modelo %{modelo} de %{period} aún no tiene ningún
+      cálculo. Calcúlalo primero; si el cálculo se rechazó, corrige antes lo que indicaba.
     modelo_work_period_token: Periodo de modelo no válido.
     modelo_work_registry_year_mismatch: La revisión de registro seleccionada no cubre
       el ejercicio fiscal solicitado.

@@ -127,6 +127,15 @@ CalculationSourceDiagnosticReason = Literal[
     # never reach filing grade unattended, and a shared advisory reason cannot
     # be told apart from the advisories that legitimately pass.
     "withholding_detail_absent",
+    # A withholding period the profile states paid nothing subject to retención, so
+    # its zero rests on that statement. Nothing is missing, unlike "source_issue";
+    # the note says the zero's basis and that no return is presented for it.
+    "withholding_period_attested_empty",
+    # A received invoice whose linked payments cover part of it, so its retención
+    # is declared in that proportion. The figure is complete for the payments
+    # recorded; the note names the invoice and the share left out, because a
+    # payment never linked looks exactly like one not yet made.
+    "withholding_invoice_partly_paid",
     # A Spanish declarado's CÓDIGO PROVINCIA on a Modelo 347 record, which the
     # 2025 design fills from its domicilio fiscal and the invoices record only
     # inside free-text addresses. Its own reason, naming the counterparts and the
@@ -405,6 +414,10 @@ CalculationSourceDiagnosticReason = Literal[
     # that figure. The amount is left out and disclosed, and the declaration is not stopped,
     # since leaving a reduction out cannot lower the instalment.
     "prior_value_not_applied",
+    # An earlier period of this ejercicio is not filed, so its figures were read from its own
+    # latest calculation. The declaration is calculated; checking, exporting and recording wait
+    # until that period is filed and this one is calculated again from what was filed.
+    "prior_period_unfiled",
     # An income family the taxpayer has (ledger rows classified to it, or a profile
     # that declares it) and the application has no calculator for yet. Distinct from
     # "unrouted_observation", whose remedy is to reclassify the row so a binding takes

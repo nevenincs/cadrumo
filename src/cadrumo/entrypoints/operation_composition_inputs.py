@@ -195,7 +195,10 @@ def build_export_cited_values_reader(
     The workbench read binds it, and so does every read that states whether an exported file still matches.
     """
     from ..application.modelo.export_cited_values import current_export_cited_values_digest
-    from ..application.modelo.operation_shared import resolve_active_workflow_profile
+    from ..application.modelo.operation_shared import (
+        resolve_active_workflow_profile,
+        resolve_work_unit_workflow_profile,
+    )
     from ..core.errors.hierarchy import CadrumoError
     from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
     from .adapter_composition_ports import build_modelo_export_ports
@@ -205,7 +208,18 @@ def build_export_cited_values_reader(
     ) -> str | None:
         with validating_governed_facts(operation):
             try:
-                profile = resolve_active_workflow_profile(operation)
+                ports = build_modelo_export_ports(
+                    bucket_id=bucket_id,
+                    m303_rectificativa_taxpayer_tax_id=resolve_active_workflow_profile(operation).tax_id,
+                    operation=operation,
+                    objects=objects,
+                )
+                profile = resolve_work_unit_workflow_profile(
+                    resolve_active_workflow_profile,
+                    revision.work_unit_id,
+                    work_unit_repository=ports.work_unit,
+                    operation=operation,
+                )
             except CadrumoError:
                 return None
             return current_export_cited_values_digest(
@@ -214,12 +228,7 @@ def build_export_cited_values_reader(
                 exported_at,
                 actor,
                 workflow_profile=profile,
-                export_ports=build_modelo_export_ports(
-                    bucket_id=bucket_id,
-                    m303_rectificativa_taxpayer_tax_id=profile.tax_id,
-                    operation=operation,
-                    objects=objects,
-                ),
+                export_ports=ports,
                 operation=operation,
             )
 

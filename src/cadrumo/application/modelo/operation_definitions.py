@@ -81,6 +81,7 @@ from .operation_shared import (
     require_owning_work_unit_subject,
     resolve_active_workflow_profile,
     resolve_modelo_work_unit_refresh_target,
+    resolve_work_unit_workflow_profile,
 )
 from .profile_signing_key_ports import ProfileSigningKeypairCapabilityFactory
 from .verification_actions import verify_modelo_revision_with_preconditions
@@ -465,7 +466,12 @@ class ModeloWorkVerifyExecutor:
                 active_bucket_id=active_bucket_id,
                 work_unit_repository=repositories.work_unit,
             )
-            profile = self._profile_resolver(operation)
+            profile = resolve_work_unit_workflow_profile(
+                self._profile_resolver,
+                None if revision is None else revision.work_unit_id,
+                work_unit_repository=repositories.work_unit,
+                operation=operation,
+            )
             return _lifecycle_advisories(
                 request.payload.calculation_revision_id,
                 calculation_repository=repositories.calculation,
@@ -671,7 +677,12 @@ class ModeloWorkFileExecutor:
                 active_bucket_id=active_bucket_id,
                 work_unit_repository=filing_ports.work_unit_repository,
             )
-            profile = self._profile_resolver(context.authority_operation)
+            profile = resolve_work_unit_workflow_profile(
+                self._profile_resolver,
+                None if revision is None else revision.work_unit_id,
+                work_unit_repository=filing_ports.work_unit_repository,
+                operation=context.authority_operation,
+            )
             return profile, _lifecycle_advisories(
                 payload.approval.calculation_revision_id,
                 calculation_repository=filing_ports.calculation_repository,

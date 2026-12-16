@@ -17,7 +17,7 @@ from ...application.ledger.counterparty_operation import (
 )
 from ...application.operations.public_scalar import PublicDecimal
 from ...application.user_profile.profile_record_repository import ProfileRecordRepository
-from ...application.wizard.imputation_election import YEAR_QUESTION_ID
+from ...application.wizard.imputation_election import year_question_id
 from ...domain.iva.schema import InvoiceKind
 from ...domain.user_profile.values import UserProfileRecord, compose_legal_full_name
 from ...tests.persona_types import (
@@ -94,11 +94,13 @@ def identity_text(persona: Persona, reference: IdentityRef) -> str:
 def patch_answers(persona: Persona, envelope: YearEnvelope) -> tuple[tuple[str, str], ...]:
     """Every wizard answer the persona's patch submits: its ``[profile]`` answers, then its elections and their year."""
     answers = [(answer.question_id, submitted_answer(persona, answer.value, envelope)) for answer in persona.profile]
-    years = {str(election.year.resolve(envelope)) for election in persona.elections}
-    if len(years) > 1:
-        raise PersonaMaterialisationError(f"{persona.id}: one patch states one election year, found {sorted(years)}")
-    answers.extend((election.question, election.value) for election in persona.elections)
-    answers.extend((YEAR_QUESTION_ID, year) for year in years)
+    years: dict[str, str] = {}
+    for election in persona.elections:
+        year_question, year = year_question_id(election.question), str(election.year.resolve(envelope))
+        if years.setdefault(year_question, year) != year:
+            raise PersonaMaterialisationError(f"{persona.id}: one patch states one year for {year_question}")
+        answers.append((election.question, election.value))
+    answers.extend(years.items())
     return tuple(answers)
 
 

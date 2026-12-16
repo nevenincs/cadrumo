@@ -40,15 +40,15 @@ application:
         no payment in the period that carried one is recorded. Record the received
         invoice and its payment. Nothing has been saved.'
       window_empty_lease: 'There is no withholding to declare on Modelo %{modelo}
-        for %{period}: no rent payment in the period that carried one is recorded.
-        If you paid rent on business premises with withholding, record the received
-        invoice and its payment; if there were none, say in your profile that this
-        period had no rent payments with withholding. Nothing has been saved.'
+        for %{period}: no rent payment in the period is recorded as bearing any. If
+        you paid rent for business premises with withholding, record the received
+        invoice and its payment. If you paid none, add %{answer} to “%{question}”
+        in your profile. Nothing was saved.'
       window_empty_work: 'There is no withholding to declare on Modelo %{modelo} for
-        %{period}: no payment in the period that carried one is recorded. If you paid
+        %{period}: no payment in the period is recorded as bearing any. If you paid
         professionals or employees with withholding, record the received invoice and
-        its payment; if there were none, say in your profile that this period had
-        no withholding. Nothing has been saved.'
+        its payment. If you paid nothing subject to withholding, add %{answer} to
+        “%{question}” in your profile. Nothing was saved.'
   auth:
     acquisition_lock:
       errors:
@@ -2204,6 +2204,13 @@ application:
         what: You recorded an earlier quarter as filed, but box {box} does not deduct
           what you paid then.
         what_to_do: Enter what you paid in earlier quarters in box {box}.
+      prior_period_unfiled:
+        what: An earlier period of this tax year is not filed yet, so its figures
+          were read from its latest calculation. This declaration is calculated, but
+          it cannot be checked, exported or recorded as filed until that period is
+          filed.
+        what_to_do: File the earlier period, record it as filed and calculate this
+          declaration again.
       prior_value_not_applied:
         what: A reduction that depends on a figure of an earlier return was not applied,
           because that figure is not on record; the result was worked out without
@@ -2339,6 +2346,18 @@ application:
           is shown without support.
         what_to_do: Add the detail records for the year in your records, then calculate
           again.
+      withholding_invoice_partly_paid:
+        what: A received invoice with withholding is only partly paid, so this return
+          includes only the share of its withholding that matches what was paid.
+        what_to_do: 'If you have already paid the rest, link that payment to the invoice
+          and calculate again. If not, there is nothing to do: the rest is declared
+          when you pay it.'
+      withholding_period_attested_empty:
+        what: Your profile says you paid nothing subject to this withholding in this
+          period, so the figures are zero.
+        what_to_do: 'Do not file this return: none is due when nothing subject to
+          withholding was paid. If you did pay something, remove the period from your
+          profile, record the invoice and its payment, and calculate again.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: its depreciation charge could not be worked
         out, so it is not included.'
@@ -2504,6 +2523,8 @@ application:
         and recording wait until this year''s texts confirm it.'
       prior_filing_unrecorded: To calculate box {box}, record your Modelo {modelo}
         for {year}.
+      prior_period_read_from_calculation: Modelo {modelo} for the {period} is not
+        recorded as filed; its latest calculation was used.
       prior_value_not_applied: The reduction in box {box} was not applied because
         {figure} for {year} is missing, as your Modelo {modelo} for that year states
         it; the result was worked out without it. State that figure, or record that
@@ -2689,6 +2710,9 @@ application:
         states a withholding of {amount}, but its issuer is not resident in Spain,
         so that withholding is not declared on this modelo. Check the invoice's country
         and NIF.
+      withholding_invoice_partly_paid: Received invoice {invoice} from {counterparty}
+        bears withholding of {amount}. This period declares {paid}, and {remainder}
+        has no linked payment yet.
       withholding_invoice_rate_unrecognised: Received invoice {invoice} from {counterparty}
         states a withholding of {amount} that matches no activity withholding rate.
         Check the invoice's base and withholding.
@@ -2699,6 +2723,8 @@ application:
         {counterparty} states a withholding of {amount} on rent that matches neither
         the general rent withholding rate nor the Ceuta/Melilla rate for its date.
         Check the invoice's base and withholding.
+      withholding_period_attested_empty: 'Modelo {modelo}, {start} to {end}: your
+        profile says no payment was subject to withholding.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: surnames and name
@@ -5680,6 +5706,9 @@ application:
         valor_catastral: Cadastral value
   wizard:
     errors:
+      art109_year_required: The Art. 109 answer is stated for one tax year. Give the
+        tax year whose Modelo 130 payments it decides in the same change, as the answer
+        %{year_question}.
       command_input_invalid: 'The profile details are invalid: %{details}'
       command_input_invalid_fallback: one or more profile fields failed validation
       create_missing_filing_baseline: 'Profile creation is missing filing identity

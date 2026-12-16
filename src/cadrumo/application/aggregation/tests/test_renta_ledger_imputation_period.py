@@ -157,21 +157,21 @@ def _resolve(
         )
 
 
-def test_an_unset_criterion_places_no_income_and_names_the_gap(operation: PinnedAuthorityOperation) -> None:
-    """With no criterion declared the invoice is in neither ejercicio, and both years say the box is unresolved."""
+def test_an_unset_criterion_places_the_income_where_it_accrued(operation: PinnedAuthorityOperation) -> None:
+    """With no election the law imputes by accrual, so the invoice is income of the earlier ejercicio only."""
     transactions, invoices = _boundary_ledger(authority=operation)
     earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
     later = _resolve(transactions, invoices, year=_LATER, operation=operation)
-    assert earlier.binding_values[_INCOME_0171] == Decimal("0")
+    assert earlier.binding_values[_INCOME_0171] == _BASE
     assert later.binding_values[_INCOME_0171] == Decimal("0")
     for resolution in (earlier, later):
-        assert _INCOME_0171 in {
+        assert _INCOME_0171 not in {
             str(item.binding_id) for item in resolution.diagnostics if item.reason == "unresolved_binding"
         }
 
 
 def test_a_zero_beside_an_invoice_accruing_in_the_year_is_not_proven(operation: PinnedAuthorityOperation) -> None:
-    """The earlier year reads zero only because the money arrived later, for income and its withholding alike."""
+    """The invoice accrues in the earlier year though its money arrived later, for income and withholding alike."""
     transactions, invoices = _boundary_ledger(authority=operation)
     earlier = _resolve(transactions, invoices, year=_EARLIER, operation=operation)
     assert earlier.value_outcomes[_INCOME_0171] is BindingValueOutcome.FROM_BEARING_ROWS

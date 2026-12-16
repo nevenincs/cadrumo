@@ -27,7 +27,7 @@ from ....domain.user_profile.setup_answers import (
     PROFILE_OUTPUT_LANGUAGE_PATH,
     SetupAnswers,
 )
-from ..imputation_election import YEAR_QUESTION_ID
+from ..imputation_election import YEAR_QUESTION_IDS
 from ..models import WizardQuestion
 from ..persistence import project_answers
 from ..widgets import POSTCODE_QUESTION_IDS
@@ -56,11 +56,11 @@ surface, and until they do, filing the modelo refuses rather than assuming.
 """
 
 
-_ANSWER_ONLY_QUESTION_IDS = frozenset({YEAR_QUESTION_ID})
+_ANSWER_ONLY_QUESTION_IDS = YEAR_QUESTION_IDS
 """Questions that scope other answers and are stored nowhere, so the table has no row for them.
 
-The imputation ejercicio dates the criterion and accounting facts it accompanies;
-persisting it as a profile value of its own would let it drift from them.
+Each ejercicio dates the facts it accompanies; persisting it as a profile value
+of its own would let it drift from them.
 """
 
 

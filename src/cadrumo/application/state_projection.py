@@ -68,8 +68,10 @@ Core types:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from functools import cache
 from typing import TYPE_CHECKING
 
 from ..core.aggregation import LEDGER_BINDING_SOURCE_KINDS, BindingSourceKind
@@ -165,8 +167,9 @@ def _taxpayer_profile_from_state(
     state: WorkflowState,
     *,
     operation: PinnedAuthorityOperation,
+    as_of: date | None = None,
 ) -> TaxpayerProfile:
-    """Project the active profile record into an :class:`TaxpayerProfile`.
+    """Project the active profile record into an :class:`TaxpayerProfile`, as of a date when one is given.
 
     Delegates to :func:`~cadrumo.application.user_profile.projections.projection_for_taxpayer`,
     the single fact-to-taxpayer projection authority, so the deadline engine
@@ -181,7 +184,11 @@ def _taxpayer_profile_from_state(
         return projection_for_taxpayer({}, authority=operation)
     # A read: an unanswered IVA question leaves the windows it decides undecided, not the projection failed.
     return projection_for_taxpayer(
-        record, schema=operation.profile_schema(), withhold_unanswered_iva_block=True, authority=operation
+        record,
+        schema=operation.profile_schema(),
+        as_of=as_of,
+        withhold_unanswered_iva_block=True,
+        authority=operation,
     )
 
 
@@ -190,6 +197,7 @@ def build_pending_obligations(
     *,
     today: date,
     operation: PinnedAuthorityOperation,
+    profile_for_period: Callable[[Period], TaxpayerProfile] | None = None,
 ) -> tuple[ProjectionObligation, ...]:
     """Compute the deadline obligations for the active profile.
 
@@ -207,12 +215,15 @@ def build_pending_obligations(
             projected.
         today: Reference date for fiscal-year selection and obligation status.
         operation: Generation-pinned authority operation.
+        profile_for_period: The profile holding the facts in force for each
+            period, so a window is judged on its own year's answers.
 
     Returns:
         The projected :class:`ProjectionObligation` records.
     """
     try:
-        schedule: Schedule = compute_obligation_schedule(DeadlineEngine(authority=operation), profile, today=today)
+        engine = DeadlineEngine(authority=operation, profile_for_period=profile_for_period)
+        schedule: Schedule = compute_obligation_schedule(engine, profile, today=today)
     except (CadrumoError, ValueError, LookupError, AttributeError):
         _log.warning(
             "deadline schedule computation failed; reporting no pending obligations",
@@ -998,10 +1009,14 @@ def _assemble_operator_state_projection(
     active_profile = build_active_profile(profile_health)
 
     if has_active_profile and include_pending_obligations:
+        profile_at = cache(lambda day: _taxpayer_profile_from_state(resolved_state, operation=operation, as_of=day))
         pending_obligations = build_pending_obligations(
             _taxpayer_profile_from_state(resolved_state, operation=operation),
             today=reference_today,
             operation=operation,
+            profile_for_period=lambda period: profile_at(
+                period.end_date if period.has_date_span() else date(period.filing_year, 12, 31)
+            ),
         )
     else:
         pending_obligations = ()

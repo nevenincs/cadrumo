@@ -8839,6 +8839,23 @@ operation:
                 esta enumeración, de modo que las comprobaciones del cargador sigan
                 sincronizadas.'
       attach:
+        batch:
+          description: Adjunta a varios movimientos justificantes que ya guardas.
+          name: Adjuntar documentos a muchos movimientos
+          request:
+            model:
+              LedgerAttachBatchRow:
+                summary: Un movimiento y el justificante guardado que hay que adjuntarle.
+              OutputLanguage:
+                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
+                  salida de la CLI y la API.
+
+
+                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
+                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
+                  al operador hay que incorporar primero el catálogo y después ampliar
+                  esta enumeración, de modo que las comprobaciones del cargador sigan
+                  sincronizadas.'
         description: Adjunta a un movimiento un justificante que ya guardas.
         name: Adjuntar un documento a un movimiento
         request:
@@ -9207,6 +9224,25 @@ operation:
           description: Muestra un documento guardado y sus datos.
           name: Ver un documento
       exclude:
+        batch:
+          description: Marca varios movimientos revisados como excluidos a propósito
+            de las declaraciones.
+          name: Excluir muchos movimientos de las declaraciones
+          request:
+            model:
+              LedgerExcludeBatchRow:
+                summary: Un movimiento que hay que marcar como revisado y excluido
+                  de las declaraciones.
+              OutputLanguage:
+                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
+                  salida de la CLI y la API.
+
+
+                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
+                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
+                  al operador hay que incorporar primero el catálogo y después ampliar
+                  esta enumeración, de modo que las comprobaciones del cargador sigan
+                  sincronizadas.'
         description: Marca un movimiento revisado como excluido a propósito de las
           declaraciones.
         name: Excluir un movimiento de las declaraciones
@@ -9835,6 +9871,24 @@ operation:
               summary: Una familia de valores que el libro, sus facturas y sus elementos
                 del inmovilizado ya declaran.
       link:
+        batch:
+          description: Vincula varios movimientos con facturas de tus registros.
+          name: Vincular muchos movimientos a facturas
+          request:
+            model:
+              LedgerLinkBatchRow:
+                summary: Un movimiento y el id exacto de la factura guardada que hay
+                  que vincularle.
+              OutputLanguage:
+                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
+                  salida de la CLI y la API.
+
+
+                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
+                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
+                  al operador hay que incorporar primero el catálogo y después ampliar
+                  esta enumeración, de modo que las comprobaciones del cargador sigan
+                  sincronizadas.'
         description: Vincula un movimiento con una factura de tus registros.
         name: Vincular un movimiento a una factura
         request:

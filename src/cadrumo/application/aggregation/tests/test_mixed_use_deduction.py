@@ -376,11 +376,14 @@ def test_a_kept_share_reaches_the_calculation_as_an_advisory_and_not_a_blocker()
     assert row.transaction_id in resolution.source_transaction_ids
 
 
-def test_a_kept_share_in_a_year_with_no_criterion_cannot_be_placed() -> None:
-    """RIRPF art. 7 picks the year, and no default stands in for an undeclared election."""
+def test_a_kept_share_with_no_document_cannot_be_placed_by_the_legal_default() -> None:
+    """RIRPF art. 7.1 imputes a year with no election by accrual, and no document states this row's accrual."""
     row = _row("asesoria_fiscal")
     resolution = _gasto_resolution(row)
-    assert {diagnostic.reason for diagnostic in resolution.diagnostics} == {"unresolved_binding"}
+    assert {diagnostic.reason for diagnostic in resolution.diagnostics} == {
+        "unresolved_binding",
+        "source_domain_not_ready",
+    }
     assert row.transaction_id not in resolution.source_transaction_ids
 
 

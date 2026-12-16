@@ -453,7 +453,7 @@ class ModeloAggregateExecutor:
     def _invoice_finding_counts(
         findings: tuple[ReceivedInvoiceWithholdingFinding, ...],
     ) -> tuple[ModeloAggregateInvoiceFindingCount, ...]:
-        """Count the held-back invoices by reason, in the reasons' declared order."""
+        """Count the reported invoices by reason, in the reasons' declared order."""
         invoices: dict[ReceivedInvoiceWithholdingFindingKind, set[str]] = {}
         for finding in findings:
             invoices.setdefault(finding.kind, set()).add(finding.invoice_id)

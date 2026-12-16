@@ -635,6 +635,8 @@
 "cli.app.modelo.aggregate.period_help": "Aggregation period token: 0A annual, 1T-4T quarters, 01-12 months.",
 "cli.app.modelo.aggregate.received_invoice_finding.one": "Modelo {modelo} {period} {filing_year}: {invoice_count} received invoice states a withholding this window cannot declare ({reason}), so its calculation is held back. Calculate the modelo to see the invoice and correct it.",
 "cli.app.modelo.aggregate.received_invoice_finding.other": "Modelo {modelo} {period} {filing_year}: {invoice_count} received invoices state a withholding this window cannot declare ({reason}), so its calculation is held back. Calculate the modelo to see each invoice and correct it.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.one": "Modelo {modelo} {period} {filing_year}: {invoice_count} received invoice with withholding is only partly paid, so only the paid share is declared. Calculate the modelo to see the invoice.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.other": "Modelo {modelo} {period} {filing_year}: {invoice_count} received invoices with withholding are only partly paid, so only the paid share is declared. Calculate the modelo to see the invoices.",
 "cli.app.modelo.aggregate.received_invoice_retencion_help": "JSON `InvoiceWithholdingEvidenceRequest`: one withholding allocation from a received invoice, with its payment or exigibility evidence. One allocation per command; the `scheme` value is a legal fact about the income recipient's activity and is never inferred from the invoice.",
 "cli.app.modelo.aggregate_help": "Aggregate the figures for one modelo and period. Counterpart and foreign-asset observations are passed as JSON options. Withholding modelos read the rows already stored for the period, after recording the one withholding from a received invoice or from a payment in your records that a command may carry.",
 "cli.app.modelo.app_help": "Inspect the modelo definitions: the catalogue of AEAT tax forms (modelos)",
@@ -2455,7 +2457,7 @@
 "cli.overview.warning.administracion_publica_unset": "Your profile does not yet record whether you are a public administration whose annual budget exceeds the threshold that makes withholding returns monthly.",
 "cli.overview.warning.aeat_evidence_conflict": "AEAT records disagree about a filed declaration",
 "cli.overview.warning.applicability_evidence_disagreement": "Your profile answer and your recorded invoices disagree on whether these obligations apply; the rows stay visible until you correct one of the two.",
-"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "Your profile does not yet record whether at least 70% of your business or professional income is subject to withholding.",
+"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "Your profile does not yet record, for each tax year shown, whether at least 70% of the previous year's activity income was subject to withholding. Without that year's answer, Modelo 130 stays undecided.",
 "cli.overview.warning.bienes_extranjero_unset": "Your profile does not yet record whether your assets and rights abroad exceed the reporting threshold.",
 "cli.overview.warning.censo_enrolment_unverified": "Census enrolment has not been verified",
 "cli.overview.warning.criterio_caja_unset": "Your profile does not yet record whether you use the special VAT cash accounting scheme.",
@@ -2560,5 +2562,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "fb9c057dd9ae7f63df117db1650c891e060354c45d3e3433ab0dbb0da4618b2d"
+"source_sha256": "218b4d666fd5e5ae526f7ee189129a6215e49b715a6d0bd9b12a6bf15e7f0c45"
 }

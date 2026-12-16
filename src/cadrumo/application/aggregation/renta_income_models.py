@@ -100,7 +100,7 @@ class RentaIncomeLedgerAggregationIssue(BaseModel):
 
     @model_validator(mode="after")
     def _cause_has_a_sentence(self) -> Self:
-        if self.unplaced_by not in {None, ImputationUnresolved.CRITERION_UNDECLARED, *RECEIPT_UNPLACED_CAUSES}:
+        if self.unplaced_by not in {None, ImputationUnresolved.CRITERION_UNSETTLED, *RECEIPT_UNPLACED_CAUSES}:
             raise ValueError("an income receipt cannot be unplaced for this cause")
         return self
 

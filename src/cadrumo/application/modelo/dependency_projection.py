@@ -34,6 +34,7 @@ class DependencyRequirementSnapshot(BaseModel):
     source_casilla_ids: tuple[CasillaId, ...] = Field(min_length=1)
     required_source_casilla_ids: tuple[CasillaId, ...] | None = None
     source_presence_groups: tuple[tuple[CasillaId, ...], ...] = ()
+    positive_part_casilla_ids: tuple[CasillaId, ...] = ()
     origin: CrossPeriodDependencyOrigin
     origin_ids: tuple[str, ...] = Field(min_length=1)
     legal_refs: tuple[LegalRefId, ...] = Field(min_length=1)

@@ -496,14 +496,14 @@ def build_overview_explain(
     # owes the modelo. It is only meaningful when the registry carries
     # deadline windows for the modelo/year.
     scheduling_rationale = _scheduling_rationale(
-        profile,
+        year_profile,
         modelo=modelo_id,
         year=resolved_year,
         engine=engine,
         operation=operation,
     )
     out_of_plazo_warning = explain_out_of_plazo_warning(
-        profile,
+        year_profile,
         modelo=modelo_id,
         year=resolved_year,
         today=reference_today,

@@ -92,6 +92,7 @@ from cadrumo.domain.modelos.filing_kind_evidence import FilingKindEvidenceBasis
 from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind, FilingDeclarationKind
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.user_profile.setup_answers import ART109_COVERAGE_PROFILE_PATH
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
@@ -326,6 +327,13 @@ def _seed_taxpayer_profile() -> None:
                 UserProfileFact(path="censo.activity_start_date", value=date(2020, 1, 1)),
                 *renta_single_taxpayer_facts(birth_date=date(1980, 3, 15)),
                 *cash_criterion_facts(YEAR),
+                # The quarters are owed: under 70 per cent of the activity income bore withholding.
+                UserProfileFact(
+                    path=ART109_COVERAGE_PROFILE_PATH,
+                    value=False,
+                    valid_from=date(YEAR, 1, 1),
+                    valid_to=date(YEAR, 12, 31),
+                ),
             )
         ),
         created_at=T0,

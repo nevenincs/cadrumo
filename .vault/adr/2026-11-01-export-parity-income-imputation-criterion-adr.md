@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#export-parity'
 date: '2026-11-01'
-modified: '2026-11-04'
+modified: '2026-12-16'
 body_schema: 'body-v2'
-body_hash: 'sha256:f98487dc67305fa46a6e1ea32a0cd3d9c024993d3fb7c6976fa34283b1a0cca6'
+body_hash: 'sha256:a35918d342cd49d987976effaec9c2d57aecd1aa757a053a99799417b91e9378'
 related:
   - "[[2026-11-01-export-parity-income-imputation-criterion-research]]"
   - "[[2026-09-27-export-parity-renta-withholding-sources-adr]]"
@@ -18,10 +18,12 @@ Accepted 2026-11-01 on the operator's rulings and the primary-source grounding r
 
 Amended 2026-11-02 (refinement of the same decision): the setup wizard does not preselect `devengo`. An unstated year stays undeclared and the person states the criterion. The implemented rule is that the window may not infer a taxpayer election, and the calculation keeps the year unresolved until the election is stated. The 2026-11-01 wording that proposed `devengo` as a preselected answer is corrected below; the absent-means-undeclared ruling itself is unchanged.
 
+Amended 2026-12-16 on the operator's ruling "Spanish law is the default so we follow Spanish law": a year with no election recorded is calculated under accrual. LIRPF art. 14.1.b and RIRPF art. 7.1 impute activity income and expenses by accrual, and cash applies only to a taxpayer who elects it (RIRPF art. 7.2). The profile still records no election the person did not state: absence stays absence in the fact, and the calculation states the legal default in its provenance. This replaces the part of the 2026-11-01 and 2026-11-02 rulings that kept such a year unresolved.
+
 ## Operator rulings 2026-11-01
 
 - The criterion is a typed profile fact (ruled earlier the same day).
-- An absent criterion fact means undeclared, never `devengo`. The 2026-11-01 recommendation also proposed `devengo` as a preselected wizard answer; the 2026-11-02 amendment replaces that part, because a preselected answer would infer an election the taxpayer has not stated.
+- An absent criterion fact means undeclared, never `devengo` (replaced for the calculation on 2026-12-16, see above; the stored fact still never reads as an election). The 2026-11-01 recommendation also proposed `devengo` as a preselected wizard answer; the 2026-11-02 amendment replaces that part, because a preselected answer would infer an election the taxpayer has not stated.
 - The four legal readings formerly left open (casilla 06 timing, year receiving change-of-criterion amounts, partial-payment withholding, three-year count) are regulated questions. The operator ruled that they are to be grounded in the norms and implemented as the norms say, not chosen. `2026-11-01-export-parity-withholding-legal-readings-research` grounds each from BOE text, DGT consultas vinculantes and TEAC doctrine, and the rules below follow it.
 - The remaining recommendations of this record were accepted. Promotion of any capped binding stays a separate operator ruling (item 9).
 
@@ -39,14 +41,14 @@ The accepted withholding-sources ADR keeps 0599 advisory until this temporal rul
 - Withholding is imputed to the same year as its income. The right to deduct it arises only on payment. When the accrual year was filed before the payment, that year is rectified through an autoliquidación rectificativa for IRPF 2024 and later. The withholding is never credited in the payment year (research, "TEAC unification doctrine"; TEAC 00/03187/2011, DGT V1429-19, V0486-14 and V1177-25).
 - Modelo 130 follows the same imputation (RIRPF arts. 79 and 110.3.a; DGT V3298-15, binding doctrine) and a withholding is deductible only once its income is paid (RIRPF art. 78.1; TEAC 00/03187/2011). The edge cases are grounded in `2026-11-01-export-parity-withholding-legal-readings-research`, Q1; the part no authority addresses is labelled advisory in item 7.
 - An invoice with no operation date documents an operation on its issue date (RD 1619/2012 art. 6.1.i). An advance-payment date is not an accrual date (research, "Accrual date").
-- The profile schema already treats operator facts as "absent means undeclared" (`src/cadrumo/_data/registry/cadrumo/user_profile/schema.toml:937`). `2026-09-23-calendar-obligations-payer-fact-declaration-state-adr` rejects defaulted answers as silent under-declaration.
-- The operator preferred accrual as the default answer on 2026-11-01; the 2026-11-02 amendment keeps accrual as the legal default in law but not as a preselected or inferred profile answer.
+- The profile schema already treats operator facts as "absent means undeclared" (`src/cadrumo/_data/registry/cadrumo/user_profile/schema.toml:937`). `2026-09-23-calendar-obligations-payer-fact-declaration-state-adr` rejects defaulted answers as silent under-declaration. Applying accrual to a year with no election defaults no answer: the profile keeps showing the year as not stated, and the rule applied is the statute's own.
+- The operator preferred accrual as the default answer on 2026-11-01; the 2026-11-02 amendment keeps accrual as the legal default in law but not as a preselected or inferred profile answer. The 2026-12-16 ruling makes the calculation apply that legal default.
 - `no-silent-under-declaration`, and the rule that absent, unknown, advisory and proven-zero stay distinct (the project's aggregation and completeness invariants).
 
 ## Considered options
 
-- **Absent means devengo.** This matches the legal default and costs no question. Rejected: a fresh or imported profile cannot see a cash-basis election made in an earlier return, so the product would silently apply the wrong criterion for up to three years. It also contradicts the schema convention and the payer-fact ruling.
-- **Absent means undeclared.** The wizard asks the criterion for the ejercicio with no answer preselected, and the person states it. Until then, only the outputs the criterion can change are held back. Chosen on the operator's 2026-11-01 ruling; the earlier variant that preselected `devengo` as the proposed answer was dropped on 2026-11-02, because preselection infers an election.
+- **Absent means no election, and the law's accrual rule applies.** Chosen on the operator's 2026-12-16 ruling. It was rejected on 2026-11-01 because a fresh or imported profile cannot see a cash-basis election made in an earlier return. That risk is now bounded two ways: the default is visible in the provenance of every calculation that used it, and it never stands against evidence of cash (item 5).
+- **Absent leaves the year unresolved.** The wizard asks the criterion for the ejercicio with no answer preselected, and the person states it. Until then, only the outputs the criterion can change are held back. Chosen on the operator's 2026-11-01 ruling and replaced on 2026-12-16: it withheld boxes the statute already settles. The wizard part stands: no answer is preselected. The earlier variant that preselected `devengo` as the proposed answer was dropped on 2026-11-02, because preselection infers an election.
 - **A per-activity criterion.** It mirrors the per-activity casilla 0169 element. Rejected: RIRPF art. 7.2.1.º makes the election cover all activities.
 - **Refuse to store a criterion change within three years.** Rejected: the profile records what the taxpayer declares, and art. 7.2.2.º forces a change when the election loses effect. A finding states the conflict without falsifying the record.
 - **Credit accrued withholding in the accrual year before payment.** Rejected by the TEAC unification criterion.
@@ -84,7 +86,7 @@ Dependencies needing an operator ruling. The open questions below gate the Steps
    - Values: `enum_values = ["devengo", "cobros_y_pagos"]`, `effective_dated = true`, one value per ejercicio, sensitivity `financial`.
    - Model selector: `irpf.activity_income_imputation_criterion`.
    - `legal_refs`: `rd-439-2007:art-7`, `ley-35-2006:art-14` and `ley-27-2014:art-11`.
-   - Ruled 2026-11-01: absent means undeclared, never `devengo`. The wizard question preselects no answer, states the ejercicio it applies to, and explains when cash basis is open; an unstated year stays undeclared and the window never infers an election. A non-interactive setup leaves the fact absent; only an interactive answer or an explicit CLI flag writes it.
+   - Absent means no election was recorded, and the year is calculated under accrual (ruled 2026-12-16). The wizard question preselects no answer, states the ejercicio it applies to, explains when cash basis is open and says that accrual applies if it is left blank; the window never shows an unstated year as an election. A non-interactive setup leaves the fact absent; only an interactive answer or an explicit CLI flag writes it.
    - The legal keys use the catalogue's article form. `ley-27-2014:art-11` exists (`src/cadrumo/_data/registry/aeat/legal/is.toml:42`); `rd-439-2007:art-7` and `ley-35-2006:art-14` are added by plan Step P02.S14 under `2026-11-01-export-parity-binding-capability-grade-adr`, and S21 reuses them.
 2. **Eligibility companion fact (P05.S21).**
    - Key: `codigo_comercio_accounting`, an optional, effective-dated boolean meaning "obliged to keep, or keeps voluntarily, accounting under the Código de Comercio" (RIRPF arts. 7.2.3.º and 68.2).
@@ -100,7 +102,7 @@ Dependencies needing an operator ruling. The open questions below gate the Steps
    - Bind 0169, 1443 and 1487 at the post-rectification storage baseline, inherited forward. No binding is placed at revisions before the baseline.
    - 0169 repeats per estimación directa activity block, and 1443 and 1487 per objetiva block. Each is a repeating binding over the same row source that enumerates its block's activities, emitting one row per activity with the one fact value, because the election covers all activities. The row count comes from the block's row source, never from the fact. Where a revision has no producer enumerating a block's activities, the binding cannot be authored and the casilla stays unresolved; whether such a producer exists for each block is a hypothesis to confirm in S21.
    - Each casilla is marked iff the fact is `cobros_y_pagos` and blank iff it is `devengo`.
-   - Absent leaves the casilla unresolved, which blocks export rather than writing blank.
+   - Absent leaves the casilla unmarked, because the year runs under accrual. It stays unresolved only for a year item 5 calls unsettled, which blocks export rather than writing blank.
    - Add `rd-439-2007:art-7` to the three casillas' `legal_refs`.
 5. **Ledger keying (P05.S22).** The rule applies to activity income and activity expenses alike, through the income ledger (`renta_income_ledger.py`) and the expense paths (`renta_gasto_ledger.py`, `renta_ledger.py`), and so to Modelo 130 casillas 01 and 02 and to the Modelo 100 activity blocks.
    - Under `cobros_y_pagos`: income, expenses and withholding are dated by receipt or payment, meaning bank `value_date`, else `booked_date`, as today.
@@ -110,7 +112,8 @@ Dependencies needing an operator ruling. The open questions below gate the Steps
      - An invoice whose date role is `ADVANCE_PAYMENT_RECEIVED` has an unresolved accrual and stays advisory.
      - An activity receipt with no linked issued invoice has an unknown accrual date. It is surfaced as advisory and excluded from the filing-grade value.
      - Receipts linked to invoices that accrue in another window serve only as payment evidence for those invoices.
-   - When the fact is absent, rows whose year and window are the same under both criteria resolve normally. Any straddling row is unresolved and names the missing fact.
+   - When the fact is absent for a year, that year runs under `devengo`, and each calculation that relied on it carries a provenance entry naming the year, LIRPF art. 14 and RIRPF art. 7. Every year a row touches follows its own election or its own default, so a January payment of a December invoice is placed by the earlier year's rule.
+   - The default does not stand, and the year is unsettled, when the profile states both criteria for it; when the profile holds a cash statement with no ejercicio and none for that year; when the filed return of that year states cash; or when an earlier cash election still binds it (item 3). Rows that are the same under both criteria still resolve. Any straddling row is unresolved, and the finding names the unsettled year, which may not be the year being calculated.
 6. **Accrued-but-unpaid withholding (P05.S22).**
    - Under `devengo`, invoice withholding is imputed to the accrual ejercicio. It enters 0599 only when a linked receipt proves payment, whatever the receipt's date.
    - Unpaid withholding is excluded from 0599 and reported as a non-blocking finding with its count and amount.
@@ -131,7 +134,7 @@ Dependencies needing an operator ruling. The open questions below gate the Steps
 9. **Promotion of 0599 (P05.S08) and of Modelo 130 casilla 06 (P05.S31).** Each capped binding has its own promotion path under `2026-11-01-export-parity-binding-capability-grade-adr`. A promotion is presented for operator ruling only when this record is accepted and the resolver has the following properties, each proven by a named test through the real resolver with independent hand-derived oracles for both criteria. They are properties of the resolver, not conditions on a taxpayer's facts, because the capability grade rejects grades that hold only under a profile condition (option E there). A taxpayer whose fact is absent, ineligible or in conflict is already caught at run time, as an unresolved value or a blocking finding.
    - It dates every contributing income, expense and withholding row by the declared criterion (items 5 and 7).
    - It credits only `DECLARED_ON_LINKED_INVOICE` withholding with payment evidence, and leaves inferred and unknown rows out (the withholding-sources record).
-   - Under an absent fact, it resolves rows that are the same under both criteria and leaves every straddling row unresolved.
+   - Under an absent fact, it applies accrual and states that default in provenance; for an unsettled year, it resolves rows that are the same under both criteria and leaves every straddling row unresolved.
    - It excludes accrued-but-unpaid withholding, and raises the rectification finding for a payment after the accrual year was filed, with a December invoice paid in January both before and after filing.
    - It excludes activity-rental rows from 0599 as `2026-11-01-export-parity-suffered-withholding-schemas-adr` section 7 sets out.
    - For casilla 06 also: it counts only withholding imputed to the window and paid by the cut-off of item 7, and applies the item 8 transitional treatment.
@@ -141,7 +144,7 @@ Dependencies needing an operator ruling. The open questions below gate the Steps
 
 ## Rationale
 
-Primary text makes accrual the default. But the product cannot know that a given taxpayer is on the default: the election from an earlier return is invisible to a fresh profile, and the three-year minimum binds the taxpayer to it. Treating absence as undeclared is the only reading that cannot silently apply the wrong criterion. It also fits the schema convention and the payer-fact ruling. Asking without a preselected answer costs one stated answer per ejercicio and never infers an election the taxpayer has not made. Holding back only straddling rows keeps most calculations usable while the fact is missing.
+Primary text makes accrual the default, and cash an election its holder must make. A year with no election is therefore settled by the statute, and withholding its boxes asked the taxpayer to restate the law. The product still cannot see an election made in an earlier return outside it, so it does not hide the default: provenance names it, the profile keeps showing the year as not stated, and any evidence of cash that the product does hold stops the default from standing. Asking without a preselected answer never infers an election the taxpayer has not made. Holding back only straddling rows keeps most calculations usable while a year is unsettled.
 
 The TEAC unification criterion is the knockout on withholding timing. It binds AEAT's gestión and rules out both crediting before payment and crediting in the payment year (research, "TEAC unification doctrine"). The Modelo 130 rule credits only paid withholding, so it never over-credits a pago a cuenta. Where the norms are silent (remittance on an unpaid invoice, the transitional quarter, the IVA and base split of a partial payment), the conservative treatment only defers a credit and is labelled advisory. The accrual-date fallback to `issued_at` comes from the invoicing regulation itself, not an assumption.
 
@@ -153,7 +156,7 @@ The TEAC unification criterion is the knockout on withholding timing. It binds A
   - Late payments surface as explicit rectifications instead of a silent shift between years.
   - 0599 and casilla 06 each gain a promotion path whose bar is a set of tested resolver properties.
 - **Costs:**
-  - Every activity taxpayer answers one question per ejercicio.
+  - A taxpayer on cash basis must record the election for each ejercicio. One who elected cash in a return the product has not seen, and records nothing, is calculated under accrual until the election is stated.
   - Unlinked receipts become advisory under accrual, so invoice linking now matters for filing.
   - The devengo population moves from receipts and payments to issued and received invoices, which changes Modelo 130 casillas 01 and 02 and the Modelo 100 activity blocks for accrual taxpayers relative to today.
   - Expense rows with no linked document and no typed accrual rule become unresolved when they straddle a window under accrual.

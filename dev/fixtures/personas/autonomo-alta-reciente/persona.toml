@@ -55,7 +55,6 @@ as_of = { year = "horizon", month = 4, day = 1 }
 "pays-professionals-with-retencion" = false
 "pays-rent-with-retencion" = false
 "pays-capital-income-with-retencion" = false
-"art109-activity-income-withholding-ge-70pct" = false
 "irpf-estimation-regime" = "directa_simplificada"
 "irpf-codigo-comercio-accounting" = false
 "does-intracomunitario" = false
@@ -71,6 +70,11 @@ tipo_actividad = "A03"
 [[elections]]
 question = "irpf-activity-income-imputation-criterion"
 value = "cobros_y_pagos"
+year = "horizon"
+
+[[elections]]
+question = "art109-activity-income-withholding-ge-70pct"
+value = "false"
 year = "horizon"
 
 # A synthetic titular account (checksum-valid, not a real bank) designated for a

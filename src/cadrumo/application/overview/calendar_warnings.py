@@ -67,13 +67,14 @@ _PROFILE_EDIT_ACTION_ID = "operator.profile.edit"
 #: applies to, so the gating key is the profile's own residency selector.
 _FISCAL_RESIDENCY_PROFILE_KEY = "taxpayer.fiscal_residency"
 
+#: The art. 109 answer decides one ejercicio's payments, so an answer for one year leaves the others open.
+_ART109_COVERAGE_PROFILE_KEY: Final = "art109_activity_income_withholding_ge_70pct"
+
 PROFILE_FIELD_WARNING_LOCALE_KEYS: MappingProxyType[str, str] = MappingProxyType(
     {
         "has_employees": "cli.overview.warning.has_employees_unset",
         "pays_professionals_with_retencion": "cli.overview.warning.retencion_profesionales_unset",
-        "art109_activity_income_withholding_ge_70pct": (
-            "cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset"
-        ),
+        _ART109_COVERAGE_PROFILE_KEY: ("cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset"),
         "pays_rent_with_retencion": "cli.overview.warning.retencion_arrendamientos_unset",
         "pays_capital_income_with_retencion": "cli.overview.warning.retencion_capital_unset",
         "pays_non_resident_income_with_retencion": "cli.overview.warning.retencion_no_residentes_unset",
@@ -616,12 +617,13 @@ def calendar_iva_block_unanswered_warnings(
     monthly, is named only while it leaves a window undecided. A path another
     warning already names is not repeated, and a yes/no fact of the profile
     itself is left to the profile-completeness warnings, which name it from
-    the answers the profile holds.
+    the answers the profile holds. A fact answered per ejercicio is not: the
+    profile can hold an answer and still owe the year of the undecided window.
     """
     deciding: dict[str, set[str]] = {}
     for item in undetermined:
         for path in item.deciding_paths:
-            if path not in DECLARED_YES_NO_PROFILE_FACTS:
+            if path not in DECLARED_YES_NO_PROFILE_FACTS or path == _ART109_COVERAGE_PROFILE_KEY:
                 deciding.setdefault(path, set()).add(str(item.modelo))
     periodic = str(form_for_role(_PERIODIC_IVA_ROLE, authority=operation))
     skipped = set(already_warned)

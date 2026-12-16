@@ -84,6 +84,7 @@ from .operation_shared import (
     require_owning_work_unit_subject,
     resolve_active_workflow_profile,
     resolve_modelo_work_unit_refresh_target,
+    resolve_work_unit_workflow_profile,
 )
 
 _REPORT_DOCUMENT_FORMATS: Mapping[ModeloExportArtefact, CalculationReportDocumentFormat] = MappingProxyType(
@@ -220,11 +221,11 @@ class ModeloExportExecutor:
 
         def export() -> ModeloExportSettledResult:
             with validating_governed_facts(context.authority_operation):
-                workflow_profile = self._profile_resolver(context.authority_operation)
+                holder = self._profile_resolver(context.authority_operation)
                 active_bucket_id = require_active_bucket_id()
                 export_ports = self._export_ports_factory(
                     bucket_id=active_bucket_id,
-                    m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,
+                    m303_rectificativa_taxpayer_tax_id=holder.tax_id,
                     operation=context.authority_operation,
                     mutation_writer=writes.call_writer,
                 )
@@ -237,6 +238,12 @@ class ModeloExportExecutor:
                     named_record=("calculation_revision_id", payload.calculation_revision_id),
                     active_bucket_id=active_bucket_id,
                     work_unit_repository=export_ports.work_unit,
+                )
+                workflow_profile = resolve_work_unit_workflow_profile(
+                    self._profile_resolver,
+                    None if revision is None else revision.work_unit_id,
+                    work_unit_repository=export_ports.work_unit,
+                    operation=context.authority_operation,
                 )
                 # Read before anything is written, so a verification that cannot be read refuses the
                 # export with no effect rather than after its file is published.

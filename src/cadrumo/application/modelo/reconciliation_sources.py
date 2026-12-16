@@ -32,7 +32,11 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RelationId
 from ...domain.calculations.registry.schema import RegistrySnapshot
-from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
+from ...domain.modelos.calculation_revision import (
+    CalculationRevision,
+    CalculationRevisionCatalogue,
+    CalculationRevisionState,
+)
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
 from ..calculations.observations_repository import CalculationObservationRepositoryProtocol
 from ..calculations.relation_prefill import scoped_relation_source_requirements
@@ -65,6 +69,12 @@ _STANDING_LOCALE_KEYS: Final[dict[ReconciliationSourceStanding, str]] = {
     ReconciliationSourceStanding.UNVERIFIED: "application.modelo.reconciliation_sources.standing.unverified",
     ReconciliationSourceStanding.UNFILED: "application.modelo.reconciliation_sources.standing.unfiled",
 }
+
+
+_CALCULATED_STANDINGS: Final[frozenset[ReconciliationSourceStanding]] = frozenset(
+    {ReconciliationSourceStanding.UNVERIFIED, ReconciliationSourceStanding.UNFILED}
+)
+"""The standings of a declaration that has a calculation and no filing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +232,22 @@ def source_declaration_need(
     return ReconciliationSourceNeed(modelo=modelo, period=period, standing=standing, unit=unit)
 
 
+def unfiled_calculation(
+    modelo: str,
+    period: Period,
+    *,
+    bucket_id: str,
+    work_catalogue: WorkUnitCatalogue,
+    calculation_catalogue: CalculationRevisionCatalogue,
+) -> CalculationRevision | None:
+    """The latest calculation of a period's declaration while it is not filed; ``None`` once filed or without one."""
+    unit = _declaration(modelo, period, bucket_id=bucket_id, work_catalogue=work_catalogue)
+    if _standing(unit, calculation_catalogue) not in _CALCULATED_STANDINGS:
+        return None
+    head_id = None if unit is None else unit.current_calculation_revision_id
+    return None if head_id is None else calculation_catalogue.get(head_id)
+
+
 def _source_periods(
     snapshot: RegistrySnapshot,
     reconciliation: set[RelationId],
@@ -288,4 +314,5 @@ __all__ = [
     "reconciliation_source_requirements",
     "source_declaration_need",
     "source_period_needs",
+    "unfiled_calculation",
 ]

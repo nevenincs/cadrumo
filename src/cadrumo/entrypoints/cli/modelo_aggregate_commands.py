@@ -13,6 +13,7 @@ from ...application.aggregation.invoice_retencion import (
     InvoiceWithholdingEvidenceRequest,
 )
 from ...application.aggregation.ledger_payment_withholding import LedgerPaymentWithholdingEvidenceRequest
+from ...application.aggregation.received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
 from ...application.aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
 from ...application.modelo.aggregate_projection import (
     ModeloAggregateGenerationAudit,
@@ -151,27 +152,43 @@ def _calculation_rows_absent_notices(projection: ModeloAggregateProjection) -> l
     ]
 
 
-def _received_invoice_finding_notices(projection: ModeloAggregateProjection) -> list[Notice]:
-    """Warn once for each reason received invoices' stated retención holds this window back.
+def _received_invoice_finding_message(projection: ModeloAggregateProjection, kind: str, count: int) -> str:
+    """State one reason's invoices: partly paid ones are declared in part, and any other holds the window back."""
+    period = projection.period.to_period()
+    if kind == ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID:
+        return tr(
+            "cli.app.modelo.aggregate.received_invoice_partly_paid.one"
+            if count == 1
+            else "cli.app.modelo.aggregate.received_invoice_partly_paid.other",
+            modelo=projection.modelo,
+            filing_year=period.filing_year,
+            period=period.registry_token,
+            invoice_count=count,
+        )
+    return tr(
+        "cli.app.modelo.aggregate.received_invoice_finding.one"
+        if count == 1
+        else "cli.app.modelo.aggregate.received_invoice_finding.other",
+        modelo=projection.modelo,
+        filing_year=period.filing_year,
+        period=period.registry_token,
+        invoice_count=count,
+        reason=kind,
+    )
 
-    The calculation holds the declaration back on the same invoices and names
-    each one; this report gives their count, so it never reads as complete.
+
+def _received_invoice_finding_notices(projection: ModeloAggregateProjection) -> list[Notice]:
+    """Warn once for each reason received invoices' stated retención stays out of this window, whole or in part.
+
+    The calculation names each of the same invoices; this report gives their
+    count, so it never reads as complete.
     """
     period = projection.period.to_period()
     return [
         Notice(
             severity=NoticeSeverity.WARNING,
             code="modelo.aggregate.received_invoice_finding",
-            message=tr(
-                "cli.app.modelo.aggregate.received_invoice_finding.one"
-                if finding.invoice_count == 1
-                else "cli.app.modelo.aggregate.received_invoice_finding.other",
-                modelo=projection.modelo,
-                filing_year=period.filing_year,
-                period=period.registry_token,
-                invoice_count=finding.invoice_count,
-                reason=finding.kind.value,
-            ),
+            message=_received_invoice_finding_message(projection, finding.kind.value, finding.invoice_count),
             context={
                 "modelo": projection.modelo,
                 "filing_year": str(period.filing_year),

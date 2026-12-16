@@ -6003,6 +6003,10 @@
 "operation.definition.ledger.archive.description": "Archive one movement in your records.",
 "operation.definition.ledger.archive.name": "Archive a movement",
 "operation.definition.ledger.archive.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
+"operation.definition.ledger.attach.batch.description": "Attach supporting documents you already keep to several movements.",
+"operation.definition.ledger.attach.batch.name": "Attach documents to many movements",
+"operation.definition.ledger.attach.batch.request.model.LedgerAttachBatchRow.summary": "One movement and the stored evidence to attach to it.",
+"operation.definition.ledger.attach.batch.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.ledger.attach.description": "Attach a supporting document you already keep to a movement.",
 "operation.definition.ledger.attach.name": "Attach a document to a movement",
 "operation.definition.ledger.attach.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
@@ -6122,6 +6126,10 @@
 "operation.definition.ledger.evidence.verify.name": "Verify a document",
 "operation.definition.ledger.evidence.view.description": "Show one stored document and its details.",
 "operation.definition.ledger.evidence.view.name": "View a document",
+"operation.definition.ledger.exclude.batch.description": "Mark several reviewed movements as deliberately left out of the declarations.",
+"operation.definition.ledger.exclude.batch.name": "Exclude many movements from filing",
+"operation.definition.ledger.exclude.batch.request.model.LedgerExcludeBatchRow.summary": "One movement to mark reviewed and excluded from filing.",
+"operation.definition.ledger.exclude.batch.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.ledger.exclude.description": "Mark a reviewed movement as deliberately left out of the declarations.",
 "operation.definition.ledger.exclude.name": "Exclude a movement from filing",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
@@ -6301,6 +6309,10 @@
 "operation.definition.ledger.known-values.description": "List the values already used in your records, to reuse them.",
 "operation.definition.ledger.known-values.name": "Values already used",
 "operation.definition.ledger.known-values.request.model.LedgerKnownValueKind.summary": "One family of value the ledger, its invoices and its assets already state.",
+"operation.definition.ledger.link.batch.description": "Link several movements to invoices in your records.",
+"operation.definition.ledger.link.batch.name": "Link many movements to invoices",
+"operation.definition.ledger.link.batch.request.model.LedgerLinkBatchRow.summary": "One movement and the exact id of the stored invoice to link to it.",
+"operation.definition.ledger.link.batch.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.ledger.link.description": "Link a movement to an invoice in your records.",
 "operation.definition.ledger.link.name": "Link a movement to an invoice",
 "operation.definition.ledger.link.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
@@ -10945,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "005b174c73e119a8eab101b876422efc8e9e10022fee468a19222539768b5fd0"
+"source_sha256": "ea96676ff45742bd37cc030a1b93441ca2b9a493445e118d54ddc9e2dfc5888a"
 }

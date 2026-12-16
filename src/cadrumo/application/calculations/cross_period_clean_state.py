@@ -23,11 +23,16 @@ from typing import Final, NamedTuple
 
 from ...core.aggregation import BindingSourceKind
 from ...core.authority_grade import RegistryAuthorityGrade
+from ...core.casilla_id import CasillaId
 from ...core.period import Period, is_filing_period_token
 from ...domain.calculations.registry.applicability_modelo202 import Modelo202Modality
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
-from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
+from ...domain.calculations.registry.bindings import binding_source_casilla_ids
+from ...domain.calculations.registry.bindings_previous_filing import (
+    positive_part_source_casilla_ids,
+    previous_filing_observation_requirements,
+)
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.relations import (
     RegistryFoldRequirement,
@@ -1167,6 +1172,22 @@ def _requirement_scoped_by_zero_value_previous_filing(
     )
 
 
+def _positive_part_casilla_ids(
+    requirement: RegistryFoldRequirement, *, snapshot: RegistrySnapshot
+) -> tuple[CasillaId, ...]:
+    """The source casillas no binding of ``requirement`` reads for anything but what they hold above zero."""
+    readers = [binding for binding in snapshot.revision.bindings if binding.id in requirement.binding_ids]
+    return tuple(
+        casilla_id
+        for casilla_id in requirement.source_casilla_ids
+        if all(
+            casilla_id in positive_part_source_casilla_ids(binding)
+            for binding in readers
+            if casilla_id in binding_source_casilla_ids(binding)
+        )
+    )
+
+
 def _requirements_from_previous_filing(
     requirement: RegistryFoldRequirement,
     *,
@@ -1185,6 +1206,7 @@ def _requirements_from_previous_filing(
         source_casilla_ids=requirement.source_casilla_ids,
         required_source_casilla_ids=requirement.required_source_casilla_ids,
         source_presence_groups=requirement.source_presence_groups,
+        positive_part_casilla_ids=_positive_part_casilla_ids(requirement, snapshot=snapshot),
         origin=CrossPeriodDependencyOrigin.PREVIOUS_FILING_BINDING,
         origin_ids=requirement.binding_ids,
         legal_refs=requirement.legal_refs,

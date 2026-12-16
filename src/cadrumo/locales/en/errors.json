@@ -752,6 +752,7 @@
 "errors.refused.modelo_revision_pick": "Could not select the requested calculation revision.",
 "errors.refused.modelo_work_capture_not_current": "The work selection is no longer current. Re-read the work target and retry.",
 "errors.refused.modelo_work_discard_approval_stale": "The work unit changed after the discard was approved; review it and approve again.",
+"errors.refused.modelo_work_not_calculated": "Modelo %{modelo} for %{period} has no calculation yet. Calculate it first; if the calculation was refused, put right what it named before trying again.",
 "errors.refused.modelo_work_period_token": "Invalid modelo period token.",
 "errors.refused.modelo_work_registry_year_mismatch": "The selected registry revision does not cover the requested filing year.",
 "errors.refused.modelo_work_rename_approval_stale": "The work unit changed after it was read. Read it again before renaming it.",
@@ -1127,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "97ada40e8b1861ecf94df5e92fe4ac1a3f9bb2d622c33f409a30fb227f72e1e7"
+"source_sha256": "203ba1116496125f3384cd692ff2a6925e34aec5310ca0a34fe2056e007b8787"
 }

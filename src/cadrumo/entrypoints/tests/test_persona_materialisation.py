@@ -49,7 +49,7 @@ from ...application.user_profile.profile_operation_contracts import (
 )
 from ...application.user_profile.projections import record_to_path_values
 from ...application.wizard.catalogue import build_setup_flow
-from ...application.wizard.imputation_election import YEAR_QUESTION_ID
+from ...application.wizard.imputation_election import YEAR_QUESTION_IDS
 from ...core.i18n.render import tr
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -140,9 +140,9 @@ def test_a_persona_replays_through_production_operations(
     answers = dict(patch_answers(persona, world.envelope))
     election_years = {election.year.resolve(world.envelope) for election in persona.elections}
 
-    assert {question: values.get(paths[question] or "") for question in answers if question != YEAR_QUESTION_ID} == {
-        question: answer for question, answer in answers.items() if question != YEAR_QUESTION_ID
-    }
+    assert {
+        question: values.get(paths[question] or "") for question in answers if question not in YEAR_QUESTION_IDS
+    } == {question: answer for question, answer in answers.items() if question not in YEAR_QUESTION_IDS}
     for year in election_years:
         within, before = (record_to_path_values(record, as_of=date(at, 12, 31)) for at in (year, year - 1))
         for election in persona.elections:
@@ -377,7 +377,7 @@ def test_a_profile_scope_replay_records_the_profile_and_no_household_or_ledger(
     answers = {
         question: answer
         for question, answer in patch_answers(persona, world.envelope)
-        if question != YEAR_QUESTION_ID and question not in {election.question for election in persona.elections}
+        if question not in YEAR_QUESTION_IDS and question not in {election.question for election in persona.elections}
     }
 
     assert persona.descendants

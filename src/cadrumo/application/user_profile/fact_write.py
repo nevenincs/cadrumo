@@ -19,7 +19,11 @@ from typing import TYPE_CHECKING
 
 from ...domain.buckets.event import BucketEventType
 from ...domain.user_profile.errors import ProfileSchemaValidationError
-from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS, PROFILE_OUTPUT_LANGUAGE_PATH
+from ...domain.user_profile.setup_answers import (
+    EJERCICIO_STATED_PROFILE_PATHS,
+    PROFILE_OUTPUT_LANGUAGE_PATH,
+    WHOLE_EJERCICIO_PROFILE_PATHS,
+)
 from ...domain.user_profile.values import (
     ProfileFactEffectiveWindow,
     ProfileSetupState,
@@ -477,7 +481,7 @@ def _judge_bounded_field_change(
     if (
         path not in schema.field_paths
         or not schema.field(path).effective_dated
-        or path in EJERCICIO_STATED_PROFILE_PATHS
+        or path in WHOLE_EJERCICIO_PROFILE_PATHS
     ):
         raise ProfileSchemaValidationError(
             "this profile field does not support a bounded effective interval",

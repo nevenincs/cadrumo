@@ -324,12 +324,13 @@ def inject_derived_cash_election_fact(
     *,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
-    """State casilla 0169's election for the ejercicio, when the regime is direct estimation and it is declared.
+    """State casilla 0169's election for the ejercicio, when the regime is direct estimation and one criterion applies.
 
-    The dated criterion answers one year; an undeclared year stays absent rather than
-    reading as a blank box, which would state accrual on the taxpayer's behalf. A value
+    The criterion answers one year: the declared one, else accrual, which is the legal rule for
+    a year with no election and leaves the box unmarked. A year whose statements conflict, or
+    that an earlier cash election still binds, stays absent. A value
     already in the index is discarded first, because the path is engine-derived and only
-    the declared criterion and regime decide it. Returns the path this injector owns.
+    the criterion and regime decide it. Returns the path this injector owns.
     """
     for path in _CASH_ELECTION_DERIVED_PATHS:
         fact_index.pop(path, None)
@@ -341,10 +342,10 @@ def inject_derived_cash_election_fact(
         str(irpf_estimation_regime_directa_simplificada_token(authority=operation)),
     }:
         return _CASH_ELECTION_DERIVED_PATHS
-    declared = declared_imputation_criteria(record).declared(filing_year)
-    if declared is not None:
+    applied = declared_imputation_criteria(record).applied(filing_year, authority=operation)
+    if applied is not None:
         fact_index["irpf.activity_income_cash_criterion_elected"] = (
-            declared is ActivityImputationCriterion.COBROS_Y_PAGOS
+            applied is ActivityImputationCriterion.COBROS_Y_PAGOS
         )
     return _CASH_ELECTION_DERIVED_PATHS
 

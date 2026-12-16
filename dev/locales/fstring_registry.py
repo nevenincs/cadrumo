@@ -384,12 +384,12 @@ def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
             values=(*_enum_values(RectificationModificationRefusal), *_enum_values(RectificationPeriodRefusal)),
         ),
         FStringKeyRegistration(
-            description="aggregation.renta_gasto_ledger.unplaced.* (ImputationUnresolved, criterion_undeclared aside)",
+            description="aggregation.renta_gasto_ledger.unplaced.* (ImputationUnresolved, criterion_unsettled aside)",
             key_factory=lambda value: f"aggregation.renta_gasto_ledger.unplaced.{value}",
             values=tuple(
                 value
                 for value in _enum_values(ImputationUnresolved)
-                if value != ImputationUnresolved.CRITERION_UNDECLARED.value
+                if value != ImputationUnresolved.CRITERION_UNSETTLED.value
             ),
         ),
         FStringKeyRegistration(

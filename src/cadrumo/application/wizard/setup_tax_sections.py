@@ -10,9 +10,12 @@ from ...domain.deadlines.profiles import (
     HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
     filing_cadence_profile_required_paths,
 )
+from ...domain.user_profile.setup_answers import ART109_COVERAGE_PROFILE_PATH
 from .imputation_election import (
     ACCOUNTING_PROFILE_PATH,
     ACCOUNTING_QUESTION_ID,
+    ART109_QUESTION_ID,
+    ART109_YEAR_QUESTION_ID,
     CRITERION_PROFILE_PATH,
     CRITERION_QUESTION_ID,
     YEAR_QUESTION_ID,
@@ -172,10 +175,23 @@ def _obligations_withholding_questions(
             default=None,
         ),
         confirmation_question(
-            "art109-activity-income-withholding-ge-70pct",
-            "irpf.art109_activity_income_withholding_ge_70pct",
+            ART109_QUESTION_ID,
+            ART109_COVERAGE_PROFILE_PATH,
             suffix="obligations",
             default=None,
+        ),
+        WizardQuestion(
+            id=ART109_YEAR_QUESTION_ID,
+            widget=WizardWidget.TEXT,
+            prompt=tr("wizard.setup.obligations.art109-activity-income-withholding-year.prompt"),
+            help=tr("wizard.setup.obligations.art109-activity-income-withholding-year.help"),
+            required=False,
+            visible_when=WizardVisibility(
+                any_of=tuple(
+                    WizardCondition(question_id=ART109_QUESTION_ID, equals=token) for token in ("true", "false")
+                )
+            ),
+            answer_type=str,
         ),
         confirmation_question(
             "pays-rent-with-retencion",
@@ -315,8 +331,9 @@ def build_obligations_section(
             *_obligations_withholding_questions(
                 _iva_block_claimed, wizard_irpf_estimation_regime_choices, authority=authority
             ),
-            # No default on the three election questions: an unanswered criterion
-            # stays absent, and absent means undeclared, never devengo.
+            # No default on the three election questions: an unanswered criterion stays
+            # absent, so the profile never states an election the taxpayer did not make.
+            # The calculation then applies accrual as the legal rule (RIRPF art. 7.1).
             WizardQuestion(
                 id=CRITERION_QUESTION_ID,
                 profile_key=CRITERION_PROFILE_PATH,

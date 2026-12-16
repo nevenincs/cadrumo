@@ -415,18 +415,17 @@ def test_autonoma_m130_first_quarter_calculate_by_natural_key_from_blank_ledger_
     assert Decimal(casillas["19"]) == Decimal(expected_19)
 
 
-def test_modelo_130_without_a_declared_criterion_cannot_be_verified_exported_or_filed(tmp_path: Path) -> None:
-    """Accrual is the legal rule but a cash election in an earlier return binds three years, so absence picks neither.
+def test_modelo_130_with_income_no_document_dates_cannot_be_verified_exported_or_filed(tmp_path: Path) -> None:
+    """With no election the law imputes by accrual (RIRPF art. 7.1), and a bank date does not state accrual.
 
-    RIRPF art. 7.2.1 makes the election a statement in the return, which a fresh
-    profile cannot see. The draft may be calculated, but the boxes it could not
-    work out name the missing fact and keep it from every filing step.
+    The draft may be calculated, but the box it could not work out names the
+    movement with no document and keeps it from every filing step.
     """
     _create_first_year_activity_profile()
     seed_m130_income_transaction(
         amount=Decimal("4000.00"),
         filing_year=2025,
-        source_key="undeclared-criterion",
+        source_key="income-without-document",
         criterion_declared=False,
     )
     period = ["--modelo", "130", "--year", "2025", "--period", "1T"]
@@ -449,7 +448,8 @@ def test_modelo_130_without_a_declared_criterion_cannot_be_verified_exported_or_
     ]
     income_blocker = next(context for context in blockers if context.get("box") == "01")
     assert income_blocker["reason"] == "unresolved_binding"
-    assert "irpf.activity_income_imputation_criterion" in income_blocker["detail"]
+    assert "accrual_unknown" in income_blocker["detail"], income_blocker["detail"]
+    assert "irpf.activity_income_imputation_criterion" not in income_blocker["detail"]
 
     verified = _invoke(["--format", "json", "app", "modelo", "work", "verify", *period])
     assert verified.exit_code != 0, verified.output

@@ -635,6 +635,8 @@
 "cli.app.modelo.aggregate.period_help": "Token de període d'agregació: 0A anual, 1T-4T trimestres, 01-12 mesos.",
 "cli.app.modelo.aggregate.received_invoice_finding.one": "Model {modelo} {period} {filing_year}: {invoice_count} factura rebuda declara una retenció que aquest període no pot declarar ({reason}), de manera que el seu càlcul queda retingut. Calcula el model per veure la factura i corregeix-la.",
 "cli.app.modelo.aggregate.received_invoice_finding.other": "Model {modelo} {period} {filing_year}: {invoice_count} factures rebudes declaren una retenció que aquest període no pot declarar ({reason}), de manera que el seu càlcul queda retingut. Calcula el model per veure cada factura i corregeix-la.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.one": "Model {modelo} {period} {filing_year}: {invoice_count} factura rebuda amb retenció només està pagada en part, així que només se'n declara la part pagada. Calcula el model per veure la factura.",
+"cli.app.modelo.aggregate.received_invoice_partly_paid.other": "Model {modelo} {period} {filing_year}: {invoice_count} factures rebudes amb retenció només estan pagades en part, així que només se'n declara la part pagada. Calcula el model per veure les factures.",
 "cli.app.modelo.aggregate.received_invoice_retencion_help": "JSON `InvoiceWithholdingEvidenceRequest`: una assignació de retenció d'una factura rebuda, amb la seva prova de pagament o d'exigibilitat. Una assignació per ordre; el valor del camp `scheme` és un fet legal sobre l'activitat del perceptor i mai s'infereix de la factura.",
 "cli.app.modelo.aggregate_help": "Agrega les xifres d'un model i un període. Les observacions de contrapartida i de béns a l'estranger es passen com a opcions JSON. Els models de retencions llegeixen les files ja desades per al període, després de registrar l'única retenció d'una factura rebuda o d'un pagament dels teus registres que una ordre pot portar.",
 "cli.app.modelo.app_help": "Consultar les definicions dels models: el catàleg de models tributaris de l'AEAT",
@@ -2455,7 +2457,7 @@
 "cli.overview.warning.administracion_publica_unset": "Al teu perfil encara no consta si ets una Administració pública amb un pressupost anual que supera el llindar que fa mensuals les autoliquidacions de retencions.",
 "cli.overview.warning.aeat_evidence_conflict": "Els registres de l'AEAT no coincideixen sobre una declaració presentada",
 "cli.overview.warning.applicability_evidence_disagreement": "La teva resposta al perfil i les teves factures registrades no coincideixen sobre si aquestes obligacions s'apliquen; les files continuen visibles fins que corregeixis una de les dues.",
-"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "Al teu perfil encara no consta si almenys el 70% dels ingressos de la teva activitat empresarial o professional estan subjectes a retenció.",
+"cli.overview.warning.art109_activity_income_withholding_ge_70pct_unset": "Al teu perfil encara no consta, per a cada exercici mostrat, si almenys el 70 % dels ingressos d'activitat de l'any anterior va estar subjecte a retenció. Sense la resposta d'aquest exercici, el Modelo 130 queda sense decidir.",
 "cli.overview.warning.bienes_extranjero_unset": "Al teu perfil encara no consta si els teus béns i drets situats a l’estranger superen el llindar de declaració.",
 "cli.overview.warning.censo_enrolment_unverified": "No s'ha verificat l'alta al cens",
 "cli.overview.warning.criterio_caja_unset": "Al teu perfil encara no consta si t’has acollit al règim especial del criteri de caixa de l’IVA.",
@@ -2560,5 +2562,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "be0a1823056c540519c7c6ff87cfd8f34ae15ae10a9bdd6965e85477e9599e34"
+"source_sha256": "9796e0b2843b87a2a4543769c6edc5a672008a5f6e58435999e8e37a66d9f806"
 }

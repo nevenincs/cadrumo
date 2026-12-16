@@ -201,8 +201,8 @@ def test_laura_m202_not_ready_refuses_calculate_and_no_zero_artifact_is_reachabl
     )
     assert filed.exit_code != 0, filed.output
     filed_error = json.loads(filed.output)["error"]
-    # Calculate never created a revision, so file refuses at revision selection.
-    assert filed_error["code"] == "ERROR_MODELO_CALCULATION_REVISION_SELECTOR_NOT_FOUND", filed.output
+    # Calculate never created a revision, so file says there is no calculation yet.
+    assert filed_error["code"] == "REFUSED_MODELO_WORK_NOT_CALCULATED", filed.output
     assert filed_error["context"]["work_unit_id"] == work_unit_id
     assert filed_error["context"]["pointer_name"] == "current_calculation_revision_id"
     assert filed_error["context"]["effect"] == "none"

@@ -82,6 +82,7 @@ _VALUES = {
     "modelo": "100",
     "year": str(_YEAR - 1),
     "ejercicio": str(_YEAR),
+    "period": f"1T {_YEAR}",
     "count": "2",
     "invoices": "1",
     "movements": "3",

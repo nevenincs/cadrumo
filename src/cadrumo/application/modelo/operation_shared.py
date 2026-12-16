@@ -6,13 +6,14 @@ Core types: :class:`~cadrumo.domain.modelos.filing_record.ModeloRecord`,
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from datetime import date
+from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel
 
 from ...core.identity.hex_ids import WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..operations.models import (
     OperationTerminalReceipt,
@@ -91,10 +92,38 @@ def modelo_workspace_refresh_target_binding(definition_id: str) -> OperationSche
     )
 
 
-type ModeloWorkVerifyProfileResolver = Callable[[PinnedAuthorityOperation], TaxpayerProfile]
+class ModeloWorkVerifyProfileResolver(Protocol):
+    """Read the taxpayer profile an operation runs for, as of a date when one is given."""
+
+    def __call__(self, operation: PinnedAuthorityOperation, /, as_of: date | None = None) -> TaxpayerProfile:
+        """Return the profile, holding only the facts in force on ``as_of`` when it is given."""
+        ...
 
 
-def resolve_active_workflow_profile(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
+def resolve_work_unit_workflow_profile(
+    resolver: ModeloWorkVerifyProfileResolver,
+    work_unit_id: str | None,
+    *,
+    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> TaxpayerProfile:
+    """Resolve the profile as it stood for the period of the work unit named by ``work_unit_id``.
+
+    An answer stated per ejercicio holds for the work unit's own year, not for
+    the last year answered. A work unit that cannot be read is left to the
+    service, which refuses it with its own typed error.
+    """
+    from .work_create_policy import work_profile_as_of
+
+    unit = None if work_unit_id is None else work_unit_repository.load().get(work_unit_id)
+    if unit is None:
+        return resolver(operation)
+    return resolver(operation, as_of=work_profile_as_of(unit.period, today=today_madrid()))
+
+
+def resolve_active_workflow_profile(
+    operation: PinnedAuthorityOperation, /, as_of: date | None = None
+) -> TaxpayerProfile:
     """Resolve the active taxpayer profile when an operation actually runs.
 
     Injected as a strategy rather than a value: a definition composed into the
@@ -105,7 +134,7 @@ def resolve_active_workflow_profile(operation: PinnedAuthorityOperation) -> Taxp
     from ..workflow.persistence import workflow_state_repository
 
     return load_active_taxpayer_profile(
-        workflow_state_repository().load(), operation=operation, schema=operation.profile_schema()
+        workflow_state_repository().load(), operation=operation, schema=operation.profile_schema(), as_of=as_of
     )
 
 

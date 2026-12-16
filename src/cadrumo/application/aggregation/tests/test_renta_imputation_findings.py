@@ -270,10 +270,16 @@ def test_losing_the_election_to_commercial_accounting_is_no_conflict(operation: 
     assert criteria.usable(year, authority=operation) is _ACCRUAL
 
 
-def test_a_filed_statement_never_fills_an_undeclared_year(operation: PinnedAuthorityOperation) -> None:
-    criteria = ImputationCriteria(filings=ImputationFilingHistory(stated={2024: _ACCRUAL}))
+@pytest.mark.parametrize(("filed", "runs_under"), [(_ACCRUAL, _ACCRUAL), (_COBROS, None)])
+def test_a_filed_statement_never_fills_an_undeclared_year(
+    operation: PinnedAuthorityOperation,
+    filed: ActivityImputationCriterion,
+    runs_under: ActivityImputationCriterion | None,
+) -> None:
+    """The year runs under the legal default; a filed cash statement contradicts it and leaves the year unsettled."""
+    criteria = ImputationCriteria(filings=ImputationFilingHistory(stated={2024: filed}))
     assert criteria.declared(2024) is None
-    assert criteria.usable(2024, authority=operation) is None
+    assert criteria.usable(2024, authority=operation) is runs_under
 
 
 def test_an_undated_regime_opens_cash_as_setup_writes_it(operation: PinnedAuthorityOperation) -> None:
@@ -443,16 +449,18 @@ def test_casilla_0169_states_the_year_criterion_in_each_edition(
     regime = UserProfileFact(path=REGIME, value="directa_simplificada")
     facts = (in_year(CRITERION, criterion, edition), regime)
     assert _elected(operation, facts, edition) is marked
-    assert _elected(operation, facts, edition + 1 if edition < 2025 else edition - 1) is None
+    other = edition + 1 if edition < 2025 else edition - 1
+    bound_by_cash = marked and other > edition
+    assert _elected(operation, facts, other) is (None if bound_by_cash else False)
     revision = published_snapshot("100", filing_year=edition, period="0A").revision
     binding = next(item for item in revision.bindings if str(item.id) == _CASILLA_0169_BINDING)
     assert "rd-439-2007:art-7" in binding.legal_refs
 
 
-def test_casilla_0169_stays_absent_when_undeclared_or_outside_direct_estimation(
+def test_casilla_0169_is_unmarked_by_the_legal_default_and_absent_outside_direct_estimation(
     operation: PinnedAuthorityOperation,
 ) -> None:
     year = 2025
-    assert _elected(operation, (UserProfileFact(path=REGIME, value="directa_normal"),), year) is None
+    assert _elected(operation, (UserProfileFact(path=REGIME, value="directa_normal"),), year) is False
     objetiva = (UserProfileFact(path=REGIME, value="objetiva"), in_year(CRITERION, CASH, year))
     assert _elected(operation, objetiva, year) is None

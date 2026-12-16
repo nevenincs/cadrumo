@@ -15,7 +15,7 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
   provision, 03, 04, 07, 12, 14, 17, 19) has no figure. Box 01 still reads 2.000,00. Box
   15 is the lesser of the earlier quarters' pending negative results, stated as 0,00, and
   box 14 floored at zero, so it is 0,00 whatever box 14 holds.
-* No imputation criterion is declared: the income cannot be placed in the year, so box
+* Both imputation criteria are stated for the year: the income cannot be placed in it, so box
   01 and the retenciones handed to box 06 are withheld and named. The agrarian boxes 08
   and 10 admit only rows tagged with an agrarian activity, and there are none, so they
   are a plain zero with no warning.
@@ -52,8 +52,9 @@ from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
-from cadrumo.domain.user_profile.values import ProfileSetupState, create_user_profile_record
+from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
 from cadrumo.entrypoints.tests.profile_persistence.test_verify_accrued_invoice_drift import (
     _BUCKET,
@@ -171,15 +172,16 @@ class _Quarter:
 def _calculate(
     tmp_path: Path,
     *,
-    criterion: str | None,
+    criterion: str = "devengo",
+    criterion_facts: tuple[UserProfileFact, ...] = (),
     expense_row: bool,
     row_states_base: bool = True,
     authority: GovernedFactSource,
     operation: PinnedAuthorityOperation,
 ) -> _Quarter:
-    facts = _facts(criterion or "devengo", "directa_simplificada")
-    if criterion is None:
-        facts = tuple(fact for fact in facts if fact.path != _CRITERION)
+    facts = _facts(criterion, "directa_simplificada")
+    if criterion_facts:
+        facts = (*(fact for fact in facts if fact.path != _CRITERION), *criterion_facts)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
         seed_test_profile_record(
             create_user_profile_record(
@@ -277,10 +279,16 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(
     assert unworked.issuperset(_EXPENSE_DEPENDENTS)
 
 
-def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(
+def test_a_contradictory_criterion_withholds_income_but_not_the_agrarian_boxes(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation, operation=operation)
+    quarter = _calculate(
+        tmp_path,
+        criterion_facts=conflicting_criterion_facts(_YEAR),
+        expense_row=True,
+        authority=operation,
+        operation=operation,
+    )
 
     flagged = quarter.flagged_bindings()
     assert flagged[_INCOME_BINDING] == "01"

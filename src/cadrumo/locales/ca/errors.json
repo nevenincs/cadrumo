@@ -752,6 +752,7 @@
 "errors.refused.modelo_revision_pick": "No s'ha pogut seleccionar la revisió de càlcul indicada.",
 "errors.refused.modelo_work_capture_not_current": "La selecció de treball ja no es actual. Torna a llegir l'objectiu de treball i prova-ho de nou.",
 "errors.refused.modelo_work_discard_approval_stale": "La unitat de treball ha canviat després d'aprovar-se el descart; revisa-la i aprova-la de nou.",
+"errors.refused.modelo_work_not_calculated": "El Model %{modelo} de %{period} encara no té cap càlcul. Calcula'l primer; si el càlcul es va rebutjar, corregeix abans el que indicava.",
 "errors.refused.modelo_work_period_token": "Període de model no vàlid.",
 "errors.refused.modelo_work_registry_year_mismatch": "La revisió de registre seleccionada no cobreix l'exercici fiscal sol·licitat.",
 "errors.refused.modelo_work_rename_approval_stale": "El treball ha canviat des que s’ha consultat. Torna a consultar-lo abans de canviar-ne el nom.",
@@ -1127,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d5c0406df681cc6cd267773834ce24a86158a99a6b8b5b5ebfcf98f1b094c898"
+"source_sha256": "c25035c379b2a906a4e0a0a3c0cad460ad1978c350bb619515c37bd006b60ec4"
 }

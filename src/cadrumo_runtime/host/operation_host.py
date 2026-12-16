@@ -19,7 +19,7 @@ import logging
 from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from importlib import import_module
 from threading import Event, RLock
 from time import monotonic
@@ -600,7 +600,7 @@ class ProfileWorkerOperationHost:
         """Hand over the secret reply an operation left for this session, once."""
         return self._secret_replies.take(operation_id, session_id)
 
-    def _modelo_profile(self, operation: PinnedAuthorityOperation) -> TaxpayerProfile:
+    def _modelo_profile(self, operation: PinnedAuthorityOperation, /, as_of: date | None = None) -> TaxpayerProfile:
         """Read filing facts only from this worker's immutable profile custody."""
         from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
         from cadrumo.application.user_profile.projections import projection_for_taxpayer
@@ -613,7 +613,7 @@ class ProfileWorkerOperationHost:
         if str(record.profile_id) != profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return projection_for_taxpayer(
-            record, schema=repository.session.profile_decode_context.schema, authority=operation
+            record, schema=repository.session.profile_decode_context.schema, as_of=as_of, authority=operation
         )
 
     async def _finalize_password_rotation(

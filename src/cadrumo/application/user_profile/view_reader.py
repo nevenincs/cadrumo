@@ -21,7 +21,7 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ...domain.calculations.registry.renta_codes_catalogue import ue_eea_country_codes
 from ...domain.iva.establishment import catalogued_country_codes
 from ...domain.user_profile.schema import ProfileFieldCodeList, ProfileSchemaDefinition
-from ...domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
+from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS, PROFILE_OUTPUT_LANGUAGE_PATH
 from ...domain.user_profile.values import ProfileSetupState, UserProfileRecord
 from ..modelo.export_m202_profile import PRINCIPAL_CNAE_CLASSIFICATION_PATH
 from ..modelo.profile_readiness_gate import (
@@ -35,6 +35,7 @@ from ..workflow.profile_health import ProfileHealthStatus, assess_profile_record
 from .commands import ProfileValidationIssue, ProfileValidationReport
 from .family_question import family_question_items
 from .family_rows import family_draft_item, family_row_items
+from .field_help import ejercicio_statements
 from .overview import ProfileFieldChoice, ProfileOverview, build_profile_overview
 from .password_kdf_notice import profile_kdf_floor_notice
 from .profile_operation_contracts import PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID
@@ -121,7 +122,12 @@ def _is_profile_view_valid(record: UserProfileRecord, report: ProfileValidationR
 
 def _build_fact_source(record: UserProfileRecord) -> tuple[ProfileViewItem, ...]:
     return tuple(
-        ProfileViewFactItem(path=path, value=value) for path, value in sorted(record_to_path_values(record).items())
+        ProfileViewFactItem(
+            path=path,
+            value=value,
+            statements=ejercicio_statements(path, record.facts) if path in EJERCICIO_STATED_PROFILE_PATHS else (),
+        )
+        for path, value in sorted(record_to_path_values(record).items())
     )
 
 

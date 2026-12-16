@@ -79,6 +79,7 @@ from .calculation_source_policy import BUCKET_AGGREGATION_LOCK_SOURCES, CALLER_O
 from .calculation_source_staging import settled_binding_ids
 from .diagnostic_row_subjects import with_row_subjects
 from .ejercicio_stated_carries import statements_over_held_returns
+from .invoice_catalogue_cache import with_shared_invoice_read
 from .iva_wallet_gate import record_stated_prior_compensation
 from .m349_ledger_guard import (
     raise_if_m349_intracom_ledger_rows_need_operator_rows,
@@ -118,6 +119,7 @@ from .calculation_actions import (
     TrustedMeshEvaluation,
     calculate_modelo_revision_with_trusted_mesh_sources,
     evaluate_modelo_revision_with_trusted_mesh_sources,
+    refuse_unfiled_quarter_carry,
 )
 from .calculation_resolution import (
     operator_over_source_divergences,
@@ -437,6 +439,7 @@ def refuse_empty_retenciones_window(
     """
     from ..aggregation.modelo_bindings_retenciones import RetencionesAggregationSourceResolver
     from ..aggregation.source_mesh import CalculationSourceContext
+    from ..calculations.m111_no_retenciones import m111_no_retenciones_periods_for_bucket
     from ..calculations.m115_no_relevant_payments import m115_no_relevant_payment_periods_for_bucket
     from .work_profile import ModeloWorkProfilePathValues
 
@@ -446,11 +449,14 @@ def refuse_empty_retenciones_window(
         profile=profile,
         operation=ports.operation,
     )
+    path_values = ModeloWorkProfilePathValues(profile=checked_profile)
     resolver = RetencionesAggregationSourceResolver(
         ports=ports.retencion_observation_ports,
+        m111_no_retenciones_periods=m111_no_retenciones_periods_for_bucket(
+            work_unit.bucket_id, profile_path_values_reader=path_values
+        ),
         m115_no_relevant_payment_periods=m115_no_relevant_payment_periods_for_bucket(
-            work_unit.bucket_id,
-            profile_path_values_reader=ModeloWorkProfilePathValues(profile=checked_profile),
+            work_unit.bucket_id, profile_path_values_reader=path_values
         ),
         invoice_catalogue=ports.invoice_catalogue_read_ports,
     )
@@ -991,6 +997,7 @@ def _calculate_recorded_bucket_aggregation(
     profile: ModeloWorkProfile | None,
     before_commit: Callable[[BucketAggregationCalculationResult], None] | None,
 ) -> BucketAggregationCalculationResult:
+    ports = with_shared_invoice_read(ports)
     held_return_statements = _statements_over_held_returns(
         work_unit_id,
         ports=ports,
@@ -1184,6 +1191,7 @@ def evaluate_modelo_revision_from_bucket_aggregation(
     record every gate and resolver reads, so a caller can evaluate the
     declaration under a profile it holds only in memory.
     """
+    ports = with_shared_invoice_read(ports)
     run = _resolve_bucket_aggregation_run(
         work_unit_id,
         ports=ports,
@@ -1293,6 +1301,15 @@ def _resolve_bucket_aggregation_run(
         usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
         operation=ports.operation,
         profile_values=record_to_path_values(preparation.profile.record),
+    )
+    refuse_unfiled_quarter_carry(
+        preparation.work_unit,
+        preparation.snapshot,
+        ports=ports,
+        answered_binding_ids=frozenset(
+            (*preparation.binding_values, *(enum_binding_values or {}), *attested_binding_ids)
+        ),
+        casilla_inputs=preparation.casilla_inputs,
     )
     try:
         source_resolution = resolve_bucket_aggregation_source_resolution(

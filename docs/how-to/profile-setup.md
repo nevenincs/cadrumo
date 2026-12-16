@@ -278,7 +278,7 @@ true:
   parties exceed the Modelo 347 threshold.
 - `--bienes-extranjero-above-threshold`: foreign assets exceed the legal
   threshold.
-- `--art109-activity-income-withholding-ge-70pct`: the Art. 109 RIRPF 70 percent income-coverage exception applies for covered professional, agricultural, livestock, or forestry activity income. For activity starts, record the coverage fact for the current payment period.
+- `--art109-activity-income-withholding-ge-70pct`: in the previous calendar year, at least 70 percent of your professional, agricultural, livestock, or forestry activity income was subject to withholding (Art. 109 RIRPF). Give the tax year whose Modelo 130 payments the answer decides with `--art109-activity-income-withholding-year`, and answer again for each tax year. In the year the activity starts, the income of that year is measured.
 
 Leaving an obligation flag unset is not the same as marking it false. When a
 fact is undeclared, the readiness check reports the related form as *incomplete*

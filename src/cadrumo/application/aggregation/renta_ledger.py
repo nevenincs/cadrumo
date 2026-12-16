@@ -56,6 +56,7 @@ from ...domain.contribuyente.seguro_enfermedad_insured import (
 )
 from ...domain.contribuyente.tax_residence import ResidenceTerritory, classify_tax_region, parse_tax_region
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.iva.schema import InvoiceKind
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.prorrata_register.register import ProrrataRegister
 from ...domain.renta.errors import RentaRegularizationUnroutedError
@@ -90,7 +91,13 @@ from .renta_business_eligibility import (
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
-from .renta_imputation import ImputationCriteria, expense_incurred_date, read_invoice_and_window_rows
+from .renta_imputation import (
+    ImputationCriteria,
+    expense_incurred_date,
+    read_invoice_and_window_rows,
+    received_invoice_reference,
+    touched_imputation_years,
+)
 from .renta_income_diagnostics import received_rectificativa_reading
 from .renta_ledger_classification import CategoryRuleRefusal, classify_renta_transaction, resolve_category_rule
 from .renta_ledger_evidence import (
@@ -836,6 +843,16 @@ def aggregate_renta_ledger_expenses(
             modelo=modelo,
             period=resolved_period,
             profile_year=resolved_profile_year,
+            imputation_years=()
+            if criteria is None
+            else touched_imputation_years(
+                transactions.values(),
+                lambda row: invoices.get(received_invoice_reference(row) or ""),
+                kind=InvoiceKind.RECEIVED,
+                start=date(resolved_period.filing_year, 1, 1),
+                end=resolved_period.end_date,
+                authority=operation,
+            ),
             observations=tuple(observations),
             issues=tuple(issues),
             casilla_aggregation=casilla_aggregation,

@@ -18,7 +18,7 @@ from typing import Final
 
 from cadrumo.application.user_profile.section_rows import next_section_row_index, section_row_facts
 from cadrumo.application.wizard.catalogue import build_setup_flow
-from cadrumo.application.wizard.imputation_election import YEAR_QUESTION_ID
+from cadrumo.application.wizard.imputation_election import year_question_id
 from cadrumo.application.wizard.patch_edit import validate_profile_patch
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, compose_legal_full_name
@@ -54,11 +54,11 @@ def _identity_text(persona: Persona, reference: IdentityRef) -> str:
 def _patch_answers(persona: Persona, envelope: YearEnvelope) -> dict[str, str]:
     """Every wizard answer the persona's patch submits: its answers, then its elections and their year."""
     answers = {answer.question_id: _submitted(persona, answer.value, envelope) for answer in persona.profile}
-    years = {str(election.year.resolve(envelope)) for election in persona.elections}
-    if len(years) > 1:
-        raise ValueError(f"{persona.id}: one patch states one election year, found {sorted(years)}")
-    answers.update((election.question, election.value) for election in persona.elections)
-    answers.update((YEAR_QUESTION_ID, year) for year in years)
+    for election in persona.elections:
+        year_question, year = year_question_id(election.question), str(election.year.resolve(envelope))
+        if answers.setdefault(year_question, year) != year:
+            raise ValueError(f"{persona.id}: one patch states one year for {year_question}")
+        answers[election.question] = election.value
     return answers
 
 
