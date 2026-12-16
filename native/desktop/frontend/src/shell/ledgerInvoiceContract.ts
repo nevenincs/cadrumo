@@ -841,11 +841,17 @@ export type LedgerCheckProjection = {
 };
 
 /**
- * Exact profile and optional period selecting only the preflight sweep.
+ * Exact profile and the periods to check: one period, or every period when
+ * asked for.
+ *
+ * A check reads the rows of the periods it covers, so a check of the whole
+ * ledger is asked for explicitly with `every_period` and then runs one year at
+ * a time. Asking for neither is refused when the check runs.
  */
 export type LedgerCheckRequest = {
   profile_id: string;
   period?: PublicPeriod | null;
+  every_period?: boolean;
 };
 
 /**

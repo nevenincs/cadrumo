@@ -488,6 +488,29 @@ aggregation:
       uncomputed_across_change: Az elszámolási elv váltása miatt ez a költség egyetlen
         adóévben sem számítana, amit a RIRPF 7.4. cikke nem enged. Ellenőrizd a megadott
         elvet vagy a tétel dátumát.
+  renta_income_ledger:
+    unplaced:
+      accrual_conflict: A tételen megadott felmerülési dátum eltér a számláján szereplőtől.
+        Javítsd ki, amelyik hibás.
+      accrual_unknown: Ez a bevétel az eredményszemléletű elszámolás (devengo) szerint
+        kerül adóévhez, de sem a tétel, sem a hozzá kapcsolt számla nem adja meg,
+        mikor merült fel (RIRPF 7. cikk). Kapcsold hozzá a kiállított számlát, vagy
+        add meg a tétel felmerülési dátumát.
+      capital_subsidy_schedule_unknown: A tőke jellegű támogatás az általa finanszírozott
+        eszköz értékcsökkenésével együtt kerül adóévhez, de nincs a nyilvántartásod
+        egyetlen eszközéhez sem kapcsolva. Kapcsold ahhoz az eszközhöz.
+      election_not_open: Az erre az adóévre megadott elszámolási elv a RIRPF 7.2.
+        cikke szerint nem alkalmazható. Ellenőrizd a profilodban az elszámolási elvet.
+      overpaid_invoice: A számlájára befolyt összeg meghaladja a még beszedendő összeget,
+        és semmi nem adja meg, mire vonatkozik a többi. Ha egyetlen befizetés több
+        számlát egyenlített ki, oszd fel a tételt, és kapcsold mindegyik részt a saját
+        számlájához. Ha a különbség az árfolyamból ered, add meg te a mező összegét.
+      rectificativa_with_receipt: Befolyt összeg kapcsolódik ehhez a helyesbítő számlához,
+        ami ellentmond annak, hogy a felmerült összeg csökkentéseként értelmezzük.
+        Ellenőrizd, melyik tétel kapcsolódik a helyesbítő számlához.
+      uncomputed_across_change: Az elszámolási elv váltása miatt ez a bevétel egyetlen
+        adóévben sem számítana, amit a RIRPF 7.4. cikke nem enged. Ellenőrizd a megadott
+        elvet vagy a tétel dátumát.
   renta_ledger:
     errors:
       annual_period_required: A Renta összesítéséhez a nyilvántartásaidból éves időszak

@@ -460,6 +460,28 @@ aggregation:
       uncomputed_across_change: With the change of imputation criterion this expense
         would be counted in no tax year, which RIRPF art. 7.4 does not allow. Check
         the declared criterion or the movement's date.
+  renta_income_ledger:
+    unplaced:
+      accrual_conflict: The accrual date stated on the movement differs from its invoice's.
+        Correct whichever is wrong.
+      accrual_unknown: This income is placed by accrual, and neither the movement
+        nor a linked invoice states when it accrued (RIRPF art. 7). Link the issued
+        invoice or state the movement's accrual date.
+      capital_subsidy_schedule_unknown: A capital subsidy is placed as the asset it
+        finances is amortised, and it is linked to no asset in your register. Link
+        it to that asset.
+      election_not_open: The imputation criterion declared for this tax year cannot
+        apply under RIRPF art. 7.2. Check the imputation criterion in your profile.
+      overpaid_invoice: The money received for its invoice exceeds what is left to
+        collect, and nothing states what the rest is for. If one receipt paid several
+        invoices, split the movement and link each part to its invoice. If the difference
+        comes from the exchange rate, state the box's figure yourself.
+      rectificativa_with_receipt: A receipt is linked to this corrective invoice,
+        which contradicts reading it as a reduction of the accrued figure. Check which
+        movement is linked to the corrective invoice.
+      uncomputed_across_change: With the change of imputation criterion this income
+        would be counted in no tax year, which RIRPF art. 7.4 does not allow. Check
+        the declared criterion or the movement's date.
   renta_ledger:
     errors:
       annual_period_required: An annual period is required for Renta totals from your

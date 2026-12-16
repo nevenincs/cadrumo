@@ -181,6 +181,13 @@
 "aggregation.renta_gasto_ledger.unplaced.rectificativa_target_unknown": "The invoice its corrective invoice corrects is not recorded, so the year it corrects is not known. Record the original invoice.",
 "aggregation.renta_gasto_ledger.unplaced.rectificativa_with_receipt": "Money moved towards this corrective invoice, which contradicts reading it as a reduction of the accrued figure. Check which movement is linked to the corrective invoice.",
 "aggregation.renta_gasto_ledger.unplaced.uncomputed_across_change": "With the change of imputation criterion this expense would be counted in no tax year, which RIRPF art. 7.4 does not allow. Check the declared criterion or the movement's date.",
+"aggregation.renta_income_ledger.unplaced.accrual_conflict": "The accrual date stated on the movement differs from its invoice's. Correct whichever is wrong.",
+"aggregation.renta_income_ledger.unplaced.accrual_unknown": "This income is placed by accrual, and neither the movement nor a linked invoice states when it accrued (RIRPF art. 7). Link the issued invoice or state the movement's accrual date.",
+"aggregation.renta_income_ledger.unplaced.capital_subsidy_schedule_unknown": "A capital subsidy is placed as the asset it finances is amortised, and it is linked to no asset in your register. Link it to that asset.",
+"aggregation.renta_income_ledger.unplaced.election_not_open": "The imputation criterion declared for this tax year cannot apply under RIRPF art. 7.2. Check the imputation criterion in your profile.",
+"aggregation.renta_income_ledger.unplaced.overpaid_invoice": "The money received for its invoice exceeds what is left to collect, and nothing states what the rest is for. If one receipt paid several invoices, split the movement and link each part to its invoice. If the difference comes from the exchange rate, state the box's figure yourself.",
+"aggregation.renta_income_ledger.unplaced.rectificativa_with_receipt": "A receipt is linked to this corrective invoice, which contradicts reading it as a reduction of the accrued figure. Check which movement is linked to the corrective invoice.",
+"aggregation.renta_income_ledger.unplaced.uncomputed_across_change": "With the change of imputation criterion this income would be counted in no tax year, which RIRPF art. 7.4 does not allow. Check the declared criterion or the movement's date.",
 "aggregation.renta_ledger.errors.annual_period_required": "An annual period is required for Renta totals from your records.",
 "aggregation.renta_ledger.errors.bucket_mismatch": "The transaction store bucket does not match the requested Renta bucket.",
 "aggregation.renta_ledger.errors.invoice_bucket_mismatch": "The invoice store bucket does not match the requested Renta bucket.",
@@ -10938,5 +10945,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3486c445b7af4daa84ddcc279a80093fd88bea970aab63e9603731539a107ccc"
+"source_sha256": "005b174c73e119a8eab101b876422efc8e9e10022fee468a19222539768b5fd0"
 }

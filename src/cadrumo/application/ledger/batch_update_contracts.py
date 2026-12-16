@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -22,6 +22,7 @@ from .classify_requests import (
     LedgerClassifyPatch,
     LedgerClassifyShortText,
 )
+from .update_contracts import LedgerUpdatePatch
 
 LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID = "ledger.update.batch"
 LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID = "ledger.update.batch.preview"
@@ -37,7 +38,9 @@ LedgerPropertySetField = Literal[
     "category_id",
     "usage_ratio_id",
     "iva_category",
+    "taxable_base",
     "iva_rate",
+    "iva_amount",
     "irpf_category",
     "deduction_fact_kind",
     "exemption_article",
@@ -51,7 +54,9 @@ LEDGER_PROPERTY_SET_FIELD_NAMES: tuple[LedgerPropertySetField, ...] = (
     "category_id",
     "usage_ratio_id",
     "iva_category",
+    "taxable_base",
     "iva_rate",
+    "iva_amount",
     "irpf_category",
     "deduction_fact_kind",
     "exemption_article",
@@ -75,6 +80,9 @@ LEDGER_PROPERTY_SET_CLASSIFY_FIELD_NAMES = frozenset(
     }
 )
 """The properties resolved against the pinned catalogues as a classification resolves them."""
+
+LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES = frozenset({"taxable_base", "iva_amount"})
+"""The properties read and refused as a single ledger correction reads and refuses them."""
 
 LEDGER_PROPERTY_SET_UNCLEARABLE_FIELD_NAMES = frozenset({"business_classification", "notes"})
 """Properties a batch edit may replace but never blank."""
@@ -108,7 +116,9 @@ class LedgerPropertySet(BaseModel):
     category_id: LedgerClassifyShortText | None = None
     usage_ratio_id: LedgerClassifyShortText | None = None
     iva_category: LedgerClassifyShortText | None = None
+    taxable_base: LedgerClassifyDecimalText | None = None
     iva_rate: LedgerClassifyDecimalText | None = None
+    iva_amount: LedgerClassifyDecimalText | None = None
     irpf_category: LedgerClassifyLongText | None = None
     deduction_fact_kind: LedgerClassifyShortText | None = None
     exemption_article: LedgerClassifyShortText | None = None
@@ -160,6 +170,20 @@ class LedgerBatchUpdateRow(BaseModel):
             raise ValueError("expected_modified_at must be the movement's ISO-8601 modified_at") from None
         if parsed.tzinfo is None:
             raise ValueError("expected_modified_at must carry its UTC offset")
+        return value
+
+    @field_validator("properties")
+    @classmethod
+    def _figures_as_a_correction_takes_them(cls, value: LedgerPropertySet) -> LedgerPropertySet:
+        # On the request row only: a result's ``previous`` reports what a movement
+        # already holds, however that was written.
+        figures = {
+            name: getattr(value, name) for name in value.fields if name in LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES
+        }
+        try:
+            LedgerUpdatePatch.model_validate(figures)
+        except ValidationError as error:
+            raise error.errors()[0].get("ctx", {}).get("error", error) from None
         return value
 
     def expected_modified_instant(self) -> datetime:
@@ -322,6 +346,7 @@ __all__ = [
     "LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID",
     "LEDGER_PROPERTY_SET_CLASSIFY_FIELD_NAMES",
     "LEDGER_PROPERTY_SET_FIELD_NAMES",
+    "LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES",
     "LEDGER_PROPERTY_SET_UNCLEARABLE_FIELD_NAMES",
     "LedgerBatchCounts",
     "LedgerBatchRowCause",

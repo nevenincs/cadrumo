@@ -4,12 +4,12 @@
 import type { FileToken } from "./ledger";
 import type {
   OutputLanguage,
+  PublicPeriod,
   TransactionId,
 } from "./ledgerClassificationContract";
 import type { OperationNextStepV1 } from "./ledgerDocumentContract";
 import type {
   ContentDigest,
-  PublicPeriod,
   TransactionDirection,
 } from "./ledgerInvoiceContract";
 import type { PreconditionVerdictSnapshot } from "./ledgerInvoiceImportContract";
@@ -57,7 +57,9 @@ export type LedgerExportProjection = {
  * the file's language.
  *
  * `output_language` is the language the file's headings, words, dates and
- * figures are written in.
+ * figures are written in. The export reads the rows of `period`, or of every
+ * filing year one year at a time when `every_period` asks for the whole
+ * ledger; asking for neither is refused when the export runs.
  */
 export type LedgerExportRequest = {
   profile_id: string;
@@ -65,6 +67,7 @@ export type LedgerExportRequest = {
   export_format?: ExportSerializationFormat;
   include_inactive?: boolean;
   period?: PublicPeriod | null;
+  every_period?: boolean;
   actor?: string | null;
   output_language?: OutputLanguage;
 };

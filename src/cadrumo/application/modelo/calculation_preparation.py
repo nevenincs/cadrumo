@@ -59,6 +59,7 @@ from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ..aggregation.iva_ledger_classification import issues_owed_to_return
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..calculations.observations_repository import (
     CalculationObservationRepositoryProtocol,
@@ -67,7 +68,7 @@ from ..calculations.observations_repository import (
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from ..ledger.period_options import ledger_quarter_holding
 from ..ledger.usage_ratio_repository import UsageRatioProfileLoader
-from ..operations.error_detail import served_words_language
+from ..operations.error_detail import MAX_OPERATION_ERROR_CONTEXT_ENTRIES, served_words_language
 from ..operations.next_step import OperationNextStepWording, OperationOpenMovementStepV1
 from ..operations.public_period import PublicPeriod
 from ..user_profile.projections import record_to_path_values
@@ -524,19 +525,16 @@ class LedgerPreflightHold:
     invoice: Invoice | None = None
 
 
-def _first_blocking_issue(
+def _blocking_issues(
     issues: Sequence[LedgerPreflightIssue], ledger_preflight_sources: frozenset[str]
-) -> LedgerPreflightIssue | None:
-    return next(
-        (
-            issue
-            for issue in issues
-            if _preflight_issue_blocks_revision(
-                reason=str(issue.reason.value),
-                ledger_preflight_sources=ledger_preflight_sources,
-            )
-        ),
-        None,
+) -> tuple[LedgerPreflightIssue, ...]:
+    return tuple(
+        issue
+        for issue in issues
+        if _preflight_issue_blocks_revision(
+            reason=str(issue.reason.value),
+            ledger_preflight_sources=ledger_preflight_sources,
+        )
     )
 
 
@@ -637,6 +635,43 @@ def _derived_modification_clause(
     return f"{clause} {recargo_clause}"
 
 
+def _ledger_blocking_issues(
+    *,
+    work_unit: WorkUnit,
+    revision: ModeloRevision,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+    invoice_reader: InvoiceCatalogueReader,
+    usage_ratio_profile_loader: UsageRatioProfileLoader,
+    operation: PinnedAuthorityOperation,
+    profile_values: Mapping[str, str],
+) -> tuple[LedgerPreflightIssue, ...]:
+    """Every ledger-readiness issue that holds this revision's calculation, in the order readiness reports them."""
+    ledger_preflight_sources = frozenset(
+        str(binding.source) for binding in revision.bindings if binding.source in _LEDGER_PREFLIGHT_BINDING_SOURCES
+    )
+    if not ledger_preflight_sources:
+        return ()
+    iva_regime = _iva_regime_from_path_values(profile_values, authority=operation)
+    if iva_regime is not None and iva_regime == iva_regime_simplificado_token(authority=operation):
+        return ()
+    from ..ledger.preflight import preflight_ledger_tax_readiness
+
+    report = preflight_ledger_tax_readiness(
+        bucket_id=work_unit.bucket_id,
+        period=work_unit.period,
+        transaction_repository=transaction_repository,
+        usage_ratio_profile_loader=usage_ratio_profile_loader,
+        invoice_reader=invoice_reader,
+        operation=operation,
+    )
+    return issues_owed_to_return(
+        _blocking_issues(report.issues, ledger_preflight_sources),
+        modelo=str(work_unit.modelo),
+        transaction_repository=transaction_repository,
+        operation=operation,
+    )
+
+
 def ledger_preflight_hold(
     *,
     work_unit: WorkUnit,
@@ -656,29 +691,36 @@ def ledger_preflight_hold(
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    ledger_preflight_sources = frozenset(
-        str(binding.source) for binding in revision.bindings if binding.source in _LEDGER_PREFLIGHT_BINDING_SOURCES
+    issues = _ledger_blocking_issues(
+        work_unit=work_unit,
+        revision=revision,
+        transaction_repository=transaction_repository,
+        invoice_reader=invoice_reader,
+        usage_ratio_profile_loader=usage_ratio_profile_loader,
+        operation=operation,
+        profile_values=profile_values,
     )
-    if not ledger_preflight_sources:
+    if not issues:
         return None
-    iva_regime = _iva_regime_from_path_values(profile_values, authority=operation)
-    if iva_regime is not None and iva_regime == iva_regime_simplificado_token(authority=operation):
-        return None
-    from ..ledger.preflight import preflight_ledger_tax_readiness
-
-    report = preflight_ledger_tax_readiness(
-        bucket_id=work_unit.bucket_id,
+    return _first_issue_hold(
+        issues[0],
         period=work_unit.period,
         transaction_repository=transaction_repository,
-        usage_ratio_profile_loader=usage_ratio_profile_loader,
         invoice_reader=invoice_reader,
         operation=operation,
+        language=language,
     )
-    if report.ready:
-        return None
-    first_issue = _first_blocking_issue(report.issues, ledger_preflight_sources)
-    if first_issue is None:
-        return None
+
+
+def _first_issue_hold(
+    first_issue: LedgerPreflightIssue,
+    *,
+    period: Period,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+    invoice_reader: InvoiceCatalogueReader,
+    operation: PinnedAuthorityOperation,
+    language: OutputLanguage,
+) -> LedgerPreflightHold:
     movement = (
         None
         if first_issue.transaction_id == PERIOD_ISSUE_ANCHOR
@@ -689,7 +731,7 @@ def ledger_preflight_hold(
     invoice = _held_invoice(first_issue, movement, invoice_reader, operation=operation)
     if invoice is not None:
         movement = None
-    context = _hold_context(first_issue, report.period, movement, language, invoice=invoice)
+    context = _hold_context(first_issue, period, movement, language, invoice=invoice)
     return LedgerPreflightHold(
         reason=first_issue.reason.value,
         issue_transaction_id=first_issue.transaction_id,
@@ -719,6 +761,80 @@ def ledger_hold_words(hold: LedgerPreflightHold, language: OutputLanguage) -> st
     return tr(key, locale=language.value, **hold.context)
 
 
+#: Context key of each ledger item a refusal names, ending in the item's own id.
+#: They sort after every key the refusal's sentence is worded from, so the
+#: bounded error detail counts surplus items as omitted and never drops a word.
+_REVIEW_MOVEMENT_KEY_PREFIX = "review_transaction_"
+_REVIEW_INVOICE_KEY_PREFIX = "review_invoice_"
+_REVIEW_PERIOD_KEY = "review_period"
+
+
+def _review_key(issue: LedgerPreflightIssue) -> str:
+    """The context key of the movement, invoice or whole period ``issue`` is put right on."""
+    anchored = issue.transaction_id != PERIOD_ISSUE_ANCHOR
+    if issue.invoice_id is not None and (
+        not anchored or str(issue.reason.value) in _INVOICE_REMEDIED_PREFLIGHT_REASONS
+    ):
+        return f"{_REVIEW_INVOICE_KEY_PREFIX}{issue.invoice_id}"
+    return f"{_REVIEW_MOVEMENT_KEY_PREFIX}{issue.transaction_id}" if anchored else _REVIEW_PERIOD_KEY
+
+
+def _review_context(
+    issues: Sequence[LedgerPreflightIssue],
+    *,
+    period: Period,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+    invoice_reader: InvoiceCatalogueReader,
+    operation: PinnedAuthorityOperation,
+    language: OutputLanguage,
+) -> dict[str, str]:
+    """One context entry for each ledger item ``issues`` hold the period on, worded with all it lacks.
+
+    Only as many items as an error detail can carry are read and worded. Each
+    further one keeps its entry, with its reason codes alone, so the detail
+    counts it as omitted without a period of unready rows being read again.
+    """
+    grouped: dict[str, list[LedgerPreflightIssue]] = {}
+    for issue in issues:
+        grouped.setdefault(_review_key(issue), []).append(issue)
+    keys = sorted(grouped)
+    worded = keys[:MAX_OPERATION_ERROR_CONTEXT_ENTRIES]
+    movements = transaction_repository.load_by_ids(
+        {grouped[key][0].transaction_id for key in worded if key.startswith(_REVIEW_MOVEMENT_KEY_PREFIX)},
+        operation=operation,
+    )
+    invoices = (
+        invoice_reader.load(operation=operation)
+        if any(key.startswith(_REVIEW_INVOICE_KEY_PREFIX) for key in worded)
+        else None
+    )
+    entries = {
+        key: ", ".join(dict.fromkeys(str(issue.reason.value) for issue in grouped[key]))
+        for key in keys[MAX_OPERATION_ERROR_CONTEXT_ENTRIES:]
+    }
+    for key in worded:
+        first = grouped[key][0]
+        movement = movements.get(first.transaction_id) if key.startswith(_REVIEW_MOVEMENT_KEY_PREFIX) else None
+        invoice = (
+            invoices.get(first.invoice_id)
+            if invoices is not None and first.invoice_id is not None and key.startswith(_REVIEW_INVOICE_KEY_PREFIX)
+            else None
+        )
+        context = _hold_context(first, period, movement, language, invoice=invoice)
+        context["need"] = "; ".join(dict.fromkeys(_hold_need_words(issue, language) for issue in grouped[key]))
+        entries[key] = ledger_hold_words(
+            LedgerPreflightHold(
+                reason=first.reason.value,
+                issue_transaction_id=first.transaction_id,
+                movement=movement,
+                context=context,
+                invoice=invoice,
+            ),
+            language,
+        )
+    return entries
+
+
 def raise_if_ledger_preflight_blocks_calculation(
     *,
     work_unit: WorkUnit,
@@ -733,7 +849,9 @@ def raise_if_ledger_preflight_blocks_calculation(
 
     The refusal names the movement by its date, description and amount, in the
     language of the served words, and offers to open it; an issue about the
-    whole period says what the period lacks. Nothing has been written when it
+    whole period says what the period lacks. Its context also names every other
+    movement, invoice and period issue that blocks the period, so all of them
+    can be put right before calculating again. Nothing has been written when it
     is raised.
 
     The bucket calculation runs it before resolving the source mesh, so a row the
@@ -742,7 +860,7 @@ def raise_if_ledger_preflight_blocks_calculation(
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
-    hold = ledger_preflight_hold(
+    issues = _ledger_blocking_issues(
         work_unit=work_unit,
         revision=revision,
         transaction_repository=transaction_repository,
@@ -750,10 +868,26 @@ def raise_if_ledger_preflight_blocks_calculation(
         usage_ratio_profile_loader=usage_ratio_profile_loader,
         operation=operation,
         profile_values=profile_values,
-        language=served_words_language(),
     )
-    if hold is None:
+    if not issues:
         return
+    language = served_words_language()
+    hold = _first_issue_hold(
+        issues[0],
+        period=work_unit.period,
+        transaction_repository=transaction_repository,
+        invoice_reader=invoice_reader,
+        operation=operation,
+        language=language,
+    )
+    review = _review_context(
+        issues,
+        period=work_unit.period,
+        transaction_repository=transaction_repository,
+        invoice_reader=invoice_reader,
+        operation=operation,
+        language=language,
+    )
     movement = hold.movement
     if hold.invoice is not None:
         translated_message = "application.modelo.errors.ledger_preflight_blocked_invoice"
@@ -763,7 +897,7 @@ def raise_if_ledger_preflight_blocks_calculation(
         translated_message = "application.modelo.errors.ledger_preflight_blocked_period"
     raise ModeloLedgerPreflightBlockedError(
         translated_message=translated_message,
-        context={**hold.context, "reason": hold.reason},
+        context={**hold.context, "reason": hold.reason, **review},
         next_step=None if movement is None else open_stored_movement_step(movement),
         precondition_failure=ledger_preflight_precondition(
             work_unit_id=work_unit.work_unit_id,

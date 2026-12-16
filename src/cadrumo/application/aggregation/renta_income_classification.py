@@ -272,6 +272,7 @@ def _imputed_income_date_or_issue(
             transaction_id=transaction.transaction_id,
             reason=RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
             detail=f"{imputed.value}: receipt of {cash} cannot be placed in an ejercicio",
+            unplaced_by=imputed,
         )
     return imputed if cumulative_start <= imputed <= cumulative_end else None
 

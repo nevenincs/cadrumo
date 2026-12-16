@@ -98,6 +98,11 @@ class SettlementComparison(NamedTuple):
         return abs(self.cash - self.owed) <= INVOICE_MATCH_TOLERANCE
 
     @property
+    def overpaid(self) -> bool:
+        """Return whether the cash exceeds what the invoice leaves to be paid, past the link tolerance."""
+        return self.cash - self.owed > INVOICE_MATCH_TOLERANCE
+
+    @property
     def reversed(self) -> bool:
         """Return whether the cash hands the whole invoice back within the link tolerance."""
         return abs(self.cash + self.owed) <= INVOICE_MATCH_TOLERANCE

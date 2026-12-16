@@ -190,7 +190,9 @@ test("a cleared property travels in the batch edit as an explicit null, never as
         category_id: null,
         usage_ratio_id: null,
         iva_category: null,
+        taxable_base: null,
         iva_rate: null,
+        iva_amount: null,
         irpf_category: null,
         deduction_fact_kind: null,
         exemption_article: null,
@@ -202,6 +204,34 @@ test("a cleared property travels in the batch edit as an explicit null, never as
   ]);
 });
 
+test("a staged taxable base or IVA cuota is planned into the batch edit", () => {
+  const A = hexId("a");
+  const M = hexId("m");
+  const plan = planRecorded(
+    staged({
+      // The recorded check holds this cuota's question; only its route matters.
+      [A]: { iva_amount: set("x") },
+      [M]: { iva_rate: set("0.21"), taxable_base: set("30.00") },
+    }),
+    contextOf(business(A), mixed(M)),
+  );
+  expect(stepKinds(plan)).toEqual(["batch"]);
+  const batch = plan.steps[0] as Extract<PlanStep, { kind: "batch" }>;
+  expect(
+    batch.request.rows.map((row) => [row.transaction_id, row.properties]),
+  ).toEqual([
+    [A, expect.objectContaining({ fields: ["iva_amount"], iva_amount: "x" })],
+    [
+      M,
+      expect.objectContaining({
+        fields: ["taxable_base", "iva_rate"],
+        taxable_base: "30",
+        iva_rate: "0.21",
+      }),
+    ],
+  ]);
+});
+
 test("each bulk row names its classification, and a mixed row its share", () => {
   const A = hexId("a");
   const M = hexId("m");
@@ -209,7 +239,7 @@ test("each bulk row names its classification, and a mixed row its share", () => 
   const plan = planRecorded(
     staged({
       [A]: { category_id: set("telefono") },
-      [M]: { iva_rate: set("0.21"), taxable_base: set("30.00") },
+      [M]: { iva_rate: set("0.21"), description: set("CUOTA MOVIL") },
       [U]: {
         business_classification: set("MIXED"),
         business_pct: set("0.5"),
@@ -218,16 +248,17 @@ test("each bulk row names its classification, and a mixed row its share", () => 
     }),
     contextOf(business(A), mixed(M), movement(U)),
   );
-  // A base is no property a batch edit writes: that row keeps the CSV, the
-  // others go together in the batch.
-  expect(stepKinds(plan)).toEqual(["batch", "bulk"]);
+  // A description is no property a batch edit writes: that row keeps the CSV
+  // for its rate and an update for its description, the others go together
+  // in the batch.
+  expect(stepKinds(plan)).toEqual(["batch", "bulk", "update"]);
   const batch = plan.steps[0] as Extract<PlanStep, { kind: "batch" }>;
   expect(batch.rows.map((row) => row.transactionId)).toEqual([A, U]);
   const bulk = plan.steps[1] as Extract<PlanStep, { kind: "bulk" }>;
   expect(bulk.request.csv_text).toBe(
     [
-      "transaction_id,classification,business_pct,taxable_base,iva_rate",
-      `${M},MIXED,0.6,30,0.21`,
+      "transaction_id,classification,business_pct,iva_rate",
+      `${M},MIXED,0.6,0.21`,
       "",
     ].join("\n"),
   );
@@ -241,6 +272,7 @@ test("each bulk row names its classification, and a mixed row its share", () => 
     "A:sends_current_classification",
     "M:sends_current_share",
     "M:sends_current_classification",
+    "M:new_identity",
   ]);
 });
 

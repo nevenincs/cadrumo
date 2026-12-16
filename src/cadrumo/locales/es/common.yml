@@ -488,6 +488,29 @@ aggregation:
       uncomputed_across_change: Con el cambio de criterio de imputación este gasto
         no se computaría en ningún ejercicio, y el art. 7.4 RIRPF no lo permite. Revisa
         el criterio declarado o la fecha del movimiento.
+  renta_income_ledger:
+    unplaced:
+      accrual_conflict: La fecha de devengo indicada en el movimiento no coincide
+        con la de su factura. Corrige la que esté mal.
+      accrual_unknown: Este ingreso se imputa por devengo, y ni el movimiento ni una
+        factura vinculada indican cuándo se devengó (art. 7 RIRPF). Vincula la factura
+        emitida o indica la fecha de devengo del movimiento.
+      capital_subsidy_schedule_unknown: Una subvención de capital se imputa al ritmo
+        de la amortización del elemento que financia, y no está vinculada a ningún
+        elemento de tu registro. Vincúlala a ese elemento.
+      election_not_open: El criterio de imputación declarado para este ejercicio no
+        se puede aplicar según el art. 7.2 RIRPF. Revisa el criterio de imputación
+        de tu perfil.
+      overpaid_invoice: Lo cobrado por su factura supera lo que queda por cobrar,
+        y ningún dato indica a qué corresponde el resto. Si un solo cobro pagó varias
+        facturas, divide el movimiento y vincula cada parte a su factura. Si la diferencia
+        viene del tipo de cambio, indica tú la cifra de la casilla.
+      rectificativa_with_receipt: Hay un cobro vinculado a esta rectificativa, lo
+        que contradice leerla como una reducción de lo devengado. Revisa qué movimiento
+        está vinculado a la rectificativa.
+      uncomputed_across_change: Con el cambio de criterio de imputación este ingreso
+        no se computaría en ningún ejercicio, y el art. 7.4 RIRPF no lo permite. Revisa
+        el criterio declarado o la fecha del movimiento.
   renta_ledger:
     errors:
       annual_period_required: Se requiere un periodo anual para los totales de Renta

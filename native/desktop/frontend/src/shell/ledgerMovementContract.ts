@@ -230,7 +230,9 @@ export type LedgerBatchRowResult = {
     | "category_id"
     | "usage_ratio_id"
     | "iva_category"
+    | "taxable_base"
     | "iva_rate"
+    | "iva_amount"
     | "irpf_category"
     | "deduction_fact_kind"
     | "exemption_article"
@@ -606,7 +608,9 @@ export type LedgerPropertySet = {
     | "category_id"
     | "usage_ratio_id"
     | "iva_category"
+    | "taxable_base"
     | "iva_rate"
+    | "iva_amount"
     | "irpf_category"
     | "deduction_fact_kind"
     | "exemption_article"
@@ -619,7 +623,9 @@ export type LedgerPropertySet = {
   category_id: string | null;
   usage_ratio_id: string | null;
   iva_category: string | null;
+  taxable_base: string | null;
   iva_rate: string | null;
+  iva_amount: string | null;
   irpf_category: string | null;
   deduction_fact_kind: string | null;
   exemption_article: string | null;

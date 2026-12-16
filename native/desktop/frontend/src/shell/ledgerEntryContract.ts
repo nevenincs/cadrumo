@@ -4,8 +4,9 @@
 import type {
   BusinessClassification,
   OutputLanguage,
+  PublicPeriod,
 } from "./ledgerClassificationContract";
-import type { EntryOptionFamily, PublicPeriod } from "./ledgerInvoiceContract";
+import type { EntryOptionFamily } from "./ledgerInvoiceContract";
 import type { LedgerRemovalBlockerProjection } from "./ledgerMovementContract";
 
 export type DecimalRuleName =

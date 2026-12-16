@@ -21,6 +21,7 @@ from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.prose_elision import IssueDetail
 from . import renta_income_evidence, shared_issue_reasons
+from .renta_imputation import ImputationUnresolved
 
 
 class RentaIncomeLedgerAggregationIssueReason(StrEnum):
@@ -72,6 +73,21 @@ _DERIVED_WITHHOLDING_MARKERS: frozenset[LedgerWithholdingDerivation] = frozenset
 #: Shortening the sentence is strictly the lesser loss.
 
 
+#: Why a receipt, rather than an invoice or a correction, is placed in no ejercicio whatever criterion is declared.
+#: Each has a sentence of its own in the catalogue.
+RECEIPT_UNPLACED_CAUSES: frozenset[ImputationUnresolved] = frozenset(
+    {
+        ImputationUnresolved.ACCRUAL_CONFLICT,
+        ImputationUnresolved.ACCRUAL_UNKNOWN,
+        ImputationUnresolved.CAPITAL_SUBSIDY_SCHEDULE_UNKNOWN,
+        ImputationUnresolved.ELECTION_NOT_OPEN,
+        ImputationUnresolved.OVERPAID_INVOICE,
+        ImputationUnresolved.RECTIFICATIVA_WITH_RECEIPT,
+        ImputationUnresolved.UNCOMPUTED_ACROSS_CHANGE,
+    }
+)
+
+
 class RentaIncomeLedgerAggregationIssue(BaseModel):
     """Traceable exclusion emitted while aggregating income ledger rows."""
 
@@ -80,6 +96,13 @@ class RentaIncomeLedgerAggregationIssue(BaseModel):
     transaction_id: TransactionId
     reason: RentaIncomeLedgerAggregationIssueReason
     detail: IssueDetail
+    unplaced_by: ImputationUnresolved | None = None
+
+    @model_validator(mode="after")
+    def _cause_has_a_sentence(self) -> Self:
+        if self.unplaced_by not in {None, ImputationUnresolved.CRITERION_UNDECLARED, *RECEIPT_UNPLACED_CAUSES}:
+            raise ValueError("an income receipt cannot be unplaced for this cause")
+        return self
 
 
 class RentaIncomeObservation(BaseModel):

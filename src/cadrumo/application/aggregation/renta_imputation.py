@@ -13,7 +13,7 @@ is proven only when neither a row nor an accruing invoice exists;
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -824,13 +824,18 @@ def criterion_dependent_invoices(
     bucket_id: str,
     start: date,
     end: date,
+    held_rows: Collection[str] = (),
     authority: GovernedFactSource,
 ) -> tuple[str, ...]:
-    """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window leave unpaid.
+    """Describe each invoice of ``kind`` accruing in the window that the rows banked in the window do not settle.
 
     Accrual computes such an invoice in the window and cash computes it, or the unpaid part of it,
     in another (RIRPF art. 7), so while no criterion is declared the window's figure depends on the
     election. ``rows_of`` gives the ledger rows linked to an invoice.
+
+    ``held_rows`` are the movements that already hold the window's figure for a reason of their own.
+    An invoice they pay above what it leaves to be paid has nothing left for either criterion to place
+    elsewhere, so the movement is what to settle and the invoice is not described here.
     """
     found: list[str] = []
     for invoice in invoices:
@@ -846,11 +851,14 @@ def criterion_dependent_invoices(
             and start <= (row.raw.value_date or row.raw.booked_date) <= end
         ]
         comparison = settlement_comparison(invoice, banked, authority=authority)
-        if comparison is None or not comparison.settled:
-            found.append(
-                f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "
-                f"accrues on {accrual} and the window's rows do not pay it in full"
-            )
+        if comparison is not None and (
+            comparison.settled or (comparison.overpaid and any(row.transaction_id in held_rows for row in banked))
+        ):
+            continue
+        found.append(
+            f"{ImputationUnresolved.CRITERION_UNDECLARED.value}: {kind.value} invoice {invoice.invoice_number} "
+            f"accrues on {accrual} and the window's rows do not match what it leaves to be paid"
+        )
     return tuple(found)
 
 

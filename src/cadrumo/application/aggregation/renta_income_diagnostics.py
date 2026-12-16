@@ -22,7 +22,6 @@ from ...core.money.rounding import round_to_cents
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -599,7 +598,7 @@ def _receipts_within_invoice(
 ) -> bool:
     """Return whether the receipts cannot be compared or stay within the invoice's net cash, past the tolerance."""
     comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
-    return comparison is None or comparison.cash - comparison.owed <= INVOICE_MATCH_TOLERANCE
+    return comparison is None or not comparison.overpaid
 
 
 def _overpaid_receipt_issues(
@@ -611,6 +610,7 @@ def _overpaid_receipt_issues(
             transaction_id=row.transaction_id,
             reason=RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
             detail=f"{ImputationUnresolved.OVERPAID_INVOICE.value}: receipts exceed invoice {invoice.invoice_number}",
+            unplaced_by=ImputationUnresolved.OVERPAID_INVOICE,
         )
         for row in receipts
     )
