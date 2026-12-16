@@ -360,7 +360,7 @@ def test_an_ejercicio_alone_writes_nothing(world: _World) -> None:
 
 def test_an_unknown_criterion_is_refused_at_the_boundary(world: _World) -> None:
     with pytest.raises(WizardValidationError):
-        election_changes(world.flow, _election(world, _FIRST, "caja"))
+        election_changes(world.flow, _election(world, _FIRST, "caja"), authority=world.operation)
 
 
 def _answers_without_election(world: _World) -> BaseModel:

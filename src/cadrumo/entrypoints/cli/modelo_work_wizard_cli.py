@@ -13,7 +13,7 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 
 from ...application.flows.errors import FlowError
 from ...application.flows.line_frontend import LineFlowFrontend
-from ...application.flows.validators import NO_CROSS_FIELD_CHECKS
+from ...application.flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from ...application.modelo.action_errors import modelo_work_wizard_retry_exhausted_precondition
 from ...application.modelo.calculation_request_fields import ModeloCalculationInputFieldsV1, ModeloCalculationOverride
 from ...application.modelo.wizard_attempt_operation import (
@@ -54,7 +54,7 @@ def run_wizard_steps(
     if not steps:
         return ()
     state, _projection = LineFlowFrontend(wizard.definition_for(steps)).run(
-        mode=FlowMode.CREATE, checks=NO_CROSS_FIELD_CHECKS
+        mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS
     )
     return wizard.answer_pairs(state, steps=steps)
 

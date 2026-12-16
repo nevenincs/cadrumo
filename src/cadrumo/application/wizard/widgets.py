@@ -19,7 +19,7 @@ so the Spanish NIF / NIE
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ...core.errors.error_codes import resolve_error_message
 from ...core.filing_year import YEAR_DIGITS, is_four_digit_year
@@ -33,6 +33,9 @@ from ...domain.calculations.registry.tax_id_runtime import validate_runtime_iden
 from .errors import WizardValidationError
 from .imputation_election import YEAR_QUESTION_ID
 from .models import WizardQuestion, WizardWidget
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _TAX_ID_QUESTION_IDS: frozenset[str] = frozenset({"tax-id", "spouse-tax-id"})
 
@@ -110,12 +113,12 @@ def _validate_text_choice(value: str, raw: str, question: WizardQuestion) -> Non
         raise _fail(question, "select_unknown", raw=raw, choices=sorted(allowed))
 
 
-def _validate_text_tax_id(value: str, raw: str, question: WizardQuestion) -> None:
+def _validate_text_tax_id(value: str, raw: str, question: WizardQuestion, *, authority: GovernedFactSource) -> None:
     """Apply the canonical identity validator to tax-id text questions."""
     if not value or question.id not in _TAX_ID_QUESTION_IDS:
         return
     try:
-        validate_runtime_identity(value)
+        validate_runtime_identity(value, authority=authority)
     except IdentityError as exc:
         raise _fail(
             question,
@@ -139,7 +142,7 @@ def _validate_text_year(value: str, raw: str, question: WizardQuestion) -> None:
         raise _fail(question, "invalid_year", raw=raw)
 
 
-def validate_text(raw: str, question: WizardQuestion) -> str:
+def validate_text(raw: str, question: WizardQuestion, *, authority: GovernedFactSource) -> str:
     """Return the trimmed text answer; reject blank required strings.
 
     Tax-id-shaped questions additionally route through the Spanish
@@ -160,7 +163,7 @@ def validate_text(raw: str, question: WizardQuestion) -> str:
     value = raw.strip()
     _validate_required_text(value, question)
     _validate_text_choice(value, raw, question)
-    _validate_text_tax_id(value, raw, question)
+    _validate_text_tax_id(value, raw, question, authority=authority)
     _validate_text_postcode(value, raw, question)
     _validate_text_year(value, raw, question)
     return value
@@ -283,7 +286,6 @@ def validate_integer(raw: str, question: WizardQuestion) -> str:
 
 
 _VALIDATORS = {
-    WizardWidget.TEXT: validate_text,
     WizardWidget.SECRET: validate_secret,
     WizardWidget.CONFIRM: validate_confirm,
     WizardWidget.SELECT: validate_select,
@@ -293,8 +295,14 @@ _VALIDATORS = {
 }
 
 
-def validate_widget_answer(question: WizardQuestion, raw: str) -> str:
-    """Dispatch ``question.widget`` onto its widget-specific validator."""
+def validate_widget_answer(question: WizardQuestion, raw: str, *, authority: GovernedFactSource) -> str:
+    """Dispatch ``question.widget`` onto its widget-specific validator.
+
+    A text answer reads the identifier format from ``authority``; the other
+    widgets read no governed fact.
+    """
+    if question.widget is WizardWidget.TEXT:
+        return validate_text(raw, question, authority=authority)
     validator = _VALIDATORS[question.widget]
     return validator(raw, question)
 

@@ -10,14 +10,14 @@ in-memory-only :class:`~cadrumo.application.flows.engine.FlowState`
 profile fact for this flow, and there is no create-mode checkpoint that
 could write one.
 
-Two pages compose the flow: the represented party's tax identifier
-(validated through the authority-aware
-:func:`cadrumo.domain.calculations.registry.tax_id_runtime.validate_runtime_identity`
-authority, the same authority every identity page binds -- never a second
-identifier implementation) and the granted scope set (a CHECKBOX over the
-live :class:`~cadrumo.domain.auth.apoderamientos.catalogue.ApoderamientosCatalogue`).
-Every copy slot is an existing locale-catalogue reference resolved at render
-time; the flow authors no literal prose.
+Two pages compose the flow: the represented party's tax identifier and the
+granted scope set (a CHECKBOX over the live
+:class:`~cadrumo.domain.auth.apoderamientos.catalogue.ApoderamientosCatalogue`).
+The flow names no registered validator: the client runs it without an
+authority, so the identifier is judged once, by
+:meth:`ApoderadoService.configure` under its operation's authority, the single
+gate for both transports. Every copy slot is an existing locale-catalogue
+reference resolved at render time; the flow authors no literal prose.
 """
 
 from __future__ import annotations
@@ -37,13 +37,11 @@ from ...core.flows import (
     FlowMode,
     FlowWidgetKind,
 )
-from ...core.identity.documents import IdentityError
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.auth.apoderamientos.catalogue import ApoderamientosCatalogue
-from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
 from ..flows.definition import FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ..flows.engine import FlowState
-from ..flows.validators import NO_CROSS_FIELD_CHECKS, ValidationVerdict, register_answer_validator
+from ..flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from .apoderado_scopes import apoderado_scope_label_key
 
 # Duplicated deliberately from the wizard package's format-hints leaf, one of four
@@ -59,9 +57,6 @@ APODERADO_FLOW_ID = "apoderado"
 _APODERADO_SECTION_ID = "apoderado"
 REPRESENTED_NIF_PAGE_ID = "apoderado-represented-nif"
 SCOPES_PAGE_ID = "apoderado-scopes"
-
-#: Registered id of the per-answer represented-party identity validator.
-REPRESENTED_NIF_VALIDATOR_ID = "apoderado-represented-nif"
 
 # Copy references -- every key already ships in the four locale catalogues,
 # so the flow adds no new locale key. Declared as module constants so the
@@ -92,33 +87,6 @@ class ApoderadoFlowAnswers(BaseModel):
     scopes: str = Field(default="")
 
 
-def _validate_represented_nif(page: FlowPage, canonical: str) -> ValidationVerdict:
-    """Validate the represented party's tax id through the canonical identity authority.
-
-    This is an early-refusal courtesy over the SAME law
-    ``ApoderadoService.configure`` enforces at commit
-    (:func:`cadrumo.domain.calculations.registry.tax_id_runtime.validate_runtime_identity`):
-    the represented party
-    may be a natural person (NIF / NIE) or a legal entity (CIF), so the check
-    is the full authority -- the same one the wizard identity pages bind,
-    never a second implementation. The service is the single guaranteed gate;
-    this validator surfaces the failure in-page before the walk reaches
-    review. A malformed value returns the ``wizard.errors.invalid_tax_id``
-    verdict carrying only the page id; the raw answer never enters the
-    diagnostic.
-    """
-    if not canonical:
-        return ValidationVerdict.passed()
-    try:
-        validate_runtime_identity(canonical)
-    except IdentityError:
-        return ValidationVerdict.failed(_NIF_INVALID_LOCALE_KEY, page_id=page.id)
-    return ValidationVerdict.passed()
-
-
-register_answer_validator(REPRESENTED_NIF_VALIDATOR_ID, _validate_represented_nif)
-
-
 def build_apoderado_flow_definition(catalogue: ApoderamientosCatalogue) -> FlowDefinition:
     """Return the two-page apoderado representation flow for ``catalogue``.
 
@@ -145,7 +113,6 @@ def build_apoderado_flow_definition(catalogue: ApoderamientosCatalogue) -> FlowD
         required=True,
         answer_type=str,
         domain_key=None,
-        answer_validator_ids=(REPRESENTED_NIF_VALIDATOR_ID,),
     )
     scopes_page = FlowPage(
         id=SCOPES_PAGE_ID,
@@ -200,7 +167,7 @@ def collect_apoderado_flow_answers(
 
     definition = build_apoderado_flow_definition(catalogue)
     state, _projection = LineFlowFrontend(definition, input=input, output=output).run(
-        mode=FlowMode.MODIFY, checks=NO_CROSS_FIELD_CHECKS
+        mode=FlowMode.MODIFY, checks=NO_FLOW_VALIDATOR_CHECKS
     )
     return apoderado_answers_from_state(state)
 
@@ -208,7 +175,6 @@ def collect_apoderado_flow_answers(
 __all__ = [
     "APODERADO_FLOW_ID",
     "REPRESENTED_NIF_PAGE_ID",
-    "REPRESENTED_NIF_VALIDATOR_ID",
     "SCOPES_PAGE_ID",
     "ApoderadoFlowAnswers",
     "apoderado_answers_from_state",

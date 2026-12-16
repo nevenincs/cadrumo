@@ -194,7 +194,10 @@ class ProfileFieldMutationOperationExecutor:
         # The question that asks this field judges its value before anything is
         # written, so no surface stores what the profile's readers would refuse.
         value = validate_profile_field_answer(
-            build_setup_flow(context.authority_operation), path=payload.path, value=payload.value
+            build_setup_flow(context.authority_operation),
+            path=payload.path,
+            value=payload.value,
+            authority=context.authority_operation,
         )
         decode = context.authority_operation.profile_decode_context()
         # The write door judges the change before the effect turns uncertain, so

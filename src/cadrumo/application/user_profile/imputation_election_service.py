@@ -169,7 +169,7 @@ def apply_imputation_election(
             if question_id in supplied
         ),
     )
-    changes = election_changes(build_setup_flow(authority_operation), supplied)
+    changes = election_changes(build_setup_flow(authority_operation), supplied, authority=authority_operation)
     return apply_profile_fact_changes(
         profile_id=profile_id,
         changes=changes,

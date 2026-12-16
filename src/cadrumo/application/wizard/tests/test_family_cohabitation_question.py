@@ -111,21 +111,27 @@ def test_the_prompts_address_the_filer_informally_in_the_singular() -> None:
 
 
 @pytest.mark.parametrize(("raw", "stored"), [("true", "true"), ("false", "false")])
-def test_a_supplied_answer_becomes_the_fact(registry_setup_flow: WizardFlow, raw: str, stored: str) -> None:
-    assert profile_values_from_patch(registry_setup_flow, {_QUESTION_ID: raw}) == {_PATH: stored}
+def test_a_supplied_answer_becomes_the_fact(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation, raw: str, stored: str
+) -> None:
+    assert profile_values_from_patch(registry_setup_flow, {_QUESTION_ID: raw}, authority=operation) == {_PATH: stored}
 
 
-def test_an_omitted_answer_is_not_a_patch_and_a_blank_one_clears_the_fact(registry_setup_flow: WizardFlow) -> None:
-    assert profile_values_from_patch(registry_setup_flow, {_SITUATION_ID: "soltero"}) == {
+def test_an_omitted_answer_is_not_a_patch_and_a_blank_one_clears_the_fact(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation
+) -> None:
+    assert profile_values_from_patch(registry_setup_flow, {_SITUATION_ID: "soltero"}, authority=operation) == {
         "renta_family.situacion_familiar": "soltero"
     }
     assert cleared_profile_paths(registry_setup_flow, {_SITUATION_ID: "soltero"}) == ()
     assert cleared_profile_paths(registry_setup_flow, {_QUESTION_ID: ""}) == (_PATH,)
 
 
-def test_an_answer_that_is_neither_yes_nor_no_is_refused(registry_setup_flow: WizardFlow) -> None:
+def test_an_answer_that_is_neither_yes_nor_no_is_refused(
+    registry_setup_flow: WizardFlow, operation: PinnedAuthorityOperation
+) -> None:
     with pytest.raises(WizardValidationError):
-        validate_widget_answer(_question(registry_setup_flow, _QUESTION_ID), "maybe")
+        validate_widget_answer(_question(registry_setup_flow, _QUESTION_ID), "maybe", authority=operation)
 
 
 def test_unanswered_stays_unstated_and_is_never_false(registry_setup_flow: WizardFlow) -> None:

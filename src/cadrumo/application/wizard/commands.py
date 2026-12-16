@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from ...core.errors.hierarchy import CadrumoError
     from ...core.json_contract import Notice
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.values import UserProfileFact
 
 import contextlib
@@ -59,7 +60,7 @@ from ..flows.definition import FlowDefinition, FlowPage, FlowSection
 from ..flows.engine import start_flow, visible_sequence
 from ..flows.errors import FlowAnswerError, FlowSubmitError
 from ..flows.scripted import run_scripted_flow
-from ..flows.validators import CrossFieldChecks
+from ..flows.validators import FlowValidatorChecks
 from ..flows.wizard_projection import flow_definition_from_wizard_flow
 from .command_parameters import (
     canonical_from_flag_value,
@@ -240,7 +241,9 @@ def project_scripted_answers(
         answers[target.key] = raw
 
 
-def answers_model_from_canonical(flow: WizardFlow, committed: Mapping[str, str]) -> BaseModel:
+def answers_model_from_canonical(
+    flow: WizardFlow, committed: Mapping[str, str], *, authority: GovernedFactSource
+) -> BaseModel:
     """Coerce a page-keyed committed-answer map into the typed answers model.
 
     Every visible page commits during a walk (even blank), so a question the
@@ -259,7 +262,7 @@ def answers_model_from_canonical(flow: WizardFlow, committed: Mapping[str, str])
         for question in section.questions:
             if question.id not in committed:
                 continue
-            validated = validate_widget_answer(question, committed[question.id])
+            validated = validate_widget_answer(question, committed[question.id], authority=authority)
             typed[question.id.replace("-", "_")] = parse_canonical(question, validated)
     return flow.answers_model.model_validate(typed)
 
@@ -307,13 +310,13 @@ def run_scripted_walk(
             definition,
             tokens,
             mode=flow_mode,
-            checks=CrossFieldChecks.governed(authority=operation),
+            checks=FlowValidatorChecks.governed(authority=operation),
             defaults=defaults,
         )
     except (FlowAnswerError, FlowSubmitError):
-        answers_model_from_canonical(flow, intended)
+        answers_model_from_canonical(flow, intended, authority=operation)
         raise
-    return answers_model_from_canonical(flow, dict(state.answers))
+    return answers_model_from_canonical(flow, dict(state.answers), authority=operation)
 
 
 def _collect_flag_values(
@@ -408,10 +411,10 @@ def scripted_profile_facts(
 
     canonical = _collect_flag_values(flow, dict(kwargs))
     refuse_foral_ccaa(canonical, canonical, operation=operation)
-    profile_values = profile_values_from_patch(flow, canonical)
+    profile_values = profile_values_from_patch(flow, canonical, authority=operation)
     profile_values.update(_colegio_concertado_profile_value(kwargs))
     # A new profile holds no earlier ejercicio to clear, so only stated answers become facts.
-    election = tuple(fact for fact in election_changes(flow, canonical) if fact.value is not None)
+    election = tuple(fact for fact in election_changes(flow, canonical, authority=operation) if fact.value is not None)
     return (*(UserProfileFact(path=path, value=value) for path, value in profile_values.items()), *election)
 
 
@@ -507,7 +510,7 @@ def persist_full_flow_answers(
     ).load(profile_id)
     values = record_to_path_values(record)
     stated = election_answers(answers, stored=values)
-    election = election_changes(flow, stated)
+    election = election_changes(flow, stated, authority=operation)
     profile_values = serialise_answers(flow, answers)
     election_values = _detach_election_values(flow, stated, profile_values)
     values.update({path: value for path, value in profile_values.items() if value})

@@ -46,10 +46,10 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
-from cadrumo.application.flows.definition import FlowDefinition, FlowPage
+from cadrumo.application.flows.definition import FlowDefinition, FlowPage, iter_flow_pages
 from cadrumo.application.flows.errors import FlowAnswerError
 from cadrumo.application.flows.scripted import run_scripted_flow
-from cadrumo.application.flows.validators import NO_CROSS_FIELD_CHECKS
+from cadrumo.application.flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from cadrumo.application.modelo.action_errors import amendment_evidence_missing_precondition
 from cadrumo.application.modelo.amendment_context_operation import ModeloWorkAmendmentContextProjection
 from cadrumo.application.modelo.calculation_projection import ModeloCalculationSnapshot
@@ -404,10 +404,11 @@ class _AmendableBaseline(NamedTuple):
     amendable: tuple[ModeloCasillaRow, ...]
 
 
-def _assert_names_no_cross_field_validator(definition: FlowDefinition) -> None:
-    """This client-run flow passes ``NO_CROSS_FIELD_CHECKS``, so it must name no cross-field validator."""
+def _assert_names_no_flow_validator(definition: FlowDefinition) -> None:
+    """This client-run flow passes ``NO_FLOW_VALIDATOR_CHECKS``, so it must name no registered validator."""
     assert definition.flow_validator_ids == ()
     assert all(section.exit_validator_ids == () for section in definition.sections)
+    assert all(page.answer_validator_ids == () for page in iter_flow_pages(definition))
 
 
 def _amendable_baseline(work_unit_id: str, *, bucket_id: str) -> _AmendableBaseline:
@@ -472,12 +473,12 @@ def _scripted_amend(
                 unit=unit,
                 run_token=run_id,
             )
-            _assert_names_no_cross_field_validator(selection_definition)
+            _assert_names_no_flow_validator(selection_definition)
             selection_state, selection_projection = run_scripted_flow(
                 selection_definition,
                 [",".join(selected_ids)],
                 mode=FlowMode.CREATE,
-                checks=NO_CROSS_FIELD_CHECKS,
+                checks=NO_FLOW_VALIDATOR_CHECKS,
             )
             assert selection_projection.submit_eligible
             selected = selected_rows(amendable=amendable, unit=unit, state=selection_state)
@@ -489,7 +490,7 @@ def _scripted_amend(
                 m303_rectificativa_motive_applicable=context.m303_rectificativa_motive_applicable,
                 run_token=run_id,
             )
-            _assert_names_no_cross_field_validator(corrections_definition)
+            _assert_names_no_flow_validator(corrections_definition)
             has_motive_page = any(
                 page.id == MOTIVE_PAGE_ID for section in corrections_definition.sections for page in section.items
             )
@@ -501,7 +502,7 @@ def _scripted_amend(
                 corrections_definition,
                 tokens,
                 mode=FlowMode.CREATE,
-                checks=NO_CROSS_FIELD_CHECKS,
+                checks=NO_FLOW_VALIDATOR_CHECKS,
             )
             assert corrections_projection.submit_eligible
             overrides: dict[str, str] = {}
@@ -999,7 +1000,9 @@ def test_amend_wizard_blank_selection_yields_no_corrections(seed_profile: Profil
                 unit=unit,
                 run_token=run_id,
             )
-            state, projection = run_scripted_flow(definition, [""], mode=FlowMode.CREATE, checks=NO_CROSS_FIELD_CHECKS)
+            state, projection = run_scripted_flow(
+                definition, [""], mode=FlowMode.CREATE, checks=NO_FLOW_VALIDATOR_CHECKS
+            )
             assert projection.submit_eligible
             assert selected_rows(amendable=amendable, unit=unit, state=state) == ()
         finally:

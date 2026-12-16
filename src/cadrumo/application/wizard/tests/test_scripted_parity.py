@@ -35,7 +35,7 @@ from ...flows.engine import FlowState, answer, jump_to, next_page, start_flow, v
 from ...flows.errors import FlowAnswerError
 from ...flows.review import review
 from ...flows.scripted import run_scripted_flow
-from ...flows.validators import CrossFieldChecks
+from ...flows.validators import FlowValidatorChecks
 from ..commands import project_scripted_answers, setup_flow_definition
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -100,7 +100,7 @@ _LEGAL_ENTITY_CANONICAL: dict[str, str] = {
 
 
 def _drive_interactive(
-    definition: FlowDefinition, intended: Mapping[str, str], *, mode: FlowMode, checks: CrossFieldChecks
+    definition: FlowDefinition, intended: Mapping[str, str], *, mode: FlowMode, checks: FlowValidatorChecks
 ) -> FlowState:
     """Drive the engine page-by-page like an interactive frontend would.
 
@@ -118,7 +118,7 @@ def _drive_interactive(
         if target is None:
             return state
         raw = intended.get(target.key, target.page.default or "")
-        state = answer(definition, jump_to(definition, state, target.key), target.key, raw)
+        state = answer(definition, jump_to(definition, state, target.key), target.key, raw, checks=checks)
         state = next_page(definition, state, checks=checks)
 
 
@@ -137,16 +137,16 @@ def test_scripted_and_interactive_walks_agree(canonical: dict[str, str], *, regi
             definition,
             tokens,
             mode=FlowMode.CREATE,
-            checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
+            checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
         )
         interactive_state = _drive_interactive(
             definition,
             intended,
             mode=FlowMode.CREATE,
-            checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
+            checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
         )
         interactive_projection = review(
-            definition, interactive_state, checks=CrossFieldChecks.governed(authority=_authority_operation_for_test)
+            definition, interactive_state, checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test)
         )
 
         assert dict(scripted_state.answers) == dict(interactive_state.answers)
@@ -172,7 +172,7 @@ def test_scripted_walk_refuses_a_starved_required_page(*, registry_setup_flow: W
                 definition,
                 [],
                 mode=FlowMode.CREATE,
-                checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
             )
 
         assert caught.value.translated_message == "application.flows.errors.scripted_queue_underflow"
@@ -191,7 +191,7 @@ def test_scripted_walk_refuses_trailing_unconsumed_tokens(*, registry_setup_flow
                 definition,
                 [*tokens, "orphan-token"],
                 mode=FlowMode.CREATE,
-                checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
             )
 
         assert caught.value.translated_message == "application.flows.errors.scripted_queue_overflow"

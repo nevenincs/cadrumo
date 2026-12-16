@@ -549,7 +549,7 @@ def test_no_editable_answer_is_refused_for_a_baseline_gap_it_does_not_open(tmp_p
                 if value is None:
                     continue
                 try:
-                    validate_widget_answer(question, value)
+                    validate_widget_answer(question, value, authority=authority)
                 except WizardValidationError:
                     continue
                 try:

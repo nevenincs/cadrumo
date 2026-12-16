@@ -32,7 +32,7 @@ from ...flows.engine import FlowState, answer, first_unanswered_key, jump_to, ne
 from ...flows.errors import FlowSubmitError
 from ...flows.review import ReviewProjection, review
 from ...flows.scripted import run_scripted_flow
-from ...flows.validators import CrossFieldChecks
+from ...flows.validators import FlowValidatorChecks
 from ..commands import project_scripted_answers, setup_flow_definition
 from ..flow_validators import TAXPAYER_PROJECTION_VALIDATOR_ID
 from .test_setup_runtime import default_tokens, individual_declaration_canonical
@@ -54,7 +54,7 @@ def _walk(
     canonical: Mapping[str, str],
     *,
     registry_setup_flow: WizardFlow,
-    checks: CrossFieldChecks,
+    checks: FlowValidatorChecks,
     operation: PinnedAuthorityOperation,
 ) -> tuple[FlowDefinition, FlowState]:
     """Walk the live setup definition to completion through the real engine.
@@ -72,13 +72,13 @@ def _walk(
         if target is None:
             return definition, state
         state = jump_to(definition, state, target)
-        state = answer(definition, state, target, intended.get(target, ""))
+        state = answer(definition, state, target, intended.get(target, ""), checks=checks)
         state = next_page(definition, state, checks=checks)
 
 
 def _review(canonical: Mapping[str, str], *, registry_setup_flow: WizardFlow) -> ReviewProjection:
     with bundled_indexed_authority().operation() as operation:
-        checks = CrossFieldChecks.governed(authority=operation)
+        checks = FlowValidatorChecks.governed(authority=operation)
         definition, state = _walk(
             canonical, registry_setup_flow=registry_setup_flow, checks=checks, operation=operation
         )
@@ -95,7 +95,7 @@ def _submit_refusal(canonical: Mapping[str, str], *, registry_setup_flow: Wizard
                 definition,
                 tokens,
                 mode=FlowMode.CREATE,
-                checks=CrossFieldChecks.governed(authority=operation),
+                checks=FlowValidatorChecks.governed(authority=operation),
                 defaults=default_tokens(registry_setup_flow=registry_setup_flow),
             )
     return caught.value
@@ -179,7 +179,7 @@ def test_legally_complete_profiles_still_reach_submit(*, registry_setup_flow: Wi
                 definition,
                 tokens,
                 mode=FlowMode.CREATE,
-                checks=CrossFieldChecks.governed(authority=_authority_operation_for_test),
+                checks=FlowValidatorChecks.governed(authority=_authority_operation_for_test),
                 defaults=default_tokens(registry_setup_flow=registry_setup_flow),
             )
 

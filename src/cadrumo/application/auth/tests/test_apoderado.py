@@ -16,13 +16,14 @@ from ....core.identity.bucket import canonical_bucket_id
 from ....domain.auth.apoderamientos.catalogue import UnknownScopeError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from ...flows.definition import FlowPage
+from ...flows.definition import FlowPage, iter_flow_pages
 from ...flows.errors import FlowRunAbandonedError
 from ...flows.scripted import run_scripted_flow
-from ...flows.validators import NO_CROSS_FIELD_CHECKS
+from ...flows.validators import NO_FLOW_VALIDATOR_CHECKS
 from ..apoderado_flow import (
     REPRESENTED_NIF_PAGE_ID,
     SCOPES_PAGE_ID,
+    apoderado_answers_from_state,
     build_apoderado_flow_definition,
     collect_apoderado_flow_answers,
 )
@@ -366,25 +367,34 @@ class TestApoderadoFlowDoor:
         assert represented_page.domain_key is None
         assert scopes_page.domain_key is None
 
-    def test_the_flow_names_no_cross_field_validator(self, isolated_settings: Settings) -> None:
-        """The CLI runs this flow with NO_CROSS_FIELD_CHECKS, so its definition must name no cross-field validator."""
+    def test_the_flow_names_no_registered_validator(self, isolated_settings: Settings) -> None:
+        """The CLI runs this flow with NO_FLOW_VALIDATOR_CHECKS, so its definition must name no validator of any kind."""
         definition = build_apoderado_flow_definition(_service(isolated_settings).catalogue)
         assert definition.flow_validator_ids == ()
         assert all(section.exit_validator_ids == () for section in definition.sections)
+        assert all(page.answer_validator_ids == () for page in iter_flow_pages(definition))
 
-    def test_malformed_represented_nif_is_rejected_before_commit(self, isolated_settings: Settings) -> None:
-        """A bad represented-party tax id fails the identity validator, so the scripted walk refuses."""
-        from ...flows.errors import FlowAnswerError
-
+    def test_malformed_represented_nif_is_refused_by_the_service_gate(
+        self, isolated_settings: Settings, operation: PinnedAuthorityOperation
+    ) -> None:
+        """The walk collects the represented-party tax id as typed; configure refuses a malformed one."""
         svc = _service(isolated_settings)
         definition = build_apoderado_flow_definition(svc.catalogue)
-        with pytest.raises(FlowAnswerError):
-            run_scripted_flow(
-                definition,
-                tokens=["NOT-A-NIF", "RENT"],
-                mode=FlowMode.MODIFY,
-                checks=NO_CROSS_FIELD_CHECKS,
+        state, _projection = run_scripted_flow(
+            definition,
+            tokens=["NOT-A-NIF", "RENT"],
+            mode=FlowMode.MODIFY,
+            checks=NO_FLOW_VALIDATOR_CHECKS,
+        )
+        represented_nif, scope_tokens = apoderado_answers_from_state(state)
+        with pytest.raises(ApoderadoRepresentedNifInvalidError):
+            svc.configure(
+                bucket_id=_APODERADO_BUCKET_ID,
+                represented_nif=represented_nif,
+                scope_tokens=scope_tokens,
+                authority=operation,
             )
+        assert svc.status(bucket_id=_APODERADO_BUCKET_ID).configured is False
 
 
 class TestSettingsRouting:
