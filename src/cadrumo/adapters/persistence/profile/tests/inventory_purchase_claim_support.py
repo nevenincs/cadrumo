@@ -49,14 +49,14 @@ def recargo_cost() -> InventoryAcquisitionCost:
     )
 
 
-def ledger_row_of(provider_id: str, *, base: Decimal = BASE, currency: str = "EUR") -> Transaction:
+def ledger_row_of(provider_id: str, *, base: Decimal = BASE, currency: str = "EUR", year: int = YEAR) -> Transaction:
     gross = base + IVA + RECARGO
     return Transaction.model_validate(
         {
             "raw": RawTransaction(
                 provider_transaction_id=provider_id,
-                booked_date=date(YEAR, 2, 10),
-                value_date=date(YEAR, 2, 10),
+                booked_date=date(year, 2, 10),
+                value_date=date(year, 2, 10),
                 amount=gross,
                 currency=currency,
                 counterparty="Mayorista SL",
@@ -66,7 +66,7 @@ def ledger_row_of(provider_id: str, *, base: Decimal = BASE, currency: str = "EU
                     source_sha256="d" * 64,
                     source_row_index=1,
                     source_format=SourceFormat.CSV,
-                    ingested_at=datetime(YEAR, 2, 11, 9, 0, tzinfo=UTC),
+                    ingested_at=datetime(year, 2, 11, 9, 0, tzinfo=UTC),
                     provider_name="CSV provider",
                 ),
                 raw_fields={"Concepto": "Compra de existencias"},

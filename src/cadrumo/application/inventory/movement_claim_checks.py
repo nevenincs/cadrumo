@@ -3,18 +3,24 @@
 The same checks run when a claim is written and again when Modelo 100 is
 calculated, so the row the expense resolver withholds and the acquisition the
 inventory book adds to casilla 0181 stay the same money.
+
+No check reads the whole ledger. A claim is checked against the rows it names,
+read by id, and the rows a book's exercise could claim are that exercise's
+date partition.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
 from ...core.identity.transaction_ids import TransactionId
 from ...core.parsing.codes import IsoCurrencyCode
+from ...core.period import Period, StandardPeriodCode
 from ...core.time.clock import now as clock_now_utc
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.contribuyente.inventory.closing_foundations import InventoryLedgerError
 from ...domain.contribuyente.inventory.corrections import (
     InventoryChangeStamp,
@@ -32,14 +38,65 @@ from ...domain.renta.actividad_asset.claims import current_revisions
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
+from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
 
 @dataclass(frozen=True, slots=True)
 class InventoryClaimLedgerReads:
-    """The two registers a claim is checked against, read when the claim is checked."""
+    """The two registers a claim is checked against, read when the claim is checked.
 
-    transactions: Callable[[], TransactionCatalogue]
+    The ledger is read in bounds only: ``exercise_transactions`` returns the
+    rows one filing year's date partition holds, a superset of the rows any of
+    whose dates lies in that year, and ``transactions_by_id`` the named rows.
+    """
+
+    exercise_transactions: Callable[[int], TransactionCatalogue]
+    transactions_by_id: Callable[[frozenset[str]], TransactionCatalogue]
     asset_revisions: Callable[[], tuple[ActivityAssetRevision, ...]]
+
+
+def ledger_claim_reads(
+    repository: TransactionCatalogueRepositoryProtocol,
+    *,
+    operation: PinnedAuthorityOperation,
+    asset_revisions: Callable[[], tuple[ActivityAssetRevision, ...]],
+) -> InventoryClaimLedgerReads:
+    """Bind the claim reads to one bucket's ledger: an exercise's annual date partition, and rows by id.
+
+    Parameter types: ``repository``
+    (:class:`~cadrumo.domain.transactions.protocols.TransactionCatalogueRepositoryProtocol`).
+    """
+
+    def exercise_transactions(year: int) -> TransactionCatalogue:
+        annual = Period.from_year_and_code(year, StandardPeriodCode.ANNUAL.value)
+        return repository.partition_by_date_range(annual.start_date, annual.end_date, operation=operation).in_window
+
+    def transactions_by_id(transaction_ids: frozenset[str]) -> TransactionCatalogue:
+        return repository.load_by_ids(transaction_ids, operation=operation)
+
+    return InventoryClaimLedgerReads(
+        exercise_transactions=exercise_transactions,
+        transactions_by_id=transactions_by_id,
+        asset_revisions=asset_revisions,
+    )
+
+
+def _claimed_transaction_ids(ledgers: Iterable[InventoryLedger]) -> frozenset[str]:
+    """The ledger transactions the books' purchases already claim, whatever year each row is filed in."""
+    return frozenset(
+        movement.claimed_transaction_id
+        for ledger in ledgers
+        for movement in ledger.period_movements
+        if movement.claimed_transaction_id is not None
+    )
+
+
+def claimed_transaction_facts(
+    ledgers: Iterable[InventoryLedger], *, reads: InventoryClaimLedgerReads
+) -> dict[str, ClaimedTransactionFacts]:
+    """The facts of the rows the books claim, read by id; no read when no purchase claims a row."""
+    claimed = _claimed_transaction_ids(ledgers)
+    return claimable_transaction_facts(reads.transactions_by_id(claimed)) if claimed else {}
 
 
 def claimable_transaction_facts(transactions: TransactionCatalogue) -> dict[str, ClaimedTransactionFacts]:
@@ -105,13 +162,17 @@ def require_ledger_claims_stand(
     *,
     reads: InventoryClaimLedgerReads,
 ) -> None:
-    """Refuse a candidate book whose claims do not stand, with the first refusal's typed reason."""
+    """Refuse a candidate book whose claims do not stand, with the first refusal's typed reason.
+
+    A claim is checked against the row it names only, so the rows it claims are
+    read by id and nothing else of the ledger is read.
+    """
     if not any(movement.claimed_transaction_id is not None for movement in ledger.period_movements):
         return
     refusals = ledger_claim_refusals(
         document,
         ledger,
-        transactions=claimable_transaction_facts(reads.transactions()),
+        transactions=claimed_transaction_facts((ledger,), reads=reads),
         assets=reads.asset_revisions(),
     )
     if refusals:
@@ -145,7 +206,13 @@ def claim_candidates(
 ) -> tuple[InventoryClaimCandidate, ...]:
     """The ledger transactions one purchase may claim, in transaction order.
 
-    Each active transaction is tried as the claim write tries it: the candidate book
+    A purchase claims a ledger row of its own exercise: the transactions tried
+    are the active rows of the date partition of the book's year, and a row
+    filed in another year is never offered. The rows the book already claims
+    are read by id as well, so a standing claim on a row of another year is
+    still checked against that row.
+
+    Each transaction is tried as the claim write tries it: the candidate book
     is formed by the same domain change, then checked by the same gate, and the
     transaction is kept only when the write would pass: no claim of that book is
     refused. A transaction the purchase already claims, or another book claims, is
@@ -155,12 +222,13 @@ def claim_candidates(
         InventoryLedgerError: When the movement is not an effective purchase of the book.
     """
     require_effective_purchase(ledger, movement_id)
-    catalogue = reads.transactions()
-    facts = claimable_transaction_facts(catalogue)
+    catalogue = reads.exercise_transactions(ledger.year)
+    exercise_facts = claimable_transaction_facts(catalogue)
+    facts = {**claimed_transaction_facts((ledger,), reads=reads), **exercise_facts}
     assets = reads.asset_revisions()
     stamp = InventoryChangeStamp(correction_id=_PROBE_CORRECTION_ID, recorded_at=clock_now_utc(), actor="probe")
     offered: list[InventoryClaimCandidate] = []
-    for transaction_id in sorted(facts):
+    for transaction_id in sorted(exercise_facts):
         try:
             candidate = state_movement_ledger_row(
                 document,
@@ -197,6 +265,8 @@ __all__ = [
     "asset_claimed_transaction_ids",
     "claim_candidates",
     "claimable_transaction_facts",
+    "claimed_transaction_facts",
+    "ledger_claim_reads",
     "ledger_claim_refusals",
     "refusal_error",
     "require_ledger_claims_stand",

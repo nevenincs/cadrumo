@@ -6,7 +6,6 @@ import asyncio
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
-from functools import partial
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID
@@ -20,7 +19,7 @@ from cadrumo.adapters.persistence.profile.inventory import InventoryLedgerReposi
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile
-from cadrumo.application.inventory.movement_claim_checks import InventoryClaimLedgerReads
+from cadrumo.application.inventory.movement_claim_checks import InventoryClaimLedgerReads, ledger_claim_reads
 from cadrumo.application.inventory.ports import InventoryServicePorts
 from cadrumo.application.inventory.registered_claim_candidates_operation import (
     INVENTORY_CLAIM_CANDIDATES_OPERATION_DEFINITION_ID,
@@ -47,7 +46,6 @@ from .....application.tests.operation_host_fakes import IrreversibleSectionGrant
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.contribuyente.inventory.records import MovementKind, PurchaseLedgerRow
 from .....domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
-from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from .inventory_purchase_claim_support import (
     BASE,
@@ -70,12 +68,9 @@ def _ports(
     def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InventoryServicePorts:
         def reads(inner: str) -> InventoryClaimLedgerReads:
             objects = secure_object_repository_for_bucket(inner, profile.settings)
-            return InventoryClaimLedgerReads(
-                transactions=partial(
-                    every_transaction,
-                    TransactionCatalogueRepository(bucket_id=inner, objects=objects),
-                    operation=operation,
-                ),
+            return ledger_claim_reads(
+                TransactionCatalogueRepository(bucket_id=inner, objects=objects),
+                operation=operation,
                 asset_revisions=lambda: (
                     *ActividadAssetHistoryRepository(bucket_id=inner, objects=objects).load().revisions,
                     *assets,
@@ -256,6 +251,36 @@ def test_the_transaction_a_purchase_already_claims_is_not_offered_again(
     assert host.claim("claim-1", claimed) == "accepted"
 
     offered = {item.transaction_id for item in host.candidates().result.candidates}
+
+    assert offered == {spare.transaction_id}
+
+
+def test_a_row_filed_in_another_year_is_not_offered(
+    secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    """A purchase claims a ledger row of its own exercise, so only the year's date partition is tried."""
+    in_year, earlier = ledger_row_of("in-year"), ledger_row_of("earlier", year=YEAR - 1)
+    _seed_book(secure_engine, in_year, earlier, operation=operation)
+
+    offered = {item.transaction_id for item in _Host(secure_engine, operation).candidates().result.candidates}
+
+    assert offered == {in_year.transaction_id}
+
+
+def test_a_standing_claim_on_a_row_of_another_year_is_checked_against_that_row(
+    secure_engine: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    """The claimed row is read by id; were it missing, the book's other claim would fail and nothing be offered."""
+    spare, earlier = ledger_row_of("spare"), ledger_row_of("earlier", year=YEAR - 1)
+    svc = _seed_book(secure_engine, spare, earlier, operation=operation)
+    svc.movement_add(
+        bucket_id=secure_engine.bucket_id,
+        actividad_id="A1",
+        year=YEAR,
+        movement=purchase_movement("BUY-2", claim=earlier.transaction_id),
+    )
+
+    offered = {item.transaction_id for item in _Host(secure_engine, operation).candidates().result.candidates}
 
     assert offered == {spare.transaction_id}
 

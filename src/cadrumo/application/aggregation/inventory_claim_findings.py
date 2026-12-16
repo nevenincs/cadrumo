@@ -26,7 +26,7 @@ from ...domain.transactions.enums import BusinessClassification, TransactionDire
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..inventory.movement_claim_checks import (
     InventoryClaimLedgerReads,
-    claimable_transaction_facts,
+    claimed_transaction_facts,
     ledger_claim_refusals,
 )
 
@@ -102,14 +102,17 @@ def inventory_claim_findings(
 ) -> tuple[InventoryClaimFinding, ...]:
     """Every reason the book's purchases hold its rows back.
 
+    The claims are checked against the rows they name, read by id, and the
+    year's expense rows are looked for in the filing year's date partition, so
+    no read covers the whole ledger.
+
     Returns:
         One finding per refused claim, then one for the purchases that state
         nothing about the ledger row that books them while the year holds ledger
         expense rows; empty when every purchase's statement
         stands.
     """
-    transactions = reads.transactions()
-    facts = claimable_transaction_facts(transactions)
+    facts = claimed_transaction_facts(ledgers, reads=reads)
     assets = reads.asset_revisions()
     refused = tuple(
         InventoryClaimFinding(
@@ -126,7 +129,7 @@ def inventory_claim_findings(
         for refusal in ledger_claim_refusals(document, ledger, transactions=facts, assets=assets)
     )
     unstated = tuple(movement.movement_id for ledger in ledgers for movement in unstated_purchases(ledger))
-    if not unstated or not year_has_ledger_expense_rows(transactions, filing_year):
+    if not unstated or not year_has_ledger_expense_rows(reads.exercise_transactions(filing_year), filing_year):
         return refused
     listed = ", ".join(repr(movement_id) for movement_id in unstated)
     return (

@@ -11,7 +11,7 @@ read through a :class:`SecureObjectRepository` and the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Protocol, override
@@ -54,6 +54,7 @@ from ....domain.invoices.errors import InvoicePersistenceError, InvoiceValidatio
 from ....domain.invoices.models import Invoice
 from ....domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevision
 from ....domain.modelos.work_unit import WorkUnit
+from ....domain.transactions.models import TransactionCatalogue
 from ..storage.attachment import AttachmentStore
 from ..storage.errors import SecureObjectRevisionConflictError, StorageError
 from ..storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
@@ -436,9 +437,12 @@ class CatalogueCorrectionCommitAdapter:
         excluding = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
         epoch = self.objects.content_epoch(excluding=excluding)
         catalogue, revision = self.invoices.load_revisioned()
-        transactions, transaction_revision = self.transactions.load_revisioned(operation=self.operation)
+        # The movements are read by key after this revision is taken, and the
+        # batch asserts it, so no movement can change between the plan and the
+        # commit without refusing it.
+        transaction_revision = self.transactions.load_revision()
         manifests = tuple(self.documents.iter_manifests())
-        correction = plan(catalogue, transactions, manifests)
+        correction = plan(catalogue, self._read_movements, manifests)
         invoice_rows = self.invoices.row_batch(correction.catalogue, expected_revision_id=revision)
         writes = (
             *invoice_rows.writes,
@@ -457,6 +461,16 @@ class CatalogueCorrectionCommitAdapter:
             update_routing=invoice_rows.update_routing,
         )
         return correction
+
+    def _read_movements(self, invoice_ids: Sequence[str], transaction_ids: Collection[str], /) -> TransactionCatalogue:
+        citing = self.transactions.transaction_ids_citing_invoices(invoice_ids, operation=self.operation)
+        holding = self.transactions.transaction_ids_holding_evidence(invoice_ids, operation=self.operation)
+        named = {
+            *transaction_ids,
+            *(transaction_id for ids in citing.values() for transaction_id in ids),
+            *(transaction_id for ids in holding.values() for transaction_id in ids),
+        }
+        return self.transactions.load_by_ids(named, operation=self.operation)
 
     def _source_writes(
         self, correction: InvoiceCorrection, manifests: tuple[Attachment, ...]

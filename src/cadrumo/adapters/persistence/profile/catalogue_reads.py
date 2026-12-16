@@ -23,7 +23,7 @@ from ....domain.invoices.catalogue import InvoiceCatalogue, StoredInvoiceCatalog
 from ....domain.invoices.errors import InvoicePersistenceError
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.dates import TransactionDateKind
-from ....domain.transactions.errors import TransactionPersistenceError
+from ....domain.transactions.errors import StoredTransactionDriftError, TransactionPersistenceError
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..storage.errors import StorageError
 from ..storage.runtime_repository import secure_object_repository_for_bucket
@@ -123,6 +123,29 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
             return self._repository.load_by_ids(transaction_ids, operation=operation)
         except (TransactionPersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def load_fully_validated_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Re-validate the named transactions in full; a row full validation refuses keeps its own error."""
+        try:
+            return self._repository.load_fully_validated_by_ids(transaction_ids, operation=operation)
+        except StoredTransactionDriftError:
+            # The refusal is the answer a re-validation exists to give, not a storage failure to hide.
+            raise
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_load") from exc
+
+    @override
+    def transaction_ids_in_window(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> tuple[str, ...]:
+        """Read the ids in the window from the plain index while hiding persistence implementation errors."""
+        try:
+            return self._repository.transaction_ids_in_window(start, end, operation=operation)
+        except (TransactionPersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("transaction_catalogue_partition") from exc
 
     @override
     def transaction_ids_citing_invoices(

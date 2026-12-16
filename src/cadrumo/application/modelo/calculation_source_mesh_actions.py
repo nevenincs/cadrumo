@@ -31,7 +31,6 @@ from ...domain.iva.m303_settlement import is_m303_annual_settlement_period
 from ...domain.modelos.calculation_revision_operator_layer import RowCarryAttestation
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.prorrata_register.register import ProrrataRegisterError
-from ...domain.transactions.ledger_walk import every_transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..aggregation.iva_ledger import IvaLedgerSettlementApportionment, settled_sector_definitive_percentages
 from ..calculations.m303_settlement_observation import m303_annual_settlement_observation
@@ -279,7 +278,7 @@ def _resolve_conditional_families(
     from ..calculations.m303_regimen_simplificado_annual_summary import (
         M303RegimenSimplificadoAnnualSummarySourceResolver,
     )
-    from ..inventory.movement_claim_checks import InventoryClaimLedgerReads
+    from ..inventory.movement_claim_checks import ledger_claim_reads
 
     annual_summary_resolutions: tuple[CalculationSourceResolution, ...] = ()
     if any(
@@ -307,10 +306,9 @@ def _resolve_conditional_families(
             resolve_declared(
                 InventorySourceResolver(
                     inventory_repository=ports.inventory_repository,
-                    claim_reads=InventoryClaimLedgerReads(
-                        transactions=partial(
-                            every_transaction, ports.transaction_repository, operation=ports.operation
-                        ),
+                    claim_reads=ledger_claim_reads(
+                        ports.transaction_repository,
+                        operation=ports.operation,
                         asset_revisions=lambda: ports.activity_asset_history_repository.load().revisions,
                     ),
                 ),

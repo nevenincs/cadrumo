@@ -114,7 +114,7 @@ def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_va
     legacy = _stored_row(ledger, transaction_id)
     assert legacy["category_id"] == "material_oficina"
     assert legacy["taxable_base"] is not None
-    _, revision_before = ledger.transactions.load_revisioned(operation=operation)
+    revision_before = ledger.transactions.load_revision()
     events_before = {event.event_id for event in _events_for(ledger, transaction_id)}
 
     result = update_manual_transaction_fields(
@@ -130,7 +130,7 @@ def test_editing_an_unrelated_field_drops_the_figures_and_records_their_prior_va
     assert stored["business_classification"] == _PERSONAL.value
     assert stored["notes"] == "kept for the household"
     assert all(stored[name] is None for name in fields_refused_by_classification(_PERSONAL))
-    _, revision_after = ledger.transactions.load_revisioned(operation=operation)
+    revision_after = ledger.transactions.load_revision()
     assert revision_after != revision_before
 
     new_events = [event for event in _events_for(ledger, transaction_id) if event.event_id not in events_before]

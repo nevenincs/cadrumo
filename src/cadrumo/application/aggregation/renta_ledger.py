@@ -665,17 +665,12 @@ def aggregate_renta_ledger_expenses_from_repositories(
     """
     if profile_decode_context is None:
         profile_decode_context = operation.profile_decode_context()
-    # NOT pre-filtered by date range: a transaction's OWN
-    # date can fall outside the requested annual window while its LINKED
-    # INVOICE's issue date (the actual ``fact.filing_date`` the classifier
-    # below tests) falls inside it, and the reverse — a transaction inside the
-    # window whose linked invoice puts it outside. Pre-filtering by the
-    # transaction's own date with ``load_for_date_range`` silently drops both
-    # shapes before ``classify_renta_transaction`` ever runs, so the
-    # ``OUTSIDE_PERIOD`` diagnostic the operator needs to see never fires for a
-    # multi-year catalogue. Mirrors the same revert already applied to
-    # ``_iva_ledger`` / ``_renta_income_ledger`` / ``_renta_gasto_ledger`` /
-    # ``_impatriado_income_ledger`` for the identical reason.
+    # A transaction's own date can fall outside the annual window while its
+    # linked invoice's issue date (the ``fact.filing_date`` the classifier
+    # tests) falls inside it, and the reverse. Reading the window's rows alone
+    # would drop both shapes before ``classify_renta_transaction`` runs and the
+    # ``OUTSIDE_PERIOD`` diagnostic would never fire, so the rows linked to an
+    # invoice are read by key alongside the window's own.
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
     invoices = ports.invoice_reader.load()
     transactions = (

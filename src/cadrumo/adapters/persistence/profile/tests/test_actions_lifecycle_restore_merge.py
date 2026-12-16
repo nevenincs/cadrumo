@@ -13,6 +13,7 @@ from cadrumo.application.ledger.actions_split_merge import merge_transactions
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionLifecycleState
 from cadrumo.domain.transactions.errors import TransactionValidationError
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .ledger_action_create_support import ledger_ports_for_test
@@ -88,7 +89,7 @@ def test_restoring_a_child_a_merge_archived_is_refused_while_the_merged_row_is_a
         secure_objects, operation=pinned_operation_for_tests()
     )
     child_id = split.child_transaction_ids[0]
-    before_catalogue = transaction_repository.load(operation=operation)
+    before_catalogue = every_transaction(transaction_repository, operation=operation)
     before_events = event_repository.load().for_bucket(BUCKET_ID)
 
     with pytest.raises(TransactionValidationError, match=merged_id) as raised:
@@ -99,9 +100,9 @@ def test_restoring_a_child_a_merge_archived_is_refused_while_the_merged_row_is_a
     assert raised.value.context is not None
     assert raised.value.context["transaction_ids"] == merged_id
     assert raised.value.context["transaction_id"] == child_id
-    assert transaction_repository.load(operation=operation) == before_catalogue
+    assert every_transaction(transaction_repository, operation=operation) == before_catalogue
     assert event_repository.load().for_bucket(BUCKET_ID) == before_events
-    persisted = transaction_repository.load(operation=operation).get(child_id)
+    persisted = every_transaction(transaction_repository, operation=operation).get(child_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
 
@@ -118,7 +119,7 @@ def test_restoring_the_split_parent_a_merge_archived_is_refused_while_the_merged
             secure_objects, transaction_repository, event_repository, parent_id, operation=pinned_operation_for_tests()
         )
 
-    persisted = transaction_repository.load(operation=operation).get(parent_id)
+    persisted = every_transaction(transaction_repository, operation=operation).get(parent_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
 
@@ -141,7 +142,7 @@ def test_originals_restore_once_the_merged_row_is_archived(
             operation=pinned_operation_for_tests(),
         )
 
-    catalogue = transaction_repository.load(operation=operation)
+    catalogue = every_transaction(transaction_repository, operation=operation)
     for original_id in (parent_id, *split.child_transaction_ids):
         restored = catalogue.get(original_id)
         assert restored is not None
@@ -181,7 +182,7 @@ def test_the_merged_row_is_not_restorable_beside_active_originals(
             operation=pinned_operation_for_tests(),
         )
 
-    persisted = transaction_repository.load(operation=operation).get(merged_id)
+    persisted = every_transaction(transaction_repository, operation=operation).get(merged_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ARCHIVED
 
@@ -205,6 +206,6 @@ def test_a_child_archived_on_its_own_restores_when_its_group_was_never_merged(
         operation=pinned_operation_for_tests(),
     )
 
-    persisted = transaction_repository.load(operation=operation).get(child_id)
+    persisted = every_transaction(transaction_repository, operation=operation).get(child_id)
     assert persisted is not None
     assert persisted.lifecycle_state is TransactionLifecycleState.ACTIVE

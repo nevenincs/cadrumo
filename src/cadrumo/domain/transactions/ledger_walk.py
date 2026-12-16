@@ -2,10 +2,17 @@
 
 A period, a page or a set of ids is read through the bounded reads of the
 transaction reader; no other operation reads or writes the whole ledger. The
-walk's only callers are the operations whose subject is the whole ledger by
-the operator's explicit request: the ledger reset, which removes every row
-and releases what each one holds, and the portable export of the whole
-profile. Each walks the ledger a page at a time.
+walk has exactly two callers, the operations whose subject is the whole
+ledger because the operator asks for all of it:
+
+- the ledger reset (``application.ledger.actions_lifecycle``), which removes
+  every row and releases what each one holds, so no row may be left out;
+- the portable export of the whole profile (``application.user_profile.bundle``),
+  which carries every row out of the profile.
+
+Both read the ledger a page at a time. The export streams the pages; the
+reset gathers them into one catalogue, because the events it records are
+derived from every row together.
 
 It works with :class:`Transaction`, :class:`TransactionCatalogue`.
 """
