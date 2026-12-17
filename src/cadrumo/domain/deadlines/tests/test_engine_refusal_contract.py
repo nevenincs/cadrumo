@@ -88,25 +88,24 @@ class TestMessageKeysMatchTheRegistry:
 
 
 _NO_WINDOWS_YEAR = FOUR_DIGIT_YEAR_FIRST
-"""A filing year no registry deadline window reaches: the first year the canonical four-digit span allows."""
+"""A filing year far below the support envelope: the first year the canonical four-digit span allows.
+
+Every modelo without a declared inception projects its windows into it, so only
+a modelo the registry does not hold has no window there.
+"""
+_NO_WINDOWS_MODELO = "999"
+"""A modelo code the registry declares no deadline window for, in any year."""
 
 
 class TestRefusalsCarryNoAuthoredSentence:
     """Every reachable refusal renders as its key, never as English."""
 
-    def test_compute_without_registered_windows_renders_the_key(self, operation: PinnedAuthorityOperation) -> None:
-        with pytest.raises(NoDeadlineWindowsError) as excinfo:
-            DeadlineEngine(authority=operation).compute(_profile(operation), _NO_WINDOWS_YEAR)
-
-        assert str(excinfo.value) == "errors.error.error_deadlines_missing_windows"
-        assert excinfo.value.context == {"filing_year": _NO_WINDOWS_YEAR}
-
     def test_explain_without_registered_windows_renders_the_key(self, operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(NoDeadlineWindowsError) as excinfo:
-            DeadlineEngine(authority=operation).explain(_profile(operation), "999", year=_NO_WINDOWS_YEAR)
+            DeadlineEngine(authority=operation).explain(_profile(operation), _NO_WINDOWS_MODELO, year=_NO_WINDOWS_YEAR)
 
         assert str(excinfo.value) == "errors.error.error_deadlines_missing_windows"
-        assert excinfo.value.context == {"modelo": "999", "filing_year": _NO_WINDOWS_YEAR}
+        assert excinfo.value.context == {"modelo": _NO_WINDOWS_MODELO, "filing_year": _NO_WINDOWS_YEAR}
 
     def test_unresolvable_profile_condition_renders_the_key(self, operation: PinnedAuthorityOperation) -> None:
         condition = ProfilePredicateDefinition(
@@ -201,7 +200,7 @@ class TestPeriodBoundariesStayCanonical:
 
     def test_reported_filing_year_matches_the_canonical_period_year(self, operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(NoDeadlineWindowsError) as excinfo:
-            DeadlineEngine(authority=operation).compute(_profile(operation), _NO_WINDOWS_YEAR)
+            DeadlineEngine(authority=operation).explain(_profile(operation), _NO_WINDOWS_MODELO, year=_NO_WINDOWS_YEAR)
 
         assert excinfo.value.context is not None
         reported = excinfo.value.context["filing_year"]

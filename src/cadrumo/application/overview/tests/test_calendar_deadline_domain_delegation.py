@@ -22,9 +22,9 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.modelo_inception import DeclaredInception
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.effective_close import EffectiveFilingDeadline
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
@@ -114,16 +114,31 @@ def test_overview_reads_the_published_first_quarter_close_date() -> None:
 
 
 def test_overview_keeps_its_local_period_fallback_when_no_window_exists() -> None:
-    """SUPPORTING: an unmatched target still yields ``None`` from the resolver.
+    """SUPPORTING: a target no edition governs still yields ``None`` from the resolver.
 
-    Overview's own fallback to the period date span depends on this contract,
-    and the shared resolver must not start borrowing a neighbouring year's
-    window to avoid returning ``None``.
+    Overview's own fallback to the period date span depends on this contract.
+    A year without its own edition is answered from the nearest one, so the
+    target no edition governs is a year before a modelo's declared inception:
+    no design can date a window for a period that predates the modelo.
     """
-    unmatched = Period.from_year_and_code(FOUR_DIGIT_YEAR_FIRST, "1T")
-
     with bundled_indexed_authority().operation() as operation:
-        assert resolve_filing_window(_MODELO, FOUR_DIGIT_YEAR_FIRST, unmatched, authority=operation) is None
+        directory = next(
+            directory
+            for modelo_id in operation.modelo_ids()
+            if isinstance((directory := operation.modelo_directory(modelo_id)).modelo.inception, DeclaredInception)
+        )
+        inception = directory.modelo.inception
+        assert isinstance(inception, DeclaredInception)
+        code = next(
+            str(period)
+            for revision in directory.revisions
+            if revision.period_selector.includes_year(inception.filing_year)
+            for period in revision.period_selector.periods_for_year(inception.filing_year)
+        )
+        year = inception.filing_year - 1
+        unmatched = Period.from_year_and_code(year, code)
+
+        assert resolve_filing_window(directory.modelo_id, year, unmatched, authority=operation) is None
 
 
 # ---------------------------------------------------------------------------

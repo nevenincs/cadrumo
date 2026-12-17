@@ -777,15 +777,18 @@ class TestEnginePurity:
 
 
 class TestComputeFailures:
-    def test_missing_registry_year_raises(self, operation: PinnedAuthorityOperation) -> None:
-        # A year with no registered windows raises the narrow
-        # NoDeadlineWindowsError — the benign data gap, not a genuine
-        # registry-integrity fault. It is still a ScheduleComputationError
-        # subclass, so existing broad callers keep working.
-        with pytest.raises(NoDeadlineWindowsError) as excinfo:
-            _engine(operation).compute(_profile(), FOUR_DIGIT_YEAR_FIRST, today=date(FOUR_DIGIT_YEAR_FIRST, 1, 1))
-        assert isinstance(excinfo.value, ScheduleComputationError)
-        assert excinfo.value.context == {"filing_year": FOUR_DIGIT_YEAR_FIRST}
+    def test_a_year_far_below_the_support_envelope_is_scheduled_from_the_nearest_edition(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
+        # The support envelope never binds a schedule: a year without its own
+        # edition is dated from the nearest edition's window rule, however far
+        # below the floor it lies.
+        schedule = _engine(operation).compute(
+            _profile(), FOUR_DIGIT_YEAR_FIRST, today=date(FOUR_DIGIT_YEAR_FIRST, 1, 1)
+        )
+        assert schedule.year == FOUR_DIGIT_YEAR_FIRST
+        assert schedule.obligations
+        assert {obligation.period.filing_year for obligation in schedule.obligations} == {FOUR_DIGIT_YEAR_FIRST}
 
     def test_negative_due_soon_days_rejected(self) -> None:
         with (

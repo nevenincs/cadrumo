@@ -13,6 +13,7 @@ registry's own envelope.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Iterator
 from datetime import date, timedelta
 from typing import override
@@ -20,9 +21,11 @@ from typing import override
 import pytest
 
 from cadrumo.domain.calculations.registry import governed_fact_editions as governed_fact_editions_module
+from cadrumo.domain.calculations.registry import iva_category_catalogue as iva_category_catalogue_module
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
+from cadrumo.domain.calculations.registry.governed_fact_boundary import cache_for_authority
 from cadrumo.domain.calculations.registry.governed_fact_editions import governed_fact_edition_span
 from cadrumo.domain.calculations.registry.governed_fact_scope import (
     require_governed_fact_authority,
@@ -123,6 +126,13 @@ def test_a_kept_catalogue_resolves_only_the_fact_it_is_kept_by(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(governed_fact_editions_module, "_ANSWERS", {})
+    # The category projection is shared by logical generation, so an earlier read of the same day
+    # would answer the recording incarnation without it reading the fact.
+    monkeypatch.setattr(
+        iva_category_catalogue_module,
+        "_scoped_catalogue",
+        cache_for_authority(maxsize=64)(inspect.unwrap(iva_category_catalogue_module._scoped_catalogue)),
+    )
     _name, fact_id, resolve, _undated = case
     envelope = recording.supported_filing_years()
     for year in (envelope.floor - 1, envelope.floor, envelope.horizon):
