@@ -46,8 +46,8 @@ def test_a_supported_year_is_recorded_with_the_bounds_the_read_was_served_under(
     ("year", "state"),
     [
         (_HORIZON, OverviewCalendarSupportState.PROJECTED),
-        (_FLOOR - 4, OverviewCalendarSupportState.BELOW_FLOOR),
-        (_FLOOR - 1, OverviewCalendarSupportState.PARTIAL),
+        (_FLOOR - 4, OverviewCalendarSupportState.PROJECTED),
+        (_FLOOR - 1, OverviewCalendarSupportState.PROJECTED),
     ],
 )
 def test_each_support_state_is_recorded_as_the_read_computed_it(year: int, state: OverviewCalendarSupportState) -> None:

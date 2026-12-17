@@ -92,10 +92,6 @@ function recordedYear(taxYear: number): RecordedYear {
   return year;
 }
 
-/** Whether the year lies past the last admitted one: read only as projected, and refused a claim. */
-export const servedBeyondLastAdmitted = (taxYear: number): boolean =>
-  recordedYear(taxYear).beyond_last_admitted;
-
 /** The edition the backend reads for a tax year; null where it refuses the year. */
 export const servedEditionOf = (taxYear: number): ServedEdition | null =>
   recordedYear(taxYear).edition;

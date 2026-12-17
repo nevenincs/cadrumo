@@ -37,5 +37,4 @@ def test_the_calendar_read_serves_the_envelope_and_marks_a_year_below_it_project
     assert registry_deadline_rows(floor)
     assert registry_deadline_rows(horizon)
     assert below.support.state is OverviewCalendarSupportState.PROJECTED
-    assert not below.support.unsupported
     assert registry_deadline_rows(below)

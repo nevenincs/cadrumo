@@ -464,17 +464,11 @@ export type OverviewCalendarSupport = {
 /**
  * How much of a requested calendar range the filing-year envelope serves.
  *
- * Attributes: SUPPORTED: Every calendar year is served, and no served filing
- * year lies above the horizon. PROJECTED: Some served filing year lies outside
- * the declared span and is answered from the nearest edition at calculation
- * grade at most. PARTIAL: Some calendar years are served and others are
- * outside the envelope; the unserved years carry no obligations, not an empty
- * calendar. BELOW_FLOOR: The whole range lies below the envelope's floor.
- * ABOVE_CEILING: The whole range lies above the envelope's declared hard
- * ceiling.
+ * Attributes: SUPPORTED: Every served filing year lies inside the declared
+ * span. PROJECTED: Some served filing year lies outside the declared span and
+ * is answered from the nearest edition at calculation grade at most.
  */
-export type OverviewCalendarSupportState =
-  "supported" | "projected" | "partial" | "below_floor" | "above_ceiling";
+export type OverviewCalendarSupportState = "supported" | "projected";
 
 /**
  * One bound profile calendar and public locked-profile pointers.

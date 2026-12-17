@@ -5,9 +5,9 @@ operations and the ledger read the bounds, the support envelope and each tax
 year's Modelo 100 edition from this recording, which the backend's own
 resolvers write, with whether the register reads the year only as projected
 past the last admitted one. Each edition is what ``pinned_edition`` reads in one authority
-pin, from the year below the floor through every year a register plan can walk
-to past the horizon, with the Modelo 100 and 130 boxes its handoff fills and
-what each is called; a year the registry refuses records neither. Run after
+pin, for every year a register plan can walk to below the floor and past the
+horizon, with the Modelo 100 and 130 boxes its handoff fills and what each is
+called; a year the registry refuses records neither. Run after
 publishing a changed authority:
 
     uv run --no-sync python -m dev.desktop_year_authority_fixture [--check | --output DIR]
@@ -82,7 +82,7 @@ def render_fixture() -> str:
         support = operation.supported_filing_years()
         edition = pinned_edition(operation)
         editions: list[dict[str, object]] = []
-        for tax_year in range(support.floor - 1, support.horizon + WALK_YEARS_LIMIT + 1):
+        for tax_year in range(support.floor - WALK_YEARS_LIMIT, support.horizon + WALK_YEARS_LIMIT + 1):
             stance = {
                 "tax_year": tax_year,
                 "admitted": support.clamp_coordinate(tax_year) == tax_year,

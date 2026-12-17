@@ -43,11 +43,7 @@ import type {
 import type { FilingCalendarServed } from "../shell/calendarContract";
 import type { UserProfile } from "../shell/userProfile";
 import { CalendarMonths } from "./calendar/CalendarMonths";
-import {
-  CalendarSupportNote,
-  CalendarUnsupported,
-  outsideEnvelope,
-} from "./calendar/CalendarSupport";
+import { CalendarSupportNote } from "./calendar/CalendarSupport";
 import { CalendarSuppressed } from "./calendar/CalendarSuppressed";
 import type { CalendarStanding } from "./calendar/DeclarationsStanding";
 import { CalendarYear } from "./calendar/CalendarYear";
@@ -773,10 +769,7 @@ export function FilingCalendarView({
     );
     const short = dateFormats(locale).short;
     const { support } = state.calendar;
-    // A range wholly outside the supported years has no rows to draw, and
-    // is said so rather than drawn as an empty calendar.
-    const unsupported = outsideEnvelope(support);
-    const nothing = months.length === 0 || unsupported;
+    const nothing = months.length === 0;
     const observedKinds = (["filing", "message"] as const).filter((kind) =>
       state.calendar.events.some((event) => event.event_type === kind),
     );
@@ -1000,7 +993,6 @@ export function FilingCalendarView({
                   <CalendarYear
                     year={year}
                     failed={yearFailed}
-                    support={support}
                     onStep={onYearStep}
                     onCurrent={onYearCurrent}
                   />
@@ -1066,9 +1058,7 @@ export function FilingCalendarView({
             onNavigate={onNavigate}
             className="mx-4 mt-3 w-auto"
           />
-          {unsupported && support ? (
-            <CalendarUnsupported support={support} />
-          ) : nothing ? (
+          {nothing ? (
             <EmptyState
               role="status"
               icon="calendar"

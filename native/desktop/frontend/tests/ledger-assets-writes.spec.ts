@@ -394,12 +394,13 @@ test("the filing handoff reads the seeded claims, and names the element it canno
   ).toBeLessThanOrEqual(cents(material130.amount.decimal));
 });
 
-test("each plan year states its minimum amortization, or is unknown with the reason while an earlier year has none", async () => {
+test("each plan year states its minimum amortization, or is unknown with the reason, and years below the floor are projected", async () => {
   const port = portOf();
   const rows = await planOf(port, "plotter");
+  const unknown = await planOf(port, "impresora");
   // A minimum is never a partial sum or a zero: it is a figure only where
   // every year up to it has one, and otherwise null with its reason.
-  for (const row of rows) {
+  for (const row of [...rows, ...unknown]) {
     expect(typeof row.minimum_complete).toBe("boolean");
     expect(row.minimum_through === null, String(row.tax_year)).toBe(
       !row.minimum_complete,
@@ -408,13 +409,19 @@ test("each plan year states its minimum amortization, or is unknown with the rea
       row.minimum_complete,
     );
   }
-  // Years before the first edition have no minimum, so every year after is unknown.
-  expect(rows.every((row) => !row.minimum_complete)).toBe(true);
+  // Years before the floor are answered from the nearest edition, so the
+  // minimum runs through them.
+  const below = rows.filter((row) => row.tax_year < servedSupport.floor);
+  expect(below.length).toBeGreaterThan(0);
+  expect(below.every((row) => row.edition?.projected === true)).toBe(true);
+  expect(rows.every((row) => row.minimum_complete)).toBe(true);
+  // A method with no minimum says so on every year.
+  expect(unknown.every((row) => !row.minimum_complete)).toBe(true);
   expect(
-    rows.every(
+    unknown.every(
       (row) =>
         row.minimum_reason_key ===
-        "ledger.actividad_asset.disposal_finding.minimum_unresolved",
+        "ledger.actividad_asset.disposal_finding.method_has_no_minimum",
     ),
   ).toBe(true);
   const complete = await planOf(port, "servidor");
@@ -788,7 +795,7 @@ test("an element made through create is forecast and claimed like a seeded one",
   expect(claim.revision_id).toBe(inspected.revisions!.at(-1)!.revision_id);
 });
 
-test("a baja over a year no edition covers leaves the minimum unresolved, and says so", async () => {
+test("a baja reaching back below the floor resolves its minimum from the nearest edition", async () => {
   const port = portOf();
   const read = await settled<LedgerResult<typeof CALCULATE>>(
     port.submit(CALCULATE, {
@@ -796,35 +803,32 @@ test("a baja over a year no edition covers leaves the minimum unresolved, and sa
       disposal: { ...sale, disposal_date: "2026-06-30" },
     } as never),
   );
-  expect(read.calculation!.minimum).toBeNull();
+  expect(read.calculation!.minimum).not.toBeNull();
   expect(
     read.calculation!.findings.filter(
       (finding) => finding.kind === "minimum_unresolved",
-    ).length,
-  ).toBe(3);
+    ),
+  ).toEqual([]);
   const seed = SCENARIO_ELEMENTS.find((found) => found.id === "plotter")!;
-  expect(seed.disposal!.minimum).toBeNull();
+  // The element was in service before the floor, and those years count too.
   expect(
-    seed.disposal!.years.every((year) => year.minimum_through === null),
+    seed.disposal!.years.some((year) => year.tax_year < servedSupport.floor),
+  ).toBe(true);
+  expect(seed.disposal!.minimum).not.toBeNull();
+  expect(
+    seed.disposal!.years.every((year) => year.minimum_through !== null),
   ).toBe(true);
   expect(
-    seed
-      .disposal!.findings.filter(
-        (finding) => finding.kind === "minimum_unresolved",
-      )
-      .map((finding) => finding.tax_year),
-  ).toEqual(
-    // The years before the first supported edition, for which no table gives a minimum.
-    seed
-      .disposal!.years.map((year) => year.tax_year)
-      .filter((year) => year < servedSupport.floor),
-  );
+    seed.disposal!.findings.filter(
+      (finding) => finding.kind === "minimum_unresolved",
+    ),
+  ).toEqual([]);
   // The reduction and the net value stay numbers.
   expect(seed.disposal!.reduction).not.toBeNull();
   expect(seed.disposal!.net_value).not.toBeNull();
 });
 
-test("a claim past the registry's last year is refused with the years it can take, and a replayed replaced claim is a conflict", async () => {
+test("a claim past the registry's last year is recorded from the nearest edition, and a replayed replaced claim is a conflict", async () => {
   const port = portOf();
   const forecast = (await port.submit(FORECAST, {
     asset_id: "furgoneta",
@@ -834,20 +838,11 @@ test("a claim past the registry's last year is refused with the years it can tak
     supersedes_claim_id: null,
   })) as { result?: { forecast: never } };
   expect(forecast.result?.forecast).toBeDefined();
-  const beyond = await refused(
-    port.submit(CLAIM, {
-      forecast: forecast.result!.forecast,
-      supersedes_claim_id: null,
-    }),
-  );
-  expect(beyond.detail.refusal).toMatchObject({
-    code: "REFUSED_ACTIVIDAD_ASSET_UNSUPPORTED",
-    reason_key: "ledger.actividad_asset.errors.claim_year_beyond_registry",
-    reason_facts: [
-      { key: "last_admitted_year", value: String(servedSupport.horizon) },
-      { key: "tax_year", value: String(beyondHorizon) },
-    ],
-  });
+  const beyond = (await port.submit(CLAIM, {
+    forecast: forecast.result!.forecast,
+    supersedes_claim_id: null,
+  })) as { result?: { claim_id: string } };
+  expect(beyond.result?.claim_id).toBeDefined();
   // A claim recorded and then replaced cannot be recorded again.
   const span = {
     ...(await planOf(port, "impresora"))[0]!.claimable_intervals[0]!,

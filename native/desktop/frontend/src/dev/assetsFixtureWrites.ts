@@ -13,12 +13,7 @@ import type {
 } from "@/shell/ledgerActivityAssetReadContract";
 import type { JsonObject } from "../shell/ledger";
 import { SCENARIO_TODAY } from "./assetsRegister";
-import {
-  recordsEditionFor,
-  servedBeyondLastAdmitted,
-  servedHandoffOf,
-  servedSupport,
-} from "./servedYearAuthority";
+import { recordsEditionFor, servedHandoffOf } from "./servedYearAuthority";
 import {
   CLAIM_CONFLICT,
   DATE,
@@ -998,16 +993,6 @@ export function makeWrites(register: Register, parts: SplitParts) {
         CLAIM_CONFLICT,
         "claim_superseded_replay",
         {},
-        { claim_result: null, claim_id: null },
-      );
-    if (!again && servedBeyondLastAdmitted(given.tax_year))
-      return refuse(
-        UNSUPPORTED,
-        "claim_year_beyond_registry",
-        {
-          tax_year: asCount(given.tax_year),
-          last_admitted_year: asCount(servedSupport.horizon),
-        },
         { claim_result: null, claim_id: null },
       );
     const reply = (reused: boolean) =>

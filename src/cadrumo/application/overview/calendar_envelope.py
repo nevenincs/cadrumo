@@ -10,7 +10,7 @@ answered from the nearest edition.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Final, Self
+from typing import Self
 
 from pydantic import BaseModel
 
@@ -24,29 +24,13 @@ class OverviewCalendarSupportState(StrEnum):
     """How much of a requested calendar range the filing-year envelope serves.
 
     Attributes:
-        SUPPORTED: Every calendar year is served, and no served filing year
-            lies above the horizon.
+        SUPPORTED: Every served filing year lies inside the declared span.
         PROJECTED: Some served filing year lies outside the declared span and is
             answered from the nearest edition at calculation grade at most.
-        PARTIAL: Some calendar years are served and others are outside the
-            envelope; the unserved years carry no obligations, not an empty
-            calendar.
-        BELOW_FLOOR: The whole range lies below the envelope's floor.
-        ABOVE_CEILING: The whole range lies above the envelope's declared hard
-            ceiling.
     """
 
     SUPPORTED = "supported"
     PROJECTED = "projected"
-    PARTIAL = "partial"
-    BELOW_FLOOR = "below_floor"
-    ABOVE_CEILING = "above_ceiling"
-
-
-UNSUPPORTED_CALENDAR_STATES: Final[frozenset[OverviewCalendarSupportState]] = frozenset(
-    {OverviewCalendarSupportState.BELOW_FLOOR, OverviewCalendarSupportState.ABOVE_CEILING}
-)
-"""States in which the range serves no filing year at all."""
 
 
 def calendar_support_state(
@@ -87,14 +71,8 @@ class OverviewCalendarSupport(BaseModel):
         """Rebuild the served envelope from its captured bounds."""
         return TemporalSupportEnvelope(floor=self.floor, horizon=self.horizon, hard_ceiling=self.hard_ceiling)
 
-    @property
-    def unsupported(self) -> bool:
-        """Whether the range serves no filing year at all."""
-        return self.state in UNSUPPORTED_CALENDAR_STATES
-
 
 __all__ = [
-    "UNSUPPORTED_CALENDAR_STATES",
     "OverviewCalendarSupport",
     "OverviewCalendarSupportState",
     "calendar_support_state",

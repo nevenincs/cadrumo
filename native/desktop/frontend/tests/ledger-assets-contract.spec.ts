@@ -369,16 +369,17 @@ test("the options are the registry's methods and table classes for the kind and 
   expect(later.table_groups.map((group) => group.class_key)).toEqual(
     TABLE_GROUPS.intangible!.map((group) => group.class_key),
   );
-  const before = await refused(
-    port.submit(OPTIONS, {
-      asset_kind: "material",
-      tax_year: servedSupport.floor - 1,
-    }),
-  );
-  expect(before.detail.refusal).toMatchObject({
-    reason_key: "ledger.actividad_asset.errors.tax_year_without_edition",
-    reason_facts: [{ key: "tax_year", value: String(servedSupport.floor - 1) }],
-  });
+  // Below the floor is answered too, from the nearest edition.
+  const before = (
+    await settled<LedgerResult<typeof OPTIONS>>(
+      port.submit(OPTIONS, {
+        asset_kind: "material",
+        tax_year: servedSupport.floor - 1,
+      }),
+    )
+  ).options!;
+  expect(before.edition).toEqual(servedEditionOf(servedSupport.floor - 1));
+  expect(before.edition.projected).toBe(true);
 });
 
 test("a purchase states what the ledger knows and leaves the rest null, and one used by an element is no longer offered", async () => {

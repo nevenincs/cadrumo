@@ -68,7 +68,6 @@ def test_a_range_below_the_floor_is_projected_and_carries_registry_deadlines(
     snapshot = _snapshot(authority_operation, envelope.floor - 1)
 
     assert snapshot.support.state is OverviewCalendarSupportState.PROJECTED
-    assert not snapshot.support.unsupported
     assert _registry_rows(snapshot)
 
 
@@ -101,7 +100,7 @@ def test_a_support_state_that_disagrees_with_its_range_is_refused(
 ) -> None:
     envelope = authority_operation.supported_filing_years()
     data = _snapshot(authority_operation, envelope.horizon).model_dump(mode="python")
-    data["support"]["state"] = OverviewCalendarSupportState.BELOW_FLOOR
+    data["support"]["state"] = OverviewCalendarSupportState.PROJECTED
 
     with pytest.raises(ValidationError, match="support state"):
         OverviewCalendarSnapshot.model_validate(data)
