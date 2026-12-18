@@ -27,6 +27,7 @@ from cadrumo.domain.portals.registry import PORTAL_REGISTRY
 from ..authority_query import authority_query
 from ..bounded_pages import REPLY_BYTES, ROWS_MAX, encoded_size
 from ..protocol_contract import mcp_tool_catalogue, validate_tool_arguments
+from ..served_words import McpNotice, notice
 from ..server import build_server
 from .admitted_lease import admitted_adapter
 from .session import connected_server_and_client_session
@@ -367,8 +368,38 @@ def test_the_tool_declares_how_to_page_and_its_schema_bounds_the_arguments() -> 
 def test_a_query_that_is_not_a_list_takes_no_limit_and_a_whole_answer_takes_no_cursor(
     arguments: dict[str, Any],
 ) -> None:
-    with pytest.raises(ValueError, match="invalid authority query coordinates"):
-        authority_query(arguments, "en")
+    refused = authority_query(arguments, "en")
+
+    assert refused["outcome"] == "refused" and refused["code"] == "invalid_request"
+    (paging,) = {"limit", "cursor"} & set(arguments)
+    assert refused["faults"] == [
+        {"location": [paging], "type": "extra_forbidden", "message": notice(McpNotice.FIELD_UNKNOWN, "en")}
+    ]
+    assert paging not in refused["query_arguments"]
+
+
+def test_categories_answer_without_arguments_and_a_paging_argument_is_named_with_what_the_query_takes() -> None:
+    answered = authority_query({"query": "categories"}, "en")
+    refused = authority_query({"query": "categories", "limit": 20}, "es")
+
+    assert answered["outcome"] == "published" and answered["report"]["category_ids"]
+    assert refused["outcome"] == "refused" and refused["code"] == "invalid_request"
+    assert refused["faults"] == [
+        {"location": ["limit"], "type": "extra_forbidden", "message": notice(McpNotice.FIELD_UNKNOWN, "es")}
+    ]
+    assert refused["message"] == notice(McpNotice.FIELD_UNKNOWN, "es")
+    assert refused["query_arguments"] == []
+
+
+def test_a_query_missing_a_coordinate_it_needs_names_it() -> None:
+    refused = authority_query({"query": "casilla", "modelo": "303", "limit": 5}, "en")
+
+    assert refused["outcome"] == "refused" and refused["code"] == "invalid_request"
+    assert [(fault["location"], fault["type"]) for fault in refused["faults"]] == [
+        (["casilla"], "missing"),
+        (["limit"], "extra_forbidden"),
+    ]
+    assert refused["query_arguments"] == ["as_of", "casilla", "cursor", "filing_year", "modelo", "period"]
 
 
 @pytest.mark.anyio

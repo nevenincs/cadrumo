@@ -143,7 +143,7 @@ def test_request_wire_round_trip_and_bounded_child_list() -> None:
     assert restored.transaction_id == "a" * 12
     assert [child.amount for child in restored.children] == ["60", "40"]
     with pytest.raises(ValidationError):
-        operation.LedgerSplitChildRequest(amount="60.0", description="business portion")
+        operation.LedgerSplitChildRequest(amount="60,0", description="business portion")
     with pytest.raises(ValidationError):
         operation.LedgerSplitRequest(
             profile_id=_PROFILE,

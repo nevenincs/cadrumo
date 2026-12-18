@@ -68,7 +68,7 @@ from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
-from .operation_discovery import search_operations
+from .operation_discovery import KEY_PROFILE_FIELD, fills_key_profile, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, payload_vocabulary
 from .protocol_contract import (
     parse_model,
@@ -234,32 +234,11 @@ def _describe(client: FrontendClient, binding: _Binding, args: dict[str, Any], d
         vocabulary_limit=args.get("vocabulary_limit", 0),
         vocabulary_cursor=args.get("vocabulary_cursor", 0),
     )
-    if _fills_key_profile(binding, description):
+    if fills_key_profile(binding.admission, description):
         reply["description"]["request_json_schema"] = _key_profile_schema(
             reply["description"]["request_json_schema"], binding.language
         )
     return reply
-
-
-_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
-_PROFILE_FIELD: Final = "profile_id"
-
-
-def _fills_key_profile(binding: _Binding, description: OperationPublicDefinitionDescriptionV1) -> bool:
-    """Whether a payload of this operation, on this session, takes its profile from the key.
-
-    A key belongs to exactly one profile, so its session fills the request's
-    own ``profile_id`` when the agent leaves it out. A different profile stays
-    the runtime's to refuse. Typed operator input is not the registered
-    request, so it is left as given.
-    """
-    properties = description.request_json_schema.get("properties")
-    return (
-        binding.admission in _KEY_ADMISSIONS
-        and description.contract.transient_financial_operand is None
-        and isinstance(properties, dict)
-        and _PROFILE_FIELD in properties
-    )
 
 
 def _with_key_profile(
@@ -267,23 +246,27 @@ def _with_key_profile(
 ) -> dict[str, Any]:
     """Return the call with the key's profile in a payload that left ``profile_id`` out."""
     payload = args.get("payload")
-    if not _fills_key_profile(binding, description) or not isinstance(payload, dict) or _PROFILE_FIELD in payload:
+    if (
+        not fills_key_profile(binding.admission, description)
+        or not isinstance(payload, dict)
+        or KEY_PROFILE_FIELD in payload
+    ):
         return args
-    return {**args, "payload": {**payload, _PROFILE_FIELD: str(binding.profile_id)}}
+    return {**args, "payload": {**payload, KEY_PROFILE_FIELD: str(binding.profile_id)}}
 
 
 def _key_profile_schema(schema: dict[str, JsonValue], language: str) -> dict[str, JsonValue]:
     """Show a key session the request schema it may call: ``profile_id`` optional, and said to be filled."""
     properties = cast(dict[str, JsonValue], schema["properties"])
-    field = properties[_PROFILE_FIELD]
+    field = properties[KEY_PROFILE_FIELD]
     noted: dict[str, JsonValue] = dict(field) if isinstance(field, dict) else {}
     described = noted.get("description")
     note = notice(McpNotice.KEY_PROFILE_NOTE, language)
     noted["description"] = f"{described} {note}" if isinstance(described, str) else note
-    shown = {**schema, "properties": {**properties, _PROFILE_FIELD: noted}}
+    shown = {**schema, "properties": {**properties, KEY_PROFILE_FIELD: noted}}
     required = schema.get("required")
     if isinstance(required, list):
-        kept: list[JsonValue] = [name for name in required if name != _PROFILE_FIELD]
+        kept: list[JsonValue] = [name for name in required if name != KEY_PROFILE_FIELD]
         if kept:
             shown["required"] = kept
         else:
@@ -314,7 +297,11 @@ def described_reply(
             _operator_input_json_schema(), prefix=OPERATOR_INPUT_WORDING_PREFIX, language=language
         )
     vocabulary = payload_vocabulary(
-        description.contract.definition_id, limit=vocabulary_limit, cursor=vocabulary_cursor
+        description.contract.definition_id,
+        description.request_json_schema,
+        language=language,
+        limit=vocabulary_limit,
+        cursor=vocabulary_cursor,
     )
     if vocabulary is not None:
         reply[PAYLOAD_VOCABULARY_MEMBER] = vocabulary

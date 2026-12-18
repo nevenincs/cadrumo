@@ -732,6 +732,8 @@ def _resolve_evidence_source(
                 raise ValueError("source directory must be absolute")
             if not source.is_absolute():
                 source = source_directory / source
+        elif not source.is_absolute():
+            raise ValueError("a relative source path needs an absolute source directory")
         resolved = source.resolve()
     except (OSError, RuntimeError, ValueError):
         raise PurchaseInvoiceEvidenceInputError(
@@ -745,7 +747,7 @@ def _resolve_evidence_source(
     if not resolved.is_file():
         raise PurchaseInvoiceEvidenceInputError(
             translated_message="errors.refused.refused_ledger_evidence_input",
-            context={"source_path": str(source_path), "resolved_path": str(resolved)},
+            context={"source_path": str(source_path)},
             precondition_verdict=ledger_no_recovery_verdict(
                 LedgerPreconditionCondition.EVIDENCE_FILE_READABLE,
                 facts={"source_file_readable": False},
@@ -880,6 +882,7 @@ def _held_document_replay(
     if divergent:
         raise PurchaseInvoiceEvidenceInputError(
             translated_message="errors.refused.refused_ledger_evidence_input",
+            context={"evidence_id": prior.evidence_id},
             precondition_verdict=ledger_no_recovery_verdict(
                 LedgerPreconditionCondition.EVIDENCE_NOT_ALREADY_HELD,
                 facts={"evidence_already_held": True},

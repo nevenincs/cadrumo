@@ -20,6 +20,24 @@ import pytest
 
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
 from cadrumo.application.auth.read_operation import build_auth_read_definition, build_auth_read_registration
+from cadrumo.application.invoices.catalogue_add_operation import (
+    build_invoice_add_definition,
+    build_invoice_add_registration,
+)
+from cadrumo.application.invoices.figures_preview_operation import (
+    build_invoice_figures_preview_definition,
+    build_invoice_figures_preview_registration,
+)
+from cadrumo.application.ledger.batch_update_operation import (
+    build_ledger_batch_update_definition,
+    build_ledger_batch_update_preview_definition,
+    build_ledger_batch_update_preview_registration,
+    build_ledger_batch_update_registration,
+)
+from cadrumo.application.ledger.classify_operation import (
+    build_ledger_classify_definition,
+    build_ledger_classify_registration,
+)
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
 from cadrumo.application.user_profile.operations import (
     USER_PROFILE_OPERATION_DEFINITIONS,
@@ -38,13 +56,16 @@ from cadrumo.application.workflow.errors import WorkflowInputMismatchError
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.operations import OperationFrontendProjection
+from cadrumo.core.time.clock import today_madrid
+from cadrumo.domain.calculations.registry import iva_category_catalogue
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from .. import payload_vocabulary as vocabulary_module
 from .. import runtime_adapter as runtime_adapter_module
-from ..admitted_operations import _Binding, _with_key_profile
+from ..admitted_operations import _Binding, _with_key_profile, described_reply
 from ..operation_contract_cache import OperationContractCache
 from ..payload_vocabulary import payload_vocabulary
 from ..protocol_contract import mcp_tool_catalogue
@@ -243,7 +264,9 @@ def test_the_vocabulary_is_the_flow_the_command_line_is_built_from_and_the_patch
         listed: list[str] = []
         cursor = 0
         while True:
-            vocabulary = payload_vocabulary(PROFILE_PATCH_OPERATION_DEFINITION_ID, limit=20, cursor=cursor)
+            vocabulary = payload_vocabulary(
+                PROFILE_PATCH_OPERATION_DEFINITION_ID, {}, language="en", limit=20, cursor=cursor
+            )
             assert vocabulary is not None and "unavailable" not in vocabulary
             listed.extend(question["question_id"] for question in vocabulary["questions"])
             if vocabulary["next_cursor"] is None:
@@ -295,7 +318,11 @@ async def test_a_vocabulary_that_cannot_be_read_does_not_withhold_the_contract(
         "path": "values[].question_id",
         "unavailable": "published_authority_invalid",
     }
-    assert vocabulary_module.payload_vocabulary(AUTH_READ_OPERATION_DEFINITION_ID) is None
+    read = _DescribingClient(uuid4()).describe(AUTH_READ_OPERATION_DEFINITION_ID, deadline=1)
+    assert (
+        vocabulary_module.payload_vocabulary(read.contract.definition_id, read.request_json_schema, language="en")
+        is None
+    )
 
 
 def test_the_describe_tool_says_where_the_question_ids_are() -> None:
@@ -308,10 +335,119 @@ def test_oversized_question_preserves_the_bound_without_a_nonadvancing_cursor(mo
     monkeypatch.setattr(
         vocabulary_module,
         "profile_questions",
-        lambda: {"path": "values[].question_id", "logical_generation": "test", "questions": [{"help": "x" * 9_000}]},
+        lambda _language: {
+            "path": "values[].question_id",
+            "logical_generation": "test",
+            "questions": [{"help": "x" * 9_000}],
+        },
     )
-    page = payload_vocabulary(PROFILE_PATCH_OPERATION_DEFINITION_ID, limit=20)
+    page = payload_vocabulary(PROFILE_PATCH_OPERATION_DEFINITION_ID, {}, language="en", limit=20)
     assert page is not None
     assert page["questions"] == [] and page["next_cursor"] is None
     assert page["unavailable"] == "question_exceeds_page_limit"
     assert page["saved_answers_source"]["definition_id"] == "user-profile.view"
+
+
+_IVA_CATEGORY_PATHS = {
+    "ledger.invoice.add": ["iva_category"],
+    "ledger.invoice.preview": ["iva_category"],
+    "ledger.classify.single": ["patch.iva_category"],
+    "ledger.update.batch": ["rows[].properties.iva_category"],
+    "ledger.update.batch.preview": ["rows[].properties.iva_category"],
+}
+
+
+@pytest.fixture(scope="module")
+def shipped_registry() -> OperationRegistry:
+    """The registered contracts whose requests carry an IVA category, as the application declares them."""
+    invoice_add = build_invoice_add_definition(_unused_ports)
+    invoice_preview = build_invoice_figures_preview_definition(_unused_ports)
+    classify = build_ledger_classify_definition(_unused_ports)
+    batch = build_ledger_batch_update_definition(_unused_ports)
+    batch_preview = build_ledger_batch_update_preview_definition(_unused_ports)
+    return OperationRegistry(
+        definitions=(classify, invoice_add, invoice_preview, batch, batch_preview),
+        # A registry holds its registrations in definition ID order.
+        public_registrations=(
+            build_ledger_classify_registration(classify),
+            build_invoice_add_registration(invoice_add),
+            build_invoice_figures_preview_registration(invoice_preview),
+            build_ledger_batch_update_registration(batch),
+            build_ledger_batch_update_preview_registration(batch_preview),
+        ),
+    )
+
+
+@pytest.mark.parametrize(("definition_id", "paths"), sorted(_IVA_CATEGORY_PATHS.items()))
+def test_a_described_request_that_names_an_iva_category_points_to_where_it_does(
+    shipped_registry: OperationRegistry, definition_id: str, paths: list[str]
+) -> None:
+    description = shipped_registry.describe_public_definition(definition_id)
+
+    reply = described_reply(description, language="en")
+
+    # The default description keeps the schema small: it says where the category goes and how to page the list.
+    assert reply["payload_vocabulary"] == {"iva_category_paths": paths, "next_cursor": 0}
+
+
+@pytest.mark.parametrize("language", ["en", "es"])
+def test_iva_category_pages_list_every_token_the_authority_declares_with_what_it_means(
+    shipped_registry: OperationRegistry, language: str
+) -> None:
+    description = shipped_registry.describe_public_definition("ledger.classify.single")
+    listed: dict[str, str] = {}
+    cursor = 0
+    while True:
+        reply = described_reply(description, language=language, vocabulary_limit=20, vocabulary_cursor=cursor)
+        vocabulary = reply["payload_vocabulary"]
+        assert "unavailable" not in vocabulary and vocabulary["iva_category_paths"] == ["patch.iva_category"]
+        assert len(canonical_json_bytes(vocabulary["iva_categories"])) <= 8_000
+        for category in vocabulary["iva_categories"]:
+            assert category["token"] not in listed
+            listed[category["token"]] = category["meaning"]
+        if vocabulary["next_cursor"] is None:
+            break
+        assert vocabulary["next_cursor"] > cursor
+        cursor = vocabulary["next_cursor"]
+
+    with bundled_indexed_authority().operation() as operation:
+        catalogue = resolve_iva_category_catalogue(effective_date=today_madrid(), authority=operation)
+        assert vocabulary["logical_generation"] == operation.generation.logical_generation
+    assert vocabulary["as_of"] == today_madrid().isoformat()
+    assert list(listed) == [str(token) for token in catalogue.all_categories] and vocabulary["total"] == len(listed)
+    # Every token the request model checks a payload against is accepted by it.
+    for token in listed:
+        assert catalogue.require(token) == token
+    for meaning in listed.values():
+        assert meaning.strip() and not meaning.startswith("desktop.")
+
+
+def test_an_iva_category_meaning_is_worded_in_the_reply_language(shipped_registry: OperationRegistry) -> None:
+    description = shipped_registry.describe_public_definition("ledger.invoice.add")
+
+    def meanings(language: str) -> dict[str, str]:
+        page = described_reply(description, language=language, vocabulary_limit=20)["payload_vocabulary"]
+        return {category["token"]: category["meaning"] for category in page["iva_categories"]}
+
+    english, spanish = meanings("en"), meanings("es")
+
+    assert english.keys() == spanish.keys()
+    assert english["domestic_general"] != spanish["domestic_general"]
+
+
+def test_an_iva_category_vocabulary_that_cannot_be_read_does_not_withhold_the_contract(
+    shipped_registry: OperationRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unpublished(**_scope: object) -> NoReturn:
+        raise RegistryError("synthetic: the published authority cannot be read")
+
+    monkeypatch.setattr(iva_category_catalogue, "resolve_iva_category_catalogue", unpublished)
+    description = shipped_registry.describe_public_definition("ledger.update.batch")
+
+    reply = described_reply(description, language="en", vocabulary_limit=5)
+
+    assert reply["outcome"] == "described" and reply["description"]["request_json_schema"]
+    assert reply["payload_vocabulary"] == {
+        "iva_category_paths": ["rows[].properties.iva_category"],
+        "unavailable": "published_authority_invalid",
+    }

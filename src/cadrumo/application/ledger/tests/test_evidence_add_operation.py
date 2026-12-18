@@ -84,8 +84,8 @@ def test_add_request_uses_wire_stable_canonical_date_and_amount_strings() -> Non
     assert dumped["taxable_base"] == "100"
     assert isinstance(dumped["iva_rate"], str)
 
-    with pytest.raises(ValidationError, match="source_directory"):
-        LedgerEvidenceAddRequest.model_validate({"profile_id": str(_PROFILE), "source_path": "invoice.pdf"})
+    undirected = LedgerEvidenceAddRequest(profile_id=_PROFILE, source_path="invoice.pdf")
+    assert undirected.source_directory is None
 
     with pytest.raises(ValidationError, match="YYYY-MM-DD"):
         LedgerEvidenceAddRequest(
@@ -99,7 +99,7 @@ def test_add_request_uses_wire_stable_canonical_date_and_amount_strings() -> Non
             profile_id=_PROFILE,
             source_path="invoice.pdf",
             source_directory=str(Path.cwd()),
-            taxable_base="100.00",
+            taxable_base="1.000",
         )
     with pytest.raises(ValidationError, match="must not exceed 100"):
         LedgerEvidenceAddRequest(

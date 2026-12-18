@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
-from ...core.decimal.grammar import DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.hashing import HEX_ALPHABET
 from ...core.hex import Hex64Str
 from ...core.identity.transaction_ids import TransactionId
@@ -35,7 +36,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .actions_common import display_decimal, require_transaction
+from .actions_common import require_transaction
 from .actions_split_merge import split_transaction
 from .id_resolution import open_stored_transaction
 from .models import SplitChildCommand, SplitTransactionResult
@@ -50,7 +51,6 @@ LEDGER_SPLIT_CHILDREN_MAX = 128
 """The most parts one manual split makes."""
 MAX_SPLIT_RESULT_JSON_BYTES = 16_384
 _TransactionPrefix = Annotated[str, Field(min_length=1, max_length=128)]
-_DecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
 LEDGER_SPLIT_PART_DESCRIPTION_MAX = 1024
 """The most characters the description of one split part takes."""
 _Description = Annotated[str, Field(min_length=1, max_length=LEDGER_SPLIT_PART_DESCRIPTION_MAX)]
@@ -63,18 +63,15 @@ class LedgerSplitChildRequest(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    amount: _DecimalText
+    amount: RequestDecimalText
     description: _Description
 
     @field_validator("amount")
     @classmethod
     def _canonical_amount(cls, value: str) -> str:
-        parsed = try_parse_canonical_decimal(value, signed=True)
-        if parsed is None:
-            raise ValueError("split child amount must be canonical decimal text")
-        if display_decimal(parsed) != value:
-            raise ValueError("split child amount must use canonical decimal text")
-        return value
+        return canonical_request_decimal(
+            value, field_name="amount", signed=True, refusal="split child amount must use canonical decimal text"
+        )
 
     @field_validator("description")
     @classmethod

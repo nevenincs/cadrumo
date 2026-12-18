@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
-from ...core.decimal.grammar import DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.grammar import CENT_FRACTION_DIGITS
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
 from ...core.operations import (
     OperationEffect,
@@ -45,7 +46,6 @@ from ..operations.secret_submission import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .actions_common import display_decimal
 from .evidence import (
     EVIDENCE_NEGATIVE_AMOUNT_REMEDY,
     LEDGER_EVIDENCE_LABEL_MAX,
@@ -74,7 +74,8 @@ _EvidenceText = Annotated[str, Field(max_length=LEDGER_EVIDENCE_TEXT_MAX)]
 _EvidencePath = Annotated[str, Field(min_length=1, max_length=4_096)]
 _EvidenceLabel = Annotated[str, Field(max_length=LEDGER_EVIDENCE_LABEL_MAX)]
 _InvoiceDate = Annotated[str, Field(min_length=1, max_length=16)]
-_DecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
+_DECIMAL_REFUSAL = "{field} must use canonical non-negative decimal text"
+_NEGATIVE_AMOUNT_REFUSAL = "{field} is negative: " + EVIDENCE_NEGATIVE_AMOUNT_REMEDY
 _IdempotencyKey = Annotated[str, Field(max_length=256)]
 _EvidenceEventId = Annotated[str, Field(min_length=1, max_length=64)]
 _EvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(max_length=1)]
@@ -97,9 +98,9 @@ class _LedgerEvidenceAddMetadata(BaseModel):
     supplier: _EvidenceLabel | None = None
     invoice_number: _EvidenceLabel | None = None
     invoice_date: _InvoiceDate | None = None
-    taxable_base: _DecimalText | None = None
-    iva_rate: _DecimalText | None = None
-    iva_amount: _DecimalText | None = None
+    taxable_base: RequestDecimalText | None = None
+    iva_rate: RequestDecimalText | None = None
+    iva_amount: RequestDecimalText | None = None
     notes: _EvidenceText = ""
     idempotency_key: _IdempotencyKey | None = None
 
@@ -118,26 +119,28 @@ class _LedgerEvidenceAddMetadata(BaseModel):
 
     @field_validator("taxable_base", "iva_rate", "iva_amount")
     @classmethod
-    def _canonical_decimal_text(cls, value: str | None, info: object) -> str | None:
+    def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
-        parsed = try_parse_canonical_decimal(value, signed=False, max_fraction_digits=2)
-        field_name = getattr(info, "field_name", "amount")
-        if parsed is None and field_name != "iva_rate":
-            signed = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=2)
-            if signed is not None and signed < 0:
-                raise ValueError(f"{field_name} is negative: {EVIDENCE_NEGATIVE_AMOUNT_REMEDY}")
-        if parsed is None or display_decimal(parsed) != value:
-            raise ValueError(f"{field_name} must use canonical non-negative decimal text")
-        if getattr(info, "field_name", None) == "iva_rate" and parsed > Decimal("100"):
+        field_name = info.field_name or "amount"
+        is_rate = field_name == "iva_rate"
+        canonical = canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=False,
+            max_fraction_digits=CENT_FRACTION_DIGITS,
+            refusal=_DECIMAL_REFUSAL,
+            negative_refusal=None if is_rate else _NEGATIVE_AMOUNT_REFUSAL,
+        )
+        if is_rate and Decimal(canonical) > Decimal("100"):
             raise ValueError("iva_rate must not exceed 100")
-        return value
+        return canonical
 
 
 class LedgerEvidenceAddRequest(_LedgerEvidenceAddMetadata):
     """Bounded private request using stable string wire forms for private values."""
 
-    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
 
 
 class LedgerEvidenceAddStreamRequest(_LedgerEvidenceAddMetadata):
@@ -224,7 +227,11 @@ class LedgerEvidenceAddExecutor:
         await context.events.phase(self._definition_id)
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=_PERSON_FRONTEND_ACTOR)
 
-        source_directory = Path(payload.source_directory) if isinstance(payload, LedgerEvidenceAddRequest) else None
+        source_directory = (
+            Path(payload.source_directory)
+            if isinstance(payload, LedgerEvidenceAddRequest) and payload.source_directory is not None
+            else None
+        )
 
         def preflight(source_bytes: bytearray | None) -> _PreparedAdd:
             ports = self._ports_factory(bucket_id=bucket_id)
@@ -486,6 +493,8 @@ def build_ledger_evidence_add_definition(
         capabilities=capabilities,
         stall_bound=EVIDENCE_ADD_STALL_BOUND,
         ephemeral_secret=ephemeral_secret,
+        # A refusal for a document already held names the evidence that holds it.
+        public_error_detail=True,
     )
 
 

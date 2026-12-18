@@ -55,7 +55,7 @@ class LedgerEvidenceProbeRequest(BaseModel):
 
     profile_id: UUID
     source_path: _EvidencePath
-    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
 
 
 class LedgerEvidenceProbeProjection(BaseModel):
@@ -123,7 +123,10 @@ class LedgerEvidenceProbeExecutor:
             require_exact_evidence_ports(ports, bucket_id=bucket_id)
             shape = readable_evidence_file_shape(
                 ports=ports,
-                admitted=admit_evidence_file(payload.source_path, Path(payload.source_directory)),
+                admitted=admit_evidence_file(
+                    payload.source_path,
+                    None if payload.source_directory is None else Path(payload.source_directory),
+                ),
             )
             result = LedgerEvidenceProbeExecutionResult(
                 profile_id=payload.profile_id,

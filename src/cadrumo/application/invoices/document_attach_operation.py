@@ -103,8 +103,8 @@ class InvoiceDocumentAttachRequest(BaseModel):
 
     @model_validator(mode="after")
     def _names_one_document(self) -> InvoiceDocumentAttachRequest:
-        if (self.source_path is None) != (self.source_directory is None):
-            raise ValueError("a document file is named by a path and the directory it is resolved against")
+        if self.source_directory is not None and self.source_path is None:
+            raise ValueError("a source directory resolves a document file path, so it needs one")
         if (self.source_path is None) == (self.evidence_id is None):
             raise ValueError("a document is named by a file or by kept evidence, not both or neither")
         return self
@@ -171,9 +171,12 @@ class InvoiceDocumentAttachExecutor:
             )
             if payload.evidence_id is not None:
                 return ports, invoice.invoice_id, _kept_evidence_attachment(ports, bucket_id, payload.evidence_id)
-            if payload.source_path is None or payload.source_directory is None:
+            if payload.source_path is None:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            admitted = admit_evidence_file(payload.source_path, Path(payload.source_directory))
+            admitted = admit_evidence_file(
+                payload.source_path,
+                None if payload.source_directory is None else Path(payload.source_directory),
+            )
             require_readable_evidence_file(ports=ports.evidence, admitted=admitted)
             return ports, invoice.invoice_id, admitted
 

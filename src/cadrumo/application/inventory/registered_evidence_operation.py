@@ -63,7 +63,7 @@ class InventoryEvidenceAddRequest(BaseModel):
 
     profile_id: UUID
     source_path: _EvidencePath
-    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
 
 
 class InventoryEvidenceAddProjection(BaseModel):
@@ -131,7 +131,10 @@ class InventoryEvidenceAddExecutor:
         def preflight() -> tuple[LedgerEvidencePorts, tuple[Path, MediaKind]]:
             ports = self._ports_factory(bucket_id=bucket_id)
             require_exact_evidence_ports(ports, bucket_id=bucket_id)
-            admitted = admit_evidence_file(payload.source_path, Path(payload.source_directory))
+            admitted = admit_evidence_file(
+                payload.source_path,
+                None if payload.source_directory is None else Path(payload.source_directory),
+            )
             require_readable_evidence_file(ports=ports, admitted=admitted)
             return ports, admitted
 

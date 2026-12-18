@@ -6,10 +6,11 @@ import re
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from ...core.country_code import CountryCodeAlpha2
-from ...core.decimal.grammar import CENT_FRACTION_DIGITS, DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.grammar import CENT_FRACTION_DIGITS
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.parsing.dates import require_iso8601_date
@@ -41,8 +42,12 @@ def is_filled_text(value: str | None) -> bool:
 
 _AddText = Annotated[str, Field(max_length=4096)]
 _AddOptionalText = Annotated[str, Field(max_length=4096)] | None
-_AddDecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
-_AddOptionalDecimalText = _AddDecimalText | None
+_AddOptionalDecimalText = RequestDecimalText | None
+_ADD_DECIMAL_REFUSAL = "ledger add decimal values must use canonical decimal text"
+_ADD_NEGATIVE_AMOUNT_REFUSAL = (
+    "ledger add amount must be a non-negative magnitude; "
+    "set the flow with direction (OUTGOING / INCOMING / INTERNAL_TRANSFER), not a negative amount"
+)
 _AddDateText = Annotated[str, Field(min_length=1, max_length=16)]
 _AddOptionalDateText = _AddDateText | None
 _AddId = Annotated[str, Field(min_length=1, max_length=256)]
@@ -98,7 +103,7 @@ class LedgerAddRequest(BaseModel):
         _AddDateText, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.booked_date"))
     ]
     amount: Annotated[
-        _AddDecimalText, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.amount"))
+        RequestDecimalText, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.amount"))
     ]
     direction: Annotated[
         _AddDirection,
@@ -317,21 +322,21 @@ class LedgerAddRequest(BaseModel):
         "recargo_amount_eur",
     )
     @classmethod
-    def _canonical_decimal_inputs(cls, value: str | None, info: object) -> str | None:
+    def _canonical_decimal_inputs(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
-        field_name = getattr(info, "field_name", None)
+        field_name = info.field_name or "amount"
         is_amount = field_name == "amount"
         # Only euro amounts are held to cents; a share or a rate keeps the fraction digits it has (0.052).
         cents = None if field_name in {"business_pct", "iva_rate"} else CENT_FRACTION_DIGITS
-        if try_parse_canonical_decimal(value, signed=not is_amount, max_fraction_digits=cents) is None:
-            if is_amount and try_parse_canonical_decimal(value, max_fraction_digits=CENT_FRACTION_DIGITS) is not None:
-                raise ValueError(
-                    "ledger add amount must be a non-negative magnitude; "
-                    "set the flow with direction (OUTGOING / INCOMING / INTERNAL_TRANSFER), not a negative amount"
-                )
-            raise ValueError("ledger add decimal values must use canonical decimal text")
-        return value
+        return canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=not is_amount,
+            max_fraction_digits=cents,
+            refusal=_ADD_DECIMAL_REFUSAL,
+            negative_refusal=_ADD_NEGATIVE_AMOUNT_REFUSAL if is_amount else None,
+        )
 
 
 class LedgerAddOperationResult(BaseModel):

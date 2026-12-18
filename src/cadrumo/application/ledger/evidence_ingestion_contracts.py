@@ -33,12 +33,15 @@ class LedgerEvidenceBatchRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
     sources: Annotated[tuple[_Path, ...], Field(min_length=1)]
-    source_directory: _Path = Field(json_schema_extra=host_filled_schema())
+    source_directory: _Path | None = Field(default=None, json_schema_extra=host_filled_schema())
     direction: InvoiceKind
 
     @model_validator(mode="after")
     def _absolute_directory(self) -> LedgerEvidenceBatchRequest:
-        if not Path(self.source_directory).is_absolute():
+        if self.source_directory is None:
+            if not all(Path(source).expanduser().is_absolute() for source in self.sources):
+                raise ValueError("a relative source needs an absolute source directory")
+        elif not Path(self.source_directory).is_absolute():
             raise ValueError("source directory must be absolute")
         return self
 

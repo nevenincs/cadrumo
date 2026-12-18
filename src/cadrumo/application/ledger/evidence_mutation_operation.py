@@ -15,7 +15,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
-from ...core.decimal.grammar import DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
     OperationEffect,
@@ -39,7 +39,6 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .actions_common import display_decimal
 from .evidence import (
     EVIDENCE_NEGATIVE_AMOUNT_REMEDY,
     LEDGER_EVIDENCE_LABEL_MAX,
@@ -69,7 +68,8 @@ _EvidenceIdentity = Annotated[str, Field(min_length=1, max_length=64)]
 _EvidenceText = Annotated[str, Field(max_length=LEDGER_EVIDENCE_TEXT_MAX)]
 _EvidenceLabel = Annotated[str, Field(max_length=LEDGER_EVIDENCE_LABEL_MAX)]
 _InvoiceDate = Annotated[str, Field(max_length=64)]
-_DecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
+_DECIMAL_REFUSAL = "{field} must use canonical non-negative decimal text"
+_NEGATIVE_AMOUNT_REFUSAL = "{field} is negative: " + EVIDENCE_NEGATIVE_AMOUNT_REMEDY
 _EvidenceEventId = Annotated[str, Field(min_length=1, max_length=64)]
 _EvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(min_length=1, max_length=1)]
 _OptionalEvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(max_length=1)]
@@ -100,9 +100,9 @@ class LedgerEvidenceUpdatePatch(BaseModel):
     supplier: _EvidenceLabel | None = None
     invoice_number: _EvidenceLabel | None = None
     invoice_date: _InvoiceDate | None = None
-    taxable_base: _DecimalText | None = None
-    iva_rate: _DecimalText | None = None
-    iva_amount: _DecimalText | None = None
+    taxable_base: RequestDecimalText | None = None
+    iva_rate: RequestDecimalText | None = None
+    iva_amount: RequestDecimalText | None = None
     notes: _EvidenceText | None = None
 
     @field_validator("taxable_base", "iva_rate", "iva_amount")
@@ -110,16 +110,18 @@ class LedgerEvidenceUpdatePatch(BaseModel):
     def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
-        parsed = try_parse_canonical_decimal(value, signed=False)
-        if parsed is None and info.field_name != "iva_rate":
-            signed = try_parse_canonical_decimal(value, signed=True)
-            if signed is not None and signed < 0:
-                raise ValueError(f"{info.field_name} is negative: {EVIDENCE_NEGATIVE_AMOUNT_REMEDY}")
-        if parsed is None or display_decimal(parsed) != value:
-            raise ValueError(f"{info.field_name} must use canonical non-negative decimal text")
-        if info.field_name == "iva_rate" and parsed > PERCENTAGE_MAX:
+        field_name = info.field_name or "amount"
+        is_rate = field_name == "iva_rate"
+        canonical = canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=False,
+            refusal=_DECIMAL_REFUSAL,
+            negative_refusal=None if is_rate else _NEGATIVE_AMOUNT_REFUSAL,
+        )
+        if is_rate and Decimal(canonical) > PERCENTAGE_MAX:
             raise ValueError("iva_rate must not exceed one hundred per cent")
-        return value
+        return canonical
 
     @field_validator("invoice_date")
     @classmethod

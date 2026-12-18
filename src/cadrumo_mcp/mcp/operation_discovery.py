@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from cadrumo.application.operations.person_acts import operation_is_persons_act
@@ -26,6 +26,11 @@ from .operation_search import rank_operation_names, rank_operations
 from .protocol_contract import SEARCH_PAGE_DEFAULT, refusal_code
 from .runtime_admission import McpAdmission, require_exact_admitted_status
 from .surfaces import McpSurface
+
+KEY_PROFILE_FIELD: Final = "profile_id"
+"""The request field a key's session fills with the key's own profile when the agent leaves it out."""
+
+_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
 
 # An operation outside the connection's surface or the session's scope is simply not offered, and
 # neither is a person's own act, which the runtime describes to no agent.
@@ -92,9 +97,9 @@ def search_operations(
         query = args["query"].strip()
         if query in scope or args.get("mode") == "names":
             ranked = (query,) if query in scope else rank_operation_names(query, scope)
-            return _named_page(client, contracts, ranked, cursor, limit, deadline, language)
-        return _ranked_page(client, contracts, scope, args["query"], cursor, limit, deadline, language)
-    return _listed_page(client, contracts, scope, cursor, limit, deadline, language)
+            return _named_page(client, contracts, ranked, cursor, limit, deadline, admission, language)
+        return _ranked_page(client, contracts, scope, args["query"], cursor, limit, deadline, admission, language)
+    return _listed_page(client, contracts, scope, cursor, limit, deadline, admission, language)
 
 
 def _in_family(definition_id: str, family: str) -> bool:
@@ -108,6 +113,7 @@ def _named_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    admission: McpAdmission,
     language: str,
 ) -> dict[str, Any]:
     """Read only this page's contracts; descriptions remain runtime-authorized."""
@@ -122,7 +128,7 @@ def _named_page(
         examined += 1
         if description is not None:
             rows.append(description)
-    page = {**_found(rows, unavailable, language), "search_mode": "names"}
+    page = {**_found(rows, unavailable, admission, language), "search_mode": "names"}
     if examined < len(ranked):
         page["next_cursor"] = str(examined)
     return page
@@ -142,6 +148,7 @@ def _listed_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    admission: McpAdmission,
     language: str,
 ) -> dict[str, Any]:
     pending = _listing_candidates(scope, cursor)
@@ -156,7 +163,7 @@ def _listed_page(
         examined += 1
         if description is not None:
             rows.append(description)
-    page = _found(rows, unavailable, language)
+    page = _found(rows, unavailable, admission, language)
     if examined < len(pending):
         page["next_cursor"] = pending[examined - 1]
     return page
@@ -170,6 +177,7 @@ def _ranked_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    admission: McpAdmission,
     language: str,
 ) -> dict[str, Any]:
     offset = _offset(cursor)
@@ -189,7 +197,7 @@ def _ranked_page(
         if description is not None:
             permitted.append(description)
     ranked = rank_operations(query, permitted, language=language)
-    page = _found(ranked[offset : offset + limit], unavailable, language)
+    page = _found(ranked[offset : offset + limit], unavailable, admission, language)
     if offset + limit < len(ranked):
         page["next_cursor"] = str(offset + limit)
     return page
@@ -251,12 +259,33 @@ def _described(
         raise
 
 
-def operation_summary(description: OperationPublicDefinitionDescriptionV1, *, language: str) -> dict[str, Any]:
+def fills_key_profile(admission: McpAdmission, description: OperationPublicDefinitionDescriptionV1) -> bool:
+    """Whether a payload of this operation, on a session so admitted, takes its profile from the key.
+
+    A key belongs to exactly one profile, so its session fills the request's
+    own ``profile_id`` when the agent leaves it out. A different profile stays
+    the runtime's to refuse. Typed operator input is not the registered
+    request, so it is left as given.
+    """
+    properties = description.request_json_schema.get("properties")
+    return (
+        admission in _KEY_ADMISSIONS
+        and description.contract.transient_financial_operand is None
+        and isinstance(properties, dict)
+        and KEY_PROFILE_FIELD in properties
+    )
+
+
+def operation_summary(
+    description: OperationPublicDefinitionDescriptionV1, *, admission: McpAdmission, language: str
+) -> dict[str, Any]:
     """Summarize one operation as a search row: what it is, and the facts that tell it from its neighbours.
 
     A row is small so that a page of them is cheap to read. The members that
-    carry a contract's own value keep the contract's name for it. The whole
-    contract and the request schema are what ``describe`` returns.
+    carry a contract's own value keep the contract's name for it. ``required``
+    names the payload's own fields a call must give, as ``describe`` shows the
+    request schema to this session. The whole contract and the request schema
+    are what ``describe`` returns.
     """
     contract = description.contract
     row: dict[str, Any] = {"definition_id": contract.definition_id}
@@ -269,6 +298,13 @@ def operation_summary(description: OperationPublicDefinitionDescriptionV1, *, la
     row["permitted_effects"] = sorted(effect.value for effect in contract.permitted_effects)
     row["interaction_kinds"] = sorted(kind.value for kind in contract.interaction_kinds)
     row["ephemeral_secret_required"] = contract.ephemeral_secret_required
+    required = description.request_json_schema.get("required")
+    filled = fills_key_profile(admission, description)
+    row["required"] = (
+        [name for name in required if isinstance(name, str) and not (filled and name == KEY_PROFILE_FIELD)]
+        if isinstance(required, list)
+        else []
+    )
     return row
 
 
@@ -280,11 +316,16 @@ def _first_paragraph(text: object) -> str:
 
 
 def _found(
-    descriptions: Sequence[OperationPublicDefinitionDescriptionV1], unavailable: list[dict[str, str]], language: str
+    descriptions: Sequence[OperationPublicDefinitionDescriptionV1],
+    unavailable: list[dict[str, str]],
+    admission: McpAdmission,
+    language: str,
 ) -> dict[str, Any]:
     page: dict[str, Any] = {
         "outcome": "found",
-        "operations": [operation_summary(description, language=language) for description in descriptions],
+        "operations": [
+            operation_summary(description, admission=admission, language=language) for description in descriptions
+        ],
     }
     if unavailable:
         page["unavailable"] = unavailable

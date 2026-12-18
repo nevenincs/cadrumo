@@ -43,7 +43,9 @@ from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 from .. import admitted_operations, operation_contract_cache, operation_search
 from .. import runtime_adapter as mcp_runtime
 from ..operation_contract_cache import OperationContractCache, PublicOperationDescriptions
+from ..operation_discovery import operation_summary
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..runtime_admission import McpAdmission
 from ..served_words import McpNotice
 from ..server import build_server
 from .admitted_lease import admitted_access_status, public_descriptions
@@ -509,13 +511,36 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
     summary = {"definition_id", "description", "subject_kind", "permitted_effects", "interaction_kinds"}
     for row in operations:
         # A row is a summary and nothing else: the contract and the request schema are left to describe.
-        assert set(row) == summary | {"ephemeral_secret_required"}
+        assert set(row) == summary | {"ephemeral_secret_required", "required"}
         assert isinstance(row["description"], str) and row["description"] and "\n" not in row["description"]
         # Each of these three addresses the admitted profile, and the row says so.
         assert row["subject_kind"] == "profile"
     read = next(row for row in operations if row["definition_id"] == AUTH_READ_OPERATION_DEFINITION_ID)
     assert read["permitted_effects"] == ["none", "unknown", "updated"] and read["interaction_kinds"] == []
     assert read["ephemeral_secret_required"] is False
+    registered = {
+        item.contract.definition_id: item.request_json_schema
+        for item in map(operation_search_tool_registry().describe_public_definition, _PERMITTED_IDS)
+    }
+    for row in operations:
+        # The fields a call must give, as describe shows them to this key's session: the key fills profile_id.
+        required = registered[str(row["definition_id"])]["required"]
+        assert isinstance(required, list) and "profile_id" in required
+        assert row["required"] == [name for name in required if name != "profile_id"]
+
+
+@pytest.mark.parametrize(
+    ("admission", "names_profile"),
+    [(McpAdmission.ATTENDED, True), (McpAdmission.KEY, False), (McpAdmission.DOOR, False)],
+)
+def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmission, names_profile: bool) -> None:
+    description = operation_search_tool_registry().describe_public_definition(LEDGER_ATTACH_OPERATION_DEFINITION_ID)
+    required = description.request_json_schema["required"]
+    assert isinstance(required, list) and len(required) > 1
+
+    row = operation_summary(description, admission=admission, language="en")
+
+    assert row["required"] == [name for name in required if names_profile or name != "profile_id"]
 
 
 class _WideScopeClient(AdmittedClient):

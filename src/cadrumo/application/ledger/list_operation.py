@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel, NonNegativeInt, model_validator
+from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -234,7 +234,13 @@ class LedgerListRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    filters: tuple[str, ...] = ()
+    filters: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Selection clauses, each KEY=VALUE, each key at most once. The keys are status, period, year, "
+            "issue, import, classification, text, direction and account."
+        ),
+    )
     group: str | None = None
     by_group: bool = False
     limit: PageLimit = PAGE_LIMIT_DEFAULT

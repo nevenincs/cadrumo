@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from ...core.country_code import CountryCodeAlpha2
-from ...core.decimal.grammar import DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.grammar import CENT_FRACTION_DIGITS, DECIMAL_TEXT_MAX_LENGTH
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.parsing.codes import normalise_iso_3166_alpha2_jurisdiction
 from ...core.unit_proportion import is_unit_proportion
 from ...domain.transactions.enums import BusinessClassification, is_classified
-from .actions_common import display_decimal
 
 LEDGER_CLASSIFY_OPERATION_DEFINITION_ID = "ledger.classify.single"
 
@@ -90,6 +91,12 @@ _ClassifyFields = Annotated[
 
 LedgerClassifyDecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
 
+# Hand-typed euro amounts carry at most cent precision, so a thousands-grouped amount is
+# refused instead of being read as a fraction. A share or a rate is a fraction of one whose
+# scale the governed rates set (0.052, 0.0175), so it has no such cap and is bounded by range.
+_MAX_MONEY_FRACTION_DIGITS = CENT_FRACTION_DIGITS
+_FRACTION_FIELDS = frozenset({"business_pct", "iva_rate"})
+
 LEDGER_CLASSIFY_SHORT_TEXT_MAX = 128
 """The longest category, rate-class or asset code a classification takes."""
 
@@ -99,11 +106,6 @@ LedgerClassifyLongText = Annotated[str, Field(max_length=4096)]
 
 LedgerClassifyTransactionPrefix = Annotated[str, Field(min_length=1, max_length=128)]
 
-# Hand-typed euro amounts carry at most cent precision, so a thousands-grouped amount is
-# refused instead of being read as a fraction. A share or a rate is a fraction of one whose
-# scale the governed rates set (0.052, 0.0175), so it has no such cap and is bounded by range.
-_MAX_MONEY_FRACTION_DIGITS = 2
-
 
 class LedgerClassifyPatch(BaseModel):
     """Bounded JSON-stable values for the manual classification patch."""
@@ -111,15 +113,15 @@ class LedgerClassifyPatch(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     business_classification: Annotated[str, Field(min_length=1, max_length=32)] | None = None
-    business_pct: LedgerClassifyDecimalText | None = None
+    business_pct: RequestDecimalText | None = None
     category_id: LedgerClassifyShortText | None = None
-    taxable_base: LedgerClassifyDecimalText | None = None
-    iva_rate: LedgerClassifyDecimalText | None = None
-    iva_amount: LedgerClassifyDecimalText | None = None
-    recargo_amount: LedgerClassifyDecimalText | None = None
-    taxable_base_eur: LedgerClassifyDecimalText | None = None
-    iva_amount_eur: LedgerClassifyDecimalText | None = None
-    recargo_amount_eur: LedgerClassifyDecimalText | None = None
+    taxable_base: RequestDecimalText | None = None
+    iva_rate: RequestDecimalText | None = None
+    iva_amount: RequestDecimalText | None = None
+    recargo_amount: RequestDecimalText | None = None
+    taxable_base_eur: RequestDecimalText | None = None
+    iva_amount_eur: RequestDecimalText | None = None
+    recargo_amount_eur: RequestDecimalText | None = None
     irpf_category: LedgerClassifyLongText | None = None
     iva_category: LedgerClassifyShortText | None = None
     exemption_article: LedgerClassifyShortText | None = None
@@ -159,23 +161,25 @@ class LedgerClassifyPatch(BaseModel):
         "taxable_base_eur",
         "iva_amount_eur",
         "recargo_amount_eur",
-        "recargo_amount_eur",
     )
     @classmethod
     def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
-        is_fraction = info.field_name in {"business_pct", "iva_rate"}
-        parsed = try_parse_canonical_decimal(
-            value, signed=False, max_fraction_digits=None if is_fraction else _MAX_MONEY_FRACTION_DIGITS
+        field_name = info.field_name or "amount"
+        is_fraction = field_name in _FRACTION_FIELDS
+        canonical = canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=False,
+            max_fraction_digits=None if is_fraction else _MAX_MONEY_FRACTION_DIGITS,
+            refusal="ledger classify {field} must use canonical decimal text",
         )
-        if parsed is None or display_decimal(parsed) != value:
-            raise ValueError(f"ledger classify {info.field_name} must use canonical decimal text")
-        if is_fraction and not is_unit_proportion(parsed):
+        if is_fraction and not is_unit_proportion(Decimal(canonical)):
             raise ValueError(
-                f"ledger classify {info.field_name} must be within 0..1; a percentage is a fraction, so 21% is 0.21"
+                f"ledger classify {field_name} must be within 0..1; a percentage is a fraction, so 21% is 0.21"
             )
-        return value
+        return canonical
 
     @field_validator("notes")
     @classmethod
@@ -204,8 +208,8 @@ class LedgerClassifyM210Options(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     tipo_renta_code: Annotated[str, Field(max_length=32)] | None = None
-    gross_income_amount: LedgerClassifyDecimalText | None = None
-    applicable_rate: LedgerClassifyDecimalText | None = None
+    gross_income_amount: RequestDecimalText | None = None
+    applicable_rate: RequestDecimalText | None = None
     payer_mode: Annotated[str, Field(max_length=64)] | None = None
     payer_id: LedgerClassifyShortText | None = None
     asset_or_right_id: LedgerClassifyShortText | None = None
@@ -215,15 +219,18 @@ class LedgerClassifyM210Options(BaseModel):
     def _canonical_m210_decimal(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
-        is_rate = info.field_name == "applicable_rate"
-        parsed = try_parse_canonical_decimal(
-            value, signed=False, max_fraction_digits=None if is_rate else _MAX_MONEY_FRACTION_DIGITS
+        field_name = info.field_name or "gross_income_amount"
+        is_rate = field_name == "applicable_rate"
+        canonical = canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=False,
+            max_fraction_digits=None if is_rate else _MAX_MONEY_FRACTION_DIGITS,
+            refusal="M210 {field} must use canonical decimal text",
         )
-        if parsed is None or display_decimal(parsed) != value:
-            raise ValueError(f"M210 {info.field_name} must use canonical decimal text")
-        if is_rate and not is_unit_proportion(parsed):
+        if is_rate and not is_unit_proportion(Decimal(canonical)):
             raise ValueError("M210 applicable_rate must be within 0..1")
-        return value
+        return canonical
 
     @field_validator("payer_id", "asset_or_right_id")
     @classmethod
@@ -253,15 +260,13 @@ class LedgerClassifyRequest(BaseModel):
 
     @field_validator("patch_fields")
     @classmethod
-    def _unique_canonical_patch_fields(
+    def _unique_sorted_patch_fields(
         cls,
         value: tuple[LedgerClassifyPatchField, ...],
     ) -> tuple[LedgerClassifyPatchField, ...]:
         if len(set(value)) != len(value) or not set(value) <= CLASSIFY_FIELD_NAMES:
             raise ValueError("ledger classify fields must be unique supported fields")
-        if value != tuple(sorted(value)):
-            raise ValueError("ledger classify fields must use canonical sorted order")
-        return value
+        return tuple(sorted(value))
 
     @model_validator(mode="after")
     def _selected_values_match_mask(self) -> LedgerClassifyRequest:

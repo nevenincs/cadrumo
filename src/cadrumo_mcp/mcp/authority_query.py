@@ -58,13 +58,38 @@ _REQUIRED_COORDINATES = {
 }
 
 
+class _CoordinatesRefusedError(ValueError):
+    """A query given an argument it does not take, or not given one it needs."""
+
+    def __init__(self, query: str, *, unknown: list[str], missing: list[str]) -> None:
+        super().__init__("invalid authority query coordinates")
+        self.query = query
+        self.unknown = unknown
+        self.missing = missing
+
+    def refusal(self, language: str) -> dict[str, Any]:
+        """Name each argument at fault and every argument the query takes, so the next call can be put right."""
+        reasons = [
+            *(("missing", name, notice(McpNotice.FIELD_REQUIRED, language)) for name in self.missing),
+            *(("extra_forbidden", name, notice(McpNotice.FIELD_UNKNOWN, language)) for name in self.unknown),
+        ]
+        faults = [{"location": [name], "type": kind, "message": message} for kind, name, message in reasons]
+        return {
+            **_refusal("invalid_request", reasons[0][2]),
+            "faults": faults,
+            "query_arguments": sorted(_ALLOWED_COORDINATES[self.query]),
+        }
+
+
 def _validated_query(args: dict[str, Any]) -> tuple[str, date | None]:
     query = cast(str, args["query"])
     if query not in _ALLOWED_COORDINATES:
         raise ValueError("unknown authority query")
     supplied = set(args) - {"query"}
-    if supplied - _ALLOWED_COORDINATES[query] or _REQUIRED_COORDINATES.get(query, set()) - supplied:
-        raise ValueError("invalid authority query coordinates")
+    unknown = sorted(supplied - _ALLOWED_COORDINATES[query])
+    missing = sorted(_REQUIRED_COORDINATES.get(query, set()) - supplied)
+    if unknown or missing:
+        raise _CoordinatesRefusedError(query, unknown=unknown, missing=missing)
     if query == "bindings" and not FOUR_DIGIT_YEAR_FIRST <= args["filing_year"] <= FOUR_DIGIT_YEAR_LAST:
         raise ValueError("invalid filing year")
     as_of = date.fromisoformat(args["as_of"]) if "as_of" in args else None
@@ -275,8 +300,15 @@ def _served_casilla(
 
 
 def authority_query(args: dict[str, Any], language: str) -> dict[str, Any]:
-    """Return one canonical public report under a single publication pin, its own sentences in ``language``."""
-    query, as_of = _validated_query(args)
+    """Return one canonical public report under a single publication pin, its own sentences in ``language``.
+
+    A query given an argument it does not take, or missing one it needs, is
+    refused with each such argument named and the arguments that query takes.
+    """
+    try:
+        query, as_of = _validated_query(args)
+    except _CoordinatesRefusedError as error:
+        return error.refusal(language)
     try:
         with bundled_indexed_authority().operation() as operation:
             answer = _pinned_report(query, args, as_of, operation=operation)

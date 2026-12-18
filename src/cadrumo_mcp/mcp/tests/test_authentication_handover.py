@@ -25,6 +25,7 @@ from .. import runtime_adapter as mcp_runtime
 from .. import runtime_admission as mcp_admission
 from ..operation_discovery import operation_summary
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..runtime_admission import McpAdmission
 from .admitted_lease import admitted_access_status, public_descriptions
 from .notices import profile_view_storing_no_language
 
@@ -38,7 +39,9 @@ def _found() -> dict[str, object]:
     """The search page an admitted session reads, worded in its output language."""
     return {
         "outcome": "found",
-        "operations": [operation_summary(public_descriptions()[_READ], language=output_language())],
+        "operations": [
+            operation_summary(public_descriptions()[_READ], admission=McpAdmission.KEY, language=output_language())
+        ],
     }
 
 

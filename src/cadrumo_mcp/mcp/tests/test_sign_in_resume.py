@@ -59,7 +59,9 @@ def _found() -> dict[str, object]:
     """The search page an admitted session reads, worded in its output language."""
     return {
         "outcome": "found",
-        "operations": [operation_summary(public_descriptions()[_READ], language=output_language())],
+        "operations": [
+            operation_summary(public_descriptions()[_READ], admission=McpAdmission.ATTENDED, language=output_language())
+        ],
     }
 
 
