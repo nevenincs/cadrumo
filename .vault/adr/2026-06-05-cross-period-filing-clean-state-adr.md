@@ -3,8 +3,8 @@ tags:
   - '#adr'
   - '#cross-period-filing-clean-state'
 date: '2026-06-05'
-modified: '2026-11-11'
-body_hash: 'sha256:0ee1b891b57b4d12da0b26c70861ab9921ee8352e466715bd90fef3ba035a6cb'
+modified: '2026-12-18'
+body_hash: 'sha256:dc097ecb9be4140170e51dba337d88982c7c965381cfda00e3d41cf98bd19250'
 related:
   - '[[2026-06-05-cross-period-calculation-guards-adr]]'
   - '[[2026-06-05-cross-period-filing-clean-state-research]]'
@@ -172,3 +172,9 @@ channels stay sourced from records. The clean evidence kind is
   registry-derived clean-state proof covering current filing state, successful local
   verification or external import, official AEAT evidence, and reconciled values; manual
   or unresolved fallback is preview-only.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+The statement that the product refuses to hold a return whose year the catalogue does not admit no longer holds: such a return is held and calculated from the nearest edition with the projection warning. It still reaches calculation grade at most, so it cannot supply filing-grade clean evidence, and the operator attestation remains the way to satisfy the dependency.

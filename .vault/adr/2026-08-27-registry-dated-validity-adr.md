@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#registry-dated-validity'
 date: '2026-08-27'
-modified: '2026-11-04'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:b05e4d869e00e7a10b544823312da04717ed4503ba39405225107be2be4c782c'
+body_hash: 'sha256:ab2520f8e3b60c3da7da07a701907203b9e9f396720f0d1598723ed1b7b23238'
 related:
   - "[[2026-08-27-registry-dated-validity-research]]"
 ---
@@ -290,3 +290,9 @@ rather than a pattern to re-derive.
 The tree keeps four validity spellings. This record adds no fifth and unifies
 none; a reader encountering `applies_from` or `effective_from` still has to know
 which subsystem they are in.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+The expectation that the temporal-coverage plan makes an unsupported filing year a refusal is withdrawn; an out-of-envelope year is projected, not refused.

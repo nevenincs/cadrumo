@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#registry-dated-validity'
 date: '2026-09-04'
-modified: '2026-11-04'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:a85816089c6d095b78dca4f54e02bdd6d836f9520c8cb9cd81fb619b46e2d165'
+body_hash: 'sha256:75a67f72852e2136508be515522120e465713d3fa44aa69904b4211418665ddc'
 related:
   - "[[2026-09-04-registry-dated-validity-regulatory-constant-placement-sweep-audit]]"
   - "[[2026-08-19-registry-evidence-window-axes-adr]]"
@@ -272,3 +272,9 @@ The gate is retained as the correct general mechanism and as the standing answer
 to the next revision that legitimately carries a historical value. It is not
 load-bearing for either cluster this record names, and saying so plainly is
 preferable to claiming a consumer it does not have.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+A filing year below the support floor is now reachable as a projection: it is calculated from the oldest Modelo 303 edition with the projection warning. The LIVA art. 103 twenty-per-cent margin is still not authored as data, so the projected year uses the nearest edition's value; the refusal of that historical value must not stop the year from calculating.

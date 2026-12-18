@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#cross-period-filing-clean-state'
 date: '2026-11-11'
-modified: '2026-11-11'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:0f3c5947e80a7c0577213adabd30cd836bdeb75ad173b6184a9bf4121c3b0b93'
+body_hash: 'sha256:94fa168afe2cb831bf5efbbc6f91a42a453fcdeb7e51a15de265a2c637ec1c7e'
 related:
   - "[[2026-06-05-cross-period-filing-clean-state-adr]]"
   - "[[2026-11-08-prior-carry-attestation-adr]]"
@@ -79,3 +79,9 @@ This amendment replaces the constraint above that an in-envelope source year who
 - The report shows the same non-blocking `cross_period_dependency_operator_attested` finding, and the result carries operator-attested provenance. The clean evidence kind becomes `operator_attested_absent_upstream`. Envelope status stays a separate fact, used only for wording.
 - Scope widens from `previous_filing_binding` requirements to the scalar relation-prefill dependencies too, for example Modelo 100 casilla 0604 when the Modelo 130 quarters were filed outside the application, or Modelo 390 from Modelo 303. Row channels stay sourced from records, and an attestation on them is refused.
 - No year literal is used. Envelope and presence come from the pinned catalogue and the stores.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+The considerations that the envelope floor is a hard gate and that out-of-envelope years are refused, and the rejected option of holding an out-of-envelope return, no longer hold: such a return is held and calculated from the nearest edition with the projection warning. Envelope membership stays a mark, never a gate. A projected source return reaches calculation grade at most, so it cannot supply filing-grade clean evidence; the value attestation and its operator-attested provenance are unchanged.

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#retenciones-workflow'
 date: '2026-09-21'
-modified: '2026-11-04'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:df672c5aa4b505dc07353046cea272ec62a317033213fd620daa324f192c3ca8'
+body_hash: 'sha256:095c03066ccc1430b7419b608d4ef63c79f43143c93cf5a34fe0abcff90f528b'
 related:
   - "[[2026-09-21-retenciones-workflow-observation-payment-contract-reference]]"
   - "[[2026-09-21-retenciones-recognition-property-authority-research]]"
@@ -134,3 +134,9 @@ Authorized by the operator's registry conformance rectification brief of 2026-09
 
 - The recognition rules apply to every applicable year of the registry support envelope: each rule names the RIRPF provisions it rests on (arts. 78, 94 and 98), catalogued with their BOE text and required to be in force for the whole of every supported year. The filer cadence still refuses a year outside the envelope.
 - The Modelo 193 pending and settled-prior-accrual disclosure applies to every accrual year whose selected Modelo 193 edition declares the pending field, rather than to the first such edition alone; every supported edition declares it. A settled-row contributor persisted without its accrual year is treated as settled in any supported year after the first grounded accrual year.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+The filer cadence no longer refuses a year outside the envelope: it calculates that year from the nearest edition, with the projection warning, at calculation grade at most.

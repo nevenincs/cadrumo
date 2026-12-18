@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#modelo-100-xml-row-casilla-mapping'
 date: '2026-11-11'
-modified: '2026-11-11'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:cdb5bf08ab6a4f9518f66a1a1a4f614b1bcab3af32f2786928d101974c839fdc'
+body_hash: 'sha256:be7f5983c3581755ff6f69b9c9cd8732b4a2d317b43ab9c294e807e110d3761b'
 related:
   - "[[2026-09-09-registry-edition-authoring-adr]]"
   - "[[2026-11-02-desktop-renta-audit]]"
@@ -120,3 +120,9 @@ Option 1 is the only option that keeps one lineage per concept and one formula p
 ## Acceptance 2026-11-11
 
 Accepted 2026-11-11 23:48 by CADRUMO-PRIME under the operator's delegation, with the open choices confirmed (rows resolve by casilla number rather than id, with the per-year proof that no other row moves; the editions below the floor stay untouched) and these conditions, written into the body above where they bind: (A) the proof derives the expected RESINGDEV from the dictionary label and the draft's own boxes, never through the settlement role; (B) no invented form placement in 2022 and 2023, RESINGDEV is export-only where the official form prints no such box; (C) the export-layout schema change rebuilds the authority and lands as its own unit after the rental U1 and U4 train, with any native mirror of the layout schema updated as text and a NATIVE-DEBT line; (D) one exchange with LIFECYCLE before touching the renderer, parity and verification files, and one with ACCEPTANCE before touching the read-back parser; (E) the negative TCNN112 branch is a not-computed case with its own plan Step, unresolved and never zero until built.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+Editions below the floor are not authored, and this decision still authors no targets there, but a year below the floor is no longer refused: it is calculated from the floor edition's mapping with the projection warning, at calculation grade at most.

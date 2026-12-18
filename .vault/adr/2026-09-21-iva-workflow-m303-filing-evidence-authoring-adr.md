@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#iva-workflow'
 date: '2026-09-21'
-modified: '2026-11-04'
+modified: '2026-12-18'
 body_schema: 'body-v2'
-body_hash: 'sha256:ffbfeda51852ba40ff6bdefa8756764c3421137184371e245a838551daeeb7ef'
+body_hash: 'sha256:0718bb06ee6d3144338e53204c6b75f22d30f37b7efdc2e1dfe173fc6bb9ec3d'
 related:
   - "[[2026-09-21-iva-workflow-m303-filing-evidence-authoring-reference]]"
   - "[[2026-09-21-iva-workflow-adr]]"
@@ -157,3 +157,9 @@ Accepted 2026-09-23 under the IVA implementation authorization, refining Amendme
 - Annual-volume answer (field 24, Nota 3): printed only by a filer exempt from Modelo 390 in the last period. The exempt branch remains unsupported on the ordinary path, so ordinary evidence carries no annual-volume answer in any period and the record prints `0`. The exempt branch collects the answer, in the last period only, when it lands.
 - Last period is resolved by the canonical `is_last_filing_period_of_year` resolver; its final-period set for Modelo 303 tokens equals the design's "12 y 4T". Declaring per-field period applicability as typed record-design data is a separate registry decision and is not required here.
 - Schema: the calculate operation's nested ordinary request becomes a new version carrying the joint-return election and an optional attestation pair supplied as a unit; the request schema version increments, and a pending invocation recorded under the previous version is refused by the pinned-definition check, never migrated or replayed with defaults. The persisted `M303FilingInstanceEvidence` makes the annual-volume answer and the Modelo 390 evidence optional, with the 390 evidence required in the last period. Calculation revisions persisted under Amendment 2 remain valid and keep their content-addressed identity; the values they carry outside the printed scope are retained, never rewritten, and are not printed because export applies the Nota 3 and Nota 4 rules to every revision.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+Coordinates outside the registry envelope no longer refuse: they are calculated from the nearest Modelo 303 edition with the projection warning and reach calculation grade at most. The refusal of monthly coordinates is not a year refusal and is unchanged.

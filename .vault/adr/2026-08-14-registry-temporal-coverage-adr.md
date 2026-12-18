@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#registry-temporal-coverage'
 date: '2026-08-14'
-modified: '2026-12-05'
+modified: '2026-12-18'
 body_schema: 'body-v1'
-body_hash: 'sha256:986e4ce212708c1ebcc0de92a2209564d9c89a5e5907eed75de4c8979591c5ec'
+body_hash: 'sha256:e3dc44c90882d669eb0e62d225017dd35cd2a328cad074b6ea5eee3169b49d25'
 related:
   - "[[2026-08-14-registry-temporal-coverage-research]]"
   - "[[2026-08-14-registry-corpus-structure-hardening-reference]]"
@@ -135,10 +135,11 @@ first mandatory repair: its mixed `2010-y-siguientes` revision is replaced, on t
 currently enrolled evidence, by disjoint annual filing-year epochs, one per
 enrolled record design. Each epoch selects only its own record design; the newest
 enrolled source is capped at the end of its filing year; and the time-bounded
-RDL 4/2024 provision appears only in the epoch it governs. A supported filing year
+RDL 4/2024 provision appears only in the epoch it governs. A filing year
 with no epoch of its own is calculated from the nearest authored epoch at
 calculation grade, and filing grade waits for that year's own source authority;
-years below the registry floor refuse. The repair preserves canonical casilla identity and
+a year outside the support envelope is pinned to the floor or ceiling epoch and projected
+from it with the projection warning, and only a year before the modelo's declared inception refuses. The repair preserves canonical casilla identity and
 continuity where meaning persists; it does not copy a later design backward or
 retain the open revision as a compatibility fallback.
 
@@ -218,3 +219,9 @@ A supported forward projection awaiting its own form authority may apply a compi
 The delta preserves all validation on the selected base and leaves form design, authored edition metadata, revision coordinates and filing eligibility unchanged. It cannot change an authored-year calculation or promote a projected result to filing grade. The delta and its evidence affect calculation provenance and identity even if the numeric result is unchanged. An expired delta has no effect, and an authored edition for the governed year requires explicit retirement or reconciliation.
 
 The first use is the Modelo 100 2026 annual planning projection under RDL 43/2026 art. 2 Dos and LIRPF DA 64 and DA 67. Preserve the 2025 edition and later defaults. Reject ambiguous overlapping deltas and unsupported territory or activity evidence, and retain the existing filing refusal on all direct and pinned paths. Published tests must cover identity, projection admission, exact source windows, positive and capped calculation cases, retirement, and fallback parity.
+
+## Amendment 2026-12-18: every year is calculable
+
+Accepted 2026-12-18 on the operator's ruling of 2026-12-16, restated as critical on 2026-12-18: "every year must be calculable. Nothing ever refused. Always be sure warnings are emitted when a calculation authority is projected but never refuse." The supported filing years declare which years are authored and can reach filing grade; they never bind an operation. A year outside the envelope is pinned to the floor or ceiling edition and calculated from it at calculation grade at most, always with the projection warning. The only year refusal left is a year before a modelo's declared inception. This replaces the operator's 2026-11-04 confirmation that years below the floor stay refused.
+
+This amendment replaces every statement above that the envelope refuses a year, including the Modelo 390 epoch paragraph, which now reads accordingly. Revision selection and projection stay in the one resolver; the envelope only marks authored years and the filing-grade ceiling.
