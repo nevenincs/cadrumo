@@ -41,6 +41,8 @@ from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ...core.period import Period
 from ...domain.calculations.registry.applicability_routes import TaxRoute
+from ...domain.modelos.filing_record import AeatConfirmationState
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ..calculations.observations_repository import ObservationSourceKind
 from ..calculations.ports import FiledDeclaracionObservationProtocol
 from ..operator_actions.catalogue import next_action
@@ -188,6 +190,24 @@ def no_aeat_history_notice(
             "overview.no_aeat_history",
         ),
         context={"observation_count": str(len(observation_source_kinds))},
+    )
+
+
+def filing_records_in_use(
+    filing_records: Iterable[ModeloRecord], work_units: Iterable[WorkUnit]
+) -> tuple[ModeloRecord, ...]:
+    """Drop the filings recorded only locally from a declaration the filer has since discarded.
+
+    Each :class:`ModeloRecord` of a discarded :class:`WorkUnit` that AEAT has
+    not confirmed says nothing about the period any more: the declaration in
+    use there is the one that replaced it, or none yet. A filing AEAT holds
+    stays, whatever became of the declaration it was recorded from.
+    """
+    discarded = {unit.work_unit_id for unit in work_units if unit.state is WorkUnitState.DESCARTADO}
+    return tuple(
+        record
+        for record in filing_records
+        if record.work_unit_id not in discarded or record.confirmation is not AeatConfirmationState.PENDIENTE
     )
 
 

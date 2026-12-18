@@ -109,7 +109,7 @@ async def test_ports_for_another_profile_are_refused_before_any_read(subject: Su
     assert subject.events.effects == [] and subject.operands.values == []
 
 
-def test_access_is_human_only_and_refuses_another_profile(subject: Subject) -> None:
+def test_access_answers_its_own_profile_and_refuses_another(subject: Subject) -> None:
     registry = _registry(subject)
     contract = registry.lookup_public_contract(module.BORRADOR_100_COMPARE_OPERATION_DEFINITION_ID)
     context = OperationAccessContext(
@@ -126,7 +126,7 @@ def test_access_is_human_only_and_refuses_another_profile(subject: Subject) -> N
         OperationRequest[BaseModel](definition_id=own.definition_id, subject_ref=own.subject_ref, payload=own.payload),
         context,
     )
-    assert resolved.policy.requires_human
+    assert resolved.request.profile_id == PROFILE_ID
 
     other = _request(uuid4())
     with pytest.raises(ProfileAccessRefusedError) as refused:

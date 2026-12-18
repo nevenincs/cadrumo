@@ -49,7 +49,7 @@ class ResolvedEvidence:
     Exactly one read mode is populated: ``text`` for a text-layer PDF (inlined into
     the prompt the text-extraction role reads) or ``images`` for a scan-only PDF /
     image (read in memory by the vision-transcription role). Either role's
-    selected lane, when it reads off the host, needs the per-call consent. The
+    selected lane may read off the host unless the installation bars it. The
     ``images`` are transient
     FINANCIAL-derived bytes and MUST never be persisted or logged
     (``sensitive-financial-data-secure-storage-only``).
@@ -80,8 +80,8 @@ def resolve_llm_evidence(
     PDF or an image yields base64 ``images``, which the vision-transcription role
     reads, and only while the profile's ``llm_vision`` capability is on. Each
     role is read by an agent run on the lane the service derives for it; a lane
-    whose catalogue entry reads off the host refuses without the per-call
-    consent. Bytes are read from secure storage into memory only; nothing is
+    whose catalogue entry reads off the host is refused only when the
+    installation bars off-host reads. Bytes are read from secure storage into memory only; nothing is
     written to disk (``sensitive-financial-data-secure-storage-only``).
 
     Raises:
@@ -149,8 +149,8 @@ def classify_with_evidence(
     vision-transcription selection and needs no ``text_classifier``; text or no
     evidence is read on the text-extraction selection, so an absent
     ``text_classifier`` is resolved from ``ports`` rather than refused. A
-    selected lane that reads off the host needs the per-call consent and
-    refuses without it.
+    selected lane that reads off the host is refused only when the installation
+    bars off-host reads.
 
     Raises:
         PurchaseInvoiceEvidenceInputError: When the role's reader is unavailable;
@@ -173,7 +173,7 @@ def classify_with_evidence(
     text = evidence.text if evidence is not None else None
     if text_classifier is None:
         # The text-extraction reader. Text-layer evidence takes the same agent
-        # path, under the same consent rule, as scanned evidence, so how a
+        # path, under the same off-host bar, as scanned evidence, so how a
         # document happened to be produced never decides where it is read.
         local_text = ports.make_text_classifier(spec)
         return _reader_classification(

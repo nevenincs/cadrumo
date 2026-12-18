@@ -55,6 +55,7 @@ from ...core.i18n.render import (
     tr,
 )
 from ...core.identity.digest import ContentDigest
+from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import TERMINAL_CONDITIONS_WITH_ERROR_DETAIL, OperationLifecycle
 from ..cli_exception_preconditions import cli_exception_envelope_view, nested_terminal_precondition_verdict
@@ -77,6 +78,8 @@ if TYPE_CHECKING:
         OperationPersistedSnapshot,
         OperationSecureReferenceStore,
     )
+
+_log = get_logger(__name__)
 
 #: Public schema identity under which a refused or failed operation's detail is read.
 OPERATION_ERROR_DETAIL_SCHEMA_ID: Final[str] = "operation.error_detail"
@@ -314,6 +317,34 @@ def _registered_error_words(
     return tr(UNWORDED_REGISTERED_ERROR_LOCALE_KEY, locale=language.value, error_code=registered.code), language
 
 
+def _served_verdict_json(error: BaseException, language: OutputLanguage) -> str | None:
+    """The error's typed verdict as served JSON, or ``None`` when it has none the detail can carry."""
+    try:
+        verdict = nested_terminal_precondition_verdict(error)
+        served = None if verdict is None else serve_precondition_verdict(verdict, language).model_dump_json()
+    except Exception as fault:
+        _log.warning("operation refusal verdict not served exception_type=%s", type(fault).__name__)
+        return None
+    return None if served is not None and len(served) > MAX_OPERATION_ERROR_VERDICT_LENGTH else served
+
+
+def _served_steps(
+    error: BaseException, language: OutputLanguage
+) -> tuple[OperationNextStepV1 | None, tuple[OperationNextStepV1, ...]]:
+    """The steps the error offers, or none when one cannot be worded or addressed.
+
+    A step is refused when it is built if its address cannot be run. That costs
+    the step alone: the refusal keeps its code, its sentence and its context.
+    """
+    try:
+        first = error_next_step(error, language)
+        further = error_further_steps(error, language)[:MAX_OPERATION_ERROR_FURTHER_STEPS]
+    except Exception as fault:
+        _log.warning("operation refusal steps not served exception_type=%s", type(fault).__name__)
+        return None, ()
+    return first, () if first is None else further
+
+
 def build_operation_error_detail(error: BaseException) -> OperationErrorDetailV1 | None:
     """Project the public facts of ``error``, or ``None`` when it has none to give.
 
@@ -333,21 +364,18 @@ def build_operation_error_detail(error: BaseException) -> OperationErrorDetailV1
         key = view.translated_message
         message_key = key if isinstance(key, str) and _is_message_key(key) else None
         words, language = _registered_error_words(registered, message_key, entries)
-        verdict = nested_terminal_precondition_verdict(error)
-        verdict_json = None if verdict is None else serve_precondition_verdict(verdict, language).model_dump_json()
-        if verdict_json is not None and len(verdict_json) > MAX_OPERATION_ERROR_VERDICT_LENGTH:
-            verdict_json = None
+        next_step, further_steps = _served_steps(error, language)
         return OperationErrorDetailV1(
             kind=OperationErrorDetailKind.REGISTERED_ERROR,
             error_code=registered.code,
             message_key=message_key,
             context=entries,
             context_entries_omitted=omitted,
-            precondition_verdict_json=verdict_json,
+            precondition_verdict_json=_served_verdict_json(error, language),
             refusal_words=words,
             refusal_words_language=language,
-            next_step=error_next_step(error, language),
-            further_steps=error_further_steps(error, language)[:MAX_OPERATION_ERROR_FURTHER_STEPS],
+            next_step=next_step,
+            further_steps=further_steps,
         )
     if isinstance(error, ValidationError):
         entries, omitted = _bounded_context(scrub_error_context(internal_record_fault_context(error)))

@@ -60,7 +60,6 @@ def test_public_query_schemas_compile_as_closed_registered_contracts() -> None:
     """The complete registry accepts every closed query and settlement shape."""
     builders = (
         (build_modelo_bindings_list_definition, build_modelo_bindings_list_registration),
-        (build_modelo_bindings_resolve_definition, build_modelo_bindings_resolve_registration),
         (build_modelo_requires_definition, build_modelo_requires_registration),
     )
     definitions = []
@@ -77,6 +76,9 @@ def test_public_query_schemas_compile_as_closed_registered_contracts() -> None:
     def unavailable_read_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ModeloQueryReadPorts:
         raise AssertionError(f"read ports must not be opened by schema enrollment for {bucket_id}")
 
+    resolve = build_modelo_bindings_resolve_definition(unavailable_read_ports)
+    definitions.append(resolve)
+    registrations.append(build_modelo_bindings_resolve_registration(resolve))
     readiness = build_modelo_readiness_definition(unavailable_read_ports)
     definitions.append(readiness)
     registrations.append(build_modelo_readiness_registration(readiness))
@@ -257,6 +259,7 @@ def _query_case(route: str) -> tuple[_QueryRequest, BaseModel]:
             period="1T",
             override_count=0,
             binding_count=0,
+            calculation=None,
             bindings=(),
         )
     assert route == "readiness"

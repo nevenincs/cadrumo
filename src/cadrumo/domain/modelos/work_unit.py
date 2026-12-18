@@ -13,12 +13,14 @@ its calculation results, verification reports, and filing records
 live in separate stores keyed by ``work_unit_id``.
 
 The work-unit identifier is a SHA-256 hex digest derived
-deterministically from the four-axis key
-``(bucket_id, modelo, filing_year, period, revision_id)``. The
-deterministic derivation means two consumers of the same
-four-axis key see the same ``work_unit_id`` without round-tripping
-through storage. Renaming a work unit does not change the
-identifier; ``name`` is a display-only attribute.
+deterministically from ``(bucket_id, modelo, filing_year, period,
+revision_id)`` and, for a unit opened after a discard, the
+identifier of the discarded unit it replaces. The coordinates alone
+therefore name only the first unit of a filing target: a reader that
+wants the unit a target has now asks the catalogue
+(:meth:`WorkUnitCatalogue.live_unit`) instead of deriving the id.
+Renaming a work unit does not change the identifier; ``name`` is a
+display-only attribute.
 """
 
 from __future__ import annotations
@@ -55,7 +57,8 @@ class WorkUnitState(StrEnum):
     * ``DESCARTADO`` — operator marked the work unit abandoned.
       Excluded from default listings; mutations are rejected.
       Revision payloads remain in storage for audit; the work
-      unit cannot be re-activated.
+      unit cannot be re-activated. A new unit for the same filing
+      target replaces it and names it.
     """
 
     BORRADOR = "borrador"
@@ -87,10 +90,15 @@ def derive_work_unit_id(
     filing_year: int,
     period: Period,
     revision_id: RevisionId,
+    replaces_work_unit_id: str | None = None,
 ) -> str:
-    """Return the deterministic ``work_unit_id`` for a four-axis key.
+    """Return the deterministic ``work_unit_id`` for a filing target and the unit it replaces.
 
-    The five inputs are normalised (stripped, upper-cased where case is
+    ``replaces_work_unit_id`` enters the hash only when it is stated, so the
+    first unit of a target keeps the identity its coordinates give it and each
+    replacement after a discard has one of its own.
+
+    The inputs are normalised (stripped, upper-cased where case is
     insignificant) into a keyed payload and hashed through
     :func:`~cadrumo.core.hashing.content_hash_hex`, the project's one
     content-addressing primitive, yielding 64-character lowercase hex.
@@ -103,9 +111,8 @@ def derive_work_unit_id(
     Routing this one onto that primitive makes the claim true and leaves
     one content-addressing mechanism rather than two.
 
-    Determinism is the operative contract: callers that build the
-    same four-axis key see the same identifier without
-    round-tripping through storage.
+    Determinism is the operative contract: callers that state the
+    same inputs see the same identifier.
     """
     if period.filing_year != int(filing_year):
         raise ModeloValidationError(
@@ -120,6 +127,8 @@ def derive_work_unit_id(
         "period": period.registry_token,
         "revision_id": revision_id.strip(),
     }
+    if replaces_work_unit_id is not None:
+        payload["replaces_work_unit_id"] = replaces_work_unit_id
     return content_hash_hex(payload)
 
 
@@ -137,12 +146,14 @@ def _validate_work_unit_identity(unit: WorkUnit) -> None:
         filing_year=unit.filing_year,
         period=unit.period,
         revision_id=unit.revision_id,
+        replaces_work_unit_id=unit.replaces_work_unit_id,
     )
     if derived != unit.work_unit_id:
         raise ModeloValidationError(
             f"work_unit_id {unit.work_unit_id!r} does not match the derived id "
             f"{derived!r} for (bucket={unit.bucket_id!r}, modelo={unit.modelo!r}, "
-            f"year={unit.filing_year}, period={unit.period!r}, revision={unit.revision_id!r})",
+            f"year={unit.filing_year}, period={unit.period!r}, revision={unit.revision_id!r}, "
+            f"replaces={unit.replaces_work_unit_id!r})",
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
             record=ModeloValidatedRecord.WORK_UNIT,
         )
@@ -188,12 +199,15 @@ class WorkUnit(BaseModel):
     Attributes:
         work_unit_id: Lowercase 64-char SHA-256 derived from
             ``(bucket_id, modelo, filing_year, period, revision_id)``
-            by :func:`derive_work_unit_id`. The identifier is
+            and ``replaces_work_unit_id`` by :func:`derive_work_unit_id`. The identifier is
             stable across renames.
         bucket_id: Stable bucket identity the work unit lives
             inside. Two work units with the same modelo / year /
             period / revision in different buckets have different
             ``work_unit_id`` values.
+        replaces_work_unit_id: The discarded unit of the same bucket,
+            modelo and period this unit was opened to replace.
+            ``None`` for the first unit of a filing target.
         modelo: AEAT modelo code (e.g. ``"303"``, ``"130"``).
         filing_year: Tax year for which the modelo is being filed.
         period: Typed filing period value carrying the filing year and
@@ -239,6 +253,7 @@ class WorkUnit(BaseModel):
     # CCAA of the causante (Ley 22/2009 Art. 32) or the bien-location CCAA.
     # None for modelos where jurisdiction follows the declarant's profile CCAA.
     causante_ccaa: CCAA | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
     @field_validator("modelo", mode="before")
     @classmethod
@@ -269,6 +284,34 @@ class WorkUnit(BaseModel):
         return self
 
 
+def _addresses(unit: WorkUnit, *, bucket_id: str, modelo: str, period: Period) -> bool:
+    return unit.bucket_id == bucket_id.strip() and unit.modelo == coerce_modelo_code(modelo) and unit.period == period
+
+
+def _validate_replacements(work_units: Mapping[str, WorkUnit]) -> None:
+    """Validate that each replaced unit held here is discarded, shares the address and is replaced once."""
+    replaced_ids: set[str] = set()
+    for unit in work_units.values():
+        replaced_id = unit.replaces_work_unit_id
+        if replaced_id is None:
+            continue
+        replaced = work_units.get(replaced_id)
+        if replaced_id in replaced_ids or (
+            replaced is not None
+            and (
+                replaced.state is not WorkUnitState.DESCARTADO
+                or (replaced.bucket_id, replaced.modelo, replaced.period) != (unit.bucket_id, unit.modelo, unit.period)
+            )
+        ):
+            raise ModeloValidationError(
+                f"work unit {unit.work_unit_id!r} cannot replace {replaced_id!r}: a replaced unit is a discarded "
+                "unit of the same bucket, modelo and period, replaced by one unit only",
+                no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+                record=ModeloValidatedRecord.WORK_UNIT,
+            )
+        replaced_ids.add(replaced_id)
+
+
 class WorkUnitCatalogue(BaseModel):
     """Immutable catalogue of every work unit known in storage.
 
@@ -293,6 +336,7 @@ class WorkUnitCatalogue(BaseModel):
                     no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
                     record=ModeloValidatedRecord.WORK_UNIT,
                 )
+        _validate_replacements(self.work_units)
         return self
 
     def __len__(self) -> int:
@@ -314,6 +358,43 @@ class WorkUnitCatalogue(BaseModel):
             The :class:`WorkUnit` for the given id, or ``None`` when not found.
         """
         return self.work_units.get(work_unit_id)
+
+    def live_unit(self, *, bucket_id: str, modelo: str, period: Period, revision_id: str) -> WorkUnit | None:
+        """Return the unit in use for a filing target at one registry revision, or ``None``.
+
+        A discarded :class:`WorkUnit` is never returned: it is kept for audit
+        while the target waits for, or already has, the unit that replaces it.
+        """
+        return next(
+            (
+                unit
+                for unit in self.work_units.values()
+                if unit.state is WorkUnitState.BORRADOR
+                and unit.revision_id == revision_id
+                and _addresses(unit, bucket_id=bucket_id, modelo=modelo, period=period)
+            ),
+            None,
+        )
+
+    def discarded_unit_to_replace(self, *, bucket_id: str, modelo: str, period: Period) -> WorkUnit | None:
+        """Return the last discarded unit of a filing target that no unit replaces yet, or ``None``.
+
+        The registry revision is not part of the question: a target whose law
+        selects another revision by now is still the target whose
+        :class:`WorkUnit` was discarded.
+        """
+        replaced_ids = {unit.replaces_work_unit_id for unit in self.work_units.values()}
+        return max(
+            (
+                unit
+                for unit in self.work_units.values()
+                if unit.state is WorkUnitState.DESCARTADO
+                and unit.work_unit_id not in replaced_ids
+                and _addresses(unit, bucket_id=bucket_id, modelo=modelo, period=period)
+            ),
+            key=lambda unit: (unit.updated_at, unit.work_unit_id),
+            default=None,
+        )
 
     def values(self) -> ValuesView[WorkUnit]:
         """Return a view of every :class:`WorkUnit` in the catalogue."""

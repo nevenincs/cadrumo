@@ -368,7 +368,7 @@ class ProfileConnectionAttendanceMixin:
                 connection_id=context.connection_id, session_id=request.session_id
             )
             if facts.session is None:
-                return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+                return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
             with self._guard:
                 self._attendance_holders[context.connection_id] = request.session_id
                 self._expire_attendance()

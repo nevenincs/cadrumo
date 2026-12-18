@@ -19,25 +19,21 @@ from pathlib import Path
 
 import pytest
 
-from .....core.config_support import LLMProvider
-from .....core.model_roles import ModelRole
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from ..client import LLMClient, LLMRetryPolicy, transport_retry_permitted
 from ..errors import (
     LLMCacheError,
     LLMConfigError,
-    LLMConsentError,
     LLMContentionError,
     LLMError,
+    LLMOffHostBarredError,
     LLMProviderError,
     LLMRateLimitError,
     LLMTransientTransportError,
     LLMValidationError,
 )
-from ..models import LLMRequest
 from ..providers.base import ProviderCompletion
 from .client_process_state import fresh_client_process_state
-from .model_run_support import serving_agent
 from .scripted_adapter_support import COMPLETION_TEXT, ScriptedAdapter, provider_request
 
 __all__ = ["fresh_client_process_state"]
@@ -140,25 +136,6 @@ def test_a_retry_disabled_policy_sends_exactly_once(tmp_path: Path) -> None:
     assert len(adapter.attempts) == 1
 
 
-def test_a_consent_refusal_never_reaches_the_service_at_all(tmp_path: Path) -> None:
-    """An off-host evidence read without consent is refused before any dispatch.
-
-    Asserted at the service, not at the exception: the property that matters is
-    that nothing was SENT, and an exception type alone cannot distinguish
-    "refused before dispatch" from "dispatched, then refused".
-    """
-    request = LLMRequest(
-        prompt="read this invoice",
-        evidence_derived=True,
-        provider_override=LLMProvider.AGENT,
-        model_role=ModelRole.TEXT_EXTRACTION,
-    )
-    with serving_agent() as service, pytest.raises(LLMConsentError):
-        asyncio.run(_client(tmp_path).complete(request))
-
-    assert service.runs == []
-
-
 def _llm_error_classes() -> list[type[LLMError]]:
     """Return every LLM error class the taxonomy currently declares."""
     seen: list[type[LLMError]] = []
@@ -192,7 +169,7 @@ def test_only_transport_boundary_failures_are_retryable() -> None:
 @pytest.mark.parametrize(
     "refusal",
     [
-        LLMConsentError("off-host read refused"),
+        LLMOffHostBarredError("off-host read refused"),
         LLMContentionError("model does not fit"),
         LLMConfigError("cannot carry images"),
         LLMValidationError("bad shape"),
@@ -200,7 +177,7 @@ def test_only_transport_boundary_failures_are_retryable() -> None:
     ],
 )
 def test_a_refusal_is_never_retryable(refusal: LLMError) -> None:
-    """Consent, load, capability, schema and storage refusals all stay put.
+    """Load, capability, schema and storage refusals all stay put.
 
     Each names a decision the system already took, or a condition that does not
     decay on a timer. Re-sending re-attempts the decision.

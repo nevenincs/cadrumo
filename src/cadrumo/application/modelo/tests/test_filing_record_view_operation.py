@@ -324,7 +324,6 @@ def test_the_view_is_admitted_alike_on_every_frontend_for_either_kind_of_session
     assert admitted.request.periods == frozenset({unit.period})
     # A session under the person's sign-in and one under an enrolled key differ
     # in kind alone, and only a human-only policy tells the two apart.
-    assert admitted.policy.requires_human is False
     assert AccessAction.COMMIT not in admitted.policy.actions
 
 

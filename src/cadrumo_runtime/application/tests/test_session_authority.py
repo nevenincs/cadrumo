@@ -573,7 +573,7 @@ def test_current_session_lock_does_not_revoke_key_or_another_connection(subject:
     refused = subject.authority.lock_session(
         connection_id=subject.connection, session_id=first.session_id, target_session_id=second.session_id
     )
-    assert isinstance(refused, AccessDenied) and refused.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert isinstance(refused, AccessDenied) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
     locked = subject.authority.lock_session(
         connection_id=subject.connection, session_id=first.session_id, target_session_id=first.session_id
     )
@@ -766,7 +766,7 @@ def test_session_inventory_requires_current_human_and_revalidates_every_lease(su
 
     with pytest.raises(ProfileAccessRefusedError) as denied:
         subject.authority.session_inventory(connection_id=subject.connection, session_id=api.session_id)
-    assert denied.value.reason is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert denied.value.reason is AccessDenialCode.PERSON_ACT_REQUIRED
     foreign = uuid4()
     subject.owner.connections[foreign] = uuid4()
     with pytest.raises(ProfileAccessRefusedError) as mismatch:

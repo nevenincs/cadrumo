@@ -13,7 +13,6 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
-from cadrumo.core.config_support import LLMProvider
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     NativeCliProfileFixture,
@@ -90,69 +89,6 @@ class _Run:
     evidence_id: str
 
 
-def _off_host_refusal_writes_nothing(run: _Run) -> None:
-    """Without deployment permission, off-host extraction refuses with the consent gate's reason and changes nothing."""
-    before_off_host = _invoke(run.profile, "app", "ledger", "invoice", "list")
-    assert before_off_host.exit_code == 0, (before_off_host.output, run.failures)
-    before_off_host_catalogue = unwrap_cli_result(before_off_host)
-    assert before_off_host_catalogue["items"] == []
-    before_off_host_evidence = _invoke(run.profile, "app", "ledger", "evidence", "view", run.evidence_id)
-    assert before_off_host_evidence.exit_code == 0, (before_off_host_evidence.output, run.failures)
-    before_off_host_drafts = _invoke(run.profile, "app", "ledger", "evidence", "review", "list")
-    assert before_off_host_drafts.exit_code == 0, (before_off_host_drafts.output, run.failures)
-    assert unwrap_cli_result(before_off_host_drafts)["items"] == []
-
-    off_host_refusal = _invoke(
-        run.profile,
-        "app",
-        "ledger",
-        "evidence",
-        "extract",
-        "--evidence-id",
-        run.evidence_id,
-        "--off-host-provider",
-        LLMProvider.AGENT.value,
-        "--acknowledge-off-host",
-        env={"CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED": "false"},
-    )
-    assert off_host_refusal.exit_code != 0, off_host_refusal.output
-    refusal_error = require_error_document(off_host_refusal.output)["error"]
-    refusal_context = refusal_error["context"]
-    assert refusal_error["code"] == "REFUSED_LLM_CONSENT", refusal_error
-    assert refusal_error["category"] == "REFUSED"
-    # The operation records its refusal's detail, so the consent gate's own
-    # reason reaches the command line rather than a generic refusal.
-    assert set(refusal_context) == {
-        "acknowledged",
-        "deployment_permitted",
-        "off_host_barred",
-        "profile_eligible",
-        "effect",
-        "operation_id",
-        "terminal_condition",
-    }, refusal_error
-    assert refusal_context["acknowledged"] == "true"
-    assert refusal_context["deployment_permitted"] == "false"
-    assert refusal_context["effect"] == "none"
-    assert refusal_context["terminal_condition"] == "refused"
-    assert isinstance(refusal_context["operation_id"], str) and len(refusal_context["operation_id"]) == 64
-    assert refusal_error["action"]["failed_condition_id"] == "llm.evidence.off_host_dispatch_permitted"
-    assert refusal_error["action"]["no_recovery_outcome"] == "operator_decision"
-    assert any(
-        item.stage == "profile_operation_returned" and item.definition_id == "ledger.evidence.extract"
-        for item in run.failures
-    )
-    after_off_host = _invoke(run.profile, "app", "ledger", "invoice", "list")
-    assert after_off_host.exit_code == 0, (after_off_host.output, run.failures)
-    assert unwrap_cli_result(after_off_host) == before_off_host_catalogue
-    after_off_host_evidence = _invoke(run.profile, "app", "ledger", "evidence", "view", run.evidence_id)
-    assert after_off_host_evidence.exit_code == 0, (after_off_host_evidence.output, run.failures)
-    assert unwrap_cli_result(after_off_host_evidence) == unwrap_cli_result(before_off_host_evidence)
-    after_off_host_drafts = _invoke(run.profile, "app", "ledger", "evidence", "review", "list")
-    assert after_off_host_drafts.exit_code == 0, (after_off_host_drafts.output, run.failures)
-    assert unwrap_cli_result(after_off_host_drafts) == unwrap_cli_result(before_off_host_drafts)
-
-
 def _extract_structured_draft(run: _Run) -> tuple[str, str]:
     """Extract the structured XML locally and return the reviewed source and draft digests."""
     extracted = _invoke(run.profile, "app", "ledger", "evidence", "extract", "--evidence-id", run.evidence_id)
@@ -162,7 +98,6 @@ def _extract_structured_draft(run: _Run) -> tuple[str, str]:
     draft_review_sha256 = draft["draft_review_sha256"]
     assert isinstance(source_sha256, str) and len(source_sha256) == 64
     assert isinstance(draft_review_sha256, str) and len(draft_review_sha256) == 64
-    assert draft["consent_audit_effect"] == "none"
     assert draft["supplier_name"] == "Mayorista Ejemplo SL"
     assert draft["invoice_number"] == "FAC-2024-0007"
     assert draft["taxable_base"] == "100.00"
@@ -277,7 +212,6 @@ def test_native_structured_extract_confirm_readback_and_stale_digest_refusal(tmp
         assert isinstance(evidence_id, str) and len(evidence_id) == 16
 
         run = _Run(profile=profile, failures=failures, evidence_id=evidence_id)
-        _off_host_refusal_writes_nothing(run)
         source_sha256, draft_review_sha256 = _extract_structured_draft(run)
         invoice = _confirm_reviewed_draft(run, source_sha256=source_sha256, draft_review_sha256=draft_review_sha256)
         _stale_digest_refusal_changes_nothing(

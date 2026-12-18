@@ -307,12 +307,12 @@ async def test_aeat_setup_handoff_through_admitted_mcp_measures_calls_and_keeps_
                 denied = await sdk.call_tool(
                     "execute",
                     {
-                        "definition_id": "auth.provider.configure",
-                        "payload": {"provider": "clave_movil", "clave_movil_route": "app_request"},
+                        "definition_id": "auth.credential.save",
+                        "payload": {"provider": "clave_permanente"},
                     },
                 )
                 assert denied.is_error
-                assert denied.structured_content["code"] == "human_authority_required"
+                assert denied.structured_content["code"] == "person_act_required"
                 assert denied.structured_content["remedy"] == notice(McpNotice.PERSON_ACT_REMEDY, output_language())
                 assert denied.structured_content["next_call"]["arguments"]["payload"]["kind"] == "setup"
                 editor = ProfileManagerClientComposition(

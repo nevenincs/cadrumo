@@ -200,14 +200,6 @@
         "path": []
       }
     },
-    "ledger.classify.job.authorise": {
-      "may_write": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
     "ledger.classify.job.cancel": {
       "may_write": true,
       "review": false,
@@ -249,14 +241,6 @@
       }
     },
     "ledger.classify.job.retry": {
-      "may_write": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "ledger.classify.job.revoke-consent": {
       "may_write": true,
       "review": false,
       "subject": {
@@ -348,14 +332,6 @@
     },
     "ledger.evidence.confirm": {
       "may_write": true,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "ledger.evidence.consent.list": {
-      "may_write": false,
       "review": false,
       "subject": {
         "kind": "profile",

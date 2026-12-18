@@ -68,6 +68,7 @@ from cadrumo_runtime.contracts.profile_worker import (
 from ..adapters.worker_lease_transfer import read_worker_lease
 from ..adapters.worker_transport import WorkerChannel
 from .operation_host import ProfileWorkerOperationHost
+from .operation_input_admission import refusing_unexpected_faults_before_admission
 from .worker_request_activity import worker_request_served
 from .worker_submission_staging import StagedSubmission, WorkerSubmissionStaging
 
@@ -320,10 +321,11 @@ async def describe_contract(
     handler retains its ownership if shutdown cancels it while the thread
     still uses the host.
     """
-    description = await await_cancellation_complete(
-        asyncio.to_thread(operations.describe, request.session_id, request.definition_id),
-        task_name="profile-worker-description",
-    )
+    with refusing_unexpected_faults_before_admission(request.definition_id):
+        description = await await_cancellation_complete(
+            asyncio.to_thread(operations.describe, request.session_id, request.definition_id),
+            task_name="profile-worker-description",
+        )
     write_document(
         channel,
         ProfileWorkerOperationContract(
@@ -365,10 +367,11 @@ async def _handle_submission(
         )
         return
     if isinstance(request, ProfileWorkerSubmissionBeginRequest):
-        contract = await await_cancellation_complete(
-            asyncio.to_thread(operations.contract, request.session_id, request.definition_id),
-            task_name="profile-worker-upload-contract",
-        )
+        with refusing_unexpected_faults_before_admission(request.definition_id):
+            contract = await await_cancellation_complete(
+                asyncio.to_thread(operations.contract, request.session_id, request.definition_id),
+                task_name="profile-worker-upload-contract",
+            )
         if isinstance(request.descriptor, FinancialOperandInputDescriptor) != (
             contract.transient_financial_operand is not None
         ):
@@ -540,7 +543,7 @@ def read_refusal(fault: Exception) -> AutomationCustodyError | ProfileAccessRefu
     """Return the refusal that answers what stopped a read, or ``None`` for what must still end the channel.
 
     A registered error is answered with its own code and the message the
-    command line prints for it. An unregistered lookup, value or type fault is
+    command line prints for it. An unregistered lookup, value, type or import fault is
     answered with the generic refusal of a read and no text, because its
     message is wording nobody chose and may hold anything; its type is logged.
     A typed refusal already answers, and a transport refusal says the channel
@@ -551,7 +554,7 @@ def read_refusal(fault: Exception) -> AutomationCustodyError | ProfileAccessRefu
         return None
     if isinstance(fault, CadrumoError):
         return AutomationCustodyError(AutomationCustodyCode.INVALID, request_faults=(registered_error_fault(fault),))
-    if isinstance(fault, ValueError | LookupError | TypeError):
+    if isinstance(fault, ValueError | LookupError | TypeError | ImportError):
         _LOGGER.error("worker read stopped by an unexpected fault exception_type=%s", type(fault).__name__)
         return ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
     return None

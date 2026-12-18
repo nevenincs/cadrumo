@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager, nullcontext
 from typing import TYPE_CHECKING
@@ -12,22 +13,61 @@ from pydantic import BaseModel, ValidationError
 from pydantic_core import InitErrorDetails
 
 from cadrumo.application.operations.capabilities import OperationRequestStoragePolicy
+from cadrumo.application.operations.errors import OperationContractStaleError
 from cadrumo.application.operations.models import (
     OperationRequest,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.async_cleanup import await_cancellation_complete
+from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.errors.hierarchy import CadrumoError
+from cadrumo.core.logging import get_logger
 from cadrumo.core.request_faults import registered_error_fault, request_faults
 from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
+from cadrumo_client.contracts.contracts import RefusalError
 
 if TYPE_CHECKING:
     from cadrumo.application.operations.composition import OperationSubmission
     from cadrumo.core.operations import OperationFrontendProjection
 
     from .operation_host import ProfileWorkerOperationHost
+
+_LOGGER = get_logger(__name__)
+
+
+@contextmanager
+def refusing_unexpected_faults_before_admission(definition_id: str) -> Generator[None]:
+    """Answer a fault nobody typed as an unavailable operation, while nothing has been admitted yet.
+
+    The profile's sessions share one worker, and an untyped fault would end it
+    for all of them. Until the operation is admitted no effect can exist, so the
+    refusal is a true answer. It must not enclose the admission itself, where a
+    refusal could deny an effect that happened. Refusals the request loop
+    already answers pass through, and so does a transport refusal, which says
+    the worker's own channel can no longer be trusted. The fault is logged by
+    type and origin only, since its message may quote a private operand.
+    """
+    try:
+        yield
+    except (
+        AutomationCustodyError,
+        ProfileAccessRefusedError,
+        ValidationError,
+        OperationContractStaleError,
+        RefusalError,
+    ):
+        raise
+    except Exception as fault:
+        diagnostic_event(
+            _LOGGER,
+            "profile_worker_submission_fault_refused",
+            fields={**diagnostic_error_fields(fault), "definition_id": definition_id, "outcome": "refused"},
+            level=logging.ERROR,
+            primary_error=fault,
+        )
+        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE) from None
 
 
 @contextmanager
@@ -71,10 +111,11 @@ async def submit_financial_input(
     )
     from cadrumo.application.operations.financial_operand_contract import OperationFinancialOperandRefusedError
 
-    await host.composed_off_loop()
-    contract = await await_cancellation_complete(
-        asyncio.to_thread(host.contract, session_id, definition_id), task_name="profile-financial-input-contract"
-    )
+    with refusing_unexpected_faults_before_admission(definition_id):
+        await host.composed_off_loop()
+        contract = await await_cancellation_complete(
+            asyncio.to_thread(host.contract, session_id, definition_id), task_name="profile-financial-input-contract"
+        )
     if contract.transient_financial_operand is None:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
@@ -89,9 +130,10 @@ async def submit_financial_input(
                 authority=host.pinned(),
             )
 
-    prepared = await await_cancellation_complete(
-        asyncio.to_thread(prepare), task_name="profile-financial-input-prepare"
-    )
+    with refusing_unexpected_faults_before_admission(definition_id):
+        prepared = await await_cancellation_complete(
+            asyncio.to_thread(prepare), task_name="profile-financial-input-prepare"
+        )
     input_json = ""
 
     async def transfer() -> OperationSubmission:
@@ -137,7 +179,6 @@ async def submit_payload(
     omit_failure_detail: bool = False,
 ) -> OperationSubmission:
     """Decode through the exact registered model after exact-profile custody."""
-    await host.composed_off_loop()
 
     def decode() -> BaseModel:
         # Custody and a registered model's validators both run here, never on the service loop.
@@ -171,7 +212,9 @@ async def submit_payload(
                 detail: InitErrorDetails = {"type": "value_error", "loc": (), "input": None, "ctx": {"error": refused}}
                 raise ValidationError.from_exception_data(type(payload).__name__, [detail]) from None
 
-    payload = await await_cancellation_complete(asyncio.to_thread(decode), task_name="profile-payload-decode")
+    with refusing_unexpected_faults_before_admission(definition_id):
+        await host.composed_off_loop()
+        payload = await await_cancellation_complete(asyncio.to_thread(decode), task_name="profile-payload-decode")
     with _refusing_what_its_readers_refuse(omit_failure_detail=True) if omit_failure_detail else nullcontext():
         return await host.submit(
             session_id=session_id,

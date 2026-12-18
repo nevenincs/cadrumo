@@ -735,11 +735,7 @@ def test_service_admission_verification_allows_profile_work_and_refuses_retired_
             if disconnect is not None:
                 disconnect.result(timeout=10)
         assert isinstance(refused, AccessDenied)
-        assert refused.code is (
-            AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
-            if retirement == "holder_lock"
-            else AccessDenialCode.CONNECTION_MISMATCH
-        )
+        assert refused.code is AccessDenialCode.CONNECTION_MISMATCH
         assert retained.lease is None
         assert recipient.session_id is None
 

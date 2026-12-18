@@ -227,8 +227,6 @@ def _registered_contract_or_refusal(
         or policy.definition_contract_digest != contract.definition_contract_digest
     ):
         return AccessDenied(code=AccessDenialCode.OPERATION_UNAVAILABLE)
-    if policy.requires_human and session.kind is not SessionKind.HUMAN:
-        return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
     row = registered_operation_policy_row(registry, contract.definition_id)
     if not operation_policy_admits(row, kind=session.kind, peer=context.peer_class):
         # Decided on the session's kind and the connection's verified class, never on the frontend it names.

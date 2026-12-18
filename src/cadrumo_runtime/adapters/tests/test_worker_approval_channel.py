@@ -186,7 +186,6 @@ def test_held_commit_publication_reenters_owner_and_known_refusals_release(tmp_p
             published_authority=Availability.AVAILABLE,
             provider=Availability.NOT_REQUIRED,
             transaction_authority_required=False,
-            requires_human=True,
         ),
     )
     seed = Seed(identity=identity, request=request, binding=binding, parent_pid=os.getpid())

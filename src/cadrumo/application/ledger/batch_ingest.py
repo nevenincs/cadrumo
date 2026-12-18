@@ -49,7 +49,6 @@ from ...core.directory_scan import scan_directory
 from ...core.identity.digest import ContentDigest
 from ...core.model_roles import ModelRole
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.provenance_stamp import LOCAL_TRANSPORT_LABEL
 from ...domain.iva.schema import InvoiceKind
 from ..operator_actions.models import PreconditionVerdict
 from .invoice_draft_records import LabelReadingFallback
@@ -467,10 +466,7 @@ class _InferenceLaneState:
     document of a role is attempted, and when its refusal carries the service's
     typed model-run verdict -- the ``model_run_refusal`` fact -- that verdict closes the role it names, and every later
     document of that role is paused with it. A role that is served keeps
-    working while another is not. The batch carries no consent, so on a role
-    whose lane reads off this computer the dispatch's consent gate refuses with
-    the ``consent_missing`` model-run refusal and closes that role the same way,
-    with nothing sent.
+    working while another is not.
 
     A refusal without either verdict -- a failed run, a document fault --
     closes nothing: it is that document's refusal, and the next document of the
@@ -580,19 +576,6 @@ def _inference_pause(
 #: label claiming one reader for a draft assembled from several would be the
 #: laundering those envelopes exist to prevent.
 BATCH_DRAFT_EXTRACTOR = "extract_invoice_draft_from_evidence"
-
-#: Transports that carried a batch reading, recorded beside the draft.
-#: On-host is not assumed here, it is DERIVED from an enforced refusal: an
-#: evidence-derived request may only reach an off-host provider carrying a
-#: per-invocation consent token, the dispatch refuses without one, and this
-#: path mints none and accepts none. So no batch read can have left the host,
-#: and recording that is an observation about the gate rather than a guess
-#: about configuration.
-#:
-#: The moment this path gains a consent token, this constant stops being the
-#: right answer and must become a function of that token -- which is why it is
-#: named for what it asserts rather than inlined at the write site.
-BATCH_READ_TRANSPORTS: Final[tuple[str, ...]] = (LOCAL_TRANSPORT_LABEL,)
 
 
 def _batch_sources(sources: Iterable[Path | str], *, source_directory: Path | None = None) -> tuple[Path, ...]:
@@ -1123,7 +1106,6 @@ def _ingest_one_batch_item(
             evidence_reference=evidence_id,
             draft=draft,
             extractor=BATCH_DRAFT_EXTRACTOR,
-            read_transports=BATCH_READ_TRANSPORTS,
             settings=settings,
             # The operator's stated direction travels with the draft so the
             # review opens on it. It is beside the reading's own suggestion,

@@ -67,20 +67,9 @@ class StoredExtractionDraft(BaseModel):
         draft: The proposed fields, exactly as the reader produced them.
         extractor: Which reader produced it, so a draft from a superseded
             extractor is identifiable rather than silently trusted at confirm.
-        read_transports: Every transport that carried this document's reading.
-            Separate from ``extractor`` because they answer different questions
-            at different granularities. WHICH reader produced a value is a
-            per-field fact, already carried by the draft's own provenance
-            envelopes, and a document-level claim about it would be exactly the
-            laundering those envelopes exist to prevent. WHETHER any bytes left
-            the host is legitimately document-level: if any field went off-host
-            then the document did, so the fact is monotone over fields and
-            loses nothing by being aggregated here.
-
-            Empty means UNKNOWN, not on-host. A writer that cannot establish
-            where the read ran says nothing rather than claiming the safe
-            answer, and the consent withdrawal survey surfaces the uncertainty
-            instead of resolving it optimistically.
+        read_transports: The transports earlier drafts recorded as having
+            carried their reading. Kept so stored drafts read as written;
+            nothing reads it now. Empty means unknown, not on-host.
         drafted_at: When the draft was written.
         label_reading_fallback: Why the draft's label reading stood without the
             model fill it asked for, when it did. Kept on the record because the

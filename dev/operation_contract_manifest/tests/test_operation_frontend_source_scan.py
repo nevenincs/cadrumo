@@ -68,10 +68,6 @@ _ALLOWED_FUNCTIONS: Mapping[tuple[str, str], str] = {
         "it refuses nothing"
     ),
     (
-        "src/cadrumo/application/ledger/invoice_evidence_extract_operation.py",
-        "_resolve_extract_access",
-    ): "the acknowledgement of an off-host read is the person's consent to send the document off this machine",
-    (
         "src/cadrumo_runtime/host/profile_connection_admission.py",
         "ProfileConnectionAdmissionMixin._prepare",
     ): (

@@ -66,7 +66,6 @@ def _job(*labels: str, kind: ClassificationJobScopeKind = ClassificationJobScope
         scope=ClassificationJobScope(kind=kind),
         movement_ids=tuple(_movement(label) for label in labels or ("a", "b")),
         lane=_LOCAL_LANE,
-        consent=None,
         at=_AT,
     )
 
@@ -103,22 +102,21 @@ def test_a_period_scope_carries_ordered_bounds_and_no_other_scope_does() -> None
         ClassificationJobScope(kind=ClassificationJobScopeKind.SELECTION, period_start=_JANUARY_1)
 
 
-def test_an_off_host_lane_needs_a_consent_and_an_on_host_lane_takes_none() -> None:
-    def enqueue(lane: ClassificationJobLane, consent: ClassificationJobConsent | None) -> ClassificationJob:
-        return ClassificationJob.enqueue(
-            bucket_id=_BUCKET,
-            scope=ClassificationJobScope(kind=ClassificationJobScopeKind.SINGLE),
-            movement_ids=(_movement("a"),),
-            lane=lane,
-            consent=consent,
-            at=_AT,
-        )
+def test_an_off_host_lane_enqueues_with_no_grant_and_a_stored_grant_stays_with_its_job() -> None:
+    job = ClassificationJob.enqueue(
+        bucket_id=_BUCKET,
+        scope=ClassificationJobScope(kind=ClassificationJobScopeKind.SINGLE),
+        movement_ids=(_movement("a"),),
+        lane=_OFF_HOST_LANE,
+        at=_AT,
+    )
+    assert job.consent is None
 
-    assert enqueue(_OFF_HOST_LANE, _CONSENT).consent == _CONSENT
-    with pytest.raises(ValidationError, match="off-host lane needs a consent"):
-        enqueue(_OFF_HOST_LANE, None)
-    with pytest.raises(ValidationError, match="on-host lane takes no consent"):
-        enqueue(_LOCAL_LANE, _CONSENT)
+    stored = job.model_copy(update={"consent": _CONSENT})
+    successor = stored.successor(at=_LATER, status=ClassificationJobStatus.RUNNING)
+    assert successor.consent == _CONSENT
+    with pytest.raises(ClassificationJobError, match="lane never changes"):
+        successor.model_copy(update={"consent": None}).require_follows(stored)
 
 
 def test_an_item_result_matches_its_state() -> None:

@@ -46,6 +46,7 @@ from ...application.workflow.persistence import WorkflowRunRepository
 from ...core.external_constants import OutputLanguage
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ...domain.calculations.registry.tests.cross_period_seeding import resolved_revision
 from ...domain.modelos.filing_record import ExternalEvidenceKind, FilingDeclarationKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -557,6 +558,7 @@ def _modelo_work_m303_attestation(ctx: PayloadContext) -> PayloadResult:
             "profile_id": ctx.profile_id,
             "work_unit_id": None,
             "period": PublicPeriod.from_period(Period.from_year_and_code(2025, "4T")),
+            "asserted_value": M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
             "observed_at": now(),
             "actor": modelo_operation_test_support.MODELO_OPERATION_TEST_ACTOR,
         },

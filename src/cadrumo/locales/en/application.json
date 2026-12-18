@@ -686,12 +686,7 @@
 "application.ledger.evidence.label_reading.no_model_selected.other": "No model is picked to read with, so the %{count} fields the labels did not cover stay empty: %{fields}. Pick a model, then read the document again, or fill them in yourself.",
 "application.ledger.evidence.label_reading.reader_unavailable.one": "The automatic reader could not run, so the %{count} field the labels did not cover stays empty: %{fields}. Fill it in yourself.",
 "application.ledger.evidence.label_reading.reader_unavailable.other": "The automatic reader could not run, so the %{count} fields the labels did not cover stay empty: %{fields}. Fill them in yourself.",
-"application.ledger.evidence.next_step.authorise_off_host": "Allow this document to be read off this computer",
-"application.ledger.evidence.next_step.authorise_off_host_unavailable": "Allowing off-host reads is not available here yet. It will come with the classification queue.",
 "application.ledger.evidence.next_step.choose_reading_model": "Choose a reading model",
-"application.ledger.evidence.next_step.resolve_off_host_consent": "Choose how to read this document",
-"application.ledger.evidence.next_step.switch_to_local_lane": "Switch to a model that runs on this computer",
-"application.ledger.evidence.next_step.switch_to_local_lane_unavailable": "Pick a model that runs on this computer in the agent's model picker.",
 "application.ledger.evidence.structured.fact.currency": "Currency",
 "application.ledger.evidence.structured.fact.customer_name": "Recipient",
 "application.ledger.evidence.structured.fact.customer_tax_id": "Recipient tax ID",
@@ -1664,7 +1659,7 @@
 "application.modelo.errors.m210_ledger_source_requires_modelo_210": "Records mode for Modelo 210 can be used only for Modelo 210 declarations.",
 "application.modelo.errors.m210_ledger_source_selection_required": "Records mode for Modelo 210 requires an official tipo-renta code chosen as it is, without projection.",
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "Modelo 210 official tipo-renta code %{official_tipo_renta_code} requires formula token %{expected_tipo_renta}; received %{tipo_renta}.",
-"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "Modelo 303 filing-instance evidence failed validation: period %{period} of filing year %{filing_year} is the year's last settlement period and requires the Modelo 390 applicability confirmation. Run `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at TIMESTAMP` to record it, then retry the calculation.",
+"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "Period %{period} of %{filing_year} is the last of the year, and in it the Modelo 303 asks whether you are exempt from the Modelo 390. Your confirmation that you are not exempt is missing: record it once the period has closed, then calculate again. If you are exempt, this period cannot be calculated here yet.",
 "application.modelo.errors.m303_filing_evidence_invalid": "Modelo 303 filing-instance evidence failed validation.",
 "application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Your answer to whether this is a joint Modelo 303 return is missing, and it is never assumed. Give it when you calculate the return: --joint-return-elected if it is, --no-joint-return-elected if it is not.",
 "application.modelo.errors.m349_operator_rows_required": "This period's ledger has intra-community operations without their Modelo 349 operator rows; add them before calculating.",
@@ -1741,12 +1736,11 @@
 "application.modelo.errors.work_period_token_unrecognised": "--period '%{token}' is not recognised. Pass --year %{year} separately and use a period token such as 0A, 1T, or 01.",
 "application.modelo.errors.work_registry_revision_not_law_selected": "The registry revision %{requested_revision} you asked for is not the law-determined revision for this filing target, which is %{law_revision}. The period-to-revision binding is fixed by law, so it cannot be overridden. Create the work unit again without --revision to use the law-determined revision.",
 "application.modelo.errors.work_unit_already_discarded": "The declaration is already discarded.",
-"application.modelo.errors.work_unit_create_discarded": "This filing target was discarded. Creating it again resolves to the same discarded declaration, so the target cannot be resumed.",
 "application.modelo.errors.work_unit_create_superseded_modelo": "Modelo %{modelo} is superseded by modelo %{superseded_by} and no longer accepts a filing. Nothing was created; open the filing under modelo %{superseded_by}.",
 "application.modelo.errors.work_unit_discarded_cannot_calculate": "Declaration %{work_unit_id} is in state %{work_unit_state} and cannot be calculated.",
 "application.modelo.errors.work_unit_discarded_cannot_import": "Declaration %{work_unit_id} is in state %{work_unit_state} and cannot be imported.",
 "application.modelo.errors.work_unit_filing_year_period_mismatch": "Filing year %{filing_year} does not match period year %{period_year} for %{period}.",
-"application.modelo.errors.work_unit_mutation_refused": "The declaration is discarded, and creating the same filing target again is refused rather than returning a new declaration.",
+"application.modelo.errors.work_unit_mutation_refused": "The declaration is discarded and can no longer be changed. Create a new declaration for the same period: it replaces the discarded one, which stays in the audit trail.",
 "application.modelo.errors.work_unit_not_found": "No modelo declaration found with id=%{work_unit_id}.",
 "application.modelo.errors.work_unit_revision_divergence": "Declaration %{work_unit_id} was created with version %{work_unit_revision} of the modelo definitions, but the version that applies by law to modelo %{modelo} %{period} %{filing_year} is now %{law_revision}. Create the declaration again to use the current version.",
 "application.modelo.errors.workflow_gate_no_pending_obligation": "No pending filing obligation for this profile at the current date (the AEAT filing-obligation window is not open). Filing-to-fichero does not require this step: export the checked, complete calculation with 'aeat app modelo export'; that is the local finish line. 'aeat app modelo work file' is the optional step that records the declaration as filed, for when the obligation window is open.",
@@ -2791,5 +2785,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6a7e444a02d3e257131fd9cf45c593416b58fca3404fdce0336fff25b44c207d"
+"source_sha256": "5a647beaf58be7ce3b34a2cb172540774d3af1c4dc6239565eb79307335ee45b"
 }

@@ -1614,8 +1614,6 @@ errors:
       Add meg újra személyesen a hozzáférést, majd próbáld újra.
     profile_access_grant_inactive: Ennek a kérésnek a hozzáférési engedélye nem aktív.
       Add meg újra személyesen a hozzáférést, majd próbáld újra.
-    profile_access_human_authority_required: Ezt a műveletet embernek kell végrehajtania,
-      nem automatizálásnak. Végezd el te, majd próbáld újra.
     profile_access_key_expired: Ennek a kérésnek a hozzáférési kulcsa lejárt. Állíts
       ki személyesen új kulcsot, majd próbáld újra.
     profile_access_key_inactive: Ennek a kérésnek a hozzáférési kulcsa nem aktív.
@@ -1634,9 +1632,11 @@ errors:
       már nem érvényes, ezért elutasítottuk.
     profile_access_period_denied: A jelenlegi hozzáférésed nem terjed ki erre az időszakra,
       ezért a kérést elutasítottuk.
-    profile_access_person_act_required: 'Ez kizárólag a te dolgod: a bejelentkezés,
-      a munkamenetek, a kulcsok, a titkok és a profilon kívüli munka nem ruházható
-      át. Végezd el személyesen.'
+    profile_access_person_act_required: Ezt csak te teheted meg, a Cadrumo asztali
+      alkalmazásában. A hitelesítő adatok és titkok megadását vagy módosítását, annak
+      kezelését, hogy ki férhet hozzá a profilodhoz, az élő AEAT Sede-n végzett műveleteket,
+      a fájlok kiválasztását az asztali alkalmazásban, a profilarchívum megírását
+      és a profilod véglegesítését soha nem ügynök végzi el.
     profile_access_privilege_expansion: Ez a kérés több hozzáférést kér, mint amennyit
       megadtak, ezért elutasítottuk.
     profile_access_profile_locked: A profil zárolva van. Jelentkezz be újra a feloldásához.
@@ -1814,8 +1814,10 @@ errors:
       kategória- vagy profil-lefedettség. Osztályozd a tranzakciót az összesítés előtt.
     refused_financial_aggregation_missing_classification: Néhány időszaki tranzakció
       még osztályozásra szorul. Osztályozd mindegyiket az összesítés előtt.
-    refused_financial_aggregation_unsupported_modelo: Nincs összesítési szerződés
-      a kért nyomtatványhoz.
+    refused_financial_aggregation_unsupported_modelo: Ez az összesítés csak a levonásokra,
+      a harmadik felekkel folytatott ügyletekre és a külföldi vagyonra terjed ki,
+      a kért nyomtatvány pedig egyiket sem használja. Az összegeihez számítsd ki a
+      bevallást.
     refused_financial_bank_statement_parse: A bankkivonat feldolgozása nem sikerült.
     refused_financial_ledger_no_active_bucket: A főkönyvi művelethez aktív profil
       szükséges. Hozz létre vagy válassz ki egy profilt, és próbáld újra.
@@ -1872,15 +1874,11 @@ errors:
     refused_iva_wallet_reconciliation_invariant: Az IVA tárca egyeztetési bemenetek
       egy szükséges feltételt sértenek. Ellenőrizd a tárca-kor beállítást, és próbáld
       újra.
-    refused_ledger_classification_job_consent_not_needed: Ez a modell ezen a gépen
-      olvas, ezért nincs szükség gépen kívüli olvasáshoz adott hozzájárulásra, és
-      nem is rögzítünk ilyet.
     refused_ledger_classification_job_empty_scope: A kérés egyetlen besorolandó főkönyvi
       tételt sem tartalmaz, ezért semmi sem került sorba.
     refused_ledger_classification_job_lane_changed: Az ügynök most más modellel olvas,
       mint amelyhez ez a besorolási feladat kötve van, ezért semmit sem olvasott.
-      Tedd újra sorba a tételeket, vagy engedélyezd a feladat gépen kívüli olvasását
-      azzal a modellel, amellyel az ügynök most olvas.
+      Tedd újra sorba a tételeket.
     refused_ledger_classification_job_movement_unknown: A megnevezett főkönyvi tételek
       közül néhány nincs ennek a profilnak a könyvében, ezért semmi sem került sorba.
     refused_ledger_classification_job_nothing_to_retry: A besorolási feladatban nincs
@@ -1949,14 +1947,14 @@ errors:
     refused_live_verify_observation_not_found: Nem létezik ellenőrzési megfigyelés
       a megadott azonosítóval.
     refused_llm_config: A nyelvi modell kliens konfigurációja érvénytelen vagy hiányos.
-    refused_llm_consent: A dokumentum gépen kívüli olvasása elutasítva, mert a külső
-      továbbításhoz nem történt hozzájárulás.
     refused_llm_contention: A modell, amellyel a Cadrumo olvas, jelenleg nem fér el
       a gép szabad memóriájában.
     refused_llm_model_cannot_read_images: A kiválasztott modell nem tud képeket olvasni.
       Válassz olyan modellt, amely tud képeket olvasni, majd próbáld újra.
     refused_llm_no_model_selected: Nincs kiválasztott modell az olvasáshoz. Válassz
       egyet, majd próbáld újra.
+    refused_llm_off_host_barred: Ez a telepítés soha nem küld dokumentumot erről a
+      gépről, ezért ezt a dokumentumot nem olvasta el. Válassz a gépeden futó modellt.
     refused_llm_validation: Egy nyelvi modell objektum nem ment át az érvényesítésen.
     refused_modelo_100_borrador_binding: A Modelo 100 tervezet értékei nem vehetők
       fel a számításhoz.

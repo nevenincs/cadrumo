@@ -198,7 +198,7 @@ class ProfileConnectionServicesMixin:
             or holder.session_id != request.session_id
             or not is_persons_frontend(holder.frontend)
         ):
-            return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
         with self._guard:
             if self._closed:
                 return AccessDenied(code=AccessDenialCode.RUNTIME_CHANGED)
@@ -411,7 +411,7 @@ class ProfileConnectionServicesMixin:
         timed = {} if stages is None else stages
         holder = self._connected(context.connection_id)
         if not person_holder_matches(holder, context, request):
-            return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
         with self._guard:
             service = self._services.get(request.recipient_connection_id)
             recipient = self._connections.get(request.recipient_connection_id)
@@ -426,7 +426,7 @@ class ProfileConnectionServicesMixin:
         with entered_timed(host.guard, timed, "guard_wait"), timed_stage(timed, "commit"):
             with self._guard:
                 if self._admission_holder_changed(holder, context, request, pending):
-                    return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+                    return AccessDenied(code=AccessDenialCode.CONNECTION_MISMATCH)
                 if self._admission_recipient_changed(service, recipient, host, request):
                     return AccessDenied(code=AccessDenialCode.CONNECTION_MISMATCH)
             return self._commit_service_admission(context, request, holder, recipient, host, service, pending)

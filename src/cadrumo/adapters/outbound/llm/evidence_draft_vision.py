@@ -33,11 +33,10 @@ every downstream check that is not the anchor check -- and it would pass that
 one too, since the fabrication would be in the transcription the check runs
 against.
 
-**One dispatch path, and consent follows the lane.** Every read goes to the
+**One dispatch path.** Every read goes to the
 agent service for the vision transcription role, which runs it with the model
 the person picked, when that model reads images. Whether the lane reads off-host is the
-catalogue entry's typed flag, never this module's guess. A lane that reads
-off-host needs the per-invocation, digest-bound consent token, and every
+catalogue entry's typed flag, never this module's guess. Every
 request built here is marked evidence-derived unless the caller names the
 public, synthetic measurement corpus.
 
@@ -66,7 +65,6 @@ from ....core.model_roles import ModelRole
 from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.provenance_stamp import provenance_transport_label
 from .client import LLMClient
-from .consent import EvidenceConsentToken
 from .models import LLMRequest, MultimodalImageInput, PromptDefinition, PromptRegistry
 from .preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
 
@@ -156,10 +154,6 @@ class VisionDocumentTranscriber:
             injection for tests); default-constructed against the resolved
             settings otherwise.
         settings: Injected settings; defaults to ``load_settings()``.
-        consent_token: Per-invocation off-host consent proof, minted through
-            :func:`~llm.consent.mint_evidence_consent_token`. Needed only when
-            the selected lane reads off-host; ``None`` is correct for a lane
-            that stays on this computer.
         public_corpus: Whether the pages handed to this reader come from the
             public, synthetic measurement corpus rather than from a taxpayer's
             document. Defaults to ``False`` -- the fail-closed direction, so a
@@ -171,12 +165,10 @@ class VisionDocumentTranscriber:
         *,
         client: LLMClient | None = None,
         settings: Settings | None = None,
-        consent_token: EvidenceConsentToken | None = None,
         public_corpus: bool = False,
     ) -> None:
         """Build the vision reader for the vision transcription role."""
         resolved_settings = settings if settings is not None else load_settings()
-        self._consent_token = consent_token
         self._public_corpus = public_corpus
         self._prompt = vision_transcription_prompt_registry().get(VISION_TRANSCRIPTION_PROMPT_ID)
         # A vision read can take minutes; give it its own (longer) timeout,
@@ -203,8 +195,8 @@ class VisionDocumentTranscriber:
         would erase which instructions produced the recorded text.
 
         The TRANSPORT is recorded because a transcription is a durable artefact
-        derived from the document: if a consent is withdrawn, the artefacts read
-        through the agent must be enumerable. ``model`` is the lane-qualified
+        derived from the document: the artefacts read through the agent must be
+        enumerable. ``model`` is the lane-qualified
         label the agent reported for the run, so the name says which lane and
         model produced the text.
         """
@@ -259,7 +251,6 @@ class VisionDocumentTranscriber:
             provider_override=LLMProvider.AGENT,
             images=evidence_images,
             evidence_derived=not self._public_corpus,
-            consent_token=self._consent_token,
             model_role=ModelRole.VISION_TRANSCRIPTION,
             task_kind=ModelRunTaskKind.EXTRACTION,
         )

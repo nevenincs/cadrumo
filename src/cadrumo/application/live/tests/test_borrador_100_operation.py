@@ -472,7 +472,7 @@ def test_query_consent_never_authorizes_full_read_or_import(
             authority_operation=authority_operation,
         )
         resolved = module.resolve_borrador_100_access(public, context)
-        assert resolved.policy.requires_human and resolved.policy.requires_all_periods
+        assert resolved.policy.requires_all_periods
         allowed = policy_decision(resolved, registry, disclosures=resolved.policy.disclosures, human=True)
         assert isinstance(allowed, AccessAllowed)
         denied = policy_decision(

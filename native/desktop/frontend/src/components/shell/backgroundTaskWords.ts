@@ -44,8 +44,6 @@ const OUTCOME_WORDS: Record<LedgerClassifyJobChangeResult["outcome"], string> =
     cancelling: "desktop.background_tasks.outcome.cancelling",
     retried: "desktop.background_tasks.outcome.retried",
     dismissed: "desktop.background_tasks.outcome.dismissed",
-    authorised: "desktop.background_tasks.outcome.authorised",
-    consent_revoked: "desktop.background_tasks.outcome.consent_revoked",
   };
 
 const callFailure = (t: Translate, code: LedgerFailureCode) =>

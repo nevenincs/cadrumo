@@ -25,7 +25,6 @@ from cadrumo.application.ledger.invoice_evidence_operation_dtos import (
     LabelReadingFallbackProjectionV1,
 )
 from cadrumo.core.config import override_settings
-from cadrumo.core.operations import OperationEffect
 from cadrumo.entrypoints.tui.ledger.evidence_draft import draft_lines
 
 from ....frontend.tui.runtime_evidence import RuntimeEvidenceTuiDoorV1
@@ -61,7 +60,6 @@ def _projection(fallback: LabelReadingFallback | None) -> LedgerEvidenceExtractP
         evidence_id=_EVIDENCE_ID,
         source_sha256="a" * 64,
         draft_review_sha256="b" * 64,
-        consent_audit_effect=OperationEffect.NONE,
         draft=InvoiceDraftProjectionV1.from_draft(_draft()),
         label_reading_fallback=None if fallback is None else LabelReadingFallbackProjectionV1.from_fallback(fallback),
     )

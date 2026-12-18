@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#tuimodelo'
 date: '2026-09-07'
-modified: '2026-11-04'
+modified: '2026-12-17'
 body_schema: 'body-v2'
-body_hash: 'sha256:084d95b2bc144fe44a91a82d90cc1e42562bc269e26aae5a97827515adddb545'
+body_hash: 'sha256:ce4a60f6b32d6129e9d2758d16ecae4ba92c23e1e14c651d9bee2540f4c7e407'
 related:
   - "[[2026-09-07-tuimodelo-reference]]"
   - "[[2026-08-24-tui-modelo-workspace-interface-adr]]"
@@ -143,9 +143,9 @@ coordinates.
 Absent-work admission is defined as the state where the profile and registry establish an
 applicable declaration for a period, the registry resolves exactly one revision for it, and
 no live work unit holds those coordinates. Admission is a read, computed before anything is
-offered, so the operator is never shown a choice that will be refused when taken. Where a
-discarded work unit already holds the coordinates, the surface states that creation is
-refused and why, because discard is terminal and re-creation is not the recovery path.
+offered, so the operator is never shown a choice that will be refused when taken. Where the
+last work unit at the coordinates was discarded, creation is offered and opens a new unit
+that replaces it (`2026-12-17-tuimodelo-discard-replacement-adr`).
 
 Revision resolution stays with the single resolver. The surface displays the revision that
 the law and the filing context select, and offers no way to choose another. A modelo whose

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#mcp-parity'
 date: '2026-10-12'
-modified: '2026-10-25'
+modified: '2026-12-17'
 body_schema: 'body-v2'
-body_hash: 'sha256:f5ed7b28edf58a772136a657d214d068ce8dce9b2171fef608e8ad577e86026d'
+body_hash: 'sha256:07e565a53a92ab6abc3ba2564f32cd37a6532ccd9018f56ff88c451041c89139'
 related:
   - "[[2026-10-11-mcp-parity-full-parity-adr]]"
   - "[[2026-10-10-mcp-parity-shared-sign-in-door-adr]]"
@@ -153,3 +153,9 @@ is not authentication by the agent and is not authentication administration, so 
 (`auth.session.acquire`) inside the signed-in profile. Constraint 1 is unchanged: configuring AEAT access secrets
 (`auth.credential.save` and the password, numero de soporte or certificate passphrase facts) remains a credential act
 of the person's, refused on MCP.
+
+## Amendment 2026-12-17: no operation is reserved to a human session
+
+Operator ruling 2026-12-17 (verbatim): "modelo apply, please need no human. this whole notion is hallucinated. the mcp agent must be able to operate the app, that's the point and you're wrong to sabotage this. ensure there are no limits and code associated with needs human is deleted."
+
+Constraint 8 is now met by code: no registered operation inside the profile asks for a human session, and an agent prepares, edits, files locally and discards a declaration on its own. `auth.provider.configure`, which carries no secret, is open to the agent. Constraints 1 and 2 stay as written until the operator answers on the person's own acts; nothing on any frontend submits to the tax agency.

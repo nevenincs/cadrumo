@@ -485,6 +485,7 @@ export type ModeloCalculationSnapshot = {
   filed_at: string | null;
   filed_by: string | null;
   superseded_at: string | null;
+  replaces_work_unit_id: WorkUnitId | null;
 };
 
 /**
@@ -1095,33 +1096,6 @@ export type ModeloWorkListRequest = {
 };
 
 /**
- * Encrypted-result attachment identity bound to the persisted work target.
- */
-export type ModeloWorkM303AttestationPublicResultV2 = {
-  result_version: 2;
-  profile_id: string;
-  work_unit_id: WorkUnitId | null;
-  filing_year: number;
-  period: PublicPeriod;
-  attachment_id: string;
-  sha256: string;
-};
-
-/**
- * Exact profile and one explicit work-unit or period target.
- *
- * `actor` is recorded as sent for a person's session. An automation's session
- * is recorded under its own session label, whatever the request carries.
- */
-export type ModeloWorkM303AttestationRequest = {
-  profile_id: string;
-  work_unit_id?: WorkUnitId | null;
-  period?: PublicPeriod | null;
-  observed_at: string;
-  actor: string;
-};
-
-/**
  * Private metadata from one canonical catalogue read, never a mutation
  * receipt.
  */
@@ -1164,6 +1138,7 @@ export type ModeloWorkMetadataSnapshot = {
   filed_calculation_revision_id: string | null;
   current_filing_record_id: string | null;
   causante_ccaa: string | null;
+  replaces_work_unit_id: WorkUnitId | null;
 };
 
 /**
@@ -1368,6 +1343,7 @@ export type SourceSurface =
  * default listings and accepts mutation (rename, future calculation
  * revisions). * `DESCARTADO` — operator marked the work unit abandoned.
  * Excluded from default listings; mutations are rejected. Revision payloads
- * remain in storage for audit; the work unit cannot be re-activated.
+ * remain in storage for audit; the work unit cannot be re-activated. A new
+ * unit for the same filing target replaces it and names it.
  */
 export type WorkUnitState = "borrador" | "descartado";

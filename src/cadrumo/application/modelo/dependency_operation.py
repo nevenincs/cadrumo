@@ -25,7 +25,7 @@ from ...domain.calculations.registry.binding_prior_value_rules import set_aside_
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.codes import ModeloCodeText
-from ...domain.modelos.work_unit import WorkUnitCatalogue, WorkUnitState, derive_work_unit_id
+from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ..calculations.cross_period_clean_state import (
     cross_period_dependency_inventory,
     cross_period_dependency_requirements,
@@ -192,16 +192,8 @@ def _declaration_revision(
     Its operator layer holds the figures the filer stated for earlier returns, so
     the dependency read judges an attested dependency exactly as verification does.
     """
-    unit = work_catalogue.get(
-        derive_work_unit_id(
-            bucket_id=bucket_id,
-            modelo=modelo,
-            filing_year=period.filing_year,
-            period=period,
-            revision_id=snapshot.revision.id,
-        )
-    )
-    if unit is None or unit.state is WorkUnitState.DESCARTADO or unit.current_calculation_revision_id is None:
+    unit = work_catalogue.live_unit(bucket_id=bucket_id, modelo=modelo, period=period, revision_id=snapshot.revision.id)
+    if unit is None or unit.current_calculation_revision_id is None:
         return None
     return ports.repositories.calculation.load(operation=operation).get(unit.current_calculation_revision_id)
 

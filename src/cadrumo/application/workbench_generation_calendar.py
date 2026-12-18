@@ -53,6 +53,7 @@ from .modelo.declarations_workspace_contracts import (
 )
 from .overview.applicability_evidence import FilingYearApplicabilityEvidence, bind_filing_year_applicability_evidence
 from .overview.calendar import CalendarJudgementShare, build_overview_calendar, local_work_unit_entries
+from .overview.calendar_evidence import filing_records_in_use
 from .overview.calendar_models import OverviewCalendar, OverviewCalendarRange
 from .overview.evidence import (
     AeatCalendarEvidenceSources,
@@ -420,7 +421,7 @@ def _build_workbench_calendar_inputs(
                 state=HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=observed_at),
                 value=LocalCalendarEvidenceSources(
                     filing_records=scope_filing_records(
-                        tuple(filings.records.values()),
+                        filing_records_in_use(filings.records.values(), work_units.values()),
                         schedule_calendar,
                     ),
                 ),

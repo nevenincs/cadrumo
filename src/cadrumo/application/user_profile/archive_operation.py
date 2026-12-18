@@ -1,4 +1,4 @@
-"""Human archive operations with exact worker authority and concrete effect receipts.
+"""Archive operations with exact worker authority and concrete effect receipts.
 
 Remote provider admission is conservative: even a read may lazily create its
 root or refresh credentials. UNKNOWN records admitted handoff, not delivery.
@@ -34,8 +34,8 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..ledger.commit_fence import LedgerCommitAttemptTracker, run_with_ledger_commit_fence
 from ..operations.access_resolution import (
-    HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
-    HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
+    RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
+    RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access_profile,
@@ -413,9 +413,9 @@ def resolve_profile_archive_operation_access(
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     access_profile = (
-        HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+        RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
         if mutation
-        else HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+        else RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
     )
     require_declared_action(context, actions=access_profile.actions)
     require_period_independent_replay_or_authority(context, profile_id=payload.profile_id, definition_id=expected)
@@ -514,7 +514,7 @@ def _capabilities(effects: frozenset[OperationEffect]) -> OperationCapabilities:
 def build_profile_archive_operation_definitions(
     factory: ProfileArchiveOperationPortsFactory,
 ) -> tuple[OperationDefinition, ...]:
-    """Register the complete existing human archive family without automation escalation."""
+    """Register the complete existing archive family."""
     return (
         build_single_phase_definition(
             person_act=OperationPersonAct.NONE,

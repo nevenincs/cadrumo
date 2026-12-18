@@ -41,7 +41,7 @@ from cadrumo.application.modelo.work_selection import (
     select_modelo_work_resolution,
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
-from cadrumo.core.operator_action_enums import ActionArgumentSource, ActionConditionality, NoRecoveryOutcome
+from cadrumo.core.operator_action_enums import ActionArgumentSource, ActionConditionality
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -469,7 +469,7 @@ def test_positional_work_unit_id_resolves_its_current_revision_after_calculation
     ("default_for", "subject_leaf_key"),
     (("verify", "modelo.work.verify"), ("file", "modelo.work.file")),
 )
-def test_discarded_work_unit_id_in_calculation_revision_slot_is_a_terminal_application_verdict(
+def test_discarded_work_unit_id_in_calculation_revision_slot_names_the_creation_of_its_replacement(
     addressing_repos: tuple[str, WorkUnitCatalogueRepository, CalculationRevisionCatalogueRepository],
     default_for: Literal["verify", "file"],
     subject_leaf_key: str,
@@ -507,11 +507,15 @@ def test_discarded_work_unit_id_in_calculation_revision_slot_is_a_terminal_appli
     assert failure.scenario_id == f"{subject_leaf_key}.calculation_revision.work_unit_target_discarded"
     verdict = failure.verdict
     assert verdict.failed_condition_id == f"{subject_leaf_key}.calculation_revision.addresses_calculation"
-    assert verdict.conditionality is ActionConditionality.NOT_APPLICABLE
-    assert verdict.action is None
-    assert verdict.argument_bindings == ()
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.work.create"
+    assert {item.argument_name: item.value for item in verdict.argument_bindings} == {
+        "modelo": str(work_unit.modelo),
+        "year": work_unit.filing_year,
+        "period": work_unit.period.registry_token,
+    }
     assert verdict.missing_argument_names == ()
-    assert verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
+    assert verdict.no_recovery_outcome is None
     assert nested_terminal_precondition_verdict(raised.value) == verdict
 
 

@@ -1707,8 +1707,6 @@ errors:
       Concede el acceso de nuevo en persona y vuelve a intentarlo.
     profile_access_grant_inactive: La autorización de acceso de esta solicitud no
       está activa. Concede el acceso de nuevo en persona y vuelve a intentarlo.
-    profile_access_human_authority_required: Esta operación debe realizarla una persona,
-      no una automatización. Hazla tú y vuelve a intentarlo.
     profile_access_key_expired: La clave de acceso de esta solicitud ha caducado.
       Emite una clave nueva en persona y vuelve a intentarlo.
     profile_access_key_inactive: La clave de acceso de esta solicitud no está activa.
@@ -1726,9 +1724,11 @@ errors:
       es válido, así que se ha rechazado.
     profile_access_period_denied: Tu acceso actual no cubre este periodo, así que
       se ha rechazado la solicitud.
-    profile_access_person_act_required: 'Este acto es solo tuyo: iniciar sesión, las
-      sesiones, las claves, los secretos y el trabajo fuera del perfil no se pueden
-      delegar. Hazlo en persona.'
+    profile_access_person_act_required: Solo puedes hacerlo tú, en la aplicación de
+      escritorio de Cadrumo. Introducir o cambiar credenciales y secretos, gestionar
+      quién puede acceder a tu perfil, actuar en la Sede de la AEAT en directo, elegir
+      archivos en el escritorio, escribir el archivo de tu perfil y terminar tu perfil
+      no lo hace nunca un agente.
     profile_access_privilege_expansion: Esta solicitud pide más acceso del concedido,
       así que se ha rechazado.
     profile_access_profile_locked: El perfil está bloqueado. Inicia sesión de nuevo
@@ -1912,8 +1912,9 @@ errors:
       de categoría o de perfil. Clasifica la transacción antes de agregar.
     refused_financial_aggregation_missing_classification: Aún hay transacciones del
       periodo sin clasificar. Clasifícalas todas antes de agregar.
-    refused_financial_aggregation_unsupported_modelo: No hay un contrato de agregación
-      disponible para el modelo solicitado.
+    refused_financial_aggregation_unsupported_modelo: Esta suma solo reúne retenciones,
+      operaciones con terceros y bienes en el extranjero, y el modelo pedido no usa
+      ninguno de ellos. Para obtener sus cifras, calcula la declaración.
     refused_financial_bank_statement_parse: El análisis del extracto bancario financiero
       ha fallado.
     refused_financial_ledger_no_active_bucket: La operación del libro necesita un
@@ -1974,15 +1975,11 @@ errors:
     refused_iva_wallet_reconciliation_invariant: Las entradas de conciliación de la
       cartera IVA incumplen un invariante obligatorio. Comprueba la configuración
       de antigüedad de la cartera y vuelve a intentarlo.
-    refused_ledger_classification_job_consent_not_needed: Este modelo lee en este
-      equipo, así que no hace falta ni se registra ningún consentimiento para leer
-      fuera del equipo.
     refused_ledger_classification_job_empty_scope: La solicitud no incluye ningún
       movimiento que clasificar, así que no se ha puesto nada en cola.
     refused_ledger_classification_job_lane_changed: El agente lee ahora con otro modelo
       distinto del que tiene asignado esta tarea de clasificación, así que no se ha
-      leído nada. Vuelve a poner los movimientos en cola o permite las lecturas fuera
-      del equipo de la tarea para el modelo con el que lee ahora el agente.
+      leído nada. Vuelve a poner los movimientos en cola.
     refused_ledger_classification_job_movement_unknown: Algunos de los movimientos
       indicados no están en el libro de este perfil, así que no se ha puesto nada
       en cola.
@@ -2058,14 +2055,15 @@ errors:
       con el identificador indicado.
     refused_llm_config: La configuración del cliente de modelo de lenguaje no es válida
       o está incompleta.
-    refused_llm_consent: Se ha rechazado la lectura del documento fuera del equipo
-      porque no se ha otorgado el consentimiento para la transmisión externa.
     refused_llm_contention: El modelo con el que lee Cadrumo no cabe ahora mismo en
       la memoria libre de este equipo.
     refused_llm_model_cannot_read_images: El modelo que elegiste no puede leer imágenes.
       Elige un modelo que pueda leer imágenes y vuelve a intentarlo.
     refused_llm_no_model_selected: No has elegido ningún modelo para leer. Elige uno
       y vuelve a intentarlo.
+    refused_llm_off_host_barred: Esta instalación nunca envía documentos fuera de
+      este equipo, así que este documento no se ha leído. Elige un modelo que se ejecute
+      en tu equipo.
     refused_llm_validation: Un objeto del modelo de lenguaje no superó la validación.
     refused_modelo_100_borrador_binding: Los valores del borrador de Modelo 100 no
       se pueden usar para el cálculo.

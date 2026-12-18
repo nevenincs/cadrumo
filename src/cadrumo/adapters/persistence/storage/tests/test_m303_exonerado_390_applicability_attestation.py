@@ -399,6 +399,7 @@ def _attest(operation, store: AttachmentStore, recorder: _Recorder, *, observed_
     payload = ModeloWorkM303AttestationRequest(
         profile_id=UUID(_BUCKET_ID),
         period=PublicPeriod.from_period(_PERIOD),
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         observed_at=observed_at,
         actor="operator:test",
     )

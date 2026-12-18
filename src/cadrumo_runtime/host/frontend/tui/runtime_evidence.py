@@ -204,7 +204,6 @@ class RuntimeEvidenceTuiDoorV1:
                 projection.profile_id != self._profile_id
                 or projection.evidence_id != evidence_id
                 or projection.attachment_id is not None
-                or projection.consent_audit_effect is not OperationEffect.NONE
             ):
                 raise RefusalError(RefusalCode.INVALID_FRAME)
 
@@ -212,7 +211,8 @@ class RuntimeEvidenceTuiDoorV1:
             LedgerEvidenceExtractRequest(profile_id=self._profile_id, evidence_id=evidence_id),
             definition_id=LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,
             result_type=LedgerEvidenceExtractProjection,
-            result_version=3,
+            request_version=2,
+            result_version=4,
             success_effect=OperationEffect.NONE,
             correlate=correlate,
             # A refused read raises its recorded reason, with the verdict naming the setup it needs.
@@ -310,6 +310,7 @@ class RuntimeEvidenceTuiDoorV1:
         *,
         definition_id: str,
         result_type: type[ResultT],
+        request_version: int = 1,
         result_version: int = 1,
         success_effect: OperationEffect,
         correlate: Callable[[ResultT], None] = lambda _result: None,
@@ -350,6 +351,7 @@ class RuntimeEvidenceTuiDoorV1:
             result_type=result_type,
             settle=settle,
             admit=admit,
+            request_version=request_version,
             result_version=result_version,
             explain_failure=explain_failure,
         )

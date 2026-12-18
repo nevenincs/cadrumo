@@ -1,4 +1,4 @@
-"""Register human-only Google publication with exact disclosure and settlement."""
+"""Register Google publication with exact disclosure and settlement."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ from .terminal_result_validation import terminal_receipt_has_result_only
 def resolve_google_review_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require a human, whole-profile authority and explicit financial disclosure."""
+    """Require whole-profile authority and explicit financial disclosure."""
     resolved = resolve_ledger_exact_request_access(
         request, context, request_types={GOOGLE_REVIEW_OPERATION_DEFINITION_ID: GoogleReviewRequest}
     )
@@ -69,7 +69,6 @@ def resolve_google_review_access(
             {
                 **dict(resolved.policy),
                 "actions": resolved.policy.actions | {AccessAction.COMMIT, AccessAction.REVIEW, AccessAction.RESPOND},
-                "requires_human": True,
                 "disclosures": disclosures,
             }
         ),
@@ -121,7 +120,7 @@ def project_google_review_result(value: BaseModel, receipt: OperationTerminalRec
 
 
 def build_google_review_operation_definition(factory: GoogleReviewOperationPortsFactory) -> OperationDefinition:
-    """Enroll one resumable human disclosure followed by guarded native publication."""
+    """Enroll one resumable reviewed disclosure followed by guarded native publication."""
     return OperationDefinition(
         person_act=OperationPersonAct.NONE,
         definition_id=GOOGLE_REVIEW_OPERATION_DEFINITION_ID,

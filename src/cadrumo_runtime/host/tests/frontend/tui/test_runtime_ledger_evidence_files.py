@@ -1,4 +1,4 @@
-"""Exact-session dispatch and receipt correlation for the twelve installed evidence and attachment doors.
+"""Exact-session dispatch and receipt correlation for the eleven installed evidence and attachment doors.
 
 Each door is proved against its operation's real definition and public
 registration: it submits the exact request under the pinned session, and it
@@ -36,10 +36,8 @@ from cadrumo.application.ledger.attachment_mutation_operation import (
 from cadrumo.application.ledger.attachment_review import AttachmentReviewItem
 from cadrumo.application.ledger.batch_ingest import BatchRunResult
 from cadrumo.application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
-from cadrumo.application.ledger.consent_history_part import ConsentHistoryPart
 from cadrumo.application.ledger.evidence import MediaKind
 from cadrumo.application.ledger.evidence_followup_contracts import (
-    ConsentDispatchPageReader,
     EvidenceAttachmentStoreFactory,
     EvidenceRecordsReader,
     InvoiceCatalogueFactory,
@@ -47,13 +45,10 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
     LedgerHeldReferencesReader,
-    OffHostReadAskable,
 )
 from cadrumo.application.ledger.evidence_followup_registration import (
     build_ledger_evidence_followup_definitions,
@@ -159,8 +154,6 @@ def _registry() -> OperationRegistry:
         confirmation_record_repository_factory=cast(
             ConfirmationRecordRepositoryFactory, cast(object, lambda **_kwargs: None)
         ),
-        consent_dispatch_pages=cast(ConsentDispatchPageReader, cast(object, lambda *_args, **_kwargs: ())),
-        off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
         ledger_held_references=cast(LedgerHeldReferencesReader, cast(object, lambda _bucket, _references: frozenset())),
         evidence_records_reader=cast(EvidenceRecordsReader, object()),
         invoice_catalogue_factory=cast(InvoiceCatalogueFactory, cast(object, lambda _bucket: None)),
@@ -369,16 +362,6 @@ _CASES = (
         lambda profile: LedgerEvidenceAttachmentViewProjection(profile_id=profile, item=_attachment()),
         OperationEffect.NONE,
         LedgerEvidenceAttachmentViewProjection,
-    ),
-    _Case(
-        "consent_list",
-        "ledger.evidence.consent.list",
-        LedgerEvidenceConsentListRequest(profile_id=PROFILE_ID),
-        lambda profile: LedgerEvidenceConsentListProjection(
-            profile_id=profile, part=ConsentHistoryPart.DISPATCHES, items=()
-        ),
-        OperationEffect.NONE,
-        LedgerEvidenceConsentListProjection,
     ),
     _Case(
         "review_view",
@@ -638,6 +621,5 @@ def test_composing_the_doors_observes_the_session_once_and_names_six_tools(monke
         "ledger.tool.evidence_files.batch",
         "ledger.tool.evidence_files.queue",
         "ledger.tool.evidence_files.review",
-        "ledger.tool.evidence_files.consent",
         "ledger.tool.evidence_files.attachments",
     ]

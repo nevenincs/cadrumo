@@ -27,7 +27,6 @@ from ..evidence_input_ports import EvidenceInputPorts
 from ..evidence_textlayer_ports import EvidenceTextLayerPorts
 from ..invoice_draft_extraction import extract_invoice_draft_from_evidence
 from ..invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     SupplyNatureProposalResult,
     VisionImage,
@@ -84,7 +83,6 @@ def _unused_text_layer(data: bytes) -> tuple[str, ...]:
 def _unused_text_reader(
     _transcription: DocumentTranscription,
     _settings: Settings,
-    _consent_token: EvidenceConsentProof | None,
     _authority_values: object,
 ) -> InvoiceDraft:
     raise AssertionError("text reading is not part of this structured-record test")
@@ -93,7 +91,6 @@ def _unused_text_reader(
 def _unused_supply_nature(
     _transcription: DocumentTranscription,
     _settings: Settings,
-    _consent_token: EvidenceConsentProof | None,
 ) -> SupplyNatureProposalResult | None:
     raise AssertionError("supply-nature proposal is not part of this structured-record test")
 
@@ -102,13 +99,8 @@ def _unused_vision_reader(
     _images: tuple[VisionImage, ...],
     _prompt: str,
     _settings: Settings,
-    _consent_token: EvidenceConsentProof | None,
 ) -> DocumentTranscription:
     raise AssertionError("vision reading is not part of this structured-record test")
-
-
-def _unused_consent_binding_error(_facts: dict[str, object]) -> Exception:
-    raise AssertionError("consent binding is not part of this structured-record test")
 
 
 def _draft_for(record: StructuredInvoiceRecord) -> InvoiceDraft:
@@ -143,7 +135,6 @@ def _draft_for(record: StructuredInvoiceRecord) -> InvoiceDraft:
         propose_supply_nature=_unused_supply_nature,
         rasterise_pdf=lambda _data: (),
         transcribe_vision=_unused_vision_reader,
-        consent_binding_error=_unused_consent_binding_error,
     )
     with bundled_indexed_authority().operation() as operation:
         legends = resolve_regime_legends(

@@ -1,4 +1,11 @@
-"""Registered person-only acts, and the policy table that decides who may run each registered operation."""
+"""Registered person-only acts, and the policy table that decides who may run each registered operation.
+
+A person-only act is refused to an agent with ``person_act_required``. The acts
+are credentials and secrets, access management and the live AEAT Sede browser,
+because each hands over what proves the person's identity or acts in their name
+at the tax authority, and the few desktop acts that read a file the person
+picks there, write the profile's archive or finish creating the profile.
+"""
 
 from __future__ import annotations
 

@@ -108,6 +108,7 @@ class RuntimeProfileSession:
         result_type: type[ResultT],
         settle: Callable[[ResultT, OperationTerminalCondition, OperationPublicProjectionV1, str], None],
         admit: Callable[[OperationPublicProjectionV1], None] = lambda _terminal: None,
+        request_version: int = 1,
         result_version: int = 1,
         allow_refusal_detail: bool = False,
         explain_failure: bool = False,
@@ -135,7 +136,7 @@ class RuntimeProfileSession:
         subject_ref = profile_operation_subject(str(self._profile_id))
         request_schema = OperationSchemaIdentityV1.from_model(
             schema_id=f"{definition_id}.request",
-            schema_version=1,
+            schema_version=request_version,
             model_type=type(request),
         )
         deadline = time.monotonic() + OPERATION_TIMEOUT_SECONDS

@@ -105,7 +105,7 @@ def _access_context(
 
 
 @pytest.mark.parametrize("action", [AccessAction.SUBMIT, AccessAction.COMMIT, AccessAction.RESULT])
-def test_registered_configure_requires_exact_profile_and_releases_profile_result_for_humans(
+def test_registered_configure_requires_exact_profile_and_releases_profile_result(
     action: AccessAction,
 ) -> None:
     registry, registration = _registered_configure()
@@ -118,7 +118,6 @@ def test_registered_configure_requires_exact_profile_and_releases_profile_result
     assert registration.contract.result_schema is not None
     assert registration.contract.result_schema.schema_id == AUTH_CONFIGURE_RESULT_SCHEMA_ID
     assert action in resolved.policy.actions
-    assert resolved.policy.requires_human
     assert resolved.request.profile_id == _PROFILE
     assert resolved.request.action is action
     assert resolved.request.period_independent
@@ -154,7 +153,6 @@ def test_configure_access_is_the_same_on_every_frontend() -> None:
 
     for frontend, access in resolved.items():
         assert access.request.frontend is frontend
-        assert access.policy.requires_human
         assert access.policy == resolved[OperationFrontendProjection.CLI].policy
 
 

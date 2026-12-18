@@ -427,12 +427,13 @@ capability off, then show the posture again:
 
 The three capabilities are:
 
-- `cloud_evidence_upload`: allow sending sensitive supporting documents to a
-  cloud LLM provider. Off by default. Has no effect while off-host reading is barred for the deployment.
+- `cloud_evidence_upload`: allow the agent to send a document you attach in a
+  conversation to a cloud model. Off by default. Has no effect while off-host
+  reading is barred for the deployment.
 - `llm_vision`: read scanned and image invoices with the vision model you
   chose in the Cadrumo agent. On by default. It does not decide where
-  the read runs: a model that reads off this computer also needs
-  `cloud_evidence_upload` and your consent for each read.
+  the read runs: the model you chose does, and a deployment that bars
+  off-host reading refuses a model that reads off this computer.
 - `google_export`: export calculations to Google Sheets. On by default.
 
 Turn any capability on or off with `aeat config profile capabilities set`.

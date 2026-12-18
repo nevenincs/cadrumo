@@ -8,7 +8,7 @@ host's authority relays them. The refusal is then read back the way a
 frontend in another process reads it: as the operation's recorded error
 detail. A selected model that is not installed is named in the verdict; a
 role with no selection names the role and says it needs one; an off-host lane
-without the person's consent refuses. In every case no run reaches the service.
+in an installation that bars it refuses. In every case no run reaches the service.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pydantic import BaseModel
 
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
-from ...adapters.outbound.llm.errors import LLMConsentError
+from ...adapters.outbound.llm.errors import LLMOffHostBarredError
 from ...adapters.outbound.llm.preconditions import LLMPreconditionCondition
 from ...adapters.outbound.llm.tests.model_run_support import DEFAULT_LANE, RecordingModelRuns
 from ...adapters.persistence.storage.attachment import AttachmentStore
@@ -48,6 +48,7 @@ from ...application.operations.error_detail import (
 from ...application.operations.models import OperationRequest
 from ...application.operations.next_step import OperationChooseReadingModelStepV1
 from ...application.operations.registry import OperationRegistry
+from ...core.config import override_settings
 from ...core.errors.error_codes import get_registered_error_code
 from ...core.i18n.render import tr
 from ...core.model_roles import ModelRole
@@ -227,18 +228,21 @@ def test_a_text_read_with_no_selection_settles_naming_the_role_that_needs_one(
     _assert_serves_the_sentence_and_step_to_pick_a_model(detail)
 
 
-def test_a_read_on_an_off_host_lane_without_consent_refuses_and_sends_nothing(
+def test_a_read_on_an_off_host_lane_in_an_installation_that_bars_it_refuses_and_sends_nothing(
     tmp_path: Path, profile: TestRuntimeProfile, operation: PinnedAuthorityOperation
 ) -> None:
-    """The role's lane reads off this computer and the request carries no consent, so the document stays here."""
+    """The role's lane reads off this computer and the installation bars it, so the document stays here."""
     attachment_id = _stored(
         profile, text_pdf_bytes(_NO_LABELS), kind=AttachmentKind.INVOICE_PDF, mime_type="application/pdf"
     )
     assert DEFAULT_LANE.reads_off_host
-    with agent_refusing(None, lane=DEFAULT_LANE) as service:
+    with (
+        override_settings(cadrumo_evidence_off_host_barred=True),
+        agent_refusing(None, lane=DEFAULT_LANE) as service,
+    ):
         condition, refusal_ref, detail = _settle_and_read_detail(tmp_path, profile, operation, attachment_id, service)
 
     assert condition is OperationTerminalCondition.REFUSED
-    assert refusal_ref == detail.error_code == get_registered_error_code(LLMConsentError).code
+    assert refusal_ref == detail.error_code == get_registered_error_code(LLMOffHostBarredError).code
     assert service.lookups == [ModelRole.TEXT_EXTRACTION]
-    assert service.runs == [], "the document was sent off this computer without consent"
+    assert service.runs == [], "the document was sent off a computer that bars it"

@@ -70,6 +70,7 @@ from ...domain.calculations.registry.ids import (
     SourceRefId,
 )
 from ...domain.calculations.registry.schema_base import LegalRefs, SourceRefs
+from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ...domain.filing.software_identity import AeatSoftwareIdentityGrade
 from ...domain.modelos.codes import ModeloCode
 from .decimal_wire import DecimalWireText
@@ -453,6 +454,14 @@ class M100ProjectionPayload(OutputSchema):
     cuota_resultante: str
 
 
+class ProjectRegistryEditionPayload(OutputSchema):
+    """One registry edition the projection rests on, and whether it was carried from another year."""
+
+    revision_id: str
+    authored_filing_year: int
+    direction: TemporalProjectionDirection
+
+
 class ModeloProjectResult(OutputSchema):
     """Envelope result for ``modelo.project``.
 
@@ -463,6 +472,8 @@ class ModeloProjectResult(OutputSchema):
 
     operation: str = "modelo.project"
     year: int
+    mapping_edition: ProjectRegistryEditionPayload
+    annual_edition: ProjectRegistryEditionPayload
     ccaa: str
     quarters_filed: int
     quarters_available: list[str]

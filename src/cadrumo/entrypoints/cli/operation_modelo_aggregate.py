@@ -79,6 +79,11 @@ def run_modelo_aggregate(
                 "year": str(command.period.filing_year),
                 "period": command.period.code,
                 "reason": refusal_reason,
+                **(
+                    {"answered_by_operation": projection.answered_by_operation}
+                    if projection.answered_by_operation is not None
+                    else {}
+                ),
             },
         )
     return projection

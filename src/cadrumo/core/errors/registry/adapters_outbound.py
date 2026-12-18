@@ -378,11 +378,11 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.adapters.outbound.llm.errors.LLMConsentError",
+        "cadrumo.adapters.outbound.llm.errors.LLMOffHostBarredError",
         ErrorCode(
-            code="REFUSED_LLM_CONSENT",
+            code="REFUSED_LLM_OFF_HOST_BARRED",
             category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_llm_consent",
+            message_key="errors.refused.refused_llm_off_host_barred",
             retryable=False,
             runbook_id=None,
         ),

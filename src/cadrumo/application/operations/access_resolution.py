@@ -206,7 +206,6 @@ def bind_operation_access(
     periods: frozenset[Period],
     period_independent: bool,
     requires_all_periods: bool,
-    requires_human: bool,
     provider: Availability,
 ) -> ResolvedOperationAccess:
     """Bind the host's current coordinates to one operation's declared access policy.
@@ -239,7 +238,6 @@ def bind_operation_access(
             published_authority=context.published_authority,
             provider=provider,
             transaction_authority_required=False,
-            requires_human=requires_human,
             requires_all_periods=requires_all_periods,
         ),
     )
@@ -274,7 +272,6 @@ class OperationAccessProfile:
     result_categories: frozenset[DisclosureCategory]
     result_schema: OperationResultSchemaPin
     period_scope: OperationPeriodScope
-    requires_human: bool
     provider: Availability
 
 
@@ -307,7 +304,6 @@ def bind_operation_access_profile(
         periods=periods,
         period_independent=profile.period_scope is not OperationPeriodScope.SELECTED_PERIODS,
         requires_all_periods=profile.period_scope is OperationPeriodScope.WHOLE_PROFILE,
-        requires_human=profile.requires_human,
         provider=profile.provider,
     )
 
@@ -358,8 +354,7 @@ def bind_replayed_period_independent_access(
 # Named access profiles. A profile exists only where at least two resolvers
 # declare exactly the same policy, and each resolver names its profile. The
 # name spells every axis:
-#   [HUMAN_]<ACTIONS>_<SCOPE>_<SCHEMA>_RESULT_<CATEGORIES>_VALUES_ACCESS
-# - HUMAN_: only a human session may act.
+#   <ACTIONS>_<SCOPE>_<SCHEMA>_RESULT_<CATEGORIES>_VALUES_ACCESS
 # - ACTIONS: LIFECYCLE, COMMITTING_LIFECYCLE, RESUMABLE_READ,
 #   RESUMABLE_COMMITTING or SINGLE_RUN_COMMITTING, the action sets above; every
 #   declared observing action discloses the observation projection.
@@ -375,7 +370,6 @@ LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS = OperationAccess
     result_categories=frozenset({DisclosureCategory.TAX_VALUES}),
     result_schema=OperationResultSchemaPin.REGISTERED,
     period_scope=OperationPeriodScope.SELECTED_PERIODS,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
 LIFECYCLE_WHOLE_PROFILE_REGISTERED_RESULT_TAX_VALUES_ACCESS = OperationAccessProfile(
@@ -384,7 +378,6 @@ LIFECYCLE_WHOLE_PROFILE_REGISTERED_RESULT_TAX_VALUES_ACCESS = OperationAccessPro
     result_categories=frozenset({DisclosureCategory.TAX_VALUES}),
     result_schema=OperationResultSchemaPin.REGISTERED,
     period_scope=OperationPeriodScope.WHOLE_PROFILE,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
 COMMITTING_LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS = OperationAccessProfile(
@@ -393,7 +386,6 @@ COMMITTING_LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS = Oper
     result_categories=frozenset({DisclosureCategory.TAX_VALUES}),
     result_schema=OperationResultSchemaPin.REGISTERED,
     period_scope=OperationPeriodScope.SELECTED_PERIODS,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
 LIFECYCLE_PERIOD_INDEPENDENT_REGISTERED_RESULT_PROFILE_VALUES_ACCESS = OperationAccessProfile(
@@ -402,7 +394,6 @@ LIFECYCLE_PERIOD_INDEPENDENT_REGISTERED_RESULT_PROFILE_VALUES_ACCESS = Operation
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES}),
     result_schema=OperationResultSchemaPin.REGISTERED,
     period_scope=OperationPeriodScope.PERIOD_INDEPENDENT,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
 COMMITTING_LIFECYCLE_PERIOD_INDEPENDENT_REGISTERED_RESULT_PROFILE_VALUES_ACCESS = OperationAccessProfile(
@@ -411,25 +402,14 @@ COMMITTING_LIFECYCLE_PERIOD_INDEPENDENT_REGISTERED_RESULT_PROFILE_VALUES_ACCESS 
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES}),
     result_schema=OperationResultSchemaPin.REGISTERED,
     period_scope=OperationPeriodScope.PERIOD_INDEPENDENT,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
-HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS = OperationAccessProfile(
+SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS = OperationAccessProfile(
     actions=SINGLE_RUN_COMMITTING_ACTIONS,
     observed_by=frozenset({AccessAction.OBSERVE}),
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES}),
     result_schema=OperationResultSchemaPin.DEFINITION_RESULT,
     period_scope=OperationPeriodScope.PERIOD_INDEPENDENT,
-    requires_human=True,
-    provider=Availability.NOT_REQUIRED,
-)
-HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS = OperationAccessProfile(
-    actions=RESUMABLE_READ_ACTIONS,
-    observed_by=frozenset({AccessAction.OBSERVE}),
-    result_categories=frozenset({DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES}),
-    result_schema=OperationResultSchemaPin.DEFINITION_RESULT,
-    period_scope=OperationPeriodScope.WHOLE_PROFILE,
-    requires_human=True,
     provider=Availability.NOT_REQUIRED,
 )
 RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS = OperationAccessProfile(
@@ -438,21 +418,19 @@ RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS = O
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES}),
     result_schema=OperationResultSchemaPin.DEFINITION_RESULT,
     period_scope=OperationPeriodScope.WHOLE_PROFILE,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
-HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS = OperationAccessProfile(
+RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS = OperationAccessProfile(
     actions=RESUMABLE_COMMITTING_ACTIONS,
     observed_by=frozenset({AccessAction.OBSERVE}),
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES}),
     result_schema=OperationResultSchemaPin.DEFINITION_RESULT,
     period_scope=OperationPeriodScope.WHOLE_PROFILE,
-    requires_human=True,
     provider=Availability.NOT_REQUIRED,
 )
 
 
-def resolve_human_profile_committing_access(
+def resolve_profile_committing_access(
     request: OperationRequest[BaseModel],
     context: OperationAccessContext,
     /,
@@ -460,7 +438,7 @@ def resolve_human_profile_committing_access(
     definition_id: str,
     request_type: type[BaseModel],
 ) -> ResolvedOperationAccess:
-    """Bind a human's single committing run over the accessing profile for exactly ``request_type``.
+    """Bind one single committing run over the accessing profile for exactly ``request_type``.
 
     Another definition or payload class is unavailable; a subject of another profile is a mismatch.
     """
@@ -468,7 +446,7 @@ def resolve_human_profile_committing_access(
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
     if request.subject_ref != profile_operation_subject(str(context.profile_id)):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    access = HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
+    access = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
     require_declared_action(context, actions=access.actions)
     return bind_operation_access_profile(
         context, access, profile_id=context.profile_id, definition_id=request.definition_id, periods=frozenset()

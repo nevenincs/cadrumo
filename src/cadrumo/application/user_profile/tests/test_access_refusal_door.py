@@ -48,7 +48,6 @@ _DECISION = (
     AccessDenialCode.PROVIDER_REQUIRED,
     AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED,
     AccessDenialCode.TRANSACTION_AUTHORITY_REQUIRED,
-    AccessDenialCode.HUMAN_AUTHORITY_REQUIRED,
     AccessDenialCode.PERSON_ACT_REQUIRED,
     AccessDenialCode.DOOR_UNAVAILABLE,
     AccessDenialCode.DOOR_SWITCHED_OFF,

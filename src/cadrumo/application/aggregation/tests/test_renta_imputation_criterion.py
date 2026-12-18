@@ -629,9 +629,20 @@ def test_the_minimum_binds_an_election_older_than_the_supported_years(operation:
     assert criteria.usable(2018, authority=operation) is None
 
 
-def test_a_year_before_the_reglamento_binds_no_election(operation: PinnedAuthorityOperation) -> None:
-    criteria = ImputationCriteria(facts=declared((2005, CASH), (2006, DEVENGO)))
-    assert criteria.declared(2006) is criteria.usable(2006, authority=operation) is not None
+def test_an_election_made_before_the_reglamento_binds_for_three_years_too(operation: PinnedAuthorityOperation) -> None:
+    """RD 1775/2004 art. 6.2.1 set the same minimum RD 439/2007 art. 7.2.1 sets: "un plazo mínimo de tres años"."""
+    first = 2005
+    criteria = ImputationCriteria(facts=declared((first, CASH), (first + 1, DEVENGO)))
+    assert criteria.declared(first + 1) is not None
+    assert criteria.usable(first + 1, authority=operation) is None
+    refusal = criteria.refusal(first + 1, authority=operation)
+    assert refusal is not None
+    assert f"first applied in {first} binds through {first + 2}" in refusal
+
+    run_out = ImputationCriteria(
+        facts=declared((first, CASH), (first + 1, CASH), (first + 2, CASH), (first + 3, DEVENGO))
+    )
+    assert run_out.usable(first + 3, authority=operation) is run_out.declared(first + 3) is not None
 
 
 def test_cash_without_a_declared_accounting_state_is_not_usable(operation: PinnedAuthorityOperation) -> None:

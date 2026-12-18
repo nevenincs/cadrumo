@@ -11,6 +11,7 @@ from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert
 from ...application.modelo.data_inventory import data_inventory_checklist
 from ...application.modelo.query_read_contracts import (
     ModeloBindingOverride,
+    ModeloBindingResolvedRowV1,
     ModeloBindingRowV1,
     ModeloBindingsListProjection,
     ModeloBindingsListRequest,
@@ -76,7 +77,7 @@ def prepare_modelo_query_conformance_case(
         assert report.rows, "the real modelo must provide a grounded binding preview"
         override = ModeloBindingOverride(binding_id=report.rows[0].binding_id, value="0.75")
         rows = tuple(
-            ModeloBindingRowV1.from_report_row(
+            ModeloBindingResolvedRowV1.from_report_row(
                 report, row, override=override.value if row.binding_id == override.binding_id else None
             )
             for row in report.rows
@@ -94,6 +95,7 @@ def prepare_modelo_query_conformance_case(
                 period=report.period,
                 override_count=1,
                 binding_count=len(rows),
+                calculation=None,
                 bindings=rows,
             ),
         )
@@ -105,7 +107,7 @@ def prepare_modelo_query_conformance_case(
         assert declaration.value.channel.value == "decimal"
         override = ModeloBindingOverride(binding_id=first.binding_id, value="0.75")
         rows = tuple(
-            ModeloBindingRowV1.from_report_row(
+            ModeloBindingResolvedRowV1.from_report_row(
                 report, row, override=override.value if row.binding_id == override.binding_id else None
             )
             for row in report.rows
@@ -123,6 +125,7 @@ def prepare_modelo_query_conformance_case(
                 period=report.period,
                 override_count=1,
                 binding_count=len(rows),
+                calculation=None,
                 bindings=rows,
                 validated_overrides=(
                     ModeloTypedBindingValue(

@@ -21,15 +21,10 @@ not be committed stays ``running`` and is reconciled as ``unknown``.
 
 Before the first movement and before every batch, the run asks the agent which
 lane it reads with. A lane other than the job's is refused as changed: nothing
-is read on another lane. On a lane that reads off this computer the job's grant
-must still cover it in the consent ledger: recorded, not revoked, for this job,
-the agent session open now or remembered, and for this lane and the
-classification task kind. Each read then sends under its own consent, bound to
-the revision of the movement it sends, and the dispatch is recorded in the
-consent ledger before anything leaves.
+is read on another lane, and the person enqueues the movements again.
 
-A refusal that concerns the lane rather than one movement, a changed lane, no
-usable consent to read off this computer or no reader at all, fails every
+A refusal that concerns the lane rather than one movement, a changed lane or
+no reader at all, fails every
 movement still to ask with its typed cause, settles the job and then refuses
 the run with the ledger's typed refusal and the step that puts it right. A failure of one movement, a
 model refusal, a reply that does not parse or a movement that changed or went
@@ -69,7 +64,6 @@ from ...core.operations import (
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.evidence_consent.grant import ConsentGrantStanding
 from ...domain.transactions.classification_job import (
     ClassificationItemFailureCause,
     ClassificationItemState,
@@ -98,7 +92,6 @@ from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .classification_job_consent import lane_changed, off_host_consent_refused, reads_with, standing_failure_cause
 from .classification_job_contracts import (
     LEDGER_CLASSIFY_JOB_RUN_DEFINITION_ID,
     LedgerClassifyJobProjection,
@@ -110,13 +103,14 @@ from .classification_job_errors import (
     ClassificationJobStateRefusedError,
     ClassificationJobUnknownError,
 )
+from .classification_job_lane import lane_changed, reads_with
 from .classification_job_ports import ClassificationJobReader, ClassificationJobRunPorts
 from .classification_job_repository import (
     ClassificationJobNotFoundError,
     ClassificationJobRepository,
     ClassificationJobRevisionConflictError,
 )
-from .evidence_errors import LedgerOffHostConsentRequiredError, PurchaseInvoiceEvidenceReaderError
+from .evidence_errors import PurchaseInvoiceEvidenceReaderError
 from .llm_classification import suggest_llm_classification
 from .read_access import resolve_ledger_commit_access
 
@@ -402,18 +396,15 @@ def _read_movement(
             return _Settled(position, cause=ClassificationItemFailureCause.MOVEMENT_NOT_FOUND)
         read_revision = movement_revision_id(transaction)
         try:
-            # The read's consent, where its lane needs one, is bound to the revision it sends.
             suggestion = suggest_llm_classification(
                 bucket_id=bucket_id,
                 transaction_id=movement_id,
                 operation=operation,
                 transaction_repository=reader.transactions,
                 settings=reader.settings,
-                ports=reader.llm_for(read_revision),
+                ports=reader.llm,
                 reviewed_transaction=transaction,
             )
-        except LedgerOffHostConsentRequiredError as exc:
-            return _LaneRefused(ClassificationItemFailureCause.CONSENT_REQUIRED, exc)
         except PurchaseInvoiceEvidenceReaderError as exc:
             return _LaneRefused(ClassificationItemFailureCause.MODEL_UNAVAILABLE, exc)
         except LLMClassifierError as exc:
@@ -564,32 +555,16 @@ class _JobRun:
         )
         raise error
 
-    async def _lane_refused(self, job: ClassificationJob, *, bucket_id: str) -> _LaneRefused | None:
-        """Return why no movement of ``job`` may be read now, or ``None`` when its lane and grant still hold."""
+    async def _lane_refused(self, job: ClassificationJob) -> _LaneRefused | None:
+        """Return why no movement of ``job`` may be read now, or ``None`` when its lane still holds."""
         try:
             lane = await self._ports.resolve_lane(ModelRole.TEXT_EXTRACTION, task_kind=ModelRunTaskKind.CLASSIFICATION)
-        except LedgerOffHostConsentRequiredError as exc:
-            return _LaneRefused(ClassificationItemFailureCause.CONSENT_REQUIRED, exc)
         except PurchaseInvoiceEvidenceReaderError as exc:
             return _LaneRefused(ClassificationItemFailureCause.MODEL_UNAVAILABLE, exc)
         if not reads_with(job.lane, lane):
-            # Never read on a lane the job was not bound to: the person enqueues again or grants the new lane.
+            # Never read on a lane the job was not bound to: the person enqueues the movements again.
             return _LaneRefused(ClassificationItemFailureCause.LANE_CHANGED, lane_changed(lane))
-        if not job.lane.reads_off_host:
-            return None
-        consent = job.consent
-        if consent is None:
-            return _LaneRefused(
-                ClassificationItemFailureCause.CONSENT_REQUIRED, off_host_consent_refused(consent_present=False)
-            )
-        standing = await asyncio.to_thread(
-            self._ports.consent.standing, bucket_id=bucket_id, lane=job.lane, consent=consent, job_id=job.job_id
-        )
-        if standing is ConsentGrantStanding.VALID:
-            return None
-        return _LaneRefused(
-            standing_failure_cause(standing), off_host_consent_refused(consent_present=True, standing=standing)
-        )
+        return None
 
     async def run(self, *, bucket_id: str) -> str | None:
         """Reconcile what an earlier run left, then work the pending movements until none is left."""
@@ -605,17 +580,9 @@ class _JobRun:
             job = reconciled
         if job.status in _FINISHED or next_classification_batch(job) is None:
             return await self._publish(job)
-        try:
-            reader = await asyncio.to_thread(
-                self._ports.readers,
-                bucket_id=bucket_id,
-                operation=self._context.authority_operation,
-                lane=job.lane,
-                consent=job.consent,
-                job_id=job.job_id,
-            )
-        except LedgerOffHostConsentRequiredError as exc:
-            return await self._refuse_onwards(ClassificationItemFailureCause.CONSENT_REQUIRED, exc)
+        reader = await asyncio.to_thread(
+            self._ports.readers, bucket_id=bucket_id, operation=self._context.authority_operation
+        )
         if reader.transactions.bucket_id != bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         return await self._work(job, reader, bucket_id=bucket_id)
@@ -626,10 +593,8 @@ class _JobRun:
             if cancellation.cancellation_requested:
                 await cancellation.acknowledge_cancellation()
                 return None
-            if job.status is not ClassificationJobStatus.CANCELLING and (
-                lane_refused := await self._lane_refused(job, bucket_id=bucket_id)
-            ):
-                # The lane or the grant changed since the last batch: what is left is not read.
+            if job.status is not ClassificationJobStatus.CANCELLING and (lane_refused := await self._lane_refused(job)):
+                # The lane changed since the last batch: what is left is not read.
                 return await self._refuse_onwards(lane_refused.cause, lane_refused.error)
             started = await self._store(lambda stored, taken=batch: _started(stored, taken, at=_at(stored)))
             if started is None:

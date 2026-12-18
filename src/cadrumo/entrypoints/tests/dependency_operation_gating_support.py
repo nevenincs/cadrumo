@@ -523,7 +523,6 @@ def settle_classify_job_run(runtime: OperationRuntime) -> SettledOperation:
             model=ON_HOST_LANE.model,
             reads_off_host=False,
         ),
-        consent=None,
         at=now(),
     )
     ClassificationJobRepositoryAdapter(

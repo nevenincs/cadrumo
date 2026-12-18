@@ -151,7 +151,11 @@ def _safe_ledger_issues(source: ProjectionModeloReadiness) -> tuple[ModeloReadin
 
 
 class ModeloBindingsResolveTypedExecutor:
-    """Capture validated exact override values through the retained pin."""
+    """Capture stored calculated values and validated overrides through the retained pin."""
+
+    def __init__(self, factory: ModeloQueryReadPortsFactory) -> None:
+        """Bind a profile-specific reader of the stored calculation."""
+        self._factory = factory
 
     async def execute(
         self, request: OperationRequest[ModeloBindingsResolveRequest], context: OperationExecutorContext
@@ -163,7 +167,9 @@ class ModeloBindingsResolveTypedExecutor:
         await context.events.phase(MODELO_BINDINGS_RESOLVE_TYPED_OPERATION_DEFINITION_ID)
 
         async def capture() -> str:
-            result = await asyncio.to_thread(resolve_typed_bindings, request.payload, context.authority_operation)
+            result = await asyncio.to_thread(
+                resolve_typed_bindings, request.payload, self._factory, context.authority_operation
+            )
             ref = await context.operands.put(result, written_at=now())
             await context.events.effect(OperationEffect.NONE)
             return ref
@@ -198,7 +204,7 @@ class ModeloReadinessSummaryExecutor:
         return await await_cancellation_complete(capture(), task_name="modelo-readiness-summary")
 
 
-def build_modelo_bindings_resolve_typed_definition() -> OperationDefinition:
+def build_modelo_bindings_resolve_typed_definition(factory: ModeloQueryReadPortsFactory) -> OperationDefinition:
     """Define the validated typed binding preview."""
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
@@ -207,7 +213,7 @@ def build_modelo_bindings_resolve_typed_definition() -> OperationDefinition:
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=ModeloBindingsResolveTypedProjection,
         executor_type=ModeloBindingsResolveTypedExecutor,
-        build=ModeloBindingsResolveTypedExecutor,
+        build=lambda: ModeloBindingsResolveTypedExecutor(factory),
         capabilities=modelo_query_read_capabilities(sensitive=True),
     )
 

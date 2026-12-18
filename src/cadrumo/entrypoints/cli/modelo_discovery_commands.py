@@ -14,6 +14,7 @@ from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from ...application import reference_catalogue as catalogue
 from ...application.modelo.query_read_contracts import (
     ModeloBindingOverride,
+    ModeloBindingResolvedRowV1,
     ModeloBindingRowV1,
     ModeloBindingsListRequest,
     ModeloBindingsResolveProjection,
@@ -487,6 +488,7 @@ def bindings_resolve(
         period=report.period,
         override_count=report.override_count,
         binding_count=report.binding_count,
+        calculation=report.calculation,
         bindings=_binding_preview_rows(report),
     )
     lines = [
@@ -498,7 +500,8 @@ def bindings_resolve(
         f"period\t{report.period}",
         f"override_count\t{report.override_count}",
         f"binding_count\t{report.binding_count}",
-        "binding_id\tsource\treadiness\toverride",
+        f"calculation\t{report.calculation.calculation_revision_id if report.calculation is not None else '-'}",
+        "binding_id\tsource\treadiness\tcalculated\toverride",
     ]
     for row in report.bindings:
         _append_binding_preview_text(row, lines)
@@ -645,6 +648,8 @@ def _binding_preview_rows(report: ModeloBindingsResolveProjection) -> list[Bindi
                 CLAVES_LOCALE_DISPONIBILIDAD_POR_ORIGEN_VINCULACION_LOCALE_KEYS[BindingSourceKind(row.source)]
             ),
             typed_enum=row.typed_enum,
+            calculated=row.calculated,
+            calculated_row_count=row.calculated_row_count,
             override=row.override,
             legal_refs=row.legal_refs,
             source_refs=row.source_refs,
@@ -654,8 +659,8 @@ def _binding_preview_rows(report: ModeloBindingsResolveProjection) -> list[Bindi
     ]
 
 
-def _append_binding_preview_text(row: ModeloBindingRowV1, lines: list[str]) -> None:
-    """Append the established readiness and override rows."""
+def _append_binding_preview_text(row: ModeloBindingResolvedRowV1, lines: list[str]) -> None:
+    """Append one binding's readiness, stored calculated value and override."""
     readiness = tr(CLAVES_LOCALE_DISPONIBILIDAD_POR_ORIGEN_VINCULACION_LOCALE_KEYS[BindingSourceKind(row.source)])
     lines.append(
         "\t".join(
@@ -663,6 +668,7 @@ def _append_binding_preview_text(row: ModeloBindingRowV1, lines: list[str]) -> N
                 row.binding_id,
                 row.source,
                 readiness,
+                row.calculated.value if row.calculated is not None else "-",
                 row.override or "-",
             )
         )

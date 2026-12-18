@@ -68,9 +68,11 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..state_projection import build_modelo_readiness_reports
 from ..state_projection_models import ModeloReadinessRequest, ProjectionModeloReadiness
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .binding_calculated_values import StoredBindingValues, stored_binding_values
 from .binding_readiness import profile_resolvable_binding_ids
 from .data_inventory import data_inventory_checklist
 from .query_read_contracts import (
+    ModeloBindingResolvedRowV1,
     ModeloBindingRowV1,
     ModeloBindingsListProjection,
     ModeloBindingsListRequest,
@@ -229,10 +231,42 @@ def read_bindings_list(
     )
 
 
+def _stored_values(
+    payload: ModeloBindingsResolveRequest,
+    factory: ModeloQueryReadPortsFactory,
+    *,
+    revision_id: str,
+    operation: PinnedAuthorityOperation,
+) -> StoredBindingValues | None:
+    """Read what the profile's current calculation stored for the edition the preview lists."""
+    bucket_id = str(payload.profile_id)
+    ports = factory(bucket_id=bucket_id, operation=operation)
+    if ports.bucket_id != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    calculation_ports_for = ports.read_ports.calculation_ports_for
+    if calculation_ports_for is None:
+        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+    period = payload.period.to_period()
+    snapshot = operation.reading_snapshot(
+        payload.modelo, filing_year=period.filing_year, period=period.registry_token, on=payload.as_of
+    )
+    if snapshot.revision.id != revision_id:
+        return None
+    return stored_binding_values(
+        snapshot,
+        period=period,
+        ports=calculation_ports_for(bucket_id=bucket_id, operation=operation),
+        operation=operation,
+    )
+
+
 def read_modelo_bindings_resolve(
-    payload: ModeloBindingsResolveRequest, *, operation: PinnedAuthorityOperation
+    payload: ModeloBindingsResolveRequest,
+    factory: ModeloQueryReadPortsFactory,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloBindingsResolveProjection:
-    """Read the complete canonical unsaved binding preview once."""
+    """Read the unsaved binding preview and the values the current calculation stored."""
     report = registry_bindings_for_scope(
         payload.modelo, period=payload.period.to_period(), as_of=payload.as_of, operation=operation
     )
@@ -261,8 +295,12 @@ def read_modelo_bindings_resolve(
             ),
         )
     rows = tuple(
-        ModeloBindingRowV1.from_report_row(report, row, override=overrides.get(row.binding_id)) for row in report.rows
+        ModeloBindingResolvedRowV1.from_report_row(report, row, override=overrides.get(row.binding_id))
+        for row in report.rows
     )
+    stored = _stored_values(payload, factory, revision_id=report.revision, operation=operation)
+    if stored is not None:
+        rows = tuple(stored.on_row(row) for row in rows)
     return ModeloBindingsResolveProjection(
         authority_generation=operation.generation.logical_generation,
         profile_id=payload.profile_id,
@@ -272,6 +310,7 @@ def read_modelo_bindings_resolve(
         period=report.period,
         override_count=len(overrides),
         binding_count=len(rows),
+        calculation=None if stored is None else stored.calculation(),
         bindings=rows,
     )
 
@@ -360,6 +399,10 @@ class ModeloBindingsListExecutor:
 class ModeloBindingsResolveExecutor:
     """Capture a temporary exact-scope binding preview."""
 
+    def __init__(self, factory: ModeloQueryReadPortsFactory) -> None:
+        """Bind a profile-specific reader of the stored calculation."""
+        self._factory = factory
+
     async def execute(
         self, request: OperationRequest[ModeloBindingsResolveRequest], context: OperationExecutorContext
     ) -> str:
@@ -371,7 +414,10 @@ class ModeloBindingsResolveExecutor:
 
         async def capture() -> str:
             result = await asyncio.to_thread(
-                read_modelo_bindings_resolve, request.payload, operation=context.authority_operation
+                read_modelo_bindings_resolve,
+                request.payload,
+                self._factory,
+                operation=context.authority_operation,
             )
             ref = await context.operands.put(result, written_at=now())
             await context.events.effect(OperationEffect.NONE)
@@ -485,14 +531,14 @@ def build_modelo_bindings_list_definition() -> OperationDefinition:
     )
 
 
-def build_modelo_bindings_resolve_definition() -> OperationDefinition:
+def build_modelo_bindings_resolve_definition(factory: ModeloQueryReadPortsFactory) -> OperationDefinition:
     """Define the unsaved binding preview operation."""
     return _read_definition(
         MODELO_BINDINGS_RESOLVE_OPERATION_DEFINITION_ID,
         ModeloBindingsResolveRequest,
         ModeloBindingsResolveProjection,
         ModeloBindingsResolveExecutor,
-        ModeloBindingsResolveExecutor,
+        lambda: ModeloBindingsResolveExecutor(factory),
         sensitive=True,
     )
 

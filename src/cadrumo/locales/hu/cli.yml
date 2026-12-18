@@ -247,41 +247,12 @@ cli:
           szolgáltatásnyújtás. A teljesítési hely szabályai eltérnek, ezért ha a dokumentum
           nem jelöli, a kezelés eldöntetlen marad.
         confirm_taxable_base_help: Írd felül a kinyert adóalapot.
-        consent:
-          bytes_unrecallable: 'A hozzájárulás visszavonása megállítja a további küldést.
-            A már elküldött bájtokat nem hívja vissza: ez a program nem tudja azokat
-            a szolgáltatótól visszaszerezni vagy törölni.'
-          group_help: Tekintsd át, mi került gépen kívüli modellhez.
-          list_help: Sorold fel az összes gépen kívüli küldést és az azokból származó
-            fájlokat.
-          no_history: 'Egyetlen bizonyítékbájt sem hagyta el ezt a gépet: ehhez a
-            profilhoz nincs rögzített gépen kívüli továbbítás.'
-          part_help: 'Az előzmények melyik felét listázza: ``dispatches``, a gépen
-            kívülre beolvasásra küldött dokumentumokat, vagy ``artefacts``, az ezekből
-            készült beolvasásokat.'
         evidence_id_help: Bizonyíték azonosítója (pontos egyezés).
-        extract_acknowledge_off_host_help: Megerősítés arról, hogy a dokumentum ennél
-          az egy beolvasásnál elhagyja a gépet.
-        extract_acknowledge_without_provider: Az --acknowledge-off-host olyan továbbítást
-          erősít meg, amely nem történne meg. Add meg az --off-host-provider kapcsolót
-          is, vagy hagyd el a megerősítést.
         extract_attachment_id_help: A kapcsolt melléklet azonosítója, amelyből az
           adatokat ki kell nyerni (a --evidence-id alternatívája).
         extract_evidence_id_help: A beszerzési számla bizonylat azonosítója, amelyből
           az adatokat ki kell nyerni.
         extract_help: A számla PDF-mezőinek helyi kinyerése áttekinthető piszkozatba.
-        extract_off_host_needs_evidence_id: 'A gépen kívüli beolvasáshoz meg kell
-          adni az --evidence-id értéket: a hozzájárulás a dokumentum tartalmi lenyomatához
-          kötődik, amelyet a melléklet azonosítója nem hordoz.'
-        extract_off_host_provider_help: A dokumentum elküldése távoli modellnek a
-          helyi beolvasás helyett.
-        extract_off_host_unclassified: 'A gépen kívüli olvasás elutasítva: a hozzájárulási
-          kapu {outcome} értéket adott vissza, amelyhez ennek a parancsnak nincs szövege.
-          A fel nem ismert választ elutasításként kezeljük, hogy a bizonyítékok ne
-          hagyhassák el a gépet olyan döntés alapján, amelyet senki sem mondott ki.'
-        extract_provider_without_acknowledge: A dokumentum gépen kívüli beolvasása
-          a tartalmát harmadik félnek küldi el. Add hozzá az --acknowledge-off-host
-          kapcsolót ennek az egy beolvasásnak a megerősítéséhez.
         extract_reference_required: 'Add meg pontosan az egyiket: --evidence-id vagy
           --attachment-id.'
         extract_review_hint_message: Ez a kinyerés hozzávetőleges piszkozat, és a
@@ -2079,10 +2050,12 @@ cli:
           legfeljebb 512 karakter
         disagreements_help: Listázd egy bevallás elfogadott eltéréseit, érvényeseket
           és visszavontakat, azzal a változattal, amelyen mindegyik tárolva van.
-        discard_help: Bevallás megjelölése elvetettként (az állapotváltás megmarad
-          az ellenőrzési naplóban).
-        discard_requires_yes: 'Az eldobás auditálható állapotváltás. Futtasd újra:
-          `aeat app modelo work discard %{work_unit_id} --yes` a megerősítéshez.'
+        discard_help: Bevallás megjelölése elvetettként (az ellenőrzési naplóban megmarad,
+          és ugyanarra az időszakra létrehozhatsz másikat).
+        discard_requires_yes: 'Az elvetett bevallás már nem módosítható és nem állítható
+          vissza, de az ellenőrzési naplóban megmarad, és ugyanarra az időszakra létrehozhatsz
+          másikat. A megerősítéshez futtasd újra: `aeat app modelo work discard %{work_unit_id}
+          --yes`.'
         discard_yes_help: Az eldobási művelet explicit megerősítése.
         document_format_help: 'A számítási jelentés dokumentumformátuma: `csv`, vagy
           `pdf` az aláírt számítási összesítőhöz (a nem kötelező `pdf` kiegészítő
@@ -2474,7 +2447,7 @@ cli:
           továbbra is őriz minden értéket.
         status_calculate_summary: Ez az aktív bevallás kiszámítható.
         status_discarded_summary: Ez a bevallás el van vetve, ezért a számítás nem
-          érhető el.
+          érhető el. Ugyanarra az időszakra létrehozhatsz másikat.
         status_help: Egy bevallás metaadatainak megjelenítése.
         trusted_key_help: Megbízható Ed25519 nyilvános kulcs (64 hexadecimális karakter),
           amelyet más csatornán kapott; az összesítőt ezzel kell aláírni.
@@ -4670,13 +4643,6 @@ cli:
         nem lép kapcsolatba az AEAT-tal.
       show_suppressed_help: Elnyomott bejegyzések megjelenítése is a naptárban.
       support:
-        above_ceiling: Ez az időszak %{ceiling} utáni, ami a legkésőbbi támogatott
-          bevallási év. Nem támogatott, ami nem jelenti, hogy nincs teendőd.
-        below_floor: Ez az időszak %{floor} előtti, ami a legkorábbi támogatott bevallási
-          év. Nem támogatott, ami nem jelenti, hogy nincs teendőd.
-        partial: Az időszak egy része kívül esik a támogatott bevallási éveken; ezekben
-          az években azért nem látsz kötelezettséget, mert nem támogatottak, nem azért,
-          mert nincs teendőd.
         projected: A %{horizon} utáni bevallási éveknek még nincs saját közzétett
           nyomtatványa; a határidőket a legutóbbiból becsüljük, ezeket kiszámolhatod,
           de nem nyújthatod be.

@@ -686,12 +686,7 @@
 "application.ledger.evidence.label_reading.no_model_selected.other": "Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék által nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt, majd olvasd be újra a dokumentumot, vagy töltsd ki magad.",
 "application.ledger.evidence.label_reading.reader_unavailable.one": "Az automatikus olvasó nem tudott elindulni, ezért a címkék által nem lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket a mezőket.",
 "application.ledger.evidence.label_reading.reader_unavailable.other": "Az automatikus olvasó nem tudott elindulni, ezért a címkék által nem lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket a mezőket.",
-"application.ledger.evidence.next_step.authorise_off_host": "Engedélyezd, hogy a dokumentumot a gépeden kívül olvassák be",
-"application.ledger.evidence.next_step.authorise_off_host_unavailable": "A gépeden kívüli olvasás engedélyezése itt még nem érhető el. A besorolási sorral érkezik majd.",
 "application.ledger.evidence.next_step.choose_reading_model": "Olvasómodell kiválasztása",
-"application.ledger.evidence.next_step.resolve_off_host_consent": "Válaszd ki, hogyan olvassuk be ezt a dokumentumot",
-"application.ledger.evidence.next_step.switch_to_local_lane": "Válts a gépeden futó modellre",
-"application.ledger.evidence.next_step.switch_to_local_lane_unavailable": "Válassz a gépeden futó modellt az ügynök modellválasztójában.",
 "application.ledger.evidence.structured.fact.currency": "Pénznem",
 "application.ledger.evidence.structured.fact.customer_name": "Vevő",
 "application.ledger.evidence.structured.fact.customer_tax_id": "Vevő adóazonosítója",
@@ -1664,7 +1659,7 @@
 "application.modelo.errors.m210_ledger_source_requires_modelo_210": "A Modelo 210 nyilvántartás-módja csak Modelo 210 bevallásokon használható.",
 "application.modelo.errors.m210_ledger_source_selection_required": "A Modelo 210 nyilvántartás-módjához hivatalos tipo-renta kódot kell kiválasztani módosítás nélkül.",
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "A Modelo 210 %{official_tipo_renta_code} hivatalos tipo-renta kódjához a %{expected_tipo_renta} képletérték szükséges; kapott érték: %{tipo_renta}.",
-"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "A Modelo 303 nyomtatvány bevallási bizonyítéka nem felelt meg az érvényesítésnek: a %{period} időszak a(z) %{filing_year} év utolsó elszámolási időszaka, és megköveteli a Modelo 390 nyomtatvány alkalmazhatósági nyilatkozatát. Futtasd a következő parancsot a rögzítéséhez: `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at IDOBELYEG`, majd próbáld újra a számítást.",
+"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "A(z) %{filing_year}. év %{period} időszaka az év utolsó időszaka, és a Modelo 303 ebben kérdezi meg, hogy mentesülsz-e a Modelo 390 alól. Hiányzik a megerősítésed, hogy nem mentesülsz: rögzítsd az időszak lezárulta után, majd számolj újra. Ha mentesülsz, ez az időszak itt még nem számítható ki.",
 "application.modelo.errors.m303_filing_evidence_invalid": "A Modelo 303 bevallási példányának bizonyítéka nem felelt meg az ellenőrzésnek.",
 "application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Hiányzik a válaszod arra, hogy ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás kiszámításakor: --joint-return-elected, ha igen, --no-joint-return-elected, ha nem.",
 "application.modelo.errors.m349_operator_rows_required": "Ennek az időszaknak a főkönyvében Közösségen belüli ügyletek vannak a Modelo 349 partnersorai nélkül; add hozzá őket a számítás előtt.",
@@ -1741,12 +1736,11 @@
 "application.modelo.errors.work_period_token_unrecognised": "A --period '%{token}' nem felismerhető. Add meg külön: --year %{year}, és használj időszak-tokent, például 0A, 1T vagy 01.",
 "application.modelo.errors.work_registry_revision_not_law_selected": "A kért %{requested_revision} nyilvántartási változat nem az a változat, amelyet a jogszabály ehhez a bevalláshoz meghatároz, az pedig a %{law_revision}. Az időszak és a változat összerendelését jogszabály rögzíti, ezért nem írható felül. Hozd létre újra a munkaegységet a --revision nélkül, hogy a jogszabály szerinti változat érvényesüljön.",
 "application.modelo.errors.work_unit_already_discarded": "A bevallás már el van vetve.",
-"application.modelo.errors.work_unit_create_discarded": "Ezt a bevallási célt elvetették. Az ismételt létrehozás ugyanazt az elvetett bevallást adja vissza, így nem folytatható.",
 "application.modelo.errors.work_unit_create_superseded_modelo": "A Modelo %{modelo} már nem nyújtható be, mert a Modelo %{superseded_by} váltotta fel. Semmi sem jött létre; nyisd meg a bevallást a Modelo %{superseded_by} esetében.",
 "application.modelo.errors.work_unit_discarded_cannot_calculate": "A(z) %{work_unit_id} bevallás állapota %{work_unit_state}, ezért nem számítható.",
 "application.modelo.errors.work_unit_discarded_cannot_import": "A(z) %{work_unit_id} bevallás állapota %{work_unit_state}, ezért nem importálható.",
 "application.modelo.errors.work_unit_filing_year_period_mismatch": "A(z) %{filing_year} adóév nem egyezik a(z) %{period} időszak %{period_year} adóévével.",
-"application.modelo.errors.work_unit_mutation_refused": "A bevallás el van vetve, és ugyanannak a bevallási célnak az újbóli létrehozása elutasításra kerül új bevallás helyett.",
+"application.modelo.errors.work_unit_mutation_refused": "A bevallás el van vetve, és már nem módosítható. Hozz létre új bevallást ugyanarra az időszakra: az elvetett helyébe lép, amely az ellenőrzési naplóban megmarad.",
 "application.modelo.errors.work_unit_not_found": "Nem található nyomtatvány-bevallás ezzel az azonosítóval: %{work_unit_id}.",
 "application.modelo.errors.work_unit_revision_divergence": "A(z) %{work_unit_id} bevallás a nyomtatványdefiníciók %{work_unit_revision} változatával jött létre, de a(z) %{modelo} %{period} %{filing_year} nyomtatványra jogszabály szerint most a(z) %{law_revision} változat érvényes. Hozd létre újra a bevallást a jelenlegi változat használatához.",
 "application.modelo.errors.workflow_gate_no_pending_obligation": "Nincs függőben lévő benyújtási kötelezettség ehhez a nyomtatványhoz/időszakhoz az aktuális dátumon (az AEAT benyújtási kötelezettségi ablaka nincs nyitva). A fichero-exporthoz nem szükséges ez a lépés: exportáld az ellenőrzött, teljes számítást az 'aeat app modelo export' paranccsal; ez a helyi befejezési pont. A 'aeat app modelo work file' az opcionális lépés, amely a bevallást benyújtottként rögzíti, amikor a kötelezettségi ablak nyitva van.",
@@ -2791,5 +2785,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e69989c9c9a62aacda5a17d67557c7d58fa164c3ab04d4e8346649260a139809"
+"source_sha256": "4ad3db1b44ba91fab65b49a57fa649b90faf856d574d00f12a244caeaebe2222"
 }

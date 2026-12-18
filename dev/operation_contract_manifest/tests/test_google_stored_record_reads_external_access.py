@@ -1,4 +1,4 @@
-"""The two Google stored-record reads serve any session; every other Google leaf takes a person's, on any frontend."""
+"""Every Google configuration leaf serves a sign-in and an enrolled key alike, on any frontend."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ _STORED_RECORD_READS: tuple[tuple[str, contracts.GoogleConfigurationRequest], ..
     (contracts.GOOGLE_FOLDER_VIEW_OPERATION_DEFINITION_ID, contracts.GoogleFolderViewRequest(profile_id=_PROFILE)),
     (contracts.GOOGLE_STATUS_OPERATION_DEFINITION_ID, contracts.GoogleStatusRequest(profile_id=_PROFILE)),
 )
-_PERSON_LEAVES: tuple[tuple[str, contracts.GoogleConfigurationRequest], ...] = (
+_ACTING_LEAVES: tuple[tuple[str, contracts.GoogleConfigurationRequest], ...] = (
     (
         contracts.GOOGLE_FOLDER_ORGANIZE_OPERATION_DEFINITION_ID,
         contracts.GoogleFolderOrganizeRequest(profile_id=_PROFILE),
@@ -258,15 +258,12 @@ def test_a_stored_record_read_is_admitted_under_the_sign_in_and_under_an_enrolle
 
 
 @pytest.mark.parametrize("frontend", list(OperationFrontendProjection))
-@pytest.mark.parametrize(("definition_id", "payload"), _PERSON_LEAVES)
-def test_every_other_google_leaf_takes_the_persons_session_and_refuses_an_enrolled_key_on_every_frontend(
+@pytest.mark.parametrize(("definition_id", "payload"), _ACTING_LEAVES)
+def test_every_other_google_leaf_is_admitted_under_the_sign_in_and_under_an_enrolled_key_on_every_frontend(
     definition_id: str, payload: contracts.GoogleConfigurationRequest, frontend: OperationFrontendProjection
 ) -> None:
-    assert _decision(definition_id, payload, frontend=frontend, kind=SessionKind.API_KEY) == AccessDenied(
-        code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
-    )
-    # The sign-in session is of the human kind on every frontend.
-    assert isinstance(_decision(definition_id, payload, frontend=frontend, kind=SessionKind.HUMAN), AccessAllowed)
+    for kind in (SessionKind.API_KEY, SessionKind.HUMAN):
+        assert isinstance(_decision(definition_id, payload, frontend=frontend, kind=kind), AccessAllowed)
 
 
 def _receipt(definition_id: str) -> tuple[OperationIdentity, OperationTerminalReceipt]:
@@ -371,7 +368,7 @@ def test_only_the_stored_record_reads_resolve_no_commit_door_and_declare_a_read(
         for frontend in (_CLI, _MCP):
             assert AccessAction.COMMIT not in _submission_actions(definition_id, payload, frontend)
         assert registration.contract.permitted_effects == reading
-    for definition_id, payload in _PERSON_LEAVES:
+    for definition_id, payload in _ACTING_LEAVES:
         _registry, registration = _registered(definition_id)
         assert AccessAction.COMMIT in _submission_actions(definition_id, payload, _CLI)
         assert registration.contract.permitted_effects == frozenset(OperationEffect)
@@ -387,7 +384,7 @@ def test_a_stored_record_read_is_admitted_on_mcp_for_a_session_whose_scope_holds
     assert isinstance(decision, AccessAllowed)
 
 
-@pytest.mark.parametrize(("definition_id", "payload"), _PERSON_LEAVES)
+@pytest.mark.parametrize(("definition_id", "payload"), _ACTING_LEAVES)
 def test_every_other_google_leaf_is_refused_at_submission_without_the_commit_it_can_reach(
     definition_id: str, payload: contracts.GoogleConfigurationRequest
 ) -> None:
@@ -416,7 +413,7 @@ def test_a_stored_record_read_is_admitted_at_submission_on_the_read_only_local_s
 
 
 def test_the_read_only_local_surface_still_refuses_a_google_leaf_that_is_not_a_stored_record_read() -> None:
-    definition_id, payload = _PERSON_LEAVES[-1]
+    definition_id, payload = _ACTING_LEAVES[-1]
     assert definition_id == contracts.GOOGLE_PROBE_OPERATION_DEFINITION_ID
 
     decision = _decision(

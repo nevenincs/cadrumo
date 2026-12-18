@@ -20,7 +20,6 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
@@ -30,9 +29,6 @@ from .evidence_followup_contracts import (
     LedgerEvidenceAttachmentViewExecutionResult,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListExecutionResult,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewListExecutionResult,
     LedgerEvidenceReviewListProjection,
@@ -45,7 +41,6 @@ from .evidence_followup_contracts import (
 from .evidence_followup_operation import (
     LedgerEvidenceAttachmentQueueExecutor,
     LedgerEvidenceAttachmentViewExecutor,
-    LedgerEvidenceConsentListExecutor,
     LedgerEvidenceReviewListExecutor,
     LedgerEvidenceReviewSummaryExecutor,
     LedgerEvidenceReviewViewExecutor,
@@ -92,13 +87,6 @@ def build_ledger_evidence_followup_definitions(
             result_type=LedgerEvidenceAttachmentViewExecutionResult,
             executor_type=LedgerEvidenceAttachmentViewExecutor,
             build=lambda: LedgerEvidenceAttachmentViewExecutor(ports),
-        ),
-        _build_definition(
-            definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
-            request_type=LedgerEvidenceConsentListRequest,
-            result_type=LedgerEvidenceConsentListExecutionResult,
-            executor_type=LedgerEvidenceConsentListExecutor,
-            build=lambda: LedgerEvidenceConsentListExecutor(ports),
         ),
         _build_definition(
             definition_id=LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
@@ -173,16 +161,6 @@ def project_attachment_view_result(result: BaseModel, receipt: OperationTerminal
         receipt,
         expected_type=LedgerEvidenceAttachmentViewExecutionResult,
         definition_id=LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    )
-
-
-def project_consent_list_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
-    """Project the consent survey only under its exact terminal receipt."""
-    return _project_result(
-        result,
-        receipt,
-        expected_type=LedgerEvidenceConsentListExecutionResult,
-        definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     )
 
 
@@ -273,12 +251,11 @@ def build_ledger_evidence_followup_registrations(
     expected = (
         LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-        LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     )
     if len(by_id) != len(definitions) or set(by_id) != set(expected):
-        raise ValueError("follow-up registration requires the exact five read definitions")
+        raise ValueError("follow-up registration requires the exact four read definitions")
     return (
         _registration(
             by_id[expected[0]],
@@ -294,18 +271,12 @@ def build_ledger_evidence_followup_registrations(
         ),
         _registration(
             by_id[expected[2]],
-            request_type=LedgerEvidenceConsentListRequest,
-            result_type=LedgerEvidenceConsentListProjection,
-            projector=project_consent_list_result,
-        ),
-        _registration(
-            by_id[expected[3]],
             request_type=LedgerEvidenceReviewListRequest,
             result_type=LedgerEvidenceReviewListProjection,
             projector=project_review_list_result,
         ),
         _registration(
-            by_id[expected[4]],
+            by_id[expected[3]],
             request_type=LedgerEvidenceReviewViewRequest,
             result_type=LedgerEvidenceReviewViewProjection,
             result_schema_version=2,
@@ -321,7 +292,6 @@ __all__ = [
     "build_ledger_evidence_review_summary_registration",
     "project_attachment_queue_result",
     "project_attachment_view_result",
-    "project_consent_list_result",
     "project_review_list_result",
     "project_review_summary_result",
     "project_review_view_result",

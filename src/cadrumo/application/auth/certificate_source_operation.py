@@ -192,7 +192,7 @@ def build_certificate_source_check_definition(ports: CertificateSourceOperationP
 def resolve_certificate_source_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require exact-profile human authority and fresh result disclosure."""
+    """Require exact-profile authority and fresh result disclosure."""
     payload, mutation = _require_certificate_source_access_request(request, context)
     actions = _require_certificate_source_action(context, mutation=mutation)
     disclosures = _certificate_source_disclosures(request, context)
@@ -217,7 +217,6 @@ def resolve_certificate_source_access(
             published_authority=context.published_authority,
             provider=Availability.NOT_REQUIRED,
             transaction_authority_required=False,
-            requires_human=True,
         ),
     )
 

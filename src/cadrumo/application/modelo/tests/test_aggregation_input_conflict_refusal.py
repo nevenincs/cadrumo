@@ -306,8 +306,11 @@ def test_a_missing_calculation_revision_keeps_the_door_its_raise_site_chose() ->
         evidence_id="modelo.work.verify.calculation_revision.addressing",
         evidence_values={"work_unit_state": "descartado"},
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+        action_argument_values={"modelo": "130", "year": 2026, "period": "1T"},
     )
     refused = CalculationRevisionNotFoundError(precondition_failure=failure)
 
     assert refused.terminal_precondition_verdict == failure.verdict
-    assert refused.terminal_precondition_verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
+    action = refused.terminal_precondition_verdict.action
+    assert action is not None
+    assert action.action_id == "operator.modelo.work.create"

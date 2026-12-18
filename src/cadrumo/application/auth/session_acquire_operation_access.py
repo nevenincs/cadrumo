@@ -44,7 +44,6 @@ _SESSION_ACQUIRE_ACCESS = OperationAccessProfile(
     result_categories=frozenset({DisclosureCategory.PROFILE_VALUES}),
     result_schema=OperationResultSchemaPin.DEFINITION_RESULT,
     period_scope=OperationPeriodScope.PERIOD_INDEPENDENT,
-    requires_human=False,
     provider=Availability.NOT_REQUIRED,
 )
 """One committing run over the accessing profile, open to an agent inside the signed-in profile.

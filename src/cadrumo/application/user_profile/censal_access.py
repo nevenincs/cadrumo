@@ -38,7 +38,6 @@ def bind_whole_profile_censal_access(
             result_categories=frozenset({DisclosureCategory.PROFILE_VALUES}),
             result_schema=OperationResultSchemaPin.REGISTERED,
             period_scope=OperationPeriodScope.WHOLE_PROFILE,
-            requires_human=False,
             provider=provider,
         ),
         definition_id=request.definition_id,

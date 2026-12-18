@@ -237,7 +237,7 @@ test("dismissing a settled job puts it away and says its proposals were not appl
   );
 });
 
-test("a consent failure offers to authorise the job's lane for the time chosen, or a local model", async ({
+test("a job stored with consent failures shows their cause and offers only asking again", async ({
   page,
 }) => {
   await open(page, "consent");
@@ -250,39 +250,8 @@ test("a consent failure offers to authorise the job's lane for the time chosen, 
       count: 2,
     }),
   );
-  await expect(
-    shown.locator(".ledger-consent-switch_to_local_lane"),
-  ).toHaveText(label("desktop.background_tasks.switch_local"));
-  await shown.locator(".ledger-consent-authorise_off_host").click();
-  await shown
-    .getByRole("group", {
-      name: label("desktop.background_tasks.consent_scope_prompt"),
-    })
-    .getByRole("button", {
-      name: label("desktop.background_tasks.consent_scope.once"),
-    })
-    .click();
-  await expect(shown.locator("[data-notice=changed]")).toHaveText(
-    label("desktop.background_tasks.outcome.authorised"),
-  );
-  const sent = await page.evaluate(() =>
-    window.__scenarioLedger!.requests("ledger.classify.job.authorise"),
-  );
-  expect(sent).toEqual([
-    {
-      job_id: job,
-      expected_revision: 3,
-      consent: {
-        scope: "once",
-        provider_id: "fixture-cloud",
-        connection: "api",
-        model: "fixture-large",
-      },
-    },
-  ]);
-  await expect
-    .poll(() => page.evaluate(() => window.__scenarioBackgroundTasks!.runs()))
-    .toEqual([job]);
+  await expect(shown.locator("[class*=ledger-consent-]")).toHaveCount(0);
+  await expect(shown.locator("[data-action=retry]")).toBeVisible();
 });
 
 test.describe("the Libro grid", () => {

@@ -15,10 +15,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.application.modelo.work_lifecycle import discard_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
-from cadrumo.application.operator_actions.served_actions import NO_RECOVERY_WORDS_LOCALE_KEYS
 from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
-from cadrumo.core.i18n.render import tr
-from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
@@ -61,6 +58,21 @@ def _notice(output: str, code: str) -> dict[str, object]:
     )
 
 
+def _replacement_arguments() -> dict[str, str | int]:
+    """The filing target the replacement of the discarded unit is created for."""
+    return {"modelo": "130", "year": SCENARIO_FILING_YEAR, "period": "1T"}
+
+
+def _assert_names_the_replacement(action: dict[str, object]) -> None:
+    """The served action creates the unit that replaces the discarded one, with nothing left to fill in."""
+    reference = cast(dict[str, object], action["action"])
+    assert reference["action_id"] == "operator.modelo.work.create", action
+    assert reference["target_command_key"] == "modelo.work.create", action
+    bindings = cast(list[dict[str, object]], action["argument_bindings"])
+    assert {item["argument_name"]: item["value"] for item in bindings} == _replacement_arguments()
+    assert {item["status"] for item in bindings} == {"resolved"}
+
+
 def _discarded_work_evidence(work_unit_id: str) -> dict[str, str | int]:
     """Return the persisted facts shared by every discarded-state refusal."""
     return {
@@ -73,7 +85,7 @@ def _discarded_work_evidence(work_unit_id: str) -> dict[str, str | int]:
     }
 
 
-def _assert_terminal_refusal(
+def _assert_replacement_refusal(
     result: Result,
     *,
     command: str,
@@ -81,7 +93,7 @@ def _assert_terminal_refusal(
     evidence_id: str,
     work_unit_id: str,
 ) -> dict[str, object]:
-    """Prove the real CLI preserved the application terminal verdict on the wire."""
+    """Prove the real CLI preserved the application verdict on the wire."""
     exit_code = result.exit_code
     stdout = result.stdout
     stderr = result.stderr
@@ -93,27 +105,16 @@ def _assert_terminal_refusal(
     error = cast(dict[str, object], document["error"])
     assert "suggestion" not in error
     action = cast(dict[str, object], error["action"])
-    # The terminal outcome is said in the catalogue's sentence, in the language the command answered in.
-    language = str(action["no_recovery_words_language"])
-    assert language in _LOCALES
-    assert action == {
-        "failed_condition_id": failed_condition_id,
-        "evidence": [
-            {
-                "condition_id": failed_condition_id,
-                "evidence_id": evidence_id,
-                "provenance": "persisted_state",
-                "values": _discarded_work_evidence(work_unit_id),
-            },
-        ],
-        "action": None,
-        "argument_bindings": [],
-        "missing_argument_names": [],
-        "conditionality": "not_applicable",
-        "no_recovery_outcome": "terminal",
-        "no_recovery_words": tr(NO_RECOVERY_WORDS_LOCALE_KEYS[NoRecoveryOutcome.TERMINAL], locale=language),
-        "no_recovery_words_language": language,
-    }
+    assert action["failed_condition_id"] == failed_condition_id
+    evidence = cast(list[dict[str, object]], action["evidence"])
+    assert [(item["condition_id"], item["evidence_id"], item["provenance"]) for item in evidence] == [
+        (failed_condition_id, evidence_id, "persisted_state")
+    ]
+    values = cast(dict[str, object], evidence[0]["values"])
+    assert _discarded_work_evidence(work_unit_id).items() <= values.items()
+    assert action["missing_argument_names"] == []
+    assert action["no_recovery_outcome"] is None
+    _assert_names_the_replacement(action)
     return document
 
 
@@ -220,8 +221,8 @@ def test_work_list_and_status_resolve_canonical_actions_with_localized_messages(
     assert len(rendered_messages) == len(_LOCALES) * 2
 
 
-def test_discarded_work_status_exposes_terminal_state_without_calculate_action() -> None:
-    """A discarded unit has an explicit closed continuation and real calculate refusal."""
+def test_discarded_work_status_names_its_replacement_instead_of_calculating() -> None:
+    """A discarded unit points at the creation of its replacement and refuses calculation."""
     create_modelo_operator_profile()
     work_unit_id = create_m130_work_unit()
 
@@ -230,16 +231,12 @@ def test_discarded_work_status_exposes_terminal_state_without_calculate_action()
     status = invoke_modelo_scenario_cli(["--format", "json", "app", "modelo", "work", "status", work_unit_id])
     assert status.exit_code == 0, status.output
     notice = _notice(status.output, "modelo.work.status.action_unavailable")
-    assert notice["action"] is None
-    assert notice["context"] == {
-        "continuation_outcome": "terminal",
-        "work_unit_id": work_unit_id,
-        "work_unit_state": "descartado",
-    }
+    _assert_names_the_replacement(cast(dict[str, object], notice["action"]))
+    assert cast(dict[str, object], notice["context"])["work_unit_state"] == "descartado"
     assert "aeat " not in str(notice["message"]).lower()
 
     calculate = invoke_modelo_scenario_cli(["--format", "json", "app", "modelo", "work", "calculate", work_unit_id])
-    _assert_terminal_refusal(
+    _assert_replacement_refusal(
         calculate,
         command="modelo.work.calculate",
         failed_condition_id="modelo.work.calculate.lifecycle.active",
@@ -248,8 +245,8 @@ def test_discarded_work_status_exposes_terminal_state_without_calculate_action()
     )
 
 
-def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() -> None:
-    """Every rejected discarded-state verb retains facts and terminal outcome on its real transport."""
+def test_discarded_work_transport_guards_preserve_schema_and_state_until_it_is_replaced() -> None:
+    """Every verb refused on a discarded unit names its replacement, which creating the target again opens."""
     create_modelo_operator_profile()
     work_unit_id = create_m130_work_unit()
     _seed_discarded_work(work_unit_id)
@@ -280,7 +277,9 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
         status_result = cast(dict[str, object], status_document["result"])
         assert status_result["work_unit_id"] == work_unit_id
         assert status_result["state"] == "descartado"
-        assert _notice(status.output, "modelo.work.status.action_unavailable")["action"] is None
+        _assert_names_the_replacement(
+            cast(dict[str, object], _notice(status.output, "modelo.work.status.action_unavailable")["action"])
+        )
 
         history = invoke_modelo_scenario_cli(
             [
@@ -313,7 +312,7 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
                 locale,
             ],
         )
-        calculate_document = _assert_terminal_refusal(
+        calculate_document = _assert_replacement_refusal(
             calculate,
             command="modelo.work.calculate",
             failed_condition_id="modelo.work.calculate.lifecycle.active",
@@ -322,27 +321,15 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
         )
         message = cast(str, cast(dict[str, object], calculate_document["error"])["message"])
         assert "aeat " not in message.lower()
-        assert "create" not in message.lower()
 
     calculate_natural = invoke_modelo_scenario_cli(
         ["--format", "json", "app", "modelo", "work", "calculate", *natural_target],
     )
-    _assert_terminal_refusal(
+    _assert_replacement_refusal(
         calculate_natural,
         command="modelo.work.calculate",
         failed_condition_id="modelo.work.calculate.lifecycle.active",
         evidence_id="modelo.work.calculate.lifecycle.observation",
-        work_unit_id=work_unit_id,
-    )
-
-    create_same_target = invoke_modelo_scenario_cli(
-        ["--format", "json", "app", "modelo", "work", "create", *natural_target],
-    )
-    _assert_terminal_refusal(
-        create_same_target,
-        command="modelo.work.create",
-        failed_condition_id="modelo.work.create.lifecycle.target_available",
-        evidence_id="modelo.work.create.lifecycle.observation",
         work_unit_id=work_unit_id,
     )
 
@@ -353,7 +340,7 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
         evidence_reference_id="discarded-state-observation",
         casilla_values="1=0.00",
     )
-    _assert_terminal_refusal(
+    _assert_replacement_refusal(
         imported,
         command="modelo.filing_record.import",
         failed_condition_id="modelo.filing_record.import.lifecycle.active",
@@ -369,3 +356,17 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
     assert final_result["name"] == initial_result["name"]
     assert final_result["updated_at"] == initial_result["updated_at"]
     assert "suggestion:" not in semantic_cli_output(imported)
+
+    replaced = invoke_modelo_scenario_cli(
+        ["--format", "json", "app", "modelo", "work", "create", *natural_target],
+    )
+    assert replaced.exit_code == 0, replaced.output
+    replacement = cast(dict[str, object], json.loads(replaced.output)["result"])
+    assert replacement["status"] == "created"
+    assert replacement["state"] == "borrador"
+    assert replacement["work_unit_id"] != work_unit_id
+    assert replacement["replaces_work_unit_id"] == work_unit_id
+
+    in_use = invoke_modelo_scenario_cli(["--format", "json", "app", "modelo", "work", "status", *natural_target])
+    assert in_use.exit_code == 0, in_use.output
+    assert json.loads(in_use.output)["result"]["work_unit_id"] == replacement["work_unit_id"]

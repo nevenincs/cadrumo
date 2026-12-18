@@ -102,7 +102,6 @@ def test_resolver_pins_profile_human_policy_and_disclosure_category(definition_i
             published_authority=Availability.AVAILABLE,
         )
         resolved = resolve_operation_access(registry=registry, request=request, context=context)
-        assert resolved.policy.requires_human
         assert resolved.request.profile_id == profile_id
         assert resolved.request.period_independent
         assert {item.category for item in resolved.policy.disclosures} == (set() if category is None else {category})
@@ -168,7 +167,7 @@ def test_a_proposal_is_admitted_alike_on_every_frontend_for_the_exact_profile_an
         }
         for frontend, access in resolved.items():
             assert access.request.frontend is frontend and access.request.profile_id == profile_id
-            assert access.request.period_independent and not access.policy.requires_human
+            assert access.request.period_independent
             assert access.policy == resolved[OperationFrontendProjection.CLI].policy
             assert {item.category for item in access.policy.disclosures} == categories
     for frontend in OperationFrontendProjection:
@@ -273,5 +272,5 @@ def test_live_api_key_cannot_decline_a_reviewed_request() -> None:
         login_id="login-a",
     )
     assert authority.evaluate(registry=registry, request=resolved.request, policy=resolved.policy) == AccessDenied(
-        code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+        code=AccessDenialCode.PERSON_ACT_REQUIRED
     )

@@ -47,43 +47,6 @@ export type AttachmentSource =
   "LOCAL_FILE" | "GMAIL" | "GOOGLE_DRIVE" | "URL" | "INLINE";
 
 /**
- * One stored reading an off-host read made, and what its reference names.
- */
-export type CloudDerivedArtefactProjection = {
-  kind: "artefact";
-  evidence_reference: string;
-  reference_kind: EvidenceReferenceKind;
-  source_file_name: string | null;
-  provenance_stamp: string;
-  transport: string | null;
-  drafted_at: string;
-};
-
-/**
- * Which half of the consent history a page lists.
- *
- * `DISPATCHES` are the documents sent off this computer to be read;
- * `ARTEFACTS` are the stored readings an off-host read made, or whose reader
- * cannot be established.
- */
-export type ConsentHistoryPart = "dispatches" | "artefacts";
-
-/**
- * One document sent off this computer to be read, and what its address names.
- */
-export type ConsentedDispatchProjection = {
-  kind: "dispatch";
-  profile_bucket_id: string;
-  evidence_content_address: string;
-  reference_kind: EvidenceReferenceKind;
-  source_file_name: string | null;
-  provider: string;
-  model: string;
-  surface: string;
-  recorded_at: string;
-};
-
-/**
  * What a resolved evidence document actually is, by content.
  *
  * Members are ordered from most to least exactly readable. The three `XML_*`
@@ -117,12 +80,6 @@ export type EvidenceKindProposalV1 = {
  */
 export type EvidencePageMediaType =
   "application/pdf" | "image/jpeg" | "image/png" | "application/xml";
-
-/**
- * What a draft's evidence reference names: an evidence record, or an
- * attachment no record keeps.
- */
-export type EvidenceReferenceKind = "evidence" | "attachment";
 
 /**
  * One fact a structured e-invoice states, under the served key of the word
@@ -307,33 +264,6 @@ export type LedgerEvidenceBatchSnapshot = {
   items: LedgerEvidenceBatchItemSnapshot[];
   unresolved: LedgerEvidenceUnresolvedSnapshot[];
   inference_pause: LedgerEvidenceInferencePauseSnapshot | null;
-};
-
-/**
- * One page of one half of a profile's consent history, newest first.
- *
- * A page reads a bounded run of stored rows, so it can hold fewer rows than
- * asked for, even none, while `next_cursor` names where reading continues.
- * `transmitted_bytes_are_unrecallable` is always `True`: a withdrawal stops
- * later reads but cannot recall what was sent.
- */
-export type LedgerEvidenceConsentListProjection = {
-  items: (ConsentedDispatchProjection | CloudDerivedArtefactProjection)[];
-  next_cursor: PageCursor | null;
-  profile_id: string;
-  part: ConsentHistoryPart;
-  transmitted_bytes_are_unrecallable: true;
-};
-
-/**
- * Private request for one page of one half of a profile's consent history,
- * newest first.
- */
-export type LedgerEvidenceConsentListRequest = {
-  limit?: PageLimit;
-  cursor?: PageCursor | null;
-  profile_id: string;
-  part?: ConsentHistoryPart;
 };
 
 /**
@@ -644,21 +574,7 @@ export type OperationNextStepV1 =
   | OperationOpenIvaWalletStepV1
   | OperationOpenIvaWalletOpeningBalanceStepV1
   | OperationChooseReadingModelStepV1
-  | OperationResolveOffHostConsentStepV1
   | OperationSignInGoogleStepV1;
-
-/**
- * One way to put an off-host consent refusal right, and the words that offer
- * it.
- *
- * `unavailable_words` is the sentence a surface shows when it has no door to
- * the remedy: it says where the person puts the refusal right instead.
- */
-export type OperationOffHostConsentRemedyV1 = {
-  kind: "authorise_off_host" | "switch_to_local_lane";
-  words: string;
-  unavailable_words: string;
-};
 
 /**
  * Record the opening IVA balance the period's carry reads, in the IVA balance
@@ -722,20 +638,6 @@ export type OperationOpenWorkStepV1 = {
 };
 
 /**
- * Resolve the refusal to send a document to an off-host model without consent.
- *
- * The person either authorises the off-host read for this document or switches
- * the role to a model that runs on this computer. Each remedy is typed so a
- * frontend offers the control it already knows for that kind; the backend
- * serves the words and keeps no say in how a surface presents them.
- */
-export type OperationResolveOffHostConsentStepV1 = {
-  kind: "resolve_off_host_consent";
-  words: string;
-  remedies: OperationOffHostConsentRemedyV1[];
-};
-
-/**
  * Sign the profile in with its Google account, which also creates the Drive
  * folder it publishes to.
  *
@@ -776,10 +678,6 @@ export type LedgerDocumentContracts = {
   "ledger.evidence.batch": {
     request: LedgerEvidenceBatchRequest;
     result: LedgerEvidenceBatchProjection;
-  };
-  "ledger.evidence.consent.list": {
-    request: LedgerEvidenceConsentListRequest;
-    result: LedgerEvidenceConsentListProjection;
   };
   "ledger.evidence.list": {
     request: LedgerEvidenceListRequest;
@@ -829,11 +727,6 @@ export type LedgerEvidenceAttachmentViewWindowRequest = Omit<
 export type LedgerEvidenceBatchWindowRequest = Omit<
   LedgerEvidenceBatchRequest,
   "profile_id" | "source_directory"
->;
-
-export type LedgerEvidenceConsentListWindowRequest = Omit<
-  LedgerEvidenceConsentListRequest,
-  "profile_id"
 >;
 
 export type LedgerEvidenceListWindowRequest = Omit<

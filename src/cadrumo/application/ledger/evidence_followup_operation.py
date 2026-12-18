@@ -38,21 +38,15 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .attachment_review import get_attachment_review_item, list_attachment_review_queue
 from .confirmation_block_words import served_block_reason_words
 from .confirmation_gate import ConfirmationBlocker, confirmation_blockers
-from .consent_history_part import ConsentHistoryPart
-from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, artefact_is_cloud_derived, off_host_transport
 from .country_vocabulary_advisory import CountryVocabularyAdvisory, country_vocabulary_advisory
 from .evidence_draft import unread_confirm_fields, withheld_confirm_fields
 from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     MAX_EVIDENCE_FOLLOWUP_READ_ROWS,
-    CloudDerivedArtefactProjection,
-    ConsentedDispatchProjection,
-    ConsentHistoryRowProjection,
     EvidenceConfirmPreconditionProjection,
     EvidenceReferenceKind,
     EvidenceReviewDirectionProjection,
@@ -65,9 +59,6 @@ from .evidence_followup_contracts import (
     LedgerEvidenceAttachmentViewExecutionResult,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListExecutionResult,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewListExecutionResult,
     LedgerEvidenceReviewListProjection,
@@ -263,9 +254,8 @@ def _page_document_facts(
 ) -> Mapping[str, _DocumentFacts]:
     """Learn, for one page's evidence references, what each names and whether it still waits for review.
 
-    A draft stays stored after its confirmation (the consent survey still
-    lists what an off-host read derived), so a reference a confirmation record
-    names no longer waits; the record is written by the confirm after the
+    A draft stays stored after its confirmation, so a reference a confirmation
+    record names no longer waits; the record is written by the confirm after the
     invoice, so a confirm that stopped between the two leaves its draft
     waiting, which is the safe side to err on. Attaching a document to a
     ledger movement is the person's own decision about it, and a document an
@@ -537,7 +527,6 @@ def _review_view_projection(
     country_advisory: CountryVocabularyAdvisoryProjection | None,
     *,
     nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None,
-    off_host_read_offered: bool,
 ) -> LedgerEvidenceReviewViewProjection:
     blockers = confirmation_blockers(draft)
     return LedgerEvidenceReviewViewProjection(
@@ -558,7 +547,6 @@ def _review_view_projection(
             declared_kind=stored.declared_kind, suggested_kind=draft.suggested_kind
         ),
         counterparty_nif_iva_prefix_country=nif_iva_prefix_country,
-        off_host_read_offered=off_host_read_offered,
         unread_fields=_unread_fields(stored, draft, blockers),
     )
 
@@ -602,114 +590,11 @@ def _read_review_view(
         _party_attribution_projection(party_advisory),
         _country_vocabulary_projection(country_advisory),
         nif_iva_prefix_country=_review_view_nif_iva_prefix_country(draft, operation),
-        off_host_read_offered=ports.off_host_read_askable(bucket_id=bucket_id, operation=operation),
     )
     if result.evidence_reference != payload.evidence_reference:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     known = known_party_names(ports.invoice_catalogue_factory(bucket_id, operation=operation), draft)
     return result if known is None else result.model_copy(update={"known_party_names": known})
-
-
-def _dispatch_rows(
-    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, rows: Sequence[ConsentedDispatch | None]
-) -> list[ConsentedDispatchProjection | None]:
-    """Keep this profile's dispatches of one run, each with what its address names."""
-    kept = [row if row is not None and row.profile_bucket_id == bucket_id else None for row in rows]
-    names = _page_document_names(ports, bucket_id, [row.evidence_content_address for row in kept if row is not None])
-    return [
-        None
-        if row is None
-        else ConsentedDispatchProjection.from_dispatch(
-            row,
-            reference_kind=names[row.evidence_content_address].kind,
-            source_file_name=names[row.evidence_content_address].file_name,
-        )
-        for row in kept
-    ]
-
-
-def _artefact_rows(
-    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, rows: Sequence[StoredExtractionDraft]
-) -> list[CloudDerivedArtefactProjection | None]:
-    """Keep the drafts of one run an off-host read made, or whose reader is unknown, with what each names."""
-    _require_bounded_draft_metadata(rows)
-    kept = [row if artefact_is_cloud_derived(row.read_transports) else None for row in rows]
-    names = _page_document_names(ports, bucket_id, [row.evidence_reference for row in kept if row is not None])
-    return [
-        None
-        if row is None
-        else CloudDerivedArtefactProjection.from_artefact(
-            CloudDerivedArtefact(
-                evidence_reference=row.evidence_reference,
-                provenance_stamp=row.extractor,
-                transport=off_host_transport(row.read_transports),
-                drafted_at=row.drafted_at,
-            ),
-            reference_kind=names[row.evidence_reference].kind,
-            source_file_name=names[row.evidence_reference].file_name,
-        )
-        for row in kept
-    ]
-
-
-class LedgerEvidenceConsentListExecutor:
-    """Page one profile's off-host dispatches or the drafts derived from off-host reads."""
-
-    def __init__(self, ports: LedgerEvidenceFollowupOperationPorts) -> None:
-        """Bind encrypted draft and consent-history read capabilities."""
-        self._ports = ports
-
-    async def execute(
-        self,
-        request: OperationRequest[LedgerEvidenceConsentListRequest],
-        context: OperationExecutorContext,
-    ) -> str:
-        """Read one page of one half of the active profile's consent history."""
-        payload = request.payload
-        bucket_id = _require_worker_identity(
-            request,
-            context,
-            definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
-            profile_id=payload.profile_id,
-        )
-        await context.events.phase(LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID)
-        await context.events.effect(OperationEffect.NONE)
-
-        def read() -> LedgerEvidenceConsentListProjection:
-            if require_active_bucket_id() != bucket_id:
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            # The cursor is bound to the half it pages, so it cannot continue the other.
-            position = page_position(
-                payload,
-                operation=f"{LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID}#{payload.part.value}",
-                profile_id=payload.profile_id,
-            )
-            items: Sequence[ConsentHistoryRowProjection]
-            if payload.part is ConsentHistoryPart.DISPATCHES:
-                items, next_cursor = filtered_row_id_page(
-                    lambda before, limit: self._ports.consent_dispatch_pages(
-                        bucket_id, before_row_id=before, limit=limit
-                    ),
-                    lambda rows: _dispatch_rows(self._ports, bucket_id, rows),
-                    position=position,
-                )
-            else:
-                drafts = _drafts(self._ports, bucket_id)
-                items, next_cursor = filtered_row_id_page(
-                    lambda before, limit: drafts.page(before_row_id=before, limit=limit),
-                    lambda rows: _artefact_rows(self._ports, bucket_id, rows),
-                    position=position,
-                )
-            return LedgerEvidenceConsentListProjection(
-                profile_id=payload.profile_id, part=payload.part, items=tuple(items), next_cursor=next_cursor
-            )
-
-        return await _capture_result(
-            context,
-            read=read,
-            wrap=lambda result: LedgerEvidenceConsentListExecutionResult(profile_id=payload.profile_id, result=result),
-            task_name="ledger-evidence-consent-list",
-        )
 
 
 def _confirm_precondition(*, operation: PinnedAuthorityOperation) -> EvidenceConfirmPreconditionProjection | None:
@@ -880,7 +765,6 @@ class LedgerEvidenceReviewSummaryExecutor:
 __all__ = [
     "LedgerEvidenceAttachmentQueueExecutor",
     "LedgerEvidenceAttachmentViewExecutor",
-    "LedgerEvidenceConsentListExecutor",
     "LedgerEvidenceReviewListExecutor",
     "LedgerEvidenceReviewSummaryExecutor",
     "LedgerEvidenceReviewViewExecutor",

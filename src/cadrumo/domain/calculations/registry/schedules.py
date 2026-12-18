@@ -23,6 +23,7 @@ __all__ = [
     "applicable_filing_schedules",
     "evaluate_profile_conditions",
     "profile_condition_matches",
+    "schedule_fields_decided_by_period_operations",
     "undecided_profile_condition_fields",
     "unresolved_schedule_deciding_fields",
 ]
@@ -113,6 +114,22 @@ def unresolved_schedule_deciding_fields(
             ),
         )
     return tuple(fields)
+
+
+def schedule_fields_decided_by_period_operations(revision: FilingScheduleCarrier) -> frozenset[str]:
+    """Return the predicate facts the period's own operations settle.
+
+    Such a fact, as whether the operations of the quarter pass the amount that
+    makes a recapitulative statement monthly, says which schedule files a period
+    and is known only as the period goes on. Work on the period can start
+    without it; filing the period cannot.
+    """
+    return frozenset(
+        condition.field
+        for schedule in revision.filing_schedules
+        for condition in schedule.profile_conditions
+        if condition.decided_by_period_operations
+    )
 
 
 def undecided_profile_condition_fields(

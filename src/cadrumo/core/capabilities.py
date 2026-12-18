@@ -49,17 +49,14 @@ class ServiceCapability(StrEnum):
         LLM_VISION: Whether this profile may read scanned/image evidence with
             the model the person picked, when it reads images. Default ON; opting out
             disables the image read entirely. It does not decide where the read
-            runs: the selected lane's ``reads_off_host`` does, and an off-host
-            read additionally needs CLOUD_EVIDENCE_UPLOAD eligibility and the
-            digest-bound per-read consent.
+            runs: the selected lane's ``reads_off_host`` does, and an
+            installation that bars off-host reads refuses one.
         GOOGLE_EXPORT: Whether this profile may export modelo workbooks to Google
             Sheets/Drive. Default ON; opting out keeps exports offline-only.
-        CLOUD_EVIDENCE_UPLOAD: Whether this profile is ELIGIBLE to be offered the
-            off-host evidence-read consent gate at all. Default OFF, and barred
-            outright by the installation's off-host bar. This is the standing eligibility bar, a
-            layer above the per-invocation acknowledgement: while it is off no
-            token can be minted, so no surface offers the gate and "withdraw
-            consent for the future" is one profile setting.
+        CLOUD_EVIDENCE_UPLOAD: Whether this profile lets the agent send a
+            conversation attachment off this computer. Default OFF, and barred
+            outright by the installation's off-host bar. Evidence reads that
+            the agent operates through the MCP do not consult it.
     """
 
     LLM_VISION = "llm_vision"
@@ -76,9 +73,9 @@ class ServiceCapability(StrEnum):
         """Return the conservative default posture when no profile fact is set.
 
         Image reading and Google export default ON. Image reading can stay on
-        because it does not by itself move a document off this computer: an
-        off-host read is gated by :attr:`CLOUD_EVIDENCE_UPLOAD` and the
-        per-read consent, and a read that stays on this computer needs neither.
+        because it does not by itself move a document off this computer: where a
+        read runs is the selected lane's declaration, and an installation that
+        bars off-host reads refuses one.
         Google export is non-sensitive by construction. An unanswered question
         on either therefore costs the operator a working feature and nothing
         else. :attr:`CLOUD_EVIDENCE_UPLOAD` is the one member that defaults OFF, and

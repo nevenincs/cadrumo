@@ -27,7 +27,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
 from ..operations.access_resolution import (
-    HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
+    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access_profile,
@@ -133,14 +133,14 @@ class CreationFinishExecutor:
 def resolve_creation_finish_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Resolve exact-profile human actions and output; the frontend decides nothing."""
+    """Resolve exact-profile actions and output; the frontend decides nothing."""
     payload = require_access_request_profile_payload(
         request,
         definition_id=CREATION_FINISH_OPERATION_DEFINITION_ID,
         payload_type=CreationFinishRequest,
         access_profile_id=context.profile_id,
     )
-    access_profile = HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
+    access_profile = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
     require_declared_action(context, actions=access_profile.actions)
     return bind_operation_access_profile(
         context, access_profile, profile_id=payload.profile_id, definition_id=request.definition_id, periods=frozenset()

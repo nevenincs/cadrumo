@@ -388,3 +388,12 @@ choice of scope".
 This amendment offers the wider scopes only on the agent's approval card.
 
 Boundary amendment 2026-10-14 under the user's explicit service separation authorization: the agent-only scope above is service-owned; legitimate tax extraction acknowledgement, provider/model transport provenance and deterministic evidence authority remain unchanged.
+
+## Amendment 2026-12-18: off-host evidence consent removed
+
+Owner ruling of 2026-12-18, binding: "remove agent consent completely, it does not make sense to have it because the agent is operated by the MCP and that means we need no consent since the action itself is already an agent operation." It covers the whole off-host evidence consent, not only `ledger.evidence.extract`.
+
+- Withdrawn from this record: "cloud only behind an explicit consent gate", the per-invocation consent gate of the decision and of the cloud reader, the 2026-06-10 operator ruling's consent clauses, and the session and remembered consent scopes of the 2026-10-13 amendment. On-host-first reading is unchanged as a default the person's model choice expresses; it is no longer enforced by a gate.
+- An off-host read of taxpayer evidence needs no acknowledgement, consent token, grant or consent-ledger entry. Choosing a role's model is the person's decision of where its reads run, and a lane whose catalogue entry sets `reads_off_host` is used with nothing more. The acknowledgement request fields, the client gate, the `consent_missing` model-run refusal, `ledger.evidence.consent.list`, `ledger.classify.job.authorise`, `ledger.classify.job.revoke-consent`, consent withdrawal, the consent next-step remedies, their locale keys and the desktop consent screens are deleted.
+- Kept: the installation's off-host bar, `cadrumo_evidence_off_host_barred`, applied at the client's single dispatch point (`src/cadrumo/adapters/outbound/llm/client.py:497`) and refused as `REFUSED_LLM_OFF_HOST_BARRED`; and the integrity check that the bytes read are the stored bytes (the source digest), which is not consent.
+- Stored data: consent ciphertext is never deleted or rewritten. The `EvidenceConsentLedger` namespace stays registered and readable because profile custody carry still enumerates it (`src/cadrumo/adapters/persistence/storage/profile_custody_carry.py`); nothing writes to it or gates on it. A classification job stored with a grant keeps it as read-only history.

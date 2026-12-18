@@ -84,7 +84,7 @@ def _bind(
     monkeypatch.setattr(bridge, "run_registered_operation", submit)
 
 
-def test_extract_bridge_submits_the_typed_request_and_correlates_consent_effect(
+def test_extract_bridge_submits_the_typed_request_and_correlates_its_result(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     projection = LedgerEvidenceExtractProjection.model_construct(
@@ -93,8 +93,6 @@ def test_extract_bridge_submits_the_typed_request_and_correlates_consent_effect(
         attachment_id=None,
         source_sha256=_SOURCE_SHA256,
         draft_review_sha256=_DRAFT_SHA256,
-        off_host_provider=None,
-        consent_audit_effect=OperationEffect.NONE,
         draft=object(),
     )
     completion = RegisteredOperationCompletion[BaseModel](

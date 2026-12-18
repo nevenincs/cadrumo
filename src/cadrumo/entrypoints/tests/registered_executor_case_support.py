@@ -767,7 +767,6 @@ def seeded_conformance_operation_submission(
         in {
             "ledger.evidence.attachment_queue",
             "ledger.evidence.attachment_view",
-            "ledger.evidence.consent.list",
             "ledger.evidence.review.list",
             "ledger.evidence.review.view",
         }

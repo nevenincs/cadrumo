@@ -431,7 +431,6 @@ class RuntimeProfileHost:
             or authority.operation_id != binding.operation_id
             or authority.request.action is not AccessAction.COMMIT
             or authority.request.definition_id != expected
-            or not authority.policy.requires_human
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
@@ -486,7 +485,6 @@ class RuntimeProfileHost:
             or connection.profile_id != self.store.binding.profile_id
             or request.request.frontend is not connection.frontend
             or request.request.destination_id != connection.client_id
-            or not request.policy.requires_human
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         with self.authority.operation_guard(

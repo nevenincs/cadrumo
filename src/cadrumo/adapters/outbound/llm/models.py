@@ -26,7 +26,6 @@ from ....core.image_media_type import ImageMediaType
 from ....core.model_roles import ModelRole
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.operator_action_enums import ActionEvidenceProvenance
-from .consent import EvidenceConsentToken
 from .errors import LLMValidationError
 from .preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
 
@@ -128,8 +127,7 @@ class LLMRequest(BaseModel):
     default lives one level up, at the evidence READERS, which mark every
     request they build unless the caller names a public corpus: an unmarked
     request is therefore a deliberate statement about the content, not an
-    omission. ``consent_token`` enters neither the cache key nor any persisted
-    record; it exists only between its minting site and the dispatch point.
+    omission.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -150,13 +148,8 @@ class LLMRequest(BaseModel):
         default=False,
         description=(
             "Whether this request's content derives from a taxpayer's evidence document. "
-            "Marked requests may not be dispatched off-host without a consent token."
+            "An installation that bars off-host reading never dispatches a marked request off-host."
         ),
-    )
-    consent_token: EvidenceConsentToken | None = Field(
-        default=None,
-        exclude=True,
-        description="Per-invocation off-host consent proof; never persisted and never cached.",
     )
     model_role: ModelRole | None = Field(
         default=None,

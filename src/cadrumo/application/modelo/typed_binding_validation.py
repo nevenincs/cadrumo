@@ -21,7 +21,12 @@ from ...domain.calculations.registry.schema import BindingDefinition, RegistrySn
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .binding_channel_validation import validate_binding_channel_value
-from .query_read_contracts import ModeloBindingOverride, ModeloBindingsResolveProjection, ModeloBindingsResolveRequest
+from .query_read_contracts import (
+    ModeloBindingOverride,
+    ModeloBindingsResolveProjection,
+    ModeloBindingsResolveRequest,
+    ModeloQueryReadPortsFactory,
+)
 from .query_read_operation import read_modelo_bindings_resolve
 from .typed_query_contracts import (
     MAX_TYPED_BINDING_VALUE_LENGTH,
@@ -152,7 +157,9 @@ def validate_typed_binding_value(
 
 
 def resolve_typed_bindings(
-    payload: ModeloBindingsResolveRequest, operation: PinnedAuthorityOperation
+    payload: ModeloBindingsResolveRequest,
+    factory: ModeloQueryReadPortsFactory,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloBindingsResolveTypedProjection:
     """Build the typed preview from the retained authority operation."""
     period = payload.period.to_period()
@@ -161,7 +168,7 @@ def resolve_typed_bindings(
     )
     declarations = revision_bindings_by_id(snapshot.revision)
     _require_declared_binding_overrides(payload.overrides, declarations)
-    human = _read_human_binding_preview(payload, operation=operation, snapshot=snapshot)
+    human = _read_human_binding_preview(payload, factory, operation=operation, snapshot=snapshot)
     validated = _validate_binding_overrides(payload, declarations, snapshot, operation=operation, period=period)
     canonical = {row.binding_id: row.value for row in validated}
     rows = tuple(row.model_copy(update={"override": canonical.get(row.binding_id)}) for row in human.bindings)
@@ -174,6 +181,7 @@ def resolve_typed_bindings(
         period=human.period,
         override_count=human.override_count,
         binding_count=human.binding_count,
+        calculation=human.calculation,
         bindings=rows,
         validated_overrides=validated,
     )
@@ -190,12 +198,13 @@ def _require_declared_binding_overrides(
 
 def _read_human_binding_preview(
     payload: ModeloBindingsResolveRequest,
+    factory: ModeloQueryReadPortsFactory,
     *,
     operation: PinnedAuthorityOperation,
     snapshot: RegistrySnapshot,
 ) -> ModeloBindingsResolveProjection:
     try:
-        human = read_modelo_bindings_resolve(payload, operation=operation)
+        human = read_modelo_bindings_resolve(payload, factory, operation=operation)
     except RegistryValidationError:
         raise ModeloBindingValueInvalidError() from None
     if snapshot.revision.id != human.revision:

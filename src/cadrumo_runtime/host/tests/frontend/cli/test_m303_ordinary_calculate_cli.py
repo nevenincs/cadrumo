@@ -363,7 +363,7 @@ def test_work_calculate_refuses_the_last_quarter_without_an_attestation(
         refused = _calculate(session, work_unit_id, *joint_return_options(joint_return_elected=False))
 
     assert refused.exit_code == 2, refused.output
-    assert "m303_filing_evidence.missing" in refused.output, refused.output
+    assert "m303_filing_evidence.exonerado_390_attestation_missing" in refused.output, refused.output
     error = require_error_document(refused.output)["error"]
     assert isinstance(error, dict)
     assert error["code"] == "REFUSED_MODELO_M303_FILING_EVIDENCE"
@@ -372,7 +372,8 @@ def test_work_calculate_refuses_the_last_quarter_without_an_attestation(
     assert context["period"] == "4T"
     assert context["exonerado_390_attestation_present"] == "false"
     assert context["filing_year"] == str(_EXERCISE)
-    assert "attest-m303-exonerado-390" in error["message"]
+    assert "390" in error["message"] and "attest-m303-exonerado-390" not in error["message"]
+    assert "operator.modelo.work.attest_m303_exonerado_390" in refused.output
 
 
 def test_the_last_quarter_calculates_once_the_refusal_remedy_is_run_as_written(
@@ -388,7 +389,7 @@ def test_the_last_quarter_calculates_once_the_refusal_remedy_is_run_as_written(
         work_unit_id = _create_m303_work_unit(session, "4T", year=_ATTESTABLE_EXERCISE)
         answers = joint_return_options(joint_return_elected=False)
         refused = _calculate(session, work_unit_id, *answers)
-        assert "m303_filing_evidence.missing" in refused.output, refused.output
+        assert "m303_filing_evidence.exonerado_390_attestation_missing" in refused.output, refused.output
 
         attested = session.invoke_password(
             *("app", "modelo", "work", "attest-m303-exonerado-390", "--year", str(_ATTESTABLE_EXERCISE)),

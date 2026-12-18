@@ -39,7 +39,6 @@ from ...application.ledger.invoice_evidence_operation_dtos import (
 )
 from ...application.ledger.invoice_extraction_authority import default_invoice_extraction_period
 from ...application.user_profile.tests.persona_profile_facts import persona_facts_beneath
-from ...core.operations import OperationEffect
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.iva.regime_legend import resolve_regime_legends
@@ -99,7 +98,6 @@ def prepare_invoice_evidence_conformance_case(
                     evidence_id=evidence.evidence_id,
                     source_sha256=evidence.source_sha256,
                     draft_review_sha256=review_sha256,
-                    consent_audit_effect=OperationEffect.NONE,
                     draft=InvoiceDraftProjectionV1.from_draft(draft),
                 ),
             )

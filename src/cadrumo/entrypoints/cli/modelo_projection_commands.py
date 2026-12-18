@@ -17,6 +17,7 @@ from ...application.modelo.projection_operation import (
     ModeloProjectOperationProjection,
     ModeloProjectOperationRequest,
     ProjectionOverride,
+    ProjectRegistryEditionProjection,
 )
 from ...core.i18n.render import tr
 from ...core.output_rendering import jsonable_output_payload
@@ -34,6 +35,7 @@ from .modelo_query_results import (
     M130AccumulatedPayload,
     ModeloCompareResult,
     ModeloProjectResult,
+    ProjectRegistryEditionPayload,
     UnresolvedBindingPayload,
     UnresolvedCasillaPayload,
     unresolved_findings_lines,
@@ -86,10 +88,21 @@ def decimal_wire(value: Decimal) -> str:
     return rendered
 
 
+def _edition_payload(edition: ProjectRegistryEditionProjection) -> ProjectRegistryEditionPayload:
+    """Carry one registry edition of the projection onto the CLI contract."""
+    return ProjectRegistryEditionPayload(
+        revision_id=edition.revision_id,
+        authored_filing_year=edition.authored_filing_year,
+        direction=edition.direction,
+    )
+
+
 def _project_result_payload(service_result: ModeloProjectOperationProjection) -> ModeloProjectResult:
     """Map the settled annual projection onto the CLI result contract, keeping each box's provenance."""
     return ModeloProjectResult(
         year=service_result.year,
+        mapping_edition=_edition_payload(service_result.mapping_edition),
+        annual_edition=_edition_payload(service_result.annual_edition),
         ccaa=service_result.ccaa,
         quarters_filed=service_result.quarters_filed,
         quarters_available=list(service_result.quarters_available),
@@ -140,6 +153,8 @@ def _project_lines(service_result: ModeloProjectOperationProjection) -> list[str
     return [
         "operation\tmodelo.project",
         f"year\t{service_result.year}",
+        f"mapping_edition\t{service_result.mapping_edition.revision_id}\t{service_result.mapping_edition.direction}",
+        f"annual_edition\t{service_result.annual_edition.revision_id}\t{service_result.annual_edition.direction}",
         f"ccaa\t{service_result.ccaa}",
         f"quarters_filed\t{service_result.quarters_filed}/4{extrapolation_note}",
         f"m130_ingresos\t{service_result.m130_accumulated.ingresos}",

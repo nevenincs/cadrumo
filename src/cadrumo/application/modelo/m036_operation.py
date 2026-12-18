@@ -32,8 +32,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.censo_modelos import CensoModeloEventKind, active_036_ownership_from_registry
 from ..ledger.commit_fence import LedgerCommitAttemptTracker, run_with_ledger_commit_fence
 from ..operations.access_resolution import (
-    HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
-    HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
+    RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     OperationAccessContext,
     OperationAccessProfile,
@@ -389,14 +388,14 @@ def resolve_m036_operation_access(
 ) -> ResolvedOperationAccess:
     """Authorize exact purpose/profile and complete reviewed destination disclosure."""
     expected = request.definition_id
-    recording, query = _m036_access_mode(expected)
+    recording = _m036_access_records(expected)
     payload = require_access_request_profile_payload(
         request,
         definition_id=expected,
         payload_type=M036RecordRequest if recording else M036ReadRequest,
         access_profile_id=context.profile_id,
     )
-    access_profile = _m036_access_policy(recording=recording, query=query)
+    access_profile = _m036_access_policy(recording=recording)
     require_declared_action(context, actions=access_profile.actions)
     require_period_independent_replay_or_authority(context, profile_id=payload.profile_id, definition_id=expected)
     return bind_operation_access_profile(
@@ -404,22 +403,20 @@ def resolve_m036_operation_access(
     )
 
 
-def _m036_access_mode(expected: str) -> tuple[bool, bool]:
+def _m036_access_records(expected: str) -> bool:
     if expected not in {
         M036_READ_OPERATION_DEFINITION_ID,
         M036_QUERY_OPERATION_DEFINITION_ID,
         M036_RECORD_OPERATION_DEFINITION_ID,
     }:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-    return expected == M036_RECORD_OPERATION_DEFINITION_ID, expected == M036_QUERY_OPERATION_DEFINITION_ID
+    return expected == M036_RECORD_OPERATION_DEFINITION_ID
 
 
-def _m036_access_policy(*, recording: bool, query: bool) -> OperationAccessProfile:
+def _m036_access_policy(*, recording: bool) -> OperationAccessProfile:
     if recording:
-        return HUMAN_RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
-    if query:
-        return RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
-    return HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+        return RESUMABLE_COMMITTING_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+    return RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
 
 
 def project_m036_operation_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

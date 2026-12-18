@@ -4,12 +4,7 @@ An enqueue resolves the movements its scope names in the profile's own
 catalogue, reading only the scope's filing-date window or its named movements,
 resolves the lane the agent service would read with, and stores a
 queued job with every movement pending. It runs no model and writes no ledger
-fact. A lane that reads off this computer needs a person-granted consent the
-job carries: the person grants one with the enqueue, for the lane they saw, or
-a remembered grant or one for the agent session open now already covers the
-lane. The grant is recorded in the consent ledger before the job is stored.
-Without one the enqueue is refused with the ledger's typed off-host consent
-refusal and its two remedies, before anything is stored.
+fact.
 
 A cancel, retry or dismiss names the revision the person saw. A job that moved
 since is refused rather than changed, and each change follows the job's own
@@ -49,7 +44,6 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_job import (
     ClassificationItemState,
     ClassificationJob,
-    ClassificationJobConsent,
     ClassificationJobItem,
     ClassificationJobScope,
     ClassificationJobScopeKind,
@@ -76,7 +70,6 @@ from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .classification_job_consent import classification_job_lane, granted_lane, off_host_consent_refused
 from .classification_job_contracts import (
     LEDGER_CLASSIFY_JOB_CANCEL_DEFINITION_ID,
     LEDGER_CLASSIFY_JOB_DISMISS_DEFINITION_ID,
@@ -97,6 +90,7 @@ from .classification_job_errors import (
     ClassificationJobStateRefusedError,
     ClassificationJobUnknownError,
 )
+from .classification_job_lane import classification_job_lane
 from .classification_job_ports import (
     ClassificationJobEnqueuePorts,
     ClassificationJobMovementReader,
@@ -107,7 +101,6 @@ from .classification_job_repository import (
     ClassificationJobRepository,
     ClassificationJobRevisionConflictError,
 )
-from .evidence_errors import LedgerOffHostConsentRequiredError
 from .read_access import resolve_ledger_commit_access
 
 __all__ = [
@@ -222,36 +215,11 @@ class ClassificationJobEnqueueExecutor:
         )
         lane = await self._ports.resolve_lane(ModelRole.TEXT_EXTRACTION, task_kind=ModelRunTaskKind.CLASSIFICATION)
         job_lane = classification_job_lane(lane)
-        standing: ClassificationJobConsent | None = None
-        if payload.consent is not None:
-            job_lane = granted_lane(payload.consent, lane)
-        elif lane.reads_off_host:
-            standing = await asyncio.to_thread(
-                self._ports.consent.standing_grant,
-                bucket_id=bucket_id,
-                lane=job_lane,
-                operation=context.authority_operation,
-            )
-            if standing is None:
-                # Nothing is stored and nothing is sent: the person grants the reads, or picks a local lane.
-                raise off_host_consent_refused(consent_present=False)
         job_id = new_classification_job_id()
         scope = ClassificationJobScope(
             kind=payload.scope, period_start=payload.period_start, period_end=payload.period_end
         )
         repository = await asyncio.to_thread(self._ports.jobs, bucket_id=bucket_id)
-
-        def granted() -> ClassificationJobConsent | None:
-            if payload.consent is None:
-                return standing
-            return self._ports.consent.grant(
-                bucket_id=bucket_id,
-                lane=job_lane,
-                scope=payload.consent.scope,
-                job_id=job_id,
-                surface=LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID,
-                operation=context.authority_operation,
-            )
 
         def create() -> ClassificationJob:
             job = ClassificationJob.enqueue(
@@ -259,7 +227,6 @@ class ClassificationJobEnqueueExecutor:
                 scope=scope,
                 movement_ids=movement_ids,
                 lane=job_lane,
-                consent=granted(),
                 at=now(),
                 job_id=job_id,
             )
@@ -269,12 +236,7 @@ class ClassificationJobEnqueueExecutor:
         async def store() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
-                try:
-                    job = await asyncio.to_thread(create)
-                except LedgerOffHostConsentRequiredError:
-                    # A standing bar refused the grant before anything was recorded or stored.
-                    await context.events.effect(OperationEffect.NONE)
-                    raise
+                job = await asyncio.to_thread(create)
                 await context.events.effect(OperationEffect.UPDATED)
                 result = LedgerClassifyJobChangeResult(
                     profile_id=payload.profile_id, outcome="enqueued", job=LedgerClassifyJobProjection.from_job(job)

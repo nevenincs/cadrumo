@@ -32,7 +32,7 @@ from ...core.operations import (
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..operations.access_resolution import (
-    HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
+    RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access_profile,
@@ -166,7 +166,7 @@ class Borrador100CompareExecutor:
 def resolve_borrador_100_compare_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Admit the exact profile's human read of its whole-profile tax values."""
+    """Admit the exact profile's read of its whole-profile tax values."""
     if request.definition_id != BORRADOR_100_COMPARE_OPERATION_DEFINITION_ID:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
     payload = request.payload
@@ -176,7 +176,7 @@ def resolve_borrador_100_compare_access(
         str(payload.profile_id)
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    access_profile = HUMAN_RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
+    access_profile = RESUMABLE_READ_WHOLE_PROFILE_DEFINITION_RESULT_PROFILE_AND_TAX_VALUES_ACCESS
     require_declared_action(context, actions=access_profile.actions)
     require_period_independent_replay_or_authority(
         context, profile_id=payload.profile_id, definition_id=BORRADOR_100_COMPARE_OPERATION_DEFINITION_ID

@@ -21,43 +21,6 @@ from .page_options import PAGE_OPTIONS
 
 LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
-        "app_ledger_evidence_consent_list",
-        "app_ledger_evidence_consent",
-        "list",
-        kind=CommandNodeKind.LEAF,
-        help_key=TranslationKey("cli.app.ledger.evidence.consent.list_help"),
-        short_help_key=None,
-        invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
-        parameters=(
-            OptionSpec(
-                name="part",
-                declarations=("--part",),
-                value=ValueContract(
-                    DeferredTarget("...application.ledger.consent_history_part", "ConsentHistoryPart", __package__)
-                ),
-                default=ParameterDefault.value("dispatches"),
-                help_key=TranslationKey("cli.app.ledger.evidence.consent.part_help"),
-                metavar=None,
-                is_flag=False,
-                flag_value=None,
-                multiple=False,
-                count=False,
-                eager=False,
-                constraint=ParameterConstraint(),
-                show_default=True,
-                hidden=False,
-            ),
-            *PAGE_OPTIONS,
-        ),
-        policy=POLICY_5,
-        handler=LazyBinding.available(DeferredTarget(".ledger_evidence_consent_commands", "consent_list", __package__)),
-        result_schema=ResultSchemaSpec(
-            SchemaState.TARGET,
-            target=DeferredTarget(".ledger_business_payloads", "EvidenceConsentListResult", __package__),
-            identity="ledger.evidence.consent.list",
-        ),
-    ),
-    CommandSpec(
         "app_ledger_evidence_review_list",
         "app_ledger_evidence_review",
         "list",

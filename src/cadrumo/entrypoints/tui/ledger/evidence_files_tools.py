@@ -6,7 +6,6 @@ from ....application.ledger.workspace import LedgerWorkspaceArea
 from .controller import LedgerWorkspaceController
 from .evidence_files_attachments import LedgerEvidenceFilesAttachmentsScreen
 from .evidence_files_batch import LedgerEvidenceFilesBatchScreen
-from .evidence_files_consent import LedgerEvidenceFilesConsentScreen
 from .evidence_files_doors import LedgerEvidenceFilesDoorsV1
 from .evidence_files_queue import LedgerEvidenceFilesQueueScreen
 from .evidence_files_records import LedgerEvidenceFilesRecordsScreen
@@ -16,7 +15,7 @@ from .workspace_screen import LedgerWorkspaceScreen
 
 
 def evidence_files_tools(doors: LedgerEvidenceFilesDoorsV1) -> tuple[LedgerToolV1, ...]:
-    """Name the six evidence and attachment tools, each building its screen over ``doors``."""
+    """Name the five evidence and attachment tools, each building its screen over ``doors``."""
 
     def records(controller: LedgerWorkspaceController) -> LedgerWorkspaceScreen:
         return LedgerEvidenceFilesRecordsScreen(controller, doors)
@@ -29,9 +28,6 @@ def evidence_files_tools(doors: LedgerEvidenceFilesDoorsV1) -> tuple[LedgerToolV
 
     def review(controller: LedgerWorkspaceController) -> LedgerWorkspaceScreen:
         return LedgerEvidenceFilesReviewScreen(controller, doors)
-
-    def consent(controller: LedgerWorkspaceController) -> LedgerWorkspaceScreen:
-        return LedgerEvidenceFilesConsentScreen(controller, doors)
 
     def attachments(controller: LedgerWorkspaceController) -> LedgerWorkspaceScreen:
         return LedgerEvidenceFilesAttachmentsScreen(controller, doors)
@@ -61,12 +57,6 @@ def evidence_files_tools(doors: LedgerEvidenceFilesDoorsV1) -> tuple[LedgerToolV
             label_key="tui.ledger.evidence_files.tool.review",
             area=evidence,
             build=review,
-        ),
-        LedgerToolV1(
-            key="ledger.tool.evidence_files.consent",
-            label_key="tui.ledger.evidence_files.tool.consent",
-            area=evidence,
-            build=consent,
         ),
         LedgerToolV1(
             key="ledger.tool.evidence_files.attachments",

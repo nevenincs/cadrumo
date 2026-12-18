@@ -23,9 +23,9 @@ from ....core.period import Period
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from .. import access_resolution as access_module
 from ..access_resolution import (
-    HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS,
     LIFECYCLE_WHOLE_PROFILE_REGISTERED_RESULT_TAX_VALUES_ACCESS,
+    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
     OperationAccessProfile,
     OperationPeriodScope,
@@ -45,7 +45,6 @@ _PROFILE_NAMES = tuple(
     sorted(name for name, value in vars(access_module).items() if isinstance(value, OperationAccessProfile))
 )
 _PROFILE_NAME_GRAMMAR = re.compile(
-    r"(?P<human>HUMAN_)?"
     r"(?P<actions>COMMITTING_LIFECYCLE|LIFECYCLE|RESUMABLE_READ|RESUMABLE_COMMITTING|SINGLE_RUN_COMMITTING)_"
     r"(?P<scope>SELECTED_PERIODS|PERIOD_INDEPENDENT|WHOLE_PROFILE)_"
     r"(?P<schema>REGISTERED|DEFINITION)_RESULT_"
@@ -83,7 +82,6 @@ def _profile_named_by(profile_name: str) -> OperationAccessProfile:
             else OperationResultSchemaPin.REGISTERED
         ),
         period_scope=OperationPeriodScope(parsed["scope"].lower()),
-        requires_human=parsed["human"] is not None,
         provider=Availability.NOT_REQUIRED,
     )
 
@@ -109,7 +107,6 @@ def test_profile_name_check_rejects_a_mislabelled_or_unspelled_profile() -> None
     selected = LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS
 
     assert selected != _profile_named_by("LIFECYCLE_WHOLE_PROFILE_REGISTERED_RESULT_TAX_VALUES_ACCESS")
-    assert selected != _profile_named_by("HUMAN_LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS")
     assert selected != _profile_named_by("COMMITTING_LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS")
     assert selected != _profile_named_by("LIFECYCLE_SELECTED_PERIODS_DEFINITION_RESULT_TAX_VALUES_ACCESS")
     assert selected != _profile_named_by("LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_PROFILE_AND_TAX_VALUES_ACCESS")
@@ -148,7 +145,6 @@ def test_a_selected_periods_profile_binds_exactly_the_resolved_periods() -> None
     assert resolved.policy.periods == frozenset({_PERIOD})
     assert not resolved.policy.allow_period_independent and not resolved.policy.requires_all_periods
     assert resolved.policy.actions == LIFECYCLE_SELECTED_PERIODS_REGISTERED_RESULT_TAX_VALUES_ACCESS.actions
-    assert not resolved.policy.requires_human
     assert {(d.projection_id, d.category) for d in resolved.policy.disclosures} == {
         ("any.registered.result", DisclosureCategory.TAX_VALUES)
     }
@@ -180,7 +176,7 @@ def test_a_whole_profile_profile_refuses_a_period_selection() -> None:
 
 
 def test_a_definition_result_profile_discloses_only_the_definition_named_schema() -> None:
-    profile = HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
+    profile = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
 
     resolved = bind_operation_access_profile(
         _context(AccessAction.RESULT, result_schema_id=_DEFINITION_ID + ".result"),
@@ -190,7 +186,7 @@ def test_a_definition_result_profile_discloses_only_the_definition_named_schema(
         periods=frozenset(),
     )
 
-    assert resolved.policy.requires_human and not resolved.policy.requires_all_periods
+    assert not resolved.policy.requires_all_periods
     assert {(d.projection_id, d.category) for d in resolved.policy.disclosures} == {
         (_DEFINITION_ID + ".result", DisclosureCategory.PROFILE_VALUES)
     }

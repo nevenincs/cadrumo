@@ -1,26 +1,14 @@
-"""The off-host evidence-consent audit record and its natural key grammar.
+"""The stored off-host evidence-consent record and its natural key grammar.
 
-Owns the shape of one recorded consent decision and the object key it is stored
-under. Both are pure data: the record carries no persistence, and the key
-function is a total function of the record's own fields, so the application
-layer can recover a stored row's natural key without reaching into the outbound
-adapter that writes it.
+Off-host reads once asked a person's acknowledgement and recorded each
+honoured dispatch, grant and revocation here. Nothing asks for or writes one
+now: an agent operates every read through the MCP, so the read is already the
+agent's act. Profiles that recorded these rows keep them, and the profile
+custody carry still moves them between key generations, so the record shape
+and the key grammar stay to read and re-key what is stored.
 
-**The record documents that a transmission was consented, never what was
-transmitted.** It carries the evidence's SHA-256 content ADDRESS, the resolved
-provider and model, the operator surface that took the acknowledgement, and the
-timestamp -- never the document bytes, the prompt, or the response. That is the
-same "the address, never the bytes" line the consent token itself draws, and it
-is what keeps the audit trail from becoming a second copy of the
-confidentiality problem it exists to document.
-
-**The same ledger records a person's standing grants and their revocation.**
-A dispatch entry records one honoured transmission. A grant entry records the
-person's consent to off-host reads of one task kind on one lane, for one job,
-for the agent session it was given in, or until revoked; a revocation entry
-withdraws a grant from the next read onwards. Grant and revocation entries name
-no document: their content address is the digest of the grant's own binding,
-so the ledger keeps one key grammar for every row.
+A row carries the evidence's SHA-256 content address, the provider and model,
+the surface and the time; never the document bytes, the prompt or the response.
 """
 
 from __future__ import annotations
@@ -31,7 +19,6 @@ from typing import Annotated, Self
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
-from ...core.hashing import canonical_json_bytes, sha256_hex
 from ...core.hex import Hex64Str
 from ...core.identity.bucket import BucketId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -42,7 +29,6 @@ __all__ = [
     "EvidenceConsentGrantTerms",
     "EvidenceConsentLedgerEntry",
     "EvidenceConsentRecordKind",
-    "evidence_consent_grant_address",
     "evidence_consent_ledger_entry_object_key",
 ]
 
@@ -125,27 +111,6 @@ class EvidenceConsentLedgerEntry(BaseModel):
         if (self.record_kind is EvidenceConsentRecordKind.REVOCATION) != (self.revoked_grant_id is not None):
             raise CoreValidationError("only a revocation entry names the grant it withdraws")
         return self
-
-
-def evidence_consent_grant_address(
-    *, profile_bucket_id: str, provider: str, model: str, grant: EvidenceConsentGrantTerms
-) -> str:
-    """Return the content address a grant or its revocation is recorded under: the digest of the grant's binding.
-
-    A grant names no document, so the address it is keyed by is its own
-    binding: the profile, the lane and the terms. It names nothing the person
-    read and nothing a model was sent.
-    """
-    return sha256_hex(
-        canonical_json_bytes(
-            {
-                "profile_bucket_id": profile_bucket_id,
-                "provider": provider,
-                "model": model,
-                "grant": grant.model_dump(mode="json"),
-            }
-        )
-    )
 
 
 def evidence_consent_ledger_entry_object_key(entry: EvidenceConsentLedgerEntry) -> str:

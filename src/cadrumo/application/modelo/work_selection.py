@@ -176,7 +176,19 @@ def select_modelo_work_resolution(
             key=lambda unit: (unit.revision_id, unit.created_at, unit.work_unit_id),
         )
     )
-    return _select_natural_modelo_work_resolution(request, bucket_id=bucket_id, matches=matches)
+    return _select_natural_modelo_work_resolution(request, bucket_id=bucket_id, matches=_units_in_use(matches))
+
+
+def _units_in_use(matches: tuple[WorkUnit, ...]) -> tuple[WorkUnit, ...]:
+    """Keep the units in use at an address, or its last discarded one when none is.
+
+    A discarded unit is audit history once another unit is open for the same
+    period, so it neither answers for the period nor makes it ambiguous.
+    """
+    live = tuple(unit for unit in matches if unit.state is WorkUnitState.BORRADOR)
+    if live or not matches:
+        return live
+    return (max(matches, key=lambda unit: (unit.updated_at, unit.work_unit_id)),)
 
 
 def _validate_modelo_work_selection_request(

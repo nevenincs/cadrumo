@@ -143,7 +143,7 @@ def test_a_transcriber_identity_cannot_be_built_without_naming_its_reader() -> N
 
     # The transport is the sharper case of the same rule. A defaulted one would
     # let an off-host read claim it never left the machine, and that claim is
-    # what a consent withdrawal rests on -- so its absence must refuse rather
+    # what an audit of what left the machine rests on -- so its absence must refuse rather
     # than resolve to the reassuring answer.
     with pytest.raises(ValidationError):
         TranscriberIdentity.model_validate_json(

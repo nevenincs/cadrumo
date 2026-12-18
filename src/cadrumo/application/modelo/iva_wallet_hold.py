@@ -16,7 +16,6 @@ from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.time.clock import now
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_wallet_carry_targets import iva_wallet_owned_binding_ids_for_revision
-from ...domain.modelos.work_unit import WorkUnitState, derive_work_unit_id
 from ..user_profile.projections import record_to_path_values
 from .calculation_helpers import resolve_registry_snapshot_for_work_unit
 from .caller_context import caller_context_calculation_inputs, caller_context_of
@@ -116,17 +115,9 @@ def iva_wallet_ready_for_calculation(
     if taxpayer_nif_from_path_values(profile_values) is None:
         return False
     work_units = ports.work_unit_repository.load()
-    work_unit = work_units.get(
-        derive_work_unit_id(
-            bucket_id=bucket_id,
-            modelo=snapshot.modelo.id,
-            filing_year=snapshot.filing_year,
-            period=period,
-            revision_id=snapshot.revision.id,
-        )
+    work_unit = work_units.live_unit(
+        bucket_id=bucket_id, modelo=snapshot.modelo.id, period=period, revision_id=snapshot.revision.id
     )
-    if work_unit is not None and work_unit.state is WorkUnitState.DESCARTADO:
-        work_unit = None
     return (
         _iva_wallet_calculation_refusal(
             snapshot,

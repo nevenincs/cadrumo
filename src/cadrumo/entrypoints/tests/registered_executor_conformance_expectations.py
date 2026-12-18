@@ -112,7 +112,6 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
                 "modelo.readiness.summary",
                 "ledger.evidence.attachment_queue",
                 "ledger.evidence.attachment_view",
-                "ledger.evidence.consent.list",
                 "ledger.evidence.review.list",
                 "ledger.evidence.review.view",
                 "operations.history.list",

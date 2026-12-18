@@ -1,4 +1,4 @@
-"""The text reader reads through the agent service, under the role's consent rule.
+"""The text reader reads through the agent service.
 
 No model runs here. Each case drives the real classifier and the real
 :class:`~llm.LLMClient` against a recording stand-in for the agent service, so
@@ -27,9 +27,8 @@ from .....domain.transactions.models import Transaction
 from .....domain.transactions.tests.vision_evidence_support import vision_transaction
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from ..client import LLMClient
-from ..errors import LLMConsentError
 from ..text_classifier import TextLLMClassifier
-from .model_run_support import DEFAULT_LANE, ON_HOST_LANE, serving_agent
+from .model_run_support import ON_HOST_LANE, serving_agent
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -67,8 +66,8 @@ def test_the_text_reader_names_the_agent_and_its_role_and_carries_no_images() ->
     assert request.prompt == "classify this"
 
 
-def test_an_on_host_lane_reads_the_evidence_without_consent(tmp_path: Path) -> None:
-    """A lane that stays on this computer runs the read with no consent and returns its classification."""
+def test_an_on_host_lane_reads_the_evidence(tmp_path: Path) -> None:
+    """A lane that stays on this computer runs the read and returns its classification."""
     reader = _reader(tmp_path, _spec())
     with serving_agent(replies=(_REPLY,), lane=ON_HOST_LANE) as service:
         response = reader.classify(_transaction(), evidence_text="Office supplies 12,10 EUR")
@@ -79,7 +78,6 @@ def test_an_on_host_lane_reads_the_evidence_without_consent(tmp_path: Path) -> N
     ((header, body),) = service.runs
     assert header.role == ModelRole.TEXT_EXTRACTION.value
     assert header.task_kind is ModelRunTaskKind.CLASSIFICATION
-    assert header.consent is None
     assert "Office supplies 12,10 EUR" in body.prompt
 
 
@@ -107,16 +105,6 @@ def test_an_incoming_row_is_read_without_the_expense_categories(tmp_path: Path) 
     ((_, body),) = service.runs
     assert "Direction: INCOMING" in body.prompt
     assert "SpendingCategory" not in body.prompt
-
-
-def test_an_off_host_lane_without_consent_refuses_before_anything_is_sent(tmp_path: Path) -> None:
-    """A lane that reads off the host refuses the unconsented evidence read with a typed consent refusal."""
-    reader = _reader(tmp_path, _spec())
-    with serving_agent(replies=(_REPLY,), lane=DEFAULT_LANE) as service, pytest.raises(LLMConsentError):
-        reader.classify(_transaction(), evidence_text="Office supplies 12,10 EUR")
-
-    assert service.lookups == [ModelRole.TEXT_EXTRACTION]
-    assert service.runs == [], "the evidence reached the service without consent"
 
 
 def test_the_provenance_stamp_names_the_agent_transport() -> None:

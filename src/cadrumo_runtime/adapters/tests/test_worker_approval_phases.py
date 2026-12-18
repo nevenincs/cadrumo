@@ -102,7 +102,6 @@ class PhaseAuthority:
     def approval_preflight(self, request: WorkerApprovalRequest) -> None:
         assert request.binding == self.seed.request.binding
         assert request.request.action is AccessAction.START
-        assert request.policy.requires_human
         self.preflights.append(request.request_id)
         if request.request_id == self.seed.denied_id:
             raise ProfileAccessRefusedError(AccessDenialCode.SESSION_INACTIVE)
@@ -178,7 +177,6 @@ def test_approval_phase_schema_rejects_wrong_action_and_mismatched_binding() -> 
         published_authority=Availability.AVAILABLE,
         provider=Availability.NOT_REQUIRED,
         transaction_authority_required=False,
-        requires_human=True,
     )
     valid = WorkerApprovalRequest(
         request_id=uuid4(),
@@ -246,7 +244,6 @@ def test_protected_approval_phase_preflight_and_lost_result_cleanup(
             published_authority=Availability.AVAILABLE,
             provider=Availability.NOT_REQUIRED,
             transaction_authority_required=False,
-            requires_human=True,
         ),
         phase="prepare",
     )

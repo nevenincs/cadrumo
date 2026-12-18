@@ -30,8 +30,7 @@ from .....core.errors.error_codes import build_error_envelope
 from .....core.model_roles import ModelRole
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from ..client import LLMClient, LLMRetryPolicy
-from ..consent import EvidenceConsentToken
-from ..errors import LLMConsentError, LLMError
+from ..errors import LLMError
 from ..models import LLMRequest
 from .client_process_state import fresh_client_process_state
 from .model_run_support import ON_HOST_LANE, RecordingModelRuns, serving_agent
@@ -89,11 +88,9 @@ def test_a_failing_on_host_lane_is_not_tried_again_elsewhere(tmp_path: Path, cod
 
 
 def test_an_unmarked_request_is_not_tried_again_elsewhere_either(tmp_path: Path) -> None:
-    """The reach-around that matters most: a request the consent gate never sees.
+    """The reach-around that matters most.
 
-    The consent gate only inspects a request MARKED as evidence-derived, so an
-    unmarked request is the path where a fallback would run with no gate in
-    front of it at all. Proving the absence of a fallback on the marked path
+    Proving the absence of a fallback on the marked path
     only would leave the unwatched half untested -- and the unwatched half is
     where a silent fallback would actually live.
     """
@@ -105,23 +102,11 @@ def test_an_unmarked_request_is_not_tried_again_elsewhere_either(tmp_path: Path)
 
 
 def test_a_permitted_request_on_an_off_host_lane_does_reach_the_recorder(tmp_path: Path) -> None:
-    """The recorder's own control: it CAN record, so an empty one is a fact about the client.
-
-    The refusal case below asserts the recorder stayed empty, and an empty
-    recorder is exactly what a recorder nothing could reach also produces.
-    Asserting zero arrivals cannot distinguish "nothing was sent" from "nothing
-    could have been recorded" without this case.
-
-    Consented, so the request carries everything the off-host lane admits: the
-    service refuses any run on an off-host lane that carries no consent for it.
-    """
+    """The recorder's own control: it CAN record, so an empty one is a fact about the client."""
     with _cloud_recorder() as service:
         request = _request(
-            prompt="a routine consented prompt",
+            prompt="a routine prompt",
             evidence_derived=True,
-            consent_token=EvidenceConsentToken(
-                surface="runtime:ledger.evidence.extract", evidence_content_address="d" * 64
-            ),
             provider_override=LLMProvider.AGENT,
         )
         response = asyncio.run(_client(tmp_path, cloud_upload_permitted=True).complete(request))
@@ -129,22 +114,6 @@ def test_a_permitted_request_on_an_off_host_lane_does_reach_the_recorder(tmp_pat
         assert len(service.runs) == 1
 
     assert response.text == "cloud completion"
-
-
-def test_an_evidence_request_on_an_off_host_lane_is_refused_before_dispatch(tmp_path: Path) -> None:
-    """The consent gate refuses an evidence read off-host, and refuses it EARLY.
-
-    Asserted at the recorder rather than only on the exception type, because
-    "refused before dispatch" and "dispatched, then refused" are different
-    facts and only one of them keeps the document on this host. The case above
-    is what makes this empty recorder meaningful: the same lane, reached by a
-    permitted request, does record.
-    """
-    with _cloud_recorder() as service:
-        with pytest.raises(LLMConsentError):
-            asyncio.run(_client(tmp_path).complete(_request(prompt="read this invoice", evidence_derived=True)))
-
-        assert service.runs == []
 
 
 def test_an_on_host_degradation_has_no_invented_action(tmp_path: Path) -> None:
@@ -219,7 +188,7 @@ def read(request):
     try:
         return first_adapter.complete(request)
     except LLMProviderError:
-        adapter = AgentAdapter(port=port, role=role, lane=lane, consent=None, deadline_seconds=30, expects_json=False)
+        adapter = AgentAdapter(port=port, role=role, lane=lane, deadline_seconds=30, expects_json=False)
         return adapter.complete(request.model_copy(update={"provider_override": "AGENT"}))
 
 

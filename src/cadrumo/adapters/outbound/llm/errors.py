@@ -101,15 +101,14 @@ class LLMContentionError(_LLMPreconditionErrorMixin, LLMError):
     """
 
 
-class LLMConsentError(_LLMPreconditionErrorMixin, LLMError):
-    """Raised when an off-host read of taxpayer evidence is refused.
+class LLMOffHostBarredError(_LLMPreconditionErrorMixin, LLMError):
+    """Raised when this installation bars reading taxpayer evidence off this computer.
 
     Deliberately NOT a subclass of
     :exc:`~llm.LLMConfigError`. A configuration fault says
-    "you routed this wrongly"; this says "you may not send this document off
-    this host", and a caller catching configuration faults to retry at another
-    provider must not silently swallow a confidentiality refusal
-    (``sensitive-financial-data-secure-storage-only``).
+    "you routed this wrongly"; this says "this installation never sends a
+    document off this host", and a caller catching configuration faults to
+    retry at another provider must not silently swallow it.
     """
 
 

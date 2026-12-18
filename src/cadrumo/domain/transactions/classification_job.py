@@ -14,9 +14,9 @@ through the ledger review path, and an accepted proposal the ledger took is
 marked applied. A movement that changed after its proposal makes the item
 stale.
 
-An off-host job runs under a person-granted consent. The person may grant a
-new one, which may name the lane the agent now reads with; that is the only
-way a job's lane or consent changes, and never without a consent.
+A job is bound to the lane it was enqueued on, and its lane never changes. A
+job enqueued while off-host reads needed a person's grant still carries the
+grant it recorded; nothing grants or checks one now.
 
 A run interrupted mid-item leaves that item ``UNKNOWN``, never done, until it is
 reconciled. Every change to the record is a successor at the next revision, and
@@ -116,8 +116,8 @@ class ClassificationJobScope(BaseModel):
 class ClassificationJobLane(BaseModel):
     """The lane, model and effort a job is bound to, as the agent's catalogue served them.
 
-    ``reads_off_host`` is the lane's catalogue declaration; it decides whether
-    the job needs a person-granted consent before it runs.
+    ``reads_off_host`` is the lane's catalogue declaration of whether its reads
+    leave this computer.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -130,7 +130,7 @@ class ClassificationJobLane(BaseModel):
 
 
 class ClassificationConsentScope(StrEnum):
-    """How long a person's off-host consent lasts."""
+    """How long a grant an earlier job recorded was to last; read from stored jobs only."""
 
     ONCE = "once"
     AGENT_SESSION = "agent_session"
@@ -138,10 +138,10 @@ class ClassificationConsentScope(StrEnum):
 
 
 class ClassificationJobConsent(BaseModel):
-    """The person-granted consent an off-host job runs under.
+    """The grant a job recorded while off-host reads needed one; read from stored jobs only.
 
-    ``consent_reference`` names the grant held by its owner; the job holds the
-    reference, not the grant, so a revocation is seen where the grant lives.
+    No job is granted one now and no run checks it. It stays so a stored job
+    reads as it was written.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -172,9 +172,11 @@ class ClassificationItemFailureCause(StrEnum):
 
     MODEL_UNAVAILABLE = "model_unavailable"
     CONSENT_REQUIRED = "consent_required"
+    """Recorded on stored items of jobs from when off-host reads needed a grant; no run records it now."""
     CONSENT_REVOKED = "consent_revoked"
+    """Recorded on stored items only, as ``CONSENT_REQUIRED``."""
     CONSENT_EXPIRED = "consent_expired"
-    """The consent covered the agent session it was granted in, and that session ended."""
+    """Recorded on stored items only, as ``CONSENT_REQUIRED``."""
     LANE_CHANGED = "lane_changed"
     """The agent now reads with another lane than the one the job is bound to."""
     LANE_REFUSED = "lane_refused"
@@ -413,7 +415,8 @@ class ClassificationJob(BaseModel):
     bucket_id: BucketId
     scope: ClassificationJobScope
     lane: ClassificationJobLane
-    consent: ClassificationJobConsent | None
+    consent: ClassificationJobConsent | None = None
+    """The grant a job enqueued before grants were removed recorded; never set on a new job."""
     items: tuple[ClassificationJobItem, ...] = Field(min_length=1)
     status: ClassificationJobStatus
     created_at: UtcInstant
@@ -428,10 +431,6 @@ class ClassificationJob(BaseModel):
             raise ClassificationJobError("a job names each movement once")
         if self.scope.kind is ClassificationJobScopeKind.SINGLE and len(movement_ids) != 1:
             raise ClassificationJobError("a single-movement job holds exactly one item")
-        if self.lane.reads_off_host != (self.consent is not None):
-            raise ClassificationJobError(
-                "an off-host lane needs a consent" if self.lane.reads_off_host else "an on-host lane takes no consent"
-            )
         if self.updated_at < self.created_at:
             raise ClassificationJobError("a job cannot be updated before it was created")
         forbidden = _STATES_FORBIDDEN_BY_STATUS[self.status]
@@ -456,7 +455,6 @@ class ClassificationJob(BaseModel):
         scope: ClassificationJobScope,
         movement_ids: Sequence[str],
         lane: ClassificationJobLane,
-        consent: ClassificationJobConsent | None,
         at: UtcInstant,
         job_id: str | None = None,
     ) -> ClassificationJob:
@@ -466,7 +464,6 @@ class ClassificationJob(BaseModel):
             bucket_id=bucket_id,
             scope=scope,
             lane=lane,
-            consent=consent,
             items=tuple(ClassificationJobItem.pending(movement_id) for movement_id in movement_ids),
             status=ClassificationJobStatus.QUEUED,
             created_at=at,
@@ -502,45 +499,11 @@ class ClassificationJob(BaseModel):
         following.require_follows(self)
         return following
 
-    def authorised(
-        self,
-        *,
-        at: UtcInstant,
-        lane: ClassificationJobLane,
-        consent: ClassificationJobConsent,
-        status: ClassificationJobStatus,
-        items: Sequence[ClassificationJobItem],
-    ) -> ClassificationJob:
-        """Return the next revision of this job under a consent the person has just granted.
-
-        The new consent may name the lane the agent now reads with, which then
-        becomes the job's lane. Nothing else of the job's identity changes.
-
-        Raises:
-            ClassificationJobError: The consent is the one the job already holds,
-                or a status or item move is not allowed.
-        """
-        following = ClassificationJob(
-            job_id=self.job_id,
-            bucket_id=self.bucket_id,
-            scope=self.scope,
-            lane=lane,
-            consent=consent,
-            items=tuple(items),
-            status=status,
-            created_at=self.created_at,
-            updated_at=at,
-            revision=self.revision + 1,
-        )
-        following.require_follows(self)
-        return following
-
     def require_follows(self, previous: ClassificationJob) -> None:
         """Refuse this record unless it is a valid next revision of ``previous``.
 
-        The identity, scope, creation time and movements stay fixed. The lane
-        and consent change only together with a new consent the person
-        granted. The revision rises by one. A changed status follows the status
+        The identity, scope, lane, recorded grant, creation time and movements
+        stay fixed. The revision rises by one. A changed status follows the status
         table; a changed item is exactly the transition of its predecessor.
 
         Raises:
@@ -553,11 +516,8 @@ class ClassificationJob(BaseModel):
             previous.created_at,
         ):
             raise ClassificationJobError("a job's identity and scope never change")
-        if (self.lane, self.consent) != (previous.lane, previous.consent) and (
-            self.consent is None
-            or (previous.consent is not None and self.consent.consent_reference == previous.consent.consent_reference)
-        ):
-            raise ClassificationJobError("a job's lane and consent never change without a new consent")
+        if (self.lane, self.consent) != (previous.lane, previous.consent):
+            raise ClassificationJobError("a job's lane never changes")
         if self.revision != previous.revision + 1:
             raise ClassificationJobError("a job's revision rises by exactly one")
         if self.updated_at < previous.updated_at:

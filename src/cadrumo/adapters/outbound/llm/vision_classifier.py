@@ -4,9 +4,7 @@ Reads scanned or image evidence with the model the agent service derives for
 the vision transcription role. The in-memory base64
 images travel as image attachments of one model run; nothing is written to
 disk. Whether they leave this computer is the derived lane's typed
-``reads_off_host`` flag: a lane that reads off-host is refused unless the
-caller supplies the per-invocation, digest-bound consent token for the
-evidence, and a lane that stays on this computer needs none.
+``reads_off_host`` flag, which follows the model the person selected.
 
 The prompt and the allow-list-guarded response parsing are the same domain
 contracts the text classifier uses (:func:`parse_response`,
@@ -36,7 +34,6 @@ from ....domain.transactions.llm import (
 )
 from ....domain.transactions.models import Transaction
 from .client import LLMClient
-from .consent import EvidenceConsentToken
 from .models import LLMRequest, MultimodalImageInput
 
 __all__ = ["VisionLLMClassifier"]
@@ -51,10 +48,6 @@ class VisionLLMClassifier:
         client: Injected :class:`LLMClient` (dependency injection for tests);
             default-constructed against the resolved settings otherwise.
         settings: Injected settings; defaults to ``load_settings()``.
-        consent_token: Per-invocation off-host consent proof for the evidence
-            the images were rendered from. Needed only when the selected lane
-            reads off-host; ``None`` is correct for a lane that stays on this
-            computer.
     """
 
     def __init__(
@@ -63,12 +56,10 @@ class VisionLLMClassifier:
         spec: PromptSpec,
         client: LLMClient | None = None,
         settings: Settings | None = None,
-        consent_token: EvidenceConsentToken | None = None,
     ) -> None:
         """Build the vision classifier around one prompt spec."""
         resolved_settings = settings if settings is not None else load_settings()
         self._spec = spec
-        self._consent_token = consent_token
         self._served_model: str | None = None
         # A vision read can take minutes; give it its own (longer) timeout
         # without affecting text calls.
@@ -151,7 +142,6 @@ class VisionLLMClassifier:
             provider_override=LLMProvider.AGENT,
             images=evidence_images,
             evidence_derived=True,
-            consent_token=self._consent_token,
             model_role=ModelRole.VISION_TRANSCRIPTION,
             task_kind=ModelRunTaskKind.CLASSIFICATION,
             expects_json=True,

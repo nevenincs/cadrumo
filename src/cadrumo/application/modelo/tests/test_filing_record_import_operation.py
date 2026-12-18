@@ -24,7 +24,6 @@ from ....core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
-from ....core.operator_action_enums import NoRecoveryOutcome
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -352,7 +351,7 @@ def test_source_refuses_discarded_or_stale_exact_work_unit_before_import(
         work_lifecycle_ports=SimpleNamespace(work_unit_repository=discarded_catalogue),
     )
     # The discarded unit is the caller's own, so the refusal is its declared
-    # terminal lifecycle verdict, the one every frontend renders, not a denial.
+    # lifecycle verdict, the one every frontend renders, not a denial.
     with pytest.raises(WorkUnitMutationRefusedError) as inactive:
         operation_module.selected_work_unit(
             cast(CalculationActionPorts, cast(object, ports)),
@@ -361,8 +360,8 @@ def test_source_refuses_discarded_or_stale_exact_work_unit_before_import(
     verdict = inactive.value.terminal_precondition_verdict
     assert verdict is not None
     assert verdict.failed_condition_id == "modelo.filing_record.import.lifecycle.active"
-    assert verdict.action is None
-    assert verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.work.create"
     assert set(discarded_catalogue.load().work_units) == {discarded.work_unit_id}
 
     active = _unit()

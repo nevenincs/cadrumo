@@ -39,9 +39,8 @@ class WorkerApprovalRequest(BaseModel):
             or self.request.definition_id != AUTOMATION_APPROVE_OPERATION_DEFINITION_ID
             or self.policy.definition_id != self.request.definition_id
             or self.request.action is not AccessAction.START
-            or not self.policy.requires_human
         ):
-            raise ValueError("approval phase requires exact human invocation authority")
+            raise ValueError("approval phase requires its exact invocation authority")
         return self
 
 

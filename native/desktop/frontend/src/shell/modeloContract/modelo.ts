@@ -1312,6 +1312,11 @@ export type SourceDisagreementRole =
 
 export type SourceRefId = string;
 
+/**
+ * How a resolved coordinate relates to the declaration supplying it.
+ */
+export type TemporalProjectionDirection = "authored" | "backward" | "forward";
+
 export type TransactionId = string;
 
 /**

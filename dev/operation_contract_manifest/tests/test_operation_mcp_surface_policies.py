@@ -117,13 +117,9 @@ def _assert_read_policy_is_admitted_on_the_surface(
     where = f"{definition_id} resolves {sorted(action.value for action in resolved.policy.actions)}"
     assert resolved.request.action is AccessAction.SUBMIT, where
     assert AccessAction.COMMIT not in resolved.policy.actions, f"{where}: a listed read holds the commit action"
-    human = resolved.policy.requires_human
     # The same access, without a surface, says whether anything else refuses it.
-    assert answer_for_resolved_access(resolved, None, registry=registry, human=human) == ALLOWED_OPERATION_ACCESS, where
-    assert (
-        answer_for_resolved_access(resolved, _READ_ONLY_LOCAL, registry=registry, human=human)
-        == ALLOWED_OPERATION_ACCESS
-    ), where
+    assert answer_for_resolved_access(resolved, None, registry=registry) == ALLOWED_OPERATION_ACCESS, where
+    assert answer_for_resolved_access(resolved, _READ_ONLY_LOCAL, registry=registry) == ALLOWED_OPERATION_ACCESS, where
 
 
 def _assert_the_surface_would_catch_a_commit(
@@ -131,12 +127,9 @@ def _assert_the_surface_would_catch_a_commit(
 ) -> None:
     """A policy that did hold the commit action is refused on the surface, so the assertion above has teeth."""
     committing = with_commit_action(resolved)
-    human = committing.policy.requires_human
     assert AccessAction.COMMIT in committing.policy.actions
-    assert answer_for_resolved_access(committing, None, registry=registry, human=human) == ALLOWED_OPERATION_ACCESS, (
-        definition_id
-    )
-    refused = answer_for_resolved_access(committing, _READ_ONLY_LOCAL, registry=registry, human=human)
+    assert answer_for_resolved_access(committing, None, registry=registry) == ALLOWED_OPERATION_ACCESS, definition_id
+    refused = answer_for_resolved_access(committing, _READ_ONLY_LOCAL, registry=registry)
     assert refused == AccessDenialCode.OPERATION_DENIED.value, definition_id
 
 

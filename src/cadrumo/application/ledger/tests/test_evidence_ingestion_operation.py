@@ -295,7 +295,7 @@ def test_exact_all_period_dual_disclosure_policy_on_every_frontend(subject: Subj
         authority_operation=subject.operation,
     )
     resolved = resolve_operation_access(registry=registry, request=request, context=context)
-    assert resolved.policy.requires_all_periods and not resolved.policy.requires_human
+    assert resolved.policy.requires_all_periods
     assert {row.category for row in resolved.policy.disclosures} == {
         DisclosureCategory.PROFILE_VALUES,
         DisclosureCategory.TAX_VALUES,

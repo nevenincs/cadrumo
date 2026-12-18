@@ -1540,15 +1540,7 @@ application:
           other: 'Az automatikus olvasó nem tudott elindulni, ezért a címkék által
             nem lefedett %{count} mező üres marad: %{fields}. Töltsd ki ezeket a mezőket.'
       next_step:
-        authorise_off_host: Engedélyezd, hogy a dokumentumot a gépeden kívül olvassák
-          be
-        authorise_off_host_unavailable: A gépeden kívüli olvasás engedélyezése itt
-          még nem érhető el. A besorolási sorral érkezik majd.
         choose_reading_model: Olvasómodell kiválasztása
-        resolve_off_host_consent: Válaszd ki, hogyan olvassuk be ezt a dokumentumot
-        switch_to_local_lane: Válts a gépeden futó modellre
-        switch_to_local_lane_unavailable: Válassz a gépeden futó modellt az ügynök
-          modellválasztójában.
       structured:
         fact:
           currency: Pénznem
@@ -3720,12 +3712,11 @@ application:
       m210_official_tipo_renta_selection_mismatch: 'A Modelo 210 %{official_tipo_renta_code}
         hivatalos tipo-renta kódjához a %{expected_tipo_renta} képletérték szükséges;
         kapott érték: %{tipo_renta}.'
-      m303_filing_evidence_exonerado_390_missing: 'A Modelo 303 nyomtatvány bevallási
-        bizonyítéka nem felelt meg az érvényesítésnek: a %{period} időszak a(z) %{filing_year}
-        év utolsó elszámolási időszaka, és megköveteli a Modelo 390 nyomtatvány alkalmazhatósági
-        nyilatkozatát. Futtasd a következő parancsot a rögzítéséhez: `aeat app modelo
-        work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at
-        IDOBELYEG`, majd próbáld újra a számítást.'
+      m303_filing_evidence_exonerado_390_missing: 'A(z) %{filing_year}. év %{period}
+        időszaka az év utolsó időszaka, és a Modelo 303 ebben kérdezi meg, hogy mentesülsz-e
+        a Modelo 390 alól. Hiányzik a megerősítésed, hogy nem mentesülsz: rögzítsd
+        az időszak lezárulta után, majd számolj újra. Ha mentesülsz, ez az időszak
+        itt még nem számítható ki.'
       m303_filing_evidence_invalid: A Modelo 303 bevallási példányának bizonyítéka
         nem felelt meg az ellenőrzésnek.
       m303_filing_evidence_joint_return_unanswered: 'Hiányzik a válaszod arra, hogy
@@ -3973,8 +3964,6 @@ application:
         rögzíti, ezért nem írható felül. Hozd létre újra a munkaegységet a --revision
         nélkül, hogy a jogszabály szerinti változat érvényesüljön.
       work_unit_already_discarded: A bevallás már el van vetve.
-      work_unit_create_discarded: Ezt a bevallási célt elvetették. Az ismételt létrehozás
-        ugyanazt az elvetett bevallást adja vissza, így nem folytatható.
       work_unit_create_superseded_modelo: A Modelo %{modelo} már nem nyújtható be,
         mert a Modelo %{superseded_by} váltotta fel. Semmi sem jött létre; nyisd meg
         a bevallást a Modelo %{superseded_by} esetében.
@@ -3984,8 +3973,9 @@ application:
         ezért nem importálható.
       work_unit_filing_year_period_mismatch: A(z) %{filing_year} adóév nem egyezik
         a(z) %{period} időszak %{period_year} adóévével.
-      work_unit_mutation_refused: A bevallás el van vetve, és ugyanannak a bevallási
-        célnak az újbóli létrehozása elutasításra kerül új bevallás helyett.
+      work_unit_mutation_refused: 'A bevallás el van vetve, és már nem módosítható.
+        Hozz létre új bevallást ugyanarra az időszakra: az elvetett helyébe lép, amely
+        az ellenőrzési naplóban megmarad.'
       work_unit_not_found: 'Nem található nyomtatvány-bevallás ezzel az azonosítóval:
         %{work_unit_id}.'
       work_unit_revision_divergence: A(z) %{work_unit_id} bevallás a nyomtatványdefiníciók

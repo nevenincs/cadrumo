@@ -241,7 +241,7 @@ def test_both_public_contracts_compile_without_constructing_storage(
             request=request,
             context=replace(context, frontend=OperationFrontendProjection.EXTERNAL_CLIENT),
         )
-        assert on_external_client.policy == access.policy and on_external_client.policy.requires_human is False
+        assert on_external_client.policy == access.policy
         assert definition.refusal_detail_codes == (
             frozenset({INVOICE_WIZARD_VALIDATION_REFUSAL_CODE})
             if isinstance(payload, intake_contracts.InvoiceWizardRequest)

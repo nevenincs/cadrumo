@@ -61,7 +61,6 @@ _LOCAL_READS: Final = (
     "ledger.classify.job.read",
     "ledger.evidence.attachment_queue",
     "ledger.evidence.attachment_view",
-    "ledger.evidence.consent.list",
     "ledger.evidence.list",
     "ledger.evidence.page",
     # Reads the picked file and probes its bytes in process; it stores nothing and sends nothing.
@@ -138,6 +137,10 @@ _LOCAL_READS: Final = (
     "modelo.bindings.resolve.typed",
     "modelo.declarations.list",
     "modelo.declarations.search",
+    # The edit checks judge staged entries and store none; the prerequisite is handed out of session memory.
+    "modelo.edit.apply_prerequisite",
+    "modelo.edit.preflight",
+    "modelo.edit.renew",
     "modelo.filing_record.list",
     "modelo.filing_record.view",
     "modelo.history",
@@ -151,10 +154,15 @@ _LOCAL_READS: Final = (
     "modelo.verification_report.list",
     "modelo.verification_report.view",
     "modelo.work.amendment_context",
+    "modelo.work.casilla_help",
     "modelo.work.compare_taxation",
     "modelo.work.dependencies",
     "modelo.work.disagreements",
     "modelo.work.filing_record",
+    "modelo.work.filing_state",
+    # The form admits an edit baseline, computed for the answer and stored nowhere;
+    # what it keeps between reads is session memory.
+    "modelo.work.form",
     "modelo.work.history",
     "modelo.work.list",
     "modelo.work.metadata",
@@ -186,6 +194,8 @@ _LOCAL_READS: Final = (
     "user-profile.record-groups",
     "user-profile.recovery.status",
     "user-profile.view",
+    "workbench.generation",
+    "workbench.home",
     "workflow.resume.context",
     "workflow.run.list",
     "workflow.run.read",
@@ -230,14 +240,11 @@ _LOCAL_WRITES: Final = (
     "ledger.classify.bulk",
     "ledger.classify.iva-derive",
     "ledger.classify.job.apply",
-    # The enqueue and the authorise ask the local agent service which lane it would read with; they send
-    # nothing to a model.
-    "ledger.classify.job.authorise",
+    # The enqueue asks the local agent service which lane it would read with; it sends nothing to a model.
     "ledger.classify.job.cancel",
     "ledger.classify.job.dismiss",
     "ledger.classify.job.enqueue",
     "ledger.classify.job.retry",
-    "ledger.classify.job.revoke-consent",
     "ledger.classify.single",
     "ledger.counterparty",
     "ledger.detach",
@@ -312,18 +319,6 @@ _LOCAL_WRITES: Final = (
     "live.justificante.import",
     "modelo.036.record",
     "modelo.aggregate.capture_received_invoice_retencion",
-    # The next eight, the workbench reads, the workbench generation and Home, declare
-    # no committed effect, yet their resolver holds the commit action for
-    # every submission, and a form read admits an edit baseline. Reading did
-    # not settle that nothing is stored, so each is recorded as able to commit.
-    "modelo.edit.apply_prerequisite",
-    "modelo.edit.preflight",
-    "modelo.edit.renew",
-    "modelo.work.casilla_help",
-    "modelo.work.filing_state",
-    "modelo.work.form",
-    "workbench.generation",
-    "workbench.home",
     "modelo.export",
     "modelo.export_archive.build",
     "modelo.filing_record.import",

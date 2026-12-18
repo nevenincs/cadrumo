@@ -234,6 +234,7 @@ test("last-period attestation is read before its returned custody pair is used",
   ]);
   expect(h.calls[0]?.payload).toEqual({
     work_unit_id: h.form.work_unit_id,
+    asserted_value: "not_applicable",
     observed_at: answer.observedAt,
     actor: "operator:desktop-modelo",
   });

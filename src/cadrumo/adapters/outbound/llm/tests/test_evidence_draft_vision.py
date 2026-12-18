@@ -2,7 +2,7 @@
 
 Covers the parsing/grounding primitives directly (adversarial JSON, hallucinated
 tax ids, unparsable dates/amounts) and the transcriber through the production
-:class:`~llm.LLMClient`, its consent gate and the real agent adapter, with a
+:class:`~llm.LLMClient` and the real agent adapter, with a
 recording stand-in for the agent service behind the model-run port.
 
 The vision reader's own tests assert what it must NOT do as much as what it
@@ -47,10 +47,8 @@ from .....core.image_media_type import ImageMediaType
 from .....core.model_roles import ModelRole
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from .....tests.llm_vision_evidence_support import png_image
-from ....persistence.llm.consent_ledger import EvidenceConsentLedger
 from ..client import LLMClient
-from ..consent import EvidenceConsentToken
-from ..errors import LLMConfigError, LLMConsentError
+from ..errors import LLMConfigError
 from ..evidence_draft_vision import VISION_TRANSCRIPTION_PROMPT, VisionDocumentTranscriber
 from ..invoice_extraction_prompt import default_extraction_period
 from ..invoice_field_contract import anchor_key_for_field, role_evidence_key_for_field
@@ -302,19 +300,16 @@ _ON_HOST_VISION_LANE = ModelRunLane(
     accepted_media=(ModelRunMediaKind.IMAGE,),
 )
 _OFF_HOST_VISION_LANE = _ON_HOST_VISION_LANE.model_copy(update={"provider_id": "faraway", "reads_off_host": True})
-_CONSENT = EvidenceConsentToken(surface="runtime:ledger.evidence.extract", evidence_content_address=_SOURCE_SHA)
 
 
 def _images() -> tuple[MultimodalImageInput, ...]:
     return (MultimodalImageInput.from_base64(base64.b64encode(png_image()).decode("ascii"), ImageMediaType.PNG),)
 
 
-def _transcriber(
-    tmp_path: pathlib.Path, *, consent_token: EvidenceConsentToken | None = None
-) -> VisionDocumentTranscriber:
+def _transcriber(tmp_path: pathlib.Path) -> VisionDocumentTranscriber:
     settings = EnvFileFreeSettings(cadrumo_storage_root=tmp_path)
     client = LLMClient(settings=settings)
-    return VisionDocumentTranscriber(client=client, settings=settings, consent_token=consent_token)
+    return VisionDocumentTranscriber(client=client, settings=settings)
 
 
 def _refusal_code(error: LLMConfigError) -> object:
@@ -344,8 +339,6 @@ class TestVisionDocumentTranscriber:
         ((header, body),) = service.runs
         assert header.role == ModelRole.VISION_TRANSCRIPTION.value
         assert header.task_kind is ModelRunTaskKind.EXTRACTION
-        # The lane stays on this computer, so no consent rides the run.
-        assert header.consent is None
         assert [(item.media_type, item.base64_data) for item in body.attachments] == [
             (image.media_type.value, image.base64_data) for image in images
         ]
@@ -397,30 +390,11 @@ class TestVisionDocumentTranscriber:
         assert service.lookups == []
         assert service.runs == []
 
-    def test_an_off_host_lane_without_consent_refuses_before_any_run(self, tmp_path: pathlib.Path) -> None:
-        """The pages are the evidence, so a lane that reads off-host needs the per-read consent."""
-        with (
-            serving_agent(replies=(_TRANSCRIBED_PAGE,), lane=_OFF_HOST_VISION_LANE) as service,
-            pytest.raises(LLMConsentError),
-        ):
+    def test_an_off_host_lane_runs_the_transcription(self, tmp_path: pathlib.Path) -> None:
+        with serving_agent(replies=(_TRANSCRIBED_PAGE,), lane=_OFF_HOST_VISION_LANE) as service:
             _transcriber(tmp_path).transcribe(evidence_images=_images(), source_content_sha256=_SOURCE_SHA)
 
-        assert service.runs == []
-        assert EvidenceConsentLedger().load_entries() == ()
-
-    def test_an_off_host_lane_with_consent_binds_it_to_the_lane_and_records_it(self, tmp_path: pathlib.Path) -> None:
-        with serving_agent(replies=(_TRANSCRIBED_PAGE,), lane=_OFF_HOST_VISION_LANE) as service:
-            _transcriber(tmp_path, consent_token=_CONSENT).transcribe(
-                evidence_images=_images(), source_content_sha256=_SOURCE_SHA
-            )
-
-        ((header, _body),) = service.runs
-        assert header.consent is not None
-        assert header.consent.evidence_content_address == _SOURCE_SHA
-        assert header.consent.matches(_OFF_HOST_VISION_LANE)
-        (entry,) = EvidenceConsentLedger().load_entries()
-        assert entry.evidence_content_address == _SOURCE_SHA
-        assert entry.model == "faraway/api/synthetic-vision:1"
+        assert len(service.runs) == 1
 
     @pytest.mark.parametrize(
         "code",

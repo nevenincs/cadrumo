@@ -61,8 +61,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.provenance_stamp import build_provenance_stamp
 from ....domain.iva.supply_nature import SupplyNature
 from .client import LLMClient
-from .consent import EvidenceConsentToken
-from .errors import LLMConfigError, LLMConsentError
+from .errors import LLMConfigError, LLMOffHostBarredError
 from .models import LLMRequest
 from .response_json import first_json_object
 
@@ -132,8 +131,7 @@ class SupplyNatureProposal(BaseModel):
             never parsed. Empty when nothing usable arrived.
         reader_unavailable: Why no model was asked, when the agent service
             refused the run: the role has no selection, its lane is
-            unavailable, its model is not installed, or an off-host lane had
-            no consent. The person learns that the proposal is missing because
+            unavailable, or its model is not installed. The person learns that the proposal is missing because
             a selection or component is, not because the document said
             nothing. ``None`` whenever a model was asked or nothing needed
             asking.
@@ -271,9 +269,6 @@ class SupplyNatureProposer:
     Args:
         client: Injected client; default-constructed otherwise.
         settings: Injected settings; defaults to ``load_settings()``.
-        consent_token: The per-invocation consent a lane that reads off-host
-            needs, because the line descriptions are document content. A lane
-            that stays on this computer needs none.
     """
 
     def __init__(
@@ -281,11 +276,9 @@ class SupplyNatureProposer:
         *,
         client: LLMClient | None = None,
         settings: Settings | None = None,
-        consent_token: EvidenceConsentToken | None = None,
     ) -> None:
-        """Build the proposer against settings and an optional consent token."""
+        """Build the proposer against settings."""
         resolved_settings = settings if settings is not None else load_settings()
-        self._consent_token = consent_token
         self._client = (
             client
             if client is not None
@@ -324,7 +317,7 @@ class SupplyNatureProposer:
             or its reply did not survive containment -- all of which leave the
             operator asked exactly as they were. When the agent service refused
             the run -- no listed model for the role, an unavailable lane, a model
-            that is not installed, an off-host lane without consent -- the
+            that is not installed -- the
             proposal carries that typed verdict on ``reader_unavailable``.
         """
         prompt = build_supply_nature_prompt(descriptions)
@@ -332,7 +325,7 @@ class SupplyNatureProposer:
             return SupplyNatureProposal()
         try:
             response = asyncio.run(self._client.complete(self._build_request(prompt)))
-        except (LLMConfigError, LLMConsentError) as exc:
+        except (LLMConfigError, LLMOffHostBarredError) as exc:
             verdict = exc.terminal_precondition_verdict
             if verdict is None:
                 raise
@@ -350,10 +343,9 @@ class SupplyNatureProposer:
         column mapper's** -- deliberately, because the content is. A header
         label is a file's own schema, printed by a bank to name its columns. A
         line description is what a taxpayer's supplier wrote about what was
-        supplied: it is document content, so it rides behind the evidence
-        consent gate like every other read of a taxpayer's page. Marking it
-        False to reach the ungated lane would move real evidence off-host under
-        a flag that says it is not evidence.
+        supplied: it is document content, so it is marked like every other read
+        of a taxpayer's page, and an installation that bars off-host reading
+        keeps it on this computer.
         """
         return LLMRequest(
             prompt=prompt,
@@ -361,7 +353,6 @@ class SupplyNatureProposer:
             temperature=_PROPOSAL_TEMPERATURE,
             provider_override=LLMProvider.AGENT,
             evidence_derived=True,
-            consent_token=self._consent_token,
             model_role=ModelRole.SUPPLY_NATURE_PROPOSAL,
             expects_json=True,
         )

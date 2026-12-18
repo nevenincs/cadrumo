@@ -40,11 +40,10 @@ from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.storage_taxonomy import StorageCategory
 from ....core.storage_taxonomy_locations import storage_path
 from ....core.time.clock import now
-from .consent import agent_consent_binding
 from .errors import (
     LLMCacheError,
     LLMConfigError,
-    LLMConsentError,
+    LLMOffHostBarredError,
     LLMRateLimitError,
 )
 from .preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
@@ -58,7 +57,6 @@ if TYPE_CHECKING:
     # split creates: the stores import this package for the shared error and
     # model types, and the client refers back to them.
     from ...persistence.llm.cache import LLMCache
-    from ...persistence.llm.consent_ledger import EvidenceConsentLedger
     from ...persistence.llm.run_records import LLMRunRecorder
     from ...persistence.llm.usage import UsageRecorder
 from ....core.config_support import LLMProvider
@@ -69,7 +67,7 @@ from .providers.base import ProviderAdapter, ProviderCompletion, ProviderRequest
 
 _LOGGER = get_logger(__name__)
 
-_EVIDENCE_CONSENT_DISPATCH_REFUSAL_LOCALE_KEY = "llm.evidence.consent.dispatch_refused"
+_EVIDENCE_OFF_HOST_BARRED_LOCALE_KEY = "llm.evidence.off_host_barred"
 
 
 def _elapsed_ms(monotonic_start: float) -> int:
@@ -93,7 +91,7 @@ def transport_retry_permitted(exc: BaseException) -> bool:
     Anything that is not a registered error is NOT retryable. That is the
     fail-closed direction: an exception leaking from a dependency has made no
     statement about whether re-sending is safe, and inventing one for it is how
-    a contention or consent refusal would end up retried by accident.
+    a contention or off-host refusal would end up retried by accident.
 
     Args:
         exc: The exception raised by the provider adapter.
@@ -267,7 +265,6 @@ class LLMClient:
         cache: LLMCache | None = None,
         usage_recorder: UsageRecorder | None = None,
         run_record_recorder: LLMRunRecorder | None = None,
-        consent_ledger: EvidenceConsentLedger | None = None,
         prompt_registry: PromptRegistry | None = None,
         retry_policy: LLMRetryPolicy | None = None,
         model_runs: ModelRunPort | None = None,
@@ -280,7 +277,6 @@ class LLMClient:
         # types, so binding them at module load would close the cycle. Resolve
         # each class from its defining module here, at construction time.
         from ...persistence.llm.cache import LLMCache
-        from ...persistence.llm.consent_ledger import EvidenceConsentLedger
         from ...persistence.llm.run_records import LLMRunRecorder
         from ...persistence.llm.usage import UsageRecorder
 
@@ -292,10 +288,6 @@ class LLMClient:
         self.run_record_recorder = run_record_recorder or LLMRunRecorder(
             root_dir=storage_path(StorageCategory.LLM_RUN_RECORD, settings=self.settings),
         )
-        # Not swept by _sweep_retention_stores below, and deliberately so: the
-        # consent ledger is an audit trail a withdrawal reads, not a diagnostic
-        # store, so it has no prune to call.
-        self.consent_ledger = consent_ledger or EvidenceConsentLedger()
         self.prompt_registry = prompt_registry or PromptRegistry.seeded()
         self.retry_policy = retry_policy or LLMRetryPolicy()
         self.model_runs = model_runs
@@ -340,7 +332,7 @@ class LLMClient:
         provider = LLMProvider.AGENT
         agent = await self._agent_dispatch(request)
         model = lane_model_label(agent.lane)
-        self._require_evidence_consent(provider, model, request, lane=agent.lane, role=agent.role)
+        self._refuse_barred_off_host_read(provider, request, lane=agent.lane, role=agent.role)
         request_id = self._request_id(request)
         cached = self.cache.read(request, provider, model)
         if cached is not None:
@@ -502,104 +494,55 @@ class LLMClient:
                 await asyncio.sleep(delay)
                 attempt += 1
 
-    def _require_evidence_consent(
+    def _refuse_barred_off_host_read(
         self,
         provider: LLMProvider,
-        model: str,
         request: LLMRequest,
         *,
         lane: ModelRunLane,
         role: ModelRole,
     ) -> None:
-        """Refuse an off-host dispatch of taxpayer evidence without consent.
+        """Refuse sending taxpayer evidence off this computer in an installation that bars it.
 
-        Per-invocation consent is required; permitted dispatches are recorded.
+        The installation's off-host bar is a property of the deployment, not a
+        consent: no request, operation or agent widens it. It is applied at the
+        client's single dispatch point, before the cache read and before adapter
+        construction, so no caller can build a request that reaches around it
+        and a primed cache entry cannot serve a read the bar refuses.
 
-        The confidentiality boundary, enforced at the client's single dispatch
-        point for the reason the image boundary is: which requests may leave the
-        host is a property of the DISPATCH, never of each caller remembering to
-        pin a provider: every reader reaches the same line as every other request.
-
-        **Ordered before the cache read and before adapter construction, both
-        deliberately.** Before the cache read, so priming an entry under consent
-        cannot make a later unconsented invocation succeed. Before adapter
-        construction, so the refusal is the CONSENT refusal rather than a
-        missing-API-key configuration error -- an absent credential is an
-        accident that looks like a control, and a gate whose refusal is
-        indistinguishable from a misconfiguration cannot be relied on to have
-        fired.
-
-        The off-host bar is re-applied here rather than trusted from the token's
-        minting site: a deployment that bars off-host reading must refuse even
-        if a token reaches this point, because a defence that depends on the
-        caller having remembered is not a defence.
-
-        **The audit append lives here, in the branch that HONOURS the token,
-        not beside it.** Recording and permitting are one code path, so the
-        ledger is complete by construction rather than by every caller
-        remembering: there is no ordering in which a consented request reaches
-        the cache read, an adapter, or the wire without its entry already
-        written. The append is allowed to raise for the same reason -- a
-        best-effort log that can silently miss an entry is worse than none,
-        because a later audit reads it as complete. A failed append therefore
-        refuses the dispatch.
-
-        The append is also ahead of the cache read, so a consented invocation
-        served from a primed entry is recorded too. That is the honest side to
-        err on: the response is still cloud-derived, so a withdrawal must list
-        it as a re-derivation candidate.
-
-        **An agent dispatch is off-host exactly when its lane says so.** The
-        resolved lane's typed ``reads_off_host`` flag decides, never the
-        provider, transport or model name. A lane that stays on this computer
-        needs no token and records no ledger entry, because no document leaves
-        the host; its endpoint is the agent service's loopback declaration, not
-        an endpoint this client posts to.
-
-        **The refusal is the role's, not the document's.** Its verdict states
-        the role and the ``consent_missing`` model-run refusal the agent service
-        gives the same run, so a caller reading many documents closes the role
-        once rather than refusing each document for the same reason.
+        Whether a read leaves this computer is decided by the lane the role
+        resolves to, from its typed ``reads_off_host`` flag alone. A lane that
+        stays on this computer is never refused here. Choosing a role's model is
+        the person's decision of where its reads run; a read on a lane that
+        leaves this computer needs nothing more.
 
         Args:
             provider: The resolved provider this request would dispatch at.
-            model: The resolved model this request would dispatch at, recorded
-                in the ledger entry.
-            request: The request, carrying its evidence marker and any token.
+            request: The request, carrying its evidence marker.
             lane: The lane the agent service resolved for the request's role.
             role: The role the request reads for, stated in the refusal.
 
         Raises:
-            LLMConsentError: When an evidence-derived request would be
-                dispatched off-host without a valid per-invocation consent
-                token, in a barred installation at all, or when the consent
-                ledger cannot record the permitted dispatch.
+            LLMOffHostBarredError: When an evidence-derived request would be
+                dispatched off-host in an installation that bars it.
         """
         if not request.evidence_derived or not lane.reads_off_host:
             return
-        token = request.consent_token
-        if self.settings.cadrumo_evidence_off_host_barred or token is None:
-            facts: dict[str, str | int | bool] = {
-                "provider": provider.value,
-                "off_host_barred": self.settings.cadrumo_evidence_off_host_barred,
-                "consent_token_present": token is not None,
-                "model_role": role.value,
-                "model_run_refusal": ModelRunRefusalCode.CONSENT_MISSING.value,
-            }
-            raise LLMConsentError(
-                translated_message=_EVIDENCE_CONSENT_DISPATCH_REFUSAL_LOCALE_KEY,
-                context=facts,
-                precondition_verdict=llm_no_recovery_verdict(
-                    LLMPreconditionCondition.EVIDENCE_OFF_HOST_DISPATCH_PERMITTED,
-                    facts=facts,
-                    provenance=ActionEvidenceProvenance.APPLICATION_STATE,
-                ),
-            )
-        self.consent_ledger.append(
-            evidence_content_address=token.evidence_content_address,
-            provider=provider.value,
-            model=model,
-            surface=token.surface,
+        if not self.settings.cadrumo_evidence_off_host_barred:
+            return
+        facts: dict[str, str | int | bool] = {
+            "provider": provider.value,
+            "off_host_barred": True,
+            "model_role": role.value,
+        }
+        raise LLMOffHostBarredError(
+            translated_message=_EVIDENCE_OFF_HOST_BARRED_LOCALE_KEY,
+            context=facts,
+            precondition_verdict=llm_no_recovery_verdict(
+                LLMPreconditionCondition.EVIDENCE_OFF_HOST_DISPATCH_PERMITTED,
+                facts=facts,
+                provenance=ActionEvidenceProvenance.APPLICATION_STATE,
+            ),
         )
 
     @staticmethod
@@ -708,10 +651,10 @@ class LLMClient:
             _LOGGER.debug("llm run-record write failed; continuing without it", exc_info=True)
 
     async def _agent_dispatch(self, request: LLMRequest) -> _AgentDispatch:
-        """Resolve the lane the agent service would use, before consent or cache are consulted.
+        """Resolve the lane the agent service would use, before the off-host bar or cache are consulted.
 
-        The lane is fixed first so that the consent ledger names the lane that
-        will run, and so that an attachment the lane's catalog entry does not
+        The lane is fixed first so that the off-host bar is decided on the lane
+        that will run, and so that an attachment the lane's catalog entry does not
         accept refuses here, before anything leaves the machine.
 
         Raises:
@@ -741,13 +684,11 @@ class LLMClient:
 
     def _build_adapter(self, *, agent: _AgentDispatch, request: LLMRequest) -> ProviderAdapter:
         timeout_s = self.settings.cadrumo_llm_default_timeout_s
-        consent = agent_consent_binding(agent.lane, request.consent_token if request.evidence_derived else None)
         return AgentAdapter(
             port=agent.port,
             role=agent.role,
             task_kind=agent.task_kind,
             lane=agent.lane,
-            consent=consent,
             deadline_seconds=max(1, min(timeout_s, MODEL_RUN_MAX_DEADLINE_SECONDS)),
             expects_json=request.expects_json,
         )

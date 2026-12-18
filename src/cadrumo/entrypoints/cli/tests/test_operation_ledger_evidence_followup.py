@@ -16,22 +16,17 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_block_words import served_block_reason_words
-from ....application.ledger.consent_history_part import ConsentHistoryPart
 from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    ConsentedDispatchProjection,
     EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
     LedgerEvidenceReviewViewProjection,
@@ -49,8 +44,6 @@ from .. import operation_ledger_evidence_followup as bridge
 from ..ledger_business_payloads import (
     AttachmentReviewQueueResult,
     AttachmentReviewViewResult,
-    ConsentedDispatchPayload,
-    EvidenceConsentListResult,
     EvidenceReviewListResult,
     EvidenceReviewRowPayload,
 )
@@ -70,7 +63,6 @@ _CAPTURED_AT = datetime(2026, 9, 30, 11, 30, tzinfo=UTC)
 _RESULT_VERSIONS = {
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID: 1,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID: 1,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID: 1,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID: 1,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID: 2,
 }
@@ -95,23 +87,6 @@ def _projection(definition_id: str, *, profile_id: UUID) -> BaseModel:
         return LedgerEvidenceAttachmentQueueProjection(profile_id=profile_id, count=1, rows=(_attachment(),))
     if definition_id == LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID:
         return LedgerEvidenceAttachmentViewProjection(profile_id=profile_id, item=_attachment())
-    if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        return LedgerEvidenceConsentListProjection(
-            profile_id=profile_id,
-            part=ConsentHistoryPart.DISPATCHES,
-            items=(
-                ConsentedDispatchProjection(
-                    profile_bucket_id=str(profile_id),
-                    evidence_content_address="b" * 64,
-                    reference_kind=EvidenceReferenceKind.ATTACHMENT,
-                    source_file_name="supplier-invoice.pdf",
-                    provider="openai",
-                    model="fixture-model",
-                    surface="app.ledger.evidence.extract",
-                    recorded_at=_CAPTURED_AT,
-                ),
-            ),
-        )
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceReviewListProjection(
             profile_id=profile_id,
@@ -143,8 +118,6 @@ def _request(definition_id: str) -> BaseModel:
         return LedgerEvidenceAttachmentQueueRequest(profile_id=_PROFILE)
     if definition_id == LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID:
         return LedgerEvidenceAttachmentViewRequest(profile_id=_PROFILE, attachment_id=_ATTACHMENT_ID)
-    if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        return LedgerEvidenceConsentListRequest(profile_id=_PROFILE)
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceReviewListRequest(profile_id=_PROFILE)
     if definition_id == LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID:
@@ -157,8 +130,6 @@ def _invoke(ctx: typer.Context, definition_id: str) -> BaseModel:
         return bridge.run_ledger_evidence_attachment_queue(ctx)
     if definition_id == LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID:
         return bridge.run_ledger_evidence_attachment_view(ctx, attachment_id=_ATTACHMENT_ID)
-    if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        return bridge.run_ledger_evidence_consent_list(ctx)
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         return bridge.run_ledger_evidence_review_list(ctx)
     if definition_id == LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID:
@@ -191,7 +162,6 @@ def _bind(
     [
         (LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID, AttachmentReviewQueueResult),
         (LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID, AttachmentReviewViewResult),
-        (LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID, EvidenceConsentListResult),
         (LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID, EvidenceReviewListResult),
         (LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID, LedgerEvidenceReviewViewProjection),
     ],
@@ -221,13 +191,6 @@ def test_each_bridge_submits_its_exact_profile_request_and_preserves_complete_re
     elif isinstance(result, AttachmentReviewViewResult):
         assert result.attachment_id == _ATTACHMENT_ID
         assert result.provider_locator == _DRIVE_FILE_ID
-    elif isinstance(result, EvidenceConsentListResult):
-        assert result.transmitted_bytes_are_unrecallable is True
-        assert result.part == "dispatches"
-        (row,) = result.items
-        assert isinstance(row, ConsentedDispatchPayload)
-        assert (row.evidence_content_address, row.source_file_name) == ("b" * 64, "supplier-invoice.pdf")
-        assert result.next_cursor is None
     elif isinstance(result, EvidenceReviewListResult):
         assert result.items[0].evidence_reference == _EVIDENCE_REFERENCE
         assert result.items[0].source_file_name == "supplier-invoice.pdf"
@@ -248,7 +211,6 @@ def test_each_bridge_submits_its_exact_profile_request_and_preserves_complete_re
     [
         LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-        LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
         LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     ],

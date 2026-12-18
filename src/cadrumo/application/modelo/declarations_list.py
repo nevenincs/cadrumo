@@ -30,6 +30,7 @@ from ...domain.deadlines.effective_close import DeadlinePosture, EffectiveFiling
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage
 from ...domain.deadlines.models import ObligationStatus
 from ...domain.iva.refund_eligibility import RefundEligibilityOutcome
+from ...domain.modelos.work_unit import WorkUnitState
 from ..overview.calendar import holiday_coverage_statement
 from ..overview.calendar_models import OverviewAeatSubmissionState, OverviewLocalFilingState
 from ..overview.coverage import CoverageAdviceReason
@@ -179,7 +180,8 @@ def declaration_list_rows(
     rows: list[DeclarationListRow] = []
     for declaration in workspace.declarations:
         key = (str(declaration.modelo), declaration.filing_year, declaration.period.registry_token)
-        local_addresses.add(key)
+        if declaration.state is not WorkUnitState.DESCARTADO:
+            local_addresses.add(key)
         deadline = dates.get(key)
         rows.append(_local_declaration_row(declaration, deadline))
     rows.extend(_calendar_declaration_rows(dates, local_addresses))
@@ -803,12 +805,26 @@ def _latest_ended_or_first(own: list[DeclarationTarget], as_of: date) -> Declara
 def existing_declaration(
     rows: tuple[DeclarationListRow, ...], target: DeclarationTarget
 ) -> DeclarationsWorkspaceDeclarationRefV1 | None:
-    """The declaration already at exactly the chosen address, if there is one."""
+    """The declaration in use at exactly the chosen address, if there is one.
+
+    A discarded declaration is not it: starting the address again opens a new one.
+    """
+    row = existing_declaration_row(rows, target)
+    return None if row is None else row.declaration
+
+
+def existing_declaration_row(
+    rows: tuple[DeclarationListRow, ...], target: DeclarationTarget
+) -> DeclarationListRow | None:
+    """The list's row of the declaration in use at exactly the chosen address, if there is one."""
     return next(
         (
-            row.declaration
+            row
             for row in rows
-            if row.declaration is not None and row.modelo == target.modelo and row.period == target.period
+            if row.declaration is not None
+            and row.declaration.state is not WorkUnitState.DESCARTADO
+            and row.modelo == target.modelo
+            and row.period == target.period
         ),
         None,
     )
@@ -849,6 +865,7 @@ __all__ = [
     "due_count",
     "due_count_words",
     "existing_declaration",
+    "existing_declaration_row",
     "group_words",
     "is_unlinked_local_draft",
     "next_step",

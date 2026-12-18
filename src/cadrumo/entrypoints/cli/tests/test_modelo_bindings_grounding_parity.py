@@ -67,6 +67,8 @@ def _preview_row(**overrides: object) -> BindingPreviewRowPayload:
             "source": "ledger_aggregation",
             "readiness": "ready",
             "typed_enum": None,
+            "calculated": None,
+            "calculated_row_count": 0,
             "override": None,
             "legal_refs": (_VALID_LEGAL_REF,),
             "source_refs": (_VALID_SOURCE_REF,),

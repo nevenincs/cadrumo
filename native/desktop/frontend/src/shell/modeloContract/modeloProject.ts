@@ -14,6 +14,7 @@ import type {
   OutputLanguage,
   ProjectUnresolvedBindingProjection,
   ProjectUnresolvedCasillaProjection,
+  TemporalProjectionDirection,
 } from "./modelo";
 
 /**
@@ -25,13 +26,17 @@ import type {
  * in `m130_accumulated` and `m100_projection`, are in `words_language`, the
  * language the worker's catalogue rendered them in. `ccaa` is the region the
  * projection was made for, whether the request named it or the profile's tax
- * residence did.
+ * residence did. `mapping_edition` is the edition of the annual return the way
+ * the quarters reach it was written for, and `annual_edition` the edition the
+ * annual return was calculated with.
  */
 export type ModeloProjectOperationProjection = {
-  result_version: 3;
+  result_version: 4;
   authority_generation: ContentDigest;
   profile_id: string;
   year: number;
+  mapping_edition: ProjectRegistryEditionProjection;
+  annual_edition: ProjectRegistryEditionProjection;
   ccaa: string;
   quarters_filed: number;
   quarters_available: string[];
@@ -115,6 +120,20 @@ export type ProjectM130AccumulatedWords = {
   gastos: string;
   rendimiento_neto: string;
   pagos_fraccionados: string;
+};
+
+/**
+ * One registry edition the estimate rests on, as the registry's temporal
+ * resolution describes it.
+ *
+ * `direction` is `authored` when the edition is the projected year's own,
+ * otherwise `forward` or `backward` for the nearest edition carried across,
+ * and `authored_filing_year` is the year that edition was written for.
+ */
+export type ProjectRegistryEditionProjection = {
+  revision_id: string;
+  authored_filing_year: number;
+  direction: TemporalProjectionDirection;
 };
 
 /**

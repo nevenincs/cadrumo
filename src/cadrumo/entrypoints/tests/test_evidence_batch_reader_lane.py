@@ -26,6 +26,7 @@ from ...application.ledger.evidence_ingestion_contracts import (
 )
 from ...application.operations.error_detail import served_words_language
 from ...application.operator_actions.served_actions import serve_precondition_verdict
+from ...core.config import override_settings
 from ...core.model_roles import ModelRole
 from ...core.operations import OperationTerminalCondition
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -101,26 +102,26 @@ def test_a_failed_run_on_one_document_leaves_the_role_open_for_the_next(
         assert any(lines[0] in prompt for prompt in sent), "each document reached the service"
 
 
-def test_an_off_host_lane_without_consent_sends_nothing_and_pauses_the_role(
+def test_an_off_host_lane_in_an_installation_that_bars_it_refuses_each_document_and_sends_nothing(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
-    """The batch carries no consent, so the first document's consent refusal closes its role for the rest."""
+    """The bar is the installation's, not a model-run refusal: it closes no role, and each document is refused."""
     del operation
     assert DEFAULT_LANE.reads_off_host
-    with operation_runtime(tmp_path, None, lane=DEFAULT_LANE) as runtime:
+    with (
+        override_settings(cadrumo_evidence_off_host_barred=True),
+        operation_runtime(tmp_path, None, lane=DEFAULT_LANE) as runtime,
+    ):
         projection = _settle_batch(runtime)
         runs = list(runtime.service.runs)
 
-    first, second = projection.run.items
-    assert first.status == "refused"
-    assert first.refusal_verdict is not None
-    refused = first.refusal_verdict.to_verdict()
-    assert refused.failed_condition_id == "llm.evidence.off_host_dispatch_permitted"
-    facts = {key: value for evidence in refused.evidence for key, value in evidence.values.items()}
-    assert facts["model_role"] == ModelRole.TEXT_EXTRACTION.value
-    assert facts["model_run_refusal"] == ModelRunRefusalCode.CONSENT_MISSING.value
-    assert facts["consent_token_present"] is False
-    assert second.status == "paused", "a role refused for consent is not asked again in the same run"
-    assert projection.run.inference_pause is not None
-    assert projection.run.inference_pause.precondition_verdict.to_verdict() == refused
-    assert runs == [], "nothing is sent off this computer without consent"
+    assert [item.status for item in projection.run.items] == ["refused", "refused"]
+    for item in projection.run.items:
+        assert item.refusal_verdict is not None
+        refused = item.refusal_verdict.to_verdict()
+        assert refused.failed_condition_id == "llm.evidence.off_host_dispatch_permitted"
+        facts = {key: value for evidence in refused.evidence for key, value in evidence.values.items()}
+        assert facts["model_role"] == ModelRole.TEXT_EXTRACTION.value
+        assert facts["off_host_barred"] is True
+    assert projection.run.inference_pause is None
+    assert runs == [], "nothing is sent off a computer that bars it"

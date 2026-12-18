@@ -209,7 +209,6 @@ def test_the_real_resolvers_grant_every_frontend_the_same_policy(
                 assert access.request.profile_id == _PROFILE, (definition_id, frontend, action)
                 assert access.request.period_independent, (definition_id, frontend, action)
                 assert AccessAction.COMMIT in access.policy.actions, (definition_id, frontend, action)
-                assert not access.policy.requires_human, (definition_id, frontend, action)
                 policies.add(access.policy)
             assert len(policies) == 1, (definition_id, action)
 

@@ -14,7 +14,6 @@ from ...core.external_constants import OutputLanguage
 from ...core.hex import Hex64Str
 from ...core.identity.bucket import BucketId
 from ...core.json_contract import OutputSchema
-from ...core.operations import OperationEffect
 from ..operations.next_step import OperationNextStepV1
 from .invoice_draft_records import InvoiceDraftIdentityDocumentFields, LabelReadingFallbackCause
 from .structured_invoice_ports import StructuredInvoiceClassificationKind
@@ -116,7 +115,6 @@ class EvidenceExtractResult(InvoiceDraftIdentityDocumentFields, OutputSchema):
     attachment_id: str | None = None
     source_sha256: Hex64Str
     draft_review_sha256: Hex64Str
-    consent_audit_effect: OperationEffect
     proposed_supply_nature: str | None = None
     invoice_date: str | None = None
     taxable_base: str | None = None
@@ -139,8 +137,6 @@ class EvidenceExtractResult(InvoiceDraftIdentityDocumentFields, OutputSchema):
     raw_text_length: int = 0
     facturae_invoice_class: EvidenceStructuredInvoiceClassPayload | None = None
     label_reading_fallback: EvidenceLabelReadingFallbackPayload | None = None
-    off_host_provider: str | None = None
-    off_host_acknowledged_surface: str | None = None
 
 
 __all__ = [

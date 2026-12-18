@@ -55,13 +55,12 @@ from ...application.ledger.classification_job_errors import (
     ClassificationJobStateRefusedError,
     ClassificationJobUnknownError,
 )
-from ...application.ledger.evidence_errors import LedgerOffHostConsentRequiredError, PurchaseInvoiceEvidenceReaderError
+from ...application.ledger.evidence_errors import PurchaseInvoiceEvidenceReaderError
 from ...application.ledger.models import ManualLedgerTransactionCommand
-from ...application.ledger.off_host_consent_refusal import OFF_HOST_CONSENT_REQUIRED_LOCALE_KEY
 from ...application.ledger.reading_model_refusal import NO_READING_MODEL_LOCALE_KEY
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.operations.error_detail import OperationErrorDetailV1
-from ...application.operations.next_step import OperationChooseReadingModelStepV1, OperationResolveOffHostConsentStepV1
+from ...application.operations.next_step import OperationChooseReadingModelStepV1
 from ...application.user_profile.access_errors import ProfileAccessRefusedError
 from ...core.errors.error_codes import get_registered_error_code
 from ...core.hashing import sha256_hex
@@ -200,7 +199,6 @@ def _queued_job(queue: _Queue, *, movements: tuple[str, ...] | None = None) -> C
                 model=ON_HOST_LANE.model,
                 reads_off_host=False,
             ),
-            consent=None,
             at=now(),
         )
     )
@@ -283,7 +281,6 @@ def test_a_single_movement_enqueue_stores_a_queued_job_on_the_reading_lane_and_w
         ON_HOST_LANE.model,
         False,
     )
-    assert job.consent_scope is None
     stored = queue.jobs().get(job.job_id)
     assert stored.movement_ids == (queue.movements[0],)
     assert stored.status is ClassificationJobStatus.QUEUED
@@ -378,9 +375,7 @@ def test_an_enqueue_naming_a_movement_this_profile_does_not_hold_is_refused_with
     assert queue.runtime.service.lookups == [], "an unknown movement was refused after the lane was asked for"
 
 
-def test_an_off_host_lane_without_consent_refuses_the_enqueue_with_both_remedies(
-    tmp_path: Path, operation: PinnedAuthorityOperation
-) -> None:
+def test_an_off_host_lane_enqueues_with_nothing_more(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     with operation_runtime(tmp_path, None, lane=DEFAULT_LANE) as runtime:
         movements = _seed(runtime, operation)
         queue = _Queue(runtime=runtime, operation=operation, movements=movements)
@@ -391,16 +386,10 @@ def test_an_off_host_lane_without_consent_refuses_the_enqueue_with_both_remedies
         runs = list(runtime.service.runs)
 
     assert DEFAULT_LANE.reads_off_host
-    detail = _refusal(settled, LedgerOffHostConsentRequiredError)
-    assert detail.message_key == OFF_HOST_CONSENT_REQUIRED_LOCALE_KEY
-    verdict = detail.precondition_verdict()
-    assert verdict is not None
-    assert verdict.evidence[0].values["model_run_refusal"] == ModelRunRefusalCode.CONSENT_MISSING.value
-    step = detail.next_step
-    assert isinstance(step, OperationResolveOffHostConsentStepV1)
-    assert [remedy.kind for remedy in step.remedies] == ["authorise_off_host", "switch_to_local_lane"]
-    assert stored == ()
-    assert runs == [], "an off-host enqueue sent a model run"
+    assert settled.condition is OperationTerminalCondition.SUCCEEDED, settled
+    (job,) = stored
+    assert job.lane.reads_off_host is True
+    assert runs == [], "an enqueue sent a model run"
 
 
 def test_an_enqueue_with_no_picked_reading_model_is_refused_with_the_step_to_pick_one(

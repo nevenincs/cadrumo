@@ -138,6 +138,7 @@ class WorkUnitPayload(OutputSchema):
     discarded_by: str | None = None
     discard_reason: str | None = None
     causante_ccaa: str | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
 
 class WorkConditionalRecargoPreviewPayload(OutputSchema):
@@ -492,6 +493,7 @@ class WorkCreateResult(OutputSchema):
     discarded_by: str | None = None
     discard_reason: str | None = None
     causante_ccaa: str | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
 
 class WorkListResult(OutputSchema):
@@ -549,6 +551,7 @@ class WorkStatusResult(OutputSchema):
     discarded_by: str | None = None
     discard_reason: str | None = None
     causante_ccaa: str | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
 
 class WorkRenameResult(OutputSchema):
@@ -581,6 +584,7 @@ class WorkRenameResult(OutputSchema):
     discarded_by: str | None = None
     discard_reason: str | None = None
     causante_ccaa: str | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
 
 class WorkDiscardResult(OutputSchema):
@@ -614,6 +618,7 @@ class WorkDiscardResult(OutputSchema):
     discarded_by: str | None = None
     discard_reason: str | None = None
     causante_ccaa: str | None = None
+    replaces_work_unit_id: WorkUnitId | None = None
 
 
 class WorkCalculateResult(CalculationRevisionProjectionFields, UnresolvedFindingsFields):

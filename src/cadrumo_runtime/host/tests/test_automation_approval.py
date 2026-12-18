@@ -346,7 +346,7 @@ def _refuse_api_and_wrong_password(
     assert contract.contract.result_schema is not None
     blocked = _submit(renewal.api, profile_id, renewal.api_id, renewal.renewal_id, renewal.digest)
     assert isinstance(blocked, AccessRefusal)
-    assert blocked.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert blocked.code is AccessDenialCode.PERSON_ACT_REQUIRED
     wrong, refused = _run_approval(
         human,
         profile_id=profile_id,

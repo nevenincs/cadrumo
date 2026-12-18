@@ -118,11 +118,10 @@ def compose_modelo_query_read_operation(inputs: OperationCompositionInputs) -> O
     from .modelo_query_read_operation_composition import build_modelo_query_read_ports
 
     bindings_list = build_modelo_bindings_list_definition()
-    bindings_resolve = build_modelo_bindings_resolve_definition()
+    read_ports = supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
+    bindings_resolve = build_modelo_bindings_resolve_definition(read_ports)
     requires = build_modelo_requires_definition()
-    readiness = build_modelo_readiness_definition(
-        supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
-    )
+    readiness = build_modelo_readiness_definition(read_ports)
     return built(
         (bindings_list, bindings_resolve, requires, readiness),
         (
@@ -144,10 +143,9 @@ def compose_modelo_typed_query_operation(inputs: OperationCompositionInputs) -> 
     )
     from .modelo_query_read_operation_composition import build_modelo_query_read_ports
 
-    resolve_typed = build_modelo_bindings_resolve_typed_definition()
-    readiness_summary = build_modelo_readiness_summary_definition(
-        supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
-    )
+    read_ports = supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
+    resolve_typed = build_modelo_bindings_resolve_typed_definition(read_ports)
+    readiness_summary = build_modelo_readiness_summary_definition(read_ports)
     return built(
         (resolve_typed, readiness_summary),
         (

@@ -400,16 +400,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.application.ledger.classification_job_errors.ClassificationJobConsentNotNeededError",
-        ErrorCode(
-            code="REFUSED_LEDGER_CLASSIFICATION_JOB_CONSENT_NOT_NEEDED",
-            category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_ledger_classification_job_consent_not_needed",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.application.ledger.classification_job_errors.ClassificationJobMovementUnknownError",
         ErrorCode(
             code="REFUSED_LEDGER_CLASSIFICATION_JOB_MOVEMENT_UNKNOWN",
@@ -906,16 +896,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             category=ErrorCategory.REFUSED,
             message_key="errors.refused.refused_ledger_evidence_reader_unavailable",
             retryable=True,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.application.ledger.evidence_errors.LedgerOffHostConsentRequiredError",
-        ErrorCode(
-            code="REFUSED_LEDGER_OFF_HOST_CONSENT_REQUIRED",
-            category=ErrorCategory.REFUSED,
-            message_key="errors.refused.refused_llm_consent",
-            retryable=False,
             runbook_id=None,
         ),
     ),

@@ -135,8 +135,8 @@ class ReviewedInvoiceDraft(BaseModel):
             from, and the key its store is addressed by.
         draft: The proposed fields, exactly as the reader produced them.
         extractor: Which reader produced it.
-        read_transports: Every transport that carried the reading, so a
-            withdrawal can classify what an apply persists.
+        read_transports: The transports that carried the reading, kept with
+            what an apply persists; empty means unknown.
         provenance: The reader's own stamp, carried for the audit trail.
     """
 

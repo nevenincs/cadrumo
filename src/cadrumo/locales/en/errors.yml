@@ -1577,8 +1577,6 @@ errors:
       Grant access again in person and try again.
     profile_access_grant_inactive: The access grant behind this request is not active.
       Grant access again in person and try again.
-    profile_access_human_authority_required: This operation must be carried out by
-      a person, not by automation. Do it yourself and try again.
     profile_access_key_expired: The access key behind this request has expired. Issue
       a new key in person and try again.
     profile_access_key_inactive: The access key behind this request is not active.
@@ -1595,8 +1593,10 @@ errors:
       longer valid, so it was refused.
     profile_access_period_denied: Your current access does not cover this period,
       so the request was refused.
-    profile_access_person_act_required: 'This act is yours alone: signing in, sessions,
-      keys, secrets and work outside the profile cannot be delegated. Do it in person.'
+    profile_access_person_act_required: Only you can do this, in the Cadrumo desktop
+      app. Entering or changing credentials and secrets, managing who can reach your
+      profile, acting in the live AEAT Sede, picking files in the desktop, writing
+      your profile archive and finishing your profile are never done by an agent.
     profile_access_privilege_expansion: This request asks for more access than was
       granted, so it was refused.
     profile_access_profile_locked: The profile is locked. Sign in again to unlock
@@ -1766,8 +1766,9 @@ errors:
       or profile coverage. Classify the transaction before aggregating.
     refused_financial_aggregation_missing_classification: Some in-period transactions
       still need classification. Classify them all before aggregating.
-    refused_financial_aggregation_unsupported_modelo: No aggregation contract is available
-      for the requested modelo.
+    refused_financial_aggregation_unsupported_modelo: This sum only covers withholding,
+      third-party operations and foreign assets, and the requested modelo uses none
+      of them. To get its figures, calculate the declaration.
     refused_financial_bank_statement_parse: Financial bank statement parsing failed.
     refused_financial_ledger_no_active_bucket: The ledger operation requires an active
       profile. Create or select a profile and try again.
@@ -1821,14 +1822,11 @@ errors:
       margin cannot be grounded for that ejercicio.
     refused_iva_wallet_reconciliation_invariant: The IVA wallet reconciliation inputs
       violate a required invariant. Check the wallet age configuration and retry.
-    refused_ledger_classification_job_consent_not_needed: This model reads on this
-      computer, so no consent to read off this computer is needed or recorded.
     refused_ledger_classification_job_empty_scope: The request names no movement to
       classify, so nothing was queued.
     refused_ledger_classification_job_lane_changed: The agent now reads with another
       model than the one this classification job is bound to, so nothing was read.
-      Queue the movements again, or allow the job's off-host reads for the model the
-      agent reads with now.
+      Queue the movements again.
     refused_ledger_classification_job_movement_unknown: Some of the named movements
       are not in this profile's ledger, so nothing was queued.
     refused_ledger_classification_job_nothing_to_retry: The classification job has
@@ -1902,14 +1900,14 @@ errors:
     refused_live_verify_observation_not_found: No verification observation exists
       with the identifier provided.
     refused_llm_config: The language-model client configuration is invalid or incomplete.
-    refused_llm_consent: Reading this document off-host was refused because consent
-      for off-host transmission was not granted.
     refused_llm_contention: The model Cadrumo reads with does not fit in this computer's
       free memory right now.
     refused_llm_model_cannot_read_images: The model you picked can't read images.
       Pick a model that can read images, then try again.
     refused_llm_no_model_selected: No model is picked to read with. Pick one, then
       try again.
+    refused_llm_off_host_barred: This installation never sends documents off this
+      computer, so this document was not read. Choose a model that runs on this computer.
     refused_llm_validation: A language-model object failed validation.
     refused_modelo_100_borrador_binding: The Modelo 100 borrador values cannot be
       consumed for the calculation.

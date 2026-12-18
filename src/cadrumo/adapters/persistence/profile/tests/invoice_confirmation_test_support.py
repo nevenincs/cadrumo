@@ -43,7 +43,6 @@ from .....application.ledger.evidence_textlayer_ports import EvidenceTextLayerPo
 from .....application.ledger.filer_establishment import FILER_POSTCODE_FACT_PATH
 from .....application.ledger.invoice_confirmation_ports import InvoiceConfirmationPorts
 from .....application.ledger.invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     InvoiceDraftReaderUnavailableError,
     StructuredInvoiceReadError,
@@ -54,7 +53,6 @@ from .....application.ledger.invoice_draft_records import InvoiceDraft
 from .....application.ledger.invoice_extraction_authority import InvoiceExtractionAuthorityValues
 from .....application.ledger.preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
 from .....core.config import Settings
-from .....core.operator_action_enums import ActionEvidenceProvenance
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.iva.regime_legend import RegimeLegend
@@ -65,13 +63,11 @@ from ....inbound.einvoice.parsers import parse_einvoice_document
 from ....inbound.einvoice.shape import probe_document_shape
 from ....inbound.einvoice.xml import EInvoiceXmlParseError
 from ....inbound.pdf.page_text_extraction import extract_pages_text_from_bytes
-from ....outbound.llm.consent import EvidenceConsentToken
-from ....outbound.llm.errors import LLMConsentError, LLMPdfRasterisationError, LLMProviderError
+from ....outbound.llm.errors import LLMPdfRasterisationError, LLMProviderError
 from ....outbound.llm.evidence_draft_text import TextInvoiceFieldExtractor
 from ....outbound.llm.evidence_draft_vision import VisionDocumentTranscriber
 from ....outbound.llm.models import MultimodalImageInput
 from ....outbound.llm.pdf_rasterisation import rasterise_pdf_pages_to_base64_png
-from ....outbound.llm.preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
 from ....outbound.llm.supply_nature_proposal import SupplyNatureProposer
 from ....outbound.llm.tests.model_run_support import IMAGE_LANE, RecordingModelRuns, serving_agent
 from ...storage.attachment import AttachmentStore
@@ -140,23 +136,6 @@ def evidence_text_layer_ports_for_test() -> EvidenceTextLayerPorts:
     return EvidenceTextLayerPorts(extract_pages_text=extract_pages_text)
 
 
-def _require_evidence_consent_token(proof: EvidenceConsentProof) -> EvidenceConsentToken:
-    """Narrow the application proof to the concrete outbound token at its adapter boundary."""
-    if not isinstance(proof, EvidenceConsentToken):
-        raise TypeError("the outbound LLM adapter requires the concrete evidence consent token")
-    return proof
-
-
-def _validated_llm_facts(facts: Mapping[str, object]) -> dict[str, str | int | bool]:
-    """Validate the scalar fact vocabulary before handing it to the LLM verdict builder."""
-    validated: dict[str, str | int | bool] = {}
-    for key, value in facts.items():
-        if not isinstance(value, str | int | bool):
-            raise TypeError(f"LLM precondition fact {key!r} is not a scalar")
-        validated[key] = value
-    return validated
-
-
 def invoice_draft_extraction_ports(
     *, evidence_ports: LedgerEvidencePorts, operation: PinnedAuthorityOperation
 ) -> InvoiceDraftExtractionPorts:
@@ -193,7 +172,6 @@ def invoice_draft_extraction_ports(
     def read_text(
         transcription: DocumentTranscription,
         settings: Settings,
-        consent_token: EvidenceConsentProof | None,
         authority_values: object,
     ) -> InvoiceDraft:
         try:
@@ -203,15 +181,13 @@ def invoice_draft_extraction_ports(
                 settings=settings,
                 authority_values=authority_values,
                 operation=operation,
-                consent_token=None if consent_token is None else _require_evidence_consent_token(consent_token),
             ).extract(transcription=transcription)
         except (LLMProviderError, httpx.HTTPError) as exc:
             raise InvoiceDraftReaderUnavailableError(exc) from exc
 
     def propose_supply_nature(
-        transcription: DocumentTranscription, settings: Settings, consent_token: EvidenceConsentProof | None
+        transcription: DocumentTranscription, settings: Settings
     ) -> SupplyNatureProposalResult | None:
-        del consent_token
         try:
             return SupplyNatureProposer(settings=settings).propose(transcription.text.splitlines())
         except Exception:
@@ -227,27 +203,14 @@ def invoice_draft_extraction_ports(
         images: tuple[VisionImage, ...],
         source_content_sha256: str,
         settings: Settings,
-        consent_token: EvidenceConsentProof | None,
     ) -> DocumentTranscription:
         try:
             inputs = tuple(MultimodalImageInput.from_base64(image.base64_data, image.media_type) for image in images)
-            return VisionDocumentTranscriber(
-                settings=settings,
-                consent_token=None if consent_token is None else _require_evidence_consent_token(consent_token),
-            ).transcribe(evidence_images=inputs, source_content_sha256=source_content_sha256)
+            return VisionDocumentTranscriber(settings=settings).transcribe(
+                evidence_images=inputs, source_content_sha256=source_content_sha256
+            )
         except (LLMProviderError, httpx.HTTPError) as exc:
             raise InvoiceDraftReaderUnavailableError(exc) from exc
-
-    def consent_binding_error(facts: dict[str, object]) -> Exception:
-        return LLMConsentError(
-            translated_message="llm.evidence.consent.binding_mismatch",
-            context=facts,
-            precondition_verdict=llm_no_recovery_verdict(
-                LLMPreconditionCondition.EVIDENCE_TOKEN_BOUND,
-                facts=_validated_llm_facts(facts),
-                provenance=ActionEvidenceProvenance.APPLICATION_STATE,
-            ),
-        )
 
     return InvoiceDraftExtractionPorts(
         resolve_evidence_input=resolve_evidence_input,
@@ -258,7 +221,6 @@ def invoice_draft_extraction_ports(
         propose_supply_nature=propose_supply_nature,
         rasterise_pdf=rasterise_pdf,
         transcribe_vision=transcribe_vision,
-        consent_binding_error=consent_binding_error,
     )
 
 

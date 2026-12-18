@@ -14,16 +14,13 @@ import {
   DocumentsSection,
   type DocumentTab,
 } from "./DocumentsSection";
-import { OffHostDialog } from "./OffHostDialog";
 
 // The Documents section of the Ledger page over the scenario's ledger: the
 // readings waiting for review and the draft invoice each opens, the evidence
-// records, the attachments, the folder intake, what was sent off this
-// computer, and the readers that make the readings. Shapes: `documents` holds
+// records, the attachments, the folder intake, and the readers that make the
+// readings. Shapes: `documents` holds
 // readings to review, and `reader_missing` is the same on a computer whose
 // local AI is not set up.
-
-const noop = () => undefined;
 
 type Args = { shape?: LedgerShape; locale: string };
 
@@ -115,10 +112,6 @@ export const DraftOther: Story = {
 export const Records: Story = { play: tab("records") };
 export const Attachments: Story = { play: tab("attachments") };
 export const Folder: Story = { name: "Folder intake", play: tab("folder") };
-export const Sent: Story = {
-  name: "Sent off this computer",
-  play: tab("sent"),
-};
 export const Readers: Story = { play: tab("readers") };
 export const ReadersMissing: Story = {
   name: "Readers, local AI not set up",
@@ -137,14 +130,3 @@ export const Empty: Story = { args: { shape: "empty" } };
 export const Reading: Story = { args: { shape: "slow" } };
 export const Unavailable: Story = { args: { shape: "unavailable" } };
 export const Refused: Story = { args: { shape: "refused" } };
-
-export const OffHost: StoryObj = {
-  name: "Reading sends a document off this computer",
-  render: () => (
-    <OffHostDialog
-      fileName="factura-estudio-lumen.pdf"
-      onSend={noop}
-      onClose={noop}
-    />
-  ),
-};

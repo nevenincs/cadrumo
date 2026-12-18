@@ -95,6 +95,7 @@ const CONTRACT_MODULES = [
   "src/shell/modeloContract/modeloWorkForm.ts",
   "src/shell/modeloContract/modeloWorkFormPart2.ts",
   "src/shell/modeloContract/modeloWorkHistory.ts",
+  "src/shell/modeloContract/modeloWorkM303Attestation.ts",
   "src/shell/modeloContract/modeloWorkPreviewMaritimeExemption.ts",
   "src/shell/modeloContract/modeloWorkReportVerify.ts",
   "src/shell/modeloContract/modeloWorkReview.ts",

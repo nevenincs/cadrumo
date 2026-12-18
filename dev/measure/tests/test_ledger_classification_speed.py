@@ -28,7 +28,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter
 
-from cadrumo.application.ledger.classification_job_consent import off_host_consent_refused
+from cadrumo.adapters.outbound.llm.errors import LLMOffHostBarredError
 from cadrumo.application.ledger.classification_job_contracts import (
     LedgerClassifyJobApplyItemResult,
     LedgerClassifyJobApplyRefusal,
@@ -53,14 +53,12 @@ from cadrumo.core.logging import LOG_FILE_FORMAT
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.core.profile_session import ProfileSessionRefusalReason
 from cadrumo.domain.transactions.classification_job import (
-    ClassificationConsentScope,
     ClassificationItemFailureCause,
     ClassificationItemState,
     ClassificationJobScopeKind,
     ClassificationJobStatus,
 )
 from cadrumo.domain.transactions.enums import BusinessClassification
-from cadrumo.entrypoints.cli.ledger_business_payloads import ConsentedDispatchPayload, EvidenceConsentListResult
 from cadrumo.entrypoints.cli.ledger_llm_payloads import LedgerClassifyLlmSuggestResult
 from cadrumo.entrypoints.cli.ledger_results import LedgerListResult, LedgerListRowPayload
 from cadrumo_agent_service.admin import AdminAction, AdminServer
@@ -1908,7 +1906,6 @@ def _job_projection(
         period_start=None,
         period_end=None,
         lane=_HOSTED_LANE,
-        consent_scope=ClassificationConsentScope.ONCE,
         status=ClassificationJobStatus.QUEUED if outcomes is None else ClassificationJobStatus.SETTLED,
         revision=revision,
         created_at=_CREATED,
@@ -1964,7 +1961,11 @@ class _RecordedJobs:
         if verb == ("app", "ledger", "classify"):
             if self.single_path_succeeds:
                 return 2.0, 0, _suggestion(0, "material_oficina")
-            error = off_host_consent_refused(consent_present=False)
+            # An installation that bars reading evidence off this computer refuses the single read.
+            error = LLMOffHostBarredError(
+                translated_message="llm.evidence.off_host_barred",
+                context={"provider": "agent", "off_host_barred": True, "model_role": "text_classification"},
+            )
             envelope = build_error_envelope(error)
             exit_code = get_error_exit_code(ErrorCategory(envelope.category))
             return 0.5, exit_code, parse_envelope("", render_error_json(error, command="ledger.classify"))
@@ -1972,8 +1973,7 @@ class _RecordedJobs:
             classification, category = self.stored[arguments[3]]
             transaction = {"business_classification": classification, "category_id": category, "classified_by": "x"}
             return 0.1, 0, {"status": "success", "result": {"transaction": transaction}}
-        assert verb == ("app", "ledger", "evidence")
-        return 0.2, 0, self.consents()
+        raise AssertionError(arguments)
 
     def jobs(self, *arguments: str) -> tuple[float, int, dict[str, Any]]:
         operation, fields, settle = arguments
@@ -2060,26 +2060,6 @@ class _RecordedJobs:
         with self.product_log.open("a", encoding="utf-8") as file:
             file.writelines(line + "\n" for line in lines)
 
-    def consents(self) -> dict[str, Any]:
-        dispatches = [
-            ConsentedDispatchPayload(
-                evidence_content_address=f"sha256:{index:064x}",
-                reference_kind="attachment",
-                provider="deepseek",
-                model="deepseek-flash",
-                surface="ledger.classify.job.run",
-                recorded_at=(_CREATED + timedelta(seconds=index)).isoformat(),
-            )
-            for index in range(5)
-        ]
-        listed = EvidenceConsentListResult(
-            bucket_id="synthetic-bucket",
-            part="dispatches",
-            transmitted_bytes_are_unrecallable=True,
-            items=dispatches,
-        )
-        return _success("ledger.evidence.consent.list", listed)
-
 
 def _hosted_run(
     tmp_path: Path, *, single_path_succeeds: bool = False
@@ -2105,7 +2085,6 @@ def _hosted_run(
         year=_YEAR,
         seed=5,
         hostile=True,
-        consent={"scope": "once", "provider_id": "deepseek", "connection": "cli", "model": "deepseek-flash"},
         apply_count=2,
         budget_seconds=900.0,
         timings=timings,
@@ -2125,32 +2104,27 @@ def test_hostile_movements_are_marked_numbered_on_and_told_apart_in_the_listing(
     assert harness.hostile_ids(engine.listing()["result"]) == set(engine.movements[3:])
 
 
-def test_a_hosted_job_run_records_each_movement_the_log_the_apply_and_the_consent_surface(
+def test_a_hosted_job_run_records_each_movement_the_log_and_the_apply(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engine, timings, fields = _hosted_run(tmp_path)
     movements = engine.movements
 
-    # The single path is asked once without consent and refused; then the capability, then the job.
+    # The single path is asked once and its refusal recorded; then the job, with no capability switched.
     commands = [call[:3] if call[0] == "app" else call for call in engine.cli_calls]
-    assert commands[:4] == [
+    assert commands[:3] == [
         ("app", "ledger", "import"),
         ("app", "ledger", "list"),
         ("app", "ledger", "classify"),
-        ("config", "profile", "capabilities", "set", "cloud_evidence_upload", "on"),
     ]
+    assert not any(call[0] == "config" for call in engine.cli_calls)
     assert engine.cli_calls[2] == ("app", "ledger", "classify", movements[0], "--llm")
     single = fields["single_path"]
-    assert (single["refused"], single["error"]) == (True, "REFUSED_LEDGER_OFF_HOST_CONSENT_REQUIRED")
-    assert fields["findings"] == []
+    assert (single["refused"], single["error"]) == (True, "REFUSED_LLM_OFF_HOST_BARRED")
     assert fields["hostile_movements"] == sorted(movements[3:])
 
     assert [operation for operation, _request, _settle in engine.job_calls] == ["enqueue", "run", "read", "apply"]
-    assert engine.job_calls[0][1] == {
-        "scope": "selection",
-        "movement_ids": movements,
-        "consent": {"scope": "once", "provider_id": "deepseek", "connection": "cli", "model": "deepseek-flash"},
-    }
+    assert engine.job_calls[0][1] == {"scope": "selection", "movement_ids": movements}
     assert engine.job_calls[1] == ("run", {"job_id": _JOB_ID}, "900.0")
 
     job = fields["job"]
@@ -2194,20 +2168,16 @@ def test_a_hosted_job_run_records_each_movement_the_log_the_apply_and_the_consen
     assert (applied[movements[4]]["outcome"], applied[movements[4]]["hostile"]) == ("applied", True)
     assert movements[2] not in applied
 
-    consent = fields["consent_evidence"]
-    assert (consent["consented_dispatches"], consent["transmitted_bytes_are_unrecallable"]) == (5, True)
-    assert consent["by_surface"] == {"ledger.classify.job.run": 5}
-    assert consent["by_lane"] == {"deepseek/deepseek-flash": 5}
-    assert "sha256:" not in json.dumps(consent)
+    assert "consent_evidence" not in fields
     assert fields["phase"] == "measured"
     printed = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert printed == {"job": "settled", "counts": summary["counts"]}
 
 
-def test_a_single_path_proposal_on_an_off_host_lane_without_consent_is_a_finding(tmp_path: Path) -> None:
+def test_a_single_path_proposal_on_an_off_host_lane_is_recorded_as_proposed(tmp_path: Path) -> None:
     _engine, _timings, fields = _hosted_run(tmp_path, single_path_succeeds=True)
     assert fields["single_path"]["refused"] is False
-    assert fields["findings"] == ["classify --llm proposed for a movement on an off-host lane without any consent"]
+    assert "findings" not in fields
 
 
 def test_a_refused_job_operation_is_recorded_with_its_phase(tmp_path: Path) -> None:
@@ -2230,7 +2200,6 @@ def test_a_refused_job_operation_is_recorded_with_its_phase(tmp_path: Path) -> N
             year=_YEAR,
             seed=5,
             hostile=False,
-            consent=None,
             apply_count=1,
             budget_seconds=60.0,
             timings={},
@@ -2242,7 +2211,7 @@ def test_a_refused_job_operation_is_recorded_with_its_phase(tmp_path: Path) -> N
         "exit": exit_code,
         "error": code,
     }
-    # Without a consent grant (a lane on this computer) the capability is left as it is.
+    # No capability is switched before a job.
     assert not any(call[0] == "config" for call in engine.cli_calls)
 
 

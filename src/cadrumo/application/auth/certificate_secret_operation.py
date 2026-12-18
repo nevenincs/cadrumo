@@ -23,7 +23,7 @@ from ...core.operations import (
 )
 from ...core.time.clock import now
 from ..operations.access_resolution import (
-    HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
+    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access_profile,
@@ -80,7 +80,7 @@ class CertificateSecretOperationPorts:
 
 
 class CertificateSecretMutationExecutor:
-    """Publish one bounded set/remove under fresh human COMMIT authority."""
+    """Publish one bounded set/remove under fresh COMMIT authority."""
 
     def __init__(
         self,
@@ -235,7 +235,7 @@ def build_certificate_secret_operation_definitions(
 def resolve_certificate_secret_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require exact human profile authority at submit, commit and disclosure."""
+    """Require exact profile authority at submit, commit and disclosure."""
     if (
         request.definition_id
         not in {
@@ -250,7 +250,7 @@ def resolve_certificate_secret_access(
         str(context.profile_id)
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    access_profile = HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
+    access_profile = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
     require_declared_action(context, actions=access_profile.actions)
     return bind_operation_access_profile(
         context, access_profile, profile_id=context.profile_id, definition_id=request.definition_id, periods=frozenset()
@@ -315,7 +315,7 @@ def _require_certificate_secret_effect(
 def build_certificate_secret_operation_registrations(
     definitions: tuple[OperationDefinition, OperationDefinition],
 ) -> tuple[OperationPublicDefinitionRegistrationV1, OperationPublicDefinitionRegistrationV1]:
-    """Bind current request/result schemas and the shared human access policy."""
+    """Bind current request/result schemas and the shared access policy."""
     registrations = tuple(
         OperationPublicDefinitionRegistrationV1.compose_request_result(
             definition=definition,

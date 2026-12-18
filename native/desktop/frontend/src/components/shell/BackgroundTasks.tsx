@@ -11,7 +11,6 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDay } from "../../shared/dateFormats";
 import {
-  CONSENT_CAUSES,
   failureGroups,
   isActiveJob,
   jobProgress,
@@ -19,14 +18,11 @@ import {
   type JobNotice,
 } from "../../shell/backgroundTasks";
 import type {
-  ClassificationConsentScope,
   ClassificationJobStatus,
   LedgerClassifyJobProjection,
 } from "../../shell/ledgerClassificationJobContract";
 import { countWords, useStrings, type Translate } from "../../shell/strings";
-import { ConsentRemedies } from "../ledger/inspector/ConsentRemedies";
 import { FAILURE_WORDS, jobNoticeText } from "./backgroundTaskWords";
-import type { ConsentStep } from "../ledger/inspector/modelRefusal";
 
 /** The words of each status a shown job can have. */
 const STATUS_WORDS: Record<
@@ -40,18 +36,6 @@ const STATUS_WORDS: Record<
   settled: "desktop.background_tasks.status.settled",
   cancelled: "desktop.background_tasks.status.cancelled",
 };
-
-const SCOPE_WORDS: Record<ClassificationConsentScope, string> = {
-  once: "desktop.background_tasks.consent_scope.once",
-  agent_session: "desktop.background_tasks.consent_scope.agent_session",
-  remembered: "desktop.background_tasks.consent_scope.remembered",
-};
-
-const SCOPES: readonly ClassificationConsentScope[] = [
-  "once",
-  "agent_session",
-  "remembered",
-];
 
 /** What a job is over: one movement, a selection, or a period. */
 function scopeWords(
@@ -71,87 +55,16 @@ function scopeWords(
       });
 }
 
-/** The step a consent failure of `job` offers: authorise its lane, or
- * read with a model on this computer instead. */
-function consentStep(
-  t: Translate,
-  cause: keyof typeof FAILURE_WORDS,
-): ConsentStep {
-  return {
-    kind: "resolve_off_host_consent",
-    words: t(FAILURE_WORDS[cause]),
-    remedies: [
-      {
-        kind: "authorise_off_host",
-        words: t("desktop.background_tasks.authorise"),
-        unavailable_words: t("desktop.background_tasks.authorise"),
-      },
-      {
-        kind: "switch_to_local_lane",
-        words: t("desktop.background_tasks.switch_local"),
-        unavailable_words: t("desktop.background_tasks.switch_local_elsewhere"),
-      },
-    ],
-  };
-}
-
-/** How long the person lets the job's lane read off this computer: the
- * choice that records the grant. */
-function ScopeChoice({
-  onChoose,
-  disabled,
-}: {
-  onChoose: (scope: ClassificationConsentScope) => void;
-  disabled: boolean;
-}) {
-  const t = useStrings();
-  return (
-    <div
-      role="group"
-      aria-label={t("desktop.background_tasks.consent_scope_prompt")}
-      className="background-task-scopes grid gap-1.5"
-    >
-      <span className="text-xs text-muted-foreground">
-        {t("desktop.background_tasks.consent_scope_prompt")}
-      </span>
-      <span className="flex flex-wrap gap-1.5">
-        {SCOPES.map((scope) => (
-          <Button
-            key={scope}
-            size="xs"
-            variant="outline"
-            data-scope={scope}
-            disabled={disabled}
-            onClick={() => onChoose(scope)}
-          >
-            {t(SCOPE_WORDS[scope])}
-          </Button>
-        ))}
-      </span>
-    </div>
-  );
-}
-
 /** What one action on a job, or an ask for a new one, came to: the
  * served words and next step of a refusal, or the outcome's own words. */
-export function NoticeLine({
-  notice,
-  onAuthorise,
-}: {
-  notice: JobNotice;
-  /** The door that records an off-host grant, where the surface has one. */
-  onAuthorise?: () => void;
-}) {
+export function NoticeLine({ notice }: { notice: JobNotice }) {
   const t = useStrings();
   if (notice.kind === "refused") {
-    const step =
-      notice.step?.kind === "resolve_off_host_consent" ? notice.step : null;
     return (
       <div className="grid gap-1.5" data-notice="refused">
         <span role="status" className="text-sm">
           {jobNoticeText(t, notice)}
         </span>
-        {step && <ConsentRemedies step={step} onAuthorise={onAuthorise} />}
       </div>
     );
   }
@@ -169,12 +82,10 @@ export function NoticeLine({
 function JobEntry({ job }: { job: LedgerClassifyJobProjection }) {
   const t = useStrings();
   const tasks = useBackgroundTasks();
-  const [choosing, setChoosing] = useState(false);
   const busy = tasks.busy.get(job.job_id) ?? null;
   const notice = tasks.notices.get(job.job_id) ?? null;
   const { done, total } = jobProgress(job);
   const failures = failureGroups(job);
-  const consent = failures.find((group) => CONSENT_CAUSES.has(group.cause));
   const active = isActiveJob(job);
   const retryable = failures.length > 0 && !active;
   const status = job.status === "dismissed" ? null : STATUS_WORDS[job.status];
@@ -251,24 +162,7 @@ function JobEntry({ job }: { job: LedgerClassifyJobProjection }) {
           ))}
         </ul>
       )}
-      {consent && !active && (
-        <ConsentRemedies
-          step={consentStep(t, consent.cause)}
-          onAuthorise={() => setChoosing(true)}
-        />
-      )}
-      {choosing && (
-        <ScopeChoice
-          disabled={busy !== null}
-          onChoose={(scope) => {
-            setChoosing(false);
-            tasks.authorise(job, scope);
-          }}
-        />
-      )}
-      {notice && (
-        <NoticeLine notice={notice} onAuthorise={() => setChoosing(true)} />
-      )}
+      {notice && <NoticeLine notice={notice} />}
       <span className="flex flex-wrap items-center gap-1.5">
         {busy !== null && <Spinner className="size-icon-xs" />}
         {active && job.status !== "cancelling" && (

@@ -333,6 +333,5 @@ class OperationAccessPolicy(BaseModel):
     published_authority: Availability
     provider: Availability
     transaction_authority_required: bool
-    requires_human: bool = False
     requires_all_periods: bool = False
     """Profile-wide tax discovery additionally requires an unrestricted period ceiling."""

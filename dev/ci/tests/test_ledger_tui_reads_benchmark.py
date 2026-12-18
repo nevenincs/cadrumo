@@ -74,8 +74,6 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
     LedgerEvidenceReviewViewRequest,
@@ -672,13 +670,6 @@ READ_CASES: Final[tuple[ReadCase, ...]] = (
         lambda w: w.review_request,
         _review_summary,
         LedgerEvidenceReviewSummaryProjection,
-    ),
-    ReadCase(
-        "ledger.evidence.consent.list",
-        "ledger.evidence.consent.list",
-        lambda w: LedgerEvidenceConsentListRequest(profile_id=w.profile_id),
-        _owned,
-        LedgerEvidenceConsentListProjection,
     ),
     ReadCase(
         "ledger.rule.list",

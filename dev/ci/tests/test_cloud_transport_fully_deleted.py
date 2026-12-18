@@ -13,17 +13,20 @@ is indistinguishable from cleaning the tree if only the final result is
 reported, so the symbol set is fixed in source, reviewable in a diff, and any
 future edit to it is a visible decision rather than an invisible one.
 
-**Four names left the deleted set, and that is such a decision.** Off-host
-reading of taxpayer evidence was re-sanctioned behind a reinstated consent
-gate over the in-memory HTTP providers -- never the subprocess family, which
-stays deleted permanently. ``cloud_evidence_read_permitted`` and the two
-deployment settings behind it therefore moved to
-``_REINSTATED_CONSENT_SYMBOLS``, where they are asserted PRESENT and WIRED
-rather than absent -- joined later by ``CLOUD_EVIDENCE_UPLOAD``, the per-profile
-eligibility bar, once the decision it was waiting on was taken. The move is
-only honest because the destination has teeth:
-a symbol removed from the sweep and merely forgotten would leave this file
+**Three names left the deleted set, and that is such a decision.** Off-host
+reading of taxpayer evidence runs through the agent service's lanes -- never
+the subprocess family, which stays deleted permanently -- and the installation
+can bar it outright. The two deployment settings behind that bar therefore
+moved to ``_REINSTATED_OFF_HOST_SYMBOLS``, where they are asserted PRESENT and
+WIRED rather than absent, joined by ``CLOUD_EVIDENCE_UPLOAD``, the per-profile
+eligibility bar. The move is only honest because the destination has teeth: a
+symbol removed from the sweep and merely forgotten would leave this file
 reading like a decision while the tree lost a guarantee.
+
+**The per-read consent that once stood beside the bar is retired.** A read is
+already an agent operation, so it carries no acknowledgement, token or
+consent record; those names joined the deleted set and are swept like the
+transport they once guarded.
 
 **Those teeth are a mapping, not a filter.** Each reinstated symbol names the
 callable that proves it, and the mapping is asserted total over the declared set
@@ -37,7 +40,7 @@ tree when it was a statement about the filter.
 **The minting side is one declared set, not a sweep.** Every reader now reads
 through the agent service, which resolves the lane for the role; whether that
 lane reads off the host is its catalogue flag, read at the dispatch point's
-consent check. So no reader declares a provider, and every reader must stamp
+off-host bar. So no reader declares a provider, and every reader must stamp
 the agent transport rather than claim the on-host one it cannot know. The set
 is checked against the readers discovered in source, because an assertion that
 said it ran over the readers that exist once named two of five.
@@ -84,13 +87,20 @@ _DELETED_CLOUD_SYMBOL_FAMILIES: dict[str, tuple[str, ...]] = {
         "LLMProviderAvailability",
         "probe_subprocess_providers",
     ),
-    # Still deleted, and the reason changed: a CLI surface does now ask the
-    # operator for a consent token, but it asks through `--off-host-provider`
-    # and `--acknowledge-off-host`. These two names belonged to the subprocess
-    # family and are not the reinstated spelling of anything.
+    # These two names belonged to the subprocess family and are not the
+    # spelling of anything that returned.
     "operator-facing surfaces of the deleted transport": (
         "evidence_acknowledged",
         "evidence-acknowledged",
+    ),
+    "the retired per-read off-host consent": (
+        "cloud_evidence_read_permitted",
+        "acknowledge_off_host",
+        "EvidenceConsentToken",
+        "EvidenceConsentProof",
+        "mint_consent",
+        "consent_audit_effect",
+        "_require_evidence_consent",
     ),
 }
 """The deleted symbol set, grouped by the family each name belonged to.
@@ -122,14 +132,6 @@ def _verify_settings_field(symbol: str) -> None:
     assert symbol in set(_settings_model_fields()), f"{symbol} is claimed reinstated but Settings does not declare it"
 
 
-def _verify_consent_predicate(symbol: str) -> None:
-    """Assert the consent predicate is importable from its defining module and callable."""
-    from cadrumo.adapters.outbound.llm.consent import cloud_evidence_read_permitted
-
-    assert cloud_evidence_read_permitted.__name__ == symbol
-    assert callable(cloud_evidence_read_permitted)
-
-
 def _verify_capability_defaults_off(symbol: str) -> None:
     """Assert the reinstated capability is a live member AND still defaults off.
 
@@ -152,41 +154,37 @@ def _verify_capability_defaults_off(symbol: str) -> None:
 # its own verification, and a name added later would have been silently
 # unverified while the file still read like a decision. A mapping cannot rot
 # that way -- a member with no verifier is an import-time error.
-_REINSTATED_CONSENT_VERIFIERS: dict[str, Callable[[str], None]] = {
-    "cloud_evidence_read_permitted": _verify_consent_predicate,
+_REINSTATED_OFF_HOST_VERIFIERS: dict[str, Callable[[str], None]] = {
     "cadrumo_evidence_cloud_upload_permitted": _verify_settings_field,
     "cadrumo_evidence_off_host_barred": _verify_settings_field,
-    # The per-profile eligibility bar. It moved out of the deleted set when the
-    # decision it was waiting on was taken: the standing bar now exists, is
-    # default-off and locked off by the off-host bar, and every consent-minting surface must
-    # read it. Its teeth are the dedicated eligibility gate under
-    # application/user_profile/tests, plus the wiring assertion below.
+    # The per-profile eligibility bar: default-off and locked off by the
+    # off-host bar. Its teeth are the dedicated eligibility gate under
+    # application/user_profile/tests.
     "CLOUD_EVIDENCE_UPLOAD": _verify_capability_defaults_off,
 }
 
-_REINSTATED_CONSENT_SYMBOLS = (
-    "cloud_evidence_read_permitted",
+_REINSTATED_OFF_HOST_SYMBOLS = (
     "cadrumo_evidence_cloud_upload_permitted",
     "cadrumo_evidence_off_host_barred",
     "CLOUD_EVIDENCE_UPLOAD",
 )
 
-_UNVERIFIED_CONSENT_SYMBOLS = tuple(
-    symbol for symbol in _REINSTATED_CONSENT_SYMBOLS if symbol not in _REINSTATED_CONSENT_VERIFIERS
+_UNVERIFIED_OFF_HOST_SYMBOLS = tuple(
+    symbol for symbol in _REINSTATED_OFF_HOST_SYMBOLS if symbol not in _REINSTATED_OFF_HOST_VERIFIERS
 )
-if _UNVERIFIED_CONSENT_SYMBOLS:  # pragma: no cover - the failure is the collection error itself
+if _UNVERIFIED_OFF_HOST_SYMBOLS:  # pragma: no cover - the failure is the collection error itself
     raise AssertionError(
-        f"reinstated consent symbols declared with no verifier: {_UNVERIFIED_CONSENT_SYMBOLS}. Every "
+        f"reinstated off-host symbols declared with no verifier: {_UNVERIFIED_OFF_HOST_SYMBOLS}. Every "
         "member of the reinstated set must be mapped to the callable that proves it exists and is "
         "wired; a symbol asserted only by name is the dormancy this module was written against."
     )
 
-_ORPHANED_CONSENT_VERIFIERS = tuple(
-    symbol for symbol in _REINSTATED_CONSENT_VERIFIERS if symbol not in _REINSTATED_CONSENT_SYMBOLS
+_ORPHANED_OFF_HOST_VERIFIERS = tuple(
+    symbol for symbol in _REINSTATED_OFF_HOST_VERIFIERS if symbol not in _REINSTATED_OFF_HOST_SYMBOLS
 )
-if _ORPHANED_CONSENT_VERIFIERS:  # pragma: no cover - the failure is the collection error itself
+if _ORPHANED_OFF_HOST_VERIFIERS:  # pragma: no cover - the failure is the collection error itself
     raise AssertionError(
-        f"verifiers declared for symbols outside the reinstated set: {_ORPHANED_CONSENT_VERIFIERS}. A "
+        f"verifiers declared for symbols outside the reinstated set: {_ORPHANED_OFF_HOST_VERIFIERS}. A "
         "verifier with no declared symbol runs against nothing."
     )
 
@@ -273,20 +271,20 @@ def test_no_declared_family_is_silently_gutted() -> None:
         "makes a family look populated while its own membership is borrowed."
     )
 
-    assert any(_REINSTATED_CONSENT_SYMBOLS), (
-        "the reinstated consent set is empty, so both totality checks above pass over nothing and no "
-        "consent symbol is asserted present or wired at the choke point"
+    assert any(_REINSTATED_OFF_HOST_SYMBOLS), (
+        "the reinstated off-host set is empty, so both totality checks above pass over nothing and no "
+        "off-host symbol is asserted present or wired at the choke point"
     )
 
 
-def test_the_reinstated_consent_apparatus_exists_and_is_wired_at_the_choke_point() -> None:
-    """The four consent symbols that RETURNED must exist and be reachable.
+def test_the_off_host_bar_exists_and_is_wired_at_the_choke_point() -> None:
+    """The three off-host symbols that RETURNED must exist and be reachable.
 
     The counterpart to the sweep above, and the reason this module's symbol set
-    could be edited at all. Off-host reading of taxpayer evidence was
-    re-sanctioned behind a consent gate, so four names moved out of the deleted
-    set -- and a name moved out with nothing put back would leave the tree
-    weaker than before while both this file and its diff read like a decision.
+    could be edited at all. Off-host reading of taxpayer evidence runs behind
+    the installation's bar, so three names moved out of the deleted set -- and a
+    name moved out with nothing put back would leave the tree weaker than before
+    while both this file and its diff read like a decision.
 
     **Every declared symbol is verified by the callable the set maps it to**, so
     the set drives its own verification rather than a name-prefix filter
@@ -303,15 +301,15 @@ def test_the_reinstated_consent_apparatus_exists_and_is_wired_at_the_choke_point
 
     from cadrumo.adapters.outbound.llm.client import LLMClient
 
-    for symbol in _REINSTATED_CONSENT_SYMBOLS:
-        _REINSTATED_CONSENT_VERIFIERS[symbol](symbol)
+    for symbol in _REINSTATED_OFF_HOST_SYMBOLS:
+        _REINSTATED_OFF_HOST_VERIFIERS[symbol](symbol)
 
     tree = ast.parse(textwrap.dedent(inspect.getsource(LLMClient.complete)))
     called = {
         node.func.attr for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
     }
-    assert "_require_evidence_consent" in called, (
-        "the consent gate exists but the dispatch choke point does not call it; a gate no request "
+    assert "_refuse_barred_off_host_read" in called, (
+        "the off-host bar exists but the dispatch choke point does not call it; a bar no request "
         "crosses is the dormant surface this module forbids"
     )
 
@@ -421,9 +419,9 @@ _READERS_THROUGH_THE_AGENT: dict[str, Callable[[], str]] = {
 
 They declare no provider parameter: the agent resolves the lane for the role,
 and whether that lane reads off the host is its catalogue flag, which the
-dispatch point's consent check reads. What this module pins about them is that
+dispatch point's off-host bar reads. What this module pins about them is that
 their stamp never claims the on-host transport, because a stamp cannot know
-which lane served the read and a consent withdrawal enumerates by transport.
+which lane served the read.
 """
 
 
@@ -432,7 +430,7 @@ def test_a_reader_through_the_agent_never_stamps_the_on_host_transport() -> None
 
     Asserted on the constructed stamp, because a reader that assembled a
     hardcoded ``local`` label would satisfy any source-level pattern while
-    hiding its reads from a withdrawal survey.
+    claiming an on-host read it cannot know.
     """
     import inspect
 

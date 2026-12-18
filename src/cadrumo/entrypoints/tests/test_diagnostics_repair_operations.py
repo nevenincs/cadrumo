@@ -524,7 +524,6 @@ def test_each_resolver_gives_the_three_frontends_the_same_decision(
         on_cli = resolve_operation_access(registry=registry, request=request, context=replace(context, action=action))
         assert (AccessAction.COMMIT in on_cli.policy.actions) is commits
         assert on_cli.request.period_independent and not on_cli.request.periods
-        assert not on_cli.policy.requires_human
         if action is AccessAction.RESULT:
             assert {row.category for row in on_cli.policy.disclosures} == {DisclosureCategory.PROFILE_VALUES}
         for frontend in OperationFrontendProjection:

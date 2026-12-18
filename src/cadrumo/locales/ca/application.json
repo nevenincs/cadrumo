@@ -686,12 +686,7 @@
 "application.ledger.evidence.label_reading.no_model_selected.other": "No has triat cap model per llegir, així que els %{count} camps que les etiquetes no cobrien queden buits: %{fields}. Tria un model i torna a llegir el document, o emplena'ls tu.",
 "application.ledger.evidence.label_reading.reader_unavailable.one": "El lector automàtic no ha pogut funcionar, així que %{count} camp que les etiquetes no cobrien queda buit: %{fields}. Emplena'l tu.",
 "application.ledger.evidence.label_reading.reader_unavailable.other": "El lector automàtic no ha pogut funcionar, així que els %{count} camps que les etiquetes no cobrien queden buits: %{fields}. Emplena'ls tu.",
-"application.ledger.evidence.next_step.authorise_off_host": "Permet que aquest document es llegeixi fora del teu equip",
-"application.ledger.evidence.next_step.authorise_off_host_unavailable": "Encara no pots permetre lectures fora del teu equip des d'aquí. Arribarà amb la cua de classificació.",
 "application.ledger.evidence.next_step.choose_reading_model": "Triar un model de lectura",
-"application.ledger.evidence.next_step.resolve_off_host_consent": "Tria com llegir aquest document",
-"application.ledger.evidence.next_step.switch_to_local_lane": "Canvia a un model que s'executi al teu equip",
-"application.ledger.evidence.next_step.switch_to_local_lane_unavailable": "Tria un model que s'executi al teu equip al selector de models de l'agent.",
 "application.ledger.evidence.structured.fact.currency": "Moneda",
 "application.ledger.evidence.structured.fact.customer_name": "Destinatari",
 "application.ledger.evidence.structured.fact.customer_tax_id": "NIF del destinatari",
@@ -1664,7 +1659,7 @@
 "application.modelo.errors.m210_ledger_source_requires_modelo_210": "El mode registres del Model 210 només es pot utilitzar en declaracions del Model 210.",
 "application.modelo.errors.m210_ledger_source_selection_required": "El mode registres del Model 210 requereix triar un codi oficial de tipus de renda tal qual, sense projectar.",
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El codi oficial de tipus de renda %{official_tipo_renta_code} del Model 210 requereix el valor de fórmula %{expected_tipo_renta}; s'ha rebut %{tipo_renta}.",
-"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "L'evidència de la instància de declaració del model 303 no ha superat la validació: el període %{period} de l'exercici %{filing_year} és l'últim període de liquidació de l'any i requereix la confirmació d'aplicabilitat del model 390. Executa `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at MARCA_TEMPORAL` per registrar-la i després torna a intentar el càlcul.",
+"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El període %{period} de %{filing_year} és l'últim de l'any i en ell el Model 303 pregunta si estàs exonerat del Model 390. Falta la teva confirmació que no ho estàs: registra-la un cop tancat el període i torna a calcular. Si estàs exonerat, aquest període encara no es pot calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "L'evidència de la instància de declaració del model 303 no ha superat la validació.",
 "application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta la teva resposta sobre si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa. Dona-la en calcular la declaració: --joint-return-elected si ho és, --no-joint-return-elected si no ho és.",
 "application.modelo.errors.m349_operator_rows_required": "El llibre d'aquest període té operacions intracomunitàries sense les seves files d'operador del Model 349; afegeix-les abans de calcular.",
@@ -1741,12 +1736,11 @@
 "application.modelo.errors.work_period_token_unrecognised": "--period '%{token}' no es reconeix. Indica --year %{year} per separat i usa un token de període com 0A, 1T o 01.",
 "application.modelo.errors.work_registry_revision_not_law_selected": "La revisió del registre %{requested_revision} que demanes no és la revisió que la llei determina per a aquesta declaració, que és %{law_revision}. L'associació entre període i revisió la fixa la llei, així que no es pot substituir. Crea de nou la unitat de treball sense --revision per usar la revisió determinada per la llei.",
 "application.modelo.errors.work_unit_already_discarded": "La declaració ja està descartada.",
-"application.modelo.errors.work_unit_create_discarded": "Aquest objectiu de declaració es va descartar. Tornar a crear-lo retorna la mateixa declaració descartada, de manera que no es pot reprendre.",
 "application.modelo.errors.work_unit_create_superseded_modelo": "El model %{modelo} ha estat substituït pel model %{superseded_by} i ja no admet presentacions. No s'ha creat res; obre la declaració amb el model %{superseded_by}.",
 "application.modelo.errors.work_unit_discarded_cannot_calculate": "La declaració %{work_unit_id} és a l'estat %{work_unit_state} i no es pot calcular.",
 "application.modelo.errors.work_unit_discarded_cannot_import": "La declaració %{work_unit_id} és a l'estat %{work_unit_state} i no es pot importar.",
 "application.modelo.errors.work_unit_filing_year_period_mismatch": "L'exercici %{filing_year} no coincideix amb l'exercici %{period_year} del període %{period}.",
-"application.modelo.errors.work_unit_mutation_refused": "La declaració està descartada, i tornar a crear el mateix objectiu de declaració es rebutja en lloc de retornar una declaració nova.",
+"application.modelo.errors.work_unit_mutation_refused": "La declaració està descartada i ja no es pot canviar. Crea una declaració nova per al mateix període: substitueix la descartada, que es conserva al registre d'auditoria.",
 "application.modelo.errors.work_unit_not_found": "No s'ha trobat cap declaració de model amb id=%{work_unit_id}.",
 "application.modelo.errors.work_unit_revision_divergence": "La declaració %{work_unit_id} es va crear amb la versió %{work_unit_revision} de les definicions del model, però la versió que s'aplica per llei al model %{modelo} %{period} %{filing_year} ara és %{law_revision}. Torna a crear la declaració per usar la versió actual.",
 "application.modelo.errors.workflow_gate_no_pending_obligation": "No hi ha cap obligació de presentació pendent per a aquest model/període en la data actual (la finestra d'obligació de presentació de l'AEAT no és oberta). La presentació a fitxer no requereix aquest pas: exporta el càlcul comprovat i complet amb 'aeat app modelo export'; aquest és el punt final local. 'aeat app modelo work file' és el pas opcional que registra la declaració com a presentada, per a quan la finestra d'obligació sigui oberta.",
@@ -2791,5 +2785,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "40cf639eadfa48952ece174b298734fa695277002e22ab4ccb5d8ef1299dab50"
+"source_sha256": "58028672f931ebd1e4cbe43aed509c13d2eb8b9bd325f10b463a767b718d99ba"
 }

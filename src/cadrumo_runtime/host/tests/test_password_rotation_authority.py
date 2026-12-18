@@ -125,7 +125,6 @@ def _rotation_access(request: OperationRequest[BaseModel], context: OperationAcc
             published_authority=Availability.AVAILABLE,
             provider=Availability.NOT_REQUIRED,
             transaction_authority_required=False,
-            requires_human=True,
         ),
     )
 

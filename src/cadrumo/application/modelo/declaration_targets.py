@@ -24,6 +24,7 @@ from ...domain.calculations.registry.errors import NoRevisionForPeriodError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schedules import (
     applicable_filing_schedules,
+    schedule_fields_decided_by_period_operations,
     unresolved_schedule_deciding_fields,
 )
 from ...domain.calculations.registry.temporal import select_revision_metadata
@@ -259,7 +260,9 @@ def _schedule_requirements(
     """Say whether ``period`` is offered under the profile's schedules, and what it still needs answered.
 
     ``None`` drops the period: every schedule filing it fails on an answered
-    fact while the profile selects another family of the same revision. A
+    fact while the profile selects another family of the same revision. A fact
+    the period's own operations settle withholds nothing: the filer can open
+    the period before it is known, and is asked for it on filing. A
     revision whose schedules the profile selects none of, on answered facts,
     is not narrowed here; whether that modelo applies at all is the calendar's
     and the work gate's to say.
@@ -271,6 +274,7 @@ def _schedule_requirements(
         return ()
     unresolved = unresolved_schedule_deciding_fields(revision, taxpayer, period=token)
     if unresolved:
-        paths = (schema.schedule_predicate_path(predicate) for predicate in unresolved)
+        deferred = schedule_fields_decided_by_period_operations(revision)
+        paths = (schema.schedule_predicate_path(predicate) for predicate in unresolved if predicate not in deferred)
         return tuple(dict.fromkeys(path for path in paths if path is not None))
     return None if applicable_filing_schedules(revision, taxpayer) else ()

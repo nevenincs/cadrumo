@@ -199,7 +199,6 @@ class _ScopeRead:
             periods=frozenset({self.period}),
             period_independent=False,
             requires_all_periods=False,
-            requires_human=True,
             provider=Availability.NOT_REQUIRED,
         )
 

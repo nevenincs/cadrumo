@@ -444,7 +444,7 @@ def test_another_connection_cannot_sign_out_a_suspended_session(subject: Subject
 
     with pytest.raises(ProfileAccessRefusedError) as raised:
         subject.authority.require_human_sign_out(connection_id=other, session_id=human.session_id)
-    assert raised.value.reason is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert raised.value.reason is AccessDenialCode.CONNECTION_MISMATCH
 
 
 def test_os_logout_during_suspension_ends_the_session_with_no_rebind(subject: Subject, recovery: Recovery) -> None:

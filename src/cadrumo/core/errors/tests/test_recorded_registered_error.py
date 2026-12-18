@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 @pytest.mark.parametrize(
     "code",
     [
-        "REFUSED_LLM_CONSENT",
+        "REFUSED_LLM_OFF_HOST_BARRED",
         "FAIL_PROFILE_EXPORT",
         "ERROR_CALCULATIONS_REGISTRY_VALIDATION",
         "REFUSED_OPERATION_FINANCIAL_OPERAND",

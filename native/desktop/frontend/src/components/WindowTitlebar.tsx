@@ -1,6 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AboutState } from "../shell/about";
-import { ModelListContext, type ModelList } from "../shell/agentModelList";
 import type { Host } from "../shell/host";
 import type { Layout } from "../shell/layout";
 import type { useNavigator } from "../shell/navigation/useNavigator";
@@ -33,7 +32,6 @@ export function WindowTitlebar({
   setAboutOpen,
   setPage,
   setLayout,
-  modelList,
 }: {
   host: Host;
   t: Translate;
@@ -48,8 +46,6 @@ export function WindowTitlebar({
   setAboutOpen: Flag;
   setPage: (next: Layout["page"]) => void;
   setLayout: Dispatch<SetStateAction<Layout>>;
-  /** Where a background task's consent remedy leads to a local model. */
-  modelList: ModelList | null;
 }) {
   const {
     signedIn,
@@ -68,11 +64,7 @@ export function WindowTitlebar({
       fullscreen={fullscreen.fullscreen}
       guardClose={(proceed) => guardNavigation({ kind: "close" }, proceed)}
       onFailure={() => say(t("desktop.titlebar.failed"))}
-      tasks={
-        <ModelListContext.Provider value={modelList}>
-          <BackgroundTasks />
-        </ModelListContext.Provider>
-      }
+      tasks={<BackgroundTasks />}
     >
       <AccountMenu
         account={account}

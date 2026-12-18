@@ -317,7 +317,6 @@ class Subject(ActionSubject):
             propose_supply_nature=unused,
             rasterise_pdf=unused,
             transcribe_vision=unused,
-            consent_binding_error=unused,
         )
         return LedgerEvidenceIngestionPorts(
             profile_id=profile_id,

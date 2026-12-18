@@ -103,11 +103,6 @@ SEARCH_PAGE_DEFAULT = 10
 """How many operations a search page holds when the call names no limit: few, so a page is cheap to read."""
 SEARCH_PAGE_MAX = 200
 
-PERSON_ACT_DENIAL_CODES: Final = frozenset(
-    {AccessDenialCode.PERSON_ACT_REQUIRED.value, AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value}
-)
-"""Denial codes that mean only the person's own act can proceed, and so share one remedy."""
-
 _ADMISSION_REFUSALS: Final = frozenset(
     {*(code.value for code in AccessDenialCode), *(code.value for code in AutomationCustodyCode)}
 ) - {AccessDenialCode.PERSON_ACT_REQUIRED.value, AccessDenialCode.SUBJECT_BUSY.value}
@@ -123,7 +118,7 @@ def sign_in_remedy_notice(code: str, facts: Mapping[str, Any] | None = None) -> 
     """
     if code == AccessDenialCode.PROFILE_MISMATCH.value:
         return McpNotice.PROFILE_CHANGED_REMEDY
-    if code in PERSON_ACT_DENIAL_CODES:
+    if code == AccessDenialCode.PERSON_ACT_REQUIRED.value:
         return McpNotice.PERSON_ACT_REMEDY
     if code == AccessDenialCode.PRIVILEGE_EXPANSION.value:
         return McpNotice.PRIVILEGE_EXPANSION_REMEDY

@@ -2,8 +2,8 @@
 
 The statement reader asks the agent service for each role's lane before it
 sends a page. A role with no selection, an unreachable service, or a lane that
-reads off the host, which ledger import has no consent for, refuses there, and
-the statement is refused with that typed verdict instead of a read failure.
+reads off the host in an installation that bars it refuses there, and the
+statement is refused with that typed verdict instead of a read failure.
 The import lane keeps it: validation declines the PDF with it, detection keeps
 the PDF provider, and ingest raises the typed import refusal.
 
@@ -45,9 +45,9 @@ _STATEMENT = FIXTURES_DIR / "financial" / "n26" / "n26-savings-2025-01.pdf"
 
 
 @contextmanager
-def _pdf_provider(tmp_path: Path) -> Generator[PdfStatementProvider]:
+def _pdf_provider(tmp_path: Path, *, off_host_barred: bool = False) -> Generator[PdfStatementProvider]:
     """Bind the production reader on a real client, and a PDF provider that reads through it."""
-    settings = EnvFileFreeSettings(cadrumo_storage_root=tmp_path)
+    settings = EnvFileFreeSettings(cadrumo_storage_root=tmp_path, cadrumo_evidence_off_host_barred=off_host_barred)
 
     def factory() -> StatementReader:
         client = LLMClient(
@@ -111,16 +111,27 @@ def test_an_unavailable_service_is_refused_as_unavailable(tmp_path: Path, *, bou
         assert port.runs == []
 
 
-def test_a_lane_that_reads_off_the_host_is_refused_for_want_of_consent(tmp_path: Path) -> None:
-    """Ledger import asks for no consent, so a statement is never sent to an off-host lane."""
-    with serving_agent(lane=DEFAULT_LANE) as service, _pdf_provider(tmp_path) as provider:
+def test_a_lane_that_reads_off_the_host_is_refused_in_an_installation_that_bars_it(tmp_path: Path) -> None:
+    """An installation that bars off-host reads never sends a statement to an off-host lane."""
+    assert DEFAULT_LANE.reads_off_host
+    with serving_agent(lane=DEFAULT_LANE) as service, _pdf_provider(tmp_path, off_host_barred=True) as provider:
         validation = provider.validate_source(_STATEMENT)
 
     verdict = validation.reader_unavailable_verdict
     assert verdict is not None
     assert verdict.failed_condition_id == LLMPreconditionCondition.EVIDENCE_OFF_HOST_DISPATCH_PERMITTED.value
     assert not validation.is_valid
-    assert service.runs == [], "a statement reached an off-host lane without consent"
+    assert service.runs == [], "a statement reached an off-host lane the installation bars"
+
+
+def test_a_lane_that_reads_off_the_host_is_sent_the_statement_with_nothing_more(tmp_path: Path) -> None:
+    """Choosing the role's model is where its reads run: an off-host lane is asked, with no grant."""
+    assert DEFAULT_LANE.reads_off_host
+    with serving_agent(lane=DEFAULT_LANE) as service, _pdf_provider(tmp_path) as provider:
+        validation = provider.validate_source(_STATEMENT)
+
+    assert validation.reader_unavailable_verdict is None
+    assert service.runs, "the statement was never sent to the lane its role resolves to"
 
 
 def test_a_scanned_page_whose_vision_role_is_refused_is_refused_for_that_role(tmp_path: Path) -> None:

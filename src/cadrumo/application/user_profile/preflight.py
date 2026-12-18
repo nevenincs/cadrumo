@@ -21,7 +21,10 @@ from ...domain.calculations.registry.profile_grounding import (
     ProfileKeyGrounding,
     build_profile_grounding_index,
 )
-from ...domain.calculations.registry.schedules import unresolved_schedule_deciding_fields
+from ...domain.calculations.registry.schedules import (
+    schedule_fields_decided_by_period_operations,
+    unresolved_schedule_deciding_fields,
+)
 from ...domain.deadlines.errors import ProfileError
 from ...domain.user_profile.errors import UserProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label
@@ -311,6 +314,7 @@ class ProfilePreflightService:
         period: Period,
         revision: ModeloRevision | None = None,
         operation: PinnedAuthorityOperation | None = None,
+        for_filing: bool = True,
     ) -> ProfilePreflightReport:
         """Compute missing required profile fields for the given filing context.
 
@@ -333,6 +337,9 @@ class ProfilePreflightService:
                 modelos, via :func:`build_profile_grounding_index`. When
                 omitted, grounding falls back to the schema field's own
                 ``legal_refs`` only - nothing is invented.
+            for_filing: Whether the facts the period's own operations settle
+                are required too. Filing needs them; opening and calculating
+                the period does not, because they are not known until then.
 
         Returns:
             A :class:`ProfilePreflightReport` with ``ready=True`` when all
@@ -382,6 +389,7 @@ class ProfilePreflightService:
                     existing=missing,
                     grounding_index=grounding_index,
                     authority=authority,
+                    for_filing=for_filing,
                 ),
             )
         return ProfilePreflightReport(
@@ -573,6 +581,7 @@ class ProfilePreflightService:
         existing: list[ProfilePreflightRequirement],
         grounding_index: Mapping[str, ProfileKeyGrounding],
         authority: GovernedFactSource,
+        for_filing: bool,
     ) -> list[ProfilePreflightRequirement]:
         """Name the unanswered profile facts that decide which filing schedule covers ``period``.
 
@@ -580,6 +589,9 @@ class ProfilePreflightService:
         taxpayer's own facts select (for Modelo 303, RIVA art. 71.3: monthly for a gran
         empresa or a REDEME enrolee, quarterly otherwise). Until the deciding fact is
         answered no schedule is selected, and the fact is required for this filing. A
+        fact the period's own operations settle (for Modelo 349, RIVA art. 81.2: monthly
+        once the operations of the quarter pass the amount) is required only
+        ``for_filing``, since nobody can state it when the period opens. A
         profile the taxpayer projection still refuses is left to the requirements that
         name what it lacks, such as a non-resident's fiscal representative the
         taxpayer model refuses to build without.
@@ -589,8 +601,11 @@ class ProfilePreflightService:
         except (ProfileError, ValidationError):
             return []
         already_missing = {(item.section_key, item.field_key) for item in existing}
+        deferred = frozenset[str]() if for_filing else schedule_fields_decided_by_period_operations(revision)
         missing: list[ProfilePreflightRequirement] = []
         for predicate in unresolved_schedule_deciding_fields(revision, taxpayer, period=period.registry_token):
+            if predicate in deferred:
+                continue
             path = self._schema.schedule_predicate_path(predicate)
             if path is None or self._split_path(path) in already_missing:
                 continue

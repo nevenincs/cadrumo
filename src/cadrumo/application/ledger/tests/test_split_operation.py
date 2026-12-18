@@ -174,7 +174,6 @@ def test_registration_is_secure_and_requires_exact_profile_commit() -> None:
         )
         assert resolved.request.frontend is frontend
         assert AccessAction.COMMIT in resolved.policy.actions
-        assert not resolved.policy.requires_human
     with pytest.raises(ProfileAccessRefusedError):
         resolve_operation_access(
             registry=registry,

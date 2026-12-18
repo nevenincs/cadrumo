@@ -46,12 +46,14 @@ from ..operations.public_period import PublicPeriod
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..overview.calendar_warnings import PROFILE_FIELD_WARNING_LOCALE_KEYS
 from ..overview.status_report import build_filing_obligation_advisories
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.projections import record_to_values
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .profile_readiness_gate import (
     load_modelo_work_profile,
+    open_schedule_facts_decided_by_period_operations,
     require_every_profile_fact_stated,
     require_existing_profile_baseline_ready_for_modelo_work,
     require_profile_ready_for_modelo_work,
@@ -342,6 +344,7 @@ class ModeloWorkCreateExecutor:
                 enforce_applicability=not payload.allow_not_applicable,
                 operation=operation,
                 profile_decode_context=profile.profile_decode_context,
+                for_filing=False,
             )
             require_taxpayer_projection_facts_declared(
                 record=profile.record,
@@ -371,6 +374,7 @@ class ModeloWorkCreateExecutor:
                 profile_decode_context=operation.profile_decode_context(),
                 operation=operation,
                 profile=profile,
+                for_filing=False,
             )
             require_profile_ready_for_modelo_work(
                 bucket_id=profile_id,
@@ -382,6 +386,7 @@ class ModeloWorkCreateExecutor:
                 profile_decode_context=operation.profile_decode_context(),
                 operation=operation,
                 profile=profile,
+                for_filing=False,
             )
             advisory_keys = (
                 build_filing_obligation_advisories(
@@ -391,6 +396,21 @@ class ModeloWorkCreateExecutor:
                 )
                 if payload.modelo == form_for_role("renta.annual", authority=operation)
                 else ()
+            )
+            open_schedule_facts = open_schedule_facts_decided_by_period_operations(
+                record=profile.record,
+                modelo=payload.modelo,
+                revision_id=revision,
+                period=period,
+                operation=operation,
+            )
+            advisory_keys = (
+                *advisory_keys,
+                *(
+                    PROFILE_FIELD_WARNING_LOCALE_KEYS[fact]
+                    for fact in open_schedule_facts
+                    if fact in PROFILE_FIELD_WARNING_LOCALE_KEYS
+                ),
             )
             return ports, profile, causante, advisory_keys
 

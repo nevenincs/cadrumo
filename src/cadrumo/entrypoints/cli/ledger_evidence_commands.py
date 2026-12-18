@@ -17,10 +17,6 @@ from cadrumo_client.commands.registered_operation_contracts import RegisteredOpe
 from cadrumo_client.commands.registered_operation_errors import submitted_operation_error
 from cadrumo_client.contracts.contracts import RefusalCode
 
-from ...adapters.outbound.llm.consent import (
-    OffHostEvidenceReadOutcome,
-    classify_off_host_evidence_read,
-)
 from ...application.ledger.evidence import PurchaseInvoiceEvidencePatch
 from ...application.ledger.evidence_add_operation import LedgerEvidenceAddProjection
 from ...application.ledger.evidence_page_contracts import EVIDENCE_PAGE_DEFAULT_WIDTH
@@ -32,7 +28,6 @@ from ...application.ledger.invoice_evidence_confirm_operation import (
     LedgerEvidenceConfirmRequest,
 )
 from ...application.ledger.invoice_evidence_extract_operation import (
-    LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,
     LedgerEvidenceExtractProjection,
     LedgerEvidenceExtractRequest,
 )
@@ -47,7 +42,6 @@ from ...application.ledger.purchase_evidence_release import PurchaseEvidenceDisp
 from ...application.operations.public_scalar import PublicDecimal
 from ...core.aggregation import IntracomOperationType
 from ...core.atomic_write import atomic_write_bytes
-from ...core.config_support import LLMProvider
 from ...core.confirmation_gate import ConfirmationBlockReason
 from ...core.i18n.render import tr
 from ...core.iva_category_resolution import IvaCategoryOutcome
@@ -439,52 +433,6 @@ def evidence_release(
     )
 
 
-#: The operator-facing wording for each refusal the shared classifier returns.
-#: The rules are decided in :mod:`~llm.consent`; only the phrasing is CLI-owned.
-OFF_HOST_REFUSAL_LOCALE_KEYS: dict[OffHostEvidenceReadOutcome, str] = {
-    OffHostEvidenceReadOutcome.ACKNOWLEDGEMENT_WITHOUT_PROVIDER: (
-        "cli.app.ledger.evidence.extract_acknowledge_without_provider"
-    ),
-    OffHostEvidenceReadOutcome.PROVIDER_WITHOUT_ACKNOWLEDGEMENT: (
-        "cli.app.ledger.evidence.extract_provider_without_acknowledge"
-    ),
-}
-
-
-def validate_extract_consent_options(
-    *,
-    evidence_id: str | None,
-    off_host_provider: LLMProvider | None,
-    acknowledged: bool,
-) -> None:
-    """Translate malformed per-invocation consent flags before submission.
-
-    Whether the two flags constitute a well-formed off-host request is decided
-    by :func:`~llm.consent.classify_off_host_evidence_read`; the registered
-    worker owns profile eligibility, content binding and token minting.
-
-    Raises:
-        typer.BadParameter: When the flags are supplied incompletely, or when
-            an off-host read has no persisted evidence reference to bind to.
-    """
-    outcome = classify_off_host_evidence_read(provider=off_host_provider, acknowledged=acknowledged)
-    if outcome is OffHostEvidenceReadOutcome.ON_HOST_DEFAULT:
-        return
-    refusal_key = OFF_HOST_REFUSAL_LOCALE_KEYS.get(outcome)
-    if refusal_key is not None:
-        raise bad(tr(refusal_key))
-    # Only the one consented outcome may reach the request constructor below. The
-    # wording table above covers the refusals that exist today, so reaching
-    # here with anything else means an outcome was added to the classifier and
-    # not given a sentence. A consent request without a classified outcome must
-    # fail closed.
-    if outcome is not OffHostEvidenceReadOutcome.OFF_HOST_CONSENTED:
-        raise bad(tr("cli.app.ledger.evidence.extract_off_host_unclassified", outcome=outcome.value))
-
-    if evidence_id is None:
-        raise bad(tr("cli.app.ledger.evidence.extract_off_host_needs_evidence_id"))
-
-
 def require_exact_evidence_reference(evidence_id: str | None, attachment_id: str | None) -> None:
     """Require exactly one secure evidence reference for a read or confirm."""
     if (evidence_id is None) == (attachment_id is None):
@@ -571,25 +519,18 @@ def evidence_extract_payload(
     bucket_id: str,
     projection: LedgerEvidenceExtractProjection,
 ) -> dict[str, object]:
-    """Project the full operation DTO, its exact digests and consent effect."""
+    """Project the full operation DTO and its exact digests."""
     return {
         "bucket_id": bucket_id,
         "evidence_id": projection.evidence_id,
         "attachment_id": projection.attachment_id,
         "source_sha256": projection.source_sha256,
         "draft_review_sha256": projection.draft_review_sha256,
-        "consent_audit_effect": projection.consent_audit_effect,
         **_draft_payload(projection.draft),
         "label_reading_fallback": (
             None
             if projection.label_reading_fallback is None
             else projection.label_reading_fallback.model_dump(mode="json")
-        ),
-        "off_host_provider": projection.off_host_provider,
-        "off_host_acknowledged_surface": (
-            f"runtime:{LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID}"
-            if projection.off_host_provider is not None
-            else None
         ),
     }
 
@@ -606,7 +547,6 @@ def evidence_extract_lines(
         f"attachment_id\t{_display_text(projection.attachment_id)}",
         f"source_sha256\t{projection.source_sha256}",
         f"draft_review_sha256\t{projection.draft_review_sha256}",
-        f"consent_audit_effect\t{projection.consent_audit_effect.value}",
         f"supplier_tax_id\t{_display_text(draft.supplier_tax_id)}",
         f"supplier_name\t{_display_text(draft.supplier_name)}",
         f"customer_tax_id\t{_display_text(draft.customer_tax_id)}",
@@ -667,24 +607,15 @@ def evidence_extract(
     ctx: typer.Context,
     evidence_id: str | None = None,
     attachment_id: str | None = None,
-    off_host_provider: LLMProvider | None = None,
-    acknowledge_off_host: bool = False,
 ) -> None:
     """Submit one evidence extraction and print its source-bound review digests."""
     require_exact_evidence_reference(evidence_id, attachment_id)
-    validate_extract_consent_options(
-        evidence_id=evidence_id,
-        off_host_provider=off_host_provider,
-        acknowledged=acknowledge_off_host,
-    )
     bucket_id = active_bucket_id_or_refuse()
     profile_id = UUID(bucket_id)
     request = LedgerEvidenceExtractRequest(
         profile_id=profile_id,
         evidence_id=evidence_id,
         attachment_id=attachment_id,
-        off_host_provider=off_host_provider,
-        acknowledge_off_host=acknowledge_off_host,
     )
     completed = submit_invoice_evidence_extract(ctx, request)
     projection = completed.projection

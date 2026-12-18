@@ -191,7 +191,7 @@ def test_request_shapes_are_closed_and_use_secure_reference_custody() -> None:
 
 
 @pytest.mark.parametrize("action", [AccessAction.SUBMIT, AccessAction.START, AccessAction.OBSERVE, AccessAction.RESULT])
-def test_every_source_verb_requires_human_authority_and_exact_profile(action: AccessAction) -> None:
+def test_every_source_verb_resolves_the_exact_profile_alike_on_every_frontend(action: AccessAction) -> None:
     _ports_value, definitions, registrations = _definitions_and_registrations()
     registry = OperationRegistry(definitions=definitions, public_registrations=registrations)
     for request in _requests():
@@ -211,10 +211,8 @@ def test_every_source_verb_requires_human_authority_and_exact_profile(action: Ac
             disclosure = next(iter(resolved.policy.disclosures))
             assert disclosure.category is DisclosureCategory.PROFILE_VALUES
             assert disclosure.projection_id == schema.schema_id
-            assert resolved.policy.requires_human
         else:
             resolved = resolve_operation_access(registry=registry, request=request, context=context)
-            assert resolved.policy.requires_human
 
         for frontend in OperationFrontendProjection:
             elsewhere = resolve_operation_access(

@@ -69,6 +69,7 @@ from ...application.prorrata_register.settlement import (
     PRORRATA_SETTLEMENT_ESPECIAL_CONTINUATION_LOCALE_KEY,
 )
 from ...core.modelo_export_artefact import ModeloExportArtefact
+from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.export_parse import parse_export_payload
 from ...domain.calculations.registry.schema_form_layouts import FormContextFieldBlock
@@ -127,6 +128,7 @@ def _calculate(world: PersonaWorld, year: int, period: str) -> tuple[str, str, M
         attestation = ModeloWorkM303AttestationRequest(
             profile_id=world.profile_id,
             work_unit_id=work_unit_id,
+            asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
             # Observed on the first day after the year closes, the first day the attestation admits.
             observed_at=datetime(year + 1, 1, 1, 12, tzinfo=UTC),
             actor=PERSONA_ACTOR,

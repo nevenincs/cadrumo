@@ -73,7 +73,7 @@ class TranscriberIdentity(BaseModel):
     the class of lie a provenance record exists to make impossible. The
     transport is required for the same reason and it is the sharper case -- a
     defaulted transport would let an off-host read claim it never left the
-    machine, and that claim is the one a consent withdrawal rests on.
+    machine.
 
     The revision is load-bearing rather than decorative. A transcription
     produced by one model under one prompt revision is not interchangeable with
@@ -88,10 +88,9 @@ class TranscriberIdentity(BaseModel):
             point is to know which reader's output is being trusted.
         transport: Where the read ran, as the one canonical transport token
             (:func:`~core.provenance_stamp.provenance_transport_label`). A transcription is a
-            durable artefact derived from the document, so one produced
-            off-host is an artefact a consent withdrawal must enumerate -- and
-            a model identifier reveals its vendor only to a reader who already
-            knows the catalogue.
+            durable artefact derived from the document, so where it was
+            produced must stay readable -- and a model identifier reveals its
+            vendor only to a reader who already knows the catalogue.
 
             Its own axis rather than folded into ``name``, which is where it
             started: ``name`` is contracted to say WHICH reader produced the

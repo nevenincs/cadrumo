@@ -251,7 +251,7 @@ class AuthDiagnosticReportExecutor:
 def resolve_auth_diagnostic_report_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require exact human profile/all periods at mutation and result release."""
+    """Require the exact profile and all periods at mutation and result release."""
     payload = _require_auth_diagnostic_report_request(request, context)
     require_declared_action(context, actions=_ACTIONS)
     require_period_independent_replay_or_authority(
@@ -272,7 +272,6 @@ def resolve_auth_diagnostic_report_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=True,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )
 
@@ -306,7 +305,7 @@ def build_auth_diagnostic_report_definition(factory: AuthDiagnosticReportPortsFa
 def build_auth_diagnostic_report_registration(
     definition: OperationDefinition,
 ) -> OperationPublicDefinitionRegistrationV1:
-    """Bind the closed request/result and current human access policy."""
+    """Bind the closed request/result and current access policy."""
     if definition.definition_id != AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID:
         raise ValueError("unexpected auth diagnostic report definition")
     return OperationPublicDefinitionRegistrationV1.compose_request_result(

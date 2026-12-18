@@ -13,7 +13,7 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from ..operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
-    resolve_human_profile_committing_access,
+    resolve_profile_committing_access,
 )
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operator_actions.models import PreconditionVerdict
@@ -66,8 +66,8 @@ class AuthConfigurePublicResultV2(BaseModel):
 def resolve_auth_configure_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require human profile authority at every provider configuration boundary."""
-    return resolve_human_profile_committing_access(
+    """Require exact-profile authority at every provider configuration boundary."""
+    return resolve_profile_committing_access(
         request,
         context,
         definition_id=AUTH_CONFIGURE_OPERATION_DEFINITION_ID,

@@ -745,7 +745,6 @@ export function App({ host }: { host: Host }) {
             setAboutOpen={overlays.setAboutOpen}
             setPage={setPage}
             setLayout={setLayout}
-            modelList={modelList}
           />
           <div
             ref={arrangement.workspace}

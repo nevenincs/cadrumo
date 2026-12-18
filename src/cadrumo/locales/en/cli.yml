@@ -235,39 +235,11 @@ cli:
           or of services. The place-of-supply rules differ, so a document that does
           not say leaves the treatment unresolved.
         confirm_taxable_base_help: Override the extracted taxable base.
-        consent:
-          bytes_unrecallable: 'Withdrawing consent stops future transmission. It cannot
-            recall bytes already sent: this product has no way to retrieve or delete
-            them from the provider.'
-          group_help: Review what was sent to an off-host model.
-          list_help: List every off-host dispatch and the files derived from one.
-          no_history: 'No evidence bytes have left this host: this profile has no
-            recorded off-host dispatch.'
-          part_help: 'Which half of the history to list: dispatches, the documents
-            sent off this computer to be read, or artefacts, the readings made from
-            them.'
         evidence_id_help: Evidence id (exact match)
-        extract_acknowledge_off_host_help: Acknowledge, for this one read, that the
-          document leaves this machine.
-        extract_acknowledge_without_provider: --acknowledge-off-host acknowledges
-          a transmission that would not happen. Name --off-host-provider as well,
-          or drop the acknowledgement.
         extract_attachment_id_help: Linked attachment id to extract from (alternative
           to --evidence-id).
         extract_evidence_id_help: Purchase invoice evidence record id to extract from.
         extract_help: Read an invoice PDF's fields on-host into a reviewable draft.
-        extract_off_host_needs_evidence_id: 'An off-host read must name --evidence-id:
-          consent is recorded against the document''s content address, which an attachment
-          id does not carry.'
-        extract_off_host_provider_help: Send this document to a hosted model instead
-          of reading it on-host.
-        extract_off_host_unclassified: 'Refusing this off-host read: the consent gate
-          returned {outcome}, which this command has no wording for. An unrecognised
-          answer is treated as a refusal so evidence cannot leave this host on a decision
-          nobody stated.'
-        extract_provider_without_acknowledge: Reading this document off-host sends
-          its contents to a third party. Add --acknowledge-off-host to confirm that,
-          for this one read.
         extract_reference_required: Supply exactly one of --evidence-id or --attachment-id.
         extract_review_hint_message: This extraction is a best-effort draft and its
           fields are not confirmed.
@@ -1979,10 +1951,12 @@ cli:
           512 characters
         disagreements_help: List the disagreements you accepted for a declaration,
           active and taken back, with the revision each is stored at.
-        discard_help: Mark a declaration as discarded (the state change is kept in
-          the audit trail)
-        discard_requires_yes: Discard is an auditable state transition. Re-run `aeat
-          app modelo work discard %{work_unit_id} --yes` to confirm.
+        discard_help: Mark a declaration as discarded (it stays in the audit trail,
+          and you can create another for the same period)
+        discard_requires_yes: A discarded declaration can no longer be changed or
+          restored, but it stays in the audit trail and you can create another for
+          the same period. Re-run `aeat app modelo work discard %{work_unit_id} --yes`
+          to confirm.
         discard_yes_help: Explicitly confirm the discard operation
         document_format_help: 'Document format of the calculation report: `csv`, or
           `pdf` for the signed calculation summary (needs the optional `pdf` extra).'
@@ -2353,7 +2327,7 @@ cli:
           still holds every value.
         status_calculate_summary: This active declaration can be calculated.
         status_discarded_summary: This declaration is discarded, so calculation is
-          unavailable.
+          unavailable. You can create another for the same period.
         status_help: Show the metadata of one declaration
         trusted_key_help: Ed25519 public key (64 hex characters) you trust, received
           through another channel; the summary must be signed with it.
@@ -4427,13 +4401,6 @@ cli:
       show_suppressed_help: Include filtered (non-applicable) obligations in the output
         with their applicability verdict and reason.
       support:
-        above_ceiling: This range lies after %{ceiling}, the latest supported filing
-          year. It is not supported, which does not mean nothing is due.
-        below_floor: This range lies before %{floor}, the earliest supported filing
-          year. It is not supported, which does not mean nothing is due.
-        partial: Part of this range lies outside the supported filing years; those
-          years show no obligations because they are not supported, not because nothing
-          is due.
         projected: Filing years after %{horizon} have no published form of their own
           yet; their deadlines are estimated from the latest one and can be calculated
           but not filed.

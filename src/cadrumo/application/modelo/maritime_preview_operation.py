@@ -279,7 +279,6 @@ def resolve_modelo_maritime_preview_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=False,
         provider=Availability.NOT_REQUIRED,
     )
 

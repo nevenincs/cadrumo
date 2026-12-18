@@ -106,7 +106,6 @@ def test_acquire_registration_binds_the_exact_profile_without_requiring_a_person
         published_authority=Availability.AVAILABLE,
     )
     resolved = resolve_operation_access(registry=registry, request=request, context=context)
-    assert not resolved.policy.requires_human
     assert resolved.policy.actions == {
         AccessAction.SUBMIT,
         AccessAction.START,
@@ -303,7 +302,7 @@ def test_a_narrower_agent_scope_refuses_acquisition_like_a_live_capture(
     assert _agent_decision(registry, request, scope=scope) == AccessDenied(code=AccessDenialCode.OPERATION_DENIED)
 
 
-def test_configuring_access_and_saving_a_credential_stay_the_persons_acts() -> None:
+def test_an_agent_configures_the_provider_and_saving_a_credential_stays_the_persons_act() -> None:
     registry = _registry()
     profile_id = uuid4()
     configure = _profile_request(
@@ -316,14 +315,11 @@ def test_configuring_access_and_saving_a_credential_stay_the_persons_acts() -> N
     )
     scope = _agent_scope(AUTH_CONFIGURE_OPERATION_DEFINITION_ID, AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID)
 
-    assert _agent_decision(registry, configure, scope=scope) == AccessDenied(
-        code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
-    )
+    assert isinstance(_agent_decision(registry, configure, scope=scope), AccessAllowed)
     save_contract = registry.lookup_public_contract(AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID)
     assert save_contract.ephemeral_secret_required
     assert operation_is_persons_act(save_contract.definition_id, ephemeral_secret_required=True)
-    # Saving a credential needs a person and carries a secret, so either rule alone refuses it to an agent.
-    assert _agent_decision(registry, save, scope=scope) == AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+    assert _agent_decision(registry, save, scope=scope) == AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
 
 
 def _result() -> AuthLoginResult:

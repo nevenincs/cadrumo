@@ -181,7 +181,7 @@ class AuthReadExecutor:
 def resolve_auth_read_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Limit all phases and result disclosure to the exact human profile."""
+    """Limit all phases and result disclosure to the exact profile."""
     payload = require_access_request_profile_payload(
         request,
         definition_id=AUTH_READ_OPERATION_DEFINITION_ID,
@@ -204,7 +204,6 @@ def resolve_auth_read_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=False,
         provider=Availability.NOT_REQUIRED,
     )
 

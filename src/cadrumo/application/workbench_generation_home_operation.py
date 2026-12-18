@@ -31,8 +31,8 @@ from ..core.time.clock import now
 from ..core.time.utc import validate_utc_aware
 from ..core.type_guards import is_object_tuple
 from .operations.access_resolution import (
-    COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
     OBSERVATION_DISCLOSING_ACTIONS,
+    OPERATION_LIFECYCLE_ACTIONS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access,
@@ -214,7 +214,7 @@ def build_workbench_home_operation_registration(
 def resolve_workbench_home_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require a live human session's authority for both profile and tax values, as the generation does."""
+    """Require exact-profile authority for both profile and tax values, as the generation does."""
     payload = request.payload
     if type(payload) is not WorkbenchHomeOperationRequest:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
@@ -234,12 +234,11 @@ def resolve_workbench_home_access(
         context,
         profile_id=payload.profile_id,
         definition_id=request.definition_id,
-        actions=COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
+        actions=OPERATION_LIFECYCLE_ACTIONS,
         disclosures=disclosures,
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )
 

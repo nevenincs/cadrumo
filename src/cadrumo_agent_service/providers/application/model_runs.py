@@ -37,8 +37,7 @@ anything is sent. One
 lookup, and one run, reads the live catalog once: its entries, media and
 options come from that one snapshot, which no later lookup or run reuses.
 Whether a lane reads off-host is the catalogue entry's typed declaration,
-carried with the lane: a run on such a lane needs the consent the tax side
-bound to it.
+carried with the lane.
 
 The run goes to cadrumo-agent as a background request through
 :class:`BackgroundRunGateway`. No secret leaves this service with the answer.
@@ -215,21 +214,15 @@ class ModelRunService:
     def run(self, header: ModelRunHeader, body: ModelRunBody) -> ModelRunOutput | ModelRunRefusal:
         """Run one request on the lane its role resolves to now.
 
-        A run on a lane that reads off-host is refused unless it carries
-        consent, and a run carrying consent is refused when that lane is not
-        the one the consent was recorded for. The lane is resolved again here,
-        so a selection changed since the tax side's lookup cannot carry a run
-        recorded as on-host to a lane that leaves this computer. An attachment
-        the lane's catalog entry says it does not take is refused before
-        anything is sent.
+        The lane is resolved again here, so a run uses the person's selection as
+        it stands now. An attachment the lane's catalog entry says it does not
+        take is refused before anything is sent.
         """
         lanes = self._lane_answers()
         resolved = self._lookup(header.role, header.task_kind, lanes)
         if isinstance(resolved, ModelRunRefusal):
             return resolved
         lane = resolved.lane
-        if not header.consent_admits(lane):
-            return ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
         if lane.accepted_media is not None:
             for attachment in body.attachments:
                 if model_run_media_kind(attachment.media_type) not in lane.accepted_media:

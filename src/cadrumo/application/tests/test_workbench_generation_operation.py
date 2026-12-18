@@ -424,7 +424,7 @@ def _request(
     )
 
 
-def test_request_is_credential_free_and_registration_is_human_cli_tui_only() -> None:
+def test_request_is_credential_free_and_registration_publishes_its_result() -> None:
     profile_id = uuid4()
     request = _request(profile_id, language=OutputLanguage.CA)
     assert WorkbenchGenerationOperationRequest.model_validate_json(request.payload.model_dump_json()) == request.payload
@@ -460,7 +460,6 @@ def test_result_requires_profile_and_tax_disclosures_for_exact_subject() -> None
                 published_authority=Availability.AVAILABLE,
             ),
         )
-        assert resolved.policy.requires_human
         assert {item.category for item in resolved.policy.disclosures} == categories
         assert all(item.destination_id == destination_id for item in resolved.policy.disclosures)
     with pytest.raises(ProfileAccessRefusedError) as mismatch:

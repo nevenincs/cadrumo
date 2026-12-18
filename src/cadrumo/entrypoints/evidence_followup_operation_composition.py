@@ -11,30 +11,24 @@ from typing import override
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
-from ..adapters.outbound.llm.consent import off_host_evidence_read_askable
-from ..adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ..adapters.persistence.profile.confirmation_records import ConfirmationRecordRepository
 from ..adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
 from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
 from ..adapters.persistence.storage.attachment import AttachmentStore
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ..application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryProtocol
-from ..application.ledger.consent_withdrawal import ConsentedDispatch
 from ..application.ledger.evidence import PurchaseInvoiceEvidence
 from ..application.ledger.evidence_followup_contracts import (
     EvidenceAttachmentStoreProtocol,
     EvidenceRecordsReader,
     LedgerEvidenceFollowupOperationPorts,
-    OffHostReadAskable,
 )
 from ..application.ledger.extraction_draft_repository import ExtractionDraftRepositoryProtocol
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
-from ..application.user_profile.capabilities import cloud_evidence_upload_eligible_for_active_profile
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.identity.bucket import canonical_bucket_id
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
-from ..domain.evidence_consent.record import EvidenceConsentRecordKind
 from ..domain.invoices.catalogue import InvoiceCatalogue
 
 
@@ -55,40 +49,6 @@ def _extraction_drafts(*, bucket_id: str, settings: Settings) -> ExtractionDraft
 
 def _confirmation_records(*, bucket_id: str, settings: Settings | None) -> ConfirmationRecordRepositoryProtocol:
     return ConfirmationRecordRepository(bucket_id=_require_profile(bucket_id), settings=settings)
-
-
-def _consent_dispatch_pages(
-    bucket_id: str, *, before_row_id: int | None, limit: int
-) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
-    _require_profile(bucket_id)
-    return tuple(
-        (
-            row_id,
-            ConsentedDispatch(
-                profile_bucket_id=entry.profile_bucket_id,
-                evidence_content_address=entry.evidence_content_address,
-                provider=entry.provider,
-                model=entry.model,
-                surface=entry.surface,
-                recorded_at=entry.recorded_at,
-            )
-            # A grant or a revocation transmitted nothing; only a dispatch is a read that left this computer.
-            if entry.record_kind is EvidenceConsentRecordKind.DISPATCH
-            else None,
-        )
-        for row_id, entry in EvidenceConsentLedger().page(before_row_id=before_row_id, limit=limit)
-    )
-
-
-def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
-    def askable(*, bucket_id: str, operation: PinnedAuthorityOperation) -> bool:
-        _require_profile(bucket_id)
-        return off_host_evidence_read_askable(
-            settings,
-            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
-        )
-
-    return askable
 
 
 def _ledger_held_references(
@@ -132,8 +92,6 @@ def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> Led
         attachment_store_factory=_attachment_store,
         extraction_draft_repository_factory=_extraction_drafts,
         confirmation_record_repository_factory=_confirmation_records,
-        consent_dispatch_pages=_consent_dispatch_pages,
-        off_host_read_askable=_off_host_read_askable(settings),
         ledger_held_references=_ledger_held_references,
         evidence_records_reader=_EvidenceRecordsReader(),
         invoice_catalogue_factory=_invoice_catalogue,

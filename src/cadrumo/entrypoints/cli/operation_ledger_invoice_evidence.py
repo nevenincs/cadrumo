@@ -23,7 +23,6 @@ from ...application.ledger.invoice_evidence_extract_operation import (
 )
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.operations import (
-    EFFECTS_OF_A_SUCCEEDED_RECEIPT,
     OperationEffect,
     OperationTerminalCondition,
     profile_operation_subject,
@@ -37,6 +36,7 @@ def _submit[ProjectionT: BaseModel](
     *,
     definition_id: str,
     result_type: type[ProjectionT],
+    request_version: int,
     result_version: int,
 ) -> RegisteredOperationCompletion[ProjectionT]:
     """Submit one request through the exact profile-bound runtime frontend."""
@@ -50,7 +50,7 @@ def _submit[ProjectionT: BaseModel](
         definition_id=definition_id,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=result_type,
-        request_version=1,
+        request_version=request_version,
         result_version=result_version,
         timeout=120,
         allow_refusal_detail=True,
@@ -61,13 +61,14 @@ def submit_invoice_evidence_extract(
     ctx: typer.Context,
     request: LedgerEvidenceExtractRequest,
 ) -> RegisteredOperationCompletion[LedgerEvidenceExtractProjection]:
-    """Submit an extraction and correlate its consent/source projection to the receipt."""
+    """Submit an extraction and correlate its source projection to the receipt."""
     completed = _submit(
         ctx,
         request,
         definition_id=LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,
         result_type=LedgerEvidenceExtractProjection,
-        result_version=3,
+        request_version=2,
+        result_version=4,
     )
     projection = completed.projection
     if (
@@ -75,11 +76,9 @@ def submit_invoice_evidence_extract(
         or projection.profile_id != request.profile_id
         or projection.evidence_id != request.evidence_id
         or projection.attachment_id != request.attachment_id
-        or projection.off_host_provider is not request.off_host_provider
         or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
-        or completed.effect is not projection.consent_audit_effect
+        or completed.effect is not OperationEffect.NONE
         or completed.refusal_code is not None
-        or projection.consent_audit_effect not in EFFECTS_OF_A_SUCCEEDED_RECEIPT
     ):
         raise invalid_completion_error(completed)
     return completed
@@ -95,6 +94,7 @@ def submit_invoice_evidence_confirm(
         request,
         definition_id=LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID,
         result_type=LedgerEvidenceConfirmProjection,
+        request_version=1,
         result_version=2,
     )
     projection = completed.projection

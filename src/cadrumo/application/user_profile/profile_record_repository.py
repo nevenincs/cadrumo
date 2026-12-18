@@ -18,6 +18,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import RLock
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -93,6 +94,19 @@ authenticates inside its own event loop or on a thread worker must be
 observable from the surface that reads facts afterwards.
 """
 
+_RECORD_AUTHORITY_TRANSITION = RLock()
+"""Makes choosing and replacing the process's record authority one step.
+
+Installing an authority closes the one it replaces. Two threads that both find
+none, as a background reader and the first operation after a sign-in do, would
+otherwise each derive their own, and the second install would close the first
+while its holder is about to decrypt with it.
+
+Derivation runs under this lock and takes only the custody session's own inner
+locks. The worker's custody lock may be held when this one is taken, never the
+other way round.
+"""
+
 
 _NO_INVOCATION_PROFILE_SCOPE = object()
 _EMPTY_INVOCATION_PROFILE_RECORD = object()
@@ -148,10 +162,11 @@ def activate_profile_record_session(session: ProfileRecordSession) -> None:
     one, so a profile switch cannot leave facts decryptable through a prior
     session.
     """
-    previous = active_profile_record_session()
-    if previous is not None and previous is not session:
-        previous.close()
-    ACTIVE_RECORD_AUTHORITY.bind(ProfileRecordAuthority(session=session, session_derived=True))
+    with _RECORD_AUTHORITY_TRANSITION:
+        previous = active_profile_record_session()
+        if previous is not None and previous is not session:
+            previous.close()
+        ACTIVE_RECORD_AUTHORITY.bind(ProfileRecordAuthority(session=session, session_derived=True))
 
 
 def bind_active_profile_record_session(session: ProfileRecordSession) -> ProfileRecordSession | None:
@@ -161,11 +176,12 @@ def bind_active_profile_record_session(session: ProfileRecordSession) -> Profile
     candidate's record authority is derived from the live custody session that
     the caller binds for the same profile.
     """
-    previous = active_profile_record_session()
-    # A session-derived authority remains readable only while the matching
-    # custody session is live, as with the activating door.
-    ACTIVE_RECORD_AUTHORITY.bind(ProfileRecordAuthority(session=session, session_derived=True))
-    return previous
+    with _RECORD_AUTHORITY_TRANSITION:
+        previous = active_profile_record_session()
+        # A session-derived authority remains readable only while the matching
+        # custody session is live, as with the activating door.
+        ACTIVE_RECORD_AUTHORITY.bind(ProfileRecordAuthority(session=session, session_derived=True))
+        return previous
 
 
 def active_profile_record_session() -> ProfileRecordSession | None:
@@ -189,10 +205,11 @@ def _stale_record_conflict(
 
 def close_active_profile_record_session() -> None:
     """Zeroise and clear the process-local record authority."""
-    session = active_profile_record_session()
-    if session is not None:
-        session.close()
-    ACTIVE_RECORD_AUTHORITY.bind(None)
+    with _RECORD_AUTHORITY_TRANSITION:
+        session = active_profile_record_session()
+        if session is not None:
+            session.close()
+        ACTIVE_RECORD_AUTHORITY.bind(None)
 
 
 def profile_record_session_if_authenticated(
@@ -258,6 +275,9 @@ def profile_record_session_if_authenticated(
     lifetime. The owner closes the record authority through
     :func:`close_active_profile_record_session` when retiring local custody.
 
+    The check, the derivation and the installation are one step for every
+    thread, so concurrent callers share one derived authority.
+
     A ``profile_id`` that is not a canonical UUID still raises: that is a
     caller defect rather than a lock state, and returning ``None`` for it would
     let a malformed identity read as a merely locked profile.
@@ -266,30 +286,31 @@ def profile_record_session_if_authenticated(
         identity = UUID(str(profile_id))
     except ValueError as exc:
         raise ProfileNotFoundError("profile identity is not a canonical UUID") from exc
-    record_authority = ACTIVE_RECORD_AUTHORITY.get()
-    if (
-        record_authority is not None
-        and record_authority.session.profile_id == identity
-        and not record_authority.session.closed
-    ):
-        session = record_authority.session
-        if profile_decode_context != session.profile_decode_context:
-            raise ProfileRecordIntegrityError(
-                "profile record access crossed the pinned authority generation boundary",
-            )
-        if not record_authority.session_derived:
-            return session
-        if _live_custody_session_backs(identity):
-            return session
-        return None
-    derived = _record_session_from_live_custody_session(
-        identity,
-        profile_decode_context=profile_decode_context,
-    )
-    if derived is None:
-        return None
-    activate_profile_record_session(derived)
-    return derived
+    with _RECORD_AUTHORITY_TRANSITION:
+        record_authority = ACTIVE_RECORD_AUTHORITY.get()
+        if (
+            record_authority is not None
+            and record_authority.session.profile_id == identity
+            and not record_authority.session.closed
+        ):
+            session = record_authority.session
+            if profile_decode_context != session.profile_decode_context:
+                raise ProfileRecordIntegrityError(
+                    "profile record access crossed the pinned authority generation boundary",
+                )
+            if not record_authority.session_derived:
+                return session
+            if _live_custody_session_backs(identity):
+                return session
+            return None
+        derived = _record_session_from_live_custody_session(
+            identity,
+            profile_decode_context=profile_decode_context,
+        )
+        if derived is None:
+            return None
+        activate_profile_record_session(derived)
+        return derived
 
 
 def require_profile_record_session(

@@ -9,11 +9,13 @@ from uuid import UUID
 from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, model_validator
 
 from ...core.aggregation import BindingSourceKind
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority, validate_governed_model
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
@@ -39,6 +41,7 @@ from .aggregate_contracts import (
     AGGREGATE_SAFE_REFUSAL_REASON,
     MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
     MODELO_AGGREGATE_REFUSAL_CODES,
+    UNSUPPORTED_MODELO_REFUSAL_REASON,
 )
 from .aggregate_public import PublicModeloAggregateCommand
 
@@ -105,6 +108,9 @@ class ModeloAggregateProjection(BaseModel):
     ``received_invoice_findings`` counts, by reason, the received invoices whose
     stated retención holds a periodic window's calculation back, or is declared
     only in part because the invoice is partly paid, as the calculation finds them.
+    ``answered_by_operation`` names the operation that works out the figures of a
+    modelo this one does not aggregate, such as an IVA declaration, whose sources
+    only its calculation reads; it is absent for a modelo no operation calculates.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -127,9 +133,12 @@ class ModeloAggregateProjection(BaseModel):
         default=(), max_length=len(ReceivedInvoiceWithholdingFindingKind)
     )
     refusal_reason: AGGREGATE_SAFE_REFUSAL_REASON | None = None
+    answered_by_operation: Literal["modelo.work.calculate"] | None = None
 
     @model_validator(mode="after")
     def _outcome_shape(self) -> Self:
+        if self.answered_by_operation is not None and self.refusal_reason != UNSUPPORTED_MODELO_REFUSAL_REASON:
+            raise ValueError("only a refused modelo names the operation that answers it")
         aggregate_fields = (
             self.provider,
             self.observation_count,
@@ -213,6 +222,21 @@ def bounded_aggregate_refusal_reason(error: Exception) -> str:
     return candidate
 
 
+def _calculating_operation(
+    command: PublicModeloAggregateCommand, *, authority: PinnedAuthorityOperation
+) -> Literal["modelo.work.calculate"] | None:
+    """Name the calculation when the registry holds an edition of the modelo that computes amounts."""
+    if command.modelo not in authority.modelo_ids():
+        return None
+    try:
+        grade = authority.reachable_authority_grade(
+            command.modelo, filing_year=command.period.filing_year, period=command.period.code
+        )
+    except RegistrySnapshotError:
+        return None
+    return None if grade is RegistryAuthorityGrade.APPLICABILITY else "modelo.work.calculate"
+
+
 def project_refused_aggregate(
     *,
     profile_id: UUID,
@@ -221,6 +245,9 @@ def project_refused_aggregate(
     authority: PinnedAuthorityOperation,
 ) -> ModeloAggregateProjection:
     """Build a bounded refusal summary for the original profile and command."""
+    answered_by = (
+        _calculating_operation(command, authority=authority) if reason == UNSUPPORTED_MODELO_REFUSAL_REASON else None
+    )
     return validate_governed_model(
         ModeloAggregateProjection(
             outcome="refused",
@@ -228,6 +255,7 @@ def project_refused_aggregate(
             modelo=command.modelo,
             period=command.period,
             refusal_reason=reason,
+            answered_by_operation=answered_by,
         ),
         authority=authority,
     )

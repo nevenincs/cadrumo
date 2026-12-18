@@ -27,15 +27,12 @@ from cadrumo.application.ledger.attachment_mutation_operation import (
 from cadrumo.application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
 )
@@ -210,15 +207,6 @@ def _attachment_view_matches(
     )
 
 
-def _consent_matches(
-    result: LedgerEvidenceConsentListProjection,
-    request: LedgerEvidenceConsentListRequest,
-    condition: OperationTerminalCondition,
-    terminal: OperationPublicProjectionV1,
-) -> bool:
-    return result.profile_id == request.profile_id and _settled(condition, terminal, OperationEffect.NONE)
-
-
 def _review_view_matches(
     result: LedgerEvidenceReviewViewProjection,
     request: LedgerEvidenceReviewViewRequest,
@@ -296,9 +284,6 @@ _ATTACHMENT_VIEW: Final = _DoorSpec(
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
     LedgerEvidenceAttachmentViewProjection,
     _attachment_view_matches,
-)
-_CONSENT_LIST: Final = _DoorSpec(
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID, LedgerEvidenceConsentListProjection, _consent_matches
 )
 # The review view's public result is registered under schema 2.
 _REVIEW_VIEW: Final = _DoorSpec(
@@ -380,7 +365,6 @@ def compose_runtime_evidence_files_doors(client: FrontendClient, *, profile_labe
         batch=RuntimeEvidenceFilesTuiDoorV1(session, _BATCH),
         attachment_queue=RuntimeEvidenceFilesTuiDoorV1(session, _ATTACHMENT_QUEUE),
         attachment_view=RuntimeEvidenceFilesTuiDoorV1(session, _ATTACHMENT_VIEW),
-        consent_list=RuntimeEvidenceFilesTuiDoorV1(session, _CONSENT_LIST),
         review_view=RuntimeEvidenceFilesTuiDoorV1(session, _REVIEW_VIEW),
         review_summary=RuntimeEvidenceFilesTuiDoorV1(session, _REVIEW_SUMMARY),
         attach=RuntimeEvidenceFilesTuiDoorV1(session, _ATTACH),

@@ -20,9 +20,9 @@ from decimal import Decimal
 
 import pytest
 
-from .consent_profile_fixture import consent_profile
+from .draft_profile_fixture import draft_profile
 
-__all__ = ["consent_profile"]
+__all__ = ["draft_profile"]
 
 from .....application.ledger.extraction_draft_repository import extraction_draft_repository
 from .....application.ledger.extraction_draft_store import (

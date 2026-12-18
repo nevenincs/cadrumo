@@ -30,8 +30,6 @@ if TYPE_CHECKING:
     from ..core.config import Settings
     from ..core.model_roles import ModelRole
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ..domain.transactions.classification_job import ClassificationJobConsent, ClassificationJobLane
-    from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
 
 
 from .operation_composition_inputs import (
@@ -595,7 +593,6 @@ def compose_ledger_classification_job_operation(inputs: OperationCompositionInpu
         ClassificationJobEnqueuePorts,
         ClassificationJobMovementReader,
     )
-    from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
 
     jobs, reads = _classification_job_repository, inputs.ledger_reads()
 
@@ -607,7 +604,6 @@ def compose_ledger_classification_job_operation(inputs: OperationCompositionInpu
             jobs=jobs,
             movements=movements,
             resolve_lane=_resolve_reading_lane,
-            consent=LedgerClassificationConsentGrants(),
         )
     )
     changes = tuple(
@@ -634,43 +630,14 @@ def compose_ledger_classification_job_run_operation(inputs: OperationComposition
         build_ledger_classify_job_run_definition,
         build_ledger_classify_job_run_registration,
     )
-    from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
 
-    grants = LedgerClassificationConsentGrants()
-    readers = _classification_job_readers(settings=inputs.resolved_settings, reads=inputs.ledger_reads(), grants=grants)
+    readers = _classification_job_readers(settings=inputs.resolved_settings, reads=inputs.ledger_reads())
     definition = build_ledger_classify_job_run_definition(
         ClassificationJobRunPorts(
-            jobs=_classification_job_repository, readers=readers, resolve_lane=_resolve_reading_lane, consent=grants
+            jobs=_classification_job_repository, readers=readers, resolve_lane=_resolve_reading_lane
         )
     )
     return built((definition,), (build_ledger_classify_job_run_registration(definition),))
-
-
-def compose_ledger_classification_job_consent_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
-    """Compose the grant and the withdrawal of a ledger classification job's off-host reads."""
-    from ..application.ledger.classification_job_consent_operation import (
-        build_ledger_classify_job_authorise_definition,
-        build_ledger_classify_job_consent_registration,
-        build_ledger_classify_job_revoke_consent_definition,
-    )
-    from ..application.ledger.classification_job_ports import ClassificationJobConsentPorts
-    from .ledger_classification_consent_composition import LedgerClassificationConsentGrants
-
-    del inputs
-    ports = ClassificationJobConsentPorts(
-        jobs=_classification_job_repository,
-        resolve_lane=_resolve_reading_lane,
-        consent=LedgerClassificationConsentGrants(),
-    )
-    authorise = build_ledger_classify_job_authorise_definition(ports)
-    revoke = build_ledger_classify_job_revoke_consent_definition(ports)
-    return built(
-        (authorise, revoke),
-        (
-            build_ledger_classify_job_consent_registration(authorise),
-            build_ledger_classify_job_consent_registration(revoke),
-        ),
-    )
 
 
 def compose_ledger_classification_job_apply_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
@@ -724,23 +691,14 @@ async def _resolve_reading_lane(role: ModelRole, *, task_kind: ModelRunTaskKind)
     return await resolve_reading_lane(role, task_kind=task_kind)
 
 
-def _classification_job_readers(
-    *, settings: Settings, reads: LedgerReadPortsFactory, grants: LedgerClassificationConsentGrants
-) -> ClassificationJobReaderFactory:
+def _classification_job_readers(*, settings: Settings, reads: LedgerReadPortsFactory) -> ClassificationJobReaderFactory:
     """Bind a run's reader, loading the model-reading composition only when a run composes one."""
 
-    def compose(
-        *,
-        bucket_id: str,
-        operation: PinnedAuthorityOperation,
-        lane: ClassificationJobLane,
-        consent: ClassificationJobConsent | None,
-        job_id: str,
-    ) -> ClassificationJobReader:
+    def compose(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ClassificationJobReader:
         from .ledger_llm_composition import classification_job_reader_factory
 
-        readers = classification_job_reader_factory(settings=settings, reads=reads, grants=grants)
-        return readers(bucket_id=bucket_id, operation=operation, lane=lane, consent=consent, job_id=job_id)
+        readers = classification_job_reader_factory(settings=settings, reads=reads)
+        return readers(bucket_id=bucket_id, operation=operation)
 
     return compose
 

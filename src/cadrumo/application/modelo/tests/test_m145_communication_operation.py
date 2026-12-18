@@ -544,7 +544,6 @@ def test_every_frontend_resolves_each_command_to_the_same_access(action: AccessA
             published_authority=Availability.AVAILABLE,
         )
         on_cli = resolver(request, context)
-        assert not on_cli.policy.requires_human, request.definition_id
         for frontend in OperationFrontendProjection:
             on_frontend = resolver(request, replace(context, frontend=frontend))
             assert on_frontend.policy == on_cli.policy, (request.definition_id, frontend)

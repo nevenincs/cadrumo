@@ -65,6 +65,7 @@ from ...domain.calculations.registry.runtime_graph import (
     revision_date_binding_ids,
 )
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
+from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ...domain.calculations.registry.temporal import select_revision_metadata
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
@@ -94,7 +95,12 @@ from .printed_boxes import PrintedBoxes, snapshot_printed_boxes
 from .profile_binding import resolve_profile_sourced_bindings
 from .profile_derived_facts import derived_household_group
 from .profile_readiness_gate import load_modelo_work_profile
-from .projection_declaration import ProjectionDeclaration, modelo_projection_available, registry_projection_declaration
+from .projection_declaration import (
+    ProjectionDeclaration,
+    modelo_projection_available,
+    projection_mapping_edition,
+    registry_projection_declaration,
+)
 from .projection_next_steps import calculate_work_step, create_work_step, open_work_step
 from .projection_quarter_inputs import quarter_open_inputs
 from .projection_rental_total import rental_total_resolution
@@ -197,11 +203,12 @@ class ModeloProjectRegionUnstatedError(ModeloProjectionError):
 
 
 class ModeloProjectRevisionNotMappedError(ModeloProjectionError):
-    """Raised when the registry's projection declaration does not name the annual return's revision.
+    """Raised when the registry's projection declaration cannot be carried onto the annual return's edition.
 
-    The declaration was authored against one revision of the annual return. A
-    year whose return is another revision is not projected on that mapping, and
-    nothing the filer does changes what the registry names, so the verdict
+    The declaration was authored against one edition of the annual return and
+    is carried to every other edition that holds the same boxes. An edition on
+    which a mapped box is missing or means something else is not projected, and
+    nothing the filer does changes what the registry declares, so the verdict
     carries no action.
     """
 
@@ -268,12 +275,29 @@ class ModeloProjectM100Projection(BaseModel):
     cuota_resultante: Decimal
 
 
+class ModeloProjectRegistryEdition(BaseModel):
+    """One registry edition a projection rests on, and how it reaches the projected filing year."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    revision_id: str = Field(min_length=1)
+    authored_filing_year: int
+    direction: TemporalProjectionDirection
+
+
 class ModeloProjectServiceResult(BaseModel):
-    """Year-end Modelo 100 projection from quarterly Modelo 130 revisions."""
+    """Year-end Modelo 100 projection from quarterly Modelo 130 revisions.
+
+    ``mapping_edition`` is the edition the quarterly-to-annual mapping was
+    authored against and ``annual_edition`` the edition of the annual return it
+    was calculated with; either may be carried across from another year.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     year: int
+    mapping_edition: ModeloProjectRegistryEdition
+    annual_edition: ModeloProjectRegistryEdition
     ccaa: str = Field(min_length=1)
     quarters_filed: int = Field(ge=1, le=4)
     quarters_available: tuple[str, ...]
@@ -351,7 +375,7 @@ def _require_declared_target(
     target_revision_id: str,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Refuse a target the registry's projection declaration does not name.
+    """Refuse a target the registry's projection declaration cannot be carried onto.
 
     The answer is :func:`modelo_projection_available`, the one check the work
     form serves ``projectable`` from, so the operation and the capability can
@@ -1002,9 +1026,29 @@ def _calculate_projection(
         raise
 
 
+def _registry_editions(
+    declaration: ProjectionDeclaration, *, year: int, snapshot: RegistrySnapshot, operation: PinnedAuthorityOperation
+) -> tuple[ModeloProjectRegistryEdition, ModeloProjectRegistryEdition]:
+    """Return the edition the mapping rests on and the edition of the annual return, each with its projection."""
+    mapping = projection_mapping_edition(declaration, filing_year=year, operation=operation)
+    return (
+        ModeloProjectRegistryEdition(
+            revision_id=mapping.revision_id,
+            authored_filing_year=mapping.authored_filing_year,
+            direction=mapping.direction,
+        ),
+        ModeloProjectRegistryEdition(
+            revision_id=str(snapshot.revision.id),
+            authored_filing_year=snapshot.edition_filing_year,
+            direction=snapshot.revision_projection_direction,
+        ),
+    )
+
+
 def _projection_service_result(
     *,
     year: int,
+    editions: tuple[ModeloProjectRegistryEdition, ModeloProjectRegistryEdition],
     ccaa: str,
     annual: _M130AnnualProjection,
     engine_result: RegistryCalculationResult,
@@ -1014,8 +1058,11 @@ def _projection_service_result(
     boxes: PrintedBoxes,
 ) -> ModeloProjectServiceResult:
     """Assemble the projection result from the annual M130 figures and the engine's observations."""
+    mapping_edition, annual_edition = editions
     return ModeloProjectServiceResult(
         year=year,
+        mapping_edition=mapping_edition,
+        annual_edition=annual_edition,
         ccaa=ccaa,
         quarters_filed=annual.quarters_filed,
         quarters_available=tuple(
@@ -1107,9 +1154,10 @@ def project_modelo_100_from_m130(
     ``ccaa`` is the region the projection is made for. A caller that omits it
     gets the region the exact profile's tax residence states, and a profile
     that states none is refused with :class:`ModeloProjectRegionUnstatedError`.
-    A year whose annual return is a revision the registry's projection
-    declaration does not name is refused with
-    :class:`ModeloProjectRevisionNotMappedError`.
+    The quarterly-to-annual mapping is carried to a year whose annual return is
+    another edition holding the same boxes, and the result states the edition it
+    was carried from. A year whose return does not hold those boxes is refused
+    with :class:`ModeloProjectRevisionNotMappedError`.
     """
     declaration = registry_projection_declaration(year, operation=operation)
     m100_snapshot = operation.reading_snapshot(
@@ -1226,6 +1274,7 @@ def project_modelo_100_from_m130(
     )
     return _projection_service_result(
         year=year,
+        editions=_registry_editions(declaration, year=year, snapshot=m100_snapshot, operation=operation),
         ccaa=region,
         annual=annual,
         engine_result=engine_result,
@@ -1244,6 +1293,7 @@ __all__ = [
     "ModeloProjectNoM130UnitsError",
     "ModeloProjectQuarterIncompleteError",
     "ModeloProjectRegionUnstatedError",
+    "ModeloProjectRegistryEdition",
     "ModeloProjectResultUnresolvedError",
     "ModeloProjectRevisionNotMappedError",
     "ModeloProjectServiceResult",

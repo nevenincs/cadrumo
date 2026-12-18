@@ -15,9 +15,9 @@ the asserted one. That pairing is the whole point: the record can always answer
 "what did the document say, and what did the operator assert instead", and an
 override that merely overwrote could answer neither half.
 
-**Why the content addresses ride here.** A consent withdrawal, or a later audit,
-re-derives what a confirmation was actually taken against. Naming the evidence
-and transcription by content address rather than by id means the re-derivation
+**Why the content addresses ride here.** A later audit re-derives what a
+confirmation was actually taken against. Naming the evidence and transcription
+by content address rather than by id means the re-derivation
 can prove the bytes are the same bytes; an id alone survives the artefact being
 replaced underneath it.
 

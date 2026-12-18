@@ -25,6 +25,7 @@ See Also:
 
 from __future__ import annotations
 
+from ...application.modelo.query_read_contracts import ModeloBindingCalculatedValueV1, ModeloBindingsCalculationV1
 from ...core.identity.digest import ContentDigest
 from ...core.json_contract import OutputSchema
 from ...domain.calculations.registry.ids import BindingId, RelationId
@@ -96,12 +97,15 @@ class ModeloBindingsListResult(OutputSchema):
 
 
 class BindingPreviewRowPayload(BindingGroundingPayload):
-    """One binding preview row with optional override value.
+    """One binding preview row with its stored calculated value and optional override.
 
-    Adds the resolved override to the shared :class:`BindingGroundingPayload`
-    identity and grounding.
+    Adds both to the shared :class:`BindingGroundingPayload` identity and
+    grounding. ``calculated`` is absent when the current calculation stored no
+    single value for the binding.
     """
 
+    calculated: ModeloBindingCalculatedValueV1 | None
+    calculated_row_count: int
     override: str | None
 
 
@@ -116,4 +120,5 @@ class ModeloBindingsPreviewResult(OutputSchema):
     period: str | None
     override_count: int
     binding_count: int
+    calculation: ModeloBindingsCalculationV1 | None
     bindings: list[BindingPreviewRowPayload]

@@ -187,6 +187,7 @@ def _clock_checked_ready_profile(
         profile_decode_context=operation.profile_decode_context(),
         operation=operation,
         profile=profile,
+        for_filing=False,
     )
 
 

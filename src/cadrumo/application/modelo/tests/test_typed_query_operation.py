@@ -57,7 +57,7 @@ def _unused_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> Mod
 
 
 def test_typed_query_schemas_bind_and_human_projections_stay_separate() -> None:
-    typed = build_modelo_bindings_resolve_typed_definition()
+    typed = build_modelo_bindings_resolve_typed_definition(_unused_ports)
     readiness = build_modelo_readiness_summary_definition(_unused_ports)
     assert build_modelo_bindings_resolve_typed_registration(typed).contract.definition_id == typed.definition_id
     assert build_modelo_readiness_summary_registration(readiness).contract.definition_id == readiness.definition_id

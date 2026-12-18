@@ -16,7 +16,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue, NonNegativeInt, field_validator, model_validator
 
-from cadrumo.core.hex import Hex64Str
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
 MODEL_RUN_CAPABILITY: Final = "model-run"
@@ -99,7 +98,6 @@ class ModelRunRefusalCode(StrEnum):
     OUTPUT_INVALID = "output_invalid"
     TIMEOUT = "timeout"
     REFUSED_BY_PROVIDER = "refused_by_provider"
-    CONSENT_MISSING = "consent_missing"
 
 
 class ModelRunTaskKind(StrEnum):
@@ -153,25 +151,6 @@ class ModelRunLane(BaseModel):
     accepted_media: tuple[ModelRunMediaKind, ...] | None = None
 
 
-class ModelRunConsentBinding(BaseModel):
-    """The lane a person's off-host consent was recorded for, carried with the run it permits.
-
-    Only a run on a lane that reads off-host carries one, and the service
-    refuses such a run without it.
-    """
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-
-    evidence_content_address: Hex64Str
-    provider_id: Annotated[str, Field(pattern=_PROVIDER_ID)]
-    transport: Annotated[str, Field(pattern=_TRANSPORT)]
-    model: Annotated[str, Field(pattern=_MODEL)]
-
-    def matches(self, lane: ModelRunLane) -> bool:
-        """Return whether ``lane`` is the one this consent was recorded for."""
-        return (self.provider_id, self.transport, self.model) == (lane.provider_id, lane.transport, lane.model)
-
-
 class ModelRunAttachment(BaseModel):
     """One document handed to the model as input, never persisted by any carrier."""
 
@@ -212,11 +191,10 @@ class ModelRunBody(BaseModel):
 
 
 class ModelRunHeader(BaseModel):
-    """The non-secret part of a run: the role, its task kind, the bound on its time and the consent it carries.
+    """The non-secret part of a run: the role, its task kind and the bound on its time.
 
-    ``consent`` is required when the lane the role resolves to reads
-    off-host, and must then name that lane. ``task_kind`` is ``None`` for a
-    run that names no kind, which runs on the model documents are read with.
+    ``task_kind`` is ``None`` for a run that names no kind, which runs on the
+    model documents are read with.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -224,18 +202,6 @@ class ModelRunHeader(BaseModel):
     role: Annotated[str, Field(pattern=_ROLE)]
     task_kind: ModelRunTaskKind | None = None
     deadline_seconds: Annotated[int, Field(ge=1, le=MODEL_RUN_MAX_DEADLINE_SECONDS)]
-    consent: ModelRunConsentBinding | None = None
-
-    def consent_admits(self, lane: ModelRunLane) -> bool:
-        """Return whether this run's consent admits it on ``lane``, the lane its role resolves to now.
-
-        A lane that reads off-host admits only a run carrying consent recorded
-        for that lane. A lane that stays on this computer needs none, but
-        consent recorded for another lane never admits a run.
-        """
-        if self.consent is None:
-            return not lane.reads_off_host
-        return self.consent.matches(lane)
 
 
 class ModelRunOutput(BaseModel):
@@ -420,7 +386,6 @@ __all__ = [
     "ModelRunBody",
     "ModelRunCompleteRequest",
     "ModelRunCompleted",
-    "ModelRunConsentBinding",
     "ModelRunFetchRequest",
     "ModelRunFetched",
     "ModelRunHeader",

@@ -1,7 +1,7 @@
 """Semantic column-role mapping: allow-list refusal, never-refuse-whole, determinism.
 
-The client boundary is crossed for real -- the production :class:`LLMClient`,
-its consent gate and the agent adapter -- against a recording stand-in for the
+The client boundary is crossed for real -- the production :class:`LLMClient`
+and the agent adapter -- against a recording stand-in for the
 agent service behind the model-run port, so what the service was asked is
 observed rather than assumed.
 
@@ -37,8 +37,7 @@ from ..column_role_mapping import (
     permitted_column_roles,
     resolve_header_roles,
 )
-from ..consent import EvidenceConsentToken
-from ..errors import LLMConsentError, LLMValidationError
+from ..errors import LLMValidationError
 from .model_run_support import DEFAULT_LANE, ON_HOST_LANE, RecordingModelRuns, serving_agent
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
@@ -323,8 +322,6 @@ def test_parsing_is_deterministic() -> None:
 
 # ── The client boundary ──────────────────────────────────────────────────────
 
-_TOKEN = EvidenceConsentToken(surface="runtime:ledger.import", evidence_content_address="d" * 64)
-
 
 def _settings(tmp_path: Path) -> EnvFileFreeSettings:
     return EnvFileFreeSettings(cadrumo_storage_root=tmp_path)
@@ -336,16 +333,13 @@ def _mapper(
     reply_text: str,
     *,
     on_host: bool = True,
-    consent_token: EvidenceConsentToken | None = None,
     lookup_refusal: ModelRunRefusalCode | None = None,
 ) -> Generator[tuple[SemanticColumnRoleMapper, RecordingModelRuns]]:
     """Yield a mapper over the production client, with the agent service it reaches."""
     settings = _settings(tmp_path)
     lane = ON_HOST_LANE if on_host else DEFAULT_LANE
     with serving_agent(replies=(reply_text,), lane=lane, lookup_refusal=lookup_refusal) as service:
-        mapper = SemanticColumnRoleMapper(
-            client=LLMClient(settings=settings), settings=settings, consent_token=consent_token
-        )
+        mapper = SemanticColumnRoleMapper(client=LLMClient(settings=settings), settings=settings)
         yield mapper, service
 
 
@@ -374,24 +368,12 @@ def test_a_role_with_no_selection_is_reported_with_its_typed_verdict(tmp_path: P
     assert service.runs == []
 
 
-def test_an_off_host_lane_without_consent_is_refused_before_any_run(tmp_path: Path) -> None:
-    """The headers come from a taxpayer's file, so an off-host lane needs consent."""
-    with (
-        _mapper(tmp_path, _full_libro_registro_reply(), on_host=False) as (mapper, service),
-        pytest.raises(LLMConsentError),
-    ):
-        mapper.map(_libro_registro_headers())
-
-    assert service.runs == []
-
-
-def test_an_off_host_lane_with_consent_binds_it_to_the_run(tmp_path: Path) -> None:
-    """A consented mapping on an off-host lane runs, carrying consent for that lane."""
-    with _mapper(tmp_path, _full_libro_registro_reply(), on_host=False, consent_token=_TOKEN) as (mapper, service):
+def test_an_off_host_lane_runs_the_mapping(tmp_path: Path) -> None:
+    """A mapping on an off-host lane runs."""
+    with _mapper(tmp_path, _full_libro_registro_reply(), on_host=False) as (mapper, service):
         proposal = mapper.map(_libro_registro_headers())
 
-    header, _body = service.runs[0]
-    assert header.consent is not None
+    assert len(service.runs) == 1
     assert proposal.roles[_libro_registro_headers().index("base_imponible")] is FieldRole.TAXABLE_BASE
 
 

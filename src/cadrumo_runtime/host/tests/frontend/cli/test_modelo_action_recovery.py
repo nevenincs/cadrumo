@@ -495,7 +495,7 @@ def test_installed_console_required_bindings_action_is_decision_support_then_hon
     assert _work_state(storage_root=storage_root, work_unit_id=work_unit_id) == before
 
 
-def test_installed_console_discarded_work_is_terminal_in_every_locale(tmp_path: Path) -> None:
+def test_installed_console_discarded_work_names_its_replacement_in_every_locale(tmp_path: Path) -> None:
     require_os_credential_store()
     environment, storage_root = _console_environment(tmp_path)
     _create_natural_profile(environment)
@@ -521,15 +521,17 @@ def test_installed_console_discarded_work_is_terminal_in_every_locale(tmp_path: 
             assert isinstance(error, dict)
             action = error.get("action")
             assert isinstance(action, dict)
-            assert action["action"] is None
-            assert action["no_recovery_outcome"] == "terminal"
-            assert action["argument_bindings"] == []
-            assert "suggestion" not in error
+            _assert_action_id(action, "operator.modelo.work.create")
+            assert {item["argument_name"]: item["value"] for item in action["argument_bindings"]} == {
+                "modelo": "111",
+                "year": SCENARIO_FILING_YEAR,
+                "period": "1T",
+            }
             message = error.get("message")
             assert isinstance(message, str)
             assert "aeat app" not in message.lower()
             # The rendered words are locale-specific; every other refusal field,
-            # including terminal action and evidence structure, must be invariant.
+            # including the action and evidence structure, must be invariant.
             structural_error = _structural_refusal(error)
             context = dict(structural_error["context"])
             operation_id = context.pop("operation_id")

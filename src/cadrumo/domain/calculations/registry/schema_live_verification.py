@@ -157,6 +157,8 @@ class ProfilePredicateDefinition(RegistryModel):
     explanation: str = Field(min_length=1)
     legal_refs: LegalRefs
     source_refs: SourceRefs
+    decided_by_period_operations: bool = False
+    """Whether the period's own operations settle the fact, so the filer cannot state it when the period opens."""
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

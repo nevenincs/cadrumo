@@ -30,10 +30,8 @@ import { useStrings } from "../../../shell/strings";
 import { useWritePause, WriteHold } from "../WritePause";
 import { fieldName, refusalText, valueText } from "../editing/editingWords";
 import { needsShare, suggestionWrites } from "./inspectorModel";
-import { ConsentRemedies } from "./ConsentRemedies";
 import { modelFailureText } from "./inspectorWords";
 import {
-  consentStepOf,
   modelRefusalOfOutcome,
   type ModelRefusal,
 } from "./modelRefusal";
@@ -325,7 +323,6 @@ export function ModelSuggestion({
   let body = askButtons;
   if (state.kind === "failed") {
     const failure = state.refusal?.words ?? modelFailureText(t, state.code);
-    const consent = consentStepOf(state.refusal);
     body = (
       <div className="grid gap-2">
         <Alert
@@ -338,7 +335,6 @@ export function ModelSuggestion({
         >
           {failure}
         </Alert>
-        {consent !== null && <ConsentRemedies step={consent} />}
         {askButtons}
       </div>
     );

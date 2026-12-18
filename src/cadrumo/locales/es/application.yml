@@ -1559,14 +1559,7 @@ application:
             campos que las etiquetas no cubrían siguen vacíos: %{fields}. Rellénalos
             tú.'
       next_step:
-        authorise_off_host: Permite que este documento se lea fuera de tu equipo
-        authorise_off_host_unavailable: Aún no puedes permitir lecturas fuera de tu
-          equipo desde aquí. Llegará con la cola de clasificación.
         choose_reading_model: Elegir un modelo de lectura
-        resolve_off_host_consent: Elige cómo leer este documento
-        switch_to_local_lane: Cambia a un modelo que se ejecute en tu equipo
-        switch_to_local_lane_unavailable: Elige un modelo que se ejecute en tu equipo
-          en el selector de modelos del agente.
       structured:
         fact:
           currency: Moneda
@@ -3762,12 +3755,11 @@ application:
       m210_official_tipo_renta_selection_mismatch: El código oficial de tipo de renta
         %{official_tipo_renta_code} del Modelo 210 requiere el valor de fórmula %{expected_tipo_renta};
         se recibió %{tipo_renta}.
-      m303_filing_evidence_exonerado_390_missing: 'La evidencia de la instancia de
-        declaración del modelo 303 no superó la validación: el período %{period} del
-        ejercicio %{filing_year} es el último período de liquidación del año y requiere
-        la confirmación de aplicabilidad del modelo 390. Ejecuta `aeat app modelo
-        work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at
-        MARCA_DE_TIEMPO` para registrarla y luego reintenta el cálculo.'
+      m303_filing_evidence_exonerado_390_missing: 'El período %{period} de %{filing_year}
+        es el último del año y en él el Modelo 303 pregunta si estás exonerado del
+        Modelo 390. Falta tu confirmación de que no lo estás: regístrala una vez cerrado
+        el período y vuelve a calcular. Si estás exonerado, este período todavía no
+        se puede calcular aquí.'
       m303_filing_evidence_invalid: La evidencia de la instancia de declaración del
         modelo 303 no superó la validación.
       m303_filing_evidence_joint_return_unanswered: 'Falta tu respuesta a si esta
@@ -4022,9 +4014,6 @@ application:
         así que no se puede sustituir. Crea de nuevo la unidad de trabajo sin --revision
         para usar la revisión determinada por la ley.
       work_unit_already_discarded: La declaración ya está descartada.
-      work_unit_create_discarded: Este objetivo de declaración fue descartado. Volver
-        a crearlo devuelve la misma declaración descartada, por lo que no se puede
-        reanudar.
       work_unit_create_superseded_modelo: El modelo %{modelo} ha sido sustituido por
         el modelo %{superseded_by} y ya no admite presentaciones. No se ha creado
         nada; abre la declaración con el modelo %{superseded_by}.
@@ -4034,9 +4023,9 @@ application:
         estado %{work_unit_state} y no puede importarse.
       work_unit_filing_year_period_mismatch: El ejercicio %{filing_year} no coincide
         con el ejercicio %{period_year} del periodo %{period}.
-      work_unit_mutation_refused: La declaración está descartada, y volver a crear
-        el mismo objetivo de declaración se rechaza en lugar de devolver una declaración
-        nueva.
+      work_unit_mutation_refused: 'La declaración está descartada y ya no se puede
+        cambiar. Crea una declaración nueva para el mismo periodo: sustituye a la
+        descartada, que se conserva en el registro de auditoría.'
       work_unit_not_found: No existe ninguna declaración de modelo con id=%{work_unit_id}.
       work_unit_revision_divergence: La declaración %{work_unit_id} se creó con la
         versión %{work_unit_revision} de las definiciones del modelo, pero la versión

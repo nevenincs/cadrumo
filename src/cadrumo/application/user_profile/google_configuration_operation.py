@@ -76,8 +76,7 @@ def resolve_google_configuration_access(
     """Bind whole-profile authority and both private disclosure classes.
 
     Every leaf that signs in or out, contacts the provider or changes the
-    folder is reserved for a person and holds the commit door it can open.
-    The two stored-record reads are neither reserved nor given that door.
+    folder holds the commit door it can open; the two stored-record reads do not.
     """
     pair = GOOGLE_CONFIGURATION_CONTRACTS.get(request.definition_id)
     if (
@@ -100,7 +99,6 @@ def resolve_google_configuration_access(
             {
                 **dict(resolved.policy),
                 "actions": actions,
-                "requires_human": not stored_record_read,
                 "disclosures": disclosures,
             }
         ),

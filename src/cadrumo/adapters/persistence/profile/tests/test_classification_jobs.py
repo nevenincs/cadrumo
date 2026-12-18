@@ -85,7 +85,8 @@ def _proposal(revision: str) -> ClassificationProposal:
 
 
 def _job(*, bucket: str = _BUCKET_ID, labels: tuple[str, ...] = ("a", "b"), off_host: bool = True) -> ClassificationJob:
-    return ClassificationJob.enqueue(
+    """A job as stored; an off-host one carries the grant jobs enqueued before grants were removed still hold."""
+    job = ClassificationJob.enqueue(
         bucket_id=bucket,
         scope=ClassificationJobScope(
             kind=ClassificationJobScopeKind.PERIOD,
@@ -96,14 +97,16 @@ def _job(*, bucket: str = _BUCKET_ID, labels: tuple[str, ...] = ("a", "b"), off_
         lane=ClassificationJobLane(
             provider_id="hosted", transport="api", model=_MODEL, effort="medium", reads_off_host=off_host
         ),
-        consent=(
-            ClassificationJobConsent(
+        at=_AT,
+    )
+    if not off_host:
+        return job
+    return job.model_copy(
+        update={
+            "consent": ClassificationJobConsent(
                 scope=ClassificationConsentScope.AGENT_SESSION, consent_reference=_CONSENT_REFERENCE, granted_at=_AT
             )
-            if off_host
-            else None
-        ),
-        at=_AT,
+        }
     )
 
 

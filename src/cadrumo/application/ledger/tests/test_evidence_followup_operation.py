@@ -16,18 +16,13 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_gate import confirmation_blockers
 from ....application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
-from ....application.ledger.consent_history_part import ConsentHistoryPart
-from ....application.ledger.consent_withdrawal import ConsentedDispatch
 from ....application.ledger.evidence import PurchaseInvoiceEvidence
 from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    CloudDerivedArtefactProjection,
-    ConsentedDispatchProjection,
     EvidenceAttachmentStoreFactory,
     EvidenceRecordsReader,
     EvidenceReferenceKind,
@@ -39,9 +34,6 @@ from ....application.ledger.evidence_followup_contracts import (
     LedgerEvidenceAttachmentViewExecutionResult,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListExecutionResult,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewListExecutionResult,
     LedgerEvidenceReviewListProjection,
@@ -59,7 +51,6 @@ from ....application.ledger.evidence_followup_registration import (
     build_ledger_evidence_review_summary_registration,
     project_attachment_queue_result,
     project_attachment_view_result,
-    project_consent_list_result,
     project_review_list_result,
     project_review_summary_result,
     project_review_view_result,
@@ -112,31 +103,9 @@ _OFFSET_RECORDED_AT = datetime(2026, 10, 3, 14, 30, tzinfo=timezone(timedelta(ho
 _DEFINITION_IDS = (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
 )
-
-
-def _consented_dispatch_projection(instant: datetime) -> BaseModel:
-    return ConsentedDispatchProjection(
-        profile_bucket_id=str(_PROFILE),
-        evidence_content_address="a" * 64,
-        reference_kind=EvidenceReferenceKind.ATTACHMENT,
-        provider="fixture-provider",
-        model="fixture-model",
-        surface="evidence-extraction",
-        recorded_at=instant,
-    )
-
-
-def _cloud_derived_artefact_projection(instant: datetime) -> BaseModel:
-    return CloudDerivedArtefactProjection(
-        evidence_reference=_EVIDENCE_REFERENCE,
-        reference_kind=EvidenceReferenceKind.EVIDENCE,
-        provenance_stamp="fixture-provenance",
-        drafted_at=instant,
-    )
 
 
 def _evidence_review_queue_row_projection(instant: datetime) -> BaseModel:
@@ -161,8 +130,6 @@ def _ledger_evidence_review_view_projection(instant: datetime) -> BaseModel:
 
 
 _UTC_INSTANT_PROJECTION_CASES: tuple[tuple[str, str, Callable[[datetime], BaseModel]], ...] = (
-    ("consented-dispatch", "recorded_at", _consented_dispatch_projection),
-    ("cloud-derived-artefact", "drafted_at", _cloud_derived_artefact_projection),
     ("review-queue-row", "drafted_at", _evidence_review_queue_row_projection),
     ("review-view", "drafted_at", _ledger_evidence_review_view_projection),
 )
@@ -237,16 +204,6 @@ def _unused_confirmation_records(*, bucket_id: str, settings: Settings | None):
     raise AssertionError((bucket_id, settings))
 
 
-def _unused_consent_dispatch_pages(
-    bucket_id: str, *, before_row_id: int | None, limit: int
-) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
-    raise AssertionError((bucket_id, before_row_id, limit))
-
-
-def _unused_off_host_read_askable(*, bucket_id: str, operation: object) -> bool:
-    raise AssertionError((bucket_id, operation))
-
-
 class _UnopenedEvidenceRecords(EvidenceRecordsReader):
     @override
     def by_ids(self, bucket_id: str, evidence_ids: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
@@ -263,8 +220,6 @@ def _unopened_ports() -> LedgerEvidenceFollowupOperationPorts:
         attachment_store_factory=cast(EvidenceAttachmentStoreFactory, _unused_attachment_store),
         extraction_draft_repository_factory=cast(ExtractionDraftRepositoryFactory, _unused_draft_store),
         confirmation_record_repository_factory=cast(ConfirmationRecordRepositoryFactory, _unused_confirmation_records),
-        consent_dispatch_pages=_unused_consent_dispatch_pages,
-        off_host_read_askable=_unused_off_host_read_askable,
         ledger_held_references=cast(LedgerHeldReferencesReader, _unused_attachment_store),
         evidence_records_reader=_UnopenedEvidenceRecords(),
         invoice_catalogue_factory=cast(InvoiceCatalogueFactory, _unused_attachment_store),
@@ -289,8 +244,6 @@ def _request(definition_id: str, *, subject_profile_id: UUID = _PROFILE) -> Oper
         payload = LedgerEvidenceAttachmentQueueRequest(profile_id=_PROFILE)
     elif definition_id == LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID:
         payload = LedgerEvidenceAttachmentViewRequest(profile_id=_PROFILE, attachment_id=_ATTACHMENT_ID)
-    elif definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        payload = LedgerEvidenceConsentListRequest(profile_id=_PROFILE)
     elif definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         payload = LedgerEvidenceReviewListRequest(profile_id=_PROFILE)
     elif definition_id == LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID:
@@ -368,17 +321,6 @@ def _projection_and_projector(definition_id: str) -> tuple[BaseModel, BaseModel,
             projection,
             project_attachment_view_result,
         )
-    if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        projection = LedgerEvidenceConsentListProjection(
-            profile_id=_PROFILE,
-            part=ConsentHistoryPart.DISPATCHES,
-            items=(),
-        )
-        return (
-            LedgerEvidenceConsentListExecutionResult(profile_id=_PROFILE, result=projection),
-            projection,
-            project_consent_list_result,
-        )
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, items=())
         return (
@@ -454,7 +396,6 @@ def test_each_projector_requires_its_successful_none_effect_receipt(definition_i
 _EXTERNAL_DEFINITION_IDS = (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
 )
 
@@ -483,35 +424,6 @@ _EXTERNAL_RESULT_FIELDS: dict[str, dict[str, frozenset[str]]] = {
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID: {
         "LedgerEvidenceAttachmentViewProjection": frozenset({"profile_id", "item"}),
         "AttachmentReviewItem": _ATTACHMENT_ITEM_FIELDS,
-    },
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID: {
-        "LedgerEvidenceConsentListProjection": frozenset(
-            {"items", "next_cursor", "profile_id", "part", "transmitted_bytes_are_unrecallable"}
-        ),
-        "ConsentedDispatchProjection": frozenset(
-            {
-                "kind",
-                "profile_bucket_id",
-                "evidence_content_address",
-                "reference_kind",
-                "source_file_name",
-                "provider",
-                "model",
-                "surface",
-                "recorded_at",
-            }
-        ),
-        "CloudDerivedArtefactProjection": frozenset(
-            {
-                "kind",
-                "evidence_reference",
-                "reference_kind",
-                "source_file_name",
-                "provenance_stamp",
-                "transport",
-                "drafted_at",
-            }
-        ),
     },
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID: {
         "LedgerEvidenceReviewListProjection": frozenset(

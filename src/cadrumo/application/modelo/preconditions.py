@@ -161,21 +161,17 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
     ),
     _profile(
         "modelo.work.create",
-        "modelo.work.create.lifecycle.target_available",
-        "modelo.work.create.lifecycle.target_discarded",
-        no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
-    ),
-    _profile(
-        "modelo.work.create",
         "modelo.work.create.censo.work_unit_allowed",
         "modelo.work.create.censo.modelo_superseded",
         no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
     ),
+    # A discarded declaration stays as it is for audit; the way on is a new
+    # declaration for the same period, which replaces it.
     _profile(
         "modelo.work.rename",
         "modelo.work.rename.lifecycle.mutable",
         "modelo.work.rename.lifecycle.discarded",
-        no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+        action_id="operator.modelo.work.create",
     ),
     _profile(
         "modelo.work.discard",
@@ -187,13 +183,13 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         "modelo.work.calculate",
         "modelo.work.calculate.lifecycle.active",
         "modelo.work.calculate.lifecycle.discarded",
-        no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+        action_id="operator.modelo.work.create",
     ),
     _profile(
         "modelo.filing_record.import",
         "modelo.filing_record.import.lifecycle.active",
         "modelo.filing_record.import.lifecycle.discarded",
-        no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+        action_id="operator.modelo.work.create",
     ),
     _profile(
         "modelo.readiness",
@@ -391,7 +387,7 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
             leaf,
             f"{leaf}.calculation_revision.addresses_calculation",
             f"{leaf}.calculation_revision.work_unit_target_discarded",
-            no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+            action_id="operator.modelo.work.create",
         )
         for leaf in ("modelo.work.verify", "modelo.work.file")
     ),
@@ -613,6 +609,12 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         "modelo.work.calculate",
         "modelo.work.calculate.m303_filing_evidence.valid",
         "modelo.work.calculate.m303_filing_evidence.missing",
+    ),
+    _profile(
+        "modelo.work.calculate",
+        "modelo.work.calculate.m303_filing_evidence.valid",
+        "modelo.work.calculate.m303_filing_evidence.exonerado_390_attestation_missing",
+        action_id="operator.modelo.work.attest_m303_exonerado_390",
     ),
     _profile(
         "modelo.work.calculate",

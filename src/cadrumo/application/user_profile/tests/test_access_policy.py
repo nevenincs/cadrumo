@@ -9,7 +9,6 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationRegistry,
@@ -452,98 +451,6 @@ def human_session(scenario: Scenario) -> AccessSession:
     )
 
 
-@pytest.mark.parametrize(
-    "action",
-    [
-        AccessAction.SUBMIT,
-        AccessAction.START,
-        AccessAction.RESUME,
-        AccessAction.COMMIT,
-        AccessAction.CANCEL,
-        AccessAction.DETACH,
-        AccessAction.OBSERVE,
-        AccessAction.RESULT,
-        AccessAction.RESPOND,
-    ],
-)
-def test_human_only_operation_refuses_live_api_and_attended_authority_at_every_action(
-    scenario: Scenario, action: AccessAction
-) -> None:
-    """A valid delegated lease and disclosure scope cannot release human inventory."""
-    disclosure = None
-    if action in {AccessAction.OBSERVE, AccessAction.CANCEL, AccessAction.DETACH}:
-        disclosure = DisclosurePermission(
-            destination_id=scenario.request.destination_id,
-            projection_id=OPERATION_OBSERVATION_PROJECTION_ID,
-            category=DisclosureCategory.OPERATION_METADATA,
-        )
-    elif action is AccessAction.RESULT:
-        result_schema = scenario.registry.lookup_public_contract(scenario.request.definition_id).result_schema
-        assert result_schema is not None
-        disclosure = DisclosurePermission(
-            destination_id=scenario.request.destination_id,
-            projection_id=result_schema.schema_id,
-            category=DisclosureCategory.PROFILE_VALUES,
-        )
-    scope = changed(
-        scenario.session.scope,
-        disclosures=frozenset((disclosure,)) if disclosure is not None else frozenset(),
-    )
-    base = replace(
-        scenario,
-        profile=changed(scenario.profile, scope=scope),
-        grant=changed(scenario.grant, scope=scope),
-        session=changed(scenario.session, scope=scope),
-        request=changed(scenario.request, action=action),
-        policy=changed(
-            scenario.policy,
-            requires_human=True,
-            disclosures=frozenset((disclosure,)) if disclosure is not None else frozenset(),
-        ),
-    )
-    assert_denied(base, AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
-    human = human_session(base)
-    attended = changed(
-        base.session,
-        session_id=uuid4(),
-        kind=SessionKind.ATTENDED,
-        originating_login_id="login-a",
-        parent_session_id=human.session_id,
-        key_id=None,
-        key_generation=None,
-    )
-    assert_denied(
-        replace(
-            base,
-            session=attended,
-            ancestors=(human,),
-            grant=changed(base.grant, unattended=False, allow_os_lock=False),
-        ),
-        AccessDenialCode.HUMAN_AUTHORITY_REQUIRED,
-    )
-    expected = (
-        AccessDenied(code=AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED)
-        if action is AccessAction.RESPOND
-        else AccessAllowed(
-            profile_id=human.binding.profile_id, session_id=human.session_id, expires_at=human.expires_at
-        )
-    )
-    assert (
-        evaluate_operation_access(
-            registry=base.registry,
-            profile=base.profile,
-            grant=None,
-            key=None,
-            session=human,
-            context=base.context,
-            request=base.request,
-            policy=base.policy,
-            ancestors=(),
-        )
-        == expected
-    )
-
-
 def test_attended_expiry_and_independent_password_access(scenario: Scenario) -> None:
     human = human_session(scenario)
     subject = replace(
@@ -672,7 +579,7 @@ def test_key_authenticated_frontends_cannot_administer_root_authority(
 
 def test_own_session_lock_differs_from_selected_session_lock(scenario: Scenario) -> None:
     request = changed(admin_request(scenario, AccessAdministrationAction.LOCK_SESSION), target_session_id=uuid4())
-    assert admin_evaluate(scenario, request) == AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+    assert admin_evaluate(scenario, request) == AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
     assert isinstance(
         admin_evaluate(replace(scenario, session=human_session(scenario)), request), AdministrationAllowed
     )

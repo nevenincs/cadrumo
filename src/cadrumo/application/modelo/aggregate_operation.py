@@ -95,6 +95,7 @@ from .aggregate_contracts import (
     MODELO_AGGREGATE_RECOGNITION_REFUSAL_CODE,
     MODELO_AGGREGATE_REFUSAL_CODES,
     MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
+    UNSUPPORTED_MODELO_REFUSAL_REASON,
 )
 from .aggregate_ports import ModeloAggregateOperationPorts, ModeloAggregateOperationPortsFactory
 from .aggregate_projection import (
@@ -151,7 +152,7 @@ class ModeloAggregateExecutor:
                 payload,
                 context,
                 refusal_code=MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
-                reason="unsupported_modelo",
+                reason=UNSUPPORTED_MODELO_REFUSAL_REASON,
             )
         except LedgerPaymentWithholdingEvidenceError as error:
             return await self._refuse(

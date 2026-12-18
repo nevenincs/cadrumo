@@ -145,7 +145,7 @@ def test_registered_profile_route_binds_period_independent_access_and_commits_on
     assert (AccessAction.COMMIT in policy.actions) is (route in _COMMITTING_ROUTES)
     assert policy.actions | {AccessAction.COMMIT} == frozenset(_ALL_ACTIONS)
     assert policy.periods == frozenset() and policy.allow_period_independent
-    assert not policy.requires_all_periods and not policy.requires_human
+    assert not policy.requires_all_periods
     assert policy.provider is Availability.NOT_REQUIRED and policy.backend is Availability.AVAILABLE
     assert not policy.transaction_authority_required
     disclosed = {(item.destination_id, item.projection_id, item.category) for item in policy.disclosures}

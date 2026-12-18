@@ -248,41 +248,13 @@ cli:
           o una prestació de serveis. Les regles de localització difereixen, de manera
           que un document que no ho indica deixa el tractament sense resoldre.
         confirm_taxable_base_help: Sobreescriu la base imposable extreta.
-        consent:
-          bytes_unrecallable: 'Retirar el consentiment atura els enviaments futurs.
-            No permet recuperar els bytes ja enviats: aquesta aplicació no els pot
-            recuperar ni esborrar del proveïdor.'
-          group_help: Revisa què s'ha enviat a un model extern.
-          list_help: Mostra cada enviament extern i els fitxers que se'n deriven.
-          no_history: 'Cap byte d''evidència no ha sortit d''aquest equip: aquest
-            perfil no té cap enviament extern registrat.'
-          part_help: 'Quina meitat de l''historial llistar: ``dispatches``, els documents
-            enviats fora d''aquest ordinador per ser llegits, o ``artefacts``, les
-            lectures fetes a partir d''ells.'
         evidence_id_help: Identificador del justificant (coincidència exacta)
-        extract_acknowledge_off_host_help: Confirma, només per a aquesta lectura,
-          que el document surt d'aquest equip.
-        extract_acknowledge_without_provider: --acknowledge-off-host confirma un enviament
-          que no arribaria a produir-se. Indica també --off-host-provider, o retira
-          la confirmació.
         extract_attachment_id_help: Identificador de l'adjunt vinculat del qual extreure
           les dades (alternativa a --evidence-id).
         extract_evidence_id_help: Identificador del justificant de factura de compra
           del qual extreure les dades.
         extract_help: Llegeix els camps d'una factura en PDF al mateix equip i genera
           un esborrany per revisar.
-        extract_off_host_needs_evidence_id: 'Una lectura fora de l''equip ha d''indicar
-          --evidence-id: el consentiment es registra sobre l''empremta de contingut
-          del document, que un identificador d''adjunt no aporta.'
-        extract_off_host_provider_help: Envia aquest document a un model allotjat
-          en lloc de llegir-lo en aquest equip.
-        extract_off_host_unclassified: 'Es rebutja aquesta lectura fora de l''equip:
-          el control de consentiment ha retornat {outcome}, per al qual aquesta ordre
-          no té text. Una resposta no reconeguda es tracta com un rebuig perquè les
-          proves no surtin d''aquest equip per una decisió que ningú no ha declarat.'
-        extract_provider_without_acknowledge: Llegir aquest document fora de l'equip
-          envia el seu contingut a un tercer. Afegeix --acknowledge-off-host per confirmar-ho,
-          només per a aquesta lectura.
         extract_reference_required: Indica exactament un de --evidence-id o --attachment-id.
         extract_review_hint_message: Aquesta extracció és un esborrany aproximat i
           els seus camps no estan confirmats.
@@ -2097,10 +2069,12 @@ cli:
           fins a 512 caràcters
         disagreements_help: Llista les discrepàncies que vas acceptar per a una declaració,
           vigents i retirades, amb la revisió en què es desa cadascuna.
-        discard_help: Marcar una declaració com a descartada (el canvi d'estat queda
-          al registre d'auditoria)
-        discard_requires_yes: El descart és una transició d'estat auditable. Torna
-          a executar `aeat app modelo work discard %{work_unit_id} --yes` per confirmar.
+        discard_help: Marcar una declaració com a descartada (queda al registre d'auditoria,
+          i en pots crear una altra per al mateix període)
+        discard_requires_yes: Una declaració descartada ja no es pot canviar ni recuperar,
+          però es conserva al registre d'auditoria i en pots crear una altra per al
+          mateix període. Torna a executar `aeat app modelo work discard %{work_unit_id}
+          --yes` per confirmar.
         discard_yes_help: Confirmar explícitament l'operació de descart
         document_format_help: 'Format de document de l''informe de càlcul: `csv`,
           o `pdf` per al resum del càlcul signat (requereix el complement opcional
@@ -2483,7 +2457,7 @@ cli:
           càlcul continua conservant tots els valors.
         status_calculate_summary: Aquesta declaració activa es pot calcular.
         status_discarded_summary: Aquesta declaració està descartada, de manera que
-          el càlcul no està disponible.
+          el càlcul no està disponible. En pots crear una altra per al mateix període.
         status_help: Mostrar les metadades d'una declaració
         trusted_key_help: Clau pública Ed25519 (64 caràcters hexadecimals) en què
           confies, rebuda per un altre canal; el resum ha d'estar signat amb aquesta
@@ -4707,13 +4681,6 @@ cli:
       show_suppressed_help: Mostra també les entrades suprimides (no aplicables) al
         calendari.
       support:
-        above_ceiling: Aquest període és posterior a %{ceiling}, l'últim exercici
-          admès. No està admès, cosa que no vol dir que no tinguis res a presentar.
-        below_floor: Aquest període és anterior a %{floor}, el primer exercici admès.
-          No està admès, cosa que no vol dir que no tinguis res a presentar.
-        partial: Part d'aquest període queda fora dels exercicis admesos; aquests
-          anys no mostren obligacions perquè no estan admesos, no perquè no tinguis
-          res a presentar.
         projected: Els exercicis posteriors a %{horizon} encara no tenen formulari
           propi publicat; els seus terminis s'estimen a partir del més recent i pots
           calcular-los, però no presentar-los.

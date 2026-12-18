@@ -293,19 +293,35 @@ def lifecycle_continuation_for_work_history(
 def lifecycle_continuation_for_work_status(
     work_unit: WorkUnit,
 ) -> ModeloWorkLifecycleContinuation:
-    """Return calculation only when the real calculation guard admits this unit."""
-    evidence = _continuation_evidence(
-        condition_id="modelo.work.status.calculation",
-        evidence_id="modelo.work.status.observation",
-        values={"work_unit_id": work_unit.work_unit_id, "work_unit_state": work_unit.state.value},
-    )
+    """Return calculation when the real calculation guard admits this unit, else its replacement."""
+    facts: dict[str, str | int] = {"work_unit_id": work_unit.work_unit_id, "work_unit_state": work_unit.state.value}
     if work_unit.state is WorkUnitState.DESCARTADO:
+        arguments = replacement_action_arguments(work_unit)
         return ModeloWorkLifecycleContinuation(
             notice_code="modelo.work.status.action_unavailable",
             summary_locale_key="cli.app.modelo.work.status_discarded_summary",
-            evidence=evidence,
-            no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+            evidence=_continuation_evidence(
+                condition_id="modelo.work.status.calculation",
+                evidence_id="modelo.work.status.observation",
+                values={**facts, **arguments},
+            ),
+            action=ActionReference(action_id="operator.modelo.work.create"),
+            argument_bindings=tuple(
+                ActionArgumentBinding(
+                    argument_name=name,
+                    status=ActionArgumentStatus.RESOLVED,
+                    value=value,
+                    source=ActionArgumentSource.VERDICT_CONTEXT,
+                    source_key=name,
+                )
+                for name, value in arguments.items()
+            ),
         )
+    evidence = _continuation_evidence(
+        condition_id="modelo.work.status.calculation",
+        evidence_id="modelo.work.status.observation",
+        values=facts,
+    )
     if work_unit.state is not WorkUnitState.BORRADOR:
         raise ValueError(f"unhandled work-unit lifecycle state: {work_unit.state.value}")
     return ModeloWorkLifecycleContinuation(
@@ -381,23 +397,6 @@ def _require_matching_creation_year(modelo: str, filing_year: int, period: Perio
         )
 
 
-def _require_existing_creation_unit(existing: WorkUnit) -> WorkUnit:
-    if existing.state is WorkUnitState.DESCARTADO:
-        evidence_values = _work_unit_lifecycle_facts(existing)
-        raise WorkUnitMutationRefusedError(
-            translated_message="application.modelo.errors.work_unit_create_discarded",
-            context=evidence_values,
-            precondition_failure=build_modelo_precondition_failure_for_scenario(
-                subject_leaf_key="modelo.work.create",
-                scenario_id="modelo.work.create.lifecycle.target_discarded",
-                evidence_id="modelo.work.create.lifecycle.observation",
-                evidence_values=evidence_values,
-                provenance=ActionEvidenceProvenance.PERSISTED_STATE,
-            ),
-        )
-    return existing
-
-
 def create_work_unit(
     *,
     bucket_id: str,
@@ -428,18 +427,14 @@ def create_work_unit(
     under the wrong year's norms with no signal. The active profile must also
     be ready for the requested modelo work before any record is inserted.
 
-    If the derived work-unit id already exists and is still active, the existing
-    record is returned without emitting another creation event. Otherwise a
-    BORRADOR work unit is inserted and a ``MODELO_WORK_UNIT_CREATED`` bucket
-    event is appended.
+    If the key already has a unit in use, that record is returned without
+    emitting another creation event. Otherwise a BORRADOR work unit is inserted
+    and a ``MODELO_WORK_UNIT_CREATED`` bucket event is appended.
 
-    A DESCARTADO unit is REFUSED rather than returned. Because the id is
-    content-addressed over exactly the coordinates this function is given, a
-    retry after a discard re-derives the same id, so returning the record handed
-    the caller a unit every downstream verb then reports as absent — stranding
-    that filing target. The refusal states the dead end instead of restating the
-    command that produced it. Recovery needs a supersede transition, which does
-    not exist yet.
+    A DESCARTADO unit is never returned and never reopened. Where the target's
+    last unit was discarded, the new one has an identity of its own and names
+    the discarded one it replaces, in the record and in its creation event; the
+    discarded unit stays as it was for audit.
     """
     reject_superseded_censo_modelo(modelo=modelo, operation=operation)
     _require_matching_creation_year(modelo, filing_year, period, revision_id)
@@ -459,6 +454,7 @@ def create_work_unit(
         operation=operation,
         profile=profile,
         revision_id=revision_id,
+        for_filing=False,
     )
     reject_unknown_revision(modelo=modelo, revision_id=revision_id, operation=operation)
     reject_unknown_period_for_revision(modelo=modelo, revision_id=revision_id, period=period, operation=operation)
@@ -482,6 +478,7 @@ def create_work_unit(
         profile_decode_context=profile_decode_context,
         operation=operation,
         profile=profile,
+        for_filing=False,
     )
     repo = ports.work_unit_repository
     bv_repo = ports.bucket_event_repository
@@ -490,18 +487,11 @@ def create_work_unit(
     # unguarded read would rewrite the singleton row over a work unit another
     # caller created in between.
     catalogue, catalogue_revision_id = repo.load_revisioned()
-    work_unit_id = derive_work_unit_id(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=filing_year,
-        period=period,
-        revision_id=revision_id,
-    )
-    existing = catalogue.get(work_unit_id)
+    existing = catalogue.live_unit(bucket_id=bucket_id, modelo=modelo, period=period, revision_id=revision_id)
     if existing is not None:
-        return _require_existing_creation_unit(existing)
+        return existing
     unit = new_work_unit(
-        work_unit_id=work_unit_id,
+        catalogue,
         bucket_id=bucket_id,
         modelo=modelo,
         period=period,
@@ -522,8 +512,8 @@ def create_work_unit(
 
 
 def new_work_unit(
+    catalogue: WorkUnitCatalogue,
     *,
-    work_unit_id: str,
     bucket_id: str,
     modelo: str,
     period: Period,
@@ -532,9 +522,22 @@ def new_work_unit(
     name: str | None = None,
     causante_ccaa: CCAA | None = None,
 ) -> WorkUnit:
-    """Build the initial unit for a filing target already admitted by its caller."""
+    """Build the next unit for a filing target already admitted by its caller.
+
+    ``catalogue`` is the :class:`WorkUnitCatalogue` the unit is about to join;
+    it states which discarded unit of the target, if any, the new one replaces.
+    """
+    replaced = catalogue.discarded_unit_to_replace(bucket_id=bucket_id, modelo=modelo, period=period)
+    replaced_id = None if replaced is None else replaced.work_unit_id
     return WorkUnit(
-        work_unit_id=work_unit_id,
+        work_unit_id=derive_work_unit_id(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=period.filing_year,
+            period=period,
+            revision_id=revision_id,
+            replaces_work_unit_id=replaced_id,
+        ),
         bucket_id=bucket_id,
         modelo=ModeloCode(modelo),
         filing_year=period.filing_year,
@@ -546,11 +549,13 @@ def new_work_unit(
         created_at=clock,
         updated_at=clock,
         causante_ccaa=causante_ccaa,
+        replaces_work_unit_id=replaced_id,
     )
 
 
 def work_unit_created_event(unit: WorkUnit, *, actor: str) -> BucketEvent:
     """Build the creation event for the transaction that first saves the unit."""
+    replaces = {} if unit.replaces_work_unit_id is None else {"replaces_work_unit_id": unit.replaces_work_unit_id}
     return build_modelo_bucket_event(
         bucket_id=unit.bucket_id,
         event_type=BucketEventType.MODELO_WORK_UNIT_CREATED,
@@ -564,6 +569,7 @@ def work_unit_created_event(unit: WorkUnit, *, actor: str) -> BucketEvent:
             "period": unit.period.registry_token,
             "revision_id": unit.revision_id,
             "name": unit.name,
+            **replaces,
         },
     )
 
@@ -648,6 +654,15 @@ def _work_unit_lifecycle_facts(work_unit: WorkUnit) -> dict[str, str | int]:
     }
 
 
+def replacement_action_arguments(work_unit: WorkUnit) -> dict[str, str | int]:
+    """Return the arguments that create the replacement of a discarded :class:`WorkUnit`."""
+    return {
+        "modelo": str(work_unit.modelo),
+        "year": work_unit.filing_year,
+        "period": work_unit.period.registry_token,
+    }
+
+
 def require_active_work_unit(
     work_units: WorkUnitCatalogue,
     *,
@@ -659,8 +674,9 @@ def require_active_work_unit(
 
     Calculation and external-import operations share this guard so a discarded
     state has one authority for addressability, typed facts, and the declared
-    terminal verdict. Callers select only their operation identity; they cannot
-    recreate the state predicate or its action/no-recovery outcome.
+    verdict, which names the creation of the unit that replaces it. Callers
+    select only their operation identity; they cannot recreate the
+    state predicate or its action/no-recovery outcome.
     """
     work_unit = work_units.get(work_unit_id)
     if work_unit is None or (repository_bucket_id is not None and work_unit.bucket_id != repository_bucket_id):
@@ -684,6 +700,7 @@ def require_active_work_unit(
             evidence_id=refusal.evidence_id,
             evidence_values=evidence_values,
             provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+            action_argument_values=replacement_action_arguments(work_unit),
         ),
     )
 
@@ -713,6 +730,7 @@ def require_revision_parent_active(
             evidence_id=refusal.evidence_id,
             evidence_values=evidence_values,
             provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+            action_argument_values=replacement_action_arguments(work_unit),
         ),
     )
 
@@ -778,6 +796,7 @@ def rename_work_unit(
                 evidence_id="modelo.work.rename.lifecycle.observation",
                 evidence_values=evidence_values,
                 provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+                action_argument_values=replacement_action_arguments(existing),
             ),
         )
     now = clock or clock_utc_now()
@@ -825,7 +844,8 @@ def discard_work_unit(
     """Transition a :class:`WorkUnit` to ``DESCARTADO`` and emit a discard event.
 
     Discard is a durable state transition, not a physical delete. The work-unit
-    record remains available for history/audit reads, repeated discards refuse
+    record remains available for history/audit reads, a later create for the same
+    filing target opens a new unit that replaces it, repeated discards refuse
     with :class:`WorkUnitAlreadyDiscardedError`, and active-listing callers must
     opt in with ``include_discarded=True`` to see the abandoned root.
 

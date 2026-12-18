@@ -17,6 +17,7 @@ from ...application.operations.public_period import PublicPeriod
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.time.utc import parse_iso_datetime
+from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from .common import emit_envelope
 from .modelo_behavior_support import resolve_year_period
 from .modelo_cli_support import resolve_explicit_or_active_bucket_id
@@ -42,6 +43,7 @@ def work_attest_m303_exonerado_390(
     request = ModeloWorkM303AttestationRequest(
         profile_id=client.profile_id,
         period=PublicPeriod.from_period(resolved_period),
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         observed_at=_observed_at_from_cli(observed_at),
         actor=actor or str(client.profile_id),
     )

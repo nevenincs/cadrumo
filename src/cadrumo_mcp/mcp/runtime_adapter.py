@@ -39,7 +39,6 @@ from .lifecycle_notices import LifecycleNoticeBoard
 from .operation_contract_cache import OperationContractCache
 from .protocol_contract import (
     MCP_TOOL_NAMES,
-    PERSON_ACT_DENIAL_CODES,
     has_refusal,
     public_value,
     refusal_code,
@@ -547,7 +546,7 @@ class RuntimeMcpAdapter:
         denial = reply.get("denial") or (status.get("denial") if isinstance(status, dict) else None)
         code = reply.get("code") if reply.get("outcome") == "refused" else denial
         remedy: McpNotice | None = None
-        if code in PERSON_ACT_DENIAL_CODES:
+        if code == AccessDenialCode.PERSON_ACT_REQUIRED.value:
             remedy = self._person_act_remedy(name, args, reply)
         remedy = aeat_setup_step_notice(name, reply) or remedy
         if self.profile_id is not None and stopped_for_stored_aeat_access(name, reply):
@@ -564,11 +563,7 @@ class RuntimeMcpAdapter:
 
     def _person_act_remedy(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> McpNotice:
         """Retain the person-owned remedy and its existing local authentication read."""
-        if (
-            self.profile_id is not None
-            and name == "execute"
-            and args.get("definition_id") in {"auth.provider.configure", "auth.credential.save"}
-        ):
+        if self.profile_id is not None and name == "execute" and args.get("definition_id") == "auth.credential.save":
             reply["next_call"] = _setup_read_call(self.profile_id)
         return McpNotice.PERSON_ACT_REMEDY
 
@@ -624,7 +619,7 @@ class RuntimeMcpAdapter:
 
     async def _add_refusal_remedy(self, code: str, reply: dict[str, Any]) -> None:
         """Choose the refusal remedy after any ended lease has been released."""
-        if code in PERSON_ACT_DENIAL_CODES:
+        if code == AccessDenialCode.PERSON_ACT_REQUIRED.value:
             # The runtime refused the person's own act; the agent is told to ask the person.
             reply["remedy"] = notice(McpNotice.PERSON_ACT_REMEDY, await self._reply_language())
         elif (remedy := connection_unavailable_remedy(code, locale=self._known_language())) is not None and remedy:

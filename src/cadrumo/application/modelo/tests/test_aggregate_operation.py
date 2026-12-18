@@ -1051,3 +1051,6 @@ def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_o
     assert isinstance(refused, OperationRefusalEvidence)
     assert refused.refusal_code == MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE
     assert events.effects == [OperationEffect.NONE]
+    (summary,) = operands.values
+    assert isinstance(summary, ModeloAggregateReport)
+    assert summary.projection.answered_by_operation == "modelo.work.calculate"

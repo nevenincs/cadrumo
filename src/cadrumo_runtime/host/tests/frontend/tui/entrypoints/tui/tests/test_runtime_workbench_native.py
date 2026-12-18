@@ -1,4 +1,4 @@
-"""A native human session reads one exact-profile registered workbench generation."""
+"""Password and key sessions read one exact-profile registered workbench generation."""
 
 from __future__ import annotations
 
@@ -443,19 +443,15 @@ def _submit_request(session_id: UUID, profile_id: UUID) -> OperationSubmit:
     )
 
 
-def _assert_submission_refusals(clients: _WorkbenchClients, profile_id: UUID) -> None:
-    """A foreign profile and a key session are both refused before any operation exists."""
-    wrong = clients.human_raw.operation(
-        _submit_request(clients.human.session_id, uuid4()), deadline=time.monotonic() + 5
-    )
-    assert isinstance(wrong, AccessRefusal)
-    assert wrong.code is AccessDenialCode.PROFILE_MISMATCH
-
-    api_denied = clients.api_raw.operation(
-        _submit_request(clients.api.session_id, profile_id), deadline=time.monotonic() + 5
-    )
-    assert isinstance(api_denied, AccessRefusal)
-    assert api_denied.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+def _assert_submission_refusals(clients: _WorkbenchClients) -> None:
+    """A foreign profile is refused before any operation exists, whichever session asks."""
+    for raw, session_id in (
+        (clients.human_raw, clients.human.session_id),
+        (clients.api_raw, clients.api.session_id),
+    ):
+        wrong = raw.operation(_submit_request(session_id, uuid4()), deadline=time.monotonic() + 5)
+        assert isinstance(wrong, AccessRefusal)
+        assert wrong.code is AccessDenialCode.PROFILE_MISMATCH
 
 
 def _assert_generations_of_one_profile_run_together(clients: _WorkbenchClients, profile_id: UUID) -> None:
@@ -486,16 +482,17 @@ def _assert_generations_of_one_profile_run_together(clients: _WorkbenchClients, 
             deadline=deadline,
         )
         assert isinstance(started, OperationAcknowledged)
-    generation = read_workbench_generation(clients.second, output_language=OutputLanguage.ES)
-    assert isinstance(generation, WorkbenchGenerationV1)
-    assert generation.home.projection is not None
-    assert generation.home.projection.account.profile_label == "Enrollment tests"
+    for reader in (clients.second, clients.external_client):
+        generation = read_workbench_generation(reader, output_language=OutputLanguage.ES)
+        assert isinstance(generation, WorkbenchGenerationV1)
+        assert generation.home.projection is not None
+        assert generation.home.projection.account.profile_label == "Enrollment tests"
 
 
 def _assert_result_access(
     clients: _WorkbenchClients, profile_id: UUID
 ) -> tuple[OperationResultPage, OperationSchemaIdentityV1, ContentDigest]:
-    """Only the owning person observes and pages the settled result; other sessions are refused."""
+    """Any admitted session observes the settled operation; only the session that ran it pages the result."""
     human, human_raw = clients.human, clients.human_raw
     operation_id, revision, digest, schema = _submit_and_settle(human, profile_id)
     result = OperationResultProjectionRequestV1(
@@ -534,10 +531,9 @@ def _assert_result_access(
         changed(fresh_observe, request_id=uuid4(), session_id=clients.external_client.session_id),
         deadline=time.monotonic() + 5,
     )
-    # The generation is read under a person's session, and a key
-    # session is not one on any frontend.
-    assert isinstance(mcp_observed, AccessRefusal)
-    assert mcp_observed.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert isinstance(mcp_observed, OperationObserved)
+    assert isinstance(mcp_observed.observation, OperationObservationSuccessV1)
+    assert mcp_observed.observation.projection.revision == revision
     other = clients.second_raw.operation(
         changed(owner_page, request_id=uuid4(), session_id=clients.second.session_id),
         deadline=time.monotonic() + 5,
@@ -555,7 +551,7 @@ def _assert_result_access(
         deadline=time.monotonic() + 5,
     )
     assert isinstance(api_result, AccessRefusal)
-    assert api_result.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert api_result.code is AccessDenialCode.OPERATION_DENIED
     return owner_page, schema, digest
 
 
@@ -764,7 +760,7 @@ def _assert_workbench_flow(
     calculation_revision_id: str,
 ) -> None:
     """Run the ordered phases that read, verify and finally lock the workbench."""
-    _assert_submission_refusals(clients, profile_id)
+    _assert_submission_refusals(clients)
     owner_page, schema, digest = _assert_result_access(clients, profile_id)
     _assert_generations_of_one_profile_run_together(clients, profile_id)
     _assert_native_generation(clients.human, profile_id, work_unit_id, schema, digest)
@@ -778,15 +774,16 @@ def _assert_workbench_flow(
         _assert_workspace_verification(
             reader, workbench, declarations_screen, clients.human, profile_id, work_unit_id, calculation_revision_id
         )
+        # The root also reads the profile, which this key's two-operation scope leaves out.
         with pytest.raises(FrontendRefusedError) as api_root_denied:
             reader.submit(api_root.load).result(timeout=90)
-        assert api_root_denied.value.reason == AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value
+        assert api_root_denied.value.reason == AccessDenialCode.OPERATION_DENIED.value
 
     _assert_headless_root_session(binding)
     _assert_lock_retires_sessions(clients, root, owner_page)
 
 
-def test_native_human_generation_is_exact_profile_and_key_cannot_submit_or_read(
+def test_native_generation_is_exact_profile_and_a_key_session_submits_and_reads_its_own(
     tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     root = tmp_path / "cadrumo-storage"

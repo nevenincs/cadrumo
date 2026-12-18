@@ -9,7 +9,15 @@
 // then the property is optional. A field of what the window sends may be left
 // out where the model gives it a default.
 
-import type { ContentDigest, PublicPeriod } from "./modelo";
+import type {
+  CalculationRevisionId,
+  CalculationRevisionState,
+  ContentDigest,
+  PublicPeriod,
+  RegistryAuthorityGrade,
+  TemporalProjectionDirection,
+  WorkUnitId,
+} from "./modelo";
 
 /**
  * The legal quantity a binding value represents.
@@ -18,10 +26,40 @@ export type BindingDataType =
   "money" | "decimal" | "integer" | "boolean" | "text" | "date" | "enum";
 
 /**
+ * Why one registry binding's value reaches no further than calculation.
+ *
+ * A revision's grade says how far the revision as a whole reaches. A binding
+ * may rest on a reading the revision's grade does not cover, and the reason
+ * names that reading so the cap is a grounded claim rather than a flag. The
+ * vocabulary is closed: an author cannot cap a binding without choosing one of
+ * these, and each member is worded by exactly one calculation note sentence.
+ */
+export type BindingGradeCapReason = "imputation_period_ungrounded";
+
+/**
  * The typed transport a resolver produces and a consumer narrows on.
  */
 export type BindingValueChannel =
   "decimal" | "integer" | "boolean" | "text" | "date" | "enum" | "row_set";
+
+/**
+ * The value the declaration's current calculation stored for one binding.
+ *
+ * It is read as stored and never worked out again. `grade` is how far the
+ * value reaches: the grade the edition reaches for the filing year, lowered to
+ * the binding's own cap when it declares one, and `grade_cap_reason` is that
+ * cap's reason. `supplied_by` says whether a person typed the value or the
+ * binding's declared source gave it, and is `None` for a calculation stored
+ * without that record.
+ */
+export type ModeloBindingCalculatedValueV1 = {
+  value: string;
+  data_type: BindingDataType;
+  channel: BindingValueChannel;
+  supplied_by: "declared_source" | "person" | null;
+  grade: RegistryAuthorityGrade;
+  grade_cap_reason: BindingGradeCapReason | null;
+};
 
 /**
  * One temporary preview value, never a saved binding.
@@ -29,6 +67,33 @@ export type BindingValueChannel =
 export type ModeloBindingOverride = {
   binding_id: string;
   value: string;
+};
+
+/**
+ * One previewed binding with the value the current calculation stored for it.
+ *
+ * `calculated` is `None` when there is no current calculation or it stored no
+ * single value for the binding, because the value was unknown or the binding
+ * gives rows; it never stands for zero. `calculated_row_count` counts those
+ * rows. An unsaved `override` never changes `calculated`.
+ */
+export type ModeloBindingResolvedRowV1 = {
+  modelo: string;
+  revision: string;
+  filing_year: number | null;
+  period: string | null;
+  binding_id: string;
+  source: string;
+  readiness_locale_key: string;
+  typed_enum: string | null;
+  input_channel: string;
+  borrador_capable: boolean;
+  legal_refs: string[];
+  source_refs: string[];
+  relation_inputs: string[];
+  override: string | null;
+  calculated: ModeloBindingCalculatedValueV1 | null;
+  calculated_row_count: number;
 };
 
 /**
@@ -49,6 +114,24 @@ export type ModeloBindingRowV1 = {
   source_refs: string[];
   relation_inputs: string[];
   override: string | null;
+};
+
+/**
+ * The stored calculation the previewed values were read from, and the edition
+ * it used.
+ *
+ * `direction` is `authored` when the edition is the filing year's own,
+ * otherwise `forward` or `backward` for the nearest edition carried across,
+ * and `authored_filing_year` is the year that edition was written for.
+ */
+export type ModeloBindingsCalculationV1 = {
+  work_unit_id: WorkUnitId;
+  calculation_revision_id: CalculationRevisionId;
+  state: CalculationRevisionState;
+  calculated_at: string;
+  grade: RegistryAuthorityGrade;
+  direction: TemporalProjectionDirection;
+  authored_filing_year: number;
 };
 
 /**
@@ -83,10 +166,15 @@ export type ModeloBindingsListRequest = {
 };
 
 /**
- * Full ordered exact-scope preview with unsaved overrides.
+ * Full ordered exact-scope preview: stored calculated values beside unsaved
+ * overrides.
+ *
+ * `calculation` is `None` when the period has no declaration in use, its
+ * declaration was never calculated, or it uses another edition than the one
+ * these bindings belong to; no row then carries a calculated value.
  */
 export type ModeloBindingsResolveProjection = {
-  result_version: 1;
+  result_version: 2;
   operation: "modelo.bindings.resolve";
   authority_generation: ContentDigest;
   profile_id: string;
@@ -96,7 +184,8 @@ export type ModeloBindingsResolveProjection = {
   period: string | null;
   override_count: number;
   binding_count: number;
-  bindings: ModeloBindingRowV1[];
+  calculation: ModeloBindingsCalculationV1 | null;
+  bindings: ModeloBindingResolvedRowV1[];
 };
 
 /**
@@ -111,10 +200,11 @@ export type ModeloBindingsResolveRequest = {
 };
 
 /**
- * Complete pinned binding preview with only contract-validated values.
+ * Complete pinned binding preview: stored calculated values and contract-
+ * validated overrides.
  */
 export type ModeloBindingsResolveTypedProjection = {
-  result_version: 1;
+  result_version: 2;
   operation: "modelo.bindings.resolve.typed";
   authority_generation: ContentDigest;
   profile_id: string;
@@ -124,7 +214,8 @@ export type ModeloBindingsResolveTypedProjection = {
   period: string | null;
   override_count: number;
   binding_count: number;
-  bindings: ModeloBindingRowV1[];
+  calculation: ModeloBindingsCalculationV1 | null;
+  bindings: ModeloBindingResolvedRowV1[];
   validated_overrides: ModeloTypedBindingValue[];
 };
 

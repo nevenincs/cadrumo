@@ -346,7 +346,9 @@ aggregation:
         azt a számlát, vagy javítsd a hivatkozást.
   per_modelo:
     errors:
-      unsupported_modelo: Nem támogatott nyomtatvány a nyomtatványonkénti aggregáláshoz.
+      unsupported_modelo: Ez az összesítés csak a levonásokra, a harmadik felekkel
+        folytatott ügyletekre és a külföldi vagyonra terjed ki, a kért nyomtatvány
+        pedig egyiket sem használja. Az összegei a bevallás kiszámításából származnak.
   prevision_social_contribution:
     errors:
       certificate_file_unreadable: A --certificate-file nem olvasható, vagy üres,
@@ -1714,17 +1716,6 @@ desktop:
       filed: Benyújtottként rögzítve
       late: Lejárt
       unknown: Ismeretlen
-    support_above_ceiling: 'Ez a tartomány nem támogatott adóévre esik (utolsó támogatott
-      év: {ceiling}), ezért nem mutat dátumokat. Ez nem jelenti azt, hogy nem lesz
-      teendő.'
-    support_below_floor: 'Ez a tartomány nem támogatott adóévre esik (első támogatott
-      év: {floor}), ezért nem mutat dátumokat. Ez nem jelenti azt, hogy nem volt teendő.'
-    support_partial: 'A tartomány egy része kívül esik a támogatott adóéveken (első
-      támogatott év: {floor}). Ez a rész nem mutat dátumokat, de ez nem jelenti azt,
-      hogy nincs teendő.'
-    support_partial_bounded: 'A tartomány egy része kívül esik a támogatott adóéveken
-      (támogatott évek: {floor}–{ceiling}). Ez a rész nem mutat dátumokat, de ez nem
-      jelenti azt, hogy nincs teendő.'
     support_projected: A {horizon} utáni adóévek dátumai a szabályok legújabb kiadásából
       előre vetített értékek.
     suppressed: Nem szerepel a naptáradban
@@ -2948,14 +2939,10 @@ desktop:
       confirmed: Megerősítve {number} számlaként
       confirmed_short: Megerősítve
       confirmed_toast: '{number} számla megerősítve'
-      consent_none: Semmi sem hagyta el ezt a gépet beolvasásra.
-      consent_note: Minden gépen kívüli beolvasáshoz a jóváhagyásod kell, és rögzítjük,
-        mielőtt a dokumentum elmegy. Az elküldöttet nem lehet visszahívni.
       count: 'Dokumentumok: {count}'
       country: Partner országa
       country_from_vat_prefix: Az áfa-azonosító előtagjából
       currency_not_read: 'Nincs a dokumentumon: add meg'
-      derived: Gépen kívüli beolvasásból készült
       direction_disagrees: 'Importálva mint: {declared}. A dokumentum alapján: {suggested}.
         Válaszd ki, melyik a helyes.'
       duplicate: 'Már a katalógusban: {number}'
@@ -3016,9 +3003,7 @@ desktop:
       media:
         image: Kép
         pdf: PDF
-      more_derived: További, belőlük készült beolvasások megjelenítése
       more_records: További bizonylatok megjelenítése
-      more_sent: További elküldött dokumentumok megjelenítése
       more_to_review: További áttekintendő dokumentumok megjelenítése
       no_default: Nincs alapértelmezés
       no_movement: Egyik tétel sem egyenlíti ki
@@ -3032,13 +3017,6 @@ desktop:
       not_sent: Nincs elküldve
       nothing_stated: Nincs adat
       nothing_to_review: Nincs mit ellenőrizni
-      off_host:
-        agree: '{file} elküldése a(z) {provider} szolgáltatónak csak ehhez a beolvasáshoz'
-        body: '{file} a(z) {provider} szolgáltatóhoz kerül, ezen a gépen kívülre,
-          beolvasásra. Elküldés előtt rögzítjük.'
-        send: Küldés a(z) {provider} részére és beolvasás
-        title: Beolvasás ezen a gépen kívül?
-        unrecallable: Az elküldöttet nem lehet visszahívni.
       open_review: Olvasat megnyitása
       origin:
         derived: Számított
@@ -3062,12 +3040,9 @@ desktop:
       read_by: '{extractor} · {date}'
       read_failed: Nem sikerült beolvasni
       read_here: Beolvasás ezen a gépen
-      read_off_host: Beolvasás a gépen kívül…
       reader:
         available: Elérhető
         host: Helyi modellkiszolgáló
-        off_host: Beolvasás a gépen kívül
-        off_host_note: Csak a jóváhagyásoddal, minden alkalommal
         unavailable: Nem elérhető
         version: '{version} verzió'
       reading_changed: Az olvasat megváltozott. Ellenőrizd újra.
@@ -3110,7 +3085,6 @@ desktop:
         readers: Olvasók
         records: Minden bizonylat
         review: Ellenőrizendő
-        sent: Gépen kívülre küldve
       tabs: Dokumentumok
       the_value: A helyes érték
       these_are: Ezek a dokumentumok
@@ -6989,9 +6963,6 @@ ledger:
         újra.
       claim_superseded_replay: Ezt az elszámolást egy javítás már felváltotta, ezért
         nem rögzíthető újra.
-      claim_year_beyond_registry: 'Még nincs Modelo 100 kiadás a(z) %{tax_year}. évre:
-        elszámolást %{last_admitted_year}. évig rögzíthetsz. Az arra az évre szóló
-        előrejelzés csak becslés.'
       claim_year_not_after_opening_year: 'A(z) %{claim_tax_year}. évi elszámolás nem
         rögzíthető: a nyitó összeg már lefedi a(z) %{opening_tax_year}. évig tartó
         éveket.'
@@ -7611,15 +7582,9 @@ live:
           bevallást tarthat nyilván.'
 llm:
   evidence:
-    consent:
-      binding_mismatch: 'Elutasítva: a gépen kívüli olvasáshoz adott hozzájárulás
-        egy másik dokumentumra vonatkozott. A hozzájárulás pontosan azokhoz a bájtokhoz
-        kötődik, amelyekre megadták, ezért nem használható fel ennek elküldésére.'
-      dispatch_refused: 'Elutasítva: ez a kérés az adózó egyik dokumentumát olvassa,
-        és a gépen kívüli %{provider} szolgáltatóhoz küldené az adott híváshoz tartozó
-        kifejezett hozzájárulás nélkül.'
-      mint_refused: 'Elutasítva: az adózó bizonylatainak gépen kívüli olvasása ehhez
-        a híváshoz nem engedélyezett.'
+    off_host_barred: 'Elutasítva: ez a telepítés soha nem küld adózói dokumentumot
+      erről a gépről, ezért ezt nem tudja elolvasni: %{provider}. Válassz a gépeden
+      futó modellt.'
 mcp:
   cli:
     credential_reference_help: egy kulcs védett hivatkozása, amelyet a felhasználó
@@ -7690,10 +7655,12 @@ mcp:
       ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot
       vagy bármilyen más titkot
     modelo_not_in_support: a(z) %{modelo} modell nincs a képességmátrixban
-    person_act_remedy: Kérd meg a felhasználót, hogy ezt a Cadrumóban tegye meg. A
-      be- és kijelentkezés, a zárolás, a jelszavak, a helyreállítás, a kulcsok és
-      engedélyeik, valamint minden, ami ezen a profilon kívül esik, a felhasználó
-      saját cselekedete, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot
+    person_act_remedy: 'Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo
+      asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása,
+      annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett
+      műveletek, a fájlok kiválasztása az asztali alkalmazásban, a profilarchívum
+      megírása és a profil véglegesítése. Kérd meg a felhasználót, hogy ott tegye
+      meg, és soha ne kérj jelszót, kulcsot vagy bármilyen más titkot'
     privilege_expansion_remedy: A Cadrumo nem tudta engedélyezni ezt az eszközkapcsolatot
       a szülő munkameneten belül. Ez nem jelenti azt, hogy a felhasználó ki van jelentkezve.
       Kérd meg, hogy indítsa újra az ügynököt; ha ez továbbra is fennáll, nézd meg
@@ -7875,7 +7842,8 @@ mcp:
         tokent, mellette az error_detail pedig azt hordozza, amit a művelet rögzített
         az okról, vagyis a regisztrált hibakódot, az üzenetkulcsot, a környezetet
         és minden előfeltétel-ítéletet, amelyet a parancssor kiír; ha ez az ítélet
-        megnevezi a helyreállítását, a recovery_action_id az intézkedés azonosítóját
+        megnevezi a helyreállítását, a recovery_action_id az intézkedés azonosítóját,
+        mellette a recovery_operation_ids pedig az azt végrehajtó regisztrált műveleteket
         hordozza. Az a ``succeeded`` eredmény, amelynek ítéletei helyreállítást neveznek
         meg, például egy köteg, amely néhány elemét elutasította, recovery_action_ids-t
         hordoz, minden intézkedést egyszer. Az a ``succeeded`` eredmény, amely pontosan
@@ -8880,25 +8848,6 @@ operation:
                     A ``business_pct`` a személy saját üzleti hányada kanonikus tizedes
                     szövegként 0..1 között, vegyes besorolás esetén; a modell nem
                     javasol hányadot.'
-          authorise:
-            description: Engedélyezi, hogy egy besorolási feladat online modellnek
-              küldje a tételeit.
-            name: Online modell engedélyezése
-            request:
-              model:
-                ClassificationConsentScope:
-                  summary: Meddig érvényes egy személy hozzájárulása a gépen kívüli
-                    feldolgozáshoz.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'Egy személy hozzájárulása ahhoz, hogy egy feladat tételeit
-                    ezen a gépen kívül olvassák, arra a csatornára, amelyet látott.
-
-
-                    A ``scope`` azt adja meg, meddig érvényes: csak erre a feladatra,
-                    az ügynök munkamenetére vagy amíg a személy vissza nem vonja.
-                    A csatorna megnevezi, mihez járult hozzá a személy; ennek azon
-                    csatornának kell lennie, amellyel az ügynök olvas, amikor az engedélyt
-                    rögzítik. A ``connection`` a csatorna szállítási módja.'
           cancel:
             description: Leállít egy besorolási feladatot; a még nem kérdezett tételek
               elmaradnak.
@@ -8912,21 +8861,8 @@ operation:
             name: Besorolási javaslatok kérése
             request:
               model:
-                ClassificationConsentScope:
-                  summary: Meddig érvényes egy személy hozzájárulása a gépen kívüli
-                    feldolgozáshoz.
                 ClassificationJobScopeKind:
                   summary: Amit a személy besorolásra kért.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'Egy személy hozzájárulása ahhoz, hogy egy feladat tételeit
-                    ezen a gépen kívül olvassák, arra a csatornára, amelyet látott.
-
-
-                    A ``scope`` azt adja meg, meddig érvényes: csak erre a feladatra,
-                    az ügynök munkamenetére vagy amíg a személy vissza nem vonja.
-                    A csatorna megnevezi, mihez járult hozzá a személy; ennek azon
-                    csatornának kell lennie, amellyel az ügynök olvas, amikor az engedélyt
-                    rögzítik. A ``connection`` a csatorna szállítási módja.'
           list:
             description: Listázza a profil legutóbbi besorolási feladatait.
             name: Besorolási feladatok
@@ -8936,10 +8872,6 @@ operation:
           retry:
             description: Újra rákérdez minden sikertelen vagy megszakadt tételre.
             name: Besorolási feladat újrapróbálása
-          revoke-consent:
-            description: Visszavonja az engedélyt, amellyel egy besorolási feladat
-              fut.
-            name: Online modell engedélyének visszavonása
           run:
             description: Feldolgozza egy feladat függő tételeit, amíg el nem fogynak.
             name: Besorolási feladat futtatása
@@ -9074,32 +9006,10 @@ operation:
                   értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               SupplyNature:
                 summary: Mit szolgáltat egy ügylet.
-        consent:
-          list:
-            description: Listázza az engedélyeket, amelyeket online modelles dokumentumolvasásra
-              adtál.
-            name: Dokumentumolvasási engedélyek
-            request:
-              model:
-                ConsentHistoryPart:
-                  summary: 'Az előzmények melyik felét listázza: a gépen kívülre beolvasásra
-                    küldött dokumentumokat, vagy az ezekből készült beolvasásokat.
-                    Ha nem adod meg, az elküldött dokumentumokat listázza.'
-                PageCursor:
-                  summary: Az előző oldal által visszaadott kurzor, amellyel az utána
-                    következő sorokat olvashatod. Hagyd el, ha a legújabb sortól szeretnéd
-                    kezdeni.
-                PageLimit:
-                  summary: Legfeljebb hány sort adjon vissza, 1 és 500 között. Ha
-                    nem adod meg, 50 sort kapsz.
         extract:
           description: Kiolvassa egy tárolt dokumentum adatait, igény szerint online
             modellel.
           name: Dokumentum beolvasása
-          request:
-            model:
-              LLMProvider:
-                summary: A dokumentum beolvasására használt modellkapcsolat.
         list:
           description: Listázza a profilban tárolt igazoló dokumentumokat.
           name: Dokumentumok
@@ -10798,7 +10708,8 @@ operation:
               WithholdingRecipientTaxStatus:
                 summary: A kedvezményezett lakóhelyi helyzete, amely az első támogatott
                   szelet szempontjából releváns.
-        description: A nyilvántartásodat a bevalláshoz szükséges összegekké összesíti.
+        description: A levonásaidat, a harmadik felekkel folytatott ügyleteidet vagy
+          a külföldi vagyonodat a hozzájuk tartozó bevallás összegeivé összesíti.
         name: Bevallás adatainak összesítése
         request:
           model:
@@ -10852,7 +10763,9 @@ operation:
           description: Listázza, honnan veszi az értékét a bevallás egyes mezői.
           name: Bevallási adatok forrásai
         resolve:
-          description: Kiszámítja a bevallás mezőinek értékét ideiglenes módosításokkal.
+          description: Megmutatja, honnan veszi az értékét a bevallás egy-egy mezője,
+            és milyen értéket adott neki a legutóbbi számítás; az ideiglenes módosításaidat
+            mentés nélkül próbálja ki.
           name: Bevallási mezők kiszámítása
           request:
             model:
@@ -10862,7 +10775,8 @@ operation:
                 summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                   műveletsémában.
           typed:
-            description: Mezőnként, forrással együtt számítja ki a bevallás értékeit.
+            description: Mezőnként mutatja a bevallás mezőinek forrását és kiszámított
+              értékét, és mentés nélkül ellenőrzi az ideiglenes módosításaidat.
             name: Bevallási mezők részletes kiszámítása
             request:
               model:
@@ -11739,10 +11653,14 @@ operation:
           description: Listázza az előkészítés alatt álló bevallásaidat.
           name: Folyamatban lévő bevallások
         m303_attestation:
-          description: Megadja egy időszakhoz szükséges 303-as adatokat.
+          description: Nyilatkozz arról, hogy nem mentesülsz a Modelo 390 alól, amit
+            az év utolsó időszakának Modelo 303 bevallása kérdez.
           name: 303-as Modelo nyilatkozat
           request:
             model:
+              M303Exonerado390ApplicabilityAssertion:
+                summary: 'Vonatkozik-e rád a Modelo 390 alóli mentesség: ``not_applicable``
+                  annak, aki benyújtja.'
               PublicPeriod:
                 summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                   műveletsémában.
@@ -14854,31 +14772,14 @@ tui:
         captured: Rögzítve
         date: Dátum
         document: Dokumentum
-        drafted: Vázlat készült
         file: Fájl
         invoice: Számla
-        model: Olvasómodell
         outcome: Eredmény
-        provider: Olvasó szolgáltatója
         reason: Ok
         record: Rekord
-        recorded: Rögzítve
         size: Bájt
-        stamp: Eredet
         supplier: Szállító
-        surface: Cél
-        transport: Átvitel
         type: Típus
-      consent:
-        artefacts: Külső olvasó által készített vázlatok
-        dispatches: Erről a gépről elküldött dokumentumok
-        no_artefacts: Egyetlen külső olvasó sem készített vázlatot dokumentumról.
-        no_dispatches: Erről a gépről egyetlen dokumentumot sem küldtek el beolvasásra.
-        prompt: Mely dokumentumokat küldtek el erről a gépről beolvasásra, mikor és
-          melyik olvasónak. Ezek az előzmények csak olvashatók.
-        title: Hozzájárulási előzmények
-        unrecallable: A már elküldött dokumentum nem hívható vissza attól az olvasótól,
-          amelynek elküldték.
       failed: A kérést elutasították, vagy nem sikerült befejezni.
       field:
         invoice_date: Számla dátuma (ÉÉÉÉ-HH-NN)
@@ -14969,7 +14870,6 @@ tui:
       tool:
         attachments: Mellékletek
         batch: Dokumentumok tömeges hozzáadása
-        consent: Hozzájárulási előzmények
         queue: Mellékletsor
         records: Bizonylatrekordok
         review: Beolvasott bizonylatok ellenőrzése

@@ -86,7 +86,10 @@ export type ModeloAggregateOperationRequest = {
  * `received_invoice_findings` counts, by reason, the received invoices whose
  * stated retención holds a periodic window's calculation back, or is declared
  * only in part because the invoice is partly paid, as the calculation finds
- * them.
+ * them. `answered_by_operation` names the operation that works out the figures
+ * of a modelo this one does not aggregate, such as an IVA declaration, whose
+ * sources only its calculation reads; it is absent for a modelo no operation
+ * calculates.
  */
 export type ModeloAggregateProjection = {
   outcome: "aggregated" | "refused";
@@ -103,6 +106,7 @@ export type ModeloAggregateProjection = {
   withholding_window: ModeloAggregateWindow | null;
   received_invoice_findings: ModeloAggregateInvoiceFindingCount[];
   refusal_reason: string | null;
+  answered_by_operation: "modelo.work.calculate" | null;
 };
 
 /**

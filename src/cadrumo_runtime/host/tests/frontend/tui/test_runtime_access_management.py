@@ -198,7 +198,7 @@ class _ApiInventoryClient(_RuntimeClient):
 
     @override
     def sessions(self, *, timeout: float = 5) -> tuple[PublicAccessSession, ...]:
-        raise FrontendRefusedError("human_authority_required")
+        raise FrontendRefusedError("person_act_required")
 
 
 class _ExpiringInventoryClient(_RuntimeClient):

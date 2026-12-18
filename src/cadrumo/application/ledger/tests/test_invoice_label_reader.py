@@ -33,7 +33,6 @@ from ..evidence_textlayer import text_layer_transcriber_identity
 from ..grounded_reading import ground_draft_against_transcription
 from ..invoice_draft_extraction import extract_invoice_draft_from_evidence
 from ..invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     InvoiceDraftReaderHeadroomRefusedError,
     InvoiceDraftReaderUnavailableError,
@@ -668,7 +667,7 @@ def test_a_rule_closure_finding_yields_to_the_model_figures_it_cleared(operation
 
 
 type _TextReader = Callable[
-    [DocumentTranscription, Settings, EvidenceConsentProof | None, object],
+    [DocumentTranscription, Settings, object],
     InvoiceDraft,
 ]
 
@@ -694,7 +693,6 @@ def _router_ports(pages: tuple[str, ...], *, read_text: _TextReader) -> InvoiceD
         _images: tuple[VisionImage, ...],
         _address: str,
         _settings: Settings,
-        _consent: EvidenceConsentProof | None,
     ) -> DocumentTranscription:
         raise AssertionError("the vision reader is not part of a text-layer case")
 
@@ -704,10 +702,9 @@ def _router_ports(pages: tuple[str, ...], *, read_text: _TextReader) -> InvoiceD
         text_layer_ports=text_layer_ports_for_pages(pages),
         parse_structured_invoice=structured_not_expected,
         read_text=read_text,
-        propose_supply_nature=lambda _transcription, _settings, _consent_token: None,
+        propose_supply_nature=lambda _transcription, _settings: None,
         rasterise_pdf=lambda _data: (),
         transcribe_vision=vision_not_expected,
-        consent_binding_error=lambda _facts: RuntimeError("consent binding was not expected"),
     )
 
 

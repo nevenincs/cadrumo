@@ -353,7 +353,9 @@ aggregation:
         esa factura o corrige la referencia.
   per_modelo:
     errors:
-      unsupported_modelo: Modelo no soportado para la agregación por modelo
+      unsupported_modelo: Esta suma solo reúne retenciones, operaciones con terceros
+        y bienes en el extranjero, y el modelo pedido no usa ninguno de ellos. Sus
+        cifras salen de calcular la declaración.
   prevision_social_contribution:
     errors:
       certificate_file_unreadable: No se ha podido leer el --certificate-file, o está
@@ -1739,17 +1741,6 @@ desktop:
       filed: Registrada como presentada
       late: Fuera de plazo
       unknown: Desconocido
-    support_above_ceiling: Los años posteriores a {ceiling} no están admitidos, así
-      que este intervalo no muestra fechas. Eso no significa que no vaya a haber nada
-      pendiente.
-    support_below_floor: Los años anteriores a {floor} no están admitidos, así que
-      este intervalo no muestra fechas. Eso no significa que no hubiera nada pendiente.
-    support_partial: Una parte de este intervalo queda fuera de los años admitidos,
-      que empiezan en {floor}. Esa parte no muestra fechas, y eso no significa que
-      no haya nada pendiente.
-    support_partial_bounded: Una parte de este intervalo queda fuera de los años admitidos,
-      de {floor} a {ceiling}. Esa parte no muestra fechas, y eso no significa que
-      no haya nada pendiente.
     support_projected: Las fechas de los años posteriores a {horizon} se proyectan
       a partir de la edición más reciente de las normas.
     suppressed: Fuera de tu calendario
@@ -2964,14 +2955,10 @@ desktop:
       confirmed: Confirmada como factura {number}
       confirmed_short: Confirmada
       confirmed_toast: Factura {number} confirmada
-      consent_none: Nada ha salido de este equipo para leerse.
-      consent_note: Cada lectura fuera de este equipo necesita tu conformidad y se
-        registra antes de que salga el documento. Lo enviado no se puede recuperar.
       count: 'Documentos: {count}'
       country: País de la contraparte
       country_from_vat_prefix: Del prefijo del NIF-IVA
       currency_not_read: 'No figura en el documento: indica cuál'
-      derived: Generado a partir de una lectura externa
       direction_disagrees: 'Importado como: {declared}. El documento parece: {suggested}.
         Elige cuál es correcto.'
       duplicate: 'Ya está en el catálogo: {number}'
@@ -3032,9 +3019,7 @@ desktop:
       media:
         image: Imagen
         pdf: PDF
-      more_derived: Mostrar más lecturas generadas a partir de ellos
       more_records: Mostrar más registros de justificantes
-      more_sent: Mostrar más documentos enviados
       more_to_review: Mostrar más documentos por revisar
       no_default: No hay valor por defecto
       no_movement: Ningún movimiento la salda
@@ -3048,13 +3033,6 @@ desktop:
       not_sent: No enviado
       nothing_stated: Sin datos
       nothing_to_review: Nada por revisar
-      off_host:
-        agree: Enviar {file} a {provider} solo para esta lectura
-        body: '{file} se envía a {provider}, fuera de este equipo, para leerse. Se
-          registra antes de salir.'
-        send: Enviar a {provider} y leer
-        title: ¿Leer fuera de este equipo?
-        unrecallable: Lo enviado no se puede recuperar.
       open_review: Abrir su lectura
       origin:
         derived: Calculado
@@ -3076,12 +3054,9 @@ desktop:
       read_by: '{extractor} · {date}'
       read_failed: No se pudo leer
       read_here: Leer en este equipo
-      read_off_host: Leer fuera de este equipo…
       reader:
         available: Disponible
         host: Servidor local de modelos
-        off_host: Lectura fuera de este equipo
-        off_host_note: Solo con tu conformidad, cada vez
         unavailable: No disponible
         version: Versión {version}
       reading_changed: La lectura cambió. Revísala de nuevo.
@@ -3124,7 +3099,6 @@ desktop:
         readers: Lectores
         records: Todos los justificantes
         review: Por revisar
-        sent: Enviado fuera del equipo
       tabs: Documentos
       the_value: El valor correcto
       these_are: Estos documentos son
@@ -7012,9 +6986,6 @@ ledger:
         de nuevo.
       claim_superseded_replay: Esta dotación ya fue sustituida por una corrección
         y no se puede registrar de nuevo.
-      claim_year_beyond_registry: 'Todavía no hay edición del Modelo 100 para %{tax_year}:
-        puedes registrar dotaciones hasta %{last_admitted_year}. La previsión de ese
-        año es una estimación.'
       claim_year_not_after_opening_year: 'No se puede registrar un cargo de %{claim_tax_year}:
         el importe inicial ya cubre los años hasta %{opening_tax_year}.'
       claims_exceed_amortizable_basis: El importe inicial y los cargos vigentes superan
@@ -7634,16 +7605,9 @@ live:
           una declaración rectificada.'
 llm:
   evidence:
-    consent:
-      binding_mismatch: 'Rechazado: la autorización para la lectura fuera del equipo
-        se otorgó para otro documento. El consentimiento queda vinculado a los bytes
-        exactos para los que se concedió, por lo que no puede reutilizarse para enviar
-        este.'
-      dispatch_refused: 'Rechazado: esta solicitud lee un documento del contribuyente
-        y lo enviaría al proveedor externo %{provider} sin una autorización de consentimiento
-        para esta invocación.'
-      mint_refused: 'Rechazado: la lectura externa de documentos del contribuyente
-        no está permitida para esta invocación.'
+    off_host_barred: 'Rechazado: esta instalación nunca envía documentos del contribuyente
+      fuera de este equipo, así que %{provider} no puede leer este. Elige un modelo
+      que se ejecute en tu equipo.'
 mcp:
   cli:
     credential_reference_help: la referencia protegida de una clave que la persona
@@ -7713,10 +7677,12 @@ mcp:
       de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña,
       una clave ni ningún otro secreto
     modelo_not_in_support: el modelo %{modelo} no está en la matriz de capacidades
-    person_act_remedy: Pídele a la persona que lo haga en Cadrumo. Iniciar o cerrar
-      sesión, bloquear, las contraseñas, la recuperación, las claves y sus permisos,
-      y todo lo que quede fuera de este perfil son actos de la persona, y nunca pides
-      una contraseña, una clave ni ningún otro secreto
+    person_act_remedy: 'Solo la persona que ha iniciado sesión puede hacerlo, en la
+      aplicación de escritorio de Cadrumo: introducir o cambiar credenciales y secretos,
+      gestionar quién puede acceder a este perfil, actuar en la Sede de la AEAT en
+      directo, elegir archivos en el escritorio, escribir el archivo del perfil y
+      terminar el perfil. Pídele a la persona que lo haga allí, y nunca pidas una
+      contraseña, una clave ni ningún otro secreto'
     privilege_expansion_remedy: Cadrumo no pudo autorizar esta conexión de herramienta
       dentro de su sesión principal. Esto no significa que la persona haya cerrado
       sesión. Pídele que reinicie el agente; si persiste, revisa los registros de
@@ -7893,11 +7859,13 @@ mcp:
         que es el código de error registrado, la clave del mensaje, el contexto y
         cualquier veredicto de precondición que imprime la línea de comandos; cuando
         ese veredicto nombra su recuperación, recovery_action_id lleva el identificador
-        de la acción. Un resultado ``succeeded`` cuyos veredictos nombran una recuperación,
-        como un lote que rechazó algunos de sus elementos, lleva recovery_action_ids,
-        cada acción una sola vez. Un resultado ``succeeded`` que nombra exactamente
-        una transacción o factura lleva ``record``: su ``view``, ``params`` con ``select``,
-        y ``link``, el enlace ``cadrumo://view`` que abre ese registro para la persona'
+        de la acción y recovery_operation_ids, a su lado, las operaciones registradas
+        que la llevan a cabo. Un resultado ``succeeded`` cuyos veredictos nombran
+        una recuperación, como un lote que rechazó algunos de sus elementos, lleva
+        recovery_action_ids, cada acción una sola vez. Un resultado ``succeeded``
+        que nombra exactamente una transacción o factura lleva ``record``: su ``view``,
+        ``params`` con ``select``, y ``link``, el enlace ``cadrumo://view`` que abre
+        ese registro para la persona'
       title: Leer el resultado de una operación
     result_page:
       description: Lee una página acotada de un resultado asentado, con comprobaciones
@@ -8935,25 +8903,6 @@ operation:
                     ``business_pct`` es la parte profesional propia de la persona,
                     en texto decimal canónico dentro de 0..1, para una clasificación
                     mixta; un modelo no propone ninguna parte.'
-          authorise:
-            description: Permite que una tarea de clasificación envíe sus movimientos
-              a un modelo en línea.
-            name: Autorizar un modelo en línea
-            request:
-              model:
-                ClassificationConsentScope:
-                  summary: Cuánto dura el consentimiento de una persona para el uso
-                    fuera de este equipo.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'El consentimiento de una persona para leer los movimientos
-                    de una tarea fuera de este equipo, para la vía que vio.
-
-
-                    ``scope`` es cuánto dura: solo esta tarea, la sesión del agente
-                    o hasta que la persona lo revoque. La vía nombra aquello a lo
-                    que la persona dio su consentimiento; debe ser la vía con la que
-                    lee el agente cuando se registra la autorización. ``connection``
-                    es el transporte de la vía.'
           cancel:
             description: Detiene una tarea de clasificación; se cancelan los movimientos
               pendientes.
@@ -8967,21 +8916,8 @@ operation:
             name: Pedir sugerencias de clasificación
             request:
               model:
-                ClassificationConsentScope:
-                  summary: Cuánto dura el consentimiento de una persona para el uso
-                    fuera de este equipo.
                 ClassificationJobScopeKind:
                   summary: Lo que la persona pidió clasificar.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'El consentimiento de una persona para leer los movimientos
-                    de una tarea fuera de este equipo, para la vía que vio.
-
-
-                    ``scope`` es cuánto dura: solo esta tarea, la sesión del agente
-                    o hasta que la persona lo revoque. La vía nombra aquello a lo
-                    que la persona dio su consentimiento; debe ser la vía con la que
-                    lee el agente cuando se registra la autorización. ``connection``
-                    es el transporte de la vía.'
           list:
             description: Lista las tareas de clasificación más recientes de este perfil.
             name: Tareas de clasificación
@@ -8991,9 +8927,6 @@ operation:
           retry:
             description: Vuelve a preguntar por cada movimiento que falló o se interrumpió.
             name: Reintentar una tarea de clasificación
-          revoke-consent:
-            description: Retira el permiso con el que funciona una tarea de clasificación.
-            name: Retirar el permiso del modelo en línea
           run:
             description: Procesa los movimientos pendientes de una tarea hasta terminarlos.
             name: Ejecutar una tarea de clasificación
@@ -9133,32 +9066,10 @@ operation:
                   o la recibió (``RECEIVED``, una compra).
               SupplyNature:
                 summary: Qué suministra una operación.
-        consent:
-          list:
-            description: Lista los permisos que diste para leer documentos con un
-              modelo en línea.
-            name: Permisos de lectura de documentos
-            request:
-              model:
-                ConsentHistoryPart:
-                  summary: 'Qué mitad del historial listar: los documentos enviados
-                    fuera de este equipo para ser leídos, o las lecturas hechas a
-                    partir de ellos. Si no lo indicas, se listan los documentos enviados.'
-                PageCursor:
-                  summary: El cursor que devolvió la página anterior, para leer las
-                    filas que vienen después. Omítelo para empezar por la fila más
-                    reciente.
-                PageLimit:
-                  summary: Cuántas filas devolver como máximo, de 1 a 500. Si no lo
-                    indicas, se devuelven 50.
         extract:
           description: Lee los datos de un documento guardado, si quieres con un modelo
             en línea.
           name: Leer un documento
-          request:
-            model:
-              LLMProvider:
-                summary: El transporte de modelo que se usa para leer el documento.
         list:
           description: Lista los justificantes guardados en este perfil.
           name: Documentos
@@ -10911,7 +10822,8 @@ operation:
               WithholdingRecipientTaxStatus:
                 summary: La situación de residencia del perceptor relevante para el
                   primer tramo admitido.
-        description: Suma tus registros en las cifras que necesita una declaración.
+        description: Suma tus retenciones, operaciones con terceros o bienes en el
+          extranjero en las cifras de su declaración.
         name: Sumar los datos de una declaración
         request:
           model:
@@ -10965,8 +10877,8 @@ operation:
           description: Lista de dónde toma su valor cada casilla de una declaración.
           name: Origen de los datos de las declaraciones
         resolve:
-          description: Calcula el valor de casillas de una declaración, con cambios
-            temporales.
+          description: Muestra de dónde toma cada casilla su valor y el valor que
+            le dio el último cálculo, y prueba cambios temporales sin guardarlos.
           name: Calcular casillas de una declaración
           request:
             model:
@@ -10976,7 +10888,8 @@ operation:
                 summary: Año y código sin ganchos de coerción de dominio en un esquema
                   de operación público.
           typed:
-            description: Calcula el valor de las casillas con su origen, campo a campo.
+            description: Muestra, campo a campo, el origen y el valor calculado de
+              las casillas, y comprueba tus cambios temporales sin guardarlos.
             name: Calcular casillas en detalle
             request:
               model:
@@ -11883,10 +11796,14 @@ operation:
           description: Lista las declaraciones que estás preparando.
           name: Declaraciones en curso
         m303_attestation:
-          description: Indica los datos del Modelo 303 que necesita un periodo.
+          description: Declara que no estás exonerado del Modelo 390, lo que pregunta
+            el Modelo 303 del último período del año.
           name: Declaración responsable del Modelo 303
           request:
             model:
+              M303Exonerado390ApplicabilityAssertion:
+                summary: 'Si se aplica la exoneración del Modelo 390: ``not_applicable``
+                  para quien lo presenta.'
               PublicPeriod:
                 summary: Año y código sin ganchos de coerción de dominio en un esquema
                   de operación público.
@@ -15048,32 +14965,14 @@ tui:
         captured: Capturado
         date: Fecha
         document: Documento
-        drafted: Borrador creado
         file: Fichero
         invoice: Factura
-        model: Modelo de lectura
         outcome: Resultado
-        provider: Proveedor del lector
         reason: Motivo
         record: Registro
-        recorded: Registrado
         size: Bytes
-        stamp: Origen
         supplier: Proveedor
-        surface: Finalidad
-        transport: Transporte
         type: Tipo
-      consent:
-        artefacts: Borradores creados por un lector externo
-        dispatches: Documentos enviados fuera de este equipo
-        no_artefacts: Ningún lector externo ha creado borradores de documentos.
-        no_dispatches: No se ha enviado ningún documento fuera de este equipo para
-          leerlo.
-        prompt: Qué documentos se enviaron fuera de este equipo para leerlos, cuándo
-          y a qué lector. Este historial es de solo lectura.
-        title: Historial de consentimientos
-        unrecallable: Un documento ya enviado no se puede recuperar del lector al
-          que se envió.
       failed: La solicitud se rechazó o no se pudo completar.
       field:
         invoice_date: Fecha de la factura (AAAA-MM-DD)
@@ -15162,7 +15061,6 @@ tui:
       tool:
         attachments: Adjuntos
         batch: Añadir documentos en bloque
-        consent: Historial de consentimientos
         queue: Cola de adjuntos
         records: Registros de justificantes
         review: Revisión de justificantes leídos

@@ -256,13 +256,10 @@ def disclosure_decision_without_category(
 def assert_admitted_alike_without_commit_door(
     resolved: Mapping[OperationFrontendProjection, ResolvedOperationAccess], profile_id: UUID
 ) -> None:
-    """Every frontend answers the one policy, period-independent, human-neutral and with no commit door."""
+    """Every frontend answers the one policy, period-independent and with no commit door."""
     assert len({answer.policy for answer in resolved.values()}) == 1
     for frontend, answer in resolved.items():
         assert answer.request.frontend is frontend
         assert answer.request.profile_id == profile_id
         assert answer.request.period_independent is True
-        # A session under the person's sign-in and one under an enrolled key differ
-        # in kind alone, and only a human-only policy tells the two apart.
-        assert answer.policy.requires_human is False
         assert AccessAction.COMMIT not in answer.policy.actions

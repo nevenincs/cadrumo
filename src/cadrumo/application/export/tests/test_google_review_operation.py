@@ -71,7 +71,7 @@ def _context(request: OperationRequest[BaseModel], operation: PinnedAuthorityOpe
 
 
 @pytest.mark.parametrize("frontend", tuple(OperationFrontendProjection))
-def test_registration_requires_human_and_exact_profile(
+def test_registration_requires_the_exact_profile(
     authority_operation: PinnedAuthorityOperation, frontend: OperationFrontendProjection
 ) -> None:
     def unused(**kwargs):
@@ -94,7 +94,7 @@ def test_registration_requires_human_and_exact_profile(
         authority_operation=authority_operation,
     )
     access = resolve_operation_access(registry=registry, request=request, context=context)
-    assert access.policy.requires_human and access.policy.requires_all_periods
+    assert access.policy.requires_all_periods
     assert {item.category for item in access.policy.disclosures} == {
         DisclosureCategory.PROFILE_VALUES,
         DisclosureCategory.TAX_VALUES,

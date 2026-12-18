@@ -101,3 +101,12 @@ Only a backend record gives restart safety and per-item proposals while letting 
 - The 20-row cap of "Pedir para cada", and holding its results in the component, are retired in favour of jobs.
 - Accepted cost: a new namespace, new operations with generated contracts, and a cadrumo-agent catalogue change with a re-pin.
 - Reconsider if the supervisor gains a native job facility, or if cadrumo-agent offers batch runs natively.
+
+## Amendment 2026-12-18: off-host evidence consent removed
+
+Owner ruling of 2026-12-18, binding: "remove agent consent completely, it does not make sense to have it because the agent is operated by the MCP and that means we need no consent since the action itself is already an agent operation." It covers the whole off-host evidence consent, not only `ledger.evidence.extract`.
+
+- Withdrawn from this record: decision 6 and the job's consent reference, and the context line requiring the accepted consent path. A job on an off-host lane enqueues and runs with no grant; it is refused only where the installation bars off-host reads.
+- An off-host read of taxpayer evidence needs no acknowledgement, consent token, grant or consent-ledger entry. Choosing a role's model is the person's decision of where its reads run, and a lane whose catalogue entry sets `reads_off_host` is used with nothing more. The acknowledgement request fields, the client gate, the `consent_missing` model-run refusal, `ledger.evidence.consent.list`, `ledger.classify.job.authorise`, `ledger.classify.job.revoke-consent`, consent withdrawal, the consent next-step remedies, their locale keys and the desktop consent screens are deleted.
+- Kept: the installation's off-host bar, `cadrumo_evidence_off_host_barred`, applied at the client's single dispatch point (`src/cadrumo/adapters/outbound/llm/client.py:497`) and refused as `REFUSED_LLM_OFF_HOST_BARRED`; and the integrity check that the bytes read are the stored bytes (the source digest), which is not consent.
+- Stored data: consent ciphertext is never deleted or rewritten. The `EvidenceConsentLedger` namespace stays registered and readable because profile custody carry still enumerates it (`src/cadrumo/adapters/persistence/storage/profile_custody_carry.py`); nothing writes to it or gates on it. A classification job stored with a grant keeps it as read-only history.

@@ -46,6 +46,7 @@ def load_bucket_aggregation_context(
         profile_decode_context=operation.profile_decode_context(),
         operation=operation,
         profile=profile,
+        for_filing=False,
     )
     snapshot = resolve_registry_snapshot_for_work_unit(
         work_unit,

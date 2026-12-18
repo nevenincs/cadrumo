@@ -222,7 +222,6 @@ def test_rebuild_is_open_to_every_frontend_under_the_same_policy(
 
     assert resolved.request.frontend is frontend
     assert resolved.policy == person.policy
-    assert resolved.policy.requires_human is False
     assert AccessAction.COMMIT in resolved.policy.actions
 
 

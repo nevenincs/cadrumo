@@ -1479,14 +1479,7 @@ application:
           other: 'The automatic reader could not run, so the %{count} fields the labels
             did not cover stay empty: %{fields}. Fill them in yourself.'
       next_step:
-        authorise_off_host: Allow this document to be read off this computer
-        authorise_off_host_unavailable: Allowing off-host reads is not available here
-          yet. It will come with the classification queue.
         choose_reading_model: Choose a reading model
-        resolve_off_host_consent: Choose how to read this document
-        switch_to_local_lane: Switch to a model that runs on this computer
-        switch_to_local_lane_unavailable: Pick a model that runs on this computer
-          in the agent's model picker.
       structured:
         fact:
           currency: Currency
@@ -3598,11 +3591,11 @@ application:
       m210_official_tipo_renta_selection_mismatch: Modelo 210 official tipo-renta
         code %{official_tipo_renta_code} requires formula token %{expected_tipo_renta};
         received %{tipo_renta}.
-      m303_filing_evidence_exonerado_390_missing: 'Modelo 303 filing-instance evidence
-        failed validation: period %{period} of filing year %{filing_year} is the year''s
-        last settlement period and requires the Modelo 390 applicability confirmation.
-        Run `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year}
-        --period %{period} --observed-at TIMESTAMP` to record it, then retry the calculation.'
+      m303_filing_evidence_exonerado_390_missing: 'Period %{period} of %{filing_year}
+        is the last of the year, and in it the Modelo 303 asks whether you are exempt
+        from the Modelo 390. Your confirmation that you are not exempt is missing:
+        record it once the period has closed, then calculate again. If you are exempt,
+        this period cannot be calculated here yet.'
       m303_filing_evidence_invalid: Modelo 303 filing-instance evidence failed validation.
       m303_filing_evidence_joint_return_unanswered: 'Your answer to whether this is
         a joint Modelo 303 return is missing, and it is never assumed. Give it when
@@ -3831,8 +3824,6 @@ application:
         cannot be overridden. Create the work unit again without --revision to use
         the law-determined revision.
       work_unit_already_discarded: The declaration is already discarded.
-      work_unit_create_discarded: This filing target was discarded. Creating it again
-        resolves to the same discarded declaration, so the target cannot be resumed.
       work_unit_create_superseded_modelo: Modelo %{modelo} is superseded by modelo
         %{superseded_by} and no longer accepts a filing. Nothing was created; open
         the filing under modelo %{superseded_by}.
@@ -3842,8 +3833,9 @@ application:
         and cannot be imported.
       work_unit_filing_year_period_mismatch: Filing year %{filing_year} does not match
         period year %{period_year} for %{period}.
-      work_unit_mutation_refused: The declaration is discarded, and creating the same
-        filing target again is refused rather than returning a new declaration.
+      work_unit_mutation_refused: 'The declaration is discarded and can no longer
+        be changed. Create a new declaration for the same period: it replaces the
+        discarded one, which stays in the audit trail.'
       work_unit_not_found: No modelo declaration found with id=%{work_unit_id}.
       work_unit_revision_divergence: Declaration %{work_unit_id} was created with
         version %{work_unit_revision} of the modelo definitions, but the version that

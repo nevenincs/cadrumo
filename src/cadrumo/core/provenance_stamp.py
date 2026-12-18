@@ -2,17 +2,16 @@
 
 A provenance stamp is the durable record of HOW a value was reached --
 ``llm:<transport>-<reader>:<model>`` with an optional trailing qualifier. It is
-written by the readers in the inference subpackage and read back by the consent
-withdrawal survey in the application layer, and those two may not import each
-other. Declared here, in ``core``, because it is a closed grammar shared across
-a boundary neither side can cross: any other home leaves it written down twice.
+written by the readers in the inference subpackage and read back in the
+application layer, and those two may not import each other. Declared here, in
+``core``, because it is a closed grammar shared across a boundary neither side
+can cross: any other home leaves it written down twice.
 
-**The transport segment is load-bearing, not decoration.** A consent withdrawal
-enumerates cloud-derived artefacts BY that segment, so a stamp that omits it, or
-that formats it differently, describes an artefact the withdrawal cannot see --
-and that is precisely the artefact most needing re-derivation. Five producers
-once hand-formatted this string and one of them did not follow the grammar at
-all, misparsing its own reader name as its transport.
+**The transport segment is load-bearing, not decoration.** It is the only record
+of whether a value was read off this computer, so a stamp that omits it, or that
+formats it differently, hides exactly that. Five producers once hand-formatted
+this string and one of them did not follow the grammar at all, misparsing its
+own reader name as its transport.
 
 **The constructor is not the guarantee; the gate is.** A canonical function that
 producers may ignore is a convention, and a convention is what produced five
@@ -111,8 +110,8 @@ def provenance_stamp_transport(stamp: str) -> str | None:
 
     **An unreadable stamp is NOT read as on-host.** Returning ``None`` rather
     than :data:`LOCAL_TRANSPORT_LABEL` is the whole point: it is a question this
-    function cannot answer, and answering it optimistically would drop exactly
-    the artefact a withdrawal most needs to surface. What to do with the
+    function cannot answer, and answering it optimistically would claim a read
+    stayed on this computer when nothing says so. What to do with the
     uncertainty is the caller's decision, not this function's.
     """
     segments = stamp.split(":")

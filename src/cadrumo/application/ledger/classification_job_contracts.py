@@ -5,16 +5,13 @@ one movement, a selection of movements or the movements of a period. These
 contracts carry what a window renders and gates on: the job's identity,
 status and revision, each movement's state, a failed movement's typed cause and
 a proposed movement's typed proposal. They never carry a movement's text, the
-model's input or the model's free-text reason, and a consent is shown by its
-scope only, never by the reference its owner holds it under.
+model's input or the model's free-text reason.
 
 The job's ``revision`` rises with every stored change, and the list carries one
 ``queue_revision`` over every job of the profile, so a window re-reads only when
 what it holds has moved.
 
-A consent a person grants names the lane they saw: its provider, transport and
-model. A grant for a lane the agent no longer reads with is refused, never
-moved to another lane. Applying a job's proposals names each accepted movement
+Applying a job's proposals names each accepted movement
 with the movement revision its proposal was made against, so a movement that
 changed since is refused for that movement alone.
 """
@@ -37,7 +34,6 @@ from ...core.hex import Hex64Str
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.transactions.classification_job import (
-    ClassificationConsentScope,
     ClassificationItemFailureCause,
     ClassificationItemState,
     ClassificationJob,
@@ -52,7 +48,6 @@ from .actions_common import display_decimal
 
 __all__ = [
     "LEDGER_CLASSIFY_JOB_APPLY_DEFINITION_ID",
-    "LEDGER_CLASSIFY_JOB_AUTHORISE_DEFINITION_ID",
     "LEDGER_CLASSIFY_JOB_CANCEL_DEFINITION_ID",
     "LEDGER_CLASSIFY_JOB_DISMISS_DEFINITION_ID",
     "LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID",
@@ -61,17 +56,14 @@ __all__ = [
     "LEDGER_CLASSIFY_JOB_PAGE_MAX",
     "LEDGER_CLASSIFY_JOB_READ_DEFINITION_ID",
     "LEDGER_CLASSIFY_JOB_RETRY_DEFINITION_ID",
-    "LEDGER_CLASSIFY_JOB_REVOKE_CONSENT_DEFINITION_ID",
     "LEDGER_CLASSIFY_JOB_RUN_DEFINITION_ID",
     "LedgerClassifyJobAcceptedProposal",
     "LedgerClassifyJobApplyItemResult",
     "LedgerClassifyJobApplyRefusal",
     "LedgerClassifyJobApplyRequest",
     "LedgerClassifyJobApplyResult",
-    "LedgerClassifyJobAuthoriseRequest",
     "LedgerClassifyJobCancelRequest",
     "LedgerClassifyJobChangeResult",
-    "LedgerClassifyJobConsentGrant",
     "LedgerClassifyJobDismissRequest",
     "LedgerClassifyJobEnqueueRequest",
     "LedgerClassifyJobItemProjection",
@@ -83,7 +75,6 @@ __all__ = [
     "LedgerClassifyJobReadRequest",
     "LedgerClassifyJobReadResult",
     "LedgerClassifyJobRetryRequest",
-    "LedgerClassifyJobRevokeConsentRequest",
     "LedgerClassifyJobRunRequest",
     "LedgerClassifyJobRunResult",
     "LedgerClassifyJobStateCounts",
@@ -97,8 +88,6 @@ LEDGER_CLASSIFY_JOB_CANCEL_DEFINITION_ID: Final = "ledger.classify.job.cancel"
 LEDGER_CLASSIFY_JOB_RETRY_DEFINITION_ID: Final = "ledger.classify.job.retry"
 LEDGER_CLASSIFY_JOB_DISMISS_DEFINITION_ID: Final = "ledger.classify.job.dismiss"
 LEDGER_CLASSIFY_JOB_RUN_DEFINITION_ID: Final = "ledger.classify.job.run"
-LEDGER_CLASSIFY_JOB_AUTHORISE_DEFINITION_ID: Final = "ledger.classify.job.authorise"
-LEDGER_CLASSIFY_JOB_REVOKE_CONSENT_DEFINITION_ID: Final = "ledger.classify.job.revoke-consent"
 LEDGER_CLASSIFY_JOB_APPLY_DEFINITION_ID: Final = "ledger.classify.job.apply"
 LEDGER_CLASSIFY_JOB_PAGE_DEFAULT: Final = 20
 LEDGER_CLASSIFY_JOB_PAGE_MAX: Final = 50
@@ -106,24 +95,6 @@ LEDGER_CLASSIFY_JOB_PAGE_MAX: Final = 50
 
 _Token = Annotated[str, Field(min_length=1, max_length=256)]
 _DecimalText = Annotated[str, Field(min_length=1, max_length=64)]
-
-
-class LedgerClassifyJobConsentGrant(BaseModel):
-    """A person's consent to read a job's movements off this computer, for the lane they saw.
-
-    ``scope`` is how long it lasts: this job only, the agent session, or until
-    the person revokes it. The lane names what the person consented to; it
-    must be the lane the agent reads with when the grant is recorded.
-    ``connection`` is the lane's transport.
-    """
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-
-    scope: ClassificationConsentScope
-    provider_id: _Token
-    # The lane's transport, under a name a journalled request may carry.
-    connection: _Token
-    model: _Token
 
 
 class LedgerClassifyJobEnqueueRequest(BaseModel):
@@ -143,8 +114,6 @@ class LedgerClassifyJobEnqueueRequest(BaseModel):
     movement_ids: Annotated[tuple[TransactionId, ...], Field(max_length=10_000)] = ()
     period_start: date | None = None
     period_end: date | None = None
-    consent: LedgerClassifyJobConsentGrant | None = None
-    """The person's consent for a lane that reads off this computer; a lane that does not refuses one."""
 
     @model_validator(mode="after")
     def _scope_shape(self) -> LedgerClassifyJobEnqueueRequest:
@@ -217,31 +186,6 @@ class LedgerClassifyJobRunRequest(CredentialFreeOperationRequest):
 
     profile_id: UUID
     job_id: Hex64Str
-
-
-class LedgerClassifyJobAuthoriseRequest(CredentialFreeOperationRequest):
-    """Grant a job's off-host reads at the revision the person saw.
-
-    The movements that failed for want of a usable consent, or because the
-    agent now reads with another lane, are asked again under the new grant.
-    """
-
-    profile_id: UUID
-    job_id: Hex64Str
-    expected_revision: Annotated[int, Field(ge=1)]
-    consent: LedgerClassifyJobConsentGrant
-
-
-class LedgerClassifyJobRevokeConsentRequest(CredentialFreeOperationRequest):
-    """Withdraw the grant a job runs under, at the revision the person saw.
-
-    A grant for the agent session or a remembered one covers other jobs too;
-    revoking it withdraws it for every read from now on.
-    """
-
-    profile_id: UUID
-    job_id: Hex64Str
-    expected_revision: Annotated[int, Field(ge=1)]
 
 
 class LedgerClassifyJobAcceptedProposal(BaseModel):
@@ -409,7 +353,6 @@ class LedgerClassifyJobProjection(BaseModel):
     period_start: date | None
     period_end: date | None
     lane: LedgerClassifyJobLaneProjection
-    consent_scope: ClassificationConsentScope | None
     status: ClassificationJobStatus
     revision: Annotated[int, Field(ge=1)]
     created_at: datetime
@@ -419,7 +362,7 @@ class LedgerClassifyJobProjection(BaseModel):
 
     @classmethod
     def from_job(cls, job: ClassificationJob) -> LedgerClassifyJobProjection:
-        """Project one stored job; the consent's reference stays with its owner."""
+        """Project one stored job."""
         return cls(
             job_id=job.job_id,
             scope=job.scope.kind,
@@ -432,7 +375,6 @@ class LedgerClassifyJobProjection(BaseModel):
                 effort=job.lane.effort,
                 reads_off_host=job.lane.reads_off_host,
             ),
-            consent_scope=None if job.consent is None else job.consent.scope,
             status=job.status,
             revision=job.revision,
             created_at=job.created_at,
@@ -448,7 +390,7 @@ class LedgerClassifyJobChangeResult(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    outcome: Literal["enqueued", "cancelled", "cancelling", "retried", "dismissed", "authorised", "consent_revoked"]
+    outcome: Literal["enqueued", "cancelled", "cancelling", "retried", "dismissed"]
     job: LedgerClassifyJobProjection
 
 

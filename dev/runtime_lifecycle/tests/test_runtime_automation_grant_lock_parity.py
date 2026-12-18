@@ -921,7 +921,7 @@ async def _assert_administration_presented_disabled(
     await _until(
         pilot,
         lambda: (
-            AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value
+            AccessDenialCode.PERSON_ACT_REQUIRED.value
             in str(access.query_one("#runtime-access-status", Static).content)
         ),
     )
@@ -965,7 +965,7 @@ async def _assert_forced_commands_refused(
         access.query_one("#runtime-access-status", Static).update("")
         access.on_button_pressed(Button.Pressed(access.query_one(f"#runtime-access-{suffix}", Button)))
         await asyncio.wait_for(app.workers.wait_for_complete(), 30)
-        assert AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value in str(
+        assert AccessDenialCode.PERSON_ACT_REQUIRED.value in str(
             access.query_one("#runtime-access-status", Static).content
         )
         assert not access.access_lost and not access._admin_available
@@ -1055,7 +1055,7 @@ def test_api_reference_tui_refuses_programmatic_administration_but_can_lock_own_
                 session_id = api.session_id
                 with pytest.raises(FrontendRefusedError) as denied:
                     await asyncio.to_thread(api.sessions)
-                assert denied.value.reason == AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value
+                assert denied.value.reason == AccessDenialCode.PERSON_ACT_REQUIRED.value
                 sibling = await open_installed_credential_client(
                     profile_id=profile_id,
                     credential_reference=initial.credential_reference,

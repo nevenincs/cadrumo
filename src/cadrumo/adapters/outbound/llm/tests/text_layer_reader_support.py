@@ -8,7 +8,6 @@ from cadrumo.application.ledger.evidence_input import EvidenceInput
 from cadrumo.application.ledger.evidence_input_ports import EvidenceInputPorts
 from cadrumo.application.ledger.evidence_textlayer_ports import EvidenceTextLayerPorts
 from cadrumo.application.ledger.invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     StructuredInvoiceReadError,
 )
@@ -38,7 +37,6 @@ def text_layer_reader_ports(
     def read_text(
         transcription: DocumentTranscription,
         settings: Settings,
-        _consent_token: EvidenceConsentProof | None,
         authority_values: object,
         /,
     ) -> InvoiceDraft:
@@ -64,5 +62,4 @@ def text_layer_reader_ports(
         propose_supply_nature=lambda *_args: None,
         rasterise_pdf=lambda _data: (),
         transcribe_vision=vision_not_expected,
-        consent_binding_error=lambda _facts: RuntimeError("consent binding was not expected"),
     )

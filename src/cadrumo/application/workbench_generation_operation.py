@@ -19,8 +19,8 @@ from ..core.hashing import canonical_json_bytes
 from ..core.operations import OperationEffect, profile_operation_subject
 from ..core.time.clock import now
 from .operations.access_resolution import (
-    COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
     OBSERVATION_DISCLOSING_ACTIONS,
+    OPERATION_LIFECYCLE_ACTIONS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access,
@@ -163,7 +163,7 @@ def build_workbench_generation_operation_registration(
 def resolve_workbench_generation_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require a live human session's authority for both profile and tax values."""
+    """Require exact-profile authority for both profile and tax values."""
     payload = request.payload
     if type(payload) is not WorkbenchGenerationOperationRequest:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
@@ -183,11 +183,10 @@ def resolve_workbench_generation_access(
         context,
         profile_id=payload.profile_id,
         definition_id=request.definition_id,
-        actions=COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
+        actions=OPERATION_LIFECYCLE_ACTIONS,
         disclosures=disclosures,
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )

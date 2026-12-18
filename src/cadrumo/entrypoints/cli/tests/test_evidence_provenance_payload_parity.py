@@ -77,7 +77,6 @@ def test_the_extract_envelope_body_carries_every_envelope_whole() -> None:
         "attachment_id": None,
         "source_sha256": "a" * 64,
         "draft_review_sha256": "b" * 64,
-        "consent_audit_effect": "none",
         **dumped,
     }
 

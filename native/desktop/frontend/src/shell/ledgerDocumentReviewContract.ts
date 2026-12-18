@@ -2,9 +2,7 @@
 // registered Python models; do not edit. Regenerate with
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type {
-  EvidenceReferenceKind,
   LabelReadingFallbackProjectionV1,
-  OperationEffect,
   OperationNextStepV1,
 } from "./ledgerDocumentContract";
 import type {
@@ -295,6 +293,12 @@ export type EvidenceConfirmPreconditionProjection = {
   words_language: OutputLanguage;
   next_step: OperationNextStepV1;
 };
+
+/**
+ * What a draft's evidence reference names: an evidence record, or an
+ * attachment no record keeps.
+ */
+export type EvidenceReferenceKind = "evidence" | "attachment";
 
 /**
  * What the operator and the reading each say about which side of the invoice
@@ -589,23 +593,6 @@ export type IvaCategoryResolutionProjectionV1 = {
 };
 
 /**
- * The closed set of model-transport identities, declared once, here.
- *
- * Canonical home for the value set, not a settings-only convenience. Two byte-
- * identical copies of it existed -- this one and a second in the inference
- * package's request models -- so a reader could not tell which was
- * authoritative and a value added to one would silently not exist in the
- * other.
- *
- * It lives in `core` because a closed value set is declared in `core` by the
- * architecture boundary, and because the direction is forced: the inference
- * package may import `core` (inward), while `core` importing the inference
- * package is refused by contract. The package consumes this enum; it does not
- * redeclare it.
- */
-export type LLMProvider = "AGENT";
-
-/**
  * Canonical invoice result and the re-read draft used to confirm it.
  */
 export type LedgerEvidenceConfirmProjection = {
@@ -666,21 +653,20 @@ export type LedgerEvidenceExtractProjection = {
   attachment_id: string | null;
   source_sha256: string;
   draft_review_sha256: string;
-  off_host_provider: LLMProvider | null;
-  consent_audit_effect: OperationEffect;
   draft: InvoiceDraftProjectionV1;
   label_reading_fallback: LabelReadingFallbackProjectionV1 | null;
 };
 
 /**
- * One source reference and optional per-invocation off-host consent.
+ * One source reference: a stored evidence record or a linked attachment.
+ *
+ * Where the read runs is the lane of the model the person selected for the
+ * reading role; the request names no provider.
  */
 export type LedgerEvidenceExtractRequest = {
   profile_id: string;
   evidence_id?: string | null;
   attachment_id?: string | null;
-  off_host_provider?: LLMProvider | null;
-  acknowledge_off_host?: boolean;
 };
 
 /**
@@ -733,12 +719,6 @@ export type LedgerEvidenceReviewListRequest = {
  * party's NIF-IVA prefix names; both are suggestions to review, never draft
  * facts.
  *
- * `off_host_read_offered` says whether the person may be asked to send this
- * profile's documents off this computer to be read: the deployment permits it,
- * the off-host bar is off and the profile is eligible. It never stands for the
- * acknowledgement, which each read asks for again, and it is `False` unless
- * the backend found every bar open.
- *
  * `known_party_names` proposes the names the invoice catalogue holds for a
  * party whose identifier the reading read; it is a suggestion to review.
  */
@@ -754,7 +734,6 @@ export type LedgerEvidenceReviewViewProjection = {
   country_vocabulary_advisory: CountryVocabularyAdvisoryProjection | null;
   direction: EvidenceReviewDirectionProjection | null;
   counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | null;
-  off_host_read_offered: boolean;
   unread_fields: EvidenceReviewUnreadFieldsProjection;
   known_party_names: EvidenceReviewKnownPartyNamesProjection | null;
 };

@@ -199,7 +199,7 @@ def test_password_human_sees_nonsecret_inventory_and_api_key_cannot_submit_or_re
                         deadline=time.monotonic() + 5,
                     )
                     assert isinstance(api_submit, AccessRefusal)
-                    assert api_submit.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+                    assert api_submit.code is AccessDenialCode.PERSON_ACT_REQUIRED
                     submitted = human.operation(submit, deadline=time.monotonic() + 10)
                     assert isinstance(submitted, OperationSubmitted)
                     operation_id = submitted.receipt.operation_id
@@ -221,7 +221,7 @@ def test_password_human_sees_nonsecret_inventory_and_api_key_cannot_submit_or_re
                         deadline=time.monotonic() + 5,
                     )
                     assert isinstance(api_result, AccessRefusal)
-                    assert api_result.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+                    assert api_result.code is AccessDenialCode.PERSON_ACT_REQUIRED
                     released = human.operation(result_request, deadline=time.monotonic() + 5)
                     assert isinstance(released, OperationProjected)
                     typed = OperationResultProjectionSuccessV1[AutomationInventoryProjection].model_validate_json(

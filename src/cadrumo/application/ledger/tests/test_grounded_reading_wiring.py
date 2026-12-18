@@ -52,7 +52,6 @@ from ..grounded_reading import (
 )
 from ..identity_roles import IdentityCandidate, resolve_counterparty_identity
 from ..invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     InvoiceDraftReaderUnavailableError,
     VisionImage,
@@ -113,7 +112,6 @@ def _reader_unavailable_ports() -> InvoiceDraftExtractionPorts:
     def unavailable(
         _transcription: DocumentTranscription,
         _settings: Settings,
-        _consent_token: EvidenceConsentProof | None,
         _authority_values: object,
         /,
     ) -> InvoiceDraft:
@@ -127,7 +125,6 @@ def _reader_unavailable_ports() -> InvoiceDraftExtractionPorts:
         _images: tuple[VisionImage, ...],
         _prompt: str,
         _settings: Settings,
-        _consent_token: EvidenceConsentProof | None,
         /,
     ) -> DocumentTranscription:
         raise AssertionError("the vision reader is not part of this text-reader case")
@@ -143,7 +140,6 @@ def _reader_unavailable_ports() -> InvoiceDraftExtractionPorts:
         propose_supply_nature=lambda *args, **kwargs: None,
         rasterise_pdf=lambda _data: (),
         transcribe_vision=vision_reader_was_not_expected,
-        consent_binding_error=lambda _facts: RuntimeError("consent binding was not expected"),
     )
 
 
@@ -418,7 +414,6 @@ def test_the_router_text_path_runs_the_whole_chain() -> None:
     def reader(
         transcription: DocumentTranscription,
         _settings: Settings,
-        _consent_token: EvidenceConsentProof | None,
         _authority_values: object,
         /,
     ) -> InvoiceDraft:

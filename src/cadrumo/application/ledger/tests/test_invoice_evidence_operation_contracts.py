@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from uuid import UUID, uuid4
 
 import pytest
@@ -10,7 +9,6 @@ from pydantic import BaseModel, ValidationError
 
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
 
-from ....core.config_support import LLMProvider
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import InvoiceKind
@@ -36,13 +34,7 @@ _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 
 
 def _registrations() -> tuple[OperationRegistry, tuple[OperationPublicDefinitionRegistrationV1, ...]]:
-    def unused_factory(
-        *,
-        bucket_id: str,
-        operation: PinnedAuthorityOperation,
-        before_consent_save: Callable[[], None] | None = None,
-        after_consent_save: Callable[[bool], None] | None = None,
-    ) -> InvoiceEvidenceOperationPorts:
+    def unused_factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceEvidenceOperationPorts:
         raise AssertionError("contract tests never open a profile bundle")
 
     typed_factory: InvoiceEvidenceOperationPortsFactory = unused_factory
@@ -109,30 +101,15 @@ def test_document_operations_require_all_periods() -> None:
         assert (AccessAction.COMMIT in resolved.policy.actions) is (index == 1)
 
 
-def test_only_explicit_off_host_extraction_acquires_commit_and_cannot_use_an_attachment_alone() -> None:
-    registry, registrations = _registrations()
-    off_host = LedgerEvidenceExtractRequest(
-        profile_id=_PROFILE,
-        evidence_id="e" * 16,
-        off_host_provider=LLMProvider.AGENT,
-        acknowledge_off_host=True,
-    )
-    resolved = resolve_operation_access(
-        registry=registry,
-        request=_request(LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID, off_host),
-        context=_context(registrations[0]),
-    )
-    assert AccessAction.COMMIT in resolved.policy.actions
-
+def test_extraction_names_exactly_one_source_and_nothing_about_where_it_is_read() -> None:
     with pytest.raises(ValidationError):
-        LedgerEvidenceExtractRequest(
-            profile_id=_PROFILE,
-            attachment_id="a" * 64,
-            off_host_provider=LLMProvider.AGENT,
-            acknowledge_off_host=True,
+        LedgerEvidenceExtractRequest(profile_id=_PROFILE)
+    with pytest.raises(ValidationError):
+        LedgerEvidenceExtractRequest(profile_id=_PROFILE, evidence_id="e" * 16, attachment_id="a" * 64)
+    with pytest.raises(ValidationError):
+        LedgerEvidenceExtractRequest.model_validate(
+            {"profile_id": _PROFILE, "evidence_id": "e" * 16, "acknowledge_off_host": True}
         )
-    with pytest.raises(ValidationError):
-        LedgerEvidenceExtractRequest(profile_id=_PROFILE, evidence_id="e" * 16, acknowledge_off_host=True)
 
 
 def test_confirmation_requires_both_review_addresses_and_canonical_amounts() -> None:
@@ -156,7 +133,7 @@ def test_confirmation_requires_both_review_addresses_and_canonical_amounts() -> 
         )
 
 
-def test_both_definitions_never_reconcile_into_a_second_consent_or_confirmation() -> None:
+def test_both_definitions_never_reconcile_into_a_second_read_or_confirmation() -> None:
     registry, _ = _registrations()
     for definition_id in (
         LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,

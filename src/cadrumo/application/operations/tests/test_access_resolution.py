@@ -142,7 +142,6 @@ def test_empty_periods_bind_period_independent_work() -> None:
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=True,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )
 
@@ -153,7 +152,6 @@ def test_empty_periods_bind_period_independent_work() -> None:
     assert resolved.request.action is AccessAction.SUBMIT
     assert resolved.policy.allow_period_independent is True
     assert resolved.policy.requires_all_periods is True
-    assert resolved.policy.requires_human is True
     assert resolved.policy.backend is Availability.AVAILABLE
     assert resolved.policy.transaction_authority_required is False
     assert resolved.policy.definition_contract_digest == "c" * 64
@@ -171,7 +169,6 @@ def test_exact_periods_bind_period_restricted_work() -> None:
         periods=frozenset({period}),
         period_independent=False,
         requires_all_periods=False,
-        requires_human=False,
         provider=Availability.NEEDS_USER,
     )
 
@@ -194,7 +191,6 @@ def test_period_restricted_work_without_periods_is_not_widened_to_all_periods() 
             periods=frozenset(),
             period_independent=False,
             requires_all_periods=False,
-            requires_human=False,
             provider=Availability.NOT_REQUIRED,
         )
 
@@ -359,7 +355,6 @@ def test_commit_door_is_added_to_the_policy_and_nothing_else_changes() -> None:
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=True,
-        requires_human=False,
         provider=Availability.NOT_REQUIRED,
     )
 

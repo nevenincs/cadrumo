@@ -327,7 +327,7 @@ class TestExtractInvoiceDraftFromEvidenceVisionFallback(_InvoiceExtraction):
     (``extract_invoice_draft_from_evidence``) that catches that refusal, rasterises
     on this computer and sends the pages to the vision role through the agent
     path, answered by a recording stand-in for the agent service. The lane is
-    declared on-host, so no consent is asked, and no file is written.
+    declared on-host and no file is written.
     """
 
     def _extraction_json(self) -> str:

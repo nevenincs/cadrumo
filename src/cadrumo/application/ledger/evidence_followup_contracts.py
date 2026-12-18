@@ -13,7 +13,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
@@ -37,8 +37,6 @@ from ..operations.next_step import OperationNextStepV1
 from ..operations.page_contract import PageRequest, PageResult
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
-from .consent_history_part import ConsentHistoryPart
-from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch
 from .evidence import PurchaseInvoiceEvidence
 from .evidence_draft import UnreadConfirmField
 from .evidence_followup_types import EvidenceFollowupReference, EvidenceFollowupText
@@ -64,9 +62,6 @@ LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID = "ledger.evidence.atta
 
 
 LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID = "ledger.evidence.attachment_view"
-
-
-LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID = "ledger.evidence.consent.list"
 
 
 LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID = "ledger.evidence.review.list"
@@ -114,28 +109,6 @@ class EvidenceAttachmentStoreFactory(Protocol):
         ...
 
 
-class ConsentDispatchPageReader(Protocol):
-    """Read one run of the consent ledger, newest stored first, by row id."""
-
-    def __call__(
-        self, bucket_id: str, *, before_row_id: int | None, limit: int
-    ) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
-        """Return at most ``limit`` entries stored before ``before_row_id``, each with its row id.
-
-        An entry that records no dispatch, a grant or a revocation, is
-        ``None``: it transmitted nothing. Only the rows returned are read.
-        """
-        ...
-
-
-class OffHostReadAskable(Protocol):
-    """Whether the exact profile may be asked to acknowledge an off-host read."""
-
-    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> bool:
-        """Answer the deployment and profile bars for ``bucket_id``; the acknowledgement stays per call."""
-        ...
-
-
 class LedgerHeldReferencesReader(Protocol):
     """Which evidence a ledger movement of one active profile holds, found by key."""
 
@@ -174,8 +147,6 @@ class LedgerEvidenceFollowupOperationPorts:
     attachment_store_factory: EvidenceAttachmentStoreFactory
     extraction_draft_repository_factory: ExtractionDraftRepositoryFactory
     confirmation_record_repository_factory: ConfirmationRecordRepositoryFactory
-    consent_dispatch_pages: ConsentDispatchPageReader
-    off_host_read_askable: OffHostReadAskable
     ledger_held_references: LedgerHeldReferencesReader
     evidence_records_reader: EvidenceRecordsReader
     invoice_catalogue_factory: InvoiceCatalogueFactory
@@ -194,14 +165,6 @@ class LedgerEvidenceAttachmentViewRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
     attachment_id: _AttachmentId
-
-
-class LedgerEvidenceConsentListRequest(PageRequest):
-    """Private request for one page of one half of a profile's consent history, newest first."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    profile_id: UUID
-    part: ConsentHistoryPart = ConsentHistoryPart.DISPATCHES
 
 
 class LedgerEvidenceReviewListRequest(PageRequest):
@@ -264,97 +227,6 @@ class EvidenceReferenceKind(StrEnum):
 
 #: A document's file name as a row names it.
 _RowFileName = Annotated[str, Field(min_length=1, max_length=4_096)]
-
-
-class ConsentedDispatchProjection(BaseModel):
-    """One document sent off this computer to be read, and what its address names."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    kind: Literal["dispatch"] = "dispatch"
-    profile_bucket_id: str
-    evidence_content_address: str
-    reference_kind: EvidenceReferenceKind
-    source_file_name: _RowFileName | None = None
-    provider: str
-    model: str
-    surface: str
-    recorded_at: datetime
-
-    @field_validator("recorded_at")
-    @classmethod
-    @pydantic_validation_boundary
-    def _recorded_at_is_utc(cls, value: datetime) -> datetime:
-        return validate_utc_aware(value)
-
-    @classmethod
-    def from_dispatch(
-        cls, value: ConsentedDispatch, *, reference_kind: EvidenceReferenceKind, source_file_name: str | None
-    ) -> ConsentedDispatchProjection:
-        """Copy every canonical consent fact into the schema-safe DTO, with what its address names."""
-        return cls(**value.model_dump(), reference_kind=reference_kind, source_file_name=source_file_name)
-
-
-class CloudDerivedArtefactProjection(BaseModel):
-    """One stored reading an off-host read made, and what its reference names."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    kind: Literal["artefact"] = "artefact"
-    evidence_reference: str
-    reference_kind: EvidenceReferenceKind
-    source_file_name: _RowFileName | None = None
-    provenance_stamp: str
-    transport: str | None = None
-    drafted_at: datetime
-
-    @field_validator("drafted_at")
-    @classmethod
-    @pydantic_validation_boundary
-    def _drafted_at_is_utc(cls, value: datetime) -> datetime:
-        return validate_utc_aware(value)
-
-    @classmethod
-    def from_artefact(
-        cls, value: CloudDerivedArtefact, *, reference_kind: EvidenceReferenceKind, source_file_name: str | None
-    ) -> CloudDerivedArtefactProjection:
-        """Copy every canonical derived-artifact fact into the schema-safe DTO, with what its reference names."""
-        return cls(**value.model_dump(), reference_kind=reference_kind, source_file_name=source_file_name)
-
-
-#: One row of the consent history: a dispatch or a derived reading, told apart by ``kind``.
-ConsentHistoryRowProjection = Annotated[
-    ConsentedDispatchProjection | CloudDerivedArtefactProjection, Field(discriminator="kind")
-]
-
-
-class LedgerEvidenceConsentListProjection(PageResult[ConsentHistoryRowProjection]):
-    """One page of one half of a profile's consent history, newest first.
-
-    A page reads a bounded run of stored rows, so it can hold fewer rows than
-    asked for, even none, while ``next_cursor`` names where reading continues.
-    ``transmitted_bytes_are_unrecallable`` is always ``True``: a withdrawal
-    stops later reads but cannot recall what was sent.
-    """
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    profile_id: UUID
-    part: ConsentHistoryPart
-    transmitted_bytes_are_unrecallable: Literal[True] = True
-
-    @model_validator(mode="after")
-    def _rows_belong_to_the_part_and_profile(self) -> LedgerEvidenceConsentListProjection:
-        wanted = (
-            ConsentedDispatchProjection
-            if self.part is ConsentHistoryPart.DISPATCHES
-            else CloudDerivedArtefactProjection
-        )
-        if any(not isinstance(row, wanted) for row in self.items):
-            raise ValueError("a consent history page holds rows of another part")
-        if any(
-            isinstance(row, ConsentedDispatchProjection) and row.profile_bucket_id != str(self.profile_id)
-            for row in self.items
-        ):
-            raise ValueError("consent history contains a dispatch from another profile")
-        return self
 
 
 #: The most blocker reasons one review-queue row carries; its served sentences follow one per reason.
@@ -601,12 +473,6 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     suggestion, and ``counterparty_nif_iva_prefix_country`` the country each party's
     NIF-IVA prefix names; both are suggestions to review, never draft facts.
 
-    ``off_host_read_offered`` says whether the person may be asked to send this
-    profile's documents off this computer to be read: the deployment permits it,
-    the off-host bar is off and the profile is eligible. It never stands for the
-    acknowledgement, which each read asks for again, and it is ``False`` unless
-    the backend found every bar open.
-
     ``known_party_names`` proposes the names the invoice catalogue holds for a
     party whose identifier the reading read; it is a suggestion to review.
     """
@@ -623,7 +489,6 @@ class LedgerEvidenceReviewViewProjection(BaseModel):
     country_vocabulary_advisory: CountryVocabularyAdvisoryProjection | None = None
     direction: EvidenceReviewDirectionProjection | None = None
     counterparty_nif_iva_prefix_country: EvidenceReviewNifIvaPrefixCountryProjection | None = None
-    off_host_read_offered: bool = False
     unread_fields: EvidenceReviewUnreadFieldsProjection = EvidenceReviewUnreadFieldsProjection()
     known_party_names: EvidenceReviewKnownPartyNamesProjection | None = None
 
@@ -666,20 +531,6 @@ class LedgerEvidenceAttachmentViewExecutionResult(BaseModel):
     def _profile_matches_result(self) -> LedgerEvidenceAttachmentViewExecutionResult:
         if self.profile_id != self.result.profile_id:
             raise ValueError("attachment view result belongs to another profile")
-        return self
-
-
-class LedgerEvidenceConsentListExecutionResult(BaseModel):
-    """Encrypted result wrapper correlated to one profile."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    profile_id: UUID
-    result: LedgerEvidenceConsentListProjection
-
-    @model_validator(mode="after")
-    def _profile_matches_result(self) -> LedgerEvidenceConsentListExecutionResult:
-        if self.profile_id != self.result.profile_id:
-            raise ValueError("consent list result belongs to another profile")
         return self
 
 
@@ -729,16 +580,11 @@ __all__ = [
     "KNOWN_PARTY_NAME_SAMPLE_SIZE",
     "LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID",
-    "LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID",
     "LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID",
     "MAX_EVIDENCE_FOLLOWUP_READ_ROWS",
     "AttachmentStoreFactory",
-    "CloudDerivedArtefactProjection",
-    "ConsentDispatchPageReader",
-    "ConsentHistoryRowProjection",
-    "ConsentedDispatchProjection",
     "EvidenceAttachmentStoreFactory",
     "EvidenceAttachmentStoreProtocol",
     "EvidenceConfirmPreconditionProjection",
@@ -757,9 +603,6 @@ __all__ = [
     "LedgerEvidenceAttachmentViewExecutionResult",
     "LedgerEvidenceAttachmentViewProjection",
     "LedgerEvidenceAttachmentViewRequest",
-    "LedgerEvidenceConsentListExecutionResult",
-    "LedgerEvidenceConsentListProjection",
-    "LedgerEvidenceConsentListRequest",
     "LedgerEvidenceFollowupOperationPorts",
     "LedgerEvidenceReviewListExecutionResult",
     "LedgerEvidenceReviewListProjection",
@@ -769,5 +612,4 @@ __all__ = [
     "LedgerEvidenceReviewViewProjection",
     "LedgerEvidenceReviewViewRequest",
     "LedgerHeldReferencesReader",
-    "OffHostReadAskable",
 ]

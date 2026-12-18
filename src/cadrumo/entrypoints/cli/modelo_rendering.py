@@ -418,6 +418,7 @@ def work_unit_payload(unit: WorkUnit) -> WorkUnitPayload:
         discarded_by=unit.discarded_by,
         discard_reason=unit.discard_reason,
         causante_ccaa=unit.causante_ccaa.value if unit.causante_ccaa is not None else None,
+        replaces_work_unit_id=unit.replaces_work_unit_id,
     )
 
 
@@ -452,6 +453,8 @@ def work_unit_lines(
         lines.append(f"discard_reason\t{unit.discard_reason}")
     if unit.causante_ccaa is not None:
         lines.append(f"causante_ccaa\t{unit.causante_ccaa.value}")
+    if unit.replaces_work_unit_id is not None:
+        lines.append(f"replaces_work_unit_id\t{unit.replaces_work_unit_id}")
     lines.extend(work_unit_plazo_lines(unit, operation=operation))
     return lines
 

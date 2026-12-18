@@ -20,7 +20,6 @@ from pydantic import BaseModel
 from cadrumo.application.ledger.action_ports import LedgerActionPortsFactory
 from cadrumo.application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from cadrumo.application.ledger.evidence_followup_contracts import (
-    ConsentDispatchPageReader,
     EvidenceAttachmentStoreFactory,
     EvidenceRecordsReader,
     EvidenceReferenceKind,
@@ -30,7 +29,6 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
     LedgerHeldReferencesReader,
-    OffHostReadAskable,
 )
 from cadrumo.application.ledger.evidence_followup_registration import (
     build_ledger_evidence_followup_definitions,
@@ -94,8 +92,6 @@ def _registry() -> OperationRegistry:
         confirmation_record_repository_factory=cast(
             ConfirmationRecordRepositoryFactory, cast(object, lambda **_kwargs: None)
         ),
-        consent_dispatch_pages=cast(ConsentDispatchPageReader, cast(object, lambda *_args, **_kwargs: ())),
-        off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
         ledger_held_references=cast(LedgerHeldReferencesReader, cast(object, lambda _bucket, _references: frozenset())),
         evidence_records_reader=cast(EvidenceRecordsReader, object()),
         invoice_catalogue_factory=cast(InvoiceCatalogueFactory, cast(object, lambda _bucket: None)),

@@ -24,6 +24,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ..ledger.persistence_ports import LedgerPersistenceConflictError
 from ..ledger.read_access import resolve_ledger_read_access
@@ -42,6 +43,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .calculation_action_ports import CalculationActionPorts, CalculationActionPortsFactory
 from .projection import (
+    ModeloProjectRegistryEdition,
     ModeloProjectServiceResult,
     project_modelo_100_from_m130,
 )
@@ -257,6 +259,30 @@ def require_unresolved_boxes_carry_no_value(
         raise ValueError("an unresolved projected box also carries a value")
 
 
+class ProjectRegistryEditionProjection(BaseModel):
+    """One registry edition the estimate rests on, as the registry's temporal resolution describes it.
+
+    ``direction`` is ``authored`` when the edition is the projected year's own,
+    otherwise ``forward`` or ``backward`` for the nearest edition carried across,
+    and ``authored_filing_year`` is the year that edition was written for.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    revision_id: _Token
+    authored_filing_year: FourDigitYear
+    direction: TemporalProjectionDirection
+
+    @classmethod
+    def from_service(cls, edition: ModeloProjectRegistryEdition) -> Self:
+        """Carry one edition as the service resolved it."""
+        return cls(
+            revision_id=edition.revision_id,
+            authored_filing_year=edition.authored_filing_year,
+            direction=edition.direction,
+        )
+
+
 class ModeloProjectOperationProjection(BaseModel):
     """The complete public projection, bound to its source profile.
 
@@ -266,15 +292,19 @@ class ModeloProjectOperationProjection(BaseModel):
     figure in ``m130_accumulated`` and ``m100_projection``, are in
     ``words_language``, the language the worker's catalogue rendered them in.
     ``ccaa`` is the region the projection was made for, whether the request
-    named it or the profile's tax residence did.
+    named it or the profile's tax residence did. ``mapping_edition`` is the
+    edition of the annual return the way the quarters reach it was written for,
+    and ``annual_edition`` the edition the annual return was calculated with.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    result_version: Literal[3] = 3
+    result_version: Literal[4] = 4
     authority_generation: ContentDigest
     profile_id: UUID
     year: FourDigitYear
+    mapping_edition: ProjectRegistryEditionProjection
+    annual_edition: ProjectRegistryEditionProjection
     ccaa: _Token
     quarters_filed: int = Field(ge=1, le=4)
     quarters_available: tuple[_Token, ...]
@@ -313,6 +343,8 @@ class ModeloProjectOperationProjection(BaseModel):
             authority_generation=authority_generation,
             profile_id=profile_id,
             year=result.year,
+            mapping_edition=ProjectRegistryEditionProjection.from_service(result.mapping_edition),
+            annual_edition=ProjectRegistryEditionProjection.from_service(result.annual_edition),
             ccaa=result.ccaa,
             quarters_filed=result.quarters_filed,
             quarters_available=result.quarters_available,

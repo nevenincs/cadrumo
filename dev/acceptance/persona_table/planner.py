@@ -27,6 +27,7 @@ from cadrumo.application.modelo.work_create_operation import (
     ModeloWorkCreateSuccess,
 )
 from cadrumo.application.operations.public_period import PublicPeriod
+from cadrumo.domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import binding_source_modelo
 from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
@@ -332,6 +333,7 @@ def _m303_evidence(
     attestation = ModeloWorkM303AttestationRequest(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         # Observed on the first day after the year closes, the first day the attestation admits.
         observed_at=year_end_attestation_observed_at(year),
         actor=PERSONA_ACTOR,

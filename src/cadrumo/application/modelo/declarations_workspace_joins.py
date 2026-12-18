@@ -14,7 +14,7 @@ from ...domain.modelos.filing_record import (
     ModeloRecord,
     ModeloRecordStatus,
 )
-from ...domain.modelos.work_unit import WorkUnit
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from .declarations_workspace_contracts import DeclarationsSanitizedLifecycleFactV1, DeclarationsWorkspaceProjectionError
 
 if TYPE_CHECKING:
@@ -49,7 +49,9 @@ def validate_declarations_catalogue_joins(
 def _validate_work_catalogue(bucket_id: BucketId, units: tuple[WorkUnit, ...]) -> None:
     if any(unit.bucket_id != bucket_id for unit in units):
         raise DeclarationsWorkspaceProjectionError("work catalogue contains a foreign bucket")
-    natural_addresses = tuple((unit.modelo, unit.filing_year, unit.period) for unit in units)
+    natural_addresses = tuple(
+        (unit.modelo, unit.filing_year, unit.period) for unit in units if unit.state is not WorkUnitState.DESCARTADO
+    )
     if len(natural_addresses) != len(set(natural_addresses)):
         raise DeclarationsWorkspaceProjectionError("work catalogue contains duplicate declaration addresses")
 
@@ -112,15 +114,19 @@ def _is_current_filing_pointer(
     revision: CalculationRevision | None,
     record: ModeloRecord | None,
 ) -> bool:
-    return (
-        revision is not None
-        and record is not None
-        and revision.work_unit_id == unit.work_unit_id
-        and record.work_unit_id == unit.work_unit_id
-        and record.calculation_revision_id == revision.calculation_revision_id
-        and record.status is ModeloRecordStatus.VIGENTE
-        and revision.state is CalculationRevisionState.PRESENTADO
-    )
+    if (
+        revision is None
+        or record is None
+        or revision.work_unit_id != unit.work_unit_id
+        or record.work_unit_id != unit.work_unit_id
+        or record.calculation_revision_id != revision.calculation_revision_id
+    ):
+        return False
+    if record.status is ModeloRecordStatus.VIGENTE:
+        return revision.state is CalculationRevisionState.PRESENTADO
+    # A discarded declaration keeps the pointers it had, also once the one that
+    # replaces it files and supersedes its filing.
+    return unit.state is WorkUnitState.DESCARTADO and revision.state is CalculationRevisionState.PRESENTADO_SUPERSEDIDO
 
 
 def _validate_filing_records(
@@ -152,7 +158,7 @@ def _validate_filing_record(
     if record.status is ModeloRecordStatus.VIGENTE and not _record_is_current(unit, revision, record):
         raise DeclarationsWorkspaceProjectionError("current filing pointers or revision state contradict")
     if record.status is ModeloRecordStatus.SUPERSEDIDO and not _record_has_valid_successor(
-        record, revision, filing_by_id
+        unit, record, revision, filing_by_id
     ):
         raise DeclarationsWorkspaceProjectionError("superseded filing successor is missing or contradictory")
 
@@ -166,23 +172,25 @@ def _record_is_current(unit: WorkUnit, revision: CalculationRevision, record: Mo
 
 
 def _record_has_valid_successor(
+    unit: WorkUnit,
     record: ModeloRecord,
     revision: CalculationRevision,
     filing_by_id: Mapping[str, ModeloRecord],
 ) -> bool:
+    if revision.state is not CalculationRevisionState.PRESENTADO_SUPERSEDIDO:
+        return False
     successor = filing_by_id.get(record.superseded_by_filing_record_id or "")
-    return (
-        revision.state is CalculationRevisionState.PRESENTADO_SUPERSEDIDO
-        and successor is not None
-        and successor.work_unit_id == record.work_unit_id
-        and (
-            successor.modelo,
-            successor.filing_year,
-            successor.period,
-            successor.member_nif,
-        )
-        == (record.modelo, record.filing_year, record.period, record.member_nif)
-    )
+    discarded = unit.state is WorkUnitState.DESCARTADO
+    if successor is None:
+        # The filing of the declaration that replaced a discarded one is
+        # outside a projection of the discarded one alone.
+        return discarded
+    return (discarded or successor.work_unit_id == record.work_unit_id) and (
+        successor.modelo,
+        successor.filing_year,
+        successor.period,
+        successor.member_nif,
+    ) == (record.modelo, record.filing_year, record.period, record.member_nif)
 
 
 def _validate_revision_filing_records(

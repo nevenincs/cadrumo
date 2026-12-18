@@ -686,12 +686,7 @@
 "application.ledger.evidence.label_reading.no_model_selected.other": "No has elegido ningún modelo para leer, así que los %{count} campos que las etiquetas no cubrían siguen vacíos: %{fields}. Elige un modelo y vuelve a leer el documento, o rellénalos tú.",
 "application.ledger.evidence.label_reading.reader_unavailable.one": "El lector automático no ha podido funcionar, así que %{count} campo que las etiquetas no cubrían sigue vacío: %{fields}. Rellénalo tú.",
 "application.ledger.evidence.label_reading.reader_unavailable.other": "El lector automático no ha podido funcionar, así que los %{count} campos que las etiquetas no cubrían siguen vacíos: %{fields}. Rellénalos tú.",
-"application.ledger.evidence.next_step.authorise_off_host": "Permite que este documento se lea fuera de tu equipo",
-"application.ledger.evidence.next_step.authorise_off_host_unavailable": "Aún no puedes permitir lecturas fuera de tu equipo desde aquí. Llegará con la cola de clasificación.",
 "application.ledger.evidence.next_step.choose_reading_model": "Elegir un modelo de lectura",
-"application.ledger.evidence.next_step.resolve_off_host_consent": "Elige cómo leer este documento",
-"application.ledger.evidence.next_step.switch_to_local_lane": "Cambia a un modelo que se ejecute en tu equipo",
-"application.ledger.evidence.next_step.switch_to_local_lane_unavailable": "Elige un modelo que se ejecute en tu equipo en el selector de modelos del agente.",
 "application.ledger.evidence.structured.fact.currency": "Moneda",
 "application.ledger.evidence.structured.fact.customer_name": "Destinatario",
 "application.ledger.evidence.structured.fact.customer_tax_id": "NIF del destinatario",
@@ -1664,7 +1659,7 @@
 "application.modelo.errors.m210_ledger_source_requires_modelo_210": "El modo registros del Modelo 210 solo puede usarse en declaraciones del Modelo 210.",
 "application.modelo.errors.m210_ledger_source_selection_required": "El modo registros del Modelo 210 requiere elegir un código oficial de tipo de renta tal cual, sin proyectar.",
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El código oficial de tipo de renta %{official_tipo_renta_code} del Modelo 210 requiere el valor de fórmula %{expected_tipo_renta}; se recibió %{tipo_renta}.",
-"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "La evidencia de la instancia de declaración del modelo 303 no superó la validación: el período %{period} del ejercicio %{filing_year} es el último período de liquidación del año y requiere la confirmación de aplicabilidad del modelo 390. Ejecuta `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year} --period %{period} --observed-at MARCA_DE_TIEMPO` para registrarla y luego reintenta el cálculo.",
+"application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El período %{period} de %{filing_year} es el último del año y en él el Modelo 303 pregunta si estás exonerado del Modelo 390. Falta tu confirmación de que no lo estás: regístrala una vez cerrado el período y vuelve a calcular. Si estás exonerado, este período todavía no se puede calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "La evidencia de la instancia de declaración del modelo 303 no superó la validación.",
 "application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta tu respuesta a si esta es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala al calcular la declaración: --joint-return-elected si lo es, --no-joint-return-elected si no lo es.",
 "application.modelo.errors.m349_operator_rows_required": "El libro de este periodo tiene operaciones intracomunitarias sin sus filas de operador del Modelo 349; añádelas antes de calcular.",
@@ -1741,12 +1736,11 @@
 "application.modelo.errors.work_period_token_unrecognised": "--period '%{token}' no se reconoce. Indica --year %{year} por separado y usa un token de periodo como 0A, 1T o 01.",
 "application.modelo.errors.work_registry_revision_not_law_selected": "La revisión del registro %{requested_revision} que pides no es la revisión que la ley determina para esta declaración, que es %{law_revision}. La asociación entre periodo y revisión la fija la ley, así que no se puede sustituir. Crea de nuevo la unidad de trabajo sin --revision para usar la revisión determinada por la ley.",
 "application.modelo.errors.work_unit_already_discarded": "La declaración ya está descartada.",
-"application.modelo.errors.work_unit_create_discarded": "Este objetivo de declaración fue descartado. Volver a crearlo devuelve la misma declaración descartada, por lo que no se puede reanudar.",
 "application.modelo.errors.work_unit_create_superseded_modelo": "El modelo %{modelo} ha sido sustituido por el modelo %{superseded_by} y ya no admite presentaciones. No se ha creado nada; abre la declaración con el modelo %{superseded_by}.",
 "application.modelo.errors.work_unit_discarded_cannot_calculate": "La declaración %{work_unit_id} está en el estado %{work_unit_state} y no puede calcularse.",
 "application.modelo.errors.work_unit_discarded_cannot_import": "La declaración %{work_unit_id} está en el estado %{work_unit_state} y no puede importarse.",
 "application.modelo.errors.work_unit_filing_year_period_mismatch": "El ejercicio %{filing_year} no coincide con el ejercicio %{period_year} del periodo %{period}.",
-"application.modelo.errors.work_unit_mutation_refused": "La declaración está descartada, y volver a crear el mismo objetivo de declaración se rechaza en lugar de devolver una declaración nueva.",
+"application.modelo.errors.work_unit_mutation_refused": "La declaración está descartada y ya no se puede cambiar. Crea una declaración nueva para el mismo periodo: sustituye a la descartada, que se conserva en el registro de auditoría.",
 "application.modelo.errors.work_unit_not_found": "No existe ninguna declaración de modelo con id=%{work_unit_id}.",
 "application.modelo.errors.work_unit_revision_divergence": "La declaración %{work_unit_id} se creó con la versión %{work_unit_revision} de las definiciones del modelo, pero la versión que se aplica por ley al modelo %{modelo} %{period} %{filing_year} es ahora %{law_revision}. Vuelve a crear la declaración para usar la versión actual.",
 "application.modelo.errors.workflow_gate_no_pending_obligation": "No hay ninguna obligación de presentación pendiente para este modelo/periodo en la fecha actual (la ventana de obligación de presentación de la AEAT no está abierta). La presentación a fichero no requiere este paso: exporta el cálculo comprobado y completo con 'aeat app modelo export'; ese es el punto final local. 'aeat app modelo work file' es el paso opcional que registra la declaración como presentada, para cuando la ventana de obligación esté abierta.",
@@ -2791,5 +2785,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3825be5ceeb38379adcf272c45d24b69aa416753398444b1193576701e539336"
+"source_sha256": "d139330f8ea4a4fd492810b62b650c14506a650c5048558d6a9be1704c0e3679"
 }

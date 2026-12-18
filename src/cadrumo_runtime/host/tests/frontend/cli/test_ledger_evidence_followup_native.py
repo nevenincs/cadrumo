@@ -75,33 +75,10 @@ def _assert_attachment_view(
     assert not {"metadata", "notes"}.intersection(attachment)
 
 
-def _assert_consent_survey(
-    profile: NativeCliProfileFixture, failures: list[RuntimeFailureObservation], queued: dict[str, Any]
-) -> list[dict[str, Any]]:
-    consent = invoke_native_profile(profile, "app", "ledger", "evidence", "consent", "list")
-    assert consent.exit_code == 0, (consent.output, failures)
-    survey = unwrap_cli_result(consent)
-    assert survey["bucket_id"] == queued["bucket_id"]
-    assert survey["transmitted_bytes_are_unrecallable"] is True
-    assert survey["part"] == "dispatches"
-    assert len(survey["items"]) == 1
-    dispatch = survey["items"][0]
-    assert dispatch["provider"] == "openai"
-    assert dispatch["surface"] == "app.ledger.evidence.extract"
-    assert "profile_bucket_id" not in dispatch
-    artefacts = invoke_native_profile(profile, "app", "ledger", "evidence", "consent", "list", "--part", "artefacts")
-    assert artefacts.exit_code == 0, (artefacts.output, failures)
-    derived = unwrap_cli_result(artefacts)["items"]
-    assert len(derived) == 1
-    assert derived[0]["provenance_stamp"]
-    return derived
-
-
 def _assert_review_queue_and_view(
     profile: NativeCliProfileFixture,
     failures: list[RuntimeFailureObservation],
     queued: dict[str, Any],
-    derived: list[dict[str, Any]],
 ) -> None:
     review_queue = invoke_native_profile(profile, "app", "ledger", "evidence", "review", "list")
     assert review_queue.exit_code == 0, (review_queue.output, failures)
@@ -110,7 +87,6 @@ def _assert_review_queue_and_view(
     assert review["filters"] == []
     assert len(review["items"]) == 1
     evidence_id = review["items"][0]["evidence_reference"]
-    assert derived[0]["evidence_reference"] == evidence_id
 
     review_view = invoke_native_profile(profile, "app", "ledger", "evidence", "review", "view", evidence_id)
     assert review_view.exit_code == 0, (review_view.output, failures)
@@ -130,7 +106,7 @@ def test_native_profile_reads_all_evidence_followup_surfaces(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """Queue, attachment, consent, and full review projections cross the profile worker."""
+    """Queue, attachment and full review projections cross the profile worker."""
     with native_cli_profile_scope(tmp_path) as profile:
         failures: list[RuntimeFailureObservation] = []
         profile.failure_observer = failures.append
@@ -153,5 +129,4 @@ def test_native_profile_reads_all_evidence_followup_surfaces(
         close_active_bucket_session()
         queued = _assert_attachment_queue(profile, failures, attachment_id)
         _assert_attachment_view(profile, failures, attachment_id, queued)
-        derived = _assert_consent_survey(profile, failures, queued)
-        _assert_review_queue_and_view(profile, failures, queued, derived)
+        _assert_review_queue_and_view(profile, failures, queued)

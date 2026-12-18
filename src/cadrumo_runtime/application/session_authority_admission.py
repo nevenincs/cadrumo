@@ -491,7 +491,7 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
         if held.session_id not in self._suspended:
             return AccessDenied(code=AccessDenialCode.AUTHENTICATION_REQUIRED)
         if login_id != held.originating_login_id or facts.context.authenticated_client_id != held.client_id:
-            return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            return AccessDenied(code=AccessDenialCode.CLIENT_MISMATCH)
         return self._reissued(
             held, facts, expires_at=min(outcome.idle_deadline, outcome.absolute_deadline), scope=held.scope
         )

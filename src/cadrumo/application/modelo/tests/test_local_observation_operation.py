@@ -231,7 +231,6 @@ def test_every_frontend_resolves_recording_and_clearing_to_the_same_access(mutat
 
     assert on_cli.request.periods == frozenset({_PERIOD.to_period()})
     assert AccessAction.COMMIT in on_cli.policy.actions
-    assert not on_cli.policy.requires_human
     for frontend in OperationFrontendProjection:
         on_frontend = resolve_modelo_local_observation_access(request, replace(context, frontend=frontend))
         assert on_frontend.policy == on_cli.policy, frontend

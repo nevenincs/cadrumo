@@ -22,7 +22,7 @@ M303_EXONERADO_390_APPLICABILITY_ROLE = "m303_exonerado_390_applicability"
 
 
 class M303Exonerado390ApplicabilityAssertion(StrEnum):
-    """Closed operator assertions for one Modelo 390 applicability fact."""
+    """Whether the exemption from the Modelo 390 applies: ``not_applicable`` for a filer who files it."""
 
     NOT_APPLICABLE = "not_applicable"
     APPLICABLE = "applicable"

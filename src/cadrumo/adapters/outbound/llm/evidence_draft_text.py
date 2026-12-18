@@ -19,10 +19,8 @@ layer, an OCR result, an EN16931 payload rendered back to prose -- usable.
 agent service, which runs it with the model the person picked in the agent's
 model picker. Whether the read leaves this computer is that lane's catalogue flag. The
 reader marks every request it builds as evidence-derived unless the caller
-names the public corpus, and :class:`LLMClient`'s per-invocation
-evidence-consent check refuses a marked request on a lane that reads off the
-host without a consent token. A public-corpus read carries no consent, so the
-agent service refuses it on such a lane.
+names the public corpus, and :class:`LLMClient` refuses a marked request on a
+lane that reads off the host only in an installation that bars it.
 
 **Language-neutral by design.** The vision prompt opens "a scanned Spanish
 invoice"; invoices reaching this path are international, in arbitrary languages
@@ -66,7 +64,6 @@ from ....core.model_roles import ModelRole
 from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.provenance_stamp import build_provenance_stamp
 from .client import LLMClient
-from .consent import EvidenceConsentToken
 from .invoice_extraction_prompt import (
     CompiledInvoiceExtractionPrompt,
     default_extraction_period,
@@ -172,10 +169,6 @@ class TextInvoiceFieldExtractor:
             determine, and a reader that resolves its own has quietly become a
             second consumer of the calculation authorities. ``None`` falls back
             to the current civil year's values.
-        consent_token: Per-invocation off-host consent proof, minted through
-            :func:`~llm.consent.mint_evidence_consent_token`. Required for a
-            read of real evidence on a lane that reads off the host; ``None``
-            reads only on a lane that stays on this computer.
         public_corpus: Whether the text handed to this reader comes from the
             public, synthetic measurement corpus rather than from a taxpayer's
             document. Defaults to ``False`` -- the fail-closed direction, so a
@@ -196,14 +189,12 @@ class TextInvoiceFieldExtractor:
         operation: PinnedAuthorityOperation,
         settings: Settings | None = None,
         authority_values: InvoiceExtractionAuthorityValues | None = None,
-        consent_token: EvidenceConsentToken | None = None,
         public_corpus: bool = False,
         fields: Collection[str] | None = None,
     ) -> None:
         """Build the text reader for one evidence shape."""
         resolved_settings = settings if settings is not None else load_settings()
         self._operation = operation
-        self._consent_token = consent_token
         self._public_corpus = public_corpus
         self._fields = fields
         self._authority_values = (
@@ -292,7 +283,6 @@ class TextInvoiceFieldExtractor:
             ),
             provider_override=LLMProvider.AGENT,
             evidence_derived=not self._public_corpus,
-            consent_token=self._consent_token,
             model_role=ModelRole.TEXT_EXTRACTION,
             task_kind=ModelRunTaskKind.EXTRACTION,
             expects_json=True,

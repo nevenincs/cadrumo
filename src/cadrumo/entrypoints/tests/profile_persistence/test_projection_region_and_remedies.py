@@ -8,11 +8,13 @@ it right travels as a typed catalogue action, never as a command inside the sent
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
+from cadrumo.application.modelo import projection, projection_declaration
 from cadrumo.application.modelo.projection import (
     ModeloProjectNoM130RevisionsError,
     ModeloProjectNoM130UnitsError,
@@ -26,6 +28,7 @@ from cadrumo.application.modelo.projection_declaration import (
 from cadrumo.application.modelo.projection_operation import ModeloProjectOperationProjection
 from cadrumo.application.operations.error_detail import OperationErrorDetailV1, build_operation_error_detail
 from cadrumo.application.operations.next_step import OperationCalculateWorkStepV1, OperationCreateWorkStepV1
+from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from cadrumo.core.i18n.render import lookup_translation
@@ -205,11 +208,22 @@ def test_creating_the_declaration_a_step_names_leads_to_the_step_that_calculates
     assert followed.calculate.work_unit_id == followed.created_work_unit_id
 
 
+def _map_the_income_onto_a_reused_box(monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation) -> None:
+    """Declare the annual income on box 0157, whose meaning the next edition changed without changing its number."""
+    declared = replace(
+        registry_projection_declaration(PROJECTION_YEAR, operation=operation),
+        rendimiento_neto_projected=validated_casilla_id("0157", surface="projection test"),
+    )
+    for module in (projection, projection_declaration):
+        monkeypatch.setattr(module, "registry_projection_declaration", lambda year, *, operation: declared)
+
+
 def test_a_refusal_no_action_can_put_right_serves_no_step(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(ModeloProjectRegionUnstatedError) as unstated:
         run_projection(tmp_path / "silent", operation, ccaa=None, states_region=False)
+    _map_the_income_onto_a_reused_box(monkeypatch, operation)
     with pytest.raises(ModeloProjectRevisionNotMappedError) as unnamed:
         run_projection(tmp_path / "unnamed", operation, ccaa=None, year=PROJECTION_YEAR - 1)
 
@@ -229,10 +243,10 @@ def test_each_figure_of_the_projection_is_named_in_every_language(
                 _PROFILE, result, authority_generation=generation
             )
 
-    for language, projection in served.items():
+    for language, shown in served.items():
         prefix = "application.modelo.projection_words.figure"
-        quarterly = projection.m130_accumulated.words.model_dump()
-        annual = projection.m100_projection.words.model_dump()
+        quarterly = shown.m130_accumulated.words.model_dump()
+        annual = shown.m100_projection.words.model_dump()
         assert set(quarterly) == {"ingresos", "gastos", "rendimiento_neto", "pagos_fraccionados"}
         assert len(annual) == 7
         for name, label in quarterly.items():
@@ -249,38 +263,34 @@ def test_each_figure_of_the_projection_is_named_in_every_language(
 
 
 @pytest.mark.parametrize("year", supported_exercises_with_projection("100"))
-def test_the_projection_runs_only_for_a_year_the_registry_mapping_names(
+def test_every_supported_year_is_projectable_and_goes_on_to_read_its_quarters(
     year: int, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
-    """The mapping names one annual return's revision; the operation follows the capability the form serves.
-
-    The expected answer is read from the revision the mapping names, not from
-    the check: every supported year, the projected one included, is named
-    exactly when the registry selects that revision for it.
-    """
-    mapped = registry_projection_declaration(PROJECTION_YEAR, operation=operation).target_revision
+    """The mapping reaches every year whose annual return holds its boxes, not only the edition it was written for."""
     revision = operation.revision_for_context("100", filing_year=year, period="0A")
-    named = str(revision.id) == mapped
-    served = modelo_projection_available(
+    assert modelo_projection_available(
         modelo="100",
         period=Period.from_year_and_code(year, "0A"),
         filing_year=year,
         registry_revision_id=str(revision.id),
         operation=operation,
     )
-    assert served is named
-
-    if named and year == PROJECTION_YEAR:
+    if year == PROJECTION_YEAR:
         assert run_projection(tmp_path, operation, ccaa=None, year=year).year == year
         return
-    if named:
-        # The mapping admits the year, so the projection goes on to read its quarters: the stored one is
-        # another year's, and the refusal is that year's missing quarter, not the mapping's.
-        with pytest.raises(ModeloProjectNoM130UnitsError):
-            run_projection(tmp_path, operation, ccaa=None, year=year)
-        return
-    with pytest.raises(ModeloProjectRevisionNotMappedError) as refused:
+    # The stored quarter is another year's, so the refusal is this year's missing quarter, not the mapping's.
+    with pytest.raises(ModeloProjectNoM130UnitsError):
         run_projection(tmp_path, operation, ccaa=None, year=year)
+
+
+def test_an_edition_whose_mapped_box_means_something_else_is_refused_before_any_quarter_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
+) -> None:
+    """Box 0157 is printed in both editions under another meaning, so a mapping onto it must not be carried."""
+    _map_the_income_onto_a_reused_box(monkeypatch, operation)
+    year = PROJECTION_YEAR - 1
+    with pytest.raises(ModeloProjectRevisionNotMappedError) as refused:
+        run_projection(tmp_path, operation, ccaa=None, year=year, quarter=QuarterSeeding.NONE)
 
     words = _words_by_language(refused.value)
     assert len(set(words.values())) == len(SUPPORTED_OUTPUT_LANGUAGES)
@@ -293,11 +303,3 @@ def test_the_projection_runs_only_for_a_year_the_registry_mapping_names(
     assert verdict is not None
     # The registry decides what it names, so no catalogue action can put this right.
     assert verdict.action is None and verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
-
-
-def test_a_target_the_mapping_does_not_name_is_refused_before_any_quarter_is_read(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    """A 2025 quarter is stored and none exists for 2024, yet the refusal is the mapping's, not a missing quarter."""
-    with pytest.raises(ModeloProjectRevisionNotMappedError):
-        run_projection(tmp_path, operation, ccaa=None, year=PROJECTION_YEAR - 1, quarter=QuarterSeeding.NONE)

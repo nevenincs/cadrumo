@@ -137,7 +137,6 @@ def _resolve_access(request: OperationRequest[BaseModel], context: OperationAcce
             published_authority=context.published_authority,
             provider=Availability.NOT_REQUIRED,
             transaction_authority_required=False,
-            requires_human=mutating,
         ),
     )
 

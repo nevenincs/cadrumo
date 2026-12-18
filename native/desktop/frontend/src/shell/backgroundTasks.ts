@@ -6,8 +6,8 @@
 // when it subscribes and whenever the window regains focus, so an update a
 // cue did not carry is still read. Nothing is read on a timer.
 //
-// A job is the backend's: the window starts, cancels, retries, dismisses and
-// authorises it through the registered operations and shows what each one
+// A job is the backend's: the window starts, cancels, retries and dismisses
+// it through the registered operations and shows what each one
 // answered. When the window subscribes, a job left with movements still to
 // ask and no run is run again, and the window says so.
 
@@ -34,7 +34,6 @@ import {
   type LedgerPort,
 } from "./ledger";
 import type {
-  ClassificationConsentScope,
   ClassificationItemFailureCause,
   ClassificationJobScopeKind,
   ClassificationJobStatus,
@@ -108,13 +107,6 @@ export function failureGroups(
   }
   return [...groups].map(([cause, count]) => ({ cause, count }));
 }
-
-/** The causes that ask the person for an off-host consent. */
-export const CONSENT_CAUSES: ReadonlySet<JobFailure> = new Set([
-  "consent_required",
-  "consent_revoked",
-  "consent_expired",
-]);
 
 /** What one movement shows of the jobs that hold it. */
 export type RowJobState =
@@ -192,7 +184,7 @@ export type JobNotice =
   /** The call did not answer. */
   | { kind: "failed"; code: LedgerFailureCode };
 
-export type JobAction = "cancel" | "retry" | "dismiss" | "authorise" | "apply";
+export type JobAction = "cancel" | "retry" | "dismiss" | "apply";
 
 /** What the person can ask a new job over: one movement or a selection. */
 export type EnqueueScope = Extract<
@@ -211,14 +203,7 @@ export type BackgroundTasks = {
   notices: ReadonlyMap<string, JobNotice>;
   /** The action on each job still in flight. */
   busy: ReadonlyMap<string, JobAction>;
-  act(
-    job: LedgerClassifyJobProjection,
-    action: Exclude<JobAction, "authorise">,
-  ): void;
-  authorise(
-    job: LedgerClassifyJobProjection,
-    scope: ClassificationConsentScope,
-  ): void;
+  act(job: LedgerClassifyJobProjection, action: JobAction): void;
   /** Asks for a new job over `movements` and starts its run; answers what
    * the ask came to, or null where the window no longer holds the
    * profile. */
@@ -248,7 +233,6 @@ const NOT_OFFERED: BackgroundTasks = {
   notices: new Map(),
   busy: new Map(),
   act: () => undefined,
-  authorise: () => undefined,
   enqueue: () => Promise.resolve(null),
   enqueueing: false,
   enqueueNotice: null,
@@ -600,10 +584,7 @@ export function useBackgroundTaskSource(
                 outcome: outcome.result.outcome,
               });
               // Movements asked again need a run to ask them.
-              if (
-                outcome.result.outcome === "retried" ||
-                outcome.result.outcome === "authorised"
-              )
+              if (outcome.result.outcome === "retried")
                 owner.startRun(job.job_id, false);
               return;
             }
@@ -633,10 +614,7 @@ export function useBackgroundTaskSource(
   );
 
   const act = useCallback(
-    (
-      job: LedgerClassifyJobProjection,
-      action: Exclude<JobAction, "authorise">,
-    ) => {
+    (job: LedgerClassifyJobProjection, action: JobAction) => {
       if (!ledger) return;
       const request = {
         job_id: job.job_id,
@@ -648,25 +626,6 @@ export function useBackgroundTaskSource(
           : action === "retry"
             ? ledger.submit("ledger.classify.job.retry", request)
             : ledger.submit("ledger.classify.job.dismiss", request),
-      );
-    },
-    [ledger, change],
-  );
-
-  const authorise = useCallback(
-    (job: LedgerClassifyJobProjection, scope: ClassificationConsentScope) => {
-      if (!ledger) return;
-      change(job, "authorise", () =>
-        ledger.submit("ledger.classify.job.authorise", {
-          job_id: job.job_id,
-          expected_revision: job.revision,
-          consent: {
-            scope,
-            provider_id: job.lane.provider_id,
-            connection: job.lane.transport,
-            model: job.lane.model,
-          },
-        }),
       );
     },
     [ledger, change],
@@ -785,7 +744,6 @@ export function useBackgroundTaskSource(
       notices,
       busy,
       act,
-      authorise,
       enqueue,
       enqueueing,
       enqueueNotice,
@@ -802,7 +760,6 @@ export function useBackgroundTaskSource(
     notices,
     busy,
     act,
-    authorise,
     enqueue,
     enqueueing,
     enqueueNotice,

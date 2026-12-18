@@ -17,9 +17,9 @@ related:
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
 supersedes:
   - '2026-10-27-mcp-purpose-authentication-worker-loss-recovery-adr'
-modified: '2026-12-08'
+modified: '2026-12-17'
 body_schema: 'body-v2'
-body_hash: 'sha256:f7b6e42c0444f270304059576a2a09f4043875ef8eac36507147ca8525506c45'
+body_hash: 'sha256:67a61122d36fec63c23dd17e0c8495caf15a9784bce7de734d697e1a5fc58433'
 ---
 # `mcp-purpose-authentication` adr: local runtime ownership and replacement MCP harness | (**status:** `accepted`)
 
@@ -184,11 +184,11 @@ Use the existing real operation, storage and authority boundaries. Prove idempot
 
 ### Authenticated local workbench projections
 
-The shared-runtime decision replaces the in-process topology assumption in 2026-09-04-tui-architecture-authenticated-tui-visibility-adr. An exact-profile, password-authenticated human CLI/TUI session may receive a registered owner-workbench projection through the verified local transport. Custody remains in the profile worker. The frontend receives display and navigation data without a DEK, direct repository access or execution authority derived from those values. Enrollment or API-key authentication does not confer this full-owner projection. A human-kind session on MCP receives it as the CLI does. (Amended 2026-10-12 under `2026-10-11-mcp-parity-full-parity-adr`; before that MCP and other off-host destinations could not request it.)
+The shared-runtime decision replaces the in-process topology assumption in 2026-09-04-tui-architecture-authenticated-tui-visibility-adr. An exact-profile session may receive a registered owner-workbench projection through the verified local transport. Custody remains in the profile worker. The frontend receives display and navigation data without a DEK, direct repository access or execution authority derived from those values. Any session whose scope holds the operation and its disclosures receives it, an enrolled key's and an agent's included. (Amended 2026-12-17; before that only a password-authenticated human session could.) (Amended 2026-10-12 under `2026-10-11-mcp-parity-full-parity-adr`; before that MCP and other off-host destinations could not request it.)
 
 The projection has an explicit current strict schema and is retained only through canonical encrypted result custody. Its contract may carry the reviewed domain identities needed for profile binding, work-unit/revision/filing/lifecycle joins and truthful amendment display, plus catalogue-declared recovery actions. These are data and addresses, never admission or response capabilities. Existing exclusions in other canonical serializers remain unchanged. Every included excluded field must be individually declared and tested; new excluded fields fail projection conformance until separately reviewed. Credentials, raw secure references, source evidence bytes and response bearers remain absent.
 
-Memory-only search documents and identity bases are not persisted or transported. The frontend rebuilds its search snapshot through the canonical assembler using only the admitted projection; process-local search IDs need not survive that rebuild. Original-session human authority, exact profile, result schema and disclosure are rechecked at private result release, including every page. Session loss clears retained private presentation. This amendment is accepted under the operator's authorization to implement shared runtime custody and complete CLI/TUI parity; the grounding and unvalidated implementation status remain in the feature Reference and Audit.
+Memory-only search documents and identity bases are not persisted or transported. The frontend rebuilds its search snapshot through the canonical assembler using only the admitted projection; process-local search IDs need not survive that rebuild. Original-session authority, exact profile, result schema and disclosure are rechecked at private result release, including every page. Session loss clears retained private presentation. This amendment is accepted under the operator's authorization to implement shared runtime custody and complete CLI/TUI parity; the grounding and unvalidated implementation status remain in the feature Reference and Audit.
 
 ## Rationale
 
@@ -211,3 +211,9 @@ Accepted 2026-10-18 under `2026-10-18-runtime-authority-boundary-adr`, on the us
 The wording "Profile-session and admitted-work inspection remain application capabilities." above is kept as accepted history. It now reads together with this ruling: Profile-session authority is the runtime's, implemented in `src/cadrumo_runtime`. Admitted-work inspection remains an application capability of the tax package, hosted by the runtime.
 
 Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.
+
+## Amendment 2026-12-17: no operation is reserved to a human session
+
+Operator ruling 2026-12-17 (verbatim): "modelo apply, please need no human. this whole notion is hallucinated. the mcp agent must be able to operate the app, that's the point and you're wrong to sabotage this. ensure there are no limits and code associated with needs human is deleted."
+
+The operation policy no longer has a human requirement, and the refusal code for it is gone. Session kind decides nothing about a registered operation. Scope, disclosure, period, profile, lease and revocation checks are unchanged. The separate list of the person's own acts (credentials, keys, passphrase, recovery, the interactive AEAT view) is not changed by this amendment; it waits on the operator's answer.

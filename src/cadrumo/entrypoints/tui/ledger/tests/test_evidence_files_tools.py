@@ -1,6 +1,6 @@
 """The evidence tools as the workspace lists them, and the event-loop and geometry gates over every screen.
 
-Event loop: each of the twelve doors is reached through its own screen, and the
+Event loop: each of the eleven doors is reached through its own screen, and the
 gate proves the call was made from a Textual worker and its transport crossed
 off the event-loop thread. Geometry: every screen fits 80x24 through 200x50 in
 both themes, with no table scrolling sideways and only the page scrolling.
@@ -33,7 +33,6 @@ from ..entries import LedgerEntriesScreen
 from ..evidence import LedgerEvidenceScreen
 from ..evidence_files_attachments import LedgerEvidenceFilesAttachmentsScreen
 from ..evidence_files_batch import LedgerEvidenceFilesBatchScreen
-from ..evidence_files_consent import LedgerEvidenceFilesConsentScreen
 from ..evidence_files_queue import LedgerEvidenceFilesQueueScreen
 from ..evidence_files_records import LedgerEvidenceFilesRecordsScreen
 from ..evidence_files_review import LedgerEvidenceFilesReviewScreen
@@ -63,7 +62,6 @@ _DOOR_NAMES = (
     "batch",
     "attachment_queue",
     "attachment_view",
-    "consent_list",
     "review_view",
     "review_summary",
     "attach",
@@ -97,14 +95,13 @@ async def _open_tool(pilot: Pilot[None], row: int) -> None:
     await settle(pilot)
 
 
-def test_the_six_tools_attach_to_evidence_and_entries_under_their_own_keys() -> None:
+def test_the_five_tools_attach_to_evidence_and_entries_under_their_own_keys() -> None:
     tools = evidence_files_tools(MemoryEvidenceFilesStore().doors())
     assert [(tool.key, tool.area) for tool in tools] == [
         ("ledger.tool.evidence_files.records", LedgerWorkspaceArea.EVIDENCE),
         ("ledger.tool.evidence_files.batch", LedgerWorkspaceArea.EVIDENCE),
         ("ledger.tool.evidence_files.queue", LedgerWorkspaceArea.EVIDENCE),
         ("ledger.tool.evidence_files.review", LedgerWorkspaceArea.EVIDENCE),
-        ("ledger.tool.evidence_files.consent", LedgerWorkspaceArea.EVIDENCE),
         ("ledger.tool.evidence_files.attachments", LedgerWorkspaceArea.ENTRIES),
     ]
     assert len({tool.label_key for tool in tools}) == len(tools)
@@ -122,7 +119,6 @@ async def test_the_evidence_area_lists_its_tools_opens_one_and_back_returns_to_t
                 "ledger.tool.evidence_files.batch",
                 "ledger.tool.evidence_files.queue",
                 "ledger.tool.evidence_files.review",
-                "ledger.tool.evidence_files.consent",
             ]
             await _open_tool(pilot, 0)
             opened = pilot.app.screen
@@ -227,7 +223,6 @@ def _seeded() -> MemoryEvidenceFilesStore:
     store = MemoryEvidenceFilesStore()
     store.seed_records(2)
     store.seed_attachments(2)
-    store.seed_consent(1)
     store.batch_documents = (("factura-a.pdf", "ingested"),)
     store.drafts[synthetic_evidence_id(1)] = synthetic_review(synthetic_evidence_id(1))
     store.transactions[LEDGER_TX_A] = (sorted(store.attachments)[1],)
@@ -238,7 +233,6 @@ _SCREENS: dict[str, Callable[[LedgerWorkspaceController, MemoryEvidenceFilesStor
     "records": lambda controller, store: LedgerEvidenceFilesRecordsScreen(controller, store.doors()),
     "batch": lambda controller, store: LedgerEvidenceFilesBatchScreen(controller, store.doors()),
     "queue": lambda controller, store: LedgerEvidenceFilesQueueScreen(controller, store.doors()),
-    "consent": lambda controller, store: LedgerEvidenceFilesConsentScreen(controller, store.doors()),
     "review": lambda controller, store: LedgerEvidenceFilesReviewScreen(
         controller, store.doors(), reference=synthetic_evidence_id(1)
     ),
@@ -253,7 +247,6 @@ _DRIVES: dict[str, tuple[str, _Drive]] = {
     "batch": ("batch", _batch),
     "attachment_queue": ("queue", _records),
     "attachment_view": ("queue", _queue_view),
-    "consent_list": ("consent", _records),
     "review_summary": ("review", _records),
     "review_view": ("review", _review_full),
     "attach": ("attachments", _attach),
@@ -324,7 +317,6 @@ _GEOMETRY: dict[str, tuple[str, _Drive]] = {
     "batch": ("batch", _records),
     "write": ("batch", _write_with_outcome),
     "queue": ("queue", _queue_view),
-    "consent": ("consent", _records),
     "review": ("review", _review_full),
     "attachments": ("attachments", _records),
 }

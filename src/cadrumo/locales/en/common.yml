@@ -331,7 +331,9 @@ aggregation:
         or correct the reference.
   per_modelo:
     errors:
-      unsupported_modelo: Unsupported modelo for per-modelo aggregation
+      unsupported_modelo: This sum only covers withholding, third-party operations
+        and foreign assets, and the requested modelo uses none of them. Its figures
+        come from calculating the declaration.
   prevision_social_contribution:
     errors:
       certificate_file_unreadable: The --certificate-file could not be read, or it
@@ -1677,14 +1679,6 @@ desktop:
       filed: Recorded as filed
       late: Late
       unknown: Unknown
-    support_above_ceiling: Years after {ceiling} are not supported, so this range
-      shows no dates. That does not mean nothing will be due.
-    support_below_floor: Years before {floor} are not supported, so this range shows
-      no dates. That does not mean nothing was due.
-    support_partial: Part of this range is outside the supported years, which start
-      at {floor}. That part shows no dates, which does not mean nothing is due.
-    support_partial_bounded: Part of this range is outside the supported years, {floor}
-      to {ceiling}. That part shows no dates, which does not mean nothing is due.
     support_projected: Dates for years after {horizon} are projected from the newest
       edition of the rules.
     suppressed: Not in your calendar
@@ -2894,14 +2888,10 @@ desktop:
       confirmed: Confirmed as invoice {number}
       confirmed_short: Confirmed
       confirmed_toast: Invoice {number} confirmed
-      consent_none: Nothing has left this computer to be read.
-      consent_note: Each read off this computer needs your acknowledgement and is
-        recorded before the document leaves. What was sent cannot be recalled.
       count: 'Documents: {count}'
       country: Counterparty country
       country_from_vat_prefix: From the VAT number's prefix
       currency_not_read: 'Not on the document: say which'
-      derived: Made from a read off this computer
       direction_disagrees: 'Imported as: {declared}. The document reads as: {suggested}.
         Choose which is right.'
       duplicate: 'Already in the catalogue: {number}'
@@ -2962,9 +2952,7 @@ desktop:
       media:
         image: Image
         pdf: PDF
-      more_derived: Show more readings made from them
       more_records: Show more evidence records
-      more_sent: Show more documents sent
       more_to_review: Show more documents to review
       no_default: There is no default
       no_movement: No movement settles it
@@ -2978,13 +2966,6 @@ desktop:
       not_sent: Not sent
       nothing_stated: Nothing stated
       nothing_to_review: Nothing to review
-      off_host:
-        agree: Send {file} to {provider} for this one read
-        body: '{file} goes to {provider}, off this computer, to be read. It is recorded
-          before it leaves.'
-        send: Send to {provider} and read
-        title: Read off this computer?
-        unrecallable: What is sent cannot be recalled.
       open_review: Open its reading
       origin:
         derived: Worked out
@@ -3005,12 +2986,9 @@ desktop:
       read_by: '{extractor} · {date}'
       read_failed: Could not read
       read_here: Read on this computer
-      read_off_host: Read off this computer…
       reader:
         available: Available
         host: Local model host
-        off_host: Reading off this computer
-        off_host_note: Only with your acknowledgement, each time
         unavailable: Not available
         version: Version {version}
       reading_changed: The reading changed. Review it again.
@@ -3053,7 +3031,6 @@ desktop:
         readers: Readers
         records: All evidence
         review: To review
-        sent: Sent off this computer
       tabs: Documents
       the_value: The correct value
       these_are: These documents are
@@ -6861,9 +6838,6 @@ ledger:
       claim_revision_absent: This changed since you opened it. Refresh and try again.
       claim_superseded_replay: This depreciation charge was already replaced by a
         correction and cannot be recorded again.
-      claim_year_beyond_registry: 'The form for tax year %{tax_year} isn''t available
-        yet: the depreciation charges can be recorded through %{last_admitted_year}.
-        The forecast for that year is an estimate.'
       claim_year_not_after_opening_year: 'A depreciation charge for %{claim_tax_year}
         cannot be recorded: the opening amount already covers the years through %{opening_tax_year}.'
       claims_exceed_amortizable_basis: The opening amount and the depreciation charges
@@ -7462,15 +7436,9 @@ live:
           filing.'
 llm:
   evidence:
-    consent:
-      binding_mismatch: 'Refused: the off-host acknowledgement for this invocation
-        was taken for a different document. Consent binds to the exact bytes it was
-        granted for, so it cannot be reused to send this one.'
-      dispatch_refused: 'Refused: this request reads a taxpayer document and would
-        send it to the off-host provider %{provider} without a per-invocation consent
-        acknowledgement.'
-      mint_refused: 'Refused: off-host reading of taxpayer evidence is not permitted
-        for this invocation.'
+    off_host_barred: 'Refused: this installation never sends taxpayer documents off
+      this computer, so %{provider} cannot read this one. Choose a model that runs
+      on this computer.'
 mcp:
   cli:
     credential_reference_help: the protected reference of a key the person issued
@@ -7534,10 +7502,11 @@ mcp:
       from that desktop sign-in. You cannot change this, and you never ask for a password,
       a key or any other secret
     modelo_not_in_support: modelo %{modelo} is not in the support matrix
-    person_act_remedy: Ask the person to do this in Cadrumo. Signing in or out, locking,
-      passwords, recovery, keys and their grants, and anything outside this profile
-      are the person's acts, and you never ask for a password, a key or any other
-      secret
+    person_act_remedy: 'Only the signed-in person can do this, in the Cadrumo desktop
+      app: entering or changing credentials and secrets, managing who can reach this
+      profile, acting in the live AEAT Sede, picking files in the desktop, writing
+      the profile archive and finishing the profile. Ask the person to do it there,
+      and never ask for a password, a key or any other secret'
     privilege_expansion_remedy: Cadrumo could not authorize this tool connection within
       its parent session. This does not mean the person is signed out. Ask them to
       restart the agent; if it persists, check Cadrumo's logs. Do not ask for credentials.
@@ -7702,8 +7671,9 @@ mcp:
         repeats that refusal token, and error_detail beside it carries what the operation
         recorded about why, which is the registered error code, the message key, the
         context and any precondition verdict the command line prints; when that verdict
-        names its recovery, recovery_action_id carries the action''s identifier. A
-        succeeded result whose verdicts name a recovery, such as a batch that refused
+        names its recovery, recovery_action_id carries the action''s identifier, and
+        recovery_operation_ids beside it the registered operations that carry it out.
+        A succeeded result whose verdicts name a recovery, such as a batch that refused
         some of its items, carries recovery_action_ids, each action once. A succeeded
         result that names exactly one transaction or invoice carries record: its view,
         ``params`` with select, and link, the ``cadrumo://view`` link that opens that
@@ -8657,23 +8627,6 @@ operation:
                     ``business_pct`` is the person''s own business share, in canonical
                     decimal text within 0..1, for a mixed classification; a model
                     proposes no share.'
-          authorise:
-            description: Allow a classification job to send its movements to an online
-              model.
-            name: Allow a classification job to use an online model
-            request:
-              model:
-                ClassificationConsentScope:
-                  summary: How long a person's off-host consent lasts.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'A person''s consent to read a job''s movements off this
-                    computer, for the lane they saw.
-
-
-                    ``scope`` is how long it lasts: this job only, the agent session,
-                    or until the person revokes it. The lane names what the person
-                    consented to; it must be the lane the agent reads with when the
-                    grant is recorded. ``connection`` is the lane''s transport.'
           cancel:
             description: Stop a classification job; movements not yet asked are cancelled.
             name: Cancel a classification job
@@ -8685,19 +8638,8 @@ operation:
             name: Ask for classification suggestions
             request:
               model:
-                ClassificationConsentScope:
-                  summary: How long a person's off-host consent lasts.
                 ClassificationJobScopeKind:
                   summary: What the person asked to classify.
-                LedgerClassifyJobConsentGrant:
-                  summary: 'A person''s consent to read a job''s movements off this
-                    computer, for the lane they saw.
-
-
-                    ``scope`` is how long it lasts: this job only, the agent session,
-                    or until the person revokes it. The lane names what the person
-                    consented to; it must be the lane the agent reads with when the
-                    grant is recorded. ``connection`` is the lane''s transport.'
           list:
             description: List this profile's latest classification jobs.
             name: Classification jobs
@@ -8707,9 +8649,6 @@ operation:
           retry:
             description: Ask again for every movement that failed or was interrupted.
             name: Retry a classification job
-          revoke-consent:
-            description: Withdraw the permission a classification job runs under.
-            name: Withdraw permission for an online model
           run:
             description: Work through a job's pending movements until none is left.
             name: Run a classification job
@@ -8837,31 +8776,10 @@ operation:
                   or received it (``RECEIVED``, a purchase).
               SupplyNature:
                 summary: What an operation supplies.
-        consent:
-          list:
-            description: List the permissions you gave to read documents with an online
-              model.
-            name: Document reading permissions
-            request:
-              model:
-                ConsentHistoryPart:
-                  summary: 'Which half of the history to list: the documents sent
-                    off this computer to be read, or the readings made from them.
-                    Without it, the documents sent are listed.'
-                PageCursor:
-                  summary: The cursor the previous page returned, to read the rows
-                    after it. Leave it out to start from the most recent row.
-                PageLimit:
-                  summary: How many rows to return at most, from 1 to 500. Without
-                    it, 50 are returned.
         extract:
           description: Read the facts of a stored document, optionally with an online
             model.
           name: Read a document
-          request:
-            model:
-              LLMProvider:
-                summary: The model transport used to read the document.
         list:
           description: List the supporting documents stored in this profile.
           name: Documents
@@ -10498,7 +10416,8 @@ operation:
               WithholdingRecipientTaxStatus:
                 summary: The recipient residence status relevant to the first supported
                   slice.
-        description: Add up your records into the figures a declaration needs.
+        description: Add up your withholding, third-party operation or foreign asset
+          records into the figures of their declaration.
         name: Total the inputs of a declaration
         request:
           model:
@@ -10548,7 +10467,9 @@ operation:
           description: List where each declaration box takes its value from.
           name: Declaration data sources
         resolve:
-          description: Work out the value of declaration boxes, with temporary changes.
+          description: Show where each declaration box takes its value from and the
+            value the last calculation gave it, and try temporary changes without
+            saving them.
           name: Work out declaration boxes
           request:
             model:
@@ -10558,8 +10479,8 @@ operation:
                 summary: Year and code without domain coercion hooks in a public operation
                   schema.
           typed:
-            description: Work out declaration box values with their sources, field
-              by field.
+            description: Show, field by field, the source and calculated value of
+              declaration boxes, and check your temporary changes without saving them.
             name: Work out declaration boxes in detail
             request:
               model:
@@ -11407,10 +11328,14 @@ operation:
           description: List the declarations you are working on.
           name: Declarations in progress
         m303_attestation:
-          description: State the Modelo 303 facts a period needs.
+          description: State that you are not exempt from the Modelo 390, which the
+            Modelo 303 of the year's last period asks.
           name: Modelo 303 attestation
           request:
             model:
+              M303Exonerado390ApplicabilityAssertion:
+                summary: 'Whether the exemption from the Modelo 390 applies: ``not_applicable``
+                  for a filer who files it.'
               PublicPeriod:
                 summary: Year and code without domain coercion hooks in a public operation
                   schema.
@@ -14439,31 +14364,14 @@ tui:
         captured: Captured
         date: Date
         document: Document
-        drafted: Drafted
         file: File
         invoice: Invoice
-        model: Model
         outcome: Outcome
-        provider: Provider
         reason: Reason
         record: Record
-        recorded: Recorded
         size: Bytes
-        stamp: Origin
         supplier: Supplier
-        surface: Purpose
-        transport: Transport
         type: Type
-      consent:
-        artefacts: Drafts made by a hosted reader
-        dispatches: Documents sent off this machine
-        no_artefacts: No hosted reader has drafted any document.
-        no_dispatches: No document has been sent off this machine to be read.
-        prompt: Which documents were sent off this machine to be read, when, and to
-          which reader. This history is read-only.
-        title: Consent history
-        unrecallable: A document already sent cannot be recalled from the reader it
-          was sent to.
       failed: The request was refused or could not be completed.
       field:
         invoice_date: Invoice date (YYYY-MM-DD)
@@ -14549,7 +14457,6 @@ tui:
       tool:
         attachments: Attachments
         batch: Add documents in bulk
-        consent: Consent history
         queue: Attachment queue
         records: Evidence records
         review: Evidence review

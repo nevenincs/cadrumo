@@ -24,8 +24,6 @@ from ....application.ledger.evidence_followup_contracts import (
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
 )
@@ -79,7 +77,6 @@ class LedgerEvidenceFilesDoorsV1:
     attachment_view: LedgerEvidenceFilesDoorV1[
         LedgerEvidenceAttachmentViewRequest, LedgerEvidenceAttachmentViewProjection
     ]
-    consent_list: LedgerEvidenceFilesDoorV1[LedgerEvidenceConsentListRequest, LedgerEvidenceConsentListProjection]
     review_view: LedgerEvidenceFilesDoorV1[LedgerEvidenceReviewViewRequest, LedgerEvidenceReviewViewProjection]
     review_summary: LedgerEvidenceFilesDoorV1[LedgerEvidenceReviewViewRequest, LedgerEvidenceReviewSummaryProjection]
     attach: LedgerEvidenceFilesDoorV1[LedgerAttachRequest, LedgerAttachmentOperationResult]
@@ -95,7 +92,6 @@ class LedgerEvidenceFilesDoorsV1:
             self.batch,
             self.attachment_queue,
             self.attachment_view,
-            self.consent_list,
             self.review_view,
             self.review_summary,
             self.attach,

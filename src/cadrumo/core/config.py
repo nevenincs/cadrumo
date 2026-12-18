@@ -645,30 +645,23 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
         ),
     )
 
-    # ── Off-host evidence reading: opt-in consent posture ───────────────────
-    # The two flags a cloud read of a taxpayer's document must clear before the
-    # per-invocation acknowledgement is even consulted. Both default to the
-    # refusing value, so a deployment that configures nothing at all cannot
-    # transmit evidence: the permitted flag is False and no acknowledgement can
-    # rescue a barred installation. They are settings rather than a runtime
-    # argument because the posture is a property of the DEPLOYMENT -- an
-    # operator's per-call acknowledgement narrows it and can never widen it
-    # (sensitive-financial-data-secure-storage-only).
+    # ── Off-host evidence reading: deployment posture ───────────────────────
+    # The bar is a property of the DEPLOYMENT: an installation that sets it never
+    # sends a document off this computer, whatever lane the agent reads with. The
+    # permitted flag governs the agent's conversation attachment releases.
     cadrumo_evidence_cloud_upload_permitted: bool = Field(
         default=False,
         description=(
-            "Whether this deployment permits reading taxpayer evidence at an off-host model at all. "
-            "Default off: every evidence read stays on the host. When True, an explicit per-invocation "
-            "operator acknowledgement is still required for each read, and an installation that bars "
-            "off-host reads stays barred."
+            "Whether this deployment permits the agent to send a conversation attachment to an off-host "
+            "model. Default off. An installation that bars off-host reads stays barred."
         ),
     )
     cadrumo_evidence_off_host_barred: bool = Field(
         default=False,
         description=(
             "Whether this installation bars off-host evidence reading outright. When True, an off-host evidence "
-            "read is categorically refused regardless of cadrumo_evidence_cloud_upload_permitted or any "
-            "per-invocation acknowledgement."
+            "read is categorically refused regardless of cadrumo_evidence_cloud_upload_permitted or the "
+            "lane the agent reads with."
         ),
     )
 

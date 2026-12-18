@@ -35,7 +35,7 @@ def run_modelo_m303_attestation(
         definition_id=MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID,
         subject_ref=request.subject_ref,
         result_type=ModeloWorkM303AttestationPublicResultV2,
-        request_version=2,
+        request_version=3,
         result_version=2,
         timeout=timeout,
     )

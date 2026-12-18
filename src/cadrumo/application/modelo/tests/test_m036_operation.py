@@ -335,7 +335,7 @@ def test_query_result_requires_exact_destination_complete_disclosure_and_all_per
 @pytest.mark.parametrize(
     "definition_id", [module.M036_READ_OPERATION_DEFINITION_ID, module.M036_RECORD_OPERATION_DEFINITION_ID]
 )
-def test_query_scope_and_api_authority_cannot_authorize_full_human_purposes(
+def test_query_scope_cannot_authorize_the_full_purposes_a_key_session_may_hold(
     subject: Subject, definition_id: str
 ) -> None:
     registry = _registry(subject)
@@ -343,7 +343,7 @@ def test_query_scope_and_api_authority_cannot_authorize_full_human_purposes(
     allowed = policy_decision(resolved, registry, disclosures=resolved.policy.disclosures, human=True)
     assert isinstance(allowed, AccessAllowed)
     automated = policy_decision(resolved, registry, disclosures=resolved.policy.disclosures)
-    assert isinstance(automated, AccessDenied) and automated.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+    assert isinstance(automated, AccessAllowed)
     query_only = policy_decision(
         resolved,
         registry,

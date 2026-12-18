@@ -65,7 +65,6 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.operator_action_enums import ActionEvidenceProvenance
 from ....core.provenance_stamp import build_provenance_stamp
 from ....core.tabular import NormalizedTable
-from .consent import EvidenceConsentToken
 from .errors import LLMValidationError
 from .models import LLMRequest
 from .preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
@@ -512,12 +511,9 @@ class SemanticColumnRoleMapper:
     verdict; nothing here substitutes another lane or model.
 
     The headers come from a taxpayer's own file, so the request is marked
-    evidence-derived. A lane whose catalogue entry reads off-host needs the
-    per-invocation consent token; a lane that stays on this computer needs
-    none.
+    evidence-derived.
 
     Args:
-        consent_token: The per-invocation consent an off-host lane needs.
         client: Injected client (dependency injection for callers holding one);
             default-constructed against the resolved settings otherwise.
         settings: Injected settings; defaults to ``load_settings()``.
@@ -528,11 +524,9 @@ class SemanticColumnRoleMapper:
         *,
         client: LLMClient | None = None,
         settings: Settings | None = None,
-        consent_token: EvidenceConsentToken | None = None,
     ) -> None:
-        """Build the mapper against settings and an optional consent token."""
+        """Build the mapper against settings."""
         resolved_settings = settings if settings is not None else load_settings()
-        self._consent_token = consent_token
         if client is None:
             # The provider transports load only when a mapping is actually requested.
             from .client import LLMClient
@@ -585,10 +579,8 @@ class SemanticColumnRoleMapper:
         **The evidence marker is stated, and it is stated True.** What crosses
         this seam is the file's schema -- the header labels a bank or a billing
         tool printed to name its own columns -- and never a cell value. Those
-        labels still come from a taxpayer's own file, so a mapping on a lane that
-        reads off-host rides behind the same per-invocation consent as every
-        other read of a taxpayer's document, and a lane that stays on this
-        computer is unaffected.
+        labels still come from a taxpayer's own file, so the request is marked as
+        evidence like every other read of a taxpayer's document.
         """
         return LLMRequest(
             prompt=build_column_role_mapping_prompt(headers),
@@ -596,7 +588,6 @@ class SemanticColumnRoleMapper:
             temperature=_MAPPING_TEMPERATURE,
             provider_override=LLMProvider.AGENT,
             evidence_derived=True,
-            consent_token=self._consent_token,
             model_role=ModelRole.COLUMN_ROLE_MAPPING,
             expects_json=True,
         )
@@ -639,7 +630,7 @@ def resolve_header_roles(
 
     A reader that could not be asked is reported, not declined: a model run
     the agent service refused -- no listed model for the role, an unavailable
-    lane, a model that is not installed, an off-host lane without consent --
+    lane, a model that is not installed --
     returns :class:`~application.ledger.column_roles.ColumnRoleReaderUnavailable`
     carrying the refusal's typed verdict. No other lane or model is tried.
     Only a model that answered and established nothing declines the headers

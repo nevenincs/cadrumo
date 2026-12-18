@@ -55,6 +55,7 @@ from ...application.modelo.work_filing_contracts import (
 from ...application.modelo.work_verification_contracts import ModeloWorkVerifyPublicResultV2, ModeloWorkVerifyRequest
 from ...application.operations.public_period import PublicPeriod
 from ...core.period import Period
+from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ...tests.persona_expectations import values_in_force
 from ...tests.persona_sections import filed_period_order
 from ...tests.persona_types import CalculatedReturns, FiledReturns, Persona, YearEnvelope
@@ -97,6 +98,7 @@ def _m303_evidence(
     attestation = ModeloWorkM303AttestationRequest(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         # Observed at noon of the first day the attestation admits: the day after the period closes.
         observed_at=datetime.combine(
             modelo_390_attestation_first_day(Period.from_year_and_code(year, period)), time(12), tzinfo=UTC

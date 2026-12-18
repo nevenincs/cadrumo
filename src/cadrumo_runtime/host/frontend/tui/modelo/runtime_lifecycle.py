@@ -69,6 +69,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from cadrumo.domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from cadrumo.entrypoints.tui.modelo.lifecycle import ModeloLifecycleActionUnavailableError, ModeloWorkspaceLifecycleDoor
 from cadrumo.entrypoints.tui.operations.controller_port import OperationControllerPort
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -133,6 +134,7 @@ async def admit_attestation(
     payload = ModeloWorkM303AttestationRequest(
         profile_id=client.profile_id,
         work_unit_id=work_unit_id,
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         observed_at=observed_at,
         actor=_ATTESTATION_ACTOR,
     )
@@ -153,7 +155,7 @@ async def admit_attestation(
             subject_ref=work_unit_id,
             request_schema=OperationSchemaIdentityV1.from_model(
                 schema_id=MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID + ".request",
-                schema_version=2,
+                schema_version=3,
                 model_type=ModeloWorkM303AttestationRequest,
             ),
             deadline=deadline,

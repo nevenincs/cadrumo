@@ -15,7 +15,6 @@ const SERVED_WORDS = JSON.parse(
 ) as {
   confirmation_block: Record<string, Record<string, string>>;
   draft_finding: Record<string, Record<string, string>>;
-  off_host_consent: Record<string, Record<string, string>>;
 };
 /** The sentences the backend serves for a confirmation block, by reason and
  * language. */
@@ -505,74 +504,23 @@ test("what is typed in one review is still there after looking at another docume
   ).toBeChecked();
 });
 
-test("a read off this computer needs its own acknowledgement every time", async ({
+test("a review offers no read off this computer and reads again here", async ({
   page: target,
 }) => {
   await openDocuments(target);
   await choose(target, DOMESTIKA);
-  const dialog = target.locator(".ledger-off-host");
-  await draft(target).locator(".ledger-draft-off-host").click();
-  await expect(dialog).toContainText(DOMESTIKA);
-  await expect(dialog).toContainText("AGENT");
-  const send = dialog.locator(".ledger-off-host-send");
-  await expect(send).toBeDisabled();
-  await dialog.locator(".ledger-off-host-agree").check();
-  await send.click();
-  await expect(dialog).toHaveCount(0);
   await expect(draft(target).locator(".ledger-draft-reread")).toBeEnabled();
-  // The next read asks again.
-  await draft(target).locator(".ledger-draft-off-host").click();
-  await expect(dialog.locator(".ledger-off-host-agree")).not.toBeChecked();
-  await target.keyboard.press("Escape");
-
-  await tab(target, "sent").click();
-  const sent = section(target).locator(".ledger-consent-dispatch");
-  await expect(sent).toHaveCount(2);
-  await expect(sent.filter({ hasText: DOMESTIKA })).toHaveCount(1);
-});
-
-test("a read off this computer is offered only while it is permitted, and a refusal says why", async ({
-  page: target,
-}) => {
-  await openDocuments(target);
-  await choose(target, DOMESTIKA);
-  const offHost = draft(target).locator(".ledger-draft-off-host");
-  await expect(offHost).toBeVisible();
-  // The deployment or the profile turns off-host reads off after the review
-  // was read: the read sent anyway is refused by the consent gate, and the
-  // window says the reason the backend served, not only that it was not done.
-  await target.evaluate(() =>
-    (
-      window as unknown as {
-        __scenarioDocuments: { closeOffHost(): void };
-      }
-    ).__scenarioDocuments.closeOffHost(),
+  await expect(draft(target).locator(".ledger-draft-off-host")).toHaveCount(0);
+  await draft(target).locator(".ledger-draft-reread").click();
+  await expect(draft(target).locator(".ledger-draft-reread")).toBeEnabled();
+  const sent = await target.evaluate(() =>
+    window.__scenarioLedger!.requests("ledger.evidence.extract"),
   );
-  await offHost.click();
-  const dialog = target.locator(".ledger-off-host");
-  await dialog.locator(".ledger-off-host-agree").check();
-  await dialog.locator(".ledger-off-host-send").click();
-  await expect(dialog).toHaveCount(0);
-  const refused = draft(target)
-    .getByRole("alert")
-    .filter({
-      hasText: label("desktop.ledger.documents.not_done"),
-    });
-  await expect(refused.locator(".ledger-draft-refusal")).toHaveText(
-    SERVED_WORDS.off_host_consent.mint_refused!.en!,
-  );
-  // Nothing left this computer.
-  await tab(target, "sent").click();
-  await expect(section(target).locator(".ledger-consent-dispatch")).toHaveCount(
-    1,
-  );
-
-  // Read again, the review no longer offers a read off this computer.
-  await tab(target, "review").click();
-  await choose(target, ARROYO);
-  await choose(target, DOMESTIKA);
-  await expect(draft(target).locator(".ledger-draft-reread")).toBeVisible();
-  await expect(offHost).toHaveCount(0);
+  expect(sent.length).toBeGreaterThan(0);
+  for (const request of sent) {
+    expect(request).not.toHaveProperty("off_host_provider");
+    expect(request).not.toHaveProperty("acknowledge_off_host");
+  }
 });
 
 test("folder intake asks for a direction and says each document's outcome", async ({
@@ -696,7 +644,6 @@ for (const scheme of ["light", "dark"] as const)
       "records",
       "attachments",
       "folder",
-      "sent",
       "readers",
     ]) {
       await tab(target, name).click();

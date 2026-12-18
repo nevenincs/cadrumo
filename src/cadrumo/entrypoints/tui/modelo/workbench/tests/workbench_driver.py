@@ -69,6 +69,7 @@ from ......application.operations.models import OperationId, OperationRequest, O
 from ......core.i18n.render import tr
 from ......core.modelo_export_artefact import ModeloExportArtefact
 from ......core.operations import OperationTerminalCondition
+from ......domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ......domain.modelos.verification_report import (
     ModeloVerificationFindingSeverity,
     VerificationCompletenessStatus,
@@ -224,7 +225,11 @@ def _m303_admission(
 
     def admit(observed_at: datetime) -> M303Exonerado390ApplicabilityAttestationAdmission:
         request = ModeloWorkM303AttestationRequest(
-            profile_id=world.profile_id, work_unit_id=work_unit_id, observed_at=observed_at, actor=PERSONA_ACTOR
+            profile_id=world.profile_id,
+            work_unit_id=work_unit_id,
+            asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
+            observed_at=observed_at,
+            actor=PERSONA_ACTOR,
         )
         attested = run_operation(
             world,

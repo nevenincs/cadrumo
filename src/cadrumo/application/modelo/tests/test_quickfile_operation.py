@@ -121,7 +121,7 @@ def test_real_registry_compiles_complete_secure_human_schema() -> None:
 
 
 @pytest.mark.parametrize("missing", [DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES, None])
-def test_result_actual_policy_requires_human_exact_destination_and_both_categories(
+def test_result_actual_policy_requires_exact_destination_and_both_categories(
     authority_operation: PinnedAuthorityOperation,
     tmp_path: Path,
     missing: DisclosureCategory | None,
@@ -154,7 +154,7 @@ def test_result_actual_policy_requires_human_exact_destination_and_both_categori
     assert resolved.policy.definition_contract_digest == registration.contract.definition_contract_digest
     assert resolved.request.periods == frozenset({_request(tmp_path).period.to_period()})
     if missing is None:
-        assert isinstance(policy_decision(resolved, registry, disclosures=disclosures), AccessDenied)
+        assert isinstance(policy_decision(resolved, registry, disclosures=disclosures), AccessAllowed)
         wrong_destination = frozenset(row.model_copy(update={"destination_id": uuid4()}) for row in disclosures)
         assert isinstance(policy_decision(resolved, registry, disclosures=wrong_destination, human=True), AccessDenied)
 

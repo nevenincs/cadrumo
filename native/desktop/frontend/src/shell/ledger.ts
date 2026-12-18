@@ -12,14 +12,12 @@ import type { LedgerProrrataContracts } from "./ledgerProrrataContract";
 import type { LedgerReadContracts } from "./ledgerReadContract";
 import type {
   OperationNextStepV1,
-  OperationOffHostConsentRemedyV1,
   LedgerEvidenceAttachmentQueueProjection,
   LedgerEvidenceAttachmentViewWindowRequest,
   LedgerEvidenceAttachmentViewProjection,
   LedgerEvidenceAddWindowRequest,
   LedgerEvidenceBatchWindowRequest,
   LedgerEvidenceBatchProjection,
-  LedgerEvidenceConsentListProjection,
   LedgerEvidenceListProjection,
   LedgerEvidencePageWindowRequest,
   LedgerEvidencePageProjection,
@@ -240,14 +238,12 @@ export const LEDGER_DEFINITIONS = [
   "ledger.classify.bulk",
   "ledger.classify.iva-derive",
   "ledger.classify.job.apply",
-  "ledger.classify.job.authorise",
   "ledger.classify.job.cancel",
   "ledger.classify.job.dismiss",
   "ledger.classify.job.enqueue",
   "ledger.classify.job.list",
   "ledger.classify.job.read",
   "ledger.classify.job.retry",
-  "ledger.classify.job.revoke-consent",
   "ledger.classify.job.run",
   "ledger.classify.review",
   "ledger.classify.single",
@@ -259,7 +255,6 @@ export const LEDGER_DEFINITIONS = [
   "ledger.evidence.attachment_view",
   "ledger.evidence.batch",
   "ledger.evidence.confirm",
-  "ledger.evidence.consent.list",
   "ledger.evidence.extract",
   "ledger.evidence.list",
   "ledger.evidence.page",
@@ -628,33 +623,6 @@ function servedStep(step: unknown): OperationNextStepV1 | null {
     return { kind: "choose_reading_model", words };
   if (served.kind === "sign_in_google")
     return { kind: "sign_in_google", words };
-  if (served.kind === "resolve_off_host_consent") {
-    const remedies = Array.isArray(served.remedies)
-      ? served.remedies.flatMap(
-          (remedy: unknown): OperationOffHostConsentRemedyV1[] => {
-            const found = remedy as Record<string, unknown> | null;
-            return found &&
-              (found.kind === "authorise_off_host" ||
-                found.kind === "switch_to_local_lane") &&
-              typeof found.words === "string" &&
-              found.words !== "" &&
-              typeof found.unavailable_words === "string" &&
-              found.unavailable_words !== ""
-              ? [
-                  {
-                    kind: found.kind,
-                    words: found.words,
-                    unavailable_words: found.unavailable_words,
-                  },
-                ]
-              : [];
-          },
-        )
-      : [];
-    return remedies.length === 0
-      ? null
-      : { kind: "resolve_off_host_consent", words, remedies };
-  }
   return null;
 }
 
@@ -821,10 +789,6 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.evidence.attachment_view": LedgerEvidenceAttachmentViewWindowRequest;
   "ledger.evidence.page": LedgerEvidencePageWindowRequest;
   "ledger.evidence.probe": LedgerEvidenceProbeWindowRequest;
-  "ledger.evidence.consent.list": Omit<
-    LedgerDocumentContracts["ledger.evidence.consent.list"]["request"],
-    "profile_id"
-  >;
   "ledger.evidence.verify": LedgerEvidenceVerifyWindowRequest;
   "ledger.link": LedgerLinkWindowRequest;
   "ledger.unlink": LedgerUnlinkWindowRequest;
@@ -1007,7 +971,6 @@ export interface LedgerResults extends LedgerClassifyJobResults {
   "ledger.evidence.attachment_view": LedgerEvidenceAttachmentViewProjection;
   "ledger.evidence.page": LedgerEvidencePageProjection;
   "ledger.evidence.probe": LedgerEvidenceProbeProjection;
-  "ledger.evidence.consent.list": LedgerEvidenceConsentListProjection;
   "ledger.evidence.verify": LedgerEvidenceVerifyProjection;
   "ledger.link": LedgerLinkOperationResult;
   "ledger.unlink": LedgerUnlinkResult;

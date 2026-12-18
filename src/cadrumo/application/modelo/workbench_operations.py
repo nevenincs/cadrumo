@@ -2,11 +2,12 @@
 
 The workbench screen holds no repository, registry or custody. Every read it
 needs runs here, inside the profile worker under the pinned authority, as a
-recorded read-only operation whose typed result only a password-authenticated
-human session may receive, on any frontend:
+recorded read-only operation open to every admitted session, an agent's
+included, within its scope:
 
 - ``modelo.work.form`` reads the editor form, admitting the edit baseline the
-  session's parses and applies are judged against;
+  session's parses and applies are judged against. The baseline is computed for
+  the answer and stored nowhere;
 - ``modelo.work.filing_state`` reads only what exporting and recording the
   filing rest on, from the same form and builders, admitting no baseline;
 - ``modelo.work.casilla_help`` assembles one casilla's help;
@@ -55,8 +56,8 @@ from ...domain.calculations.registry.governed_fact_scope import validating_gover
 from ...domain.calculations.registry.tax_id_format import runtime_tax_id_format
 from ..operations.access_port import OperationAccessResolver
 from ..operations.access_resolution import (
-    COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
     OBSERVATION_DISCLOSING_ACTIONS,
+    OPERATION_LIFECYCLE_ACTIONS,
     OperationAccessContext,
     ResolvedOperationAccess,
     operation_disclosures,
@@ -1137,7 +1138,10 @@ def _addressed_work_unit(request: OperationRequest[BaseModel], context: Operatio
 
 
 def compose_modelo_workbench_access(ports_factory: ActiveWorkLifecyclePortsFactory) -> OperationAccessResolver:
-    """Scope every workbench read to the persisted declaration it addresses and to a live human session."""
+    """Scope every workbench read to the persisted declaration it addresses.
+
+    None of them commits, so none holds the commit door.
+    """
 
     def resolve(request: OperationRequest[BaseModel], context: OperationAccessContext, /) -> ResolvedOperationAccess:
         work_unit_id = _addressed_work_unit(request, context)
@@ -1167,7 +1171,7 @@ def compose_modelo_workbench_access(ports_factory: ActiveWorkLifecyclePortsFacto
             policy=OperationAccessPolicy(
                 definition_id=request.definition_id,
                 definition_contract_digest=context.contract.definition_contract_digest,
-                actions=COMMITTING_OPERATION_LIFECYCLE_ACTIONS,
+                actions=OPERATION_LIFECYCLE_ACTIONS,
                 disclosures=disclosures,
                 periods=periods,
                 allow_period_independent=False,
@@ -1175,7 +1179,6 @@ def compose_modelo_workbench_access(ports_factory: ActiveWorkLifecyclePortsFacto
                 published_authority=context.published_authority,
                 provider=Availability.NOT_REQUIRED,
                 transaction_authority_required=False,
-                requires_human=True,
             ),
         )
 

@@ -25,7 +25,6 @@ from ...adapters.outbound.aeat.sede.observation_store import FiledDeclaracionObs
 from ...adapters.outbound.google import session_store as google_session_store
 from ...adapters.outbound.google.tests import session_records as google_session_records
 from ...adapters.persistence.llm.cache import LLMCache
-from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.llm.run_records import LLMRunRecorder
 from ...adapters.persistence.llm.usage import UsageRecorder
 from ...adapters.persistence.profile.apoderado import build_apoderado_config_repository
@@ -201,7 +200,6 @@ with bundled_indexed_authority().operation() as operation:
         ("llm_cache_stats", lambda: LLMCache(root_dir=Path("runtime-cache")).stats()),
         ("llm_usage_load", lambda: UsageRecorder(root_dir=Path("runtime-usage")).load_records()),
         ("llm_run_telemetry", lambda: LLMRunRecorder(root_dir=Path("runtime-run-record")).load_records()),
-        ("llm_consent_ledger", lambda: EvidenceConsentLedger().load_entries()),
         (
             "sede_artefact",
             lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_artefact(

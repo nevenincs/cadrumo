@@ -59,7 +59,7 @@ from ...domain.modelos.protocols import (
     CalculationRevisionCatalogueRepositoryProtocol,
     ModeloRecordCatalogueRepositoryProtocol,
 )
-from ...domain.modelos.work_unit import WorkUnit
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..aggregation.source_mesh import CalculationSourceContext, CalculationSourceProvenance, CalculationSourceResolution
 from .revision_carry_gate import revision_carry_outcome
@@ -292,7 +292,8 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
             item
             for item in self._work_unit_repository.load().values()
             if (
-                item.bucket_id == target.bucket_id
+                item.state is not WorkUnitState.DESCARTADO
+                and item.bucket_id == target.bucket_id
                 and item.modelo == requirement.source_modelo
                 and item.filing_year == target.filing_year
                 and item.period == expected_period

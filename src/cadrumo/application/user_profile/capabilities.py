@@ -13,13 +13,7 @@ gate routes through it.
 
 ``cloud_evidence_upload`` is the one capability carrying an absolute
 safety-floor bar: the installation's off-host bar refuses it regardless of any
-profile opt-in, so a barred installation never transmits a document. It is also the standing
-ELIGIBILITY bar for the off-host evidence read — a layer above the
-per-invocation acknowledgement — and
-:func:`cloud_evidence_upload_eligible_for_active_profile` is the single
-production reading of it that every consent-offering surface must route
-through. While the bar is off, :func:`~llm.mint_evidence_consent_token` refuses,
-so no surface can offer a gate that could succeed.
+profile opt-in, so a barred installation never transmits a document.
 """
 
 from __future__ import annotations
@@ -45,7 +39,6 @@ if TYPE_CHECKING:
 __all__ = [
     "CapabilityDecision",
     "CapabilitySource",
-    "cloud_evidence_upload_eligible_for_active_profile",
     "resolve_active_capability",
     "resolve_capability",
     "resolve_capability_from_values",
@@ -142,7 +135,7 @@ def resolve_capability_from_values(
         )
     # llm_vision / google_export: profile fact, else the conservative default. No
     # safety-floor bar: llm_vision does not decide where a read runs (an off-host
-    # read is gated by cloud_evidence_upload and consent), and google export is
+    # read is barred only by the installation's off-host bar), and google export is
     # non-sensitive.
     fact = parse_bool_fact(profile_values.get(capability.schema_path))
     if fact is not None:
@@ -180,37 +173,6 @@ def resolve_active_capability(
     resolved_settings = settings if settings is not None else load_settings()
     record = _active_profile_record(operation=operation)
     return resolve_capability(capability, profile_record=record, settings=resolved_settings)
-
-
-def cloud_evidence_upload_eligible_for_active_profile(
-    *, operation: PinnedAuthorityOperation, settings: Settings | None = None
-) -> bool:
-    """Whether the active profile is eligible to be OFFERED the off-host consent gate.
-
-    The standing per-profile bar, distinct from the per-invocation
-    acknowledgement it sits above: eligibility asks "may this profile ever be
-    asked", the acknowledgement asks "does the operator agree to this one read".
-    Default off (:attr:`~core.capabilities.ServiceCapability.CLOUD_EVIDENCE_UPLOAD` is the one
-    capability defaulting off) and barred outright by the installation's off-host bar, so the answer here is
-    ``False`` on an untouched deployment.
-
-    This is the SINGLE production reading of the bar. Every surface that would
-    offer the operator an off-host acknowledgement passes this function's result
-    into :func:`~llm.mint_evidence_consent_token`, which refuses when it is
-    ``False`` — so "the gate is never offered while the bar is off" is a property
-    of the minting path rather than of each surface remembering to hide a prompt.
-    A surface that skipped the check would still be unable to obtain a token.
-
-    Args:
-        operation: The caller's pinned authority operation for profile reads.
-        settings: Optional resolved settings override; loaded when omitted.
-
-    Returns:
-        ``True`` only when the profile's resolved capability posture permits it.
-    """
-    return resolve_active_capability(
-        ServiceCapability.CLOUD_EVIDENCE_UPLOAD, operation=operation, settings=settings
-    ).enabled
 
 
 def _active_profile_record(*, operation: PinnedAuthorityOperation) -> UserProfileRecord | None:

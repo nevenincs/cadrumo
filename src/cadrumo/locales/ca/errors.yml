@@ -1728,8 +1728,6 @@ errors:
       caducat. Concedeix l'accés de nou en persona i torna-ho a provar.
     profile_access_grant_inactive: L'autorització d'accés d'aquesta sol·licitud no
       és activa. Concedeix l'accés de nou en persona i torna-ho a provar.
-    profile_access_human_authority_required: Aquesta operació l'ha de fer una persona,
-      no una automatització. Fes-la tu i torna-ho a provar.
     profile_access_key_expired: La clau d'accés d'aquesta sol·licitud ha caducat.
       Emet una clau nova en persona i torna-ho a provar.
     profile_access_key_inactive: La clau d'accés d'aquesta sol·licitud no és activa.
@@ -1748,9 +1746,10 @@ errors:
       ja no és vàlid, per això s'ha rebutjat.
     profile_access_period_denied: El teu accés actual no cobreix aquest període, per
       això s'ha rebutjat la sol·licitud.
-    profile_access_person_act_required: 'Aquest acte és només teu: iniciar la sessió,
-      les sessions, les claus, els secrets i la feina fora del perfil no es poden
-      delegar. Fes-ho en persona.'
+    profile_access_person_act_required: Només ho pots fer tu, a l'aplicació d'escriptori
+      de Cadrumo. Introduir o canviar credencials i secrets, gestionar qui pot accedir
+      al teu perfil, actuar a la Sede de l'AEAT en directe, triar fitxers a l'escriptori,
+      escriure l'arxiu del teu perfil i acabar el teu perfil no ho fa mai cap agent.
     profile_access_privilege_expansion: Aquesta sol·licitud demana més accés del concedit,
       per això s'ha rebutjat.
     profile_access_profile_locked: El perfil està bloquejat. Torna a iniciar la sessió
@@ -1935,8 +1934,9 @@ errors:
       de categoria o de perfil. Classifica la transacció abans d'agregar.
     refused_financial_aggregation_missing_classification: Encara hi ha transaccions
       del període sense classificar. Classifica-les totes abans d'agregar.
-    refused_financial_aggregation_unsupported_modelo: No hi ha cap contracte d'agregació
-      disponible per al model sol·licitat.
+    refused_financial_aggregation_unsupported_modelo: Aquesta suma només reuneix retencions,
+      operacions amb tercers i béns a l'estranger, i el model demanat no en fa servir
+      cap. Per obtenir-ne les xifres, calcula la declaració.
     refused_financial_bank_statement_parse: L'anàlisi de l'extracte bancari financer
       ha fallat.
     refused_financial_ledger_no_active_bucket: L'operació del llibre necessita un
@@ -1996,15 +1996,11 @@ errors:
     refused_iva_wallet_reconciliation_invariant: Les entrades de conciliació de la
       cartera IVA incompleixen un invariant obligatori. Comprova la configuració d'antiguitat
       de la cartera i torna-ho a intentar.
-    refused_ledger_classification_job_consent_not_needed: Aquest model llegeix en
-      aquest equip, així que no cal ni es registra cap consentiment per llegir fora
-      de l'equip.
     refused_ledger_classification_job_empty_scope: La sol·licitud no inclou cap moviment
       per classificar, així que no s'ha posat res a la cua.
     refused_ledger_classification_job_lane_changed: L'agent ara llegeix amb un model
       diferent del que té assignat aquesta tasca de classificació, així que no s'ha
-      llegit res. Torna a posar els moviments a la cua o permet les lectures fora
-      de l'equip de la tasca per al model amb què llegeix ara l'agent.
+      llegit res. Torna a posar els moviments a la cua.
     refused_ledger_classification_job_movement_unknown: Alguns dels moviments indicats
       no són al llibre d'aquest perfil, així que no s'ha posat res a la cua.
     refused_ledger_classification_job_nothing_to_retry: La tasca de classificació
@@ -2080,14 +2076,15 @@ errors:
       amb l'identificador indicat.
     refused_llm_config: La configuració del client de model de llenguatge no és vàlida
       o està incompleta.
-    refused_llm_consent: S'ha rebutjat la lectura del document fora de l'equip perquè
-      no s'ha atorgat el consentiment per a la transmissió externa.
     refused_llm_contention: El model amb què llegeix Cadrumo no hi cap ara mateix
       a la memòria lliure d'aquest equip.
     refused_llm_model_cannot_read_images: El model que has triat no pot llegir imatges.
       Tria un model que pugui llegir imatges i torna-ho a provar.
     refused_llm_no_model_selected: No has triat cap model per llegir. Tria'n un i
       torna-ho a provar.
+    refused_llm_off_host_barred: Aquesta instal·lació mai no envia documents fora
+      d'aquest equip, així que aquest document no s'ha llegit. Tria un model que s'executi
+      al teu equip.
     refused_llm_validation: Un objecte del model de llenguatge no ha superat la validació.
     refused_modelo_100_borrador_binding: Els valors de l'esborrany del Model 100 no
       es poden fer servir per al càlcul.

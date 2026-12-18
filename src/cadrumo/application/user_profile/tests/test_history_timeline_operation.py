@@ -205,7 +205,6 @@ def test_every_frontend_is_admitted_to_either_read_alike_for_either_kind_of_sess
         assert access.request.period_independent and access.policy.requires_all_periods
         # A session under the person's sign-in and one under an enrolled key differ
         # in kind alone, and only a human-only policy tells the two apart.
-        assert access.policy.requires_human is False
         assert AccessAction.COMMIT not in access.policy.actions
         assert access.policy.actions == admitted[OperationFrontendProjection.CLI].policy.actions
         released = resolve_operation_access(

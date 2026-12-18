@@ -1,11 +1,10 @@
 """Every production request states its evidence posture; none inherits it from a default.
 
-The off-host consent gate's first line reads
+The installation's off-host bar's first line reads
 ``if not request.evidence_derived or not lane.reads_off_host``,
 so ``evidence_derived`` is the whole load-bearing bit: an unmarked request is
-dispatched to a hosted lane with no consent token AND -- because the gate
-returns before the ledger append -- with no record, leaving it invisible to the
-withdrawal survey that tells an operator what left their machine.
+dispatched to a hosted lane even in an installation that bars sending taxpayer
+evidence off this computer.
 
 The field defaults to ``False``, which is the right default for a model whose
 callers are mostly not evidence readers. But a default means a builder that
@@ -123,7 +122,7 @@ def test_the_requests_declaring_no_evidence_are_exactly_the_enrolled_ones() -> N
     unenrolled = sorted(declaring_false - _BUILDERS_DECLARING_NO_EVIDENCE.keys())
     assert unenrolled == [], (
         f"these builders declare {_MARKER}=False without an enrolled reason: {unenrolled}. Off-host "
-        "dispatch of an unmarked request crosses no consent gate and leaves no ledger entry, so the "
+        "dispatch of an unmarked request crosses no off-host bar, so the "
         "judgement that its content is not taxpayer evidence belongs in this file where it is read."
     )
 
@@ -137,7 +136,7 @@ def test_the_requests_declaring_no_evidence_are_exactly_the_enrolled_ones() -> N
 def test_the_column_role_prompt_has_no_channel_for_a_cell_value() -> None:
     """The mapper sends a file's header labels and never a cell value.
 
-    Its requests still ride behind the evidence consent gate off-host, because
+    Its requests still ride behind the installation's off-host bar, because
     the labels come from a taxpayer's own file. What keeps a cell value out of
     the prompt at all is that the compiler accepts headers and nothing else; a
     second parameter carrying rows would change what the mapper can disclose,

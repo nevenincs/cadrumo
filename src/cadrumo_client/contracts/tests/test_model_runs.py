@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from ..model_runs import (
     MODEL_RUN_MAX_BODY_BYTES,
     ModelRunBody,
-    ModelRunConsentBinding,
     ModelRunFetched,
     ModelRunHeader,
     ModelRunLane,
@@ -53,7 +52,7 @@ def test_an_outcome_carries_exactly_one_answer_and_text_only_after_a_served_run(
 def test_the_three_well_formed_outcomes_are_accepted() -> None:
     assert ModelRunOutcome(lane=_LANE).lane == _LANE
     assert ModelRunOutcome(served=_SERVED, text_byte_count=4).text_byte_count == 4
-    assert ModelRunOutcome(refusal=ModelRunRefusalCode.CONSENT_MISSING).refusal is ModelRunRefusalCode.CONSENT_MISSING
+    assert ModelRunOutcome(refusal=ModelRunRefusalCode.NO_SELECTION).refusal is ModelRunRefusalCode.NO_SELECTION
 
 
 def _fetched(
@@ -106,32 +105,13 @@ def test_a_task_kind_outside_the_agents_vocabulary_is_refused() -> None:
         ModelRunHeader.model_validate({"role": "text_extraction", "task_kind": "summary", "deadline_seconds": 10})
 
 
-def test_consent_matches_its_own_lane_and_no_other() -> None:
-    consent = ModelRunConsentBinding(
-        evidence_content_address="a" * 64, provider_id="example", transport="cli", model="example-model-1"
-    )
-    assert consent.matches(_LANE)
-    assert not consent.matches(_LANE.model_copy(update={"transport": "api"}))
-    assert not consent.matches(_LANE.model_copy(update={"model": "example-model-2"}))
-
-
-def test_an_off_host_lane_admits_only_a_run_consented_for_it_and_an_on_host_lane_needs_none() -> None:
-    consent = ModelRunConsentBinding(
-        evidence_content_address="a" * 64, provider_id="example", transport="cli", model="example-model-1"
-    )
-    on_host = _LANE.model_copy(update={"reads_off_host": False})
-    unconsented = ModelRunHeader(role="text_extraction", deadline_seconds=30)
-    consented = ModelRunHeader(role="text_extraction", deadline_seconds=30, consent=consent)
-    elsewhere = ModelRunHeader(
-        role="text_extraction",
-        deadline_seconds=30,
-        consent=consent.model_copy(update={"model": "example-model-2"}),
-    )
-
-    assert (unconsented.consent_admits(_LANE), consented.consent_admits(_LANE)) == (False, True)
-    assert not elsewhere.consent_admits(_LANE)
-    assert unconsented.consent_admits(on_host)
-    assert not elsewhere.consent_admits(on_host)
+def test_a_header_carries_no_grant_and_one_that_names_one_is_refused() -> None:
+    assert "consent" not in ModelRunHeader.model_fields
+    with pytest.raises(ValidationError):
+        ModelRunHeader.model_validate(
+            {"role": "text_extraction", "deadline_seconds": 30, "consent": {"evidence_content_address": "a" * 64}}
+        )
+    assert "consent_missing" not in {code.value for code in ModelRunRefusalCode}
 
 
 def test_a_body_round_trips_and_one_beyond_its_bound_is_refused() -> None:
@@ -177,10 +157,8 @@ _AGENT_PROVIDER_ID_LENGTH = 64
 def test_a_lane_carries_a_provider_id_as_long_as_the_agent_allows_and_refuses_one_longer() -> None:
     longest = "p" * _AGENT_PROVIDER_ID_LENGTH
 
-    for model in (ModelRunLane, ModelRunServed, ModelRunConsentBinding):
+    for model in (ModelRunLane, ModelRunServed):
         fields = _SERVED.model_dump() if model is ModelRunServed else _LANE.model_dump()
-        if model is ModelRunConsentBinding:
-            fields = {"evidence_content_address": "a" * 64, **{key: fields[key] for key in ("transport", "model")}}
         assert model.model_validate({**fields, "provider_id": longest}).provider_id == longest
         with pytest.raises(ValidationError):
             model.model_validate({**fields, "provider_id": longest + "p"})

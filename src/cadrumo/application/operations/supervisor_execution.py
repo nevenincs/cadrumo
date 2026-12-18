@@ -136,7 +136,10 @@ async def _stored_error_detail(
         if detail is None:
             return None
         return await operands.put(detail, written_at=written_at)
-    except Exception:
+    except Exception as fault:
+        _log.warning(
+            "operation error detail not stored definition=%s exception_type=%s", definition_id, type(fault).__name__
+        )
         return None
 
 

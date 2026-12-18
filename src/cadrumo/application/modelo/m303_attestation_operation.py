@@ -71,8 +71,10 @@ MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID = "modelo.work.m303_attesta
 
 
 class ModeloWorkM303AttestationRequest(CredentialFreeOperationRequest):
-    """Exact profile and one explicit work-unit or period target.
+    """Exact profile, one explicit work-unit or period target, and the answer being attested.
 
+    ``asserted_value`` states whether the exemption from the Modelo 390 applies.
+    It has no default, because leaving it out never implies an answer.
     ``actor`` is recorded as sent for a person's session. An automation's session is
     recorded under its own session label, whatever the request carries.
     """
@@ -82,6 +84,7 @@ class ModeloWorkM303AttestationRequest(CredentialFreeOperationRequest):
     profile_id: UUID
     work_unit_id: WorkUnitId | None = None
     period: PublicPeriod | None = None
+    asserted_value: M303Exonerado390ApplicabilityAssertion
     observed_at: datetime
     actor: str = Field(min_length=1, max_length=128)
 
@@ -184,7 +187,7 @@ class ModeloWorkM303AttestationExecutor:
                 request=M303Exonerado390ApplicabilityAttestationRequest(
                     filing_year=period.filing_year,
                     period=period,
-                    asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
+                    asserted_value=payload.asserted_value,
                     observed_at=payload.observed_at,
                 ),
                 operation=context.authority_operation,
@@ -267,12 +270,12 @@ def build_modelo_work_m303_attestation_definition(
 def build_modelo_work_m303_attestation_registration(
     definition: OperationDefinition, *, access_resolver: OperationAccessResolver | None = None
 ) -> OperationPublicDefinitionRegistrationV1:
-    """Bind schema version two and the composition-owned exact target."""
+    """Bind the public schemas and the composition-owned exact target."""
     return OperationPublicDefinitionRegistrationV1.compose(
         definition=definition,
         request_schema=OperationSchemaBindingV1.bind(
             schema_id=definition.definition_id + ".request",
-            schema_version=2,
+            schema_version=3,
             model_type=ModeloWorkM303AttestationRequest,
         ),
         result_schema=OperationSchemaBindingV1.bind(

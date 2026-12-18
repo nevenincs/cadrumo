@@ -2,8 +2,7 @@
 
 The prorrata register, capital-goods and inventory operations serve a finished sentence with every
 refusal, the evidence review serves one for each reason a read draft cannot be confirmed and one
-explaining each finding, an off-host evidence read the consent gate refuses settles with the gate's
-own sentence, a confirm that needs a profile fact the profile lacks serves the sentence and the step to
+explaining each finding, a confirm that needs a profile fact the profile lacks serves the sentence and the step to
 state it, and a listed row
 whose classification a command wrote serves a word for the command in place of its name. This
 words each through the same functions the operations call, for every reason in every language, so
@@ -169,35 +168,6 @@ def _draft_finding() -> dict[str, dict[str, str]]:
     return _worded(tuple(wording.value for wording in DraftFindingWording), word)
 
 
-def _off_host_consent() -> dict[str, dict[str, str]]:
-    """The sentence an off-host read refused by the consent gate settles with, as its error detail words it."""
-    from cadrumo.adapters.outbound.llm.consent import mint_evidence_consent_token
-    from cadrumo.adapters.outbound.llm.errors import LLMConsentError
-    from cadrumo.application.operations.error_detail import operation_refusal_words
-    from cadrumo.core.config import load_settings
-
-    def word(reason: str) -> tuple[str, str]:
-        if reason != "mint_refused":
-            raise SystemExit(f"no off-host consent refusal is named {reason}")
-        try:
-            mint_evidence_consent_token(
-                settings=load_settings().model_copy(update={"cadrumo_evidence_cloud_upload_permitted": False}),
-                profile_eligible=False,
-                acknowledged=True,
-                surface="ledger_served_words",
-                evidence_content_address="0" * 64,
-            )
-        except LLMConsentError as refused:
-            worded = operation_refusal_words(refused)
-        else:
-            raise SystemExit("the consent gate minted with every bar closed")
-        if worded is None:
-            raise SystemExit("the consent gate's refusal serves no sentence")
-        return _served(worded)
-
-    return _worded(("mint_refused",), word)
-
-
 def _reading_model() -> dict[str, dict[str, str]]:
     """The refusal sentence and the step words served for a role with no picked reading model."""
     from cadrumo.application.ledger.reading_model_refusal import served_reading_model_refusal
@@ -262,7 +232,6 @@ def render_fixture() -> str:
         "inventory": _inventory(),
         "confirmation_block": _confirmation_block(),
         "draft_finding": _draft_finding(),
-        "off_host_consent": _off_host_consent(),
         "reading_model": _reading_model(),
         "confirm_precondition": _confirm_precondition(),
         "classification_reason": _classification_reason(),

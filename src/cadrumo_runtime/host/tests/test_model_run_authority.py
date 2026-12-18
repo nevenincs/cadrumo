@@ -186,7 +186,6 @@ def _resolve(request: OperationRequest[BaseModel], context: OperationAccessConte
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )
 
@@ -324,7 +323,6 @@ def test_a_run_sends_its_encoded_body_and_returns_the_served_reply(
 @pytest.mark.parametrize(
     ("outcome", "text", "expected"),
     [
-        (ModelRunOutcome(refusal=ModelRunRefusalCode.CONSENT_MISSING), b"", ModelRunRefusalCode.CONSENT_MISSING),
         (ModelRunOutcome(lane=_LANE), b"", ModelRunRefusalCode.RUN_FAILED),
         (ModelRunOutcome(served=_SERVED, text_byte_count=2), b"\xff\xfe", ModelRunRefusalCode.OUTPUT_INVALID),
     ],

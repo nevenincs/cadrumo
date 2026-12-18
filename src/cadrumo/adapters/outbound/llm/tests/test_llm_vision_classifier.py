@@ -1,6 +1,6 @@
 """Vision classifier tests: evidence images reach the agent service for the vision role.
 
-Every case crosses the production :class:`~llm.LLMClient`, its consent gate and
+Every case crosses the production :class:`~llm.LLMClient` and
 the real agent adapter; the agent service behind the model-run port is a
 recording stand-in, so what the service was asked is observed.
 """
@@ -27,8 +27,7 @@ from .....domain.transactions.tests.vision_evidence_support import vision_transa
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from .....tests.llm_vision_evidence_support import png_image
 from ..client import LLMClient
-from ..consent import EvidenceConsentToken
-from ..errors import LLMConfigError, LLMConsentError
+from ..errors import LLMConfigError
 from ..models import MultimodalImageInput
 from ..vision_classifier import VisionLLMClassifier
 from .model_run_support import serving_agent
@@ -66,12 +65,10 @@ def _spec(operation: PinnedAuthorityOperation) -> PromptSpec:
     return prompt_spec_with_saturation_fields(year=filing_year_envelope().horizon, operation=operation)
 
 
-def _classifier(
-    tmp_path: Path, spec: PromptSpec, *, consent_token: EvidenceConsentToken | None = None
-) -> VisionLLMClassifier:
+def _classifier(tmp_path: Path, spec: PromptSpec) -> VisionLLMClassifier:
     settings = EnvFileFreeSettings(cadrumo_storage_root=tmp_path)
     client = LLMClient(settings=settings)
-    return VisionLLMClassifier(spec=spec, client=client, settings=settings, consent_token=consent_token)
+    return VisionLLMClassifier(spec=spec, client=client, settings=settings)
 
 
 def test_the_classifier_sends_the_images_for_the_vision_role_and_parses_the_reply(
@@ -88,7 +85,6 @@ def test_the_classifier_sends_the_images_for_the_vision_role_and_parses_the_repl
     assert service.lookups == [ModelRole.VISION_TRANSCRIPTION]
     ((header, body),) = service.runs
     assert header.role == ModelRole.VISION_TRANSCRIPTION.value
-    assert header.consent is None
     assert [(item.media_type, item.base64_data) for item in body.attachments] == [
         (image.media_type.value, image.base64_data) for image in images
     ]
@@ -96,31 +92,12 @@ def test_the_classifier_sends_the_images_for_the_vision_role_and_parses_the_repl
     assert classifier.decided_by == "llm:agent-vision:nearby/api/synthetic-vision:1"
 
 
-def test_an_off_host_lane_without_consent_refuses_before_any_run(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
+def test_an_off_host_lane_runs_the_classification(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     classifier = _classifier(tmp_path, _spec(operation))
-    with (
-        serving_agent(replies=(_classification_json(),), lane=_OFF_HOST_VISION_LANE) as service,
-        pytest.raises(LLMConsentError),
-    ):
-        classifier.classify(vision_transaction("ev-1"), evidence_images=_images())
-
-    assert service.runs == []
-
-
-def test_an_off_host_lane_with_consent_carries_it_bound_to_the_lane(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    token = EvidenceConsentToken(surface="runtime:ledger.classify", evidence_content_address="d" * 64)
-    classifier = _classifier(tmp_path, _spec(operation), consent_token=token)
     with serving_agent(replies=(_classification_json(),), lane=_OFF_HOST_VISION_LANE) as service:
         classifier.classify(vision_transaction("ev-1"), evidence_images=_images())
 
-    ((header, _body),) = service.runs
-    assert header.consent is not None
-    assert header.consent.evidence_content_address == "d" * 64
-    assert header.consent.matches(_OFF_HOST_VISION_LANE)
+    assert len(service.runs) == 1
 
 
 def test_no_selection_for_the_vision_role_refuses_typed_without_a_run(

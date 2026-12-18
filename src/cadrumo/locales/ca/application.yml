@@ -1552,14 +1552,7 @@ application:
             camps que les etiquetes no cobrien queden buits: %{fields}. Emplena''ls
             tu.'
       next_step:
-        authorise_off_host: Permet que aquest document es llegeixi fora del teu equip
-        authorise_off_host_unavailable: Encara no pots permetre lectures fora del
-          teu equip des d'aquí. Arribarà amb la cua de classificació.
         choose_reading_model: Triar un model de lectura
-        resolve_off_host_consent: Tria com llegir aquest document
-        switch_to_local_lane: Canvia a un model que s'executi al teu equip
-        switch_to_local_lane_unavailable: Tria un model que s'executi al teu equip
-          al selector de models de l'agent.
       structured:
         fact:
           currency: Moneda
@@ -3762,13 +3755,11 @@ application:
       m210_official_tipo_renta_selection_mismatch: El codi oficial de tipus de renda
         %{official_tipo_renta_code} del Model 210 requereix el valor de fórmula %{expected_tipo_renta};
         s'ha rebut %{tipo_renta}.
-      m303_filing_evidence_exonerado_390_missing: 'L''evidència de la instància de
-        declaració del model 303 no ha superat la validació: el període %{period}
-        de l''exercici %{filing_year} és l''últim període de liquidació de l''any
-        i requereix la confirmació d''aplicabilitat del model 390. Executa `aeat app
-        modelo work attest-m303-exonerado-390 --year %{filing_year} --period %{period}
-        --observed-at MARCA_TEMPORAL` per registrar-la i després torna a intentar
-        el càlcul.'
+      m303_filing_evidence_exonerado_390_missing: 'El període %{period} de %{filing_year}
+        és l''últim de l''any i en ell el Model 303 pregunta si estàs exonerat del
+        Model 390. Falta la teva confirmació que no ho estàs: registra-la un cop tancat
+        el període i torna a calcular. Si estàs exonerat, aquest període encara no
+        es pot calcular aquí.'
       m303_filing_evidence_invalid: L'evidència de la instància de declaració del
         model 303 no ha superat la validació.
       m303_filing_evidence_joint_return_unanswered: 'Falta la teva resposta sobre
@@ -4021,9 +4012,6 @@ application:
         així que no es pot substituir. Crea de nou la unitat de treball sense --revision
         per usar la revisió determinada per la llei.
       work_unit_already_discarded: La declaració ja està descartada.
-      work_unit_create_discarded: Aquest objectiu de declaració es va descartar. Tornar
-        a crear-lo retorna la mateixa declaració descartada, de manera que no es pot
-        reprendre.
       work_unit_create_superseded_modelo: El model %{modelo} ha estat substituït pel
         model %{superseded_by} i ja no admet presentacions. No s'ha creat res; obre
         la declaració amb el model %{superseded_by}.
@@ -4033,9 +4021,9 @@ application:
         %{work_unit_state} i no es pot importar.
       work_unit_filing_year_period_mismatch: L'exercici %{filing_year} no coincideix
         amb l'exercici %{period_year} del període %{period}.
-      work_unit_mutation_refused: La declaració està descartada, i tornar a crear
-        el mateix objectiu de declaració es rebutja en lloc de retornar una declaració
-        nova.
+      work_unit_mutation_refused: 'La declaració està descartada i ja no es pot canviar.
+        Crea una declaració nova per al mateix període: substitueix la descartada,
+        que es conserva al registre d''auditoria.'
       work_unit_not_found: No s'ha trobat cap declaració de model amb id=%{work_unit_id}.
       work_unit_revision_divergence: La declaració %{work_unit_id} es va crear amb
         la versió %{work_unit_revision} de les definicions del model, però la versió

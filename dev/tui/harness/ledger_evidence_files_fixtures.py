@@ -21,7 +21,6 @@ from cadrumo.entrypoints.tui.components.host import ScreenHostApp
 from cadrumo.entrypoints.tui.ledger.controller import LedgerWorkspaceController
 from cadrumo.entrypoints.tui.ledger.evidence_files_attachments import LedgerEvidenceFilesAttachmentsScreen
 from cadrumo.entrypoints.tui.ledger.evidence_files_batch import LedgerEvidenceFilesBatchScreen
-from cadrumo.entrypoints.tui.ledger.evidence_files_consent import LedgerEvidenceFilesConsentScreen
 from cadrumo.entrypoints.tui.ledger.evidence_files_queue import LedgerEvidenceFilesQueueScreen
 from cadrumo.entrypoints.tui.ledger.evidence_files_records import LedgerEvidenceFilesRecordsScreen
 from cadrumo.entrypoints.tui.ledger.evidence_files_review import LedgerEvidenceFilesReviewScreen
@@ -58,7 +57,6 @@ class EvidenceFilesFixtureState(StrEnum):
     QUEUE_DETAIL = "queue-detail"
     REVIEW_SUMMARY = "review-summary"
     REVIEW_FULL = "review-full"
-    CONSENT = "consent"
     ATTACHMENTS_NO_ENTRY = "attachments-no-entry"
     ATTACHMENTS_ENTRY = "attachments-entry"
 
@@ -73,7 +71,6 @@ _INTERFACES: dict[EvidenceFilesFixtureState, str] = {
     EvidenceFilesFixtureState.QUEUE_DETAIL: f"{_PACKAGE}.evidence_files_queue.LedgerEvidenceFilesQueueScreen",
     EvidenceFilesFixtureState.REVIEW_SUMMARY: f"{_PACKAGE}.evidence_files_review.LedgerEvidenceFilesReviewScreen",
     EvidenceFilesFixtureState.REVIEW_FULL: f"{_PACKAGE}.evidence_files_review.LedgerEvidenceFilesReviewScreen",
-    EvidenceFilesFixtureState.CONSENT: f"{_PACKAGE}.evidence_files_consent.LedgerEvidenceFilesConsentScreen",
     EvidenceFilesFixtureState.ATTACHMENTS_NO_ENTRY: (
         f"{_PACKAGE}.evidence_files_attachments.LedgerEvidenceFilesAttachmentsScreen"
     ),
@@ -84,11 +81,10 @@ _INTERFACES: dict[EvidenceFilesFixtureState, str] = {
 
 
 def _store() -> MemoryEvidenceFilesStore:
-    """Twelve evidence records, five pending attachments, three consent events and one draft."""
+    """Twelve evidence records, five pending attachments and one draft."""
     store = MemoryEvidenceFilesStore()
     store.seed_records(12)
     store.seed_attachments(5)
-    store.seed_consent(3)
     store.drafts[synthetic_evidence_id(1)] = synthetic_review(synthetic_evidence_id(1))
     store.batch_documents = (
         ("factura-enero.pdf", "ingested"),
@@ -213,8 +209,6 @@ def build_evidence_files_fixture(state: EvidenceFilesFixtureState) -> EvidenceFi
             screen = LedgerEvidenceFilesQueueScreen(controller, doors)
         case EvidenceFilesFixtureState.REVIEW_SUMMARY | EvidenceFilesFixtureState.REVIEW_FULL:
             screen = LedgerEvidenceFilesReviewScreen(controller, doors, reference=synthetic_evidence_id(1))
-        case EvidenceFilesFixtureState.CONSENT:
-            screen = LedgerEvidenceFilesConsentScreen(controller, doors)
         case EvidenceFilesFixtureState.ATTACHMENTS_NO_ENTRY | EvidenceFilesFixtureState.ATTACHMENTS_ENTRY:
             screen = LedgerEvidenceFilesAttachmentsScreen(controller, doors)
     return EvidenceFilesCaptureHost(screen, state)

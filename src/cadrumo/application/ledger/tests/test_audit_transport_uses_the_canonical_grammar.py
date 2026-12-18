@@ -6,8 +6,8 @@ the hyphen. Two surfaces split on the colon alone and published both halves glue
 together: ``local-text`` where the field means ``local``.
 
 **It was invisible while every read was on-host** and one label was as good as
-another. With off-host reading re-sanctioned behind a per-invocation consent
-gate, the same slice publishes ``openai-text`` as the provider of a document that
+another. With off-host reading sanctioned by the role's selected model, the
+same slice publishes ``openai-text`` as the provider of a document that
 left the machine -- **wrong in a way a reader believes rather than questions**,
 which is worse than a field that is missing.
 
@@ -82,7 +82,7 @@ def test_an_unreadable_stamp_surfaces_rather_than_being_blanked() -> None:
     """A shape the grammar does not cover is published whole, never as a transport.
 
     Falling back to a transport label would answer a question this cannot answer,
-    and would drop exactly the artefact a consent withdrawal most needs to see.
+    and would drop exactly the artefact an audit of what left the machine most needs to see.
     Falling back to empty would hide it just as well.
     """
     assert transport_from_provenance("not-a-stamp") == "not-a-stamp"

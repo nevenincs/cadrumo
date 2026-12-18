@@ -35,7 +35,6 @@ def test_an_english_claim_state_names_the_depreciation_charge_and_no_claim(state
     "key",
     [
         "ledger.actividad_asset.errors.tax_year_without_edition",
-        "ledger.actividad_asset.errors.claim_year_beyond_registry",
     ],
 )
 def test_a_missing_form_message_says_the_form_is_not_available_yet_and_names_no_edition(key: str) -> None:

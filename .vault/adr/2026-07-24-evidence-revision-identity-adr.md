@@ -3,8 +3,8 @@ tags:
   - '#adr'
   - '#evidence-revision-identity'
 date: '2026-07-24'
-modified: '2026-07-25'
-body_hash: 'sha256:95659e738fa3c1086482ca59c0ea0af4165aa3f2421345b19602b5bb1d8e1ace'
+modified: '2026-12-17'
+body_hash: 'sha256:74aa45b06e6f742829d63f6678b461829abf9e8b47d2716ebf205c62644ed36e'
 related:
   - '[[2026-07-25-evidence-revision-identity-operator-walkthrough-audit]]'
 ---
@@ -170,6 +170,11 @@ because they have different blast radii and different urgency. The work is carri
 by `2026-07-24-evidence-revision-identity-plan`.
 
 ### Ruled: the stranded work unit is fixed by refusal, and it goes first
+
+Amended 2026-12-17: creation still never returns a discarded unit, but it no longer
+refuses; it opens a new unit that replaces it
+(`2026-12-17-tuimodelo-discard-replacement-adr`). The refusal text below is superseded on
+that point.
 
 `create_work_unit` MUST NOT return a `DESCARTADO` unit. It refuses with an
 instructive message naming the real next step, in the shape the same module

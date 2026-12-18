@@ -14,7 +14,6 @@ from typing import Final, override
 from cadrumo_client.contracts.model_runs import (
     ModelRunAttachment,
     ModelRunBody,
-    ModelRunConsentBinding,
     ModelRunHeader,
     ModelRunLane,
     ModelRunOutput,
@@ -28,7 +27,7 @@ from .....application.operator_actions.models import PreconditionVerdict
 from .....core.config_support import LLMProvider
 from .....core.model_roles import ModelRole
 from .....core.operator_action_enums import ActionEvidenceProvenance
-from ..errors import LLMConfigError, LLMConsentError, LLMContentionError, LLMError, LLMProviderError
+from ..errors import LLMConfigError, LLMContentionError, LLMError, LLMProviderError
 from ..preconditions import LLMPreconditionCondition, llm_no_recovery_verdict
 from ..response_json import first_json_object
 from .base import ProviderAdapter, ProviderCompletion, ProviderRequest
@@ -89,8 +88,6 @@ def model_run_refusal_error(refusal: ModelRunRefusal, *, role: ModelRole) -> LLM
     """Return the typed error a consumer receives for a refused model run."""
     verdict = model_run_refusal_verdict(refusal, role=role)
     context = {"provider": LLMProvider.AGENT.value, **verdict.evidence[0].values}
-    if refusal.code is ModelRunRefusalCode.CONSENT_MISSING:
-        return LLMConsentError(context=context, precondition_verdict=verdict)
     if refusal.code is ModelRunRefusalCode.MODEL_DOES_NOT_FIT:
         return LLMContentionError(context=context, precondition_verdict=verdict)
     if refusal.code is ModelRunRefusalCode.NO_SELECTION:
@@ -109,10 +106,7 @@ def model_run_refusal_error(refusal: ModelRunRefusal, *, role: ModelRole) -> LLM
 class AgentAdapter(ProviderAdapter):
     """Run one request on the lane the agent service resolved for its role.
 
-    The lane was resolved, and any consent bound to it, before this adapter was
-    built. Consent is bound only when the lane reads off-host, and the service
-    refuses the run if it would now use another lane or an off-host lane
-    without consent.
+    The lane was resolved before this adapter was built.
     Whether the lane accepts the request's attachments was checked against the
     catalog before dispatch; the agent still refuses at admission what it cannot
     take.
@@ -128,15 +122,12 @@ class AgentAdapter(ProviderAdapter):
         role: ModelRole,
         task_kind: ModelRunTaskKind | None,
         lane: ModelRunLane,
-        consent: ModelRunConsentBinding | None,
         deadline_seconds: int,
         expects_json: bool,
     ) -> None:
         """Bind the adapter to one resolved lane."""
         self._port, self._role, self._lane = port, role, lane
-        self._header = ModelRunHeader(
-            role=role.value, task_kind=task_kind, deadline_seconds=deadline_seconds, consent=consent
-        )
+        self._header = ModelRunHeader(role=role.value, task_kind=task_kind, deadline_seconds=deadline_seconds)
         self._expects_json = expects_json
 
     @override

@@ -60,7 +60,7 @@ from ...domain.modelos.protocols import (
     CalculationRevisionCatalogueRepositoryProtocol,
     ModeloRecordCatalogueRepositoryProtocol,
 )
-from ...domain.modelos.work_unit import WorkUnit
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..calculations.binding_prefill import resolve_bindings_from_local_store
 from ..calculations.cross_period_clean_state import attestable_carry_binding_ids
@@ -428,7 +428,8 @@ def _ejercicio_statements(
 
 def _is_ejercicio_work(work_unit: WorkUnit, bucket_id: str, snapshot: RegistrySnapshot) -> bool:
     return (
-        work_unit.bucket_id == bucket_id
+        work_unit.state is not WorkUnitState.DESCARTADO
+        and work_unit.bucket_id == bucket_id
         and str(work_unit.modelo) == snapshot.modelo.id
         and work_unit.filing_year == snapshot.filing_year
         and work_unit.period.registry_token == snapshot.period

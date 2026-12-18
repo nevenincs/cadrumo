@@ -252,41 +252,13 @@ cli:
           o una prestación de servicios. Las reglas de localización difieren, por
           lo que un documento que no lo indica deja el tratamiento sin resolver.
         confirm_taxable_base_help: Sobrescribe la base imponible extraída.
-        consent:
-          bytes_unrecallable: 'Retirar el consentimiento detiene los envíos futuros.
-            No permite recuperar los bytes ya enviados: esta aplicación no puede recuperarlos
-            ni borrarlos del proveedor.'
-          group_help: Revisa qué se envió a un modelo externo.
-          list_help: Muestra cada envío externo y los ficheros derivados de él.
-          no_history: 'Ningún byte de evidencia ha salido de este equipo: este perfil
-            no tiene ningún envío externo registrado.'
-          part_help: 'Qué mitad del historial listar: ``dispatches``, los documentos
-            enviados fuera de este equipo para ser leídos, o ``artefacts``, las lecturas
-            hechas a partir de ellos.'
         evidence_id_help: Identificador del justificante (coincidencia exacta)
-        extract_acknowledge_off_host_help: Confirma, solo para esta lectura, que el
-          documento sale de este equipo.
-        extract_acknowledge_without_provider: --acknowledge-off-host confirma un envío
-          que no llegaría a producirse. Indica también --off-host-provider, o retira
-          la confirmación.
         extract_attachment_id_help: Identificador del adjunto vinculado del que extraer
           los datos (alternativa a --evidence-id).
         extract_evidence_id_help: Identificador del justificante de factura de compra
           del que extraer los datos.
         extract_help: Lee los campos de una factura en PDF en el propio equipo y genera
           un borrador para revisar.
-        extract_off_host_needs_evidence_id: 'Una lectura fuera del equipo debe indicar
-          --evidence-id: el consentimiento se registra sobre la huella de contenido
-          del documento, que un identificador de adjunto no aporta.'
-        extract_off_host_provider_help: Envía este documento a un modelo alojado en
-          lugar de leerlo en este equipo.
-        extract_off_host_unclassified: 'Se rechaza esta lectura fuera del equipo:
-          el control de consentimiento devolvió {outcome}, para lo que este comando
-          no tiene texto. Una respuesta no reconocida se trata como rechazo para que
-          las pruebas no salgan de este equipo por una decisión que nadie declaró.'
-        extract_provider_without_acknowledge: Leer este documento fuera del equipo
-          envía su contenido a un tercero. Añade --acknowledge-off-host para confirmarlo,
-          solo para esta lectura.
         extract_reference_required: Indica exactamente uno de --evidence-id o --attachment-id.
         extract_review_hint_message: Esta extracción es un borrador aproximado y sus
           campos no están confirmados.
@@ -2113,10 +2085,12 @@ cli:
           hasta 512 caracteres
         disagreements_help: Lista las discrepancias que aceptaste para una declaración,
           vigentes y retiradas, con la revisión en que se guarda cada una.
-        discard_help: Marcar una declaración como descartada (el cambio de estado
-          queda en el registro de auditoría)
-        discard_requires_yes: El descarte es una transición de estado auditable. Vuelve
-          a ejecutar `aeat app modelo work discard %{work_unit_id} --yes` para confirmar.
+        discard_help: Marcar una declaración como descartada (queda en el registro
+          de auditoría, y puedes crear otra para el mismo periodo)
+        discard_requires_yes: Una declaración descartada ya no se puede cambiar ni
+          recuperar, pero se conserva en el registro de auditoría y puedes crear otra
+          para el mismo periodo. Vuelve a ejecutar `aeat app modelo work discard %{work_unit_id}
+          --yes` para confirmar.
         discard_yes_help: Confirmar explícitamente la operación de descarte
         document_format_help: 'Formato de documento del informe de cálculo: `csv`,
           o `pdf` para el resumen del cálculo firmado (requiere el complemento opcional
@@ -2500,7 +2474,7 @@ cli:
           conservando todos los valores.
         status_calculate_summary: Esta declaración activa se puede calcular.
         status_discarded_summary: Esta declaración está descartada, por lo que el
-          cálculo no está disponible.
+          cálculo no está disponible. Puedes crear otra para el mismo periodo.
         status_help: Mostrar los metadatos de una declaración
         trusted_key_help: Clave pública Ed25519 (64 caracteres hexadecimales) en la
           que confías, recibida por otro canal; el resumen debe estar firmado con
@@ -4728,13 +4702,6 @@ cli:
       show_suppressed_help: Mostrar también las entradas suprimidas (no aplicables)
         en el calendario.
       support:
-        above_ceiling: Este periodo es posterior a %{ceiling}, el último ejercicio
-          admitido. No está admitido, lo que no significa que no tengas nada que presentar.
-        below_floor: Este periodo es anterior a %{floor}, el primer ejercicio admitido.
-          No está admitido, lo que no significa que no tengas nada que presentar.
-        partial: Parte de este periodo queda fuera de los ejercicios admitidos; esos
-          años no muestran obligaciones porque no están admitidos, no porque no tengas
-          nada que presentar.
         projected: Los ejercicios posteriores a %{horizon} aún no tienen formulario
           propio publicado; sus plazos se estiman a partir del más reciente y puedes
           calcularlos, pero no presentarlos.

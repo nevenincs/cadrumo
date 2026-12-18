@@ -14,19 +14,15 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
     LedgerEvidenceReviewViewProjection,
@@ -40,7 +36,6 @@ from .common import active_bucket_id_or_refuse
 from .ledger_business_payloads import (
     AttachmentReviewQueueResult,
     AttachmentReviewViewResult,
-    EvidenceConsentListResult,
     EvidenceReviewListResult,
 )
 
@@ -149,45 +144,6 @@ def run_ledger_evidence_attachment_view(
     )
 
 
-def run_ledger_evidence_consent_list(
-    ctx: typer.Context,
-    *,
-    part: ConsentHistoryPart = ConsentHistoryPart.DISPATCHES,
-    limit: int | None = None,
-    cursor: str | None = None,
-) -> EvidenceConsentListResult:
-    """Read one page of one half of the exact active profile's consent history."""
-    client = _client(ctx)
-    request = LedgerEvidenceConsentListRequest(
-        profile_id=client.profile_id,
-        part=part,
-        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
-        cursor=cursor,
-    )
-    completed = _submit(
-        ctx,
-        request,
-        definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
-        result_type=LedgerEvidenceConsentListProjection,
-        result_version=1,
-    )
-    projection = _require_success(
-        completed,
-        profile_id=client.profile_id,
-    )
-    if projection.part is not part or len(projection.items) > request.limit:
-        raise invalid_completion_error(completed)
-    return EvidenceConsentListResult.model_validate(
-        {
-            "bucket_id": str(client.profile_id),
-            "part": projection.part.value,
-            "transmitted_bytes_are_unrecallable": projection.transmitted_bytes_are_unrecallable,
-            "items": [row.model_dump(mode="json", exclude={"profile_bucket_id"}) for row in projection.items],
-            "next_cursor": projection.next_cursor,
-        }
-    )
-
-
 def run_ledger_evidence_review_list(
     ctx: typer.Context,
     *,
@@ -258,7 +214,6 @@ def run_ledger_evidence_review_view(
 __all__ = [
     "run_ledger_evidence_attachment_queue",
     "run_ledger_evidence_attachment_view",
-    "run_ledger_evidence_consent_list",
     "run_ledger_evidence_review_list",
     "run_ledger_evidence_review_view",
 ]

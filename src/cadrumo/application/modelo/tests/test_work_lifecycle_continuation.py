@@ -83,7 +83,11 @@ def test_work_status_continuation_is_exhaustive_over_the_real_work_unit_state_en
     """Every current state is explicit; a future state makes this test fail closed."""
     expected = {
         WorkUnitState.BORRADOR: ("operator.modelo.work.calculate", None, "modelo.work.status.next_action"),
-        WorkUnitState.DESCARTADO: (None, NoRecoveryOutcome.TERMINAL, "modelo.work.status.action_unavailable"),
+        WorkUnitState.DESCARTADO: ("operator.modelo.work.create", None, "modelo.work.status.action_unavailable"),
+    }
+    arguments: dict[WorkUnitState, dict[str, str | int]] = {
+        WorkUnitState.BORRADOR: {"work_unit_id": _work_unit().work_unit_id},
+        WorkUnitState.DESCARTADO: {"modelo": "130", "year": 2026, "period": "1T"},
     }
     assert set(expected) == set(WorkUnitState)
 
@@ -95,14 +99,14 @@ def test_work_status_continuation_is_exhaustive_over_the_real_work_unit_state_en
         assert continuation.evidence.values == {
             "work_unit_id": unit.work_unit_id,
             "work_unit_state": state.value,
+            **arguments[state],
         }
         assert continuation.no_recovery_outcome is outcome
         assert (None if continuation.action is None else continuation.action.action_id) == action_id
-        if action_id is None:
-            assert continuation.argument_bindings == ()
-        else:
-            assert continuation.argument_bindings[0].value == unit.work_unit_id
-            assert continuation.argument_bindings[0].source_key == "work_unit_id"
+        assert {item.argument_name: item.value for item in continuation.argument_bindings} == arguments[state]
+        assert {item.argument_name: item.source_key for item in continuation.argument_bindings} == {
+            name: name for name in arguments[state]
+        }
 
 
 def test_work_history_continuation_resolves_state_inspection_from_the_observed_unit() -> None:

@@ -35,7 +35,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
-from cadrumo_client.contracts.access_vocabulary import OperationAccessPolicy
 from cadrumo_client.contracts.view_stream import (
     SEDE_VIEW_DEFINITION_ID,
     VIEW_MAX_CSS_EXTENT,
@@ -568,15 +567,12 @@ def build_sede_view_definition(
 def resolve_sede_view_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Admit the view only to the person on the desktop, for the request's own profile."""
+    """Admit the view only from the desktop, for the request's own profile."""
     if context.frontend is not OperationFrontendProjection.DESKTOP:
         raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
-    resolved = resolve_ledger_request_commit_access(
+    return resolve_ledger_request_commit_access(
         request, context, definition_id=SEDE_VIEW_DEFINITION_ID, request_type=SedeViewRequest
     )
-    # ``dict(model)`` keeps the nested permission models hashable inside their frozen sets.
-    policy = OperationAccessPolicy.model_validate({**dict(resolved.policy), "requires_human": True})
-    return ResolvedOperationAccess(request=resolved.request, policy=policy)
 
 
 _RECEIPT_CONTRADICTION = "Sede view result contradicts its terminal receipt"

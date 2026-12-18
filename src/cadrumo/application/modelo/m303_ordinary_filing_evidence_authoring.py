@@ -316,7 +316,12 @@ def _require_period_scoped_attestation(
         raise M303FilingEvidenceError(
             translated_message="application.modelo.errors.m303_filing_evidence_exonerado_390_missing",
             context={**evidence_values, "filing_year": request.filing_year},
-            precondition_failure=m303_filing_evidence_failure("missing", evidence_values),
+            precondition_failure=m303_filing_evidence_failure(
+                "exonerado_390_attestation_missing",
+                evidence_values,
+                action_argument_values={"year": request.filing_year, "period": request.period.registry_token},
+                missing_action_arguments=("observed_at",),
+            ),
         )
 
 

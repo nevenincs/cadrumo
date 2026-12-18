@@ -194,8 +194,8 @@ class TestTheProvenanceStampNamesTheRatesTheReadUsed:
         """Stage one is auditable for what it IS: reader, prompt version, transport.
 
         The transport matters because a transcription is a durable artefact
-        derived from the document, so an off-host one is something a consent
-        withdrawal must be able to enumerate. A model identifier alone names the
+        derived from the document, so an audit must be able to tell an
+        off-host one from one read here. A model identifier alone names the
         vendor only to a reader who already knows the catalogue.
         """
         transcriber = VisionDocumentTranscriber()

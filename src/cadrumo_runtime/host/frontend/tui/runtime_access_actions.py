@@ -237,7 +237,7 @@ class RuntimeAccessActionsMixin:
         human_refusal = (
             action not in {"lock_current", "resume"}
             and isinstance(error, FrontendRefusedError)
-            and error.reason == AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value
+            and error.reason == AccessDenialCode.PERSON_ACT_REQUIRED.value
         )
         if human_refusal and await self._retain_self_lock_after_human_refusal():
             self._status("tui.runtime_access.refused", code=code)

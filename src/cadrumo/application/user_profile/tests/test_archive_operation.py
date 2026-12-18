@@ -90,7 +90,7 @@ def _reconcile_request() -> OperationRequest[module.ProfileArchiveReconcileReque
     )
 
 
-def test_real_registry_compiles_complete_human_only_family(subject: Subject) -> None:
+def test_real_registry_compiles_the_complete_family(subject: Subject) -> None:
     registry = _registry(subject)
     for definition in module.build_profile_archive_operation_definitions(subject.compose):
         assert registry.lookup_public_contract(definition.definition_id).result_schema is not None
@@ -335,7 +335,7 @@ async def test_empty_reconciliation_and_wrong_worker_pin_do_not_write(subject: S
 
 
 @pytest.mark.parametrize("missing", [DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES, None])
-def test_actual_policy_requires_complete_human_consent_and_all_periods(
+def test_actual_policy_requires_complete_consent_and_all_periods(
     subject: Subject, missing: DisclosureCategory | None
 ) -> None:
     registry = _registry(subject)
@@ -357,8 +357,8 @@ def test_actual_policy_requires_complete_human_consent_and_all_periods(
     decision = policy_decision(resolved, registry, disclosures=disclosures, human=True)
     if missing is None:
         assert isinstance(decision, AccessAllowed)
-        denied = policy_decision(resolved, registry, disclosures=disclosures, human=False)
-        assert isinstance(denied, AccessDenied) and denied.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
+        under_a_key = policy_decision(resolved, registry, disclosures=disclosures, human=False)
+        assert isinstance(under_a_key, AccessAllowed)
         restricted = policy_decision(resolved, registry, disclosures=disclosures, human=True, all_periods=False)
         assert isinstance(restricted, AccessDenied) and restricted.code is AccessDenialCode.PERIOD_DENIED
     else:

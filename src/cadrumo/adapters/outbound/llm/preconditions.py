@@ -1,7 +1,6 @@
 """LLM-owned terminal refusal identities and fact-only verdict construction.
 
-The LLM package owns refusals about dispatch, model output, and the transient
-consent token.  These are deliberately distinct from the load-capacity
+The LLM package owns refusals about dispatch and model output.  These are deliberately distinct from the load-capacity
 and installed-dependency probes: an omitted off-host model and malformed
 model output are not memory-headroom predicates.  Each
 outcome is terminal because this package has no safe way to bind an executable
@@ -33,8 +32,6 @@ class LLMPreconditionCondition(StrEnum):
     EVIDENCE_RESPONSE_JSON_OBJECT = "llm.evidence.response_json_object"
     EVIDENCE_RESPONSE_SCHEMA_VALID = "llm.evidence.response_schema_valid"
     EVIDENCE_TEXT_PRESENT = "llm.evidence.text_present"
-    EVIDENCE_TOKEN_BOUND = "llm.evidence." + "token_bound"
-    EVIDENCE_TOKEN_EPHEMERAL = "llm.evidence." + "token_ephemeral"
     EVIDENCE_TRANSCRIPTION_NONEMPTY = "llm.evidence.transcription_nonempty"
     PROMPT_DEFINITION_ID_VALID = "llm.prompt_definition.id_valid"
     REQUEST_PROMPT_NONEMPTY = "llm.request.prompt_nonempty"

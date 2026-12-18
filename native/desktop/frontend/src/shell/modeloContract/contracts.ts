@@ -147,8 +147,6 @@ import type {
   ModeloWorkFilingRecordRequest,
   ModeloWorkListProjection,
   ModeloWorkListRequest,
-  ModeloWorkM303AttestationPublicResultV2,
-  ModeloWorkM303AttestationRequest,
   ModeloWorkMetadataProjection,
   ModeloWorkMetadataRequest,
   ModeloWorkRenamePublicResultV2,
@@ -204,6 +202,10 @@ import type {
   ModeloWorkHistoryProjection,
   ModeloWorkHistoryRequest,
 } from "./modeloWorkHistory";
+import type {
+  ModeloWorkM303AttestationPublicResultV2,
+  ModeloWorkM303AttestationRequest,
+} from "./modeloWorkM303Attestation";
 import type {
   ModeloMaritimePreviewProjection,
   ModeloMaritimePreviewRequest,

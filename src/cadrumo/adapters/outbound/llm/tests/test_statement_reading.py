@@ -182,7 +182,6 @@ def test_the_wired_read_keeps_only_the_movements_the_statement_prints() -> None:
     assert len(service.runs) == len(_PAGE_REPLIES), "each page is read once across validation and ingest"
     assert "Zinsertrag 01.01.2025 +8,55EUR" in service.runs[0][1].prompt
     assert {header.role for header, _ in service.runs} == {ModelRole.TEXT_EXTRACTION.value}
-    assert {header.consent for header, _ in service.runs} == {None}
     # Copying printed values has one right answer, so the reader asks for no sampling variety.
     assert {(body.temperature, body.max_output_tokens) for _, body in service.runs} == {(0.0, 4096)}
     assert {row.raw.raw_fields["read_by"] for row in rows} == {"llm:agent-statement-read:configured"}

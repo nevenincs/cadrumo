@@ -9,8 +9,7 @@ declares are each a finding.
 
 A definition declares its permitted effects and its owned resources, so both
 facts are held to those declarations where a declaration speaks. A definition
-that permits more than its executor does, and one recorded as able to commit
-although it declares no committed effect, are named here, each with the reason.
+that permits more than its executor does is named here with the reason.
 
 Like the exposure census beside it, this file passes on membership and shape
 and never on a count.
@@ -47,25 +46,6 @@ leaves this mapping when its definition stops permitting the effect; nothing
 is added without reading the executor."""
 
 
-_HOLDS_A_COMMIT_DOOR_WITHOUT_A_DECLARED_EFFECT: Mapping[str, str] = {
-    definition_id: "its resolver holds the commit action for every submission, so a read-only surface refuses it"
-    for definition_id in (
-        "modelo.edit.apply_prerequisite",
-        "modelo.edit.preflight",
-        "modelo.edit.renew",
-        "modelo.work.casilla_help",
-        "modelo.work.filing_state",
-        "modelo.work.form",
-        "workbench.generation",
-    )
-}
-"""Definitions recorded as able to commit although they permit no committed effect.
-
-Reading did not settle that nothing is stored, so each is recorded under the
-wider answer. An entry leaves this mapping when its resolver stops holding the
-commit action, and the operation is then recorded as a read."""
-
-
 def _registrations() -> tuple[OperationPublicDefinitionRegistrationV1, ...]:
     return production_operation_registry().public_registrations
 
@@ -86,18 +66,13 @@ def _change_finding(
     *,
     permitted: frozenset[OperationEffect],
     permits_more: bool,
-    holds_a_commit_door: bool = False,
 ) -> str | None:
     """Say how the recorded change fact contradicts what the definition permits, if it does."""
     permits_commit = not permitted.isdisjoint(_COMMITTED_EFFECTS)
     if facts.changes_records:
         if permits_more:
             return "is recorded as changing records and also as permitting more than it does"
-        if permits_commit:
-            return "permits a committed effect and must leave the named commit doors" if holds_a_commit_door else None
-        return None if holds_a_commit_door else "is recorded as changing records but permits no committed effect"
-    if holds_a_commit_door:
-        return "is recorded as not changing records and also as holding a commit door"
+        return None if permits_commit else "is recorded as changing records but permits no committed effect"
     if permits_commit and not permits_more:
         return "is recorded as not changing records but permits a committed effect"
     if permits_more and not permits_commit:
@@ -112,9 +87,6 @@ def test_the_recorded_change_fact_agrees_with_every_definitions_permitted_effect
     assert not unknown, f"named as permitting more than it does, but not registered: {unknown}"
     unexplained = sorted(key for key, reason in _PERMITS_MORE_THAN_IT_DOES.items() if not reason.strip())
     assert not unexplained, f"named as permitting more than it does, with no reason: {unexplained}"
-    unknown_doors = sorted(set(_HOLDS_A_COMMIT_DOOR_WITHOUT_A_DECLARED_EFFECT) - registered)
-    assert not unknown_doors, f"named as holding a commit door, but not registered: {unknown_doors}"
-    assert all(reason.strip() for reason in _HOLDS_A_COMMIT_DOOR_WITHOUT_A_DECLARED_EFFECT.values())
     findings = {
         item.contract.definition_id: finding
         for item in _registrations()
@@ -123,7 +95,6 @@ def test_the_recorded_change_fact_agrees_with_every_definitions_permitted_effect
                 operation_access_facts(item.contract.definition_id),
                 permitted=item.contract.permitted_effects,
                 permits_more=item.contract.definition_id in _PERMITS_MORE_THAN_IT_DOES,
-                holds_a_commit_door=item.contract.definition_id in _HOLDS_A_COMMIT_DOOR_WITHOUT_A_DECLARED_EFFECT,
             )
         )
         is not None
@@ -148,9 +119,6 @@ def test_the_change_rule_detects_each_contradiction() -> None:
     assert _change_finding(read, permitted=reading, permits_more=True) is not None
     assert _change_finding(write, permitted=reading, permits_more=False) is not None
     assert _change_finding(write, permitted=updating, permits_more=True) is not None
-    assert _change_finding(write, permitted=reading, permits_more=False, holds_a_commit_door=True) is None
-    assert _change_finding(write, permitted=updating, permits_more=False, holds_a_commit_door=True) is not None
-    assert _change_finding(read, permitted=reading, permits_more=False, holds_a_commit_door=True) is not None
 
 
 def test_every_operation_that_owns_a_process_reaches_the_network() -> None:

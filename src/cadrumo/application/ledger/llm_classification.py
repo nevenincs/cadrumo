@@ -110,9 +110,8 @@ def transport_from_provenance(provenance: str) -> str:
 
     The rationale recorded here once added that the field had become meaningless
     when the transport axis collapsed to the local runtime. That is no longer
-    true: off-host reading was re-sanctioned behind a per-invocation consent
-    gate, so this value is again the thing that says whether a document left the
-    host.
+    true: off-host reading is allowed unless the installation bars it, so this
+    value is again the thing that says whether a document left the host.
 
     **Delegated rather than parsed here.** The stamp's middle segment is
     ``<transport>-<reader>``, so a colon split alone returned both glued
@@ -247,8 +246,8 @@ def suggest_llm_classification(
         read_evidence: When True, resolve the transaction's linked evidence and
             read it: a text-layer PDF on the text-extraction selection, a
             scan-only PDF or image on the vision-transcription selection. A
-            selected lane that reads off the host needs the per-call consent.
-            Off by default.
+            selected lane that reads off the host is refused only when the
+            installation bars off-host reads. Off by default.
         settings: Injected settings; defaults to ``load_settings()``.
         ports: Injected evidence-reading and classifier execution ports.
         reviewed_transaction: Immutable caller-captured row used instead of

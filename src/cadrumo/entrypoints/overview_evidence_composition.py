@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from ..application.calculations.revision_carry_gate import revision_carry_outcome
 from ..application.operator_actions.catalogue import next_action
 from ..application.overview.calendar_events import build_overview_calendar_events, calendar_events_from_modelo_records
-from ..application.overview.calendar_evidence import no_aeat_history_notice
+from ..application.overview.calendar_evidence import filing_records_in_use, no_aeat_history_notice
 from ..application.overview.calendar_models import (
     OverviewCalendarEvent,
     OverviewCalendarFilingEvidence,
@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from ..adapters.outbound.aeat.sede.schema import FiledDeclaracionArtefact, FiledDeclaracionObservation
     from ..application.live.expedientes_ports import ExpedientesPorts
     from ..domain.calculations.registry.applicability_routes import TaxRoute
+    from ..domain.modelos.filing_record import ModeloRecord
     from ..domain.user_profile.values import UserProfileRecord
 
 logger = get_logger(__name__)
@@ -68,6 +69,17 @@ def _justificante_capture_snapshots(bucket_id: str):
         objects=secure_object_repository_for_bucket(bucket_id),
     )
     return repository.list_snapshots()
+
+
+def _filing_records_in_use(bucket_id: str, *, operation: PinnedAuthorityOperation) -> tuple[ModeloRecord, ...]:
+    """Read each :class:`ModeloRecord` that still says something about its period."""
+    from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+    from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+
+    return filing_records_in_use(
+        ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values(),
+        WorkUnitCatalogueRepository(bucket_id=bucket_id).load().values(),
+    )
 
 
 def _calendar_evidence_notice(code: str, message_key: str) -> Notice:
@@ -162,9 +174,8 @@ def local_modelo_record_calendar_events(
     """
     try:
         from ..adapters.persistence.profile.justificante import JustificanteRepository
-        from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
+        filing_records = _filing_records_in_use(bucket_id, operation=operation)
         justificantes = tuple(JustificanteRepository().iter_justificantes())
     except Exception:
         logger.warning(
@@ -318,9 +329,8 @@ def local_calendar_filing_evidence(
         from ..adapters.outbound.aeat.sede.observation_store import FiledDeclaracionObservationStore
         from ..adapters.persistence.profile.calculation_observations import CalculationObservationRepository
         from ..adapters.persistence.profile.justificante import JustificanteRepository
-        from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 
-        filing_records = tuple(ModeloRecordCatalogueRepository(bucket_id=bucket_id).load(operation=operation).values())
+        filing_records = _filing_records_in_use(bucket_id, operation=operation)
         justificantes = tuple(JustificanteRepository().iter_justificantes())
         justificante_captures = _justificante_capture_snapshots(bucket_id)
         # Enrolled data-root location, not a hardcoded literal: this store holds

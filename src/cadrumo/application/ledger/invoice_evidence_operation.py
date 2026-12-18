@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Protocol
 from uuid import UUID
@@ -14,7 +13,6 @@ from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTE
 
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.config import Settings
-from ...core.config_support import LLMProvider
 from ...core.operations import (
     EFFECTS_WITHOUT_PARTIAL_COMMIT,
     OperationCancellation,
@@ -42,7 +40,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
 from .evidence_ports import LedgerEvidencePorts
 from .invoice_confirmation_ports import InvoiceConfirmationPorts
-from .invoice_draft_extraction_ports import EvidenceConsentProof, InvoiceDraftExtractionPorts
+from .invoice_draft_extraction_ports import InvoiceDraftExtractionPorts
 from .invoice_extraction_authority import default_invoice_extraction_period
 
 if TYPE_CHECKING:
@@ -76,21 +74,13 @@ class InvoiceEvidenceOperationPorts:
     catalogue_creation_ports: CatalogueCreationPorts
     invoice_confirmation_ports: InvoiceConfirmationPorts
     counterparty_establishment_repository: CounterpartyEstablishmentRepositoryProtocol
-    mint_consent: Callable[[LLMProvider, bool, str, str], EvidenceConsentProof]
 
 
 class InvoiceEvidenceOperationPortsFactory(Protocol):
-    """Bind one profile's evidence and optional consent-ledger write hooks."""
+    """Bind one profile's evidence capabilities."""
 
-    def __call__(
-        self,
-        *,
-        bucket_id: str,
-        operation: PinnedAuthorityOperation,
-        before_consent_save: Callable[[], None] | None = None,
-        after_consent_save: Callable[[bool], None] | None = None,
-    ) -> InvoiceEvidenceOperationPorts:
-        """Return exact-profile authorities and paired optional save hooks."""
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceEvidenceOperationPorts:
+        """Return the exact profile's evidence capabilities."""
         ...
 
 
@@ -105,13 +95,9 @@ def check_invoice_evidence_result_size(result: BaseModel) -> None:
     refuse_oversized_result(result, PROJECTION_RESULT_MAX_BYTES)
 
 
-def invoice_evidence_operation_capabilities(*, mutates: bool, off_host_optional: bool = False) -> OperationCapabilities:
+def invoice_evidence_operation_capabilities(*, mutates: bool) -> OperationCapabilities:
     """Build the shared durable capability policy from operation effect ownership."""
-    effects = (
-        EFFECTS_WITHOUT_PARTIAL_COMMIT
-        if mutates or off_host_optional
-        else frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
-    )
+    effects = EFFECTS_WITHOUT_PARTIAL_COMMIT if mutates else frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
     return OperationCapabilities(
         durability=OperationDurability.RECORDED,
         cancellation=OperationCancellation.UNSUPPORTED,

@@ -997,13 +997,11 @@ LLM_RUN_RECORD_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.PROCESS_LOCAL,
 )
-# The off-host evidence-consent audit trail. Unlike its three PROCESS_LOCAL
-# siblings above, this one is STRUCTURED_CUSTODY and carries no retention
-# sweep: it is the record a consent-withdrawal re-derivation reads to find
-# which artefacts depend on a cloud read, so an entry pruned away would make
-# the withdrawal silently incomplete. It holds the content ADDRESS, the
-# provider/model, and the surface that took the acknowledgement -- never the
-# document bytes, the prompt, or the response.
+# The off-host evidence-consent trail that earlier off-host reads wrote. Nothing
+# writes it now; it stays registered so stored rows remain readable, are carried
+# across key generations and are counted by the deletion inventory. It holds the
+# content ADDRESS, the provider/model and the surface -- never the document
+# bytes, the prompt, or the response.
 LLM_EVIDENCE_CONSENT_LEDGER_NAMESPACE = SecureObjectNamespaceDefinition(
     key="llm_evidence_consent_ledger",
     namespace="cadrumo.adapters.outbound.llm.evidence_consent_ledger",

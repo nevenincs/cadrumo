@@ -1,4 +1,4 @@
-"""A synthetic in-memory evidence store behind the twelve evidence and attachment doors.
+"""A synthetic in-memory evidence store behind the eleven evidence and attachment doors.
 
 Every door takes its operation's real request model and returns its real public
 result model, so the screens are driven through the same validation the
@@ -41,19 +41,12 @@ from .....application.ledger.batch_ingest import (
     UnresolvedBatchSource,
 )
 from .....application.ledger.confirmation_block_words import served_block_reason_words
-from .....application.ledger.consent_history_part import ConsentHistoryPart
 from .....application.ledger.evidence import MediaKind
 from .....application.ledger.evidence_followup_contracts import (
-    CloudDerivedArtefactProjection,
-    ConsentedDispatchProjection,
-    ConsentHistoryRowProjection,
-    EvidenceReferenceKind,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
 )
@@ -155,20 +148,6 @@ def synthetic_attachment(index: int) -> AttachmentReviewItem:
     )
 
 
-def synthetic_dispatch(index: int, profile_id: UUID = EVIDENCE_FILES_PROFILE_ID) -> ConsentedDispatchProjection:
-    """One synthetic consented dispatch of a document to a hosted reader."""
-    return ConsentedDispatchProjection(
-        profile_bucket_id=str(profile_id),
-        evidence_content_address=synthetic_digest(f"evidence-{index}"),
-        reference_kind=EvidenceReferenceKind.ATTACHMENT,
-        source_file_name=f"factura-{index}.pdf",
-        provider="provider-a",
-        model="model-a",
-        surface="invoice-extraction",
-        recorded_at=_AT + timedelta(hours=index),
-    )
-
-
 def synthetic_review(
     reference: str, profile_id: UUID = EVIDENCE_FILES_PROFILE_ID
 ) -> LedgerEvidenceReviewViewProjection:
@@ -224,14 +203,12 @@ def evidence_transaction(
 
 @dataclass
 class MemoryEvidenceFilesStore:
-    """The profile's synthetic evidence, attachments, consent history and drafts."""
+    """The profile's synthetic evidence, attachments and drafts."""
 
     profile_id: UUID = EVIDENCE_FILES_PROFILE_ID
     records: dict[str, LedgerEvidenceRecordProjection] = field(default_factory=dict)
     attachments: dict[str, AttachmentReviewItem] = field(default_factory=dict)
     transactions: dict[str, tuple[str, ...]] = field(default_factory=lambda: {LEDGER_TX_A: (), LEDGER_TX_B: ()})
-    dispatches: list[ConsentedDispatchProjection] = field(default_factory=list)
-    artefacts: list[CloudDerivedArtefactProjection] = field(default_factory=list)
     drafts: dict[str, LedgerEvidenceReviewViewProjection] = field(default_factory=dict)
     batch_documents: tuple[tuple[str, BatchItemStatus], ...] = ()
     batch_unreadable: tuple[str, ...] = ()
@@ -258,22 +235,7 @@ class MemoryEvidenceFilesStore:
             item = synthetic_attachment(index)
             self.attachments[item.attachment_id] = item
 
-    def seed_consent(self, count: int) -> None:
-        """Add ``count`` synthetic consented dispatches and one hosted-reader draft for each."""
-        for index in range(1, count + 1):
-            self.dispatches.append(synthetic_dispatch(index, self.profile_id))
-            self.artefacts.append(
-                CloudDerivedArtefactProjection(
-                    evidence_reference=synthetic_evidence_id(index),
-                    reference_kind=EvidenceReferenceKind.EVIDENCE,
-                    source_file_name=f"factura-{index}.pdf",
-                    provenance_stamp="hosted-reader",
-                    transport="https",
-                    drafted_at=_AT + timedelta(hours=index, minutes=5),
-                )
-            )
-
-    # The twelve operations, applied to the store with their real request and result models.
+    # The eleven operations, applied to the store with their real request and result models.
 
     def query(self, request: LedgerEvidenceQueryRequest) -> LedgerEvidenceQueryProjection:
         rows = tuple(
@@ -373,20 +335,6 @@ class MemoryEvidenceFilesStore:
             profile_id=self.profile_id, item=self.attachments[request.attachment_id]
         )
 
-    def consent_list(self, request: LedgerEvidenceConsentListRequest) -> LedgerEvidenceConsentListProjection:
-        """Serve one page of the asked half; the cursor is the next row's position in it."""
-        rows: tuple[ConsentHistoryRowProjection, ...] = tuple(
-            self.dispatches if request.part is ConsentHistoryPart.DISPATCHES else self.artefacts
-        )
-        start = 0 if request.cursor is None else int(request.cursor)
-        end = start + request.limit
-        return LedgerEvidenceConsentListProjection(
-            profile_id=self.profile_id,
-            part=request.part,
-            items=rows[start:end],
-            next_cursor=str(end) if end < len(rows) else None,
-        )
-
     def review_view(self, request: LedgerEvidenceReviewViewRequest) -> LedgerEvidenceReviewViewProjection:
         return self.drafts[request.evidence_reference]
 
@@ -441,7 +389,7 @@ class MemoryEvidenceFilesStore:
         return self._attachment_result(LEDGER_DETACH_OPERATION_DEFINITION_ID, request.transaction_id, attached, True)
 
     def doors(self) -> LedgerEvidenceFilesDoorsV1:
-        """The twelve doors over this store."""
+        """The eleven doors over this store."""
         return LedgerEvidenceFilesDoorsV1(
             query=MemoryEvidenceFilesDoor(self, "query", self.query),
             view=MemoryEvidenceFilesDoor(self, "view", self.view),
@@ -450,7 +398,6 @@ class MemoryEvidenceFilesStore:
             batch=MemoryEvidenceFilesDoor(self, "batch", self.batch),
             attachment_queue=MemoryEvidenceFilesDoor(self, "attachment_queue", self.attachment_queue),
             attachment_view=MemoryEvidenceFilesDoor(self, "attachment_view", self.attachment_view),
-            consent_list=MemoryEvidenceFilesDoor(self, "consent_list", self.consent_list),
             review_view=MemoryEvidenceFilesDoor(self, "review_view", self.review_view),
             review_summary=MemoryEvidenceFilesDoor(self, "review_summary", self.review_summary),
             attach=MemoryEvidenceFilesDoor(self, "attach", self.attach),
@@ -528,7 +475,6 @@ __all__ = [
     "press",
     "synthetic_attachment",
     "synthetic_digest",
-    "synthetic_dispatch",
     "synthetic_evidence_id",
     "synthetic_record",
     "synthetic_review",

@@ -16,8 +16,6 @@ Four properties, each of which has failed somewhere in this repository before:
   an exact-looking one.
 * The read names the text extraction role and no model, so the agent service
   runs it on the lane and model it derives for that role.
-* A taxpayer's document is marked as evidence unless the caller names the
-  public corpus, so a lane that reads off the host refuses it without consent.
 
 No model runs here. The real client dispatches to a recording stand-in for the
 agent service, so what was sent, and for which role, is observed at the
@@ -39,9 +37,8 @@ from .....core.provenance_stamp import LOCAL_TRANSPORT_LABEL
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....tests.fixtures.settings import EnvFileFreeSettings
 from ..client import LLMClient
-from ..errors import LLMConsentError
 from ..evidence_draft_text import TextInvoiceFieldExtractor
-from .model_run_support import DEFAULT_LANE, ON_HOST_LANE, RecordingModelRuns, serving_agent
+from .model_run_support import ON_HOST_LANE, RecordingModelRuns, serving_agent
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -125,28 +122,7 @@ def test_the_read_names_the_text_extraction_role_and_carries_no_images(
     assert service.lookups == [ModelRole.TEXT_EXTRACTION]
     ((header, body),) = service.runs
     assert header.role == ModelRole.TEXT_EXTRACTION.value
-    assert header.consent is None, "a lane that stays on this computer carries no consent"
     assert body.attachments == ()
-
-
-def test_the_document_is_evidence_unless_the_corpus_is_named(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    """Naming the public corpus is the deliberate act; forgetting gets the consent gate.
-
-    On a lane that reads off the host, the unconsented taxpayer document is
-    refused before anything is sent. The named corpus passes the client's gate
-    and reaches the service, which then refuses the consent-less run itself.
-    """
-    transcription = _transcription(FieldOrigin.TEXT_LAYER)
-    with serving_agent(replies=(_REPLY,), lane=DEFAULT_LANE) as evidence, pytest.raises(LLMConsentError):
-        _extractor(tmp_path / "evidence", operation=operation).extract(transcription=transcription)
-    assert evidence.runs == []
-
-    with serving_agent(replies=(_REPLY,), lane=DEFAULT_LANE) as corpus, pytest.raises(LLMConsentError):
-        _extractor(tmp_path / "corpus", operation=operation, public_corpus=True).extract(transcription=transcription)
-    ((header, _),) = corpus.runs
-    assert header.consent is None
 
 
 def test_the_role_evidence_the_model_returned_reaches_the_draft_envelope(

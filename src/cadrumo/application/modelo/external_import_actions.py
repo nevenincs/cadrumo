@@ -93,7 +93,7 @@ from ...domain.modelos.protocols import (
     ModeloRecordCatalogueRepositoryProtocol,
 )
 from ...domain.modelos.repository import upsert_work_unit
-from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..calculations.observations_repository import (
     CalculationObservationRepositoryProtocol,
@@ -377,18 +377,8 @@ def stage_external_filing_work_unit(
     resolution = _select_external_source_work_unit(target, catalogue=catalogue, bucket_id=bucket_id)
     if resolution.work_unit is not None:
         return None
-    work_unit_id = derive_work_unit_id(
-        bucket_id=bucket_id,
-        modelo=target.modelo,
-        filing_year=target.filing_year,
-        period=target.period,
-        revision_id=revision_id,
-    )
-    if catalogue.get(work_unit_id) is not None:
-        # An existing discarded unit keeps the ordinary lifecycle refusal.
-        return None
     unit = new_work_unit(
-        work_unit_id=work_unit_id,
+        catalogue,
         bucket_id=bucket_id,
         modelo=target.modelo,
         period=target.period,

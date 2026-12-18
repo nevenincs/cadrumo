@@ -99,7 +99,6 @@ import {
 import { FIELD_NAMES, fieldLabel, holdText } from "./documentWords";
 import { confirmationLanding, extractionLanding } from "./documentLanding";
 import { DocumentViewer } from "./DocumentViewer";
-import { OffHostDialog } from "./OffHostDialog";
 import { useLedgerRead } from "./useLedgerRead";
 import { ConfirmedReading } from "./ConfirmedReading";
 import { DuplicateNotice } from "./DuplicateNotice";
@@ -221,7 +220,6 @@ export function DraftReview({
   const [notice, setNotice] = useState<ReviewNotice | null>(null);
   const [confirmed, setConfirmed] =
     useState<LedgerEvidenceConfirmProjection | null>(null);
-  const [offHost, setOffHost] = useState(false);
   // Corrections and answers not yet confirmed are asked about before a
   // navigation takes the section down; a read or confirmation in flight
   // holds it.
@@ -333,19 +331,17 @@ export function DraftReview({
     (duplicateCheck.kind !== "answer" ||
       (duplicateId !== null && duplicate === null));
 
-  /** Reads the document again, here or off this computer, and binds the
-   * confirmation to that reading. A reading that differs from the one
+  /** Reads the document again and binds the confirmation to that reading. A reading that differs from the one
    * shown is shown instead, to be reviewed again. */
-  async function readAgain(offHostProvider: "AGENT" | null) {
+  async function readAgain() {
     if (!draft) return null;
     setBusy("reading");
     setNotice(null);
-    const sent = await write(port, "ledger.evidence.extract", {
-      ...referenceFields(reference),
-      ...(offHostProvider
-        ? { off_host_provider: offHostProvider, acknowledge_off_host: true }
-        : {}),
-    });
+    const sent = await write(
+      port,
+      "ledger.evidence.extract",
+      referenceFields(reference),
+    );
     setBusy(null);
     if (sent.kind !== "done") {
       setNotice(
@@ -437,7 +433,7 @@ export function DraftReview({
     const bound =
       binding && sameReading(binding.draft, draft)
         ? binding
-        : await readAgain(null);
+        : await readAgain();
     if (!bound) return;
     const ready = confirmation({
       reference,
@@ -695,26 +691,12 @@ export function DraftReview({
             className="ledger-draft-reread"
             disabled={busy !== null}
             aria-busy={busy === "reading" || undefined}
-            onClick={() => void readAgain(null)}
+            onClick={() => void readAgain()}
           >
             {busy === "reading" ? <Spinner /> : <Icon name="sync" />}
             {t("desktop.ledger.documents.read_again")}
           </Button>
         </WriteHold>
-        {/* Offered only where the backend says this profile may be asked;
-            each read still asks for its own acknowledgement. */}
-        {reference.kind === "evidence" &&
-          view.off_host_read_offered === true && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ledger-draft-off-host"
-              disabled={busy !== null}
-              onClick={() => setOffHost(true)}
-            >
-              {t("desktop.ledger.documents.read_off_host")}
-            </Button>
-          )}
       </div>
 
       <ReviewNotices
@@ -1062,16 +1044,6 @@ export function DraftReview({
           )}
         </div>
       </section>
-      {offHost && (
-        <OffHostDialog
-          fileName={fileName}
-          onClose={() => setOffHost(false)}
-          onSend={() => {
-            setOffHost(false);
-            void readAgain("AGENT");
-          }}
-        />
-      )}
     </div>,
   );
 }

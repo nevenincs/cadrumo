@@ -107,7 +107,6 @@ def _resolve_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=True,
-        requires_human=False,
         provider=Availability.NOT_REQUIRED,
     )
 

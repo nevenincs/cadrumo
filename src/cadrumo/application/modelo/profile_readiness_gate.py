@@ -45,6 +45,10 @@ from ...domain.calculations.registry.irpf_income_categories import irpf_income_c
 from ...domain.calculations.registry.profile_grounding import (
     ProfileKeyGrounding,
 )
+from ...domain.calculations.registry.schedules import (
+    schedule_fields_decided_by_period_operations,
+    unresolved_schedule_deciding_fields,
+)
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.contribuyente.entity_type import entity_type_natural_person_token
 from ...domain.modelos.work_unit import WorkUnit
@@ -78,7 +82,7 @@ from ..user_profile.preflight import (
 )
 from ..user_profile.profile_read_recorder import profile_values_under
 from ..user_profile.profile_record_repository import ProfileRecordRepository, take_invocation_profile_record
-from ..user_profile.projections import profile_fact_index, record_to_path_values
+from ..user_profile.projections import profile_fact_index, projection_for_taxpayer, record_to_path_values
 from ..user_profile.validation import (
     MODELO_WORK_PROFILE_BASELINE_MISSING_CODE,
     ProfileValidationService,
@@ -420,6 +424,7 @@ def modelo_work_profile_preflight_report(
     resolve_revision_when_missing: bool = True,
     profile_decode_context: ProfileDecodeContext,
     operation: PinnedAuthorityOperation,
+    for_filing: bool = True,
 ) -> ProfilePreflightReport:
     """Return the profile-field report enforced by the modelo work creation gate.
 
@@ -444,6 +449,8 @@ def modelo_work_profile_preflight_report(
             operation used to interpret the encrypted profile.
         operation: Caller-held pinned authority operation used to select the
             target revision and profile schema.
+        for_filing: Whether the facts the period's own operations settle are
+            required too, as filing needs and opening the work does not.
 
     Returns:
         :class:`application.user_profile.commands.ProfilePreflightReport` combining
@@ -458,6 +465,7 @@ def modelo_work_profile_preflight_report(
             period=period,
             profile_decode_context=profile_decode_context,
             operation=operation,
+            for_filing=for_filing,
         )
     else:
         report = ProfilePreflightService(schema=profile_decode_context.schema).report(
@@ -466,6 +474,7 @@ def modelo_work_profile_preflight_report(
             revision_id=revision_id,
             period=period,
             revision=revision,
+            for_filing=for_filing,
         )
     grounding_index = deferred_profile_grounding_index(operation)
     baseline = tuple(
@@ -500,6 +509,7 @@ def _report_for_target(
     period: Period,
     profile_decode_context: ProfileDecodeContext,
     operation: PinnedAuthorityOperation,
+    for_filing: bool,
 ) -> ProfilePreflightReport:
     try:
         revision = operation.revision_for_context(
@@ -516,6 +526,7 @@ def _report_for_target(
         revision_id=revision_id,
         period=period,
         revision=revision,
+        for_filing=for_filing,
     )
 
 
@@ -853,6 +864,7 @@ def outstanding_profile_requirements(
     filing_year: int,
     operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext,
+    for_filing: bool = True,
 ) -> tuple[ProfilePreflightRequirement, ...]:
     """Every profile fact the readiness gates for this target still owe, all in one answer.
 
@@ -862,6 +874,7 @@ def outstanding_profile_requirements(
     the others' answers, so the filer is owed every one of them at once rather
     than the next layer after filling in the last. ``revision_id`` adds the
     revision's own facts; without it only the revision-free layers are asked.
+    ``for_filing`` adds those among them the period's own operations settle.
 
     Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
@@ -901,9 +914,38 @@ def outstanding_profile_requirements(
                 period=period,
                 profile_decode_context=profile_decode_context,
                 operation=operation,
+                for_filing=for_filing,
             )
             requirements = (*requirements, *report.missing)
     return _dedupe_requirements(requirements)
+
+
+def open_schedule_facts_decided_by_period_operations(
+    *,
+    record: UserProfileRecord,
+    modelo: str,
+    revision_id: RevisionId,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """The unanswered facts that say which schedule files ``period`` and that its own operations settle.
+
+    Opening and calculating the period proceeds without them; they stay a
+    finding the filer is told of, and filing asks for them. ``record`` is the
+    profile's :class:`UserProfileRecord`.
+    """
+    revision = operation.revision_for_context(
+        modelo, filing_year=period.filing_year, period=period.registry_token, revision_id=revision_id
+    )
+    deferred = schedule_fields_decided_by_period_operations(revision)
+    if not deferred:
+        return ()
+    taxpayer = projection_for_taxpayer(record, schema=operation.profile_schema(), authority=operation)
+    return tuple(
+        fact
+        for fact in unresolved_schedule_deciding_fields(revision, taxpayer, period=period.registry_token)
+        if fact in deferred
+    )
 
 
 def _applicability_decided_against(
@@ -932,6 +974,7 @@ def require_every_profile_fact_stated(
     enforce_applicability: bool,
     operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext,
+    for_filing: bool = True,
 ) -> None:
     """Refuse once, naming every profile fact the target still owes and those that may follow from them.
 
@@ -953,6 +996,7 @@ def require_every_profile_fact_stated(
         filing_year=filing_year,
         operation=operation,
         profile_decode_context=profile_decode_context,
+        for_filing=for_filing,
     )
     if not missing:
         return
@@ -1126,6 +1170,7 @@ def require_profile_ready_for_modelo_work(
     profile_decode_context: ProfileDecodeContext,
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
+    for_filing: bool = True,
 ) -> ModeloWorkProfile:
     """Refuse filing-grade modelo work when the active profile is not eligible.
 
@@ -1143,7 +1188,9 @@ def require_profile_ready_for_modelo_work(
     record the calling command already
     loaded for this target; when omitted the gate loads it. Returns the record
     the gate checked, so a caller that let the gate load it passes that same
-    record on instead of decrypting it again.
+    record on instead of decrypting it again. ``for_filing`` is stated false by
+    the callers that open or calculate the period, which do not need the facts
+    its own operations settle; verification, filing and export do.
     """
     loaded = _load_profile_for_modelo_work(
         bucket_id=bucket_id,
@@ -1161,6 +1208,7 @@ def require_profile_ready_for_modelo_work(
         enforce_applicability=enforce_applicability,
         operation=operation,
         profile_decode_context=resolved_profile_decode_context,
+        for_filing=for_filing,
     )
     grounding_index = deferred_profile_grounding_index(operation)
     _require_profile_setup_complete(
@@ -1210,6 +1258,7 @@ def require_profile_ready_for_modelo_work(
         period=period,
         profile_decode_context=resolved_profile_decode_context,
         operation=operation,
+        for_filing=for_filing,
     )
     _raise_if_profile_preflight_missing(report, modelo=modelo, filing_year=filing_year, period=period)
     _require_not_pre_activity_period(
@@ -1234,6 +1283,7 @@ def require_existing_profile_baseline_ready_for_modelo_work(
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
     revision_id: RevisionId | None = None,
+    for_filing: bool = True,
 ) -> None:
     """Refuse plainly incomplete existing profiles before registry work.
 
@@ -1244,7 +1294,8 @@ def require_existing_profile_baseline_ready_for_modelo_work(
     Missing profiles still pass through so the later full readiness gate can
     raise the canonical missing-profile error. ``profile`` is the record the
     calling command already loaded; when omitted the gate loads it. A known
-    ``revision_id`` lets its first refusal name the revision's own facts too.
+    ``revision_id`` lets its first refusal name the revision's own facts too, including those the
+    period's own operations settle only ``for_filing``.
     """
     loaded = profile or load_modelo_work_profile(bucket_id=bucket_id, profile_decode_context=profile_decode_context)
     if loaded is None:
@@ -1260,6 +1311,7 @@ def require_existing_profile_baseline_ready_for_modelo_work(
         enforce_applicability=enforce_applicability,
         operation=operation,
         profile_decode_context=loaded.profile_decode_context,
+        for_filing=for_filing,
     )
     applicability_first = enforce_applicability and modelo.strip() in forms_for_role(
         _PRE_ACTIVITY_LIFECYCLE_ROLE, authority=operation
@@ -1308,13 +1360,15 @@ def require_profile_ready_for_work_unit(
     profile_decode_context: ProfileDecodeContext,
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
+    for_filing: bool = True,
 ) -> ModeloWorkProfile:
     """Run the profile readiness gate for an existing work unit.
 
     Calculation, verification, filing, and export services call this wrapper so
     a previously created :class:`~WorkUnit` is rechecked
     against the current :class:`domain.user_profile.values.UserProfileRecord`
-    before any filing-grade mutation proceeds. Returns the checked record.
+    before any filing-grade mutation proceeds. Calculation is not ``for_filing``:
+    it runs before the period's own operations settle every fact. Returns the checked record.
     """
     return require_profile_ready_for_modelo_work(
         bucket_id=work_unit.bucket_id,
@@ -1326,6 +1380,7 @@ def require_profile_ready_for_work_unit(
         profile_decode_context=profile_decode_context,
         operation=operation,
         profile=profile,
+        for_filing=for_filing,
     )
 
 
@@ -1340,6 +1395,7 @@ __all__ = [
     "modelo_work_profile_preflight_report",
     "open_profile_field_step",
     "open_profile_path_step",
+    "open_schedule_facts_decided_by_period_operations",
     "outstanding_profile_requirements",
     "pre_activity_period_refusal",
     "profile_activity_start_date",

@@ -7,12 +7,6 @@ import type {
 } from "./ledgerClassificationContract";
 
 /**
- * How long a person's off-host consent lasts.
- */
-export type ClassificationConsentScope =
-  "once" | "agent_session" | "remembered";
-
-/**
  * Why one item failed, in a closed vocabulary the window renders.
  */
 export type ClassificationItemFailureCause =
@@ -117,19 +111,6 @@ export type LedgerClassifyJobApplyResult = {
 };
 
 /**
- * Grant a job's off-host reads at the revision the person saw.
- *
- * The movements that failed for want of a usable consent, or because the agent
- * now reads with another lane, are asked again under the new grant.
- */
-export type LedgerClassifyJobAuthoriseRequest = {
-  profile_id: string;
-  job_id: string;
-  expected_revision: number;
-  consent: LedgerClassifyJobConsentGrant;
-};
-
-/**
  * Cancel a job at the revision the person saw.
  *
  * Movements not yet asked are cancelled at once. A movement whose model run is
@@ -146,31 +127,8 @@ export type LedgerClassifyJobCancelRequest = {
  */
 export type LedgerClassifyJobChangeResult = {
   profile_id: string;
-  outcome:
-    | "enqueued"
-    | "cancelled"
-    | "cancelling"
-    | "retried"
-    | "dismissed"
-    | "authorised"
-    | "consent_revoked";
+  outcome: "enqueued" | "cancelled" | "cancelling" | "retried" | "dismissed";
   job: LedgerClassifyJobProjection;
-};
-
-/**
- * A person's consent to read a job's movements off this computer, for the lane
- * they saw.
- *
- * `scope` is how long it lasts: this job only, the agent session, or until the
- * person revokes it. The lane names what the person consented to; it must be
- * the lane the agent reads with when the grant is recorded. `connection` is
- * the lane's transport.
- */
-export type LedgerClassifyJobConsentGrant = {
-  scope: ClassificationConsentScope;
-  provider_id: string;
-  connection: string;
-  model: string;
 };
 
 /**
@@ -199,7 +157,6 @@ export type LedgerClassifyJobEnqueueRequest = {
   movement_ids?: TransactionId[];
   period_start?: string | null;
   period_end?: string | null;
-  consent?: LedgerClassifyJobConsentGrant | null;
 };
 
 /**
@@ -258,7 +215,6 @@ export type LedgerClassifyJobProjection = {
   period_start: string | null;
   period_end: string | null;
   lane: LedgerClassifyJobLaneProjection;
-  consent_scope: ClassificationConsentScope | null;
   status: ClassificationJobStatus;
   revision: number;
   created_at: string;
@@ -312,18 +268,6 @@ export type LedgerClassifyJobRetryRequest = {
 };
 
 /**
- * Withdraw the grant a job runs under, at the revision the person saw.
- *
- * A grant for the agent session or a remembered one covers other jobs too;
- * revoking it withdraws it for every read from now on.
- */
-export type LedgerClassifyJobRevokeConsentRequest = {
-  profile_id: string;
-  job_id: string;
-  expected_revision: number;
-};
-
-/**
  * Work one job's pending movements until none is left, the job is cancelled or
  * the run is stopped.
  *
@@ -370,10 +314,6 @@ export type LedgerClassifyJobContracts = {
     request: LedgerClassifyJobApplyRequest;
     result: LedgerClassifyJobApplyResult;
   };
-  "ledger.classify.job.authorise": {
-    request: LedgerClassifyJobAuthoriseRequest;
-    result: LedgerClassifyJobChangeResult;
-  };
   "ledger.classify.job.cancel": {
     request: LedgerClassifyJobCancelRequest;
     result: LedgerClassifyJobChangeResult;
@@ -398,10 +338,6 @@ export type LedgerClassifyJobContracts = {
     request: LedgerClassifyJobRetryRequest;
     result: LedgerClassifyJobChangeResult;
   };
-  "ledger.classify.job.revoke-consent": {
-    request: LedgerClassifyJobRevokeConsentRequest;
-    result: LedgerClassifyJobChangeResult;
-  };
   "ledger.classify.job.run": {
     request: LedgerClassifyJobRunRequest;
     result: LedgerClassifyJobRunResult;
@@ -410,11 +346,6 @@ export type LedgerClassifyJobContracts = {
 
 export type LedgerClassifyJobApplyWindowRequest = Omit<
   LedgerClassifyJobApplyRequest,
-  "profile_id"
->;
-
-export type LedgerClassifyJobAuthoriseWindowRequest = Omit<
-  LedgerClassifyJobAuthoriseRequest,
   "profile_id"
 >;
 
@@ -445,11 +376,6 @@ export type LedgerClassifyJobReadWindowRequest = Omit<
 
 export type LedgerClassifyJobRetryWindowRequest = Omit<
   LedgerClassifyJobRetryRequest,
-  "profile_id"
->;
-
-export type LedgerClassifyJobRevokeConsentWindowRequest = Omit<
-  LedgerClassifyJobRevokeConsentRequest,
   "profile_id"
 >;
 

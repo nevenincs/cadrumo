@@ -181,7 +181,7 @@ def test_a_registered_error_is_answered_with_the_code_and_message_the_command_li
     assert refusal.request_faults == (RequestFault(location=(), type=printed.code, message=printed.message),)
 
 
-@pytest.mark.parametrize("fault_type", [ValueError, KeyError, LookupError, IndexError, TypeError])
+@pytest.mark.parametrize("fault_type", [ValueError, KeyError, LookupError, IndexError, TypeError, ImportError])
 def test_an_unregistered_fault_is_answered_with_the_generic_refusal_and_only_its_type_is_logged(
     fault_type: type[Exception], caplog: pytest.LogCaptureFixture
 ) -> None:

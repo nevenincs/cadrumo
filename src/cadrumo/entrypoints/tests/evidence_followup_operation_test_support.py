@@ -11,20 +11,16 @@ from pydantic import BaseModel
 
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
-from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.ledger.attachment_review import get_attachment_review_item, list_attachment_review_queue
 from ...application.ledger.confirmation_gate import confirmation_blockers
-from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...application.ledger.country_vocabulary_advisory import country_vocabulary_advisory
 from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
 from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
-    LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    ConsentedDispatchProjection,
     EvidenceReferenceKind,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
@@ -33,8 +29,6 @@ from ...application.ledger.evidence_followup_contracts import (
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
     LedgerEvidenceAttachmentViewRequest,
-    LedgerEvidenceConsentListProjection,
-    LedgerEvidenceConsentListRequest,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
     LedgerEvidenceReviewViewProjection,
@@ -90,7 +84,7 @@ def prepare_evidence_followup_conformance_case(
     profile_id: UUID,
     operation: PinnedAuthorityOperation,
 ) -> EvidenceFollowupConformanceCase:
-    """Create real encrypted evidence, draft, consent and attachment rows for one route."""
+    """Create real encrypted evidence, draft and attachment rows for one route."""
     upsert_test_profile_facts(
         profile_id,
         persona_facts_beneath(
@@ -155,15 +149,6 @@ def prepare_evidence_followup_conformance_case(
         encrypted_drafts = extraction_draft_repository(bucket_id, invoice_ports.settings).load_all()
     stored = next(row for row in encrypted_drafts if row.evidence_reference == evidence.evidence_id)
 
-    consent_ledger = EvidenceConsentLedger()
-    consent_ledger.append(
-        evidence_content_address=evidence.source_sha256,
-        provider="openai",
-        model="fixture-model",
-        surface="app.ledger.evidence.extract",
-    )
-    (consent_entry,) = consent_ledger.load_entries()
-
     if definition_id == LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID:
         request: BaseModel = LedgerEvidenceAttachmentQueueRequest(profile_id=profile_id)
         rows = list_attachment_review_queue(attachment_store)
@@ -177,27 +162,6 @@ def prepare_evidence_followup_conformance_case(
         expected = LedgerEvidenceAttachmentViewProjection(
             profile_id=profile_id,
             item=get_attachment_review_item(attachment_store, attachment_id),
-        )
-    elif definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
-        # The first page of off-host dispatches: the one recorded above, named
-        # by the evidence record keeping the document it sent.
-        request = LedgerEvidenceConsentListRequest(profile_id=profile_id)
-        expected = LedgerEvidenceConsentListProjection(
-            profile_id=profile_id,
-            part=ConsentHistoryPart.DISPATCHES,
-            items=(
-                ConsentedDispatchProjection(
-                    kind="dispatch",
-                    profile_bucket_id=consent_entry.profile_bucket_id,
-                    evidence_content_address=evidence.source_sha256,
-                    reference_kind=EvidenceReferenceKind.ATTACHMENT,
-                    source_file_name=host_path_file_name(evidence.source_path),
-                    provider="openai",
-                    model="fixture-model",
-                    surface="app.ledger.evidence.extract",
-                    recorded_at=consent_entry.recorded_at,
-                ),
-            ),
         )
     elif definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         request = LedgerEvidenceReviewListRequest(profile_id=profile_id)
@@ -282,8 +246,6 @@ def prepare_evidence_followup_conformance_case(
             # prefix marks as Spanish-issued; the buyer's bare 12345678Z carries
             # no prefix, so that side suggests nothing.
             counterparty_nif_iva_prefix_country=EvidenceReviewNifIvaPrefixCountryProjection(supplier="ES"),
-            # The deployment has not opted in to off-host reads, so no profile on it may be asked.
-            off_host_read_offered=False,
             # The buyer prints a NIF but no name: only an issued invoice, whose
             # counterparty the buyer is, lacks a field its confirm needs.
             unread_fields=EvidenceReviewUnreadFieldsProjection(issued=("customer_name",)),

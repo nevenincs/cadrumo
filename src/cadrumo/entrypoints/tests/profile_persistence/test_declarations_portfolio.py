@@ -13,7 +13,6 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SEEDED_AT, SeededOperatorWork, seeded_operator_work
 
-from ....application.modelo.action_errors import WorkUnitMutationRefusedError
 from ....application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
@@ -211,10 +210,7 @@ def test_unavailable_declaration_source_never_exposes_even_a_refused_row(two_per
     assert source.item_count is None
 
 
-def test_real_discard_remains_readable_and_the_same_target_refuses_recreation(tmp_path: Path) -> None:
-    # The production identity is coordinate-addressed. A discarded root can
-    # be read, but current lifecycle doors cannot create a replacement with
-    # a different ID for this same address. Do not manufacture that history.
+def test_real_discard_remains_readable_beside_the_unit_that_replaces_it(tmp_path: Path) -> None:
     with seeded_operator_work(tmp_path) as persisted:
         ports = build_work_lifecycle_ports(bucket_id=persisted.work_unit.bucket_id)
         discarded = discard_work_unit(
@@ -224,18 +220,18 @@ def test_real_discard_remains_readable_and_the_same_target_refuses_recreation(tm
             ports=ports,
             clock=SEEDED_AT + timedelta(minutes=1),
         )
-        with pytest.raises(WorkUnitMutationRefusedError):
-            create_work_unit(
-                bucket_id=discarded.bucket_id,
-                modelo=str(discarded.modelo),
-                filing_year=discarded.filing_year,
-                period=discarded.period,
-                revision_id=discarded.revision_id,
-                name="Synthetic replacement",
-                ports=ports,
-                clock=SEEDED_AT + timedelta(minutes=2),
-                operation=persisted.operation,
-            )
+        replacement = create_work_unit(
+            bucket_id=discarded.bucket_id,
+            modelo=str(discarded.modelo),
+            filing_year=discarded.filing_year,
+            period=discarded.period,
+            revision_id=discarded.revision_id,
+            name="Synthetic replacement",
+            ports=ports,
+            clock=SEEDED_AT + timedelta(minutes=2),
+            operation=persisted.operation,
+        )
+        assert replacement.replaces_work_unit_id == discarded.work_unit_id
         projection = project_declarations_portfolio(
             operation=persisted.operation,
             bucket_id=discarded.bucket_id,
@@ -246,9 +242,10 @@ def test_real_discard_remains_readable_and_the_same_target_refuses_recreation(tm
             zone_observations=_observations(),
             profile=None,
         )
-        assert len(projection.declarations) == 1
-        row = projection.declarations[0]
-        assert row.work_unit_id == discarded.work_unit_id
+        rows = {row.work_unit_id: row for row in projection.declarations}
+        assert set(rows) == {discarded.work_unit_id, replacement.work_unit_id}
+        assert rows[replacement.work_unit_id].state is WorkUnitState.BORRADOR
+        row = rows[discarded.work_unit_id]
         assert row.state is WorkUnitState.DESCARTADO
         assert row.summary is None or row.summary.state is not DeclarationSummaryState.UNREADABLE
         assert row.settled_result is None

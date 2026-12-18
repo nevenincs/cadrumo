@@ -19,7 +19,7 @@ from ...core.time.clock import now
 from ..operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
-    resolve_human_profile_committing_access,
+    resolve_profile_committing_access,
 )
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
@@ -142,8 +142,8 @@ class AuthCredentialSaveExecutor:
 def resolve_auth_credential_access(
     request: OperationRequest[BaseModel], context: OperationAccessContext, /
 ) -> ResolvedOperationAccess:
-    """Require human authority over this exact profile and definition."""
-    return resolve_human_profile_committing_access(
+    """Require authority over this exact profile and definition."""
+    return resolve_profile_committing_access(
         request,
         context,
         definition_id=AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID,

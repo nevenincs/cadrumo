@@ -177,6 +177,7 @@ class ModeloCalculationSnapshot(BaseModel):
     filed_at: datetime | None
     filed_by: str | None
     superseded_at: datetime | None
+    replaces_work_unit_id: WorkUnitId | None = None
 
     @classmethod
     def from_revision(
@@ -200,6 +201,7 @@ class ModeloCalculationSnapshot(BaseModel):
         return cls(
             bucket_id=work_unit.bucket_id,
             work_unit_id=work_unit.work_unit_id,
+            replaces_work_unit_id=work_unit.replaces_work_unit_id,
             calculation_revision_id=revision.calculation_revision_id,
             registry_snapshot_ref=ModeloRegistrySnapshotCoordinates.model_validate(
                 revision.registry_snapshot_ref.model_dump(mode="python")
@@ -278,6 +280,7 @@ def _validate_snapshot_coordinates(snapshot: ModeloCalculationSnapshot) -> None:
             filing_year=snapshot.filing_year,
             period=snapshot.period.to_period(),
             revision_id=registry.revision_id,
+            replaces_work_unit_id=snapshot.replaces_work_unit_id,
         )
     ):
         raise ValueError("calculation snapshot has mismatched work-unit or registry coordinates")

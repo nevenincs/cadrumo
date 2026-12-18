@@ -133,7 +133,6 @@ def test_rotation_resolver_enforces_exact_subject_frontend_actions_and_destinati
                 published_authority=Availability.AVAILABLE,
             )
             resolved = resolve_operation_access(registry=registry, request=request, context=context)
-            assert resolved.policy.requires_human
             assert resolved.policy.actions == allowed
             assert resolved.request.profile_id == profile_id
             assert resolved.request.period_independent and not resolved.request.periods
@@ -303,7 +302,7 @@ def test_live_api_key_still_cannot_use_rotation_human_scope() -> None:
         key=key,
         profile=profile,
         context=observation,
-    ) == AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+    ) == AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
     human = AccessSession(
         session_id=uuid4(),
         binding=binding,

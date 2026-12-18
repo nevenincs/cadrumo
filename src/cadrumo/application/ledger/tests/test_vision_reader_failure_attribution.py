@@ -29,7 +29,6 @@ from ..evidence_errors import PurchaseInvoiceEvidenceReaderError
 from ..evidence_input import EvidenceInput
 from ..evidence_input_ports import EvidenceInputPorts
 from ..invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     InvoiceDraftReaderUnavailableError,
     VisionImage,
@@ -63,7 +62,6 @@ def _ports_whose_vision_read_fails(verdict: PreconditionVerdict | None) -> Invoi
         _images: tuple[VisionImage, ...],
         _source_sha256: str,
         _settings: Settings,
-        _consent_token: EvidenceConsentProof | None,
         /,
     ) -> DocumentTranscription:
         raise InvoiceDraftReaderUnavailableError(
@@ -87,7 +85,6 @@ def _ports_whose_vision_read_fails(verdict: PreconditionVerdict | None) -> Invoi
         propose_supply_nature=lambda *args, **kwargs: None,
         rasterise_pdf=lambda _data: (),
         transcribe_vision=failing_vision_read,
-        consent_binding_error=lambda _facts: RuntimeError("consent binding was not expected"),
     )
 
 

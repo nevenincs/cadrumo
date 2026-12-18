@@ -568,4 +568,7 @@ def test_calculate_executor_refuses_the_last_period_without_an_attestation(
             )
 
     assert raised.value.precondition_failure is not None
-    assert raised.value.precondition_failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.missing"
+    assert (
+        raised.value.precondition_failure.scenario_id
+        == "modelo.work.calculate.m303_filing_evidence.exonerado_390_attestation_missing"
+    )

@@ -507,7 +507,6 @@ def test_exact_scope_and_dual_category_consent_on_every_frontend(subject: Subjec
     )
     resolved = resolve_operation_access(registry=registry, request=request, context=context)
     assert resolved.policy.requires_all_periods is (kind == "link")
-    assert resolved.policy.requires_human is False
     assert {row.category for row in resolved.policy.disclosures} == {
         DisclosureCategory.PROFILE_VALUES,
         DisclosureCategory.TAX_VALUES,

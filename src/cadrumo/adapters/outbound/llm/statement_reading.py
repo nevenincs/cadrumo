@@ -12,11 +12,9 @@ said.
 
 **One dispatch path.** Every request names its model role and goes to the agent
 service, which runs it on the lane and model it derives for that role.
-Every request is marked as derived from taxpayer evidence, and ledger import
-offers no off-host consent step, so a request carries no consent: a lane whose
-catalogue entry reads off the host refuses it at the client's consent gate
-rather than send a statement off the machine, and a lane that stays on this
-computer reads it.
+Every request is marked as derived from taxpayer evidence; a lane whose
+catalogue entry reads off the host reads it there unless the installation bars
+off-host reading.
 
 **Language-neutral.** The prompt names movement concepts (booking date, amount,
 running balance) and lets the model find them under whatever heading and in
@@ -27,7 +25,8 @@ computer and transcribed by the vision transcription role; the text extraction
 role then reads that transcription exactly as it reads a text layer.
 
 **Refused as a reader that could not be asked.** A role with no selection, an
-unavailable lane, an unreachable service or a lane that needs consent refuses
+unavailable lane, an unreachable service or an installation that bars the
+lane's off-host read refuses
 before anything is sent, and the statement is refused with that typed verdict
 instead of surfacing as a read failure.
 """
@@ -59,7 +58,7 @@ from ....core.model_roles import ModelRole
 from ....core.provenance_stamp import build_provenance_stamp
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .client import LLMClient
-from .errors import LLMConfigError, LLMConsentError
+from .errors import LLMConfigError, LLMOffHostBarredError
 from .evidence_draft_vision import VisionDocumentTranscriber
 from .models import LLMRequest, MultimodalImageInput
 from .pdf_rasterisation import rasterise_pdf_pages_to_base64_png
@@ -272,8 +271,8 @@ class StatementReader:
     Raises:
         LedgerImportReaderUnavailableError: From a read, when the agent
             refused the role's request before reading: no selection, an
-            unavailable lane or service, or a lane that reads off the host,
-            which needs a consent ledger import does not ask for. Its verdict
+            unavailable lane or service, or an off-host lane in an
+            installation that bars it. Its verdict
             is the refusal's.
     """
 
@@ -375,13 +374,13 @@ class StatementReader:
 def _refusing_unavailable_reader[ReadT](read: Callable[[], ReadT]) -> ReadT:
     """Run ``read``, turning a refusal that came before any reading into the import's reader refusal.
 
-    A configuration or consent refusal carries the verdict that names why the
+    A configuration or off-host-bar refusal carries the verdict that names why the
     role could not be asked; the statement is refused with it. Any other
     failure is the read's own and is left to the provider.
     """
     try:
         return read()
-    except (LLMConfigError, LLMConsentError) as exc:
+    except (LLMConfigError, LLMOffHostBarredError) as exc:
         verdict = exc.terminal_precondition_verdict
         if verdict is None:
             raise

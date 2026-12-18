@@ -420,7 +420,6 @@ def test_sede_view_access_admits_the_person_on_the_desktop_and_refuses_an_automa
         definition_id=request.definition_id, subject_ref=request.subject_ref, payload=request.payload
     )
     resolved = module.resolve_sede_view_access(public, context)
-    assert resolved.policy.requires_human
     disclosures = resolved.policy.disclosures
     human = policy_decision(
         resolved, registry, disclosures=disclosures, human=True, peer_class=PeerClass.DESKTOP_APPLICATION

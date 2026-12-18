@@ -35,6 +35,7 @@ from .declarations_list import (
     blocking_count,
     calculation_note_words,
     creation_targets,
+    existing_declaration_row,
     group_words,
     is_unlinked_local_draft,
     next_step,
@@ -310,14 +311,7 @@ def _worded_creation_target(
     language: OutputLanguage,
     dated_by_registry: RegistryDeadline,
 ) -> ModeloDeclarationCreationTargetV1:
-    existing = next(
-        (
-            row
-            for row in rows
-            if row.declaration is not None and row.modelo == target.modelo and row.period == target.period
-        ),
-        None,
-    )
+    existing = existing_declaration_row(rows, target)
     listed = deadlines.get((target.modelo, target.period))
     deadline = listed if listed is not None else dated_by_registry(target.modelo, target.period)
     requirements = tuple(_profile_question(path, language) for path in target.profile_requirements)

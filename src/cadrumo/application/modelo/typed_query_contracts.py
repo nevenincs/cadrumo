@@ -22,7 +22,11 @@ from ..operations.public_period import PublicPeriod
 from ..operator_actions.models import PreconditionVerdict
 from ..state_projection_models import ModeloProfileRefusalCause, ModeloRegistryRefusalCause
 from .binding_value_refusal_doors import binding_value_contract_unsupported_verdict, binding_value_refused_verdict
-from .query_read_contracts import ModeloBindingRowV1, ModeloReadinessMissingBindingV1
+from .query_read_contracts import (
+    ModeloBindingResolvedRowV1,
+    ModeloBindingsCalculationV1,
+    ModeloReadinessMissingBindingV1,
+)
 
 MAX_TYPED_BINDING_VALUE_LENGTH = 16_384
 
@@ -71,10 +75,10 @@ class ModeloTypedBindingValue(BaseModel):
 
 
 class ModeloBindingsResolveTypedProjection(BaseModel):
-    """Complete pinned binding preview with only contract-validated values."""
+    """Complete pinned binding preview: stored calculated values and contract-validated overrides."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    result_version: Literal[1] = 1
+    result_version: Literal[2] = 2
     operation: Literal["modelo.bindings.resolve.typed"] = MODELO_BINDINGS_RESOLVE_TYPED_OPERATION_DEFINITION_ID
     authority_generation: ContentDigest
     profile_id: UUID
@@ -84,7 +88,8 @@ class ModeloBindingsResolveTypedProjection(BaseModel):
     period: str | None
     override_count: int
     binding_count: int
-    bindings: tuple[ModeloBindingRowV1, ...]
+    calculation: ModeloBindingsCalculationV1 | None
+    bindings: tuple[ModeloBindingResolvedRowV1, ...]
     validated_overrides: tuple[ModeloTypedBindingValue, ...]
 
     @model_validator(mode="after")

@@ -57,11 +57,20 @@ class AccessDenialCode(StrEnum):
     PROVIDER_REQUIRED = "provider_required"
     RESPONSE_AUTHORITY_REQUIRED = "response_authority_required"
     TRANSACTION_AUTHORITY_REQUIRED = "transaction_authority_required"
-    HUMAN_AUTHORITY_REQUIRED = "human_authority_required"
     FRESH_PASSWORD_REQUIRED = "fresh_password_required"  # noqa: S105 -- public refusal code.
     ADMINISTRATION_DENIED = "administration_denied"
     PERSON_ACT_REQUIRED = "person_act_required"
-    """The act is the person's own in Cadrumo: signing in, sessions, keys, secrets or work outside the profile."""
+    """Only the signed-in person may do this, in Cadrumo itself; an agent never may.
+
+    It guards entering or changing credentials and secrets, managing who may
+    reach the profile and how, and acting in the live AEAT Sede browser: each
+    hands over what proves the person's identity or acts in their name at the
+    tax authority. It also guards the few desktop acts that read a file the
+    person picks there, write the profile's archive or finish creating the
+    profile, because only the desktop window holds them. Every other operation
+    is open to the agent, which the MCP already admits as the person's own
+    agent.
+    """
     DOOR_UNAVAILABLE = "door_unavailable"
     """The running desktop no longer vouches for the door the session came through."""
     DOOR_SWITCHED_OFF = "door_switched_off"

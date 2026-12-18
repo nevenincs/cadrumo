@@ -350,7 +350,6 @@ def test_the_typed_history_is_admitted_alike_on_every_frontend_without_a_commit_
         assert answer.request.period_independent is True and answer.policy.requires_all_periods is True
         # A session under the person's sign-in and one under an enrolled key differ
         # in kind alone, and only a human-only policy tells the two apart.
-        assert answer.policy.requires_human is False
         assert AccessAction.COMMIT not in answer.policy.actions
     assert registration.contract.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 

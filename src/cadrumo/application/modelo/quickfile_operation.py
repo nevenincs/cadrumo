@@ -419,6 +419,5 @@ def _resolved_quickfile_access(
         periods=periods,
         period_independent=False,
         requires_all_periods=False,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )

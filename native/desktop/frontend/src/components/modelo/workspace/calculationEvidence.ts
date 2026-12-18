@@ -6,7 +6,7 @@ import {
   type ModeloResult,
 } from "../../../shell/modelo";
 import type { ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 } from "../../../shell/modeloContract/modelo";
-import type { ModeloWorkM303AttestationPublicResultV2 } from "../../../shell/modeloContract/modeloWork";
+import type { ModeloWorkM303AttestationPublicResultV2 } from "../../../shell/modeloContract/modeloWorkM303Attestation";
 import type { ModeloWorkbenchFormProjectionV1 } from "../../../shell/modeloContract/modeloWorkForm";
 import type { ModeloWriteHolds } from "../../../shell/modeloWriteHolds";
 import type { OperationRun } from "../dialogs/operationRun";
@@ -105,6 +105,7 @@ export async function filingAnswers({
         memory.blocked = true;
         return port.submit("modelo.work.m303_attestation", {
           work_unit_id: envelope.work_unit_id,
+          asserted_value: "not_applicable",
           observed_at: observedAt,
           actor: MODELO_ACTOR,
         });

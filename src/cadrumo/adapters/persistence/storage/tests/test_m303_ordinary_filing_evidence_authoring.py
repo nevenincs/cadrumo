@@ -189,7 +189,7 @@ def test_the_last_period_refuses_without_an_attestation(tmp_path: Path, operatio
 
     failure = raised.value.precondition_failure
     assert failure is not None
-    assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.missing"
+    assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.exonerado_390_attestation_missing"
 
 
 def test_an_attestation_outside_the_last_period_is_refused_before_custody(
@@ -271,7 +271,7 @@ def test_an_attestation_recorded_for_another_period_does_not_answer_the_last_one
 
     failure = raised.value.precondition_failure
     assert failure is not None
-    assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.missing"
+    assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.exonerado_390_attestation_missing"
 
 
 def test_refuses_an_unresolved_secure_applicability_reference(

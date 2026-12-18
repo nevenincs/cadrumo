@@ -13,7 +13,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _NAMESPACE = "ledger.actividad_asset."
 _KEYS = (
     "errors.claim_superseded_replay",
-    "errors.claim_year_beyond_registry",
     "errors.claim_year_not_after_opening_year",
     "errors.claims_exceed_amortizable_basis",
     "errors.claims_overlap",

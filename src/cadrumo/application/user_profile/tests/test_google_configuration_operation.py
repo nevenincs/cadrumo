@@ -123,7 +123,6 @@ def test_all_public_contracts_compile_and_require_dual_whole_profile_access(
         assert stored_record_read is isinstance(
             payload, contracts.GoogleFolderViewRequest | contracts.GoogleStatusRequest
         )
-        assert access.policy.requires_human is not stored_record_read
         assert (AccessAction.COMMIT in access.policy.actions) is not stored_record_read
         assert access.policy.requires_all_periods
         assert {item.category for item in access.policy.disclosures} == {

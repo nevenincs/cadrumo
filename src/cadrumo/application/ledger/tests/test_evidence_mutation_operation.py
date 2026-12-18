@@ -148,7 +148,6 @@ def test_update_is_open_to_every_frontend_under_one_policy(
         registry=registry, request=request, context=context(OperationFrontendProjection.CLI)
     )
     assert resolved.policy == person.policy
-    assert resolved.policy.requires_human is False
     assert AccessAction.COMMIT in resolved.policy.actions
 
 

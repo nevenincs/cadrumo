@@ -82,7 +82,7 @@ from .result_request import (
     resolve_result_request,
     stopped_operation_code,
     stopped_operation_detail,
-    stopped_operation_recovery_action,
+    stopped_operation_recovery,
 )
 from .runtime_admission import NO_SESSION, AdmissionDenial, McpAdmission, status_on_surface
 from .served_words import McpNotice, notice
@@ -792,14 +792,15 @@ def _result(
     if (code := stopped_operation_code(document)) is not None:
         reply["code"] = code
     detail = stopped_operation_detail(client, request, document, deadline)
-    stopped_action: str | None = None
+    recovery: tuple[str, tuple[str, ...]] | None = None
     if detail is not None:
         reply["error_detail"] = detail
-        stopped_action = stopped_operation_recovery_action(detail)
-    actions = (stopped_action,) if stopped_action is not None else published_recovery_actions(document)
-    if actions and stopped_action is not None:
-        reply["recovery_action_id"] = actions[0]
-    elif actions:
+        recovery = stopped_operation_recovery(detail)
+    if recovery is not None:
+        reply["recovery_action_id"], operation_ids = recovery
+        if operation_ids:
+            reply["recovery_operation_ids"] = list(operation_ids)
+    elif actions := published_recovery_actions(document):
         reply["recovery_action_ids"] = list(dict.fromkeys(actions))
     return reply
 

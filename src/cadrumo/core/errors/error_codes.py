@@ -329,6 +329,12 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         "ERROR_CALCULATIONS_REGISTRY_FILING_YEAR_OUTSIDE_SUPPORT_ENVELOPE": (
             "ERROR_CALCULATIONS_REGISTRY_NO_REVISION_FOR_PERIOD"
         ),
+        # Off-host evidence reads no longer ask a person's consent: the agent operates them through the MCP.
+        # A read refused for want of consent reads as the one off-host refusal left, the installation's bar,
+        # and a consent offered for a local classification lane reads as a refused job request.
+        "REFUSED_LLM_CONSENT": "REFUSED_LLM_OFF_HOST_BARRED",
+        "REFUSED_LEDGER_OFF_HOST_CONSENT_REQUIRED": "REFUSED_LLM_OFF_HOST_BARRED",
+        "REFUSED_LEDGER_CLASSIFICATION_JOB_CONSENT_NOT_NEEDED": "REFUSED_LEDGER_CLASSIFICATION_JOB_STATE",
     }
 )
 """Every code no longer declared that a persisted record can still hold, with the code it now reads as.

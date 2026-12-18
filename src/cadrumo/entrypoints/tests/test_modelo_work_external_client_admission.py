@@ -187,7 +187,6 @@ def test_the_real_resolvers_give_every_frontend_the_same_access_to_each_preparat
             on_cli = resolve_operation_access(registry=registry, request=request, context=context)
             assert on_cli.request.periods == frozenset({unit.period}), request.definition_id
             assert AccessAction.COMMIT in on_cli.policy.actions, request.definition_id
-            assert not on_cli.policy.requires_human, request.definition_id
             for frontend in (_TUI, _EXTERNAL_CLIENT):
                 access = resolve_operation_access(
                     registry=registry, request=request, context=replace(context, frontend=frontend)

@@ -386,9 +386,10 @@ def _calendar_entry_from_work_unit(
 
 
 def _first_unit_per_address(work_units: tuple[WorkUnit, ...]) -> tuple[WorkUnit, ...]:
-    """Keep one unit per natural address, so a duplicated address names one dated entry."""
+    """Keep one unit in use per natural address, so a duplicated address names one dated entry."""
     first: dict[tuple[str, int, str], WorkUnit] = {}
-    for unit in sorted(work_units, key=lambda item: item.work_unit_id):
+    in_use = (item for item in work_units if item.state is not WorkUnitState.DESCARTADO)
+    for unit in sorted(in_use, key=lambda item: item.work_unit_id):
         first.setdefault(_work_unit_key(unit), unit)
     return tuple(first.values())
 

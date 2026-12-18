@@ -87,6 +87,7 @@ from .work_lifecycle import (
     create_work_unit,
     reject_superseded_censo_modelo,
     rename_work_unit,
+    replacement_action_arguments,
     require_revision_parent_active,
 )
 from .work_lifecycle_ports import WorkLifecyclePorts
@@ -420,8 +421,8 @@ def calculation_revision_work_unit_target_error[UnresolvedError: Exception](
     """Attach the declared calculate recovery when an exact work unit was supplied.
 
     Verify and file accept a positional work-unit id; when that unit has no
-    revision to select, the refusal names calculation as the next step, or a
-    terminal outcome for a discarded unit. Any other ``error`` is returned as is.
+    revision to select, the refusal names calculation as the next step, or the
+    creation of a replacement for a discarded unit. Any other ``error`` is returned as is.
     """
     if default_for == "verify":
         subject_leaf_key = "modelo.work.verify"
@@ -459,7 +460,9 @@ def calculation_revision_work_unit_target_error[UnresolvedError: Exception](
             "period": work_unit.period.registry_token,
         },
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
-        action_argument_values={"work_unit_id": work_unit.work_unit_id} if is_active else None,
+        action_argument_values=(
+            {"work_unit_id": work_unit.work_unit_id} if is_active else replacement_action_arguments(work_unit)
+        ),
     )
     return CalculationRevisionNotFoundError(
         translated_message=(
@@ -807,6 +810,7 @@ def ensure_modelo_work_unit_for_active_target(
             profile_decode_context=operation.profile_decode_context(),
             operation=operation,
             profile=profile,
+            for_filing=False,
         )
         name_applied: str | None = None
         if name is not None and name.strip() and name.strip() != unit.name:

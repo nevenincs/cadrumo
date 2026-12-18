@@ -88,6 +88,7 @@ from ...application.overview.read_payload import OverviewCalendarRead, OverviewE
 from ...application.overview.read_request import OVERVIEW_READ_DEFINITION_IDS, OverviewReadKind, OverviewReadRequest
 from ...application.overview.read_result import OverviewReadProjection
 from ...core.external_constants import OutputLanguage
+from ...domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...tests.persona_expectations import per_period_modelos, values_in_force
@@ -425,6 +426,7 @@ def _m303_evidence(
     attestation = ModeloWorkM303AttestationRequest(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         # Observed on the first day after the year closes, the first day the attestation admits.
         observed_at=datetime(year + 1, 1, 1, 12, tzinfo=UTC),
         actor=PERSONA_ACTOR,

@@ -112,7 +112,7 @@ class ProfileWorkerOperationAuthority:
         identity: OperationIdentity,
         payload: WorkbenchGenerationOperationRequest | WorkbenchHomeOperationRequest,
     ) -> AccessSession:
-        """Resolve the original human lease for this exact generation or Home invocation."""
+        """Resolve the admitting session's lease for this exact generation or Home invocation."""
         binding = self._bindings.get(identity.operation_id)
         if (
             binding is None
@@ -123,10 +123,7 @@ class ProfileWorkerOperationAuthority:
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         authorization = self._resolve(identity, AccessAction.START)
-        lease = self.custody.require(authorization.session_id)
-        if lease.kind is not SessionKind.HUMAN:
-            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        return lease
+        return self.custody.require(authorization.session_id)
 
     def sede_view_session(self, identity: OperationIdentity) -> UUID:
         """Name the person's desktop session that admitted this exact Sede view, or refuse.
@@ -150,7 +147,7 @@ class ProfileWorkerOperationAuthority:
         if binding.frontend is not OperationFrontendProjection.DESKTOP:
             raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
         if self.custody.require(binding.session_id).kind is not SessionKind.HUMAN:
-            raise ProfileAccessRefusedError(AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
         return binding.session_id
 
     def execution_caller(self, identity: OperationIdentity) -> OperationExecutionCaller:

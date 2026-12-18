@@ -47,13 +47,12 @@ from ...application.ledger.classification_job_errors import (
 )
 from ...application.ledger.classification_job_operation import cancelled_job
 from ...application.ledger.classification_job_run import movement_revision_id
-from ...application.ledger.evidence_errors import LedgerOffHostConsentRequiredError, PurchaseInvoiceEvidenceReaderError
+from ...application.ledger.evidence_errors import PurchaseInvoiceEvidenceReaderError
 from ...application.ledger.manual_update import update_manual_transaction_fields
 from ...application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
-from ...application.ledger.off_host_consent_refusal import OFF_HOST_CONSENT_REQUIRED_LOCALE_KEY
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...application.operations.error_detail import OperationErrorDetailV1
-from ...application.operations.next_step import OperationChooseReadingModelStepV1, OperationResolveOffHostConsentStepV1
+from ...application.operations.next_step import OperationChooseReadingModelStepV1
 from ...application.user_profile.access_errors import ProfileAccessRefusedError
 from ...core.errors.error_codes import get_registered_error_code
 from ...core.hashing import sha256_hex
@@ -61,11 +60,9 @@ from ...core.operations import OperationTerminalCondition
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.classification_job import (
-    ClassificationConsentScope,
     ClassificationItemFailureCause,
     ClassificationItemState,
     ClassificationJob,
-    ClassificationJobConsent,
     ClassificationJobLane,
     ClassificationJobScope,
     ClassificationJobScopeKind,
@@ -225,15 +222,12 @@ def _refusal(settled: SettledOperation, error_type: type[Exception]) -> Operatio
     return detail
 
 
-def _stored_job(
-    queue: _Queue, *, lane: ClassificationJobLane, consent: ClassificationJobConsent | None
-) -> ClassificationJob:
+def _stored_job(queue: _Queue, *, lane: ClassificationJobLane) -> ClassificationJob:
     job = ClassificationJob.enqueue(
         bucket_id=str(queue.profile_id),
         scope=ClassificationJobScope(kind=ClassificationJobScopeKind.SELECTION),
         movement_ids=queue.movements,
         lane=lane,
-        consent=consent,
         at=now(),
     )
     queue.jobs().create(job)
@@ -459,7 +453,7 @@ def test_a_movement_replaced_before_or_while_it_is_read_fails_as_not_found(queue
 # -- refusals ----------------------------------------------------------------------------------------------------------------
 
 
-def test_a_stored_off_host_consent_the_consent_ledger_does_not_hold_fails_every_movement_with_both_remedies(
+def test_a_job_stored_on_an_off_host_lane_reads_every_movement_with_nothing_more(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     answers = _Answers()
@@ -473,24 +467,15 @@ def test_a_stored_off_host_consent_the_consent_ledger_does_not_hold_fails_every_
                 model=DEFAULT_LANE.model,
                 reads_off_host=True,
             ),
-            consent=ClassificationJobConsent(
-                scope=ClassificationConsentScope.ONCE, consent_reference="synthetic-grant", granted_at=now()
-            ),
         )
-        catalogue_before = queue.catalogue(operation=operation)
-        detail = _refusal(queue.run(job.job_id), LedgerOffHostConsentRequiredError)
+        settled = queue.run(job.job_id)
         stored = queue.jobs().get(job.job_id)
-        catalogue_after = queue.catalogue(operation=operation)
         runs = list(runtime.service.runs)
 
-    assert detail.message_key == OFF_HOST_CONSENT_REQUIRED_LOCALE_KEY
-    step = detail.next_step
-    assert isinstance(step, OperationResolveOffHostConsentStepV1)
-    assert [remedy.kind for remedy in step.remedies] == ["authorise_off_host", "switch_to_local_lane"]
+    assert settled.condition is OperationTerminalCondition.SUCCEEDED, settled
     assert stored.status is ClassificationJobStatus.SETTLED
-    assert _causes(stored) == [ClassificationItemFailureCause.CONSENT_REQUIRED] * 3
-    assert runs == [], "an off-host read was sent without a recorded grant"
-    assert catalogue_after == catalogue_before
+    assert _states(stored) == [ClassificationItemState.PROPOSED] * 3
+    assert len(runs) == 3
 
 
 def test_a_lane_that_changed_since_the_job_was_bound_refuses_before_any_read_and_fails_every_movement(
@@ -508,7 +493,6 @@ def test_a_lane_that_changed_since_the_job_was_bound_refuses_before_any_read_and
                 model=ON_HOST_LANE.model,
                 reads_off_host=False,
             ),
-            consent=None,
         )
         detail = _refusal(queue.run(job.job_id), ClassificationJobLaneChangedError)
         stored = queue.jobs().get(job.job_id)
@@ -535,7 +519,6 @@ def test_no_reading_model_fails_every_movement_as_unavailable_and_refuses_with_t
                 model=ON_HOST_LANE.model,
                 reads_off_host=False,
             ),
-            consent=None,
         )
         detail = _refusal(queue.run(job.job_id), PurchaseInvoiceEvidenceReaderError)
         stored = queue.jobs().get(job.job_id)

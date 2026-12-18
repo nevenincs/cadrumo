@@ -528,7 +528,6 @@ def resolve_automation_proposal_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=False,
         provider=Availability.NOT_REQUIRED,
     )
 
@@ -563,6 +562,5 @@ def resolve_automation_human_access(
         periods=frozenset(),
         period_independent=True,
         requires_all_periods=False,
-        requires_human=True,
         provider=Availability.NOT_REQUIRED,
     )

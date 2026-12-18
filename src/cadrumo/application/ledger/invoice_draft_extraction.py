@@ -46,9 +46,8 @@ reading likewise gets a typed, instructive refusal, never a silent empty draft.
 
 Everything here runs in memory. The evidence bytes, the transcription and the
 draft never touch disk, and this module performs no filesystem write. Whether
-the model-bearing stages read off-host is the selected lane's typed flag; a lane
-that does is refused at the client's dispatch point without the consent token
-this module threads through, bound to these bytes.
+the model-bearing stages read off-host is the selected lane's typed flag, which
+follows the model the person selected for the role.
 
 :func:`extract_invoice_draft_from_evidence` is the CLI-facing
 wiring layer: it resolves an already-stored ``purchase_invoice_evidence`` record
@@ -104,7 +103,6 @@ from .evidence_errors import (
 from .evidence_input import EvidenceInput
 from .evidence_textlayer import transcribe_text_layer
 from .invoice_draft_extraction_ports import (
-    EvidenceConsentProof,
     InvoiceDraftExtractionPorts,
     InvoiceDraftReaderHeadroomRefusedError,
     InvoiceDraftReaderUnavailableError,
@@ -134,58 +132,12 @@ if TYPE_CHECKING:
 __all__ = ["extract_invoice_draft_from_evidence"]
 
 
-def _require_consent_token_binds_these_bytes(
-    consent_token: EvidenceConsentProof | None,
-    evidence_input: EvidenceInput,
-    ports: InvoiceDraftExtractionPorts,
-) -> None:
-    """Refuse a consent token minted for a document other than this one.
-
-    The token carries a content address precisely so an acknowledgement binds
-    to ONE document rather than to the session, and until this ran nothing
-    checked that binding. The dispatch point cannot: the request it inspects
-    carries the prompt and the images, not the address of the evidence they
-    were built from, so all it can ask is whether SOME token is present.
-
-    Here both facts exist at once. ``content_sha256`` is the address the bytes
-    were actually read under and is enforced against the bytes themselves, so
-    comparing the two is the whole check.
-
-    What it prevents is narrow and serious. The token travels as a parameter
-    beside ``evidence_id`` rather than being derived from it, so a caller can
-    pair them wrongly -- and the CLI pairing them correctly is a property of
-    that one caller, not of this function, which is the door a second frontend
-    comes through. A mismatched pair would send THIS document off-host under
-    an acknowledgement taken for ANOTHER, and then record the other document's
-    address in the consent ledger, so the audit trail would name a document
-    that was never transmitted.
-
-    ``None`` is not a mismatch and is not this function's business: an on-host
-    read needs no token, and an off-host one without a token is refused at the
-    dispatch point, which is where that decision already lives.
-
-    Raises:
-        LLMConsentError: When the token's content address is not the address
-            these bytes were read under.
-    """
-    if consent_token is None:
-        return
-    if consent_token.evidence_content_address == evidence_input.content_sha256:
-        return
-    facts: dict[str, object] = {
-        "consent_token_binding_valid": False,
-        "evidence_content_address": evidence_input.content_sha256,
-    }
-    raise ports.consent_binding_error(facts)
-
-
 def extract_invoice_draft_from_evidence(
     *,
     bucket_id: str,
     evidence_id: str | None = None,
     attachment_id: str | None = None,
     settings: Settings | None = None,
-    consent_token: EvidenceConsentProof | None = None,
     ports: InvoiceDraftExtractionPorts,
     operation: PinnedAuthorityOperation,
     legends: tuple[RegimeLegend, ...],
@@ -213,11 +165,6 @@ def extract_invoice_draft_from_evidence(
         attachment_id: A linked attachment id, or ``None``.
         settings: Resolved ``Settings``. When ``None``, ``load_settings()`` is
             used so test overrides via ``override_settings()`` are honoured.
-        consent_token: Per-invocation off-host consent proof, minted through
-            :func:`~llm.mint_evidence_consent_token` and bound to these bytes.
-            ``None`` is correct when the selected lanes stay on this computer;
-            a lane that reads off-host refuses without it at the client's
-            dispatch point.
         operation: Caller-owned pinned authority operation used to resolve the
             invoice extraction authority values.
             The lease must remain open for the complete extraction operation.
@@ -258,8 +205,6 @@ def extract_invoice_draft_from_evidence(
     # unreachable on the live path however completely they were built.
     filer_tax_id = _active_filer_tax_id(operation=operation)
     evidence_input = ports.resolve_evidence_input(bucket_id, evidence_id, attachment_id, resolved_settings)
-
-    _require_consent_token_binds_these_bytes(consent_token, evidence_input, ports)
 
     from .invoice_extraction_authority import default_invoice_extraction_period
 
@@ -310,7 +255,6 @@ def extract_invoice_draft_from_evidence(
                 evidence_input,
                 transcription,
                 settings=resolved_settings,
-                consent_token=consent_token,
                 taxpayer_tax_id=filer_tax_id,
                 authority_period=authority_period,
                 operation=operation,
@@ -320,7 +264,6 @@ def extract_invoice_draft_from_evidence(
     return _extract_invoice_fields_via_vision(
         evidence_input,
         settings=resolved_settings,
-        consent_token=consent_token,
         taxpayer_tax_id=filer_tax_id,
         authority_period=authority_period,
         operation=operation,
@@ -435,7 +378,6 @@ def _proposed_supply_nature(
     transcription: DocumentTranscription,
     *,
     settings: Settings,
-    consent_token: EvidenceConsentProof | None,
     ports: InvoiceDraftExtractionPorts,
 ) -> SupplyNature | None:
     """Return a model's proposal about goods-or-services, or ``None``.
@@ -450,13 +392,9 @@ def _proposed_supply_nature(
     containment -- yields no proposal and leaves the operator asked exactly as
     they were. A reader that could not be asked is logged with the condition
     its verdict names.
-
-    ``consent_token`` is the proof the read already carries. The proposal reads
-    the same document, so a lane that reads off-host needs it as much as the
-    extraction does; without it that lane refuses and no proposal is made.
     """
     try:
-        proposal = ports.propose_supply_nature(transcription, settings, consent_token)
+        proposal = ports.propose_supply_nature(transcription, settings)
     except Exception:
         proposal = None
     nature = None if proposal is None else proposal.nature
@@ -509,7 +447,6 @@ def _read_transcription_fields(
     transcription: DocumentTranscription,
     *,
     settings: Settings,
-    consent_token: EvidenceConsentProof | None,
     authority_values: object,
     operation: PinnedAuthorityOperation,
     ports: InvoiceDraftExtractionPorts,
@@ -523,7 +460,7 @@ def _read_transcription_fields(
     if labels is not None and labels.complete:
         return labels.draft, None
     try:
-        model_read = ports.read_text(transcription, settings, consent_token, authority_values)
+        model_read = ports.read_text(transcription, settings, authority_values)
     except InvoiceDraftReaderUnavailableError as exc:
         return _label_read_after_reader_unavailable(labels, exc)
     except InvoiceDraftReaderHeadroomRefusedError as exc:
@@ -537,7 +474,6 @@ def read_transcription_semantically(
     transcription: DocumentTranscription,
     *,
     settings: Settings,
-    consent_token: EvidenceConsentProof | None = None,
     taxpayer_tax_id: str | None = None,
     propose_supply_nature: bool = False,
     authority_period: Period,
@@ -577,7 +513,6 @@ def read_transcription_semantically(
             swallowed into a vision run.
         settings: Resolved settings, passed down rather than reloaded so the
             caller's overrides govern the model this stage resolves.
-        consent_token: Per-invocation off-host consent proof, or ``None``.
         taxpayer_tax_id: The filer's own identifier, resolved once at the public
             entry from the active profile. Handed down rather than looked up
             here so one read of one document consults one profile, and so this
@@ -620,7 +555,6 @@ def read_transcription_semantically(
     read, fallback = _read_transcription_fields(
         transcription,
         settings=settings,
-        consent_token=consent_token,
         authority_values=authority_values,
         operation=operation,
         ports=ports,
@@ -635,7 +569,7 @@ def read_transcription_semantically(
             # reaches a second model changes what the verb costs and what
             # leaves the host.
             "proposed_supply_nature": (
-                _proposed_supply_nature(transcription, settings=settings, consent_token=consent_token, ports=ports)
+                _proposed_supply_nature(transcription, settings=settings, ports=ports)
                 if propose_supply_nature
                 else None
             ),
@@ -889,7 +823,6 @@ def _extract_invoice_fields_via_vision(
     evidence: EvidenceInput,
     *,
     settings: Settings,
-    consent_token: EvidenceConsentProof | None = None,
     taxpayer_tax_id: str | None = None,
     authority_period: Period,
     operation: PinnedAuthorityOperation,
@@ -944,14 +877,7 @@ def _extract_invoice_fields_via_vision(
         # Content-addressed to the SOURCE bytes, never to the renders: the same
         # document rasterised at another resolution is one document, and hashing
         # the images would split it into two cache entries that can never hit.
-        #
-        # The consented route reaches stage ONE as well as stage two, and that
-        # is deliberate rather than thorough: on a scan-only document the pixels
-        # ARE the evidence, so a consent that covered only the semantic stage
-        # would take an operator's acknowledgement and then leave the read
-        # without the consent it was given -- an acknowledgement that changes
-        # nothing, which is worse than not asking.
-        transcription = ports.transcribe_vision(images, evidence.content_sha256, settings, consent_token)
+        transcription = ports.transcribe_vision(images, evidence.content_sha256, settings)
     except InvoiceDraftReaderUnavailableError as exc:
         cause = exc.cause
         verdict = exc.precondition_verdict
@@ -979,7 +905,6 @@ def _extract_invoice_fields_via_vision(
         evidence,
         transcription,
         settings=settings,
-        consent_token=consent_token,
         taxpayer_tax_id=taxpayer_tax_id,
         authority_period=authority_period,
         operation=operation,

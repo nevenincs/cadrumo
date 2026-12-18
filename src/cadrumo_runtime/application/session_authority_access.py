@@ -146,12 +146,10 @@ class SessionAuthorityAccess(SessionAuthorityCore):
             if suspended is None:
                 self._human_administration_facts_locked(connection_id, session_id)
                 return
-            if (
-                suspended.kind is not SessionKind.HUMAN
-                or suspended.connection_id != connection_id
-                or suspended.client_id != facts.context.authenticated_client_id
-            ):
-                raise ProfileAccessRefusedError(AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            if suspended.kind is not SessionKind.HUMAN:
+                raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
+            if suspended.connection_id != connection_id or suspended.client_id != facts.context.authenticated_client_id:
+                raise ProfileAccessRefusedError(AccessDenialCode.CONNECTION_MISMATCH)
 
     def human_administration_facts(
         self: SessionAuthorityAccess, *, connection_id: UUID, session_id: UUID
@@ -170,7 +168,7 @@ class SessionAuthorityAccess(SessionAuthorityCore):
         """Check exact human authority under the caller's existing guard."""
         facts, session, _, _ = self._current_operation_authority(connection_id, session_id)
         if session.kind is not SessionKind.HUMAN or session.originating_login_id is None:
-            raise ProfileAccessRefusedError(AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+            raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
         return AdministrationFacts(
             profile=facts.profile,
             context=facts.context,

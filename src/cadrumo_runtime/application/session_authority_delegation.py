@@ -59,7 +59,7 @@ class SessionAuthorityDelegation(SessionAuthorityRebind):
                 return recovering
             parent = self._sessions.get(parent_session_id)
             if parent is None or not _valid_attendance_parent(parent, connection_id, delegated_parent):
-                return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+                return AccessDenied(code=AccessDenialCode.PARENT_INVALID)
             decision = self._evaluate(parent, facts, None, None)
             if isinstance(decision, AccessDenied):
                 return decision

@@ -147,11 +147,13 @@ def stopped_operation_detail(
     return detail.get("projection") if detail.get("outcome") == "success" else None
 
 
-def stopped_operation_recovery_action(detail: JsonValue) -> str | None:
-    """Return the operator action a stopped operation's precondition verdict names as its recovery, or ``None``.
+def stopped_operation_recovery(detail: JsonValue) -> tuple[str, tuple[str, ...]] | None:
+    """Return the action a stopped operation's verdict names as its recovery and the operations that submit it.
 
     It is the same action the command line prints with the error, lifted out of
-    the verdict's text so a caller reads one typed identifier.
+    the verdict's text so a caller reads one typed identifier. The registered
+    operations beside it are what a caller without a command line executes; an
+    action no registered operation carries out names none.
     """
     from cadrumo.application.operations.error_detail import OperationErrorDetailV1
 
@@ -163,7 +165,7 @@ def stopped_operation_recovery_action(detail: JsonValue) -> str | None:
         return None
     if verdict is None or verdict.action is None:
         return None
-    return verdict.action.action_id
+    return verdict.action.action_id, verdict.target_operation_ids
 
 
 _VERDICT_FIELDS = frozenset({"failed_condition_id", "evidence", "conditionality"})

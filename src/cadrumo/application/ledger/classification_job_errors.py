@@ -16,7 +16,6 @@ from ...core.errors.hierarchy import CadrumoError
 
 __all__ = [
     "CLASSIFICATION_JOB_NOTHING_TO_RETRY_LOCALE_KEY",
-    "ClassificationJobConsentNotNeededError",
     "ClassificationJobEmptyScopeError",
     "ClassificationJobLaneChangedError",
     "ClassificationJobMovementUnknownError",
@@ -105,11 +104,3 @@ class ClassificationJobLaneChangedError(CadrumoError):
                 "reads_off_host": reads_off_host,
             }
         )
-
-
-class ClassificationJobConsentNotNeededError(CadrumoError):
-    """A consent was offered for a lane that reads on this computer, where none is needed or recorded."""
-
-    def __init__(self) -> None:
-        """Name the cause only."""
-        super().__init__(context={"cause": "consent_not_needed"})

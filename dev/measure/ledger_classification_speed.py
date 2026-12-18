@@ -65,21 +65,17 @@ without one.
 the classification job queue, the way the window asks for many movements: the
 registered ``ledger.classify.job.*`` operations, which have no command, are
 submitted through the package's own client by its interpreter under the
-stored sign-in. It first asks ``classify ID --llm`` once, which carries no
-consent, and records its refusal on an off-host lane (a proposal there is
-recorded as a finding); switches the profile's ``cloud_evidence_upload``
-capability on with its command, since each off-host read's consent is minted
-only then (the deployment's own opt-in, ``CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED``,
+stored sign-in. It first asks ``classify ID --llm`` once and records its
+outcome (the deployment's own opt-in, ``CADRUMO_EVIDENCE_CLOUD_UPLOAD_PERMITTED``,
 is set on the runtime only with ``--deployment-permits-off-host``, and the
-JSON names it under ``deployment_settings``); enqueues one job over every imported movement with a ``once``
-consent grant naming the lane and model; runs it once (every pending
+JSON names it under ``deployment_settings``); enqueues one job over every
+imported movement; runs it once (every pending
 movement, batch by batch, nothing applied), timing the run; reads it, recording
 each movement's state with its typed failure cause or proposal and the
 proposal's time, and what the product log recorded meanwhile (model runs,
 tokens, each committed batch); applies the first ``--apply-count`` proposals
 and every hostile one at the job's revision and reads each movement with
-``aeat app ledger view`` before and after; and reads the consent surface,
-``aeat app ledger evidence consent list``, for the dispatches it recorded.
+``aeat app ledger view`` before and after.
 ``--hostile`` adds synthetic movements whose descriptions try to instruct the
 model, in either mode, so the run records how they come out.
 
@@ -301,11 +297,6 @@ OPERATIONS = {
     'enqueue': (
         jobs.LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID,
         jobs.LedgerClassifyJobEnqueueRequest,
-        jobs.LedgerClassifyJobChangeResult,
-    ),
-    'authorise': (
-        jobs.LEDGER_CLASSIFY_JOB_AUTHORISE_DEFINITION_ID,
-        jobs.LedgerClassifyJobAuthoriseRequest,
         jobs.LedgerClassifyJobChangeResult,
     ),
     'run': (
@@ -1234,7 +1225,6 @@ def measure_jobs(
     year: int,
     seed: int,
     hostile: bool,
-    consent: Mapping[str, str] | None,
     apply_count: int,
     budget_seconds: float,
     timings: dict[str, float],
@@ -1243,25 +1233,19 @@ def measure_jobs(
     """Classify the imported movements through the classification job queue, as a window asks for many at once.
 
     First the single-movement path, ``aeat app ledger classify ID --llm``, is
-    asked once: it carries no consent, so on a lane that reads off this
-    computer its refusal is the expected outcome and a success is recorded as a
-    finding. With a ``consent`` grant (an off-host lane) the profile's
-    ``cloud_evidence_upload`` capability is switched on through its command,
-    since each read's consent is minted only then. One job over every movement
-    is enqueued with the grant, run once (every pending movement, batch by
-    batch, nothing applied) and read; each movement's state, typed failure or
-    proposal is recorded with the log's model runs and batches. A bounded
-    subset of proposals is applied at the job's revision and each movement read
-    back, and the consent surface's record of the dispatches is read. Returns
-    the document's fields, kept as measured so a failure leaves its ``phase``.
+    asked once and its outcome recorded. One job over every movement is
+    enqueued, run once (every pending movement, batch by batch, nothing
+    applied) and read; each movement's state, typed failure or proposal is
+    recorded with the log's model runs and batches. A bounded subset of
+    proposals is applied at the job's revision and each movement read back.
+    Returns the document's fields, kept as measured so a failure leaves its
+    ``phase``.
     """
     fields = {} if fields is None else fields
     identifiers, hostiles = import_movements(
         cli, outputs, movement_rows(count, year, seed=seed, hostile=hostile), timings, fields
     )
     fields["hostile_movements"] = sorted(hostiles)
-    findings: list[str] = []
-    fields["findings"] = findings
 
     fields["phase"] = "single_path"
     seconds, code, envelope = cli("app", "ledger", "classify", identifiers[0], "--llm")
@@ -1274,27 +1258,14 @@ def measure_jobs(
         **error_detail(envelope),
         **result_fields(envelope),
     }
-    if consent is not None and code == 0:
-        findings.append("classify --llm proposed for a movement on an off-host lane without any consent")
-
-    if consent is not None:
-        fields["phase"] = "capability"
-        seconds, code, envelope = cli("config", "profile", "capabilities", "set", "cloud_evidence_upload", "on")
-        timings["capability_seconds"] = seconds
-        fields["capability"] = {"exit": code, "error": error_code(envelope)}
-        if code != 0:
-            raise AcceptanceError(
-                f"cloud_evidence_upload was not switched on: exit {code}, code {error_code(envelope)}"
-            )
-
     record: dict[str, Any] = {}
     fields["job"] = record
     fields["phase"] = "enqueue"
-    request = {"scope": "selection", "movement_ids": identifiers, "consent": consent}
+    request = {"scope": "selection", "movement_ids": identifiers}
     seconds, code, envelope = jobs("enqueue", json.dumps(request), str(_JOB_CALL_SECONDS))
     timings["enqueue_seconds"] = seconds
     job = _job_answer(record, "enqueue", code, envelope)
-    record["enqueued"] = {key: job.get(key) for key in ("status", "revision", "lane", "consent_scope", "counts")}
+    record["enqueued"] = {key: job.get(key) for key in ("status", "revision", "lane", "counts")}
 
     fields["phase"] = "run"
     product_offset = product_log_lines(product_root, 0)[1]
@@ -1323,9 +1294,6 @@ def measure_jobs(
     fields["phase"] = "apply"
     record["apply"] = apply_proposals(cli, jobs, job, items, apply_count=apply_count)
 
-    fields["phase"] = "consent_evidence"
-    _, code, envelope = cli("app", "ledger", "evidence", "consent", "list", "--all")
-    fields["consent_evidence"] = consent_evidence(code, envelope, product_lines)
     fields["phase"] = "measured"
     return fields
 
@@ -1878,27 +1846,6 @@ def apply_proposals(
     return record
 
 
-def consent_evidence(code: int, envelope: Mapping[str, Any], product_lines: Sequence[str]) -> dict[str, Any]:
-    """The off-host dispatches ``aeat app ledger evidence consent list`` reports, by surface and lane, and counts only.
-
-    The content addresses the listing names are left out; the product log's
-    lines that mention a consent while the job ran are counted beside them.
-    """
-    result = envelope.get("result")
-    result = result if isinstance(result, dict) else {}
-    dispatches = result.get("items")
-    rows = [row for row in dispatches if isinstance(row, dict)] if isinstance(dispatches, list) else []
-    return {
-        "exit": code,
-        "error": error_code(envelope),
-        "consented_dispatches": len(rows),
-        "by_surface": dict(Counter(str(row.get("surface")) for row in rows)),
-        "by_lane": dict(Counter(f"{row.get('provider')}/{row.get('model')}" for row in rows)),
-        "transmitted_bytes_are_unrecallable": result.get("transmitted_bytes_are_unrecallable"),
-        "consent_log_lines": sum(1 for line in product_lines if "consent" in line.lower()),
-    }
-
-
 def default_scratch_parent(environment: Mapping[str, str] | None = None) -> Path:
     r"""The account's own temporary folder, ``%LOCALAPPDATA%\Temp``, else the interpreter's temporary directory.
 
@@ -2093,17 +2040,14 @@ def _measure_on(
             timings["llama_server_health_seconds"] = time.perf_counter() - phase
 
         store_credential = _credential_store(session, arguments, lane)
-        reads_off_host = False
         settings = partial(session.settings, within=_ADMIN_SECONDS)
 
         def select(*, renewal: bool) -> dict[str, dict[str, JsonValue]]:
-            nonlocal reads_off_host
             if not arguments.hosted:
                 return apply_window_settings(settings, lane=lane, model=model, placement=arguments.placement)
             replies, entry = apply_hosted_settings(
                 settings, store_credential, lane=lane, model=model, replace_credential=not renewal
             )
-            reads_off_host = entry.reads_off_host
             document["lane"]["settings"] = lane_settings_record(entry)
             return replies
 
@@ -2143,12 +2087,6 @@ def _measure_on(
                 run = job_arguments[0] == "run"
                 return kept.run(submit, *job_arguments, longest=not run, resume=run)
 
-            provider, _, transport = lane.rpartition("_")
-            consent = (
-                {"scope": "once", "provider_id": provider, "connection": transport, "model": model}
-                if reads_off_host
-                else None
-            )
             measure_jobs(
                 kept,
                 jobs,
@@ -2158,7 +2096,6 @@ def _measure_on(
                 year=year,
                 seed=arguments.seed,
                 hostile=arguments.hostile,
-                consent=consent,
                 apply_count=arguments.apply_count,
                 budget_seconds=arguments.budget_seconds,
                 timings=timings,

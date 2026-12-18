@@ -15,6 +15,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from ....application.modelo.m303_attestation_operation import ModeloWorkM303AttestationRequest
 from ....application.operations.public_period import PublicPeriod
+from ....domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ..operation_modelo_attestation import run_modelo_m303_attestation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -32,6 +33,7 @@ def test_foreign_profile_refused_before_runtime_call() -> None:
     request = ModeloWorkM303AttestationRequest(
         profile_id=_OTHER,
         period=PublicPeriod(filing_year=2026, code="4T"),
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
         observed_at=_OBSERVED,
         actor="operator",
     )
@@ -41,7 +43,11 @@ def test_foreign_profile_refused_before_runtime_call() -> None:
 
 def test_work_unit_target_refused_before_runtime_call() -> None:
     request = ModeloWorkM303AttestationRequest(
-        profile_id=_PROFILE, work_unit_id="a" * 64, observed_at=_OBSERVED, actor="operator"
+        profile_id=_PROFILE,
+        work_unit_id="a" * 64,
+        asserted_value=M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE,
+        observed_at=_OBSERVED,
+        actor="operator",
     )
     with pytest.raises(RefusalError) as caught:
         run_modelo_m303_attestation(_client(), request)

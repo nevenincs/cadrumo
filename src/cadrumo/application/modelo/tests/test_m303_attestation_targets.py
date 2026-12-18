@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, OperationAccessRequest
 
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
+from ....domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.access_resolution import OperationAccessContext
@@ -33,11 +34,12 @@ _YEAR = filing_year_envelope().horizon
 _OBSERVED = datetime(_YEAR, 12, 31, 10, tzinfo=UTC)
 _PERIOD = PublicPeriod(filing_year=_YEAR, code="4T")
 _UNIT = "a" * 64
+_ANSWER = M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE
 
 
 def test_explicit_period_has_profile_subject_without_work_unit() -> None:
     request = ModeloWorkM303AttestationRequest(
-        profile_id=_PROFILE, period=_PERIOD, observed_at=_OBSERVED, actor="operator"
+        profile_id=_PROFILE, period=_PERIOD, asserted_value=_ANSWER, observed_at=_OBSERVED, actor="operator"
     )
     assert request.subject_ref == profile_operation_subject(str(_PROFILE))
     assert request.work_unit_id is None
@@ -45,7 +47,7 @@ def test_explicit_period_has_profile_subject_without_work_unit() -> None:
 
 def test_work_unit_has_own_subject_without_period() -> None:
     request = ModeloWorkM303AttestationRequest(
-        profile_id=_PROFILE, work_unit_id=_UNIT, observed_at=_OBSERVED, actor="operator"
+        profile_id=_PROFILE, work_unit_id=_UNIT, asserted_value=_ANSWER, observed_at=_OBSERVED, actor="operator"
     )
     assert request.subject_ref == _UNIT
     assert request.period is None
@@ -55,7 +57,13 @@ def test_work_unit_has_own_subject_without_period() -> None:
 def test_ambiguous_or_missing_target_is_refused(targets: dict[str, object]) -> None:
     with pytest.raises(ValidationError, match="exactly one target"):
         ModeloWorkM303AttestationRequest.model_validate(
-            {"profile_id": _PROFILE, "observed_at": _OBSERVED, "actor": "operator", **targets}
+            {
+                "profile_id": _PROFILE,
+                "asserted_value": _ANSWER,
+                "observed_at": _OBSERVED,
+                "actor": "operator",
+                **targets,
+            }
         )
 
 
@@ -87,6 +95,7 @@ def test_historical_access_uses_sealed_period_without_repository(target: str) ->
     payload = ModeloWorkM303AttestationRequest.model_validate(
         {
             "profile_id": _PROFILE,
+            "asserted_value": _ANSWER,
             "observed_at": _OBSERVED,
             "actor": "operator",
             **({"period": _PERIOD} if target == "period" else {"work_unit_id": _UNIT}),

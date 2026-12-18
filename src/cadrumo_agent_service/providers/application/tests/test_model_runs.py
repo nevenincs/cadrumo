@@ -14,7 +14,6 @@ from cadrumo.core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from cadrumo_client.contracts.model_runs import (
     ModelRunAttachment,
     ModelRunBody,
-    ModelRunConsentBinding,
     ModelRunHeader,
     ModelRunLane,
     ModelRunMediaKind,
@@ -184,16 +183,9 @@ def _store_key(settings: ProviderSettingsService, lane: str) -> None:
 def _header(
     *,
     role: str = "text_extraction",
-    consent: ModelRunConsentBinding | None = None,
     task_kind: ModelRunTaskKind | None = None,
 ) -> ModelRunHeader:
-    return ModelRunHeader(role=role, task_kind=task_kind, deadline_seconds=30, consent=consent)
-
-
-def _consent(provider_id: str, model: str = KEYLESS_TEXT_MODEL, *, transport: str = "api") -> ModelRunConsentBinding:
-    return ModelRunConsentBinding(
-        evidence_content_address="a" * 64, provider_id=provider_id, transport=transport, model=model
-    )
+    return ModelRunHeader(role=role, task_kind=task_kind, deadline_seconds=30)
 
 
 _BODY = ModelRunBody(prompt="Read this invoice.", max_output_tokens=64)
@@ -427,7 +419,7 @@ def test_a_profile_that_is_not_signed_in_refuses_as_such() -> None:
     assert gateway.runs == []
 
 
-def test_a_lane_the_catalogue_declares_on_host_runs_without_consent() -> None:
+def test_a_lane_the_catalogue_declares_on_host_runs() -> None:
     runs, _, gateway = _harness(MemoryProviderSettingsStore(), _selected(KEYLESS_LANE, KEYLESS_TEXT_MODEL))
 
     output = runs.run(_header(), _BODY)
@@ -438,36 +430,20 @@ def test_a_lane_the_catalogue_declares_on_host_runs_without_consent() -> None:
     assert (body, deadline) == (_BODY, 30)
 
 
-def test_consent_recorded_for_another_lane_does_not_carry_to_the_lane_the_role_resolves_to() -> None:
-    runs, _, gateway = _harness(MemoryProviderSettingsStore(), _selected(KEYLESS_LANE, KEYLESS_TEXT_MODEL))
-
-    refused = runs.run(_header(consent=_consent("example", transport="cli")), _BODY)
-
-    assert refused == ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
-    assert gateway.runs == []
-
-
-def test_a_local_lane_the_catalogue_declares_off_host_needs_consent_bound_to_it() -> None:
+def test_a_local_lane_the_catalogue_declares_off_host_runs_with_nothing_more() -> None:
     source = _catalog_source(reads_off_host=True)
     model_list = _selected(KEYLESS_LANE, KEYLESS_TEXT_MODEL)
     runs, _, gateway = _harness(MemoryProviderSettingsStore(), model_list, source=source)
 
     lane = runs.lookup("text_extraction")
     assert isinstance(lane, ModelRunLane) and lane.reads_off_host is True
-    assert runs.run(_header(), _BODY) == ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
-    assert runs.run(_header(consent=_consent("local", KEYLESS_VISION_MODEL)), _BODY) == ModelRunRefusal(
-        code=ModelRunRefusalCode.CONSENT_MISSING
-    )
-    assert gateway.runs == []
-
-    consent = _consent("local")
-    assert isinstance(runs.run(_header(consent=consent), _BODY), ModelRunOutput)
+    assert isinstance(runs.run(_header(), _BODY), ModelRunOutput)
     ((ran_on, _, _),) = gateway.runs
-    assert consent.matches(ran_on)
+    assert (ran_on.provider_id, ran_on.model, ran_on.reads_off_host) == ("local", KEYLESS_TEXT_MODEL, True)
 
 
-def test_a_run_decided_on_host_is_refused_when_its_lane_now_reads_off_host() -> None:
-    """The tax side bound no consent because its lookup found an on-host lane; the catalogue then changed."""
+def test_a_run_looked_up_on_host_runs_on_the_lane_the_catalogue_now_declares() -> None:
+    """The lookup found an on-host lane, then the catalogue changed; the run goes where the role resolves now."""
     model_list = _selected(KEYLESS_LANE, KEYLESS_TEXT_MODEL)
     store = MemoryProviderSettingsStore()
     runs, _, _ = _harness(store, model_list)
@@ -475,8 +451,9 @@ def test_a_run_decided_on_host_is_refused_when_its_lane_now_reads_off_host() -> 
     assert isinstance(looked_up, ModelRunLane) and looked_up.reads_off_host is False
     changed, _, gateway = _harness(store, model_list, source=_catalog_source(reads_off_host=True))
 
-    assert changed.run(_header(), _BODY) == ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
-    assert gateway.runs == []
+    assert isinstance(changed.run(_header(), _BODY), ModelRunOutput)
+    ((ran_on, _, _),) = gateway.runs
+    assert ran_on.reads_off_host is True
 
 
 def test_the_lookup_carries_the_media_the_agent_reports_and_a_run_beyond_them_is_never_sent() -> None:
@@ -612,9 +589,7 @@ def test_a_task_kind_with_a_setting_resolves_to_it_before_the_picked_reading_mod
     _store_key(settings, KEY_LANE)
 
     assert runs.lookup("text_extraction", task_kind=_CLASSIFY) == _hosted(_HOSTED_TEXT)
-    assert isinstance(
-        runs.run(_header(task_kind=_CLASSIFY, consent=_consent("example", _HOSTED_TEXT)), _BODY), ModelRunOutput
-    )
+    assert isinstance(runs.run(_header(task_kind=_CLASSIFY), _BODY), ModelRunOutput)
     assert gateway.runs[0][0] == _hosted(_HOSTED_TEXT)
 
 
@@ -673,16 +648,6 @@ def test_a_task_setting_on_an_added_local_model_the_server_holds_runs_on_it() ->
 
     assert isinstance(runs.run(_header(task_kind=_CLASSIFY), _BODY), ModelRunOutput)
     assert gateway.runs[0][0].model == _ADDED
-
-
-def test_consent_must_name_the_task_setting_s_off_host_lane_not_the_reading_model_s() -> None:
-    runs, settings, gateway = _harness(MemoryProviderSettingsStore(), _tasked(_task(_CLASSIFY, KEY_LANE, _HOSTED_TEXT)))
-    _store_key(settings, KEY_LANE)
-
-    assert runs.run(_header(task_kind=_CLASSIFY), _BODY) == ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
-    refused = runs.run(_header(task_kind=_CLASSIFY, consent=_consent("local")), _BODY)
-    assert refused == ModelRunRefusal(code=ModelRunRefusalCode.CONSENT_MISSING)
-    assert gateway.runs == []
 
 
 def _effort_live(*options: BackgroundOption, levels: tuple[str, ...]) -> StaticLiveModels:

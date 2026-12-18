@@ -27,6 +27,8 @@ from ....application.aggregation.withholding_recognition import (
 from ....application.modelo.aggregate_contracts import (
     MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE,
     MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
+    MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
+    UNSUPPORTED_MODELO_REFUSAL_REASON,
 )
 from ....application.modelo.aggregate_projection import (
     ModeloAggregateClaveTotals,
@@ -242,6 +244,30 @@ def test_bridge_renders_only_a_correlated_registered_domain_refusal(
     assert refused.value.recorded_code == MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE
     assert refused.value.context is not None
     assert refused.value.context["reason"] == reason
+    assert "answered_by_operation" not in refused.value.context
+
+
+def test_bridge_passes_on_the_operation_that_answers_a_modelo_the_aggregate_does_not_serve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _bind(
+        monkeypatch,
+        RegisteredOperationCompletion(
+            operation_id=_OPERATION_ID,
+            projection=_projection(outcome="refused", refusal_reason=UNSUPPORTED_MODELO_REFUSAL_REASON).model_copy(
+                update={"answered_by_operation": "modelo.work.calculate"}
+            ),
+            effect=OperationEffect.NONE,
+            terminal_condition=OperationTerminalCondition.REFUSED,
+            refusal_code=MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
+        ),
+    )
+
+    with pytest.raises(RecordedRegisteredError) as refused:
+        _run()
+
+    assert refused.value.context is not None
+    assert refused.value.context["answered_by_operation"] == "modelo.work.calculate"
 
 
 @pytest.mark.parametrize("mismatch", ["profile", "modelo", "period", "breakdown", "terminal", "refusal_code", "effect"])

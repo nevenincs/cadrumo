@@ -141,7 +141,8 @@ const SEEDS: Record<JobShape, Seed> = {
       "model_unavailable",
     ],
   },
-  // Settled on an off-host lane with no consent to read.
+  // Settled on an off-host lane before consent was retired: stored jobs
+  // keep these causes.
   consent: {
     status: "settled",
     lane: OFF_HOST_LANE,
@@ -174,13 +175,6 @@ const FAILURES: ReadonlySet<string> = new Set<ClassificationItemFailureCause>([
   "invalid_response",
   "timed_out",
   "movement_not_found",
-]);
-
-const CONSENT_FAILURES: ReadonlySet<string> = new Set([
-  "consent_required",
-  "consent_revoked",
-  "consent_expired",
-  "lane_changed",
 ]);
 
 const at = (hour: string, minute = 0) =>
@@ -290,7 +284,6 @@ export function backgroundTasksFixture(options: {
       period_start: null,
       period_end: null,
       lane: seed.lane,
-      consent_scope: null,
       status: seed.status,
       revision: 3,
       created_at: at(seed.hour),
@@ -569,7 +562,6 @@ export function backgroundTasksFixture(options: {
           period_start: null,
           period_end: null,
           lane: LOCAL_LANE,
-          consent_scope: null,
           status: "queued",
           revision: 1,
           created_at: at("13", enqueued.length % 60),
@@ -703,36 +695,6 @@ export function backgroundTasksFixture(options: {
               }
             : { change: { status: "dismissed" }, outcome: "dismissed" },
         );
-      if (definition === "ledger.classify.job.authorise")
-        return change(operation, request, (job) => {
-          const consent = request.consent as JsonObject | null;
-          if (
-            !consent ||
-            consent.provider_id !== job.lane.provider_id ||
-            consent.model !== job.lane.model ||
-            consent.connection !== job.lane.transport
-          )
-            return {
-              refusal: [
-                "lane_changed",
-                "The agent now reads with another model; ask again.",
-              ],
-            };
-          return {
-            change: {
-              status: "queued",
-              consent_scope:
-                consent.scope as LedgerClassifyJobProjection["consent_scope"],
-              items: job.items.map((item) =>
-                item.state === "failed" &&
-                CONSENT_FAILURES.has(item.failure_cause ?? "")
-                  ? { ...item, state: "pending" as const, failure_cause: null }
-                  : item,
-              ),
-            },
-            outcome: "authorised",
-          };
-        });
       return null;
     },
   };

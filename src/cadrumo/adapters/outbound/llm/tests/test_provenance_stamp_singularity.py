@@ -11,10 +11,9 @@ the same shape by concatenation. Asserting every ``decided_by`` calls the
 constructor catches that, but not a stamp built somewhere that is not a
 ``decided_by``. Together they close both doors.
 
-The stamp matters because a consent withdrawal enumerates cloud-derived
-artefacts BY its transport segment: a stamp that omits or misformats that
-segment describes an artefact the withdrawal cannot see, which is precisely the
-artefact most needing re-derivation.
+The stamp matters because an audit tells which transport carried a reading by
+its transport segment: a stamp that omits or misformats that segment describes
+an artefact whose transport nobody can read back.
 """
 
 from __future__ import annotations
@@ -105,7 +104,7 @@ def test_no_production_module_hand_formats_a_provenance_stamp() -> None:
     assert offenders == {}, (
         "these modules hand-format a provenance stamp instead of calling "
         f"build_provenance_stamp: {offenders}. The grammar lives in core/{_CANONICAL_MODULE}; a stamp "
-        "built anywhere else is one the consent withdrawal survey may not be able to classify."
+        "built anywhere else is one an audit may not be able to read back."
     )
 
 

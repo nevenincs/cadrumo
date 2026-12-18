@@ -209,7 +209,7 @@ def _evaluate_session_administration(
     if requirement is AdministrationRequirement.OWN_SESSION and request.target_session_id == session.session_id:
         return AdministrationAllowed(request_id=request.request_id, expires_at=decision.expires_at)
     if session.kind is not SessionKind.HUMAN:
-        return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
+        return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
     return AdministrationAllowed(request_id=request.request_id, expires_at=decision.expires_at)
 
 

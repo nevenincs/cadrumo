@@ -3,8 +3,7 @@
 A document's text layer and a scanned document's pixels reach the model by the
 same route: through the agent service, on the lane and model it derives for
 the role. Whether the read leaves this computer is that lane's catalogue
-flag, never the shape of the document, and a lane that reads
-off the host needs the per-invocation consent this reader's caller supplies.
+flag, never the shape of the document.
 
 It is deliberately a sibling of :class:`~llm.vision_classifier.VisionLLMClassifier` rather than a
 generalisation of it. The two differ only in transport -- text in the prompt
@@ -35,7 +34,6 @@ from ....domain.transactions.llm import (
 )
 from ....domain.transactions.models import Transaction
 from .client import LLMClient
-from .consent import EvidenceConsentToken
 from .models import LLMRequest
 
 __all__ = ["TextLLMClassifier"]
@@ -52,9 +50,6 @@ class TextLLMClassifier:
         client: Injected :class:`LLMClient` for tests; default-constructed
             against the resolved settings otherwise.
         settings: Injected settings; defaults to ``load_settings()``.
-        consent_token: Per-invocation off-host consent proof. ``None`` reads
-            only on a lane that stays on this computer; a lane that reads off
-            the host refuses the request without one.
     """
 
     def __init__(
@@ -63,12 +58,10 @@ class TextLLMClassifier:
         spec: PromptSpec,
         client: LLMClient | None = None,
         settings: Settings | None = None,
-        consent_token: EvidenceConsentToken | None = None,
     ) -> None:
         """Build the classifier around one prompt spec."""
         resolved_settings = settings if settings is not None else load_settings()
         self._spec = spec
-        self._consent_token = consent_token
         # Text generation on consumer hardware is slower than a cloud call and
         # faster than a vision read; it borrows the vision read's longer budget
         # rather than the general LLM timeout, which is sized for a hosted API.
@@ -132,7 +125,6 @@ class TextLLMClassifier:
             prompt=prompt,
             provider_override=LLMProvider.AGENT,
             evidence_derived=True,
-            consent_token=self._consent_token,
             model_role=ModelRole.TEXT_EXTRACTION,
             task_kind=ModelRunTaskKind.CLASSIFICATION,
             expects_json=True,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID
 
@@ -11,13 +11,18 @@ from pydantic import BaseModel, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.authority_grade import BindingGradeCapReason, RegistryAuthorityGrade
 from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
 from ...core.identity.digest import ContentDigest
+from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.binding_value_contract import BindingDataType, BindingValueChannel
 from ...domain.calculations.registry.query_reports import ModeloBindingQueryRow, ModeloBindingsReport
+from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
+from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ..operations.models import CredentialFreeOperationRequest
 from ..operations.public_period import PublicPeriod
 from ..operator_actions.projection import PreconditionVerdictSnapshot
@@ -191,6 +196,57 @@ class ModeloBindingRowV1(BaseModel):
         )
 
 
+class ModeloBindingCalculatedValueV1(BaseModel):
+    """The value the declaration's current calculation stored for one binding.
+
+    It is read as stored and never worked out again. ``grade`` is how far the
+    value reaches: the grade the edition reaches for the filing year, lowered to
+    the binding's own cap when it declares one, and ``grade_cap_reason`` is that
+    cap's reason. ``supplied_by`` says whether a person typed the value or the
+    binding's declared source gave it, and is ``None`` for a calculation stored
+    without that record.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    value: Annotated[str, Field(max_length=16_384, repr=False)]
+    data_type: BindingDataType
+    channel: BindingValueChannel
+    supplied_by: Literal["declared_source", "person"] | None
+    grade: RegistryAuthorityGrade
+    grade_cap_reason: BindingGradeCapReason | None
+
+
+class ModeloBindingResolvedRowV1(ModeloBindingRowV1):
+    """One previewed binding with the value the current calculation stored for it.
+
+    ``calculated`` is ``None`` when there is no current calculation or it stored
+    no single value for the binding, because the value was unknown or the binding
+    gives rows; it never stands for zero. ``calculated_row_count`` counts those
+    rows. An unsaved ``override`` never changes ``calculated``.
+    """
+
+    calculated: ModeloBindingCalculatedValueV1 | None = None
+    calculated_row_count: int = Field(default=0, ge=0)
+
+
+class ModeloBindingsCalculationV1(BaseModel):
+    """The stored calculation the previewed values were read from, and the edition it used.
+
+    ``direction`` is ``authored`` when the edition is the filing year's own,
+    otherwise ``forward`` or ``backward`` for the nearest edition carried across,
+    and ``authored_filing_year`` is the year that edition was written for.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    work_unit_id: WorkUnitId
+    calculation_revision_id: CalculationRevisionId
+    state: CalculationRevisionState
+    calculated_at: datetime
+    grade: RegistryAuthorityGrade
+    direction: TemporalProjectionDirection
+    authored_filing_year: int
+
+
 class ModeloBindingsListProjection(BaseModel):
     """Full ordered registry listing with explicit filters and count."""
 
@@ -210,10 +266,15 @@ class ModeloBindingsListProjection(BaseModel):
 
 
 class ModeloBindingsResolveProjection(BaseModel):
-    """Full ordered exact-scope preview with unsaved overrides."""
+    """Full ordered exact-scope preview: stored calculated values beside unsaved overrides.
+
+    ``calculation`` is ``None`` when the period has no declaration in use, its
+    declaration was never calculated, or it uses another edition than the one
+    these bindings belong to; no row then carries a calculated value.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    result_version: Literal[1] = 1
+    result_version: Literal[2] = 2
     operation: Literal["modelo.bindings.resolve"] = "modelo.bindings.resolve"
     authority_generation: ContentDigest
     profile_id: UUID
@@ -223,7 +284,8 @@ class ModeloBindingsResolveProjection(BaseModel):
     period: str | None
     override_count: int
     binding_count: int
-    bindings: tuple[ModeloBindingRowV1, ...]
+    calculation: ModeloBindingsCalculationV1 | None
+    bindings: tuple[ModeloBindingResolvedRowV1, ...]
 
 
 class ModeloInventoryCasillaV1(BaseModel):

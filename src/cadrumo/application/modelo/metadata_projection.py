@@ -40,6 +40,7 @@ class ModeloWorkMetadataSnapshot(BaseModel):
     filed_calculation_revision_id: Hex64Str | None
     current_filing_record_id: Hex64Str | None
     causante_ccaa: Annotated[str, Field(min_length=1, max_length=64)] | None
+    replaces_work_unit_id: WorkUnitId | None = None
 
     @classmethod
     def from_work_unit(cls, unit: WorkUnit) -> Self:

@@ -24,15 +24,6 @@ from .invoice_draft_records import InvoiceDraft
 from .structured_invoice_ports import StructuredInvoiceReader
 
 
-class EvidenceConsentProof(Protocol):
-    """Minimum consent fact the use case needs to bind evidence bytes."""
-
-    @property
-    def evidence_content_address(self) -> str:
-        """Return the content address covered by the consent proof."""
-        ...
-
-
 @dataclass(frozen=True)
 class VisionImage:
     """In-memory image prepared by the application for a vision reader."""
@@ -101,26 +92,19 @@ class InvoiceDraftExtractionPorts:
     evidence_input_ports: EvidenceInputPorts
     text_layer_ports: EvidenceTextLayerPorts
     parse_structured_invoice: StructuredInvoiceReader
-    read_text: Callable[[DocumentTranscription, Settings, EvidenceConsentProof | None, object], InvoiceDraft]
-    propose_supply_nature: Callable[
-        [DocumentTranscription, Settings, EvidenceConsentProof | None], SupplyNatureProposalResult | None
-    ]
+    read_text: Callable[[DocumentTranscription, Settings, object], InvoiceDraft]
+    propose_supply_nature: Callable[[DocumentTranscription, Settings], SupplyNatureProposalResult | None]
     """Propose goods-or-services for a person to confirm; ``None`` when there is nothing to report.
 
     A reader that could not be asked answers with its verdict on
     ``reader_unavailable`` rather than raising: the proposal is optional, so
-    its absence never refuses a read. The consent proof is the one the read
-    already carries; a lane that reads off-host is refused without it.
+    its absence never refuses a read.
     """
     rasterise_pdf: Callable[[bytes], tuple[str, ...]]
-    transcribe_vision: Callable[
-        [tuple[VisionImage, ...], str, Settings, EvidenceConsentProof | None], DocumentTranscription
-    ]
-    consent_binding_error: Callable[[dict[str, object]], Exception]
+    transcribe_vision: Callable[[tuple[VisionImage, ...], str, Settings], DocumentTranscription]
 
 
 __all__ = [
-    "EvidenceConsentProof",
     "InvoiceDraftExtractionPorts",
     "InvoiceDraftReaderHeadroomRefusedError",
     "InvoiceDraftReaderUnavailableError",

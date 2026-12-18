@@ -45,7 +45,6 @@ _REFUSAL_LOCALE_KEYS: Final[dict[AccessDenialCode, str]] = {
     AccessDenialCode.PROVIDER_REQUIRED: "errors.refused.profile_access_provider_required",
     AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED: "errors.refused.profile_access_response_authority_required",
     AccessDenialCode.TRANSACTION_AUTHORITY_REQUIRED: "errors.refused.profile_access_transaction_authority_required",
-    AccessDenialCode.HUMAN_AUTHORITY_REQUIRED: "errors.refused.profile_access_human_authority_required",
     AccessDenialCode.FRESH_PASSWORD_REQUIRED: "errors.refused.profile_access_fresh_password_required",
     AccessDenialCode.ADMINISTRATION_DENIED: "errors.refused.profile_access_administration_denied",
     AccessDenialCode.PERSON_ACT_REQUIRED: "errors.refused.profile_access_person_act_required",

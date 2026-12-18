@@ -121,7 +121,7 @@ _DRAFT_DIGEST = "b" * 64
 _RESULT_VERSIONS = {
     LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID: 1,
     LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID: 1,
-    LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID: 3,
+    LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID: 4,
     LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID: 2,
     LEDGER_EVIDENCE_PAGE_OPERATION_DEFINITION_ID: 1,
 }
@@ -317,7 +317,6 @@ def _extract_projection() -> LedgerEvidenceExtractProjection:
         evidence_id="f" * 16,
         source_sha256=_SOURCE_DIGEST,
         draft_review_sha256=_DRAFT_DIGEST,
-        consent_audit_effect=OperationEffect.NONE,
         draft=_draft_projection(),
     )
 

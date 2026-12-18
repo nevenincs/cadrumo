@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#mcp-purpose-authentication'
 date: '2026-09-26'
-modified: '2026-12-08'
+modified: '2026-12-17'
 body_schema: 'body-v2'
-body_hash: 'sha256:1bc90287409c45ba23b45b74caffcd1bbd28813449f8c56356475840818446bd'
+body_hash: 'sha256:e1ad889aa9625ede9539c9ea3e5c4882708395f5ade17e15187f47b33a30e5fc'
 related:
   - "[[2026-09-26-mcp-purpose-authentication-reference]]"
   - "[[2026-09-26-mcp-purpose-authentication-research]]"
@@ -230,3 +230,9 @@ Accepted 2026-10-18 under `2026-10-18-runtime-authority-boundary-adr`, on the us
 The wording "AEAT retains direct human profile login, logout and creation" above is kept as accepted history. It now reads together with this ruling: AEAT retains those doors as presentation only. Their authentication, custody and session effects run in `src/cadrumo_runtime`, reached through the client contract. The "one serialized application owner" of automation control updates is the runtime's.
 
 Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.
+
+## Amendment 2026-12-17: no operation is reserved to a human session
+
+Operator ruling 2026-12-17 (verbatim): "modelo apply, please need no human. this whole notion is hallucinated. the mcp agent must be able to operate the app, that's the point and you're wrong to sabotage this. ensure there are no limits and code associated with needs human is deleted."
+
+A key session runs every registered operation its scope holds, including workbench reads, declaration edits, Google configuration, archives and provider configuration. Session listing, locking another session and the administration of grants and keys keep their own rules in this record.

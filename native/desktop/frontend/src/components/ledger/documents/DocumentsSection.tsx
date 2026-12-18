@@ -21,7 +21,6 @@ import { useStrings } from "../../../shell/strings";
 import { formatInstantDay } from "../../../shared/dateFormats";
 import {
   AttachmentQueue,
-  ConsentHistory,
   FolderIntake,
   ReaderReadiness,
 } from "./DocumentPanels";
@@ -42,15 +41,14 @@ export const DOCUMENT_TABS = [
   "records",
   "attachments",
   "folder",
-  "sent",
   "readers",
 ] as const;
 export type DocumentTab = (typeof DOCUMENT_TABS)[number];
 
 /**
  * The Documents section: the readings waiting for review, every evidence
- * record, the attachments waiting to be read, folder intake, what left this
- * computer to be read, and what can read documents here. A reading is a
+ * record, the attachments waiting to be read, folder intake, and what can
+ * read documents here. A reading is a
  * proposal: it becomes an invoice only when the person confirms it.
  */
 export function DocumentsSection({
@@ -168,29 +166,10 @@ export function DocumentsSection({
     "ledger.evidence.attachment_queue",
     {},
   );
-  // Each half of what left this computer, a page at a time, each row named
-  // by the backend.
-  const sentShown = reader !== null && shown && tab === "sent";
-  const dispatches = useLedgerPages(
-    port,
-    "ledger.evidence.consent.list",
-    { part: "dispatches" },
-    `${reader}:dispatches`,
-    sentShown,
-  );
-  const artefacts = useLedgerPages(
-    port,
-    "ledger.evidence.consent.list",
-    { part: "artefacts" },
-    `${reader}:artefacts`,
-    sentShown,
-  );
   // The pause's re-read reads each paged list again in place: a list keyed
   // on it would start over, and the review or record open on one of its
   // rows (with what it says) would be taken down while it reads.
   const pausedRound = useRef(round);
-  const { reread: rereadDispatches } = dispatches;
-  const { reread: rereadArtefacts } = artefacts;
   const { reread: rereadQueuePages } = queue;
   const { reread: rereadRecordPages } = recordPages;
   useEffect(() => {
@@ -198,15 +177,7 @@ export function DocumentsSection({
     pausedRound.current = round;
     rereadQueuePages();
     rereadRecordPages();
-    rereadDispatches();
-    rereadArtefacts();
-  }, [
-    round,
-    rereadQueuePages,
-    rereadRecordPages,
-    rereadDispatches,
-    rereadArtefacts,
-  ]);
+  }, [round, rereadQueuePages, rereadRecordPages]);
   const rereadAll = () => {
     queue.reread();
     records.reread();
@@ -622,17 +593,6 @@ export function DocumentsSection({
       </TabsContent>
       <TabsContent value="folder" className="overflow-y-auto">
         <FolderIntake port={port} onWritten={rereadAll} />
-      </TabsContent>
-      <TabsContent value="sent" className="overflow-y-auto">
-        <ConsentHistory
-          locale={locale}
-          dispatches={dispatches}
-          artefacts={artefacts}
-          onRetry={() => {
-            dispatches.reread();
-            artefacts.reread();
-          }}
-        />
       </TabsContent>
       <TabsContent value="readers" className="overflow-y-auto">
         <ReaderReadiness />

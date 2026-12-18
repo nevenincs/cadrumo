@@ -44,7 +44,6 @@ _UNAVAILABLE_OPERATION = frozenset(
         AccessDenialCode.PROVIDER_REQUIRED.value,
         AccessDenialCode.RESPONSE_AUTHORITY_REQUIRED.value,
         AccessDenialCode.TRANSACTION_AUTHORITY_REQUIRED.value,
-        AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value,
         AccessDenialCode.FRESH_PASSWORD_REQUIRED.value,
         AccessDenialCode.ADMINISTRATION_DENIED.value,
         AccessDenialCode.DISCLOSURE_DENIED.value,

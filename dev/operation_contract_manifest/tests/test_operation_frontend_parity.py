@@ -49,7 +49,6 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel
 
-from cadrumo.application.ledger.invoice_evidence_extract_operation import LedgerEvidenceExtractRequest
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.operation_definition import OperationDefinition
@@ -68,7 +67,6 @@ from cadrumo.application.operations.subject_reference import expected_operation_
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.operation_access_policy import evaluate_operation_access
 from cadrumo.core.capabilities import ServiceCapability
-from cadrumo.core.config_support import LLMProvider
 from cadrumo.core.errors.hierarchy import CadrumoError
 from cadrumo.core.operations import OperationFrontendProjection, profile_operation_subject
 from cadrumo.core.period import Period
@@ -562,10 +560,6 @@ _LOCAL_OBSERVATION: Mapping[str, Any] = {
 }
 
 _STATED_FOR_THE_PERSON: Mapping[str, tuple[Mapping[str, Any], ...]] = {
-    "ledger.evidence.extract": tuple(
-        {"evidence_id": _SAMPLE_EVIDENCE, "off_host_provider": provider.value, "acknowledge_off_host": True}
-        for provider in LLMProvider
-    ),
     "ledger.own_account": (
         {"action": "add", "label": "synthetic", "holding": "titular", "iban": _SAMPLE_IBAN},
         {"action": "update", "own_account_id": _SAMPLE_ACCOUNT, "label": "synthetic"},
@@ -685,13 +679,9 @@ def _has_only_refusals(answer: object, permitted: frozenset[str]) -> bool:
 
 
 def _is_persons_act(request: OperationRequest[BaseModel]) -> bool:
-    """Tell whether a request is the person's own act, as the person-acts module and the consent rule name it."""
+    """Tell whether a request is the person's own act, as the person-acts module names it."""
     contract = production_operation_registry().lookup_public_contract(request.definition_id)
-    if operation_is_persons_act(request.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
-        return True
-    # The acknowledgement of an off-host read is the person's consent to send the document off this machine.
-    payload = request.payload
-    return isinstance(payload, LedgerEvidenceExtractRequest) and payload.off_host_provider is not None
+    return operation_is_persons_act(request.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required)
 
 
 def _refused_as_persons_act(automation: object, person: object) -> bool:

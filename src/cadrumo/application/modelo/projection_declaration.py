@@ -1,8 +1,11 @@
 """The dated declaration of how the quarterly Modelo 130 figures reach the annual Modelo 100.
 
-The registry declares, per filing year, which quarterly declaration feeds which
-annual return, in which revision of it, and which box carries each figure. The
-projection reads the declaration here, and the work form asks the same
+The registry declares which quarterly declaration feeds which annual return, the
+edition of that return the mapping was authored against, and which box carries
+each figure. Another filing year is answered by carrying the mapping across from
+that edition, as long as its own annual return prints the same boxes; how the
+mapping was carried travels with the result (:func:`projection_mapping_edition`).
+The projection reads the declaration here, and the work form asks the same
 :func:`modelo_projection_available` for its ``projectable`` capability, so the
 operation and the capability can never disagree about a year.
 """
@@ -18,6 +21,8 @@ from ...core.period import Period
 from ...domain.calculations.registry.errors import GovernedFactNotApplicableError, RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.schema_base import DateAxis
+from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
+from ...domain.calculations.registry.temporal import revision_temporal_resolution
 from .registry_input_refusals import registry_integrity_verdict
 
 if TYPE_CHECKING:
@@ -44,6 +49,29 @@ class ProjectionDeclaration:
     cuota_liquida_autonomica: CasillaId
     cuota_resultante: CasillaId
     pagos_fraccionados: CasillaId
+
+    @property
+    def target_casillas(self) -> tuple[CasillaId, ...]:
+        """Every annual-return box the mapping writes or reads."""
+        return (
+            self.rendimiento_neto_projected,
+            self.base_liquidable_general,
+            self.cuota_integra_estatal,
+            self.cuota_integra_autonomica,
+            self.cuota_liquida_estatal,
+            self.cuota_liquida_autonomica,
+            self.cuota_resultante,
+            self.pagos_fraccionados,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectionMappingEdition:
+    """The annual-return edition the mapping was authored against, and how it reaches a filing year."""
+
+    revision_id: str
+    authored_filing_year: int
+    direction: TemporalProjectionDirection
 
 
 def registry_projection_declaration(year: int, *, operation: PinnedAuthorityOperation) -> ProjectionDeclaration:
@@ -96,6 +124,53 @@ def projection_declaration_from(resolved: ResolvedMappingFact) -> ProjectionDecl
     )
 
 
+def projection_mapping_edition(
+    declaration: ProjectionDeclaration, *, filing_year: int, operation: PinnedAuthorityOperation
+) -> ProjectionMappingEdition:
+    """State which edition ``declaration`` was authored against and how it was carried to ``filing_year``."""
+    revisions = operation.modelo_directory(declaration.target_modelo).revisions
+    authored = next((revision for revision in revisions if str(revision.id) == declaration.target_revision), None)
+    if authored is None:
+        raise RegistryValidationError(
+            f"projection mapping names no published revision {declaration.target_revision!r}",
+            precondition_verdict=registry_integrity_verdict("projection_declaration"),
+        )
+    resolution = revision_temporal_resolution(
+        authored,
+        filing_year=filing_year,
+        period=declaration.target_period,
+        support=operation.supported_filing_years(),
+    )
+    return ProjectionMappingEdition(
+        revision_id=declaration.target_revision,
+        authored_filing_year=resolution.authored_filing_year,
+        direction=resolution.projection_direction,
+    )
+
+
+def _prints_the_mapped_boxes(
+    declaration: ProjectionDeclaration, *, registry_revision_id: str, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether another edition of the annual return holds every mapped box under the same meaning.
+
+    A box number alone proves nothing across editions, because a form may reuse
+    it, so each box must also keep the semantic role it has in the edition the
+    mapping was authored against.
+    """
+    authored = {
+        casilla.id: casilla.semantic_role
+        for casilla in operation.revision(declaration.target_modelo, declaration.target_revision).casillas
+    }
+    asked = {
+        casilla.id: casilla.semantic_role
+        for casilla in operation.revision(declaration.target_modelo, registry_revision_id).casillas
+    }
+    return all(
+        box in asked and authored.get(box) is not None and asked[box] == authored[box]
+        for box in declaration.target_casillas
+    )
+
+
 def modelo_projection_available(
     *,
     modelo: str,
@@ -106,25 +181,28 @@ def modelo_projection_available(
 ) -> bool:
     """Whether the registry lets this declaration's revision ask for the annual projection.
 
-    The dated cross-model projection declaration names the modelo, period and
-    revision it was authored against. A declaration is projectable only when it
-    is exactly that target, so the answer follows the registry and never the
-    modelo's number. A year the declaration does not reach is not projectable.
+    The cross-model projection declaration names the modelo, period and edition
+    it was authored against. That edition's own declarations are projectable,
+    and so are those of every other edition whose form holds the same boxes; a
+    form on which a mapped box is missing or means something else is not. The
+    answer follows the registry and never the modelo's number.
     """
     try:
         declaration = registry_projection_declaration(filing_year, operation=operation)
     except GovernedFactNotApplicableError:
         return False
-    return (
-        declaration.target_modelo == modelo
-        and declaration.target_period == period.registry_token
-        and declaration.target_revision == registry_revision_id
+    if declaration.target_modelo != modelo or declaration.target_period != period.registry_token:
+        return False
+    return declaration.target_revision == registry_revision_id or _prints_the_mapped_boxes(
+        declaration, registry_revision_id=registry_revision_id, operation=operation
     )
 
 
 __all__ = [
     "ProjectionDeclaration",
+    "ProjectionMappingEdition",
     "modelo_projection_available",
     "projection_declaration_from",
+    "projection_mapping_edition",
     "registry_projection_declaration",
 ]

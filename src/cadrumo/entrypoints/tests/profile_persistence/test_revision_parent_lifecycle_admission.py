@@ -14,7 +14,6 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
 from cadrumo.application.modelo.filing_actions import file_modelo_revision
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.application.modelo.work_lifecycle import discard_work_unit
-from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.entrypoints.adapter_composition_work_ports import (
@@ -222,8 +221,10 @@ def _assert_terminal_parent_refusal(
         f"modelo.work.{verb}.calculation_revision.addresses_calculation",
         f"modelo.work.{verb}.calculation_revision.work_unit_target_discarded",
     )
-    assert failure.verdict.action is None
-    assert failure.verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
+    assert failure.verdict.action is not None
+    assert failure.verdict.action.action_id == "operator.modelo.work.create"
+    assert {item.argument_name for item in failure.verdict.argument_bindings} == {"modelo", "year", "period"}
+    assert failure.verdict.no_recovery_outcome is None
 
 
 def test_direct_verify_rejects_discarded_draft_without_creating_a_report_or_event(

@@ -53,7 +53,7 @@ from ...core.operations import (
 )
 from ...core.time.clock import now
 from ..operations.access_resolution import (
-    HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
+    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
     ResolvedOperationAccess,
     bind_operation_access_profile,
@@ -479,7 +479,7 @@ def _resolver(act: _KeyAct) -> Callable[[OperationRequest[BaseModel], OperationA
             payload_type=act.request_type,
             access_profile_id=context.profile_id,
         )
-        access = HUMAN_SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
+        access = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
         require_declared_action(context, actions=access.actions)
         return bind_operation_access_profile(
             context, access, profile_id=payload.profile_id, definition_id=request.definition_id, periods=frozenset()

@@ -25,7 +25,6 @@ from ....application.ledger.structured_invoice_ports import (
 )
 from ....core.field_grounding import FieldGroundingOutcome
 from ....core.field_origin import FieldOrigin
-from ....core.operations import OperationEffect
 from ..ledger_evidence_commands import (
     evidence_extract_lines,
     evidence_extract_payload,
@@ -93,7 +92,6 @@ def _projection() -> LedgerEvidenceExtractProjection:
         attachment_id=_ATTACHMENT_ID,
         source_sha256=_SOURCE_SHA256,
         draft_review_sha256=_DRAFT_SHA256,
-        consent_audit_effect=OperationEffect.NONE,
         draft=InvoiceDraftProjectionV1.from_draft(draft),
     )
 
@@ -118,7 +116,6 @@ def test_extract_payload_keeps_full_structured_draft_and_both_review_addresses()
     assert result.attachment_id == _ATTACHMENT_ID
     assert result.source_sha256 == _SOURCE_SHA256
     assert result.draft_review_sha256 == _DRAFT_SHA256
-    assert result.consent_audit_effect is OperationEffect.NONE
     assert result.supplier_name == "Mayorista Ejemplo SL"
     assert result.invoice_number == "FAC-2024-0007"
     assert result.taxable_base == "100.00"
@@ -133,7 +130,6 @@ def test_extract_payload_keeps_full_structured_draft_and_both_review_addresses()
     lines = evidence_extract_lines(str(_PROFILE), projection)
     assert f"source_sha256\t{_SOURCE_SHA256}" in lines
     assert f"draft_review_sha256\t{_DRAFT_SHA256}" in lines
-    assert "consent_audit_effect\tnone" in lines
 
 
 def test_extract_lines_name_each_finding_the_draft_carries() -> None:
