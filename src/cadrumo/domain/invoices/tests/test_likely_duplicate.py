@@ -13,8 +13,10 @@ import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...iva.schema import InvoiceKind
-from ..duplicates import LikelyDuplicate, likely_duplicate_invoice
+from ..duplicates import LikelyDuplicate, invoice_with_same_issuer_number, likely_duplicate_invoice
+from ..models import Invoice
 from .duplicate_recording_support import recorded_duplicate_answer, stored_invoice
+from .payment_matching_support import build_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -75,4 +77,55 @@ def test_the_same_total_written_differently_is_the_same_total() -> None:
         invoice_date=date(2026, 2, 1),
         grand_total=Decimal("121"),
     )
-    assert found == LikelyDuplicate(invoice_id=stored.invoice_id, basis="party_day_total")
+    assert found == LikelyDuplicate(
+        invoice_id=stored.invoice_id, basis="party_day_total", matched_invoice_number="X-1", same_number=False
+    )
+
+
+def _issuer_check(
+    stored: Invoice,
+    *,
+    number: str = "N-1",
+    series: str | None = None,
+    tax_id: str | None = "B00015073",
+    name: str = "Papeleria Trazo SL",
+    kind: InvoiceKind = InvoiceKind.RECEIVED,
+    own_id: str = "not-stored",
+) -> Invoice | None:
+    return invoice_with_same_issuer_number(
+        (stored,),
+        kind=kind,
+        series=series,
+        invoice_number=number,
+        counterparty_tax_id=tax_id,
+        counterparty_name=name,
+        excluding_invoice_id=own_id,
+    )
+
+
+def test_a_number_the_issuer_used_is_found_whatever_the_currency_case_or_punctuation() -> None:
+    stored = build_invoice("N-1", currency="USD", issued="2026-01-05")
+
+    assert _issuer_check(stored, number="n 1") is stored
+
+
+def test_the_same_number_of_another_tax_id_another_kind_or_another_series_is_not_the_issuers() -> None:
+    stored = build_invoice("N-1")
+
+    assert _issuer_check(stored, tax_id="B00015016") is None
+    assert _issuer_check(stored, kind=InvoiceKind.ISSUED) is None
+    assert _issuer_check(stored, series="A") is None
+
+
+def test_where_a_side_states_no_tax_id_the_counterparty_name_decides() -> None:
+    stored = build_invoice("N-1")
+
+    assert _issuer_check(stored, tax_id=None, name="papeleria trazo sl") is stored
+    assert _issuer_check(stored, tax_id=None, name="Otro Proveedor SL") is None
+    assert _issuer_check(stored, tax_id="B00015073", name="Otro Proveedor SL") is stored
+
+
+def test_the_invoice_itself_is_not_another_record_of_its_number() -> None:
+    stored = build_invoice("N-1")
+
+    assert _issuer_check(stored, own_id=stored.invoice_id) is None

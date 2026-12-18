@@ -52,13 +52,20 @@ class LedgerInvoiceDuplicateRequest(BaseModel):
 
 
 class LedgerInvoiceDuplicateResult(BaseModel):
-    """The stored invoice found, if any, and what it shares with the document."""
+    """The stored invoice found, if any, and what it shares with the document.
+
+    A possible duplicate, not proof the document is recorded: where ``basis`` is ``party_day_total``
+    and ``same_number`` is false, the stored invoice is a different invoice of the same party, day
+    and total, with the number ``matched_invoice_number``. ``same_number`` is false when none is found.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
     invoice_id: str | None = None
     basis: DuplicateBasis | None = None
+    matched_invoice_number: str | None = None
+    same_number: bool = False
 
 
 class LedgerInvoiceDuplicateExecutionResult(BaseModel):
@@ -110,6 +117,8 @@ class LedgerInvoiceDuplicateExecutor:
             profile_id=payload.profile_id,
             invoice_id=found.invoice_id if found is not None else None,
             basis=found.basis if found is not None else None,
+            matched_invoice_number=found.matched_invoice_number if found is not None else None,
+            same_number=found.same_number if found is not None else False,
         )
 
     async def execute(

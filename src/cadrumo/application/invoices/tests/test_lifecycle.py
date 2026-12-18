@@ -414,7 +414,10 @@ def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_ti
 
 
 def test_a_printed_cuota_beyond_a_cent_of_base_times_rate_is_refused_by_its_rule() -> None:
-    with pytest.raises(InvoiceValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
+    with pytest.raises(
+        InvoiceValidationError,
+        match=r"line 1: iva_amount 2\.31 differs from subtotal \* iva_rate 2\.3352 by more than 0\.01",
+    ):
         _build_printed("F-0403", stated_iva_amount=Decimal("2.31"))
 
 

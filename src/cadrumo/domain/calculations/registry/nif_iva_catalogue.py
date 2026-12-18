@@ -25,6 +25,7 @@ _ENTRY_SUBJECT: Final = "NIF-IVA catalogue"
 _FACT_ID = "nif-iva-country-format-catalogue"
 _ORDER_KEY = "nif_iva.order"
 _PREFIX = "nif_iva.prefix."
+_NON_UNION_OSS = "nif_iva.non_union_oss."
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,9 +40,15 @@ class NifIvaDefinition:
 
 @dataclass(frozen=True, slots=True)
 class NifIvaCatalogue:
-    """Complete typed projection of the dated NIF-IVA country catalogue."""
+    """Complete typed projection of the dated NIF-IVA country catalogue.
+
+    ``non_union_oss`` is the structure of the number a Member State allocates to a
+    supplier established outside the Union under the OSS non-Union scheme; it
+    belongs to no country, so no country resolves to it.
+    """
 
     definitions: tuple[NifIvaDefinition, ...]
+    non_union_oss: NifIvaFormatSpec
 
     @property
     def prefixes(self) -> frozenset[NifIvaPrefix]:
@@ -102,17 +109,10 @@ _ENTRIES_POLICY = StringMappingPolicy(subject=_ENTRY_SUBJECT, value_whitespace=M
 _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PERIOD, policy=_ENTRIES_POLICY)
 
 
-def _definition(entries: Mapping[str, str], raw_prefix: str) -> NifIvaDefinition:
-    key = f"{_PREFIX}{raw_prefix}."
+def _format_spec(entries: Mapping[str, str], key: str, raw_prefix: str) -> NifIvaFormatSpec:
+    """Read the anchored pattern, description and matching example one format declares under ``key``."""
     if required_mapping_entry(entries, f"{key}value", subject=_ENTRY_SUBJECT) != raw_prefix:
         raise RegistryValidationError(f"NIF-IVA prefix {raw_prefix!r} declares a mismatched value")
-    prefix = NifIvaPrefix.from_registry(raw_prefix)
-    iso_country = required_mapping_entry(entries, f"{key}iso_country", subject=_ENTRY_SUBJECT).upper()
-    iso_aliases = tuple(
-        alias.upper() for alias in unique_mapping_tokens(entries, f"{key}iso_aliases", subject=_ENTRY_SUBJECT)
-    )
-    if iso_country not in iso_aliases:
-        raise RegistryValidationError(f"NIF-IVA prefix {raw_prefix!r} omits its canonical ISO country")
     pattern = required_mapping_entry(entries, f"{key}pattern", subject=_ENTRY_SUBJECT)
     if not pattern.startswith("^") or not pattern.endswith("$"):
         raise RegistryValidationError(f"NIF-IVA prefix {raw_prefix!r} pattern must be anchored")
@@ -123,18 +123,33 @@ def _definition(entries: Mapping[str, str], raw_prefix: str) -> NifIvaDefinition
     example = required_mapping_entry(entries, f"{key}example", subject=_ENTRY_SUBJECT)
     if compiled.fullmatch(example) is None:
         raise RegistryValidationError(f"NIF-IVA prefix {raw_prefix!r} example does not match its pattern")
-    return NifIvaDefinition(
-        prefix=prefix,
-        iso_country=iso_country,
-        iso_aliases=iso_aliases,
-        spec=NifIvaFormatSpec(
-            prefix=prefix,
-            country_name=required_mapping_entry(entries, f"{key}country_name", subject=_ENTRY_SUBJECT),
-            pattern=compiled,
-            description=required_mapping_entry(entries, f"{key}description", subject=_ENTRY_SUBJECT),
-            example=example,
-        ),
+    return NifIvaFormatSpec(
+        prefix=NifIvaPrefix.from_registry(raw_prefix),
+        country_name=required_mapping_entry(entries, f"{key}country_name", subject=_ENTRY_SUBJECT),
+        pattern=compiled,
+        description=required_mapping_entry(entries, f"{key}description", subject=_ENTRY_SUBJECT),
+        example=example,
     )
+
+
+def _definition(entries: Mapping[str, str], raw_prefix: str) -> NifIvaDefinition:
+    key = f"{_PREFIX}{raw_prefix}."
+    spec = _format_spec(entries, key, raw_prefix)
+    iso_country = required_mapping_entry(entries, f"{key}iso_country", subject=_ENTRY_SUBJECT).upper()
+    iso_aliases = tuple(
+        alias.upper() for alias in unique_mapping_tokens(entries, f"{key}iso_aliases", subject=_ENTRY_SUBJECT)
+    )
+    if iso_country not in iso_aliases:
+        raise RegistryValidationError(f"NIF-IVA prefix {raw_prefix!r} omits its canonical ISO country")
+    return NifIvaDefinition(prefix=spec.prefix, iso_country=iso_country, iso_aliases=iso_aliases, spec=spec)
+
+
+def _non_union_oss(entries: Mapping[str, str], prefixes: frozenset[NifIvaPrefix]) -> NifIvaFormatSpec:
+    raw_prefix = required_mapping_entry(entries, f"{_NON_UNION_OSS}value", subject=_ENTRY_SUBJECT)
+    spec = _format_spec(entries, _NON_UNION_OSS, raw_prefix)
+    if spec.prefix in prefixes:
+        raise RegistryValidationError("the OSS non-Union identifier prefix must not be a country's NIF-IVA prefix")
+    return spec
 
 
 def _catalogue(entries: Mapping[str, str]) -> NifIvaCatalogue:
@@ -150,7 +165,7 @@ def _catalogue(entries: Mapping[str, str]) -> NifIvaCatalogue:
         raise RegistryValidationError("NIF-IVA catalogue contains duplicate country aliases")
     if "ES" in countries:
         raise RegistryValidationError("Spain must remain absent from the NIF-IVA structural catalogue")
-    return NifIvaCatalogue(definitions=definitions)
+    return NifIvaCatalogue(definitions=definitions, non_union_oss=_non_union_oss(entries, frozenset(prefixes)))
 
 
 def resolve_nif_iva_catalogue(

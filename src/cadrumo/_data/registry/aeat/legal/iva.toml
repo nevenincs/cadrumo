@@ -1534,6 +1534,19 @@ applies_from = 2020-01-01
 source_url = "https://sede.agenciatributaria.gob.es/Sede/iva/iva-operaciones-comercio-exterior/identificacion-realizar-operaciones-otros-empresarios-ue/vies.html"
 review_status = "pending_review"
 
+[sources."ec-oss-guide-2026-07"]
+evidence_tier = "official_source_guidance"
+authority = "eu"
+kind = "manual_pdf"
+corpus_path = "corpus/eu_official/oss/ec-oss-guide-2026-07.pdf"
+sha256 = "3a0a000a6fd853855defa6e88e65c9e8f10f669d9fce752db17e8f184e0ce385"
+bytes = 567087
+retrieved_at = 2026-12-18
+published_at = 2026-07-01
+applies_from = 2021-07-01
+source_url = "https://vat-one-stop-shop.ec.europa.eu/document/download/55f4ec9d-83e6-4942-9e8d-11d44c243087_en?filename=OSS+Guidelines_revised_1Jan2027_0.pdf"
+review_status = "pending_review"
+
 [sources."aeat-modelo-036-roi-enrollment-procedure"]
 evidence_tier = "official_source_guidance"
 authority = "aeat"

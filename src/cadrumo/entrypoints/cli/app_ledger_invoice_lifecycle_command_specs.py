@@ -27,7 +27,12 @@ from .app_ledger_command_spec_policies import (
     POLICY_5,
     POLICY_9,
 )
-from .app_ledger_command_spec_support import boolean_flag_option, option_from_application_contract, optional_text_option
+from .app_ledger_command_spec_support import (
+    boolean_flag_option,
+    option_from_application_contract,
+    optional_text_option,
+    required_text_argument,
+)
 from .app_ledger_invoice_common_command_parameters import (
     DECLARED_FX_RATE_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
@@ -87,6 +92,32 @@ LEDGER_INVOICE_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 ".ledger_catalogue_invoice_results", "CatalogueInvoiceDocumentAttachPayload", __package__
             ),
             identity="ledger.invoice.attach_document",
+        ),
+    ),
+    CommandSpec(
+        "app_ledger_invoice_detach_document",
+        "app_ledger_invoice",
+        "detach-document",
+        kind=CommandNodeKind.LEAF,
+        help_key=TranslationKey("cli.app.ledger.invoice.detach_document_help"),
+        short_help_key=None,
+        invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
+        parameters=(
+            REQUIRED_INVOICE_ID_ARGUMENT,
+            required_text_argument(
+                "attachment_id", "cli.app.ledger.invoice.detach_document_attachment_help", non_blank=True
+            ),
+        ),
+        policy=POLICY_4,
+        handler=LazyBinding.available(
+            DeferredTarget(".ledger_business_invoice_commands", "invoice_detach_document", __package__)
+        ),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(
+                ".ledger_catalogue_invoice_results", "CatalogueInvoiceDocumentDetachPayload", __package__
+            ),
+            identity="ledger.invoice.detach_document",
         ),
     ),
     CommandSpec(

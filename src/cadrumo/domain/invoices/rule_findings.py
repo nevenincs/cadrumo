@@ -148,6 +148,7 @@ def invoice_class_rule_findings(
     intra_community_supply: bool,
     tax_id_missing: bool,
     category_mandates_tax_id: bool,
+    counterparty_operation: CounterpartyTaxIdOperation,
     category_value: str = "",
 ) -> tuple[InvoiceRuleFinding, ...]:
     """Answer the RD 1619/2012 art. 6.1 class axis, in the order the rules are refused.
@@ -164,9 +165,17 @@ def invoice_class_rule_findings(
             rectificativa=rectificativa, rectifies_invoice_number=rectifies_invoice_number
         ),
         _simplificada_intra_community_finding(simplificada=simplificada, intra_community_supply=intra_community_supply),
-        _tax_id_required_finding(tax_id_missing=tax_id_missing, issued=issued, simplificada=simplificada),
-        _tax_id_required_by_category_finding(
+        _tax_id_required_finding(
             tax_id_missing=tax_id_missing,
+            issued=issued,
+            simplificada=simplificada,
+            intra_community_supply=intra_community_supply,
+            operation=counterparty_operation,
+        ),
+        _tax_id_required_by_category_finding(
+            tax_id_missing=tax_id_missing
+            and simplificada
+            and not (issued is False and _received_tax_id_requirement(counterparty_operation) is None),
             category_mandates_tax_id=category_mandates_tax_id,
             category_value=category_value,
         ),
@@ -221,17 +230,74 @@ def _simplificada_intra_community_finding(
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class CounterpartyTaxIdOperation:
+    """What the registry answers about a document that decides whether its counterparty's tax id is printed.
+
+    ``foreign_counterparty`` is a stated country other than Spain;
+    ``outside_spanish_iva`` is a not-subject category whose every line is
+    NOT_SUBJECT; ``recipient_self_assesses`` is a category under which the
+    recipient, not the supplier, accounts for the IVA (an inversión del sujeto
+    pasivo, or an import assessed at customs).
+    """
+
+    foreign_counterparty: bool
+    outside_spanish_iva: bool
+    recipient_self_assesses: bool
+
+
 def _tax_id_required_finding(
-    *, tax_id_missing: bool, issued: bool | None, simplificada: bool
+    *,
+    tax_id_missing: bool,
+    issued: bool | None,
+    simplificada: bool,
+    intra_community_supply: bool,
+    operation: CounterpartyTaxIdOperation,
 ) -> InvoiceRuleFinding | None:
-    if tax_id_missing and issued is not None and not (simplificada and issued):
-        return InvoiceRuleFinding(
-            InvoiceRuleFindingCode.COUNTERPARTY_TAX_ID_REQUIRED,
-            "counterparty_tax_id is required unless the invoice is simplified and kind is ISSUED; "
-            "on a RECEIVED invoice it names the issuer's own identity, which stays mandatory",
-            ("counterparty_tax_id",),
+    if not tax_id_missing or issued is None or (simplificada and issued):
+        return None
+    reason = (
+        _issued_tax_id_requirement(intra_community_supply=intra_community_supply, operation=operation)
+        if issued
+        else _received_tax_id_requirement(operation)
+    )
+    if reason is None:
+        return None
+    return InvoiceRuleFinding(InvoiceRuleFindingCode.COUNTERPARTY_TAX_ID_REQUIRED, reason, ("counterparty_tax_id",))
+
+
+def _received_tax_id_requirement(operation: CounterpartyTaxIdOperation) -> str | None:
+    """Why the issuer's tax id must be printed, or ``None`` when Spanish invoicing rules do not ask for it.
+
+    RD 1619/2012 art. 2.3.b).a') leaves an operation located in Spain to the
+    supplier's own rules when the supplier is not established there and the
+    recipient is the sujeto pasivo; an operation outside Spanish IVA, or an
+    import assessed at customs, is not invoiced under them either.
+    """
+    if operation.foreign_counterparty and (operation.recipient_self_assesses or operation.outside_spanish_iva):
+        return None
+    return (
+        "counterparty_tax_id is required on a RECEIVED invoice: it names the issuer, whose NIF the invoice "
+        "states (RD 1619/2012 art. 6.1.d); only a supplier outside Spain whose operation the recipient "
+        "self-assesses, an import, or an operation outside Spanish IVA may print none"
+    )
+
+
+def _issued_tax_id_requirement(*, intra_community_supply: bool, operation: CounterpartyTaxIdOperation) -> str | None:
+    """Which RD 1619/2012 art. 6.1.d case requires the recipient's tax id, or ``None`` when none applies."""
+    if intra_community_supply:
+        return "counterparty_tax_id is required on an exempt intra-community supply (RD 1619/2012 art. 6.1.d.1.º)"
+    if operation.recipient_self_assesses:
+        return (
+            "counterparty_tax_id is required when the recipient is the sujeto pasivo of the operation "
+            "(RD 1619/2012 art. 6.1.d.2.º)"
         )
-    return None
+    if operation.foreign_counterparty and operation.outside_spanish_iva:
+        return None
+    return (
+        "counterparty_tax_id is required on an operation located in Spain by an issuer established there "
+        "(RD 1619/2012 art. 6.1.d.3.º), unless the invoice is a simplified ISSUED one"
+    )
 
 
 def _tax_id_required_by_category_finding(
@@ -480,6 +546,7 @@ def lease_kind_finding(*, lease_stated: bool, issued: bool) -> InvoiceRuleFindin
 
 __all__ = [
     "INVOICE_RULE_FINDING_WORDS_ROOT",
+    "CounterpartyTaxIdOperation",
     "InvoiceRuleFinding",
     "InvoiceRuleFindingCode",
     "RectificationElectionState",

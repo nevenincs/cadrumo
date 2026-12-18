@@ -21,6 +21,7 @@ from ...application.invoices.catalogue_add_contracts import (
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
     InvoiceAddRequest,
     InvoiceAddResult,
+    validation_refusal_names_stored_invoice,
 )
 from ...application.invoices.catalogue_read_operation import (
     INVOICE_LIST_OPERATION_DEFINITION_ID,
@@ -51,6 +52,11 @@ from ...application.invoices.document_attach_operation import (
     INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
     InvoiceDocumentAttachProjection,
     InvoiceDocumentAttachRequest,
+)
+from ...application.invoices.document_detach_operation import (
+    INVOICE_DOCUMENT_DETACH_OPERATION_DEFINITION_ID,
+    InvoiceDocumentDetachProjection,
+    InvoiceDocumentDetachRequest,
 )
 from ...application.operations.public_scalar import PublicDecimal
 from ...core.bucket_pointer import require_active_bucket_id
@@ -332,11 +338,39 @@ def attach_invoice_document(
     return projection
 
 
+def detach_invoice_document(
+    ctx: typer.Context, *, invoice_id: str, attachment_id: str
+) -> InvoiceDocumentDetachProjection:
+    """Stop recording one kept document as a selected invoice's source through the invocation's profile client."""
+    client = require_profile_client(ctx, expected_profile_id=UUID(require_active_bucket_id()))
+    completed = run_registered_operation(
+        client,
+        InvoiceDocumentDetachRequest(profile_id=client.profile_id, invoice_id=invoice_id, attachment_id=attachment_id),
+        definition_id=INVOICE_DOCUMENT_DETACH_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(client.profile_id)),
+        result_type=InvoiceDocumentDetachProjection,
+        request_version=1,
+        result_version=1,
+        timeout=120,
+    )
+    projection = completed.projection
+    if (
+        completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
+        or completed.effect is not OperationEffect.UPDATED
+        or completed.refusal_code is not None
+        or projection.profile_id != client.profile_id
+        or not projection.invoice_id.startswith(invoice_id.strip())
+    ):
+        raise invalid_completion_error(completed)
+    return projection
+
+
 __all__ = [
     "InvoiceCatalogueListRead",
     "InvoiceCatalogueViewRead",
     "add_invoice_catalogue",
     "attach_invoice_document",
+    "detach_invoice_document",
     "read_invoice_catalogue",
     "remove_invoice_catalogue",
     "update_invoice_catalogue",
@@ -354,7 +388,7 @@ def invalid_invoice_add_refusal(
         or completed.refusal_code != INVOICE_ADD_VALIDATION_REFUSAL_CODE
         or (result.validation_code is None)
         or (result.invoice is not None)
-        or ((result.validation_code == "duplicate_invoice") != (result.invoice_id is not None))
+        or (validation_refusal_names_stored_invoice(result.validation_code) != (result.invoice_id is not None))
     )
 
 

@@ -51,6 +51,7 @@ from ...domain.calculations.registry.temporal import select_revision_metadata_fo
 from ...domain.currency.models import FxConversionStamp
 from ...domain.currency.service import declared_fx_conversion_stamp, resolve_fx_conversion_stamp
 from ...domain.invoices.business_premises import BusinessPremisesLease
+from ...domain.invoices.duplicates import invoice_with_same_issuer_number
 from ...domain.invoices.enums import (
     InvoiceClass,
     IvaRate,
@@ -72,6 +73,7 @@ from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.errors import IvaRateNotFoundError
 from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ..aggregation.counterpart import counterpart_catalogue_entry, counterpart_operation_catalogue_entries
+from .catalogue_add_contracts import INVOICE_NUMBER_RECORDED_TRANSLATION
 from .catalogue_creation_ports import (
     CatalogueCreationPorts,
     CatalogueInvoiceRateProviderPort,
@@ -852,6 +854,39 @@ def _build_pinned_catalogue_invoice(
         return validate_invoice(invoice, authority=operation, write_admission=True)
 
 
+def require_unused_issuer_number(*, invoice: Invoice, ports: CatalogueCreationPorts) -> None:
+    """Refuse an invoice whose series and number this issuer already used, whatever the currency or date.
+
+    A number is unique within its series for its issuer (RD 1619/2012 art. 6.1.a). The invoice's own
+    identity is not another record of it: an identical re-add keeps its own refusal at the write.
+
+    Raises:
+        InvoiceValidationError: Another stored invoice of the same kind and issuer has the number; the
+            refusal names that invoice and the ``invoice_number`` field.
+    """
+    # No keyed number lookup exists on the creation port, and the stored numbers compare folded,
+    # so one read of the catalogue answers whether this issuer already used the number.
+    already_recorded = invoice_with_same_issuer_number(
+        (stored for _, stored in sorted(ports.invoice_repository.load().invoices.items())),
+        kind=invoice.kind,
+        series=invoice.series,
+        invoice_number=invoice.invoice_number,
+        counterparty_tax_id=invoice.counterparty_tax_id,
+        counterparty_name=invoice.counterparty_name,
+        excluding_invoice_id=invoice.invoice_id,
+    )
+    if already_recorded is not None:
+        raise InvoiceValidationError(
+            "an invoice with the same number from the same issuer is already recorded",
+            translated_message=INVOICE_NUMBER_RECORDED_TRANSLATION,
+            context={
+                "invoice_id": already_recorded.invoice_id,
+                "invoice_number": already_recorded.invoice_number,
+                "fields": ("invoice_number",),
+            },
+        )
+
+
 def create_catalogue_invoice(
     *,
     invoice: Invoice,
@@ -900,4 +935,5 @@ __all__ = [
     "create_catalogue_invoice",
     "declared_fx_conversion_fields",
     "require_declarable_fx_rate",
+    "require_unused_issuer_number",
 ]

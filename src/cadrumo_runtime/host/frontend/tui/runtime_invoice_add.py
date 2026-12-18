@@ -9,10 +9,12 @@ from uuid import UUID
 from cadrumo.application.invoices.catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
+    INVOICE_NUMBER_RECORDED_TRANSLATION,
     InvoiceAddBusinessPremisesLease,
     InvoiceAddLine,
     InvoiceAddRequest,
     InvoiceAddResult,
+    validation_refusal_names_stored_invoice,
 )
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.public_scalar import PublicDecimal
@@ -26,6 +28,10 @@ from .operations.runtime_profile_session import RuntimeProfileSession
 
 _DUPLICATE_INVOICE_TRANSLATION = "application.invoices.creation.errors.duplicate_invoice"
 _INVALID_INVOICE_TRANSLATION = "errors.refused.refused_cli_validation_boundary"
+_TRANSLATION_BY_VALIDATION_CODE = {
+    "duplicate_invoice": _DUPLICATE_INVOICE_TRANSLATION,
+    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_TRANSLATION,
+}
 
 
 def _invoice_matches_request(result: InvoiceAddResult, request: InvoiceAddRequest, entry: LedgerInvoiceEntryV1) -> bool:
@@ -63,7 +69,7 @@ def _validation_refusal_matches(result: InvoiceAddResult, terminal_projection: O
         and terminal_projection.result_ref is None
         and result.invoice is None
         and result.validation_code is not None
-        and (result.validation_code == "duplicate_invoice") == (result.invoice_id is not None)
+        and validation_refusal_names_stored_invoice(result.validation_code) == (result.invoice_id is not None)
     )
 
 
@@ -165,9 +171,7 @@ class RuntimeInvoiceAddTuiDoorV1:
             "Invoice creation was refused by validation.",
             context=context,
             translated_message=(
-                _DUPLICATE_INVOICE_TRANSLATION
-                if result.validation_code == "duplicate_invoice"
-                else _INVALID_INVOICE_TRANSLATION
+                _TRANSLATION_BY_VALIDATION_CODE.get(result.validation_code, _INVALID_INVOICE_TRANSLATION)
             ),
         )
 

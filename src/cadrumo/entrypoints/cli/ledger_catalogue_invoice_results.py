@@ -178,6 +178,17 @@ class CatalogueInvoiceDocumentAttachPayload(OutputSchema):
     already_linked: bool
 
 
+class CatalogueInvoiceDocumentDetachPayload(OutputSchema):
+    """JSON envelope for ``aeat app ledger invoice detach-document``.
+
+    Names the invoice and the content address of the document that is no
+    longer recorded as its source; the document itself stays in custody.
+    """
+
+    invoice_id: Hex64Str
+    attachment_id: Hex64Str
+
+
 class CatalogueInvoiceListResult(OutputSchema):
     """JSON envelope for ``aeat app ledger invoice list``.
 
@@ -227,6 +238,7 @@ __all__ = [
     "BulkInvoiceImportRowFailurePayload",
     "CatalogueInvoiceCreatePayload",
     "CatalogueInvoiceDocumentAttachPayload",
+    "CatalogueInvoiceDocumentDetachPayload",
     "CatalogueInvoiceImportResult",
     "CatalogueInvoiceImportStreamResult",
     "CatalogueInvoiceListResult",

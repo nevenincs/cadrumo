@@ -146,7 +146,7 @@ def test_line_iva_boundary_at_one_cent_on_a_real_invoice(
     accepted: bool,
     operation: GovernedFactSource,
 ) -> None:
-    rule = line_iva_finding(Decimal("100.00"), Decimal(iva_amount), Decimal("0.21"))
+    rule = line_iva_finding(Decimal("100.00"), Decimal(iva_amount), Decimal("0.21"), quantity=Decimal("1"))
     assert (rule is None) is accepted
     line = _line(iva_amount=iva_amount)
     if accepted:

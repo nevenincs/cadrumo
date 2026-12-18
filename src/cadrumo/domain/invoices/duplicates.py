@@ -24,10 +24,16 @@ type DuplicateBasis = Literal["number", "party_day_total"]
 
 @dataclass(frozen=True)
 class LikelyDuplicate:
-    """The stored invoice found, and what it shares with the document."""
+    """The stored invoice found, and what it shares with the document.
+
+    ``same_number`` is false when only the party, day and total match: that is another invoice
+    of the same party, day and total, whose own number is ``matched_invoice_number``.
+    """
 
     invoice_id: str
     basis: DuplicateBasis
+    matched_invoice_number: str
+    same_number: bool
 
 
 def _folded(text: str | None) -> str:
@@ -47,13 +53,46 @@ def likely_duplicate_invoice(
 
     The same kind and number with no disagreeing tax id comes first. Only where none has
     it, the same kind, tax id, date and total. Numbers and tax ids compare without case,
-    spaces or punctuation. A fact the document does not state matches nothing.
+    spaces or punctuation. A fact the document does not state matches nothing. Each answer
+    carries the stored invoice's own number and whether it is the document's number.
     """
     same_kind = tuple(invoice for invoice in invoices if invoice.kind == kind)
     tax_id = _folded(counterparty_tax_id)
-    return _same_number(same_kind, _folded(invoice_number), tax_id) or _same_party_day_total(
-        same_kind, tax_id, invoice_date, grand_total
+    number = _folded(invoice_number)
+    return _same_number(same_kind, number, tax_id) or _same_party_day_total(
+        same_kind, number, tax_id, invoice_date, grand_total
     )
+
+
+def invoice_with_same_issuer_number(
+    invoices: Iterable[Invoice],
+    *,
+    kind: InvoiceKind,
+    series: str | None,
+    invoice_number: str,
+    counterparty_tax_id: str | None,
+    counterparty_name: str,
+    excluding_invoice_id: str,
+) -> Invoice | None:
+    """Return the first of ``invoices`` that already carries this series and number for this issuer.
+
+    A number is unique within its series for its issuer (RD 1619/2012 art. 6.1.a), whatever the
+    currency or date. The same kind, the same series and number, and the same counterparty: by tax
+    id where both state one, else by name. All compare without case, spaces or punctuation.
+    ``excluding_invoice_id`` is the document's own identity, which is not another record of it.
+    """
+    wanted = (_folded(series), _folded(invoice_number))
+    tax_id = _folded(counterparty_tax_id)
+    name = _folded(counterparty_name)
+    for invoice in invoices:
+        if invoice.kind != kind or invoice.invoice_id == excluding_invoice_id:
+            continue
+        if (_folded(invoice.series), _folded(invoice.invoice_number)) != wanted:
+            continue
+        theirs = _folded(invoice.counterparty_tax_id)
+        if (tax_id == theirs) if tax_id and theirs else (name == _folded(invoice.counterparty_name)):
+            return invoice
+    return None
 
 
 def _same_number(invoices: tuple[Invoice, ...], number: str, tax_id: str) -> LikelyDuplicate | None:
@@ -62,12 +101,17 @@ def _same_number(invoices: tuple[Invoice, ...], number: str, tax_id: str) -> Lik
     for invoice in invoices:
         theirs = _folded(invoice.counterparty_tax_id)
         if _folded(invoice.invoice_number) == number and (not tax_id or not theirs or tax_id == theirs):
-            return LikelyDuplicate(invoice_id=invoice.invoice_id, basis="number")
+            return LikelyDuplicate(
+                invoice_id=invoice.invoice_id,
+                basis="number",
+                matched_invoice_number=invoice.invoice_number,
+                same_number=True,
+            )
     return None
 
 
 def _same_party_day_total(
-    invoices: tuple[Invoice, ...], tax_id: str, invoice_date: date | None, grand_total: Decimal | None
+    invoices: tuple[Invoice, ...], number: str, tax_id: str, invoice_date: date | None, grand_total: Decimal | None
 ) -> LikelyDuplicate | None:
     if not tax_id or invoice_date is None or grand_total is None:
         return None
@@ -77,8 +121,13 @@ def _same_party_day_total(
             and invoice.issued_at == invoice_date
             and invoice.grand_total == grand_total
         ):
-            return LikelyDuplicate(invoice_id=invoice.invoice_id, basis="party_day_total")
+            return LikelyDuplicate(
+                invoice_id=invoice.invoice_id,
+                basis="party_day_total",
+                matched_invoice_number=invoice.invoice_number,
+                same_number=bool(number) and _folded(invoice.invoice_number) == number,
+            )
     return None
 
 
-__all__ = ["DuplicateBasis", "LikelyDuplicate", "likely_duplicate_invoice"]
+__all__ = ["DuplicateBasis", "LikelyDuplicate", "invoice_with_same_issuer_number", "likely_duplicate_invoice"]

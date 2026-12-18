@@ -16,9 +16,11 @@ a slot the registry declares nonnumeric.
 
 One cent is the slack for the line products and for a retención, because each is
 a rate applied to a base and the recorded figure legitimately differs from the
-recomputed product in the last cent depending on where the issuer rounded. The
-invoice totals are compared exactly, because each is a sum of line figures that
-were themselves already rounded to the cent.
+recomputed product in the last cent depending on where the issuer rounded. A
+line cuota may also have been rounded unit by unit, each unit's cuota off by at
+most half a cent, so its slack grows to half a cent per unit when that is wider.
+The invoice totals are compared exactly, because each is a sum of line figures
+that were themselves already rounded to the cent.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 _COMPARISON_SCALE: Final = Decimal("0.0001")
+_HALF_CENT: Final = Decimal("0.005")
 
 
 class FigureFindingCode(StrEnum):
@@ -148,7 +151,8 @@ def line_amount_finding(amount: Decimal, *, field_name: str = "amount") -> Figur
     if amount < ZERO:
         return FigureFinding(
             FigureFindingCode.LINE_AMOUNT_NEGATIVE,
-            "monetary value must be non-negative",
+            "monetary value must be non-negative; a credit note is an invoice_class RECTIFICATIVA with positive "
+            "amounts and rectification_direction minoracion",
             (field_name,),
         )
     return None
@@ -177,8 +181,15 @@ def expected_line_iva(subtotal: Decimal, rate: Decimal) -> Decimal:
     return (subtotal * rate).quantize(_COMPARISON_SCALE)
 
 
-def line_iva_finding(subtotal: Decimal, iva_amount: Decimal, rate: Decimal | None) -> FigureFinding | None:
-    """A stated cuota is zero on a nonnumeric slot and otherwise within a cent of the product."""
+def line_iva_tolerance(quantity: Decimal) -> Decimal:
+    """How far a printed cuota may lie from the product: a cent, or half a cent per unit rounded on its own."""
+    return max(CENT, _HALF_CENT * quantity)
+
+
+def line_iva_finding(
+    subtotal: Decimal, iva_amount: Decimal, rate: Decimal | None, *, quantity: Decimal
+) -> FigureFinding | None:
+    """A stated cuota is zero on a nonnumeric slot and otherwise within :func:`line_iva_tolerance` of the product."""
     if rate is None:
         if iva_amount != ZERO:
             return FigureFinding(
@@ -189,12 +200,13 @@ def line_iva_finding(subtotal: Decimal, iva_amount: Decimal, rate: Decimal | Non
             )
         return None
     expected = expected_line_iva(subtotal, rate)
-    if _beyond_a_cent(iva_amount, expected):
+    tolerance = line_iva_tolerance(quantity)
+    if abs(iva_amount - expected) > tolerance:
         return FigureFinding(
             FigureFindingCode.LINE_IVA_MISMATCH,
-            "iva_amount must equal subtotal * iva_rate within 1 cent",
+            f"iva_amount {iva_amount} differs from subtotal * iva_rate {expected} by more than {tolerance}",
             ("iva_amount", "subtotal", "iva_rate"),
-            values={"expected": expected, "stated": iva_amount},
+            values={"expected": expected, "stated": iva_amount, "tolerance": tolerance},
         )
     return None
 
@@ -604,8 +616,10 @@ def _oss_iva_figure(stated: Decimal | None) -> StatedFigure:
     )
 
 
-def _stated_iva_finding(base: Decimal, stated: Decimal | None, fraction: Decimal | None) -> FigureFinding | None:
-    return None if stated is None else line_iva_finding(base, stated, fraction)
+def _stated_iva_finding(
+    base: Decimal, stated: Decimal | None, fraction: Decimal | None, *, quantity: Decimal | None
+) -> FigureFinding | None:
+    return None if stated is None else line_iva_finding(base, stated, fraction, quantity=quantity or ONE)
 
 
 def _iva_figure(
@@ -614,6 +628,7 @@ def _iva_figure(
     slot: DatedRateSlot | None,
     *,
     oss_rate: bool,
+    quantity: Decimal | None,
 ) -> tuple[StatedFigure, tuple[FigureFinding, ...]]:
     sign = None if stated is None else line_amount_finding(stated, field_name="iva_amount")
     if sign is not None:
@@ -623,10 +638,10 @@ def _iva_figure(
     if oss_rate:
         return _oss_iva_figure(stated), ()
     if slot.fraction is None:
-        return _judged_with(ZERO, stated, _stated_iva_finding(ZERO, stated, None))
+        return _judged_with(ZERO, stated, _stated_iva_finding(ZERO, stated, None, quantity=quantity))
     if base is None:
         return _unchecked(stated), ()
-    finding = _stated_iva_finding(base, stated, slot.fraction)
+    finding = _stated_iva_finding(base, stated, slot.fraction, quantity=quantity)
     if finding is not None and slot.projected_on is not None:
         # The rate is only the nearest edition, so a differing cuota is not shown wrong.
         finding = rate_refusal_finding(slot.slot, slot.projected_on, coverage_gap=True)
@@ -650,7 +665,9 @@ def compute_line_figures(
     """
     try:
         subtotal, subtotal_findings = _subtotal_figure(quantity, unit_price, stated_subtotal)
-        iva_amount, iva_findings = _iva_figure(subtotal.submitted, stated_iva_amount, slot, oss_rate=oss_rate)
+        iva_amount, iva_findings = _iva_figure(
+            subtotal.submitted, stated_iva_amount, slot, oss_rate=oss_rate, quantity=quantity
+        )
     except DecimalException:
         return LineFigures(
             subtotal=StatedFigure(stated=stated_subtotal),
@@ -861,6 +878,7 @@ __all__ = [
     "invoice_total_findings",
     "line_amount_finding",
     "line_iva_finding",
+    "line_iva_tolerance",
     "line_subtotal_finding",
     "nonnumeric_invoice_findings",
     "printed_total_finding",

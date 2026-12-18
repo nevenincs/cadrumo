@@ -461,6 +461,19 @@ class AttachmentStore(BaseModel):
         updated = attachment.model_copy(update={"linked_invoice_ids": (*attachment.linked_invoice_ids, invoice_id)})
         return self._manifest_write(updated, revision), False
 
+    def prepare_invoice_dissociation(self, attachment_id: str, invoice_id: str) -> tuple[SecureObjectWrite, bool]:
+        """Prepare a digest-keyed manifest CAS that drops one invoice anchor and report if it was recorded.
+
+        The blob and every other relation stay; a manifest that never named the invoice is returned unchanged.
+        """
+        attachment, revision = self._load_manifest_revisioned(_require_digest(attachment_id))
+        if attachment is None:
+            raise _attachment_not_found_error("attachment manifest not found", object_kind="manifest")
+        if invoice_id not in attachment.linked_invoice_ids:
+            return self._manifest_write(attachment, revision), False
+        remaining = tuple(linked for linked in attachment.linked_invoice_ids if linked != invoice_id)
+        return self._manifest_write(attachment.model_copy(update={"linked_invoice_ids": remaining}), revision), True
+
     @staticmethod
     def _manifest_write(attachment: Attachment, revision: str) -> SecureObjectWrite:
         """Encode the current manifest format without rewriting the blob."""

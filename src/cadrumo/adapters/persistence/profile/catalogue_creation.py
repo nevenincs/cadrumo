@@ -572,6 +572,27 @@ class CatalogueDocumentAssociationAdapter:
                 return already
         raise AssertionError("invoice association exhausted without a conflict")
 
+    def dissociate(self, attachment_id: ContentDigest, invoice_id: str, /) -> bool:
+        """Drop the invoice anchor from the digest's manifest; return whether it was recorded when committed."""
+        for attempt in range(_COMMIT_RETRY_ATTEMPTS):
+            catalogue, revision = self.invoices.load_revisioned(operation=self.operation)
+            invoice = catalogue.get(invoice_id)
+            if invoice is None or invoice.bucket_id not in (None, self.invoices.bucket_id):
+                raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=invoice_id)
+            write, was_linked = self.documents.prepare_invoice_dissociation(attachment_id, invoice_id)
+            if not was_linked:
+                return False
+            try:
+                self.objects.apply_batch(
+                    (write,), assertions=self.invoices.revision_assertions(expected_revision_id=revision)
+                )
+            except SecureObjectRevisionConflictError:
+                if attempt == _COMMIT_RETRY_ATTEMPTS - 1:
+                    raise
+            else:
+                return True
+        raise AssertionError("invoice dissociation exhausted without a conflict")
+
 
 @dataclass(frozen=True, slots=True)
 class CatalogueSealedRevisionReaderAdapter:

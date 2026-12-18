@@ -53,7 +53,17 @@ def identification_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
                 ),
             )
         )
-    catalogue = NifIvaCatalogue(definitions=tuple(definitions))
+    oss_prefix = NifIvaPrefix.from_registry("EU")
+    catalogue = NifIvaCatalogue(
+        definitions=tuple(definitions),
+        non_union_oss=NifIvaFormatSpec(
+            prefix=oss_prefix,
+            country_name="Synthetic non-Union scheme",
+            pattern=re.compile(r"^EU[0-9]{9}$"),
+            description="Synthetic nine-digit format",
+            example="EU123456789",
+        ),
+    )
     monkeypatch.setattr(invoice_row_materialization, "resolve_nif_iva_catalogue", lambda *, authority: catalogue)
 
 

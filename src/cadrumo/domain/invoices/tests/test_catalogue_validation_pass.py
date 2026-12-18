@@ -207,7 +207,7 @@ def test_a_cuota_at_the_wrong_rate_is_refused_after_the_same_rate_was_accepted(
     with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
         load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
-    assert "iva_amount must equal subtotal * iva_rate within 1 cent" in _first_message(caught.value)
+    assert "differs from subtotal * iva_rate" in _first_message(caught.value)
 
 
 def test_an_invalid_tax_id_is_refused_naming_its_field_once_after_a_valid_one(

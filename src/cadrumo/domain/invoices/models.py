@@ -13,6 +13,7 @@ Counterparty identity validation is delegated to
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -57,7 +58,11 @@ from ..calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
     resolve_invoice_legal_classification_catalogue,
 )
-from ..calculations.registry.iva_category_catalogue import require_iva_category, resolve_iva_category_catalogue
+from ..calculations.registry.iva_category_catalogue import (
+    registry_category_projection,
+    require_iva_category,
+    resolve_iva_category_catalogue,
+)
 from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from ..calculations.registry.rectification_windows import resolve_rectification_period_windows
 from ..calculations.registry.schema_base import DateAxis
@@ -92,6 +97,7 @@ from .enums import (
     default_invoice_class,
     invoice_class_rectificativa,
     invoice_class_simplificada,
+    iva_rate_kind,
     iva_rate_percentage,
     iva_rate_slot_is_published,
     resolve_iva_rate_token,
@@ -125,6 +131,7 @@ from .rectification_period import (
     recipient_increase_period_outside_window,
 )
 from .rule_findings import (
+    CounterpartyTaxIdOperation,
     InvoiceRuleFinding,
     InvoiceRuleFindingCode,
     RectificationElectionState,
@@ -248,11 +255,18 @@ def invoice_class_findings(
     rectifies_invoice_number: str | None,
     category: IvaCategory | None,
     tax_id_missing: bool,
+    counterparty_country: str | None,
+    line_rates: tuple[IvaRate, ...],
     effective_date: date,
     authority: GovernedFactSource,
     memo: GovernedValidationMemo | None = None,
 ) -> tuple[InvoiceRuleFinding, ...]:
-    """Answer the invoice-class axis under the supplied authority, as the invoice itself is refused."""
+    """Answer the invoice-class axis under the supplied authority, as the invoice itself is refused.
+
+    ``line_rates`` are the rate slots of the document's lines; a caller that
+    cannot name every line's slot passes none, and then no relief that needs
+    every line applies.
+    """
     return invoice_class_rule_findings(
         rectificativa=invoice_class
         == answer_once(
@@ -287,7 +301,70 @@ def invoice_class_findings(
             authority=authority,
             memo=memo,
         ),
+        counterparty_operation=counterparty_tax_id_operation(
+            category=category,
+            counterparty_country=counterparty_country,
+            line_rates=line_rates,
+            effective_date=effective_date,
+            authority=authority,
+            memo=memo,
+        )
+        if tax_id_missing and kind is not None
+        else _UNASKED_COUNTERPARTY_OPERATION,
         category_value=getattr(category, "value", ""),
+    )
+
+
+_UNASKED_COUNTERPARTY_OPERATION: Final = CounterpartyTaxIdOperation(
+    foreign_counterparty=False, outside_spanish_iva=False, recipient_self_assesses=False
+)
+
+
+def counterparty_tax_id_operation(
+    *,
+    category: IvaCategory | None,
+    counterparty_country: str | None,
+    line_rates: tuple[IvaRate, ...],
+    effective_date: date,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> CounterpartyTaxIdOperation:
+    """Answer from the registry the facts that decide whether the counterparty's tax id is printed.
+
+    A not-subject category is one of fact 0084's ``received_outside_iva_scope``
+    projection (LIVA arts. 4 and 7), a NOT_SUBJECT line one whose slot the rate
+    catalogue gives no rate tier, and a self-assessing category one of its
+    ``self_assessed`` projection.
+    """
+    spain = str(answer_once(spanish_eu_member_state, authority=authority, memo=memo))
+    foreign = counterparty_country is not None and counterparty_country != spain
+    if category is None or not foreign:
+        return CounterpartyTaxIdOperation(
+            foreign_counterparty=foreign, outside_spanish_iva=False, recipient_self_assesses=False
+        )
+    not_subject_category = category in answer_once_per_edition(
+        IVA_CATEGORY_FACTS,
+        registry_category_projection,
+        "received_outside_iva_scope",
+        effective_date=effective_date,
+        authority=authority,
+        memo=memo,
+    )
+    every_line_not_subject = bool(line_rates) and all(
+        answer_once(iva_rate_kind, rate, effective_date, authority=authority, memo=memo) is None for rate in line_rates
+    )
+    return CounterpartyTaxIdOperation(
+        foreign_counterparty=foreign,
+        outside_spanish_iva=not_subject_category and every_line_not_subject,
+        recipient_self_assesses=category
+        in answer_once_per_edition(
+            IVA_CATEGORY_FACTS,
+            registry_category_projection,
+            "self_assessed",
+            effective_date=effective_date,
+            authority=authority,
+            memo=memo,
+        ),
     )
 
 
@@ -952,7 +1029,7 @@ class Invoice(BaseModel):
     ) -> None:
         """Refuse a line naming a rate the statute did not offer on the devengo date."""
         devengo_date = self.operation_date or self.issued_at
-        for line in self.lines:
+        for position, line in enumerate(self.lines, start=1):
             try:
                 rate = answer_once_per_edition(
                     IVA_RATE_SLOT_FACTS,
@@ -973,7 +1050,9 @@ class Invoice(BaseModel):
                 ) from exc
             if line.oss_rate_kind is not None:
                 continue
-            finding = line_iva_finding(line.subtotal, line.iva_amount, rate)
+            finding = line_iva_finding(line.subtotal, line.iva_amount, rate, quantity=line.quantity)
+            if finding is not None:
+                finding = replace(finding, message=f"line {position}: {finding.message}")
             if finding is not None and not answer_once_per_edition(
                 IVA_RATE_SLOT_FACTS,
                 iva_rate_slot_is_published,
@@ -1154,6 +1233,8 @@ class Invoice(BaseModel):
                 rectifies_invoice_number=self.rectifies_invoice_number,
                 category=self.iva_category,
                 tax_id_missing=self.counterparty_tax_id is None,
+                counterparty_country=self.counterparty_country,
+                line_rates=tuple(line.iva_rate for line in self.lines),
                 effective_date=self.issued_at,
                 authority=authority,
                 memo=memo,

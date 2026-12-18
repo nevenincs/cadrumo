@@ -27,6 +27,7 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ...application.cli_exception_preconditions import CliExceptionPrecondition
 from ...application.invoices.catalogue_add_contracts import (
+    INVOICE_NUMBER_RECORDED_TRANSLATION,
     InvoiceAddBusinessPremisesLease,
     InvoiceAddLine,
     InvoiceAddRequest,
@@ -82,6 +83,7 @@ from .invoice_draft_parsing import (
 from .ledger_catalogue_invoice_results import (
     CatalogueInvoiceCreatePayload,
     CatalogueInvoiceDocumentAttachPayload,
+    CatalogueInvoiceDocumentDetachPayload,
     CatalogueInvoiceImportResult,
     CatalogueInvoiceImportStreamResult,
     CatalogueInvoiceLinePayload,
@@ -97,6 +99,7 @@ from .operation_invoice_catalogue import (
     InvoiceCatalogueListRead,
     add_invoice_catalogue,
     attach_invoice_document,
+    detach_invoice_document,
     read_invoice_catalogue,
     remove_invoice_catalogue,
     update_invoice_catalogue,
@@ -907,6 +910,20 @@ def invoice_attach_document(ctx: typer.Context, invoice_id: str, source_path: st
     )
 
 
+def invoice_detach_document(ctx: typer.Context, invoice_id: str, attachment_id: str) -> None:
+    """Stop keeping one document as the source of an invoice; the document stays in custody."""
+    detached = detach_invoice_document(ctx, invoice_id=invoice_id, attachment_id=attachment_id)
+    result = CatalogueInvoiceDocumentDetachPayload(
+        invoice_id=detached.invoice_id, attachment_id=str(detached.attachment_id)
+    )
+    emit_envelope(
+        ctx,
+        command="ledger.invoice.detach_document",
+        result=result,
+        lines=(f"invoice_id\t{result.invoice_id}", f"attachment_id\t{result.attachment_id}"),
+    )
+
+
 def invoice_update(
     ctx: typer.Context,
     invoice_id: str,
@@ -1197,6 +1214,10 @@ def _options_for_fields(ctx: typer.Context, fields: Sequence[str]) -> tuple[str,
 
 
 _INVOICE_VALIDATION_CODE: Final = "ERROR_INVOICE_VALIDATION"
+_INVOICE_ADD_REFUSAL_WORDS: Final = {
+    "duplicate_invoice": "application.invoices.creation.errors.duplicate_invoice",
+    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_TRANSLATION,
+}
 
 
 def _refused_fields(context: Mapping[str, object]) -> tuple[str, ...]:
@@ -1249,10 +1270,8 @@ def _raise_invoice_add_validation(
         error = CliRefusedBoundaryError(message=" ".join(filter(None, (added.refusal_words, hint))), context=details)
     else:
         error = CliRefusedBoundaryError(
-            translated_message=(
-                "application.invoices.creation.errors.duplicate_invoice"
-                if added.validation_code == "duplicate_invoice"
-                else "errors.refused.refused_cli_validation_boundary"
+            translated_message=_INVOICE_ADD_REFUSAL_WORDS.get(
+                added.validation_code or "", "errors.refused.refused_cli_validation_boundary"
             ),
             context=details,
         )

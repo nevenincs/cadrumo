@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 from decimal import Decimal, DecimalException
-from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
@@ -55,10 +54,12 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
+    INVOICE_NUMBER_RECORDED_TRANSLATION,
     InvoiceAddExecutionResult,
     InvoiceAddLine,
     InvoiceAddRequest,
     InvoiceAddResult,
+    InvoiceAddValidationCode,
     project_invoice_add_result,
 )
 from .catalogue_creation import (
@@ -66,6 +67,7 @@ from .catalogue_creation import (
     build_catalogue_invoice,
     create_catalogue_invoice,
     require_stated_iva_rate,
+    require_unused_issuer_number,
 )
 from .catalogue_creation_ports import (
     CatalogueCreationPorts,
@@ -144,7 +146,7 @@ class InvoiceAddExecutor:
 async def _record_invoice_add_refusal(
     context: OperationExecutorContext,
     payload: InvoiceAddRequest,
-    code: Literal["invalid_invoice", "duplicate_invoice"],
+    code: InvoiceAddValidationCode,
     *,
     invoice_id: str | None = None,
     refused_by: BaseException,
@@ -172,6 +174,7 @@ def _persist_invoice_add(
     actor: str,
 ) -> tuple[CatalogueInvoiceCreateResult, InvoiceDocumentIndex]:
     with validating_governed_facts(authority_operation):
+        require_unused_issuer_number(invoice=invoice, ports=ports)
         created = create_catalogue_invoice(invoice=invoice, ports=ports, actor=actor)
     return created, InvoiceDocumentIndex.read(ports.documents)
 
@@ -200,6 +203,18 @@ async def _commit_invoice_add(
                 actor=actor,
             )
         except InvoiceValidationError as error:
+            if error.translated_message == INVOICE_NUMBER_RECORDED_TRANSLATION:
+                recorded_id = (error.context or {}).get("invoice_id")
+                if not isinstance(recorded_id, str):
+                    raise
+                await context.events.effect(OperationEffect.NONE)
+                return await _record_invoice_add_refusal(
+                    context,
+                    payload,
+                    "invoice_number_already_recorded",
+                    invoice_id=recorded_id,
+                    refused_by=error,
+                )
             if error.translated_message != _DUPLICATE_INVOICE_TRANSLATION:
                 raise
             await context.events.effect(OperationEffect.NONE)

@@ -6,7 +6,7 @@ family = "mapping"
 variant_id = "nif-iva-country-format-catalogue:2020-01-01"
 date_axis = "filing_period"
 valid_from = 2020-01-01
-source_refs = ["aeat-vies-gestiones-procedure"]
+source_refs = ["aeat-vies-gestiones-procedure", "ec-oss-guide-2026-07"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
@@ -14,11 +14,26 @@ ownership = "authored"
 source_ref = "aeat-vies-gestiones-procedure"
 required_text = ["Consultar operadores intracomunitarios No españoles"]
 
+# The individual number a Member State of identification allocates to a supplier
+# established outside the Union under the OSS non-Union scheme (Directive
+# 2006/112/EC art. 362): EUxxxyyyyyz, the 3-digit ISO numeric code of that
+# Member State, a 5-digit number and a check digit (Guide to the VAT One Stop
+# Shop, Part 1a, footnote 1). Only the structure is declared; it is no NIF-IVA
+# of any country, so it carries no prefix entry.
+[[fact.variants.source_citations]]
+source_ref = "ec-oss-guide-2026-07"
+required_text = ["EUxxxyyyyyz where: xxx is the 3-digit ISO numeric code of the Member State of identification (MSI); yyyyy is the 5-digit number assigned by MSI; and z is a check digit."]
+
 [fact.variants.payload]
 kind = "mapping"
 entries = [
   { key = "nif_iva.body_min_length", value = "2" },
   { key = "nif_iva.body_max_length", value = "12" },
+  { key = "nif_iva.non_union_oss.value", value = "EU" },
+  { key = "nif_iva.non_union_oss.country_name", value = "OSS non-Union scheme" },
+  { key = "nif_iva.non_union_oss.pattern", value = "^EU\\d{9}$" },
+  { key = "nif_iva.non_union_oss.description", value = "EU + 9 digits (Member State ISO numeric code, 5-digit number, check digit)" },
+  { key = "nif_iva.non_union_oss.example", value = "EU372000001" },
   { key = "nif_iva.order", value = "AT,BE,BG,CY,CZ,DE,DK,EE,EL,FI,FR,HR,HU,IE,IT,LT,LU,LV,MT,NL,PL,PT,RO,SE,SI,SK,XI" },
 
   { key = "nif_iva.prefix.AT.value", value = "AT" },

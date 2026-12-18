@@ -118,9 +118,10 @@ def validate_iva_number(
     intra-community IVA number is bounced by AEAT's Modelo 349 validator, so the
     refusal names the country and the expected format. Live VIES existence is not
     checked — only the structure. For a non-EU counterparty (no published
-    pattern) the helper falls back to a generic leading-prefix plus 4-20
-    character alphanumeric body check, so non-EU counterparties remain
-    acceptable.
+    pattern) the number the OSS non-Union scheme allocates is accepted in the
+    structure the catalogue declares; otherwise the helper falls back to a
+    generic leading-prefix plus 4-20 character alphanumeric body check, so
+    non-EU counterparties remain acceptable.
 
     Args:
         value: Raw IVA identifier to validate.
@@ -139,7 +140,10 @@ def validate_iva_number(
         raise InvoiceValidationError("IVA number must not be blank")
 
     selected = require_explicit_authority(authority, subject="NIF-IVA catalogue")
-    spec = resolve_nif_iva_catalogue(authority=selected).format_for_country(country)
+    catalogue = resolve_nif_iva_catalogue(authority=selected)
+    spec = catalogue.format_for_country(country)
+    if spec is None and catalogue.non_union_oss.pattern.match(normalized):
+        return normalized
     if spec is not None:
         if not spec.pattern.match(normalized):
             raise InvoiceValidationError(

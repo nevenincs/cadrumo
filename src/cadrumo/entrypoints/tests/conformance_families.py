@@ -15,6 +15,7 @@ from .conformance_family_contract import ConformanceFamily
 from .conformance_google_support import GOOGLE_CONFORMANCE_FAMILY
 from .conformance_inventory_support import INVENTORY_FACTS_CONFORMANCE_FAMILY
 from .conformance_invoice_document_attach_support import INVOICE_DOCUMENT_ATTACH_CONFORMANCE_FAMILY
+from .conformance_invoice_document_detach_support import INVOICE_DOCUMENT_DETACH_CONFORMANCE_FAMILY
 from .conformance_invoice_intake_support import INVOICE_INTAKE_CONFORMANCE_FAMILY
 from .conformance_ledger_classification_job_support import LEDGER_CLASSIFICATION_JOB_CONFORMANCE_FAMILY
 from .conformance_ledger_classification_support import LEDGER_CLASSIFICATION_CONFORMANCE_FAMILY
@@ -49,6 +50,7 @@ CONFORMANCE_FAMILIES: tuple[ConformanceFamily, ...] = (
     DIAGNOSTICS_REPAIR_CONFORMANCE_FAMILY,
     GOOGLE_CONFORMANCE_FAMILY,
     INVOICE_DOCUMENT_ATTACH_CONFORMANCE_FAMILY,
+    INVOICE_DOCUMENT_DETACH_CONFORMANCE_FAMILY,
     INVOICE_INTAKE_CONFORMANCE_FAMILY,
     INVENTORY_FACTS_CONFORMANCE_FAMILY,
     LEDGER_CLASSIFICATION_CONFORMANCE_FAMILY,

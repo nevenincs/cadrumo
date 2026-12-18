@@ -272,6 +272,7 @@ _LOCAL_WRITES: Final = (
     # The preview records valuation events despite its name.
     "ledger.inventory.valuation.preview",
     "ledger.invoice.attach_document",
+    "ledger.invoice.detach_document",
     "ledger.invoice.remove",
     "ledger.invoice.update",
     "ledger.link",

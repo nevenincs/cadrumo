@@ -90,7 +90,7 @@ def test_a_missing_tax_id_on_a_non_simplificada_invoice_is_refused(operation: Go
     """Ordinaria and rectificativa keep the tax id mandatory, unchanged from before."""
     with pytest.raises(
         (ValidationError, InvoiceValidationError),
-        match="counterparty_tax_id is required unless the invoice is simplified",
+        match=r"counterparty_tax_id is required on an operation located in Spain .*art\. 6\.1\.d\.3\.º",
     ):
         _invoice(authority=operation, invoice_class=InvoiceClass.from_registry("ORDINARIA"))
 
@@ -190,7 +190,7 @@ def test_a_received_simplificada_with_no_supplier_tax_id_is_refused(operation: G
     """
     with pytest.raises(
         (ValidationError, InvoiceValidationError),
-        match="counterparty_tax_id is required unless the invoice is simplified and kind is ISSUED",
+        match=r"counterparty_tax_id is required on a RECEIVED invoice: it names the issuer",
     ):
         _invoice(authority=operation, kind=InvoiceKind.RECEIVED)
 
