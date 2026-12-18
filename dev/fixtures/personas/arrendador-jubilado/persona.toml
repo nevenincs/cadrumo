@@ -45,6 +45,7 @@ ascendants = []
 [[own_accounts]]
 label = "Cuenta de la pensión"
 holding = "titular"
+currency = "EUR"
 iban = "ES2800000000000000000002"
 designations = [{ role = "refund", modelo = "100" }]
 

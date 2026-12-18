@@ -52,6 +52,7 @@ as_of = { year = "horizon", month = 2, day = 16 }
 [[own_accounts]]
 label = "Cuenta nómina"
 holding = "titular"
+currency = "EUR"
 iban = "ES5500000000000000000001"
 designations = [{ role = "refund", modelo = "100" }]
 

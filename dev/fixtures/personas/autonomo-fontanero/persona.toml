@@ -225,6 +225,7 @@ periods = ["1T"]
 [[own_accounts]]
 label = "Cuenta principal"
 holding = "titular"
+currency = "EUR"
 iban = "ES4400000000000000000005"
 designations = [{ role = "refund", modelo = "100" }]
 

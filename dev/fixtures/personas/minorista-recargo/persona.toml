@@ -180,5 +180,6 @@ nothing_pending = true
 [[own_accounts]]
 label = "Cuenta principal"
 holding = "titular"
+currency = "EUR"
 iban = "ES6000000000000000000008"
 designations = [{ role = "refund", modelo = "100" }]

@@ -138,13 +138,16 @@ def _own_account_designation(table: _Table, where: str, modelos: tuple[str, ...]
 
 
 def _own_account(table: _Table, where: str, modelos: tuple[str, ...]) -> OwnAccount:
-    _keys(table, where, required=frozenset({"label", "holding", "iban"}), optional=frozenset({"designations"}))
+    _keys(
+        table, where, required=frozenset({"label", "holding", "currency", "iban"}), optional=frozenset({"designations"})
+    )
     iban = normalise_iban(_string(table, "iban", where))
     if not IBAN_SHAPE_RE.match(iban) or iban_mod_97(iban) != 1:
         raise _fail(where, "iban is not a checksum-valid ISO 13616 account number")
     return OwnAccount(
         label=_string(table, "label", where),
         holding=_choice(_string(table, "holding", where), ("titular", "cotitular"), where),
+        currency=_string(table, "currency", where),
         iban=iban,
         designations=tuple(
             _own_account_designation(item, f"{where} designations[{index}]", modelos)

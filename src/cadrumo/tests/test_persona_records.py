@@ -115,6 +115,7 @@ def _own_account(**changes: object) -> dict[str, object]:
     account: dict[str, object] = {
         "label": "Cuenta",
         "holding": "titular",
+        "currency": "EUR",
         "iban": "ES5500000000000000000001",
         "designations": [{"role": "refund", "modelo": "100"}],
     }
@@ -130,6 +131,7 @@ def test_an_own_account_with_a_designation_is_admitted() -> None:
     ("accounts", "message"),
     [
         ((_own_account(iban="ES5600000000000000000001"),), "checksum-valid"),
+        (({key: value for key, value in _own_account().items() if key != "currency"},), "currency"),
         ((_own_account(holding="apoderado"),), "is not one of"),
         ((_own_account(designations=[{"role": "payout"}]),), "is not one of"),
         ((_own_account(designations=[{"role": "refund", "modelo": "303"}]),), "persona's modelos"),

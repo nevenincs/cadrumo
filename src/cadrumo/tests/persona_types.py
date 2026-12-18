@@ -313,6 +313,7 @@ class OwnAccount:
 
     label: str
     holding: Literal["titular", "cotitular"]
+    currency: str
     iban: str
     designations: tuple[OwnAccountDesignation, ...]
 

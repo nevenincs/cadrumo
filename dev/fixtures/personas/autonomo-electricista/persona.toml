@@ -178,6 +178,7 @@ iva_compensation_carried_in = "0.00"
 [[own_accounts]]
 label = "Cuenta principal"
 holding = "titular"
+currency = "EUR"
 iban = "ES7100000000000000000004"
 designations = [{ role = "refund", modelo = "100" }]
 

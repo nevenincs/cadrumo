@@ -31,6 +31,7 @@ def _added(account: OwnAccount, profile_id: UUID, settle: SettleOperation) -> st
             action="add",
             label=account.label,
             holding=OwnAccountHolding(account.holding),
+            currency=account.currency,
             iban=account.iban,
         ),
     )

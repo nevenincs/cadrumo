@@ -83,5 +83,6 @@ year = "horizon"
 [[own_accounts]]
 label = "Cuenta principal"
 holding = "titular"
+currency = "EUR"
 iban = "ES8700000000000000000007"
 designations = [{ role = "refund", modelo = "100" }]
