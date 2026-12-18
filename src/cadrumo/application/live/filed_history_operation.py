@@ -593,6 +593,7 @@ def build_filed_history_operation_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=FILED_HISTORY_OPERATION_DEFINITION_ID,
         request_type=FiledHistoryOperationRequest,
         result_type=FiledHistoryOnboardingRun,

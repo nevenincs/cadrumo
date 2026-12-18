@@ -253,6 +253,7 @@ def build_justificante_list_definition(
     """Declare an encrypted, profile-bound local receipt inventory."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=JUSTIFICANTE_LIST_DEFINITION_ID,
         request_type=JustificanteListRequest,
         result_type=JustificanteListOperationReport,
@@ -269,6 +270,7 @@ def build_justificante_show_definition(
     """Declare a local exact-profile detail read with a closed result projection."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=JUSTIFICANTE_SHOW_DEFINITION_ID,
         request_type=JustificanteShowRequest,
         result_type=JustificanteShowOperationReport,

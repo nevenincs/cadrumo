@@ -296,6 +296,7 @@ def build_notification_document_view_definition(
     """Declare an exact-profile local notification-document view."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=NOTIFICATION_DOCUMENT_VIEW_DEFINITION_ID,
         request_type=NotificationDocumentViewRequest,
         result_type=NotificationDocumentViewOperationReport,
@@ -312,6 +313,7 @@ def build_notification_document_history_definition(
     """Declare an exact-profile local notification-document history."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=NOTIFICATION_DOCUMENT_HISTORY_DEFINITION_ID,
         request_type=NotificationDocumentHistoryRequest,
         result_type=NotificationDocumentHistoryOperationReport,

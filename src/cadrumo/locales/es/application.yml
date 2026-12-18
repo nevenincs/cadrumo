@@ -367,6 +367,9 @@ application:
         official_header_required: La evidencia oficial de arrastre del Modelo 303
           debe llevar exactamente una cabecera de origen {header_key}; la evidencia
           {source_kind} no lleva ninguna.
+        operator_disposition_required: Tu anotación a mano del Modelo 303 no indica
+          qué hizo la declaración con su resultado (ingreso, compensación o devolución),
+          así que no puede arrastrarse; la evidencia lleva {source_kind}.
         registry_resolution_unavailable: Las definiciones de los modelos no pudieron
           resolver la correspondencia de arrastre del Modelo {modelo} para el ejercicio
           {filing_year}, periodo {period}.
@@ -386,8 +389,8 @@ application:
           {derived_generated}. Solo el contribuyente puede decidir qué importes se
           presentaron; no hay recuperación automática segura.
         unsupported_provenance: La normalización del arrastre del Modelo 303 solo
-          admite evidencia oficial de la AEAT o una presentación local de la aplicación;
-          la evidencia lleva {source_kind}.
+          admite evidencia oficial de la AEAT, una presentación local de la aplicación
+          o tu anotación a mano de la declaración; la evidencia lleva {source_kind}.
     maritime_exemption:
       errors:
         art_7p_inputs_required: Se aplica la exención del art. 7.p), por lo que se
@@ -3426,6 +3429,17 @@ application:
         la AEAT, porque solo el fichero indica el tipo de declaración; una hoja de
         casillas no lo indica. Importa el fichero presentado o indica las cifras presentadas
         en el campo protegido casilla_values sin usar --file.
+      external_import_joint_return_contradicts_file: 'La respuesta sobre la autoliquidación
+        conjunta que has dado contradice la que indica el Modelo {modelo} ({period})
+        presentado, así que no se ha registrado nada. Omite la respuesta: el fichero
+        presentado ya la indica.'
+      external_import_justificante_boxes_unreadable: Se ha leído el justificante,
+        pero sus páginas de declaración no han dado las casillas presentadas del Modelo
+        {modelo} ({period}), así que no se ha registrado nada. Importa el fichero
+        presentado a la AEAT o indica las cifras presentadas en casilla_values.
+      external_import_justificante_evidence_kind: Un justificante en PDF solo se importa
+        con evidence_kind aeat_justificante_pdf, no como {evidence_kind}, así que
+        no se ha registrado nada.
       external_import_justificante_mismatch: El justificante proporcionado no coincide
         con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia (%{evidence_kind}) de la
@@ -3435,6 +3449,9 @@ application:
         en el campo de texto `csv` del objeto JSON, u obtén el justificante con `aeat
         app live justificante pull --modelo MODELO --year YEAR --period PERIOD`. Después
         usa su CSV como identificador de la evidencia.
+      external_import_justificante_reference_not_csv: La referencia de la evidencia
+        debe ser el CSV impreso en el justificante, así que no se ha registrado nada.
+        Copia el CSV del justificante en evidence_reference_id.
       external_import_m303_filing_evidence_required: La importación externa del Modelo
         303 requiere pruebas tipadas completas de la instancia de declaración; no
         puede deducirlas de los valores de las casillas.
@@ -3462,6 +3479,9 @@ application:
       external_import_source_revision_mismatch: La versión indicada en la autoliquidación
         presentada fuera de Cadrumo no es la que tu declaración existente tiene asignada
         para ese modelo y periodo.
+      external_import_source_unreadable: No se ha podido leer el fichero ({reason}),
+        así que no se ha registrado nada. Aporta el justificante en PDF de la AEAT,
+        el fichero presentado a la AEAT o una hoja de casillas.
       external_import_source_work_unit_ambiguous: Existe más de una declaración activa
         para ese modelo, ejercicio y periodo, de modo que no puede determinarse a
         cuál corresponde la importación.
@@ -3645,6 +3665,19 @@ application:
         unsupported_period: este periodo no se puede comprobar con el Libro
       local_observation_actor_blank: Una corrección manual de una observación debe
         indicar quién la registra.
+      local_observation_casilla_refusal:
+        ambiguous: 'números impresos que corresponden a más de una casilla, así que
+          envía el identificador de la casilla: %{casillas}'
+        decides_disposition: 'hacen falta para saber si la declaración ingresó, compensó
+          o pidió la devolución de su resultado: %{casillas}'
+        invalid_text: 'tienen un texto que este modelo no admite: %{casillas}'
+        malformed: 'no son referencias de casilla: %{casillas}'
+        not_amount: 'necesitan un importe con dos decimales como máximo: %{casillas}'
+        repeated: 'indicadas más de una vez para la misma casilla: %{casillas}'
+        unknown: 'no figuran en este modelo: %{casillas}'
+        unsupported_type: 'no se pueden anotar a mano (su tipo entre paréntesis):
+          %{casillas}'
+      local_observation_casillas_refused: No se ha guardado nada. %{refused_casillas}.
       local_observation_override_missing: El modelo %{modelo} %{period} %{filing_year}
         no tiene ninguna corrección manual tuya que eliminar.
       local_observation_reason_blank: Una corrección manual de una observación debe
@@ -4217,6 +4250,11 @@ application:
       cross_period_operator_declared_suppression: El modelo %{source_modelo} de %{source_filing_year},
         periodo %{source_period}, no se usa aquí porque indicaste que tu actividad
         empezó el %{activity_start_date}.
+      cross_period_operator_hand_observation:
+        message: 'Los datos del modelo %{source_modelo} de %{source_filing_year},
+          periodo %{source_period}, son los que registraste a mano: cuentan como tu
+          declaración de esa autoliquidación, no como un justificante de la AEAT.
+          Conserva esa declaración anterior como justificante.'
       cross_period_zero_value_previous_filing: El modelo %{source_modelo} de %{source_filing_year},
         periodo %{source_period}, ha pasado un cero a esta declaración (modelo %{target_modelo}
         de %{target_filing_year}, periodo %{target_period}). Comprueba que el cero

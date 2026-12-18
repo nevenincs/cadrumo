@@ -42,7 +42,6 @@ class FilingImportRefusalCause(StrEnum):
     FILING_CHAIN = "filing_chain"
     AUDIT_TEXT = "audit_text"
     COORDINATE = "coordinate"
-    OBSERVABLE_MODELO = "modelo"
     REVISION_AVAILABILITY = "revision_availability"
     OBSERVED_VALUES = "values"
     OBSERVED_CASILLAS = "casillas"
@@ -87,7 +86,6 @@ FILING_IMPORT_REFUSAL_SPECS: Final[dict[FilingImportRefusalCause, FilingImportRe
         (_CAUSE.AUTHORITY, IMPORT_LEAF, "installed", "missing", None, _TERMINAL),
         (_CAUSE.AUDIT_TEXT, LOCAL_OBSERVATION_LEAF, "stated", "blank", None, _DECISION),
         (_CAUSE.COORDINATE, LOCAL_OBSERVATION_LEAF, "consistent", "inconsistent", None, _DECISION),
-        (_CAUSE.OBSERVABLE_MODELO, LOCAL_OBSERVATION_LEAF, "observable", "refused", None, _DECISION),
         (_CAUSE.REVISION_AVAILABILITY, LOCAL_OBSERVATION_LEAF, "available", "unavailable", None, _DECISION),
         (_CAUSE.OBSERVED_VALUES, LOCAL_OBSERVATION_LEAF, "stated", "missing", None, _DECISION),
         (_CAUSE.OBSERVED_CASILLAS, LOCAL_OBSERVATION_LEAF, "accepted", "refused", None, _DECISION),

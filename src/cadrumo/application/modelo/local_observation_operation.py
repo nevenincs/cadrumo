@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from decimal import Decimal
 
 from pydantic import BaseModel
 
@@ -109,7 +108,7 @@ class ModeloLocalObservationMutationExecutor:
         def mutate() -> ModeloLocalObservationResult | ModeloLocalObservationClearResult:
             """Call the existing application action; both actions batch all writes once."""
             if payload.action == "record":
-                values = {row.casilla_id: Decimal(row.value) for row in payload.casilla_values}
+                values = {row.casilla_id: row.value for row in payload.casilla_values}
                 return record_operator_local_observation(
                     modelo=payload.modelo,
                     filing_year=period.filing_year,
@@ -214,6 +213,7 @@ def build_modelo_local_observation_definition(
         executor_type=ModeloLocalObservationMutationExecutor,
         build=lambda: ModeloLocalObservationMutationExecutor(factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

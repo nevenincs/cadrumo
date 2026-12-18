@@ -10,7 +10,7 @@
 "errors.auth.auth_auth_certificate_nif_parse": "No DNI, NIF, or NIE could be extracted from the certificate subject. Check that the certificate belongs to an individual.",
 "errors.auth.auth_auth_certificate_password": "The certificate password is missing or wrong. Set the environment variable to the correct password.",
 "errors.auth.auth_auth_certificate_pre_expiry": "The digital certificate is about to expire. Renew it before it expires to avoid interruptions.",
-"errors.auth.auth_auth_clave_movil_clave_movil_approval_timeout": "Cl@ve authentication did not complete in time. Approve the request on your device and try again.",
+"errors.auth.auth_auth_clave_movil_clave_movil_approval_timeout": "The Cl@ve Móvil approval was not received on the phone in time, so the AEAT sign-in did not complete. You can retry the read or the sign-in: approve the new request in the Cl@ve app when it arrives.",
 "errors.auth.auth_auth_clave_movil_clave_movil_configuration": "Required Cl@ve Móvil settings are missing or malformed. Review the Cl@ve configuration.",
 "errors.auth.auth_auth_configuration": "Required authentication settings are missing or malformed. Review the authentication configuration.",
 "errors.auth.auth_auth_provider_cleanup": "The authentication provider could not release all browser resources. Retry cleanup before starting another session.",
@@ -1126,5 +1126,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d52110f06cee9b747779b9a2f1654558dd3d37e2c85b7477a553451d99307c9c"
+"source_sha256": "3bc16ed78c857c2618229045cd846277da76550c6032955eda65277177701aba"
 }

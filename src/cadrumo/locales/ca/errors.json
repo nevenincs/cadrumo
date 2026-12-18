@@ -10,7 +10,7 @@
 "errors.auth.auth_auth_certificate_nif_parse": "No s'ha pogut extreure cap NIF ni NIE del titular del certificat. Comprova que el certificat sigui de persona física.",
 "errors.auth.auth_auth_certificate_password": "La contrasenya del certificat falta o és incorrecta. Defineix la variable d'entorn amb la contrasenya correcta.",
 "errors.auth.auth_auth_certificate_pre_expiry": "El certificat digital està a punt de caducar. Renova'l abans que expiri per evitar interrupcions.",
-"errors.auth.auth_auth_clave_movil_clave_movil_approval_timeout": "L'autenticació Cl@ve no s'ha completat a temps. Aprova la sol·licitud al teu dispositiu i torna-ho a provar.",
+"errors.auth.auth_auth_clave_movil_clave_movil_approval_timeout": "No s'ha rebut a temps l'aprovació de Cl@ve Móvil al telèfon, així que l'inici de sessió a l'AEAT no s'ha completat. Pots tornar a provar la lectura o l'inici de sessió: aprova la nova sol·licitud a l'app Cl@ve quan arribi.",
 "errors.auth.auth_auth_clave_movil_clave_movil_configuration": "Falten ajustos obligatoris de Cl@ve Móvil o són incorrectes. Revisa la configuració de Cl@ve.",
 "errors.auth.auth_auth_configuration": "Falten ajustos d'autenticació obligatoris o són incorrectes. Revisa la configuració d'autenticació.",
 "errors.auth.auth_auth_provider_cleanup": "El proveïdor d'autenticació no ha pogut alliberar tots els recursos del navegador. Torna a provar el tancament abans d'iniciar una altra sessió.",
@@ -1126,5 +1126,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "68c805beba57ab1f33cd065774429fa9bb90fcd56b6e75b31e5d3416ccf22ea3"
+"source_sha256": "78509f77f1d8d325939502f61b6ee122fc22b153698be217916e8a9c2ec2ded6"
 }

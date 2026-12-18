@@ -400,8 +400,6 @@ def _member_observation_values(
 ) -> tuple[ObservationSourceKind | None, dict[CasillaId, object], list[CrossPeriodCleanStateBlocker]]:
     observation_source_kind = _combined_source_kind(item.source_kind for item in value_member_payloads)
     blockers: list[CrossPeriodCleanStateBlocker] = []
-    if any(item.source_kind is ObservationSourceKind.OPERATOR_MANUAL for item in value_member_payloads):
-        blockers.append(CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE)
     for item in value_member_payloads:
         blockers.extend(declared_source_blockers(requirement, item, operation=operation))
     return observation_source_kind, {}, blockers
@@ -416,8 +414,6 @@ def _single_observation_values(
     observation_source_kind = payload.source_kind
     observation_values: dict[CasillaId, object] = dict(payload.observation.casilla_values)
     blockers: list[CrossPeriodCleanStateBlocker] = []
-    if payload.source_kind is ObservationSourceKind.OPERATOR_MANUAL:
-        blockers.append(CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE)
     blockers.extend(declared_source_blockers(requirement, payload, operation=operation))
     return observation_source_kind, observation_values, blockers
 
@@ -486,6 +482,10 @@ def evaluate_requirement(
         operation=operation,
     )
     blockers: list[CrossPeriodCleanStateBlocker] = [*source.blockers, *value_blockers]
+    hand_attested = any(
+        item.source_kind is ObservationSourceKind.OPERATOR_MANUAL
+        for item in (*source.value_member_payloads, *(() if source.payload is None else (source.payload,)))
+    )
 
     if requirement.requires_member_fan_in:
         history = _aggregate_member_history(
@@ -517,6 +517,7 @@ def evaluate_requirement(
             aeat_accepted=history.aeat_accepted,
             external_evidence_kind=history.external_evidence_kind,
             blockers=_unique_blockers(blockers),
+            operator_hand_observation_advisory=hand_attested,
         )
 
     filing_result = _evaluate_filing_history(
@@ -549,6 +550,7 @@ def evaluate_requirement(
         missing_member_nifs=source.missing_member_nifs,
         unexpected_member_nifs=source.unexpected_member_nifs,
         blockers=_unique_blockers(blockers),
+        operator_hand_observation_advisory=hand_attested,
     )
 
 
@@ -739,6 +741,10 @@ def _evaluate_filing_history(
     if len(current_filings) > 1:
         blockers.append(CrossPeriodCleanStateBlocker.DUPLICATE_CURRENT_FILING_RECORD)
     filing = current_filings[-1] if current_filings else None
+    if observation_source_kind is ObservationSourceKind.OPERATOR_MANUAL:
+        return _hand_attested_history(
+            filing, requirement, calculation_catalogue, observation_values, blockers, operation=operation
+        )
     if filing is None:
         if superseded_filings:
             blockers.append(CrossPeriodCleanStateBlocker.SUPERSEDED_DEPENDENCY)
@@ -770,6 +776,47 @@ def _evaluate_filing_history(
         filing.calculation_revision_id,
         revision_state,
         verification_status,
+        filing.aeat_accepted,
+        filing.external_evidence.kind if filing.external_evidence is not None else None,
+        blockers,
+    )
+
+
+def _hand_attested_history(
+    filing: ModeloRecord | None,
+    requirement: CrossPeriodDependencyRequirement,
+    calculation_catalogue: CalculationRevisionCatalogue,
+    observation_values: Mapping[CasillaId, object],
+    blockers: list[CrossPeriodCleanStateBlocker],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> _FilingHistory:
+    """The history of a return the operator recorded by hand: the record is the operator's attestation of it.
+
+    The attestation stands for the filing chain, so no filing record, receipt,
+    AEAT acceptance or verification report of the earlier return is required.
+    A return the application holds still decides its own figures: a held
+    calculation stating other figures than the hand record is a divergence.
+    """
+    if filing is None:
+        return _FilingHistory(None, None, None, None, None, None, blockers)
+    revision_state, revision_blockers = _filing_revision_blockers(
+        filing,
+        requirement,
+        calculation_catalogue,
+        observation_values,
+        operation=operation,
+    )
+    blockers.extend(
+        blocker
+        for blocker in revision_blockers
+        if blocker is CrossPeriodCleanStateBlocker.OBSERVATION_REVISION_VALUE_DIVERGENCE
+    )
+    return _FilingHistory(
+        filing.filing_record_id,
+        filing.calculation_revision_id,
+        revision_state,
+        None,
         filing.aeat_accepted,
         filing.external_evidence.kind if filing.external_evidence is not None else None,
         blockers,

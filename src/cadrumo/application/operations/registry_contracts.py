@@ -295,8 +295,12 @@ def definition_contract_schema_value(contract: OperationPublicDefinitionContract
 
 
 def definition_contract_policy_value(contract: OperationPublicDefinitionContractV1) -> dict[str, object]:
-    """Return policy and capability fields in digest order."""
-    return {
+    """Return policy and capability fields in digest order.
+
+    An operation that never signs in to AEAT leaves ``aeat_sign_in`` out, so
+    its digest is the one it had before the member existed.
+    """
+    policy: dict[str, object] = {
         "interaction_kinds": tuple(sorted(item.value for item in contract.interaction_kinds)),
         "request_storage": contract.request_storage.value,
         "durability": contract.durability.value,
@@ -317,6 +321,9 @@ def definition_contract_policy_value(contract: OperationPublicDefinitionContract
         "refusal_detail_codes": tuple(sorted(contract.refusal_detail_codes)),
         "subject_reference": contract.subject_reference.model_dump(mode="json"),
     }
+    if contract.aeat_sign_in:
+        policy["aeat_sign_in"] = tuple(sorted(item.value for item in contract.aeat_sign_in))
+    return policy
 
 
 def build_public_contract(
@@ -367,6 +374,7 @@ def build_public_contract(
         ephemeral_secret_required=definition.ephemeral_secret is not None,
         transient_financial_operand=public_financial_operand,
         refusal_detail_codes=definition.refusal_detail_codes,
+        aeat_sign_in=definition.aeat_sign_in,
         definition_contract_digest=_PROVISIONAL_CONTRACT_DIGEST,
     )
     return contract_type(
@@ -394,6 +402,7 @@ def build_public_contract(
         ephemeral_secret_required=provisional.ephemeral_secret_required,
         transient_financial_operand=provisional.transient_financial_operand,
         refusal_detail_codes=provisional.refusal_detail_codes,
+        aeat_sign_in=provisional.aeat_sign_in,
         definition_contract_digest=definition_contract_digest(provisional),
     )
 

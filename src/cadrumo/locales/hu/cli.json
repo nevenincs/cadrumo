@@ -736,7 +736,7 @@
 "cli.app.modelo.filing_record.filing_record_id_help": "Stabil benyújtási rekord-azonosító.",
 "cli.app.modelo.filing_record.import_casilla_help": "Adj meg legalább egy CASILLA_ID=DECIMAL bejegyzést a védett casilla_values mezőben, soronként egyet, ismétlődő mezőazonosítók nélkül.",
 "cli.app.modelo.filing_record.import_declared_kind_help": "Az AEAT által erre a benyújtásra rögzített bevallásfajta (`original`, `complementaria`, `sustitutiva`, `rectificativa`); kötelező, ha az AEAT-nál már van megerősített bevallás az időszakra",
-"cli.app.modelo.filing_record.import_file_help": "A külső bevallási forrásból exportált CSV- vagy XLSX-rovatjegyzék elérési útja.",
+"cli.app.modelo.filing_record.import_file_help": "Az AEAT PDF-igazolásának (a CSV-kódja a bizonyíték hivatkozása), az AEAT-nak benyújtott fájlnak, vagy a külső bevallási forrásból exportált CSV- vagy XLSX-rovatjegyzéknek az elérési útja.",
 "cli.app.modelo.filing_record.import_help": "Cadrumón kívül benyújtott bevallás mentése alap-benyújtási rekordként, importált AEAT-igazolt bizonyítékkal. Az evidence_reference_id JSON-szövegmezőt a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg a casilla_values mezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.",
 "cli.app.modelo.filing_record.include_superseded_help": "Felváltott benyújtási rekordok bevonása (alapértelmezés szerint kizárva).",
 "cli.app.modelo.filing_record.list_help": "Regisztrált benyújtási rekordok listázása.",
@@ -2548,5 +2548,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "061f4894ba1ac70cf3f0d9d8989589d2389ac9c48b823186bc0fb74b59fd0e07"
+"source_sha256": "cae2c317fe2d0d44a508588a245bb3531e74bf6183bcaad50283c66df120c4c7"
 }

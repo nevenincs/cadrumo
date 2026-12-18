@@ -492,6 +492,7 @@ def build_aeat_sync_status_definition(ports_factory: AeatSyncStatusPortsFactory)
     """Declare the no-effect, no-network exact-profile status read."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=LIVE_SYNC_STATUS_DEFINITION_ID,
         request_type=AeatSyncStatusRequest,
         result_type=AeatSyncStatusResultV1,

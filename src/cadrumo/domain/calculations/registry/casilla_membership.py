@@ -28,6 +28,7 @@ from .schema_surfaces import CasillaDefinition
 
 if TYPE_CHECKING:
     from .schema import ModeloRevision
+    from .schema_form_layouts import FormLayoutDefinition
 
 
 def duplicate_casilla_ids(casilla_ids: Iterable[CasillaId]) -> tuple[CasillaId, ...]:
@@ -153,33 +154,43 @@ def undeclared_casilla_ids(
     return tuple(sorted(set(casilla_ids) - declared_casilla_ids(revision)))
 
 
-def casilla_noncanonical_reference_tokens(revision: ModeloRevision) -> dict[str, tuple[CasillaId, ...]]:
+def casilla_noncanonical_reference_tokens(
+    revision: ModeloRevision,
+    form_layout: FormLayoutDefinition | None = None,
+) -> dict[str, tuple[CasillaId, ...]]:
     """Return refused metadata tokens for a registry revision.
 
     The ``revision`` argument is a
     :class:`~domain.calculations.registry.schema.ModeloRevision`.
-    The keys are printed numbers, form numbers, and export refs that are not
-    canonical ``casilla.id`` values. Values are the canonical candidate
-    :class:`~core.casilla_id.CasillaId` entries.
+    The keys are printed numbers, form numbers, export refs and, when the
+    revision's own ``form_layout`` is supplied, the box numbers it prints, that
+    are not canonical ``casilla.id`` values. Values are the canonical candidate
+    :class:`~core.casilla_id.CasillaId` entries. A token that is itself a
+    declared ``casilla.id`` names that casilla and is never listed here.
     """
+    declared = declared_casilla_ids(revision)
     tokens: dict[str, set[CasillaId]] = {}
-    for casilla in revision.casillas:
-        for token in _casilla_metadata_tokens(casilla):
-            if token is None or token == casilla.id:
-                continue
-            tokens.setdefault(token, set()).add(casilla.id)
+    for casilla_id, token in _metadata_tokens(revision, form_layout):
+        if token is None or token == casilla_id or token in declared:
+            continue
+        tokens.setdefault(token, set()).add(casilla_id)
     return {token: tuple(sorted(casilla_ids)) for token, casilla_ids in tokens.items()}
 
 
-def casilla_noncanonical_reference_targets(revision: ModeloRevision, token: str) -> tuple[CasillaId, ...]:
+def casilla_noncanonical_reference_targets(
+    revision: ModeloRevision,
+    token: str,
+    form_layout: FormLayoutDefinition | None = None,
+) -> tuple[CasillaId, ...]:
     """Return canonical ids whose revision metadata matches a token.
 
     The ``revision`` argument is a
     :class:`~domain.calculations.registry.schema.ModeloRevision`. Callers use
-    this to reject printed numbers, form numbers, and export refs while still
-    naming the canonical casilla candidates in diagnostics.
+    this to reject printed numbers, form numbers, export refs and form-layout
+    box numbers while still naming the canonical casilla candidates in
+    diagnostics, or to resolve a token that names exactly one casilla.
     """
-    return casilla_noncanonical_reference_tokens(revision).get(token, ())
+    return casilla_noncanonical_reference_tokens(revision, form_layout).get(token, ())
 
 
 def format_noncanonical_casilla_reference(token: str, targets: tuple[CasillaId, ...]) -> str:
@@ -196,5 +207,14 @@ def format_noncanonical_casilla_reference(token: str, targets: tuple[CasillaId, 
     return f"{token!r} -> {rendered_targets}"
 
 
-def _casilla_metadata_tokens(casilla: CasillaDefinition) -> tuple[str | None, ...]:
-    return (casilla.number, casilla.form_number, *casilla.export_refs)
+def _metadata_tokens(
+    revision: ModeloRevision,
+    form_layout: FormLayoutDefinition | None,
+) -> Iterable[tuple[CasillaId, str | None]]:
+    """Yield every printed reference the revision and its form layout declare, with the casilla it names."""
+    for casilla in revision.casillas:
+        for token in (casilla.number, casilla.form_number, *casilla.export_refs):
+            yield casilla.id, token
+    if form_layout is not None:
+        for placement in form_layout.placements:
+            yield placement.casilla_id, placement.box_number

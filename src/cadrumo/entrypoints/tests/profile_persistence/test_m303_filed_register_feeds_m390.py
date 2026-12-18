@@ -30,8 +30,9 @@ from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.external_import_actions import import_external_filing_evidence
 from cadrumo.application.modelo.filed_record_source import (
+    head_filing_instance_evidence,
+    import_filing_instance_evidence,
     read_filed_record_source,
-    replayed_filing_instance_evidence,
 )
 from cadrumo.application.modelo.filing_chain_reconciliation import FilingReconciliationOutcome
 from cadrumo.application.modelo.reconciliation_parsing import bind_reconciliation_evidence_parser
@@ -40,6 +41,7 @@ from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
+from cadrumo.domain.attachments.protocols import AttachmentStoreProtocol
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind
 from cadrumo.domain.modelos.work_unit import WorkUnit
@@ -154,6 +156,10 @@ def _book_late_sale(
     )
 
 
+def _no_attestation_store(_bucket_id: str) -> AttachmentStoreProtocol:
+    raise AssertionError("a filing answer the head or the file settles opens no attestation store")
+
+
 def _import_fichero(
     secure_objects: SecureObjectRepository,
     work_unit: WorkUnit,
@@ -179,8 +185,15 @@ def _import_fichero(
         casilla_values=source.casilla_values,
         source_lexical_values_by_casilla_id=source.source_lexicals,
         source_headers=source.headers,
-        filing_instance_evidence=replayed_filing_instance_evidence(
-            work_unit, calculation_repository=calculation_repository, operation=operation
+        filing_instance_evidence=import_filing_instance_evidence(
+            work_unit,
+            headers=source.headers,
+            supplied=None,
+            replayed=head_filing_instance_evidence(
+                work_unit, calculation_repository=calculation_repository, operation=operation
+            ),
+            attachment_store_factory=_no_attestation_store,
+            operation=operation,
         ),
         evidence_kind=ExternalEvidenceKind.AEAT_CSV_REGISTER,
         evidence_reference_id=reference,
@@ -226,7 +239,7 @@ def test_filed_ficheros_imported_over_changed_quarters_feed_the_annual_summary(
     assert filed_devengada != local_devengada
 
 
-def test_a_filed_303_over_a_quarter_never_calculated_is_refused_naming_the_calculation(
+def test_a_filed_303_stating_no_joint_answer_over_a_quarter_never_calculated_is_refused_naming_the_calculation(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     store_profile(secure_objects)
@@ -246,9 +259,16 @@ def test_a_filed_303_over_a_quarter_never_calculated_is_refused_naming_the_calcu
     )
 
     with pytest.raises(M303FilingEvidenceError) as refused:
-        replayed_filing_instance_evidence(
+        import_filing_instance_evidence(
             work_unit,
-            calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+            headers=(),
+            supplied=None,
+            replayed=head_filing_instance_evidence(
+                work_unit,
+                calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+                operation=operation,
+            ),
+            attachment_store_factory=_no_attestation_store,
             operation=operation,
         )
 

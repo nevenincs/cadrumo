@@ -11,7 +11,9 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
+from ...core.auth_provider import AuthProviderKind
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from ..operations.capabilities import OperationCapabilities
 from ..operations.models import (
     OperationTerminalReceipt,
@@ -36,16 +38,24 @@ def build_live_operation_definition[ExecutorT](
     phase_codes: tuple[str, ...],
     capabilities: OperationCapabilities,
     person_act: OperationPersonAct,
+    signs_in_to_aeat: bool,
     action_reference: ActionReference | None = None,
 ) -> OperationDefinition:
-    """Declare one non-interactive live operation offered on every frontend."""
+    """Declare one non-interactive live operation offered on every frontend.
+
+    ``signs_in_to_aeat`` says whether a run reads AEAT through the profile's
+    session. Such a run reuses any session it can prove and otherwise signs in
+    with the configured provider, so its contract declares every provider it
+    may start and it declares the AEAT sign-in phase it stands in while the
+    sign-in waits; a read of stored captures declares neither.
+    """
     return OperationDefinition(
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=result_type,
         executor_factory=OperationExecutorFactory(request_type=request_type, executor_type=executor_type, build=build),
-        phase_codes=phase_codes,
+        phase_codes=(*phase_codes, AEAT_SIGN_IN_PHASE_CODE) if signs_in_to_aeat else phase_codes,
         interaction_kinds=frozenset(),
         action_reference=action_reference,
         capabilities=capabilities,
@@ -54,6 +64,7 @@ def build_live_operation_definition[ExecutorT](
         public_error_detail=True,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
         person_act=person_act,
+        aeat_sign_in=frozenset(AuthProviderKind) if signs_in_to_aeat else frozenset(),
     )
 
 

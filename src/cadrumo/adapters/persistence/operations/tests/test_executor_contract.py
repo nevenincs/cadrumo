@@ -24,6 +24,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
     OperationPublicNoticeEventV1,
+    OperationPublicPhaseEventV1,
 )
 from cadrumo.application.operations.models import (
     OperationRequest,
@@ -50,7 +51,7 @@ from cadrumo.core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
-from cadrumo.core.operator_progress import OperatorProgress, emit_operator_progress
+from cadrumo.core.operator_progress import AEAT_SIGN_IN_PHASE_CODE, OperatorProgress, emit_operator_progress
 
 from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
@@ -169,7 +170,12 @@ class OperatorProgressExecutor:
         )
 
 
-def _definition(*, executor_type: type[object], build: Callable[[], object]) -> OperationDefinition:
+def _definition(
+    *,
+    executor_type: type[object],
+    build: Callable[[], object],
+    phase_codes: tuple[str, ...] = ("operation.phase.declared",),
+) -> OperationDefinition:
     """Build one public registered operation definition with narrow declarations."""
     return OperationDefinition(
         person_act=OperationPersonAct.NONE,
@@ -182,15 +188,20 @@ def _definition(*, executor_type: type[object], build: Callable[[], object]) -> 
             executor_type=executor_type,
             build=build,
         ),
-        phase_codes=("operation.phase.declared",),
+        phase_codes=phase_codes,
         interaction_kinds=frozenset(),
         capabilities=supervisor_capabilities(),
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
     )
 
 
-def _registry(*, executor_type: type[object], build: Callable[[], object]) -> OperationRegistry:
-    definition = _definition(executor_type=executor_type, build=build)
+def _registry(
+    *,
+    executor_type: type[object],
+    build: Callable[[], object],
+    phase_codes: tuple[str, ...] = ("operation.phase.declared",),
+) -> OperationRegistry:
+    definition = _definition(executor_type=executor_type, build=build, phase_codes=phase_codes)
     registration = OperationPublicDefinitionRegistrationV1.compose(
         definition=definition,
         request_schema=OperationSchemaBindingV1.bind(
@@ -340,6 +351,99 @@ def test_supervisor_journals_executor_operator_progress_as_public_notice_events(
         assert all(_PROGRESS_MESSAGE.encode() not in path.read_bytes() for path in journal_files if path.is_file())
     # Outside the supervised run no sink is armed, so emitting is a silent no-op.
     asyncio.run(emit_operator_progress(OperatorProgress(notice_code="auth.clave-movil.approval-pending", message="x")))
+
+
+class AeatSignInExecutor:
+    """Executor whose session acquisition signs in to AEAT between two of its own phases."""
+
+    async def execute(
+        self,
+        request: OperationRequest[BaseModel],
+        context: OperationExecutorContext,
+    ) -> None:
+        del request
+        await context.events.phase("operation.phase.declared")
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.sign-in-started", message=_PROGRESS_MESSAGE, aeat_sign_in="started"
+            )
+        )
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.approval-pending", display_code="YLL", message=_PROGRESS_MESSAGE
+            )
+        )
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.sign-in-finished", message=_PROGRESS_MESSAGE, aeat_sign_in="finished"
+            )
+        )
+
+
+def test_an_aeat_sign_in_holds_the_sign_in_phase_and_then_returns_to_the_running_phase(tmp_path: Path) -> None:
+    """While the sign-in waits the operation's phase names it; afterwards the run's own phase is back."""
+    executor = AeatSignInExecutor()
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        registry = _registry(
+            executor_type=type(executor),
+            build=lambda: executor,
+            phase_codes=("operation.phase.declared", AEAT_SIGN_IN_PHASE_CODE),
+        )
+        supervisor = _supervisor(registry=registry, journal=journal, leases=leases, operands=operands)
+        operation_id = asyncio.run(supervisor.submit(_request(), operation_id="4" * 64))
+
+        settled = asyncio.run(run_to_settlement(supervisor, operation_id))
+        assert settled.lifecycle is OperationLifecycle.TERMINAL
+
+        observed = asyncio.run(
+            OperationObservationService(reader=journal, registry=registry).observe(
+                OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=50)
+            )
+        )
+        assert isinstance(observed, OperationObservationSuccessV1)
+        steps = [
+            ("phase", event.phase_code)
+            if isinstance(event, OperationPublicPhaseEventV1)
+            else ("notice", event.notice_code)
+            for event in observed.event_page.events
+            if isinstance(event, OperationPublicPhaseEventV1 | OperationPublicNoticeEventV1)
+        ]
+        assert steps[-6:] == [
+            ("phase", "operation.phase.declared"),
+            ("phase", AEAT_SIGN_IN_PHASE_CODE),
+            ("notice", "auth.clave-movil.sign-in-started"),
+            ("notice", "auth.clave-movil.approval-pending"),
+            ("notice", "auth.clave-movil.sign-in-finished"),
+            ("phase", "operation.phase.declared"),
+        ]
+
+
+def test_an_operation_without_the_sign_in_phase_keeps_its_phase_through_a_sign_in(tmp_path: Path) -> None:
+    """A definition that never declared the sign-in phase still journals the notices and nothing else."""
+    executor = AeatSignInExecutor()
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        registry = _registry(executor_type=type(executor), build=lambda: executor)
+        supervisor = _supervisor(registry=registry, journal=journal, leases=leases, operands=operands)
+        operation_id = asyncio.run(supervisor.submit(_request(), operation_id="5" * 64))
+
+        settled = asyncio.run(run_to_settlement(supervisor, operation_id))
+        assert settled.lifecycle is OperationLifecycle.TERMINAL
+        observed = asyncio.run(
+            OperationObservationService(reader=journal, registry=registry).observe(
+                OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=50)
+            )
+        )
+        assert isinstance(observed, OperationObservationSuccessV1)
+        phases = [
+            event.phase_code for event in observed.event_page.events if isinstance(event, OperationPublicPhaseEventV1)
+        ]
+        assert AEAT_SIGN_IN_PHASE_CODE not in phases
 
 
 @pytest.mark.parametrize("display_code", ("yll", "AB", "ABCDEFGHI", "Y L L", "code YLL"))

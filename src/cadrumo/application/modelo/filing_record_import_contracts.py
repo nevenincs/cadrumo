@@ -27,6 +27,7 @@ from .filing_chain_reconciliation import (
     FilingReconciliationResult,
 )
 from .filing_record_list_contracts import ModeloFilingRecordListEntryProjection
+from .m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 
 MODELO_FILING_RECORD_IMPORT_OPERATION_DEFINITION_ID = "modelo.filing_record.import"
 
@@ -100,6 +101,12 @@ class ModeloFilingRecordImportRequest(BaseModel):
 
     ``actor`` is recorded as sent for a person's session. An automation's session is
     recorded under its own session label, whatever the request carries.
+
+    ``source_path`` names a local file: AEAT's justificante PDF, whose
+    ``evidence_reference_id`` is the CSV it prints, the presented fichero, or a
+    casilla spreadsheet. ``ordinary_m303_filing_evidence`` answers the Modelo
+    303 filing questions a file does not state; a fichero states the
+    joint-return election itself.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -112,6 +119,7 @@ class ModeloFilingRecordImportRequest(BaseModel):
     actor: Annotated[str, Field(min_length=1, max_length=128, pattern=r"\S")] = "aeat-import"
     casilla_values: _CasillaValues = Field(default=(), repr=False)
     source_path: _SourcePath | None = None
+    ordinary_m303_filing_evidence: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | None = None
 
     @model_validator(mode="after")
     def _one_casilla_source(self) -> Self:
@@ -125,7 +133,7 @@ class ModeloFilingRecordImportRequest(BaseModel):
         for key, lexical in self.casilla_values:
             _validate_filing_import_casilla_value(key, lexical)
         if self.source_path is not None and ("\x00" in self.source_path or not self.source_path.strip()):
-            raise ValueError("source_path must identify a local spreadsheet")
+            raise ValueError("source_path must identify a local file")
         return self
 
 

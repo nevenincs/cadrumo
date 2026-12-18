@@ -47,10 +47,10 @@ def test_local_observation_refuses_ambiguous_printed_number_with_canonical_candi
     assert {_M200_ECPN_REUSED_PRINTED_NUMBER_CASILLA, _M200_LIQUIDACION_REUSED_PRINTED_NUMBER_CASILLA} <= set(
         candidates
     )
-    assert exc_info.value.context == {
-        "casillas": _M200_AMBIGUOUS_PRINTED_NUMBER,
-        "revision_id": snapshot.revision.id,
-        "noncanonical_reference_targets": (
-            f"{_M200_AMBIGUOUS_PRINTED_NUMBER!r} is ambiguous; candidate casilla.id values: {', '.join(candidates)}"
-        ),
-    }
+    context = exc_info.value.context
+    assert context is not None
+    assert context["revision_id"] == snapshot.revision.id
+    assert context["refused_casilla_count"] == 1
+    ambiguous = str(context["ambiguous_casillas"])
+    assert ambiguous.startswith(f"{_M200_AMBIGUOUS_PRINTED_NUMBER!r} is ambiguous; candidate casilla.id values: ")
+    assert set(candidates) <= set(ambiguous.split(": ", 1)[1].split(", "))

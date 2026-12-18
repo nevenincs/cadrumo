@@ -24,7 +24,7 @@ from ...core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
-from ...core.operator_progress import OperatorProgress, operator_progress_sink
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE, OperatorProgress, operator_progress_sink
 from ...core.time.clock import frozen_clock
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -96,10 +96,24 @@ async def _forwarding_operator_progress(
     sink exists; forwarding through the journal is what lets an observing
     frontend prompt the operator. Only the stable notice code and the typed
     comparison code cross, so the progress text stays with the emitter's log.
+    An operation that declares the AEAT sign-in phase stands in it from the
+    start of a sign-in until its end, then returns to the phase it was in.
     """
+    signs_in = AEAT_SIGN_IN_PHASE_CODE in context.registry.lookup(context.identity.definition_id).phase_codes
+    resumed_phase: list[str | None] = []
 
     async def forward(progress: OperatorProgress) -> None:
+        if signs_in and progress.aeat_sign_in == "started" and not resumed_phase:
+            resumed_phase.append(context.snapshot.phase_code)
+            await context.events.phase(AEAT_SIGN_IN_PHASE_CODE)
         await context.events.notice(progress.notice_code, display_code=progress.display_code)
+        if (
+            signs_in
+            and progress.aeat_sign_in == "finished"
+            and resumed_phase
+            and (previous := resumed_phase.pop()) is not None
+        ):
+            await context.events.phase(previous)
 
     with operator_progress_sink(forward):
         return await executor

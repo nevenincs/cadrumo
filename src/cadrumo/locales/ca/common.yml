@@ -7818,7 +7818,13 @@ mcp:
         error: diu que es desconeix l''efecte, i el seu membre unknown_outcome indica
         com llegir el que ha passat. No repeteixis una crida que ha respost així tret
         que portés una idempotency_key, i llavors repeteix-la només amb aquesta mateixa
-        clau'
+        clau. Una operació el contracte de la qual inclou aeat_sign_in llegeix l''AEAT
+        amb la sessió del perfil: reutilitza qualsevol sessió de l''AEAT que pugui
+        comprovar i, si no, inicia sessió amb el proveïdor configurat al perfil, un
+        dels indicats. Un inici de sessió clave_movil demana a la persona que l''aprovi
+        al telèfon, així que avisa-la abans d''iniciar-lo; mentre l''inici de sessió
+        espera, el phase_code de l''operació és aeat.sign-in. Una operació sense aeat_sign_in
+        mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:
@@ -11103,6 +11109,15 @@ operation:
                   exigeix abans d''acceptar una base de rectificació.'
               FilingDeclarationKind:
                 summary: Tipus legal d'una declaració a la cadena d'un període.
+              ModeloWorkCalculateOrdinaryM303EvidenceRequestV2:
+                summary: 'Dades del M303 ordinari redactades per l''operador, admeses
+                  només a través de la custòdia segura de la sol·licitud.
+
+
+                  L''opció de declaració conjunta es pregunta en tots els períodes.
+                  El parell d''atestació del Model 390 es facilita només per a l''últim
+                  període de liquidació de l''any i es rebutja en qualsevol altre;
+                  l''executor aplica aquesta regla.'
         list:
           description: Llista les teves presentacions anotades, totes o d'un model.
           name: Presentacions

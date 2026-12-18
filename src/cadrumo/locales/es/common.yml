@@ -7822,7 +7822,13 @@ mcp:
         no está resuelto no es un error: dice que se desconoce el efecto, y su miembro
         unknown_outcome indica cómo leer lo ocurrido. No repitas una llamada que respondió
         así a menos que llevara una idempotency_key, y entonces repítela solo con
-        esa misma clave'
+        esa misma clave. Una operación cuyo contrato incluye aeat_sign_in lee la AEAT
+        con la sesión del perfil: reutiliza cualquier sesión de la AEAT que pueda
+        comprobar y, si no, inicia sesión con el proveedor configurado en el perfil,
+        uno de los indicados. Un inicio de sesión clave_movil pide a la persona que
+        lo apruebe en el teléfono, así que avísala antes de iniciarlo; mientras espera
+        el inicio de sesión, el phase_code de la operación es aeat.sign-in. Una operación
+        sin aeat_sign_in nunca inicia sesión en la AEAT'
       title: Ejecutar una operación
     observe:
       argument:
@@ -11178,6 +11184,15 @@ operation:
                   exige antes de aceptar una base de rectificación.'
               FilingDeclarationKind:
                 summary: Tipo legal de una declaración en la cadena de un periodo.
+              ModeloWorkCalculateOrdinaryM303EvidenceRequestV2:
+                summary: 'Datos del M303 ordinario redactados por el operador, admitidos
+                  solo a través de la custodia segura de la solicitud.
+
+
+                  La opción de declaración conjunta se pregunta en todos los periodos.
+                  El par de atestación del Modelo 390 se facilita solo para el último
+                  periodo de liquidación del año y se rechaza en cualquier otro; el
+                  ejecutor aplica esa regla.'
         list:
           description: Lista tus presentaciones anotadas, todas o de un modelo.
           name: Presentaciones

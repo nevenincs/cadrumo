@@ -27,6 +27,7 @@ import type {
   ModeloRecordStatus,
   ModeloRelatedFilingProjection,
   ModeloVerificationRegistrySnapshotProjection,
+  ModeloWorkCalculateOrdinaryM303EvidenceRequestV2,
   OutputLanguage,
   SourceDisagreementFact,
   WorkUnitId,
@@ -349,6 +350,12 @@ export type ModeloFilingRecordImportReconciliationProjection = {
  *
  * `actor` is recorded as sent for a person's session. An automation's session
  * is recorded under its own session label, whatever the request carries.
+ *
+ * `source_path` names a local file: AEAT's justificante PDF, whose
+ * `evidence_reference_id` is the CSV it prints, the presented fichero, or a
+ * casilla spreadsheet. `ordinary_m303_filing_evidence` answers the Modelo 303
+ * filing questions a file does not state; a fichero states the joint-return
+ * election itself.
  */
 export type ModeloFilingRecordImportRequest = {
   profile_id: string;
@@ -359,6 +366,7 @@ export type ModeloFilingRecordImportRequest = {
   actor?: string;
   casilla_values?: [CasillaId, string][];
   source_path?: string | null;
+  ordinary_m303_filing_evidence?: ModeloWorkCalculateOrdinaryM303EvidenceRequestV2 | null;
 };
 
 /**

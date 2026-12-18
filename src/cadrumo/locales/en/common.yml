@@ -7640,7 +7640,12 @@ mcp:
         is not an error: it says the effect is not known, and its unknown_outcome
         member says how to read what happened. Do not repeat a call that answered
         so unless it carried an idempotency_key, and then repeat it only with that
-        same key'
+        same key. An operation whose contract lists aeat_sign_in reads AEAT through
+        the profile''s session: it reuses any AEAT session it can prove and otherwise
+        signs in with the profile''s configured provider, one of those listed. A clave_movil
+        sign-in asks the person to approve it on the phone, so tell them before you
+        start it; while the sign-in waits the operation''s phase_code is aeat.sign-in.
+        An operation without aeat_sign_in never signs in to AEAT'
       title: Run an operation
     observe:
       argument:
@@ -10748,6 +10753,15 @@ operation:
                   requires before it accepts an amendment baseline.'
               FilingDeclarationKind:
                 summary: Legal kind of a declaration in a period's chain.
+              ModeloWorkCalculateOrdinaryM303EvidenceRequestV2:
+                summary: 'Operator-authored ordinary-M303 facts admitted only through
+                  secure request custody.
+
+
+                  The joint-return election is asked in every period. The Modelo 390
+                  attestation pair is supplied only for the last settlement period
+                  of the year and refused for any other; the executor applies that
+                  rule.'
         list:
           description: List your recorded filings, all or for one modelo.
           name: Filings

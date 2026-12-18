@@ -5,8 +5,10 @@ Coverage:
   set to the no_persisted_session key when session_store.load returns None.
 - contract-B: probe_persisted_session raises AeatLoginAssertionError with
   translated_message set to no_persisted_session when no persisted session exists.
-- contract-C: resume_session raises AeatLoginAssertionError with translated_message
-  set to session_expired when the idle deadline has passed.
+- contract-C: the selector-dispatching resume inside sign-in raises
+  AeatLoginAssertionError with translated_message set to session_expired when
+  the idle deadline has passed (the no-dispatch probe live-probes such a record
+  instead; see test_clave_movil_persisted_probe).
 - contract-D: resume_session raises AeatLoginAssertionError with translated_message
   set to storage_state_hash_mismatch when the storage-state hash does not match.
 - contract-E: locale keys for all four sites resolve to non-placeholder strings in
@@ -116,10 +118,10 @@ def test_probe_persisted_session_carries_no_persisted_session_translated_message
 # ---------------------------------------------------------------------------
 
 
-def test_probe_persisted_session_expired_carries_translated_message(
+def test_resume_locked_expired_carries_translated_message(
     tmp_path: Path,
 ) -> None:
-    """probe_persisted_session raises AeatLoginAssertionError with session_expired key
+    """_resume_locked raises AeatLoginAssertionError with session_expired key
     when the persisted metadata's idle_deadline is in the past."""
     from .. import session_store as session_store
 
@@ -148,7 +150,8 @@ def test_probe_persisted_session_expired_carries_translated_message(
 
     async def run(*, authority: GovernedFactSource) -> None:
         with pytest.raises(AeatLoginAssertionError) as exc_info:
-            await provider.probe_persisted_session(authority=authority)
+            # The sign-in resume clicks through the selector, so it keeps the local deadline gate.
+            await provider._resume_locked(storage_state_path, target_url=None, authority=authority)
         exc = exc_info.value
         assert exc.translated_message == "adapters.auth.clave_movil.errors.session_expired"
 

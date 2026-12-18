@@ -212,8 +212,9 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
         fresh login and NEVER deletes the persisted session, even when
         the probe fails. Callers can therefore use it as a pure diagnostic
         without accidentally triggering a fresh operator-mediated Cl@ve request.
-        A successful probe refreshes the stored idle deadline using the
-        returned :class:`AeatLoginAssertion` timestamp.
+        A record past its stored idle deadline is probed all the same; only
+        AEAT's answer decides. A successful probe refreshes the stored idle
+        deadline using the returned :class:`AeatLoginAssertion` timestamp.
 
         Returns:
             A 2-tuple of (:class:`AeatSession`, :class:`AeatLoginAssertion`).
@@ -237,11 +238,10 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
 
             persisted = self._load_persisted(storage_state_path)
             metadata = self._load_metadata(storage_state_path, persisted)
-            if metadata.idle_deadline <= now():
-                raise AeatLoginAssertionError(
-                    "Cl@ve Móvil session past idle deadline",
-                    translated_message="adapters.auth.clave_movil.errors.session_expired",
-                )
+            # The stored idle deadline is a local estimate of AEAT's window,
+            # not AEAT's verdict. A record past it is still probed live, with
+            # no dispatch, so a session AEAT still accepts is reused instead of
+            # asking the person for a new phone approval.
 
             session_like = await self._resolve_browser_session()
             self._browser_session = session_like
@@ -264,18 +264,18 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
                 self._browser_session = session_like
                 self._context = context
                 self.active_session = session
-                # Explicit caller targets need selector dispatch; recorded
-                # landing metadata is already carried by the session detail
-                # and remains a direct probe.
                 # Persisted-session probes must never turn into a fresh
-                # Cl@ve dispatch. Explicit target probes use AEAT's selector
-                # URL, which can issue a new phone request when the stored
-                # cookies are not accepted for that target. Verify the stored
-                # landing/default authenticated page here; the downstream
-                # read surface will use the session and fail as a read error
-                # if AEAT rejects it for the target application.
+                # Cl@ve dispatch. Clicking through AEAT's selector issues a
+                # new phone request when the stored cookies are not accepted,
+                # and a record without landing metadata probes the selector
+                # itself, so the probe stays on whatever page it lands on and
+                # only an authenticated landing proves the session. The
+                # downstream read surface uses the session and fails as a read
+                # error if AEAT rejects it for the target application.
                 del target_url
-                assertion = await self._verify_in_work(session, target_url=None, authority=authority)
+                assertion = await self._verify_in_work(
+                    session, target_url=None, dispatch_selector=False, authority=authority
+                )
                 return self._finalize_probe_result(
                     session,
                     metadata,

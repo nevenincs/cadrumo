@@ -30,8 +30,10 @@ adapters:
       errors:
         already_active: Cl@ve Móvil ya tiene una sesión activa; llama a ClaveMovilAuthProvider.close()
           antes de autenticarte de nuevo.
-        approval_timeout: La autenticación por navegador Cl@ve Móvil no se completó
-          en el tiempo configurado.
+        approval_timeout: 'No se recibió a tiempo la aprobación de Cl@ve Móvil en
+          el teléfono, así que el inicio de sesión en la AEAT no se completó. Puedes
+          volver a intentar la lectura o el inicio de sesión: aprueba la nueva solicitud
+          en la app Cl@ve cuando llegue.'
         desktop_unavailable: 'No hay un escritorio interactivo disponible. No se ha
           abierto el navegador QR. Abre este enlace en tu navegador: %{authentication_url}'
         dni_nie_not_set: CADRUMO_CLAVE_MOVIL_DNI_NIE no está configurado; configura

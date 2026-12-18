@@ -736,7 +736,7 @@
 "cli.app.modelo.filing_record.filing_record_id_help": "Identificador estable de un registro de presentación",
 "cli.app.modelo.filing_record.import_casilla_help": "Proporciona al menos una entrada CASILLA_ID=DECIMAL por línea, sin repetir casillas, en el campo protegido casilla_values.",
 "cli.app.modelo.filing_record.import_declared_kind_help": "Tipo de declaración que la AEAT registra para esta presentación (`original`, `complementaria`, `sustitutiva`, `rectificativa`); obligatorio cuando la AEAT ya tiene una declaración confirmada del periodo",
-"cli.app.modelo.filing_record.import_file_help": "Ruta a un manifiesto de casillas CSV o XLSX exportado desde la fuente de la declaración externa",
+"cli.app.modelo.filing_record.import_file_help": "Ruta al justificante en PDF de la AEAT (su CSV es la referencia de la evidencia), al fichero presentado a la AEAT o a un manifiesto de casillas CSV o XLSX exportado desde la fuente de la declaración externa",
 "cli.app.modelo.filing_record.import_help": "Guarda una declaración presentada fuera de Cadrumo como registro de presentación base, con evidencia oficial importada de la AEAT. Envía evidence_reference_id como texto JSON por --secrets-stdin o --secrets-fd. Sin --file, incluye el texto casilla_values con una entrada CASILLA_ID=DECIMAL por línea.",
 "cli.app.modelo.filing_record.include_superseded_help": "Incluir los registros de presentación superados (excluidos por defecto)",
 "cli.app.modelo.filing_record.list_help": "Listar los registros de presentación guardados",
@@ -2548,5 +2548,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "faae04b35c4f9f4dd5c8acb51bc4dce5cd6227fd12b97ffb55120ee03ce04d8b"
+"source_sha256": "2d67f3d02cf8cfea1ed7c74aab6abd6238fe0f660b5893860c6e4fc89a7cce5f"
 }

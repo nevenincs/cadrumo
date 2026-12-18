@@ -9,7 +9,6 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.casilla_id import CasillaId
-from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
@@ -29,24 +28,22 @@ MODELO_LOCAL_OBSERVATION_OPERATION_DEFINITION_ID = "modelo.observation.local"
 MAX_MODELO_LOCAL_OBSERVATION_CASILLAS = 4_096
 
 
-_DecimalText = Annotated[str, Field(min_length=1, max_length=128)]
+_ValueText = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class ModeloLocalObservationCasillaValue(BaseModel):
-    """One canonical casilla and decimal-text pair on the operation wire."""
+    """One casilla and its value as text on the operation wire.
+
+    The registry types the value by the casilla's declared data type: an
+    amount in canonical decimal text for a numeric casilla, validated text for
+    a text casilla. ``casilla_id`` may also be a printed number that names
+    exactly one casilla; the recorded result carries the canonical id.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     casilla_id: CasillaId
-    value: _DecimalText
-
-    @field_validator("value")
-    @classmethod
-    def _canonical_decimal_text(cls, value: str) -> str:
-        """Keep the operation schema textual while matching the CLI decimal grammar."""
-        if try_parse_canonical_decimal(value, max_fraction_digits=2) is None:
-            raise ValueError("local observation values must be canonical decimal text")
-        return value
+    value: _ValueText
 
 
 _CasillaValues = Annotated[

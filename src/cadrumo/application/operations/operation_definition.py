@@ -8,6 +8,7 @@ from typing import TypeIs
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ...core.auth_provider import AuthProviderKind
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationDeadline, OperationDurability, OperationEffect, OperationInteractionKind
@@ -77,6 +78,11 @@ class OperationDefinition(BaseModel):
     ephemeral_secret: OperationEphemeralSecretDeclaration | None = None
     transient_financial_operand: OperationTransientFinancialOperandDeclarationV1 | None = None
     refusal_detail_codes: frozenset[OperationFailureErrorCode] = frozenset()
+    #: The AEAT sign-in providers a run may start when the profile holds no
+    #: session they can reuse: the profile's configured one signs in, so a
+    #: Cl@ve Movil sign-in asks the person to approve it on the phone. Empty
+    #: for an operation that never signs in to AEAT.
+    aeat_sign_in: frozenset[AuthProviderKind] = frozenset()
     #: Whether a refused or failed executor's bounded public error detail is
     #: recorded for its frontend. Opt-in: an operation whose refusals may
     #: quote what the operator typed -- a mistyped secret, say -- keeps the

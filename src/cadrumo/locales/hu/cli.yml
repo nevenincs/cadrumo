@@ -1465,8 +1465,9 @@ cli:
         import_declared_kind_help: Az AEAT által erre a benyújtásra rögzített bevallásfajta
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); kötelező,
           ha az AEAT-nál már van megerősített bevallás az időszakra
-        import_file_help: A külső bevallási forrásból exportált CSV- vagy XLSX-rovatjegyzék
-          elérési útja.
+        import_file_help: Az AEAT PDF-igazolásának (a CSV-kódja a bizonyíték hivatkozása),
+          az AEAT-nak benyújtott fájlnak, vagy a külső bevallási forrásból exportált
+          CSV- vagy XLSX-rovatjegyzéknek az elérési útja.
         import_help: Cadrumón kívül benyújtott bevallás mentése alap-benyújtási rekordként,
           importált AEAT-igazolt bizonyítékkal. Az evidence_reference_id JSON-szövegmezőt
           a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül

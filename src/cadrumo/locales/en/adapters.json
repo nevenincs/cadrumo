@@ -12,7 +12,7 @@
 "adapters.auth.authenticator.errors.resume_failed": "Persisted AEAT session resume did not produce a usable context.",
 "adapters.auth.authenticator.errors.session_stale": "The AEAT session is stale; the idle deadline has elapsed.",
 "adapters.auth.clave_movil.errors.already_active": "Cl@ve Móvil already has an active session; call ClaveMovilAuthProvider.close() before authenticating again.",
-"adapters.auth.clave_movil.errors.approval_timeout": "Cl@ve Móvil browser authentication did not complete within the configured timeout.",
+"adapters.auth.clave_movil.errors.approval_timeout": "The Cl@ve Móvil approval was not received on the phone in time, so the AEAT sign-in did not complete. You can retry the read or the sign-in: approve the new request in the Cl@ve app when it arrives.",
 "adapters.auth.clave_movil.errors.desktop_unavailable": "No interactive desktop is available. QR browser launch was refused. Open this link in your browser: %{authentication_url}",
 "adapters.auth.clave_movil.errors.dni_nie_not_set": "CADRUMO_CLAVE_MOVIL_DNI_NIE is not set; configure your DNI or NIE before authenticating.",
 "adapters.auth.clave_movil.errors.initial_navigation_timeout": "Initial navigation to Cl@ve Móvil did not complete within the configured timeout.",
@@ -137,5 +137,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "The submitted file could not be read through the modelo's official record layout, so no box value was recovered from it. The layout and the submitted file disagree about which records the file carries."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b4f99b99634c7de61910a6e659247b52382cd1201eb89c093c54ff90adbfe61a"
+"source_sha256": "6e56e9ca3c6618c1baf87ee7321129560527f9c480509cbdc832aeb3827571aa"
 }

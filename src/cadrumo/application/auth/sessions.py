@@ -25,6 +25,7 @@ from ...core.identity.tax_id import (
 )
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.operator_progress import OperatorProgress, emit_operator_progress
 from ...core.time.utc import parse_iso_datetime, validate_utc_aware
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity, validate_runtime_spanish_tax_id
@@ -533,7 +534,7 @@ async def _ensure_authenticated_aeat_session_locked(
             operator_scope_ports=operator_scope_ports,
             operation=authority_operation,
         )
-        async with provider_lifecycle(provider):
+        async with provider_lifecycle(provider), _announced_sign_in(provider_kind):
             session, assertion = await authenticate_and_verify_provider(
                 provider, target_url=target_url, authority=authority_operation
             )
@@ -1244,11 +1245,18 @@ def build_provider(
 async def _probe_existing_session(
     provider: AuthProvider, *, target_url: str | None = None, authority: GovernedFactSource
 ) -> tuple[AeatSession, AeatLoginAssertion]:
-    if provider.kind is AuthProviderKind.CLAVE_MOVIL:
-        if not isinstance(provider, _PersistedTargetProbeProvider):
-            raise TypeError("clave movil provider lacks persisted-session probing")
-        return await provider.probe_persisted_session(target_url=target_url, authority=authority)
-    return await authenticate_and_verify_provider(provider, target_url=target_url, authority=authority)
+    """Prove a stored session without any sign-in a person would have to answer.
+
+    Both Cl@ve providers prove their stored record through their own probe,
+    which never submits a login form or requests a phone approval. A
+    certificate signs in from the stored certificate with no person involved,
+    so its probe is the ordinary authentication.
+    """
+    if provider.kind is AuthProviderKind.CERTIFICATE:
+        return await authenticate_and_verify_provider(provider, target_url=target_url, authority=authority)
+    if not isinstance(provider, _PersistedTargetProbeProvider):
+        raise TypeError(f"{provider.kind.value} provider lacks persisted-session probing")
+    return await provider.probe_persisted_session(target_url=target_url, authority=authority)
 
 
 async def authenticate_and_verify_provider(
@@ -1265,6 +1273,33 @@ async def authenticate_and_verify_provider(
     session = await targeted_provider.authenticate_for_target(target_url=target_url, authority=authority)
     assertion = await targeted_provider.verify_for_target(session, target_url=target_url, authority=authority)
     return session, assertion
+
+
+@asynccontextmanager
+async def _announced_sign_in(kind: AuthProviderKind) -> AsyncGenerator[None]:
+    """Tell the operation's observers that an AEAT sign-in with ``kind`` runs, and when it ends.
+
+    Only a sign-in reached after every stored-session proof failed is
+    announced; a reused session starts nothing and says nothing.
+    """
+    provider_code = kind.value.replace("_", "-")
+    await emit_operator_progress(
+        OperatorProgress(
+            notice_code=f"auth.{provider_code}.sign-in-started",
+            message=f"Signing in to AEAT with {kind.value}.",
+            aeat_sign_in="started",
+        )
+    )
+    try:
+        yield
+    finally:
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code=f"auth.{provider_code}.sign-in-finished",
+                message=f"AEAT sign-in with {kind.value} ended.",
+                aeat_sign_in="finished",
+            )
+        )
 
 
 @asynccontextmanager

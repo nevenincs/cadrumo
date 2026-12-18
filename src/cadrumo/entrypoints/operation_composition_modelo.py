@@ -596,10 +596,14 @@ def compose_modelo_filing_record_import_operation(inputs: OperationCompositionIn
         build_modelo_filing_record_import_definition,
         build_modelo_filing_record_import_registration,
     )
+    from .justificante_composition import build_held_justificante_custody
 
     calculations = inputs.calculation_actions()
     definition = build_modelo_filing_record_import_definition(
-        calculations, execution_caller_reader=inputs.execution_caller_reader
+        calculations,
+        justificante_custody_factory=build_held_justificante_custody,
+        attachment_store_factory=inputs.attachments(),
+        execution_caller_reader=inputs.execution_caller_reader,
     )
     return built((definition,), (build_modelo_filing_record_import_registration(definition, calculations),))
 

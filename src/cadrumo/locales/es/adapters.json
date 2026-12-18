@@ -12,7 +12,7 @@
 "adapters.auth.authenticator.errors.resume_failed": "La reanudación de la sesión AEAT persistida no produjo un contexto utilizable.",
 "adapters.auth.authenticator.errors.session_stale": "La sesión AEAT ha caducado; el plazo de inactividad ha expirado.",
 "adapters.auth.clave_movil.errors.already_active": "Cl@ve Móvil ya tiene una sesión activa; llama a ClaveMovilAuthProvider.close() antes de autenticarte de nuevo.",
-"adapters.auth.clave_movil.errors.approval_timeout": "La autenticación por navegador Cl@ve Móvil no se completó en el tiempo configurado.",
+"adapters.auth.clave_movil.errors.approval_timeout": "No se recibió a tiempo la aprobación de Cl@ve Móvil en el teléfono, así que el inicio de sesión en la AEAT no se completó. Puedes volver a intentar la lectura o el inicio de sesión: aprueba la nueva solicitud en la app Cl@ve cuando llegue.",
 "adapters.auth.clave_movil.errors.desktop_unavailable": "No hay un escritorio interactivo disponible. No se ha abierto el navegador QR. Abre este enlace en tu navegador: %{authentication_url}",
 "adapters.auth.clave_movil.errors.dni_nie_not_set": "CADRUMO_CLAVE_MOVIL_DNI_NIE no está configurado; configura tu DNI o NIE antes de autenticarte.",
 "adapters.auth.clave_movil.errors.initial_navigation_timeout": "La navegación inicial a Cl@ve Móvil no se completó dentro del tiempo configurado.",
@@ -137,5 +137,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "No se pudo leer el fichero presentado con el diseño de registro oficial del modelo, así que no se recuperó ningún valor de casilla. El diseño y el fichero presentado no coinciden en qué registros contiene el fichero."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0bee631d7a070bea736284f077f9e82675b0e7e99e1e030bfce9ceecdaac2d2c"
+"source_sha256": "43a7c3c6cd5a686e5beb8691e1471580b2f7465ccdb101e61dc7df933a1caa8a"
 }

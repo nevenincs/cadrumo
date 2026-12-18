@@ -341,6 +341,9 @@ application:
           recovery.
         official_header_required: Official Modelo 303 carry evidence must carry exactly
           one {header_key} source header; the {source_kind} evidence carries none.
+        operator_disposition_required: Your hand record of the Modelo 303 does not
+          say what the return did with its result (payment, compensation or refund),
+          so it cannot be carried; the evidence carries {source_kind}.
         registry_resolution_unavailable: The modelo definitions could not resolve
           the Modelo {modelo} carry mapping for tax year {filing_year}, period {period}.
         registry_scope_invalid: The Modelo 303 carry needs a modelo and a period;
@@ -358,7 +361,8 @@ application:
           derivation {derived_generated}. Only the taxpayer can decide which figures
           were filed; there is no safe automatic recovery.
         unsupported_provenance: Modelo 303 carry normalisation accepts only official
-          AEAT evidence or a local app filing; the evidence carries {source_kind}.
+          AEAT evidence, a local app filing or your hand record of the return; the
+          evidence carries {source_kind}.
     maritime_exemption:
       errors:
         art_7p_inputs_required: Art. 7.p) eligibility applies, so both the annual
@@ -3275,6 +3279,16 @@ application:
         is recorded from the file presented to the AEAT, because only that file states
         the declaration type; a box spreadsheet does not. Import the filed file, or
         supply the filed figures in the protected casilla_values string without --file.
+      external_import_joint_return_contradicts_file: 'The joint-return answer you
+        gave contradicts the one the filed Modelo {modelo} ({period}) states, so nothing
+        was recorded. Leave the answer out: the filed file states it.'
+      external_import_justificante_boxes_unreadable: The justificante was read, but
+        its declaration pages did not yield the filed boxes of Modelo {modelo} ({period}),
+        so nothing was recorded. Import the file presented to the AEAT, or supply
+        the filed figures in casilla_values.
+      external_import_justificante_evidence_kind: A justificante PDF is imported only
+        with evidence_kind aeat_justificante_pdf, not as {evidence_kind}, so nothing
+        was recorded.
       external_import_justificante_mismatch: The supplied receipt does not match modelo
         %{modelo}, filing year %{filing_year}, period %{period}.
       external_import_justificante_missing: External-filing import evidence (%{evidence_kind})
@@ -3283,6 +3297,9 @@ application:
         PATH --secrets-stdin`, with the expected code in the JSON string field `csv`,
         or fetch it with `aeat app live justificante pull --modelo MODELO --year YEAR
         --period PERIOD`. Then use its CSV as the evidence identifier.
+      external_import_justificante_reference_not_csv: The evidence reference must
+        be the CSV printed on the justificante, so nothing was recorded. Copy the
+        CSV from the receipt into evidence_reference_id.
       external_import_m303_filing_evidence_required: Modelo 303 external import requires
         complete typed filing-instance evidence and cannot infer it from casilla values.
       external_import_registry_root_missing: The published authority generation %{missing_path}
@@ -3306,6 +3323,9 @@ application:
       external_import_source_revision_mismatch: The version named on the return submitted
         outside Cadrumo is not the one your existing declaration holds for that modelo
         and period.
+      external_import_source_unreadable: The file could not be read ({reason}), so
+        nothing was recorded. Bring AEAT's justificante PDF, the file presented to
+        the AEAT, or a casilla spreadsheet.
       external_import_source_work_unit_ambiguous: More than one active declaration
         exists for that modelo, filing year and period, so the import cannot be matched
         to one of them.
@@ -3484,6 +3504,18 @@ application:
         unsupported_period: this period cannot be checked against the Ledger
       local_observation_actor_blank: A manual correction of an observation must name
         the person who records it.
+      local_observation_casilla_refusal:
+        ambiguous: 'printed numbers that name more than one casilla, so send the casilla
+          id instead: %{casillas}'
+        decides_disposition: 'needed to tell whether the return paid, carried forward
+          or asked for a refund of its result: %{casillas}'
+        invalid_text: 'hold text this form does not accept: %{casillas}'
+        malformed: 'not casilla references: %{casillas}'
+        not_amount: 'need an amount with at most two decimals: %{casillas}'
+        repeated: 'stated more than once for the same casilla: %{casillas}'
+        unknown: 'not on this form: %{casillas}'
+        unsupported_type: 'cannot be recorded by hand (their type in brackets): %{casillas}'
+      local_observation_casillas_refused: Nothing was recorded. %{refused_casillas}.
       local_observation_override_missing: Modelo %{modelo} %{period} %{filing_year}
         has no manual correction of yours to clear.
       local_observation_reason_blank: A manual observation override must state the
@@ -4023,6 +4055,11 @@ application:
       cross_period_operator_declared_suppression: Modelo %{source_modelo} for %{source_filing_year},
         period %{source_period}, is not used here, because you said your activity
         started on %{activity_start_date}.
+      cross_period_operator_hand_observation:
+        message: 'The figures from modelo %{source_modelo} for %{source_filing_year},
+          period %{source_period}, are the ones you recorded by hand: they stand as
+          your statement of that return, not as an AEAT receipt. Keep that earlier
+          declaration as your evidence.'
       cross_period_zero_value_previous_filing: Modelo %{source_modelo} for %{source_filing_year},
         period %{source_period}, carried a zero into this declaration (modelo %{target_modelo}
         for %{target_filing_year}, period %{target_period}). Check that the zero is

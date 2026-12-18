@@ -132,7 +132,7 @@ pub(super) const PROFILE_VIEW_PAGE_KINDS: [&str; 7] = [
 ];
 pub(super) const PROFILE_SETUP_STATES: [&str; 2] = ["incomplete", "complete"];
 
-pub(super) const CONTRACT_KEYS: [&str; 26] = [
+pub(super) const CONTRACT_KEYS: [&str; 27] = [
     "manifest_version",
     "definition_id",
     "action_reference",
@@ -158,11 +158,17 @@ pub(super) const CONTRACT_KEYS: [&str; 26] = [
     "reconciliation_policy",
     "ephemeral_secret_required",
     "transient_financial_operand",
+    "aeat_sign_in",
     "definition_contract_digest",
 ];
 /// The contract members with a default, which a document may leave out.
-pub(super) const CONTRACT_DEFAULTED: [&str; 2] =
-    ["manifest_version", "transient_financial_operand"];
+/// `aeat_sign_in` is left out by an operation that never signs in to AEAT,
+/// and its digest then covers no such member.
+pub(super) const CONTRACT_DEFAULTED: [&str; 3] = [
+    "manifest_version",
+    "transient_financial_operand",
+    "aeat_sign_in",
+];
 /// The contract members that are sets: their digest spells them sorted.
 pub(super) const CONTRACT_SETS: [&str; 4] = [
     "interaction_kinds",
@@ -552,6 +558,22 @@ pub(super) fn contract(value: &Value) -> Outcome<Contract> {
     normalized
         .entry("transient_financial_operand")
         .or_insert(Value::Null);
+    if let Some(sign_in) = normalized.get("aeat_sign_in") {
+        let providers = sign_in
+            .as_array()
+            .filter(|items| !items.is_empty())
+            .and_then(|items| {
+                items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_owned))
+                    .collect::<Option<BTreeSet<String>>>()
+            })
+            .ok_or_else(Failure::frame)?;
+        normalized.insert(
+            "aeat_sign_in".to_owned(),
+            Value::Array(providers.into_iter().map(Value::String).collect()),
+        );
+    }
     for key in CONTRACT_SETS {
         let items = normalized
             .get(key)

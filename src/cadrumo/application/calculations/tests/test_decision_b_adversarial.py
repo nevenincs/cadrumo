@@ -26,7 +26,6 @@ _M130_SOURCE_CASILLA_19: CasillaId = validated_casilla_id("19", surface="_M130_S
 _M130_REQUIREMENT_LEGAL_REFS = ("rd-439-2007:art-110",)
 _M130_REQUIREMENT_SOURCE_REFS = ("aeat-modelo-130-instructions",)
 _NON_DELTA_BLOCKERS: tuple[CrossPeriodCleanStateBlocker, ...] = (
-    CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
     CrossPeriodCleanStateBlocker.OBSERVATION_REVISION_VALUE_DIVERGENCE,
     CrossPeriodCleanStateBlocker.REGISTRY_REVISION_DIVERGENCE,
     CrossPeriodCleanStateBlocker.MISSING_OBSERVED_CASILLA,

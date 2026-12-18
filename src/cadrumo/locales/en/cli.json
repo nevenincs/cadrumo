@@ -736,7 +736,7 @@
 "cli.app.modelo.filing_record.filing_record_id_help": "Stable filing-record identifier",
 "cli.app.modelo.filing_record.import_casilla_help": "Supply at least one unique CASILLA_ID=DECIMAL entry per line in the protected casilla_values string.",
 "cli.app.modelo.filing_record.import_declared_kind_help": "Declaration type AEAT records for this presentation (`original`, `complementaria`, `sustitutiva`, `rectificativa`); required when AEAT already holds a confirmed declaration for the period",
-"cli.app.modelo.filing_record.import_file_help": "Path to a CSV or XLSX casilla manifest exported from the external filing source",
+"cli.app.modelo.filing_record.import_file_help": "Path to AEAT's justificante PDF (its CSV is the evidence reference), the file presented to the AEAT, or a CSV or XLSX casilla manifest exported from the external filing source",
 "cli.app.modelo.filing_record.import_help": "Store a return filed outside Cadrumo as a baseline filing record carrying imported AEAT-attested evidence. Send evidence_reference_id as a JSON string through --secrets-stdin or --secrets-fd. Without --file, include the casilla_values string with one CASILLA_ID=DECIMAL entry per line.",
 "cli.app.modelo.filing_record.include_superseded_help": "Include superseded filing records (excluded by default)",
 "cli.app.modelo.filing_record.list_help": "List registered filing records",
@@ -2548,5 +2548,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a29da2d6f150fc8909b7a3ce5add16c939d7cfc3e542f7d20b1e91d653febbe3"
+"source_sha256": "9903891579a15bb18b3c4728d75d6413de0fe1ee9ab28fb7d67fcab57be8b936"
 }

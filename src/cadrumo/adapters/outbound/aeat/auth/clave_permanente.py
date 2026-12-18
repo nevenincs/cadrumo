@@ -206,14 +206,17 @@ class ClavePermanenteAuthProvider:
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Resume the stored Cl@ve Permanente session and prove it, with no fresh-login fallback.
 
-        The stored record passes the same deadline and digest gates as
-        :meth:`authenticate`, then the landing probe. A valid probe refreshes
-        the record; a refusal raises :class:`AeatLoginAssertionError` and
-        deletes nothing.
+        The stored record passes the same digest gate as :meth:`authenticate`,
+        then the landing probe. A record past its stored idle deadline is
+        probed all the same, since that deadline is only a local estimate and
+        AEAT's answer decides. A valid probe refreshes the record; a refusal
+        raises :class:`AeatLoginAssertionError` and deletes nothing.
         """
         async with self._lifecycle.work():
             self._require_idle()
-            return await self._resume_locked(self._storage_state_path(), target_url=target_url)
+            return await self._resume_locked(
+                self._storage_state_path(), target_url=target_url, enforce_idle_deadline=False
+            )
 
     async def adopt_view_capture(
         self, storage_state: Mapping[str, object], *, authority: GovernedFactSource
@@ -796,10 +799,11 @@ class ClavePermanenteAuthProvider:
         storage_state_path: Path,
         *,
         target_url: str | None,
+        enforce_idle_deadline: bool = True,
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         persisted = self._load_persisted(storage_state_path)
         metadata = self._load_metadata(storage_state_path, persisted)
-        if metadata.idle_deadline <= now():
+        if enforce_idle_deadline and metadata.idle_deadline <= now():
             raise AeatLoginAssertionError(
                 "Cl@ve Permanente session past idle deadline",
             )

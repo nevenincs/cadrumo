@@ -149,7 +149,7 @@ class ResultDispositionProjection(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     disposition: ResultDisposition
-    provenance_kind: Literal["source_header", "app_filing"]
+    provenance_kind: Literal["source_header", "app_filing", "operator_attested"]
     provenance_locator: str = Field(min_length=1, max_length=512)
 
     @field_validator("disposition", mode="before")

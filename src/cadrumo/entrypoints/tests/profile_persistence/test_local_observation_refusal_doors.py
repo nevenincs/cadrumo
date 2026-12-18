@@ -17,6 +17,7 @@ from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepos
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.application.calculations.observations_repository import ObservationSourceKind
 from cadrumo.application.cli_exception_preconditions import nested_terminal_precondition_verdict
 from cadrumo.application.modelo.action_errors import ModeloLocalObservationError
 from cadrumo.application.modelo.local_observation_actions import (
@@ -99,20 +100,27 @@ def test_clearing_an_override_that_is_not_there_is_the_operators_decision(ports:
     _assert_operator_decision(error)
 
 
-def test_a_modelo_303_observation_is_the_operators_decision(
+def test_a_modelo_303_figure_is_recorded_by_hand_as_a_local_non_official_observation(
     operation: PinnedAuthorityOperation, ports: LocalObservationPorts
 ) -> None:
-    error = _refusal_of(
-        lambda: record_operator_local_observation(
-            modelo=str(form_for_role("iva.periodic", authority=operation)),
-            filing_year=_YEAR,
-            period=_PERIOD,
-            casilla_values={"0001": Decimal(1)},
-            reason="why",
-            actor="operator",
-            ports=ports,
-            operation=operation,
-        )
+    modelo = str(form_for_role("iva.periodic", authority=operation))
+    recorded = record_operator_local_observation(
+        modelo=modelo,
+        filing_year=_YEAR,
+        period=_PERIOD,
+        casilla_values={"01": Decimal("1.00"), "iva.resultado": Decimal("25.00")},
+        reason="copied from the filed return",
+        actor="operator",
+        ports=ports,
+        operation=operation,
     )
 
-    _assert_operator_decision(error)
+    assert recorded.modelo == modelo
+    assert recorded.casilla_values == {"01": Decimal("1.00"), "iva.resultado": Decimal("25.00")}
+    assert recorded.source_kind is ObservationSourceKind.OPERATOR_MANUAL
+    assert not recorded.source_kind.is_official_aeat
+    assert (recorded.official_evidence, recorded.filing_record_created, recorded.aeat_accepted) == (False, False, False)
+    layers = ports.observation_repository.load_observation_layers(modelo, _PERIOD)
+    assert layers.official is None
+    assert layers.pending_local is not None
+    assert layers.pending_local.source_kind is ObservationSourceKind.OPERATOR_MANUAL

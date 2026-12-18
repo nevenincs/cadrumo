@@ -67,7 +67,7 @@ MODELO_FILING_RECORD_VIEW_RESULT_VERSION = 2
 MAX_FILING_RECORD_VIEW_CASILLA_VALUES = 4_096
 
 _ObservationCasillaValues = Annotated[
-    tuple[tuple[CasillaId, Annotated[str, Field(max_length=128)]], ...],
+    tuple[tuple[CasillaId, Annotated[str, Field(max_length=512)]], ...],
     Field(max_length=MAX_FILING_RECORD_VIEW_CASILLA_VALUES),
 ]
 _OverrideCasillaValues = Annotated[
@@ -121,7 +121,7 @@ class ModeloFilingObservationLayerProjection(BaseModel):
             captured_at=envelope.captured_at,
             stamped_revision_id=envelope.stamped_revision_id,
             casilla_values=tuple(
-                (key, str(value)) for key, value in sorted(envelope.observation.casilla_values.items())
+                sorted({row.casilla_id: str(row.value) for row in envelope.observation.observations}.items())
             ),
         )
 

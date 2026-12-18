@@ -35,6 +35,7 @@ from cadrumo.application.user_profile.censo_sync import CENSO_SOURCE_TAG
 from cadrumo.application.user_profile.cotejo_apply import apply_cotejo
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
 from cadrumo.application.user_profile.projections import record_to_effective_facts
+from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.bucket_pointer import require_active_bucket_id
 from cadrumo.core.config import override_settings
 from cadrumo.core.operations import (
@@ -43,6 +44,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from cadrumo.core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from cadrumo.core.paths import effective_storage_root
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
@@ -293,6 +295,26 @@ def test_censal_preview_admits_its_exact_profile_and_settles_without_mutation(
             pinned_operations,
             resources,
         )
+
+
+def test_censal_preview_declares_that_its_remote_read_may_sign_in_to_aeat() -> None:
+    """The preview reads AEAT through the profile's session, so its contract names every sign-in provider."""
+    definition = build_censal_preview_operation_definition(
+        certificate_secret_backend_factory=InMemoryCertificateSecretBackendFactory(),
+        browser_session_factory=unopened_browser_session_factory,
+        operator_scope_ports=build_operator_scope_ports(),
+        censal_fetch_port=unopened_censal_fetch,
+        browser_resources_factory=_PreviewBrowserResources,
+        provider_preflight=lambda _profile_id, _operation: None,
+    )
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_censal_preview_operation_registration(definition),)
+    )
+
+    contract = registry.lookup_public_contract(CENSAL_PREVIEW_OPERATION_DEFINITION_ID)
+
+    assert contract.aeat_sign_in == frozenset(AuthProviderKind)
+    assert AEAT_SIGN_IN_PHASE_CODE in definition.phase_codes
 
 
 def test_censal_preview_start_leaves_provider_readiness_to_the_worker_preflight() -> None:

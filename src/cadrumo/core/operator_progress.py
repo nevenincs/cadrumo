@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,9 @@ from .models import STRICT_FROZEN_CONFIG
 
 OPERATOR_DISPLAY_CODE_PATTERN = r"^[A-Z0-9]{3,8}$"
 """A short code the operator compares across two screens; never free text."""
+
+AEAT_SIGN_IN_PHASE_CODE = "aeat.sign-in"
+"""The phase an operation stands in while it signs in to AEAT, declared by every operation that may."""
 
 type OperatorDisplayCode = Annotated[str, Field(pattern=OPERATOR_DISPLAY_CODE_PATTERN)]
 type OperatorProgressSink = Callable[[OperatorProgress], Awaitable[None]]
@@ -39,6 +42,9 @@ class OperatorProgress(BaseModel):
     display_code: OperatorDisplayCode | None = None
     message: str = Field(min_length=1)
     timeout_seconds: int | None = Field(default=None, gt=0)
+    #: Marks the start and end of an AEAT sign-in, so the operation's phase
+    #: names the sign-in for as long as it waits on it.
+    aeat_sign_in: Literal["started", "finished"] | None = None
 
     def render(self, *, remaining_seconds: int | None = None) -> str:
         """Render the update for a frontend that cannot animate a timer."""
@@ -74,6 +80,7 @@ async def emit_operator_progress(progress: OperatorProgress) -> None:
 
 
 __all__ = [
+    "AEAT_SIGN_IN_PHASE_CODE",
     "OPERATOR_DISPLAY_CODE_PATTERN",
     "OperatorDisplayCode",
     "OperatorProgress",

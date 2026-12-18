@@ -300,6 +300,7 @@ def build_expedientes_list_definition(ports_factory: ExpedientesPortsFactory) ->
     """Declare an encrypted, profile-bound local snapshot inventory."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=EXPEDIENTES_LIST_DEFINITION_ID,
         request_type=ExpedientesListRequest,
         result_type=ExpedientesListOperationReport,
@@ -314,6 +315,7 @@ def build_expedientes_show_definition(ports_factory: ExpedientesPortsFactory) ->
     """Declare an encrypted, profile-bound declaration detail read."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=EXPEDIENTES_SHOW_DEFINITION_ID,
         request_type=ExpedientesShowRequest,
         result_type=ExpedientesShowOperationReport,
@@ -328,6 +330,7 @@ def build_expedientes_latest_definition(ports_factory: ExpedientesPortsFactory) 
     """Declare a local newest-snapshot read with an empty state."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=EXPEDIENTES_LATEST_DEFINITION_ID,
         request_type=ExpedientesLatestRequest,
         result_type=ExpedientesLatestOperationReport,

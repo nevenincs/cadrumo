@@ -229,6 +229,7 @@ def build_filed_bulk_capture_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=FILED_BULK_CAPTURE_DEFINITION_ID,
         request_type=FiledBulkCaptureRequest,
         result_type=BulkFiledDataCaptureReport,

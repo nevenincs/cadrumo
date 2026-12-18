@@ -41,7 +41,6 @@ export type CrossPeriodCleanStateBlocker =
   | "unresolved_taxpayer_identity"
   | "missing_justificante_verification"
   | "observation_revision_value_divergence"
-  | "operator_manual_source"
   | "incomplete_group_member_coverage"
   | "missing_expected_group_member_roster"
   | "unexpected_group_member_source"

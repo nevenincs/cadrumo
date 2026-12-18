@@ -96,7 +96,6 @@ class CrossPeriodCleanStateBlocker(StrEnum):
     """
     MISSING_JUSTIFICANTE_VERIFICATION = "missing_justificante_verification"
     OBSERVATION_REVISION_VALUE_DIVERGENCE = "observation_revision_value_divergence"
-    OPERATOR_MANUAL_SOURCE = "operator_manual_source"
     INCOMPLETE_GROUP_MEMBER_COVERAGE = "incomplete_group_member_coverage"
     MISSING_EXPECTED_GROUP_MEMBER_ROSTER = "missing_expected_group_member_roster"
     UNEXPECTED_GROUP_MEMBER_SOURCE = "unexpected_group_member_source"
@@ -147,7 +146,6 @@ OPERATOR_ACTION_BY_CROSS_PERIOD_CLEAN_STATE_BLOCKER: Mapping[
     CrossPeriodCleanStateBlocker.UNRESOLVED_TAXPAYER_IDENTITY: OperatorActionAxis.RESOLVE_IDENTITY,
     CrossPeriodCleanStateBlocker.MISSING_JUSTIFICANTE_VERIFICATION: OperatorActionAxis.CAPTURE_EXTERNAL_EVIDENCE,
     CrossPeriodCleanStateBlocker.OBSERVATION_REVISION_VALUE_DIVERGENCE: OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE,
-    CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE: OperatorActionAxis.CAPTURE_EXTERNAL_EVIDENCE,
     CrossPeriodCleanStateBlocker.INCOMPLETE_GROUP_MEMBER_COVERAGE: OperatorActionAxis.CONFIRM_GROUP_MEMBERSHIP,
     CrossPeriodCleanStateBlocker.MISSING_EXPECTED_GROUP_MEMBER_ROSTER: OperatorActionAxis.CONFIRM_GROUP_MEMBERSHIP,
     CrossPeriodCleanStateBlocker.UNEXPECTED_GROUP_MEMBER_SOURCE: OperatorActionAxis.CONFIRM_GROUP_MEMBERSHIP,
@@ -536,6 +534,13 @@ class CrossPeriodDependencyEvidence(BaseModel):
     """Non-blocking advisory: a same-year ``app_filing`` chain admitted, lacking only official AEAT evidence."""
     modelo_not_applicable_advisory: bool = False
     """Non-blocking advisory: a dependency on a modelo the taxpayer suffers but does not file (not-applicable)."""
+    operator_hand_observation_advisory: bool = False
+    """Non-blocking advisory: the source's figures are a return the operator recorded by hand.
+
+    The hand record is the operator's attestation of that return, so it stands
+    for the filing chain the application does not hold; it is never official
+    evidence and is disclosed as an attested hand source.
+    """
     zero_value_previous_filing_advisory: bool = False
     """Non-blocking advisory: an explicit zero previous-filing carry needed no source-filing proof.
 

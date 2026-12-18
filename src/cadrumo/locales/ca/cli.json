@@ -736,7 +736,7 @@
 "cli.app.modelo.filing_record.filing_record_id_help": "Identificador estable d'un registre de presentació",
 "cli.app.modelo.filing_record.import_casilla_help": "Proporciona almenys una entrada CASILLA_ID=DECIMAL per línia, sense repetir caselles, al camp protegit casilla_values.",
 "cli.app.modelo.filing_record.import_declared_kind_help": "Tipus de declaració que l'AEAT registra per a aquesta presentació (`original`, `complementaria`, `sustitutiva`, `rectificativa`); obligatori quan l'AEAT ja té una declaració confirmada del període",
-"cli.app.modelo.filing_record.import_file_help": "Camí a un manifest de caselles CSV o XLSX exportat des de la font de la declaració externa",
+"cli.app.modelo.filing_record.import_file_help": "Camí al justificant en PDF de l'AEAT (el seu CSV és la referència de l'evidència), al fitxer presentat a l'AEAT o a un manifest de caselles CSV o XLSX exportat des de la font de la declaració externa",
 "cli.app.modelo.filing_record.import_help": "Desa una declaració presentada fora de Cadrumo com a registre de presentació base, amb evidència oficial importada de l'AEAT. Envia evidence_reference_id com a text JSON per --secrets-stdin o --secrets-fd. Sense --file, inclou el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.",
 "cli.app.modelo.filing_record.include_superseded_help": "Incloure els registres de presentació superats (exclosos per defecte)",
 "cli.app.modelo.filing_record.list_help": "Llistar els registres de presentació",
@@ -2548,5 +2548,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "adcdcb7c61a263ef0510f985efb00bf4655e19abbb164faca8f34e300503c753"
+"source_sha256": "a2e04f026d8eeaa42d7bd9c14a3e49154f518dc707d03a337498398bb38483f4"
 }

@@ -466,8 +466,12 @@ def _submitted_response(
     if response["start"].get("outcome") == "unresolved" and (
         started := _started_before(client, reply.receipt.operation_id, deadline)
     ):
-        response["start"] = {"outcome": "already_started", "lifecycle": started[1].lifecycle.value}
+        response["start"] = _start_of_started(started[1])
         observed = started[0]
+        if started[1].lifecycle is OperationLifecycle.TERMINAL:
+            # A settled operation's outcome is known now: answer it, whatever the wait.
+            response["completion"] = _settled_completion(client, binding, started, deadline)
+            return response
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
         _complete_short_operation(client, binding, response, until, deadline, first=observed)
@@ -705,6 +709,43 @@ def _started_before(
     return reply, projection
 
 
+def _start_of_started(projection: OperationPublicProjectionV1) -> dict[str, Any]:
+    """Answer a start sent to an operation that left ``created``: a settled refusal is that refusal."""
+    if (
+        projection.lifecycle is OperationLifecycle.TERMINAL
+        and projection.terminal_condition is OperationTerminalCondition.REFUSED
+    ):
+        start: dict[str, Any] = {"outcome": "refused", "lifecycle": projection.lifecycle.value}
+        if projection.refusal_ref is not None:
+            start["code"] = projection.refusal_ref
+        return start
+    return {"outcome": "already_started", "lifecycle": projection.lifecycle.value}
+
+
+def _settled_completion(
+    client: FrontendClient,
+    binding: _Binding,
+    started: tuple[OperationObserved, OperationPublicProjectionV1],
+    deadline: float,
+) -> dict[str, Any]:
+    """Read a settled operation's result, its refusal's code and words included.
+
+    A failed read still answers how the operation settled: its outcome is known.
+    """
+    observed, projection = started
+    operation_id = projection.operation_id
+    try:
+        return _result(client, binding, {"result": {"operation_id": operation_id}}, deadline, observed=observed)
+    except Exception:
+        # The observation already settled the outcome; only its document went unread.
+        settled: dict[str, Any] = {"outcome": "reply"}
+        if projection.terminal_condition is not None:
+            settled["operation_outcome"] = projection.terminal_condition.value
+        if projection.refusal_ref is not None:
+            settled["refusal_code"] = projection.refusal_ref
+        return settled
+
+
 def _observation_reply(client: FrontendClient, args: dict[str, Any], deadline: float) -> object:
     request = parse_model(OperationObservationRequestV1, args["observation"])
     return client.operation(
@@ -877,11 +918,22 @@ def _response_request(action: str, fields: dict[str, Any], args: dict[str, Any])
     )
 
 
-def _control(client: FrontendClient, _binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+def _control(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
     action = args["action"]
     operation_id = args["operation_id"]
     if action in {"start", "resume"}:
-        reply = _control_start_or_resume(client, action, operation_id, args, deadline)
+        try:
+            reply = _control_start_or_resume(client, action, operation_id, args, deadline)
+        except Exception:
+            # The runtime starts only a created operation; one already settled answers how it settled.
+            started = _started_before(client, operation_id, deadline)
+            if started is None or started[1].lifecycle is not OperationLifecycle.TERMINAL:
+                raise
+            return {
+                "outcome": "reply",
+                "start": _start_of_started(started[1]),
+                "completion": _settled_completion(client, binding, started, deadline),
+            }
     else:
         reply = _control_cancel_or_detach(client, action, operation_id, args, deadline)
     return {"outcome": "reply", "reply": public_value(reply)}

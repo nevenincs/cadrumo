@@ -18,8 +18,10 @@ errors:
       Állítsd be a környezeti változót a helyes jelszóra.
     auth_auth_certificate_pre_expiry: A digitális tanúsítvány hamarosan lejár. A megszakítások
       elkerülése érdekében újítsd meg, mielőtt lejárna.
-    auth_auth_clave_movil_clave_movil_approval_timeout: A Cl@ve-hitelesítés nem fejeződött
-      be időben. Hagyd jóvá a kérést az eszközödön, és próbáld újra.
+    auth_auth_clave_movil_clave_movil_approval_timeout: 'A Cl@ve Móvil jóváhagyása
+      nem érkezett meg időben a telefonon, ezért az AEAT-bejelentkezés nem fejeződött
+      be. A lekérdezést vagy a bejelentkezést újra megpróbálhatod: hagyd jóvá az új
+      kérést a Cl@ve alkalmazásban, amikor megérkezik.'
     auth_auth_clave_movil_clave_movil_configuration: A szükséges Cl@ve Móvil beállítások
       hiányoznak vagy hibásak. Tekintsd át a Cl@ve konfigurációt.
     auth_auth_configuration: A szükséges hitelesítési beállítások hiányoznak vagy

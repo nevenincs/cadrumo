@@ -29,8 +29,10 @@ adapters:
       errors:
         already_active: A Cl@ve Móvil már aktív munkamenettel rendelkezik; hitelesítés
           előtt hívd meg a ClaveMovilAuthProvider.close() metódust.
-        approval_timeout: A Cl@ve Móvil böngészős hitelesítés nem fejeződött be a
-          beállított időkorláton belül.
+        approval_timeout: 'A Cl@ve Móvil jóváhagyása nem érkezett meg időben a telefonon,
+          ezért az AEAT-bejelentkezés nem fejeződött be. A lekérdezést vagy a bejelentkezést
+          újra megpróbálhatod: hagyd jóvá az új kérést a Cl@ve alkalmazásban, amikor
+          megérkezik.'
         desktop_unavailable: 'Nem érhető el interaktív asztal. A QR-kódos böngésző
           nem indult el. Nyisd meg ezt a hivatkozást a böngésződben: %{authentication_url}'
         dni_nie_not_set: A CADRUMO_CLAVE_MOVIL_DNI_NIE nincs beállítva; hitelesítés

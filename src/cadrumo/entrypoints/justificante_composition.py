@@ -36,6 +36,7 @@ from ..adapters.persistence.storage.runtime_repository import secure_object_repo
 from ..application.auth.certificate_secret_backend import CertificateSecretBackendFactory
 from ..application.auth.operator_scope_ports import OperatorScopePorts
 from ..application.auth.session_types import AeatSession
+from ..application.calculations.observations_repository import ObservationSourceKind
 from ..application.live.expedientes_ports import ExpedientesDeclaration
 from ..application.live.filed_data_ports import FiledEffectGuard
 from ..application.live.filed_observation_ports import FiledObservationProtocol
@@ -43,6 +44,7 @@ from ..application.live.justificante import (
     JustificanteCaptureSnapshot,
     JustificanteCaptureSnapshotRepository,
     JustificanteCaptureSnapshotService,
+    derive_justificante_capture_snapshot_id,
 )
 from ..application.live.justificante_ports import (
     CapturedJustificante,
@@ -52,10 +54,12 @@ from ..application.live.justificante_ports import (
     JustificanteRegistrationPorts,
 )
 from ..application.live.session import SessionWriteReporter, active_verified_session
+from ..application.modelo.filing_record_import_justificante import HeldJustificante, HeldJustificanteCustody
 from ..application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.errors.hierarchy import InternalInvariantError
+from ..core.time.clock import now
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.justificante.schema import Justificante
 
@@ -226,6 +230,62 @@ def build_justificante_capture_service(bucket_id: str) -> JustificanteCaptureSna
         bucket_id=bucket_id,
         repository=JustificanteCaptureSnapshotRepository(persistence=_SnapshotPersistence(bucket_id=bucket_id)),
     )
+
+
+class _HeldJustificanteCustody:
+    """Keep a receipt brought as a local PDF as a held-receipt capture plus its parsed metadata."""
+
+    def __init__(self, *, bucket_id: str) -> None:
+        self._persistence = _SnapshotPersistence(bucket_id=bucket_id)
+        self._service = JustificanteCaptureSnapshotService(
+            bucket_id=bucket_id,
+            repository=JustificanteCaptureSnapshotRepository(persistence=self._persistence),
+        )
+        self._metadata = JustificanteRepository(
+            bucket_id=bucket_id, objects=secure_object_repository_for_bucket(bucket_id)
+        )
+
+    def keep(self, receipt: HeldJustificante, /) -> bool:
+        justificante = receipt.justificante
+        digest = justificante.source_pdf_sha256
+        # A receipt a person brings carries the same provenance as one imported
+        # through the held-receipt door: AEAT's Sede issued it, nothing here read it there.
+        source_kind = ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+        snapshot_id = derive_justificante_capture_snapshot_id(
+            modelo=justificante.modelo,
+            filing_year=justificante.period.filing_year,
+            period=justificante.period,
+            pdf_sha256=digest,
+            source_kind=source_kind,
+        )
+        written = False
+        if not self._persistence.exists(snapshot_id):
+            self._service.capture(
+                modelo=justificante.modelo,
+                filing_year=justificante.period.filing_year,
+                period=justificante.period,
+                expediente_id=None,
+                csv=justificante.csv,
+                pdf_bytes=receipt.pdf_bytes,
+                pdf_sha256=digest,
+                captured_at=now(),
+                source_kind=source_kind,
+            )
+            written = True
+        stored = self._metadata.load(justificante.csv)
+        if stored is None or stored.source_pdf_sha256 != digest:
+            self._metadata.save(justificante)
+            written = True
+        return written
+
+
+def build_held_justificante_custody(bucket_id: str, operation: PinnedAuthorityOperation) -> HeldJustificanteCustody:
+    """Bind held-receipt custody to one profile's secure object store.
+
+    ``operation`` is the import's pinned authority; receipt custody reads none of it.
+    """
+    del operation
+    return _HeldJustificanteCustody(bucket_id=bucket_id)
 
 
 def build_justificante_registration_ports(operation: PinnedAuthorityOperation) -> JustificanteRegistrationPorts:

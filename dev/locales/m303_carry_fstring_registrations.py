@@ -40,6 +40,7 @@ def m303_carry_error_registration() -> FStringKeyRegistration:
             "non_target_modelo_envelope",
             "official_disposition_header_disagreement",
             "official_header_required",
+            "operator_disposition_required",
             "registry_resolution_unavailable",
             "registry_scope_invalid",
             "result_casilla_required",

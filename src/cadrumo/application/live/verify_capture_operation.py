@@ -265,6 +265,7 @@ def build_verify_capture_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=_definition_id(surface),
         request_type=VerifyCaptureRequest,
         result_type=VerifyCaptureOperationReport,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -52,7 +53,12 @@ from .external_import_actions import (
     ExternalFilingImportResult,
     import_external_filing_evidence,
 )
-from .filed_record_source import FiledRecordSource, read_filed_record_source, replayed_filing_instance_evidence
+from .filed_record_source import (
+    FiledRecordSource,
+    head_filing_instance_evidence,
+    import_filing_instance_evidence,
+    read_filed_record_source,
+)
 from .filing_chain_reconciliation import (
     FilingReconciliationOutcome,
 )
@@ -63,12 +69,14 @@ from .filing_record_import_contracts import (
     ModeloFilingRecordImportReconciliationProjection,
     ModeloFilingRecordImportRequest,
 )
+from .filing_record_import_justificante import HeldJustificanteCustodyFactory
 from .filing_record_list_contracts import ModeloFilingRecordListEntryProjection
 from .work_address_errors import ModeloWorkRegistryYearMismatchError
 from .work_addressing import law_selected_revision_for_work_target
 from .work_lifecycle import ActiveWorkUnitUse, require_active_work_unit
 
 if TYPE_CHECKING:
+    from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
 
@@ -195,10 +203,14 @@ class ModeloFilingRecordImportExecutor:
         self,
         ports_factory: CalculationActionPortsFactory,
         *,
+        justificante_custody_factory: HeldJustificanteCustodyFactory,
+        attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
         execution_caller_reader: OperationExecutionCallerReader | None = None,
     ) -> None:
-        """Retain the per-profile application capabilities and the session host's caller reader."""
+        """Retain the per-profile capabilities, receipt custody, attestation store and the caller reader."""
         self._ports_factory = ports_factory
+        self._justificante_custody_factory = justificante_custody_factory
+        self._attachment_store_factory = attachment_store_factory
         self._execution_caller_reader = execution_caller_reader
 
     async def execute(
@@ -251,9 +263,16 @@ class ModeloFilingRecordImportExecutor:
                 ports=ports,
                 expected_tax_id=expected_tax_id,
                 source=source,
-                filing_instance_evidence=replayed_filing_instance_evidence(
+                filing_instance_evidence=import_filing_instance_evidence(
                     work_unit,
-                    calculation_repository=ports.calculation_repository,
+                    headers=source.headers,
+                    supplied=payload.ordinary_m303_filing_evidence,
+                    replayed=head_filing_instance_evidence(
+                        work_unit,
+                        calculation_repository=ports.calculation_repository,
+                        operation=context.authority_operation,
+                    ),
+                    attachment_store_factory=self._attachment_store_factory,
                     operation=context.authority_operation,
                 ),
             )
@@ -268,6 +287,11 @@ class ModeloFilingRecordImportExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             ports = prepared.ports
             source = prepared.source
+            # The receipt is kept before the record that names it, which the
+            # import binds only to a receipt already in custody.
+            receipt_written = source.justificante is not None and self._justificante_custody_factory(
+                profile_id, context.authority_operation
+            ).keep(source.justificante)
             imported = import_external_filing_evidence(
                 work_unit_id=payload.work_unit_id,
                 casilla_values=source.casilla_values,
@@ -294,8 +318,8 @@ class ModeloFilingRecordImportExecutor:
                 expected_work_unit_id=payload.work_unit_id,
                 request=payload,
             )
-            local_write_performed = imported.reconciliation.outcome is not FilingReconciliationOutcome.ALREADY_RECORDED
-            return projection, local_write_performed
+            recorded = imported.reconciliation.outcome is not FilingReconciliationOutcome.ALREADY_RECORDED
+            return projection, recorded or receipt_written
 
         await context.events.phase(_PHASES[1])
         async with context.cancellation.irreversible_section():
@@ -319,6 +343,8 @@ class ModeloFilingRecordImportExecutor:
 def build_modelo_filing_record_import_definition(
     ports_factory: CalculationActionPortsFactory,
     *,
+    justificante_custody_factory: HeldJustificanteCustodyFactory,
+    attachment_store_factory: Callable[[str], AttachmentStoreProtocol],
     execution_caller_reader: OperationExecutionCallerReader | None = None,
 ) -> OperationDefinition:
     """Declare an interrupt-on-restart import with confidential request custody."""
@@ -332,7 +358,10 @@ def build_modelo_filing_record_import_definition(
             request_type=ModeloFilingRecordImportRequest,
             executor_type=ModeloFilingRecordImportExecutor,
             build=lambda: ModeloFilingRecordImportExecutor(
-                ports_factory, execution_caller_reader=execution_caller_reader
+                ports_factory,
+                justificante_custody_factory=justificante_custody_factory,
+                attachment_store_factory=attachment_store_factory,
+                execution_caller_reader=execution_caller_reader,
             ),
         ),
         phase_codes=_PHASES,

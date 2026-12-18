@@ -213,6 +213,7 @@ def build_verify_list_definition(persistence_factory: VerifyObservationPersisten
     """Declare encrypted exact-profile verify history with bounded output."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=VERIFY_LIST_DEFINITION_ID,
         request_type=VerifyListRequest,
         result_type=VerifyListOperationReport,
@@ -227,6 +228,7 @@ def build_verify_view_definition(persistence_factory: VerifyObservationPersisten
     """Declare exact-profile detail lookup without releasing raw evidence locator."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=VERIFY_VIEW_DEFINITION_ID,
         request_type=VerifyViewRequest,
         result_type=VerifyViewOperationReport,
@@ -241,6 +243,7 @@ def build_verify_latest_definition(persistence_factory: VerifyObservationPersist
     """Declare exact-profile latest verify observation with a stable empty state."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=VERIFY_LATEST_DEFINITION_ID,
         request_type=VerifyLatestRequest,
         result_type=VerifyLatestOperationReport,

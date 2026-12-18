@@ -517,6 +517,31 @@ fn a_contract_must_reproduce_its_own_digest() {
 }
 
 #[test]
+fn a_contract_that_may_sign_in_to_aeat_reproduces_the_digest_python_gives_it() {
+    // The product's contract owner digests the view contract with every
+    // sign-in provider declared to this value.
+    const SIGNING_DIGEST: &str = "6406900fb7e50d62a073c41725e483b21ba618f896b88918a29d0328a2f8822b";
+    let view: Value = serde_json::from_str(VIEW_CONTRACT).unwrap();
+    let mut signing = view.clone();
+    signing["aeat_sign_in"] = json!(["clave_movil", "certificate", "clave_permanente"]);
+    signing["definition_contract_digest"] = json!(SIGNING_DIGEST);
+    assert!(contract(&signing).is_ok());
+    // The member is part of the digest: the view's own digest no longer reproduces.
+    let mut undigested = signing.clone();
+    undigested["definition_contract_digest"] = view["definition_contract_digest"].clone();
+    assert!(contract(&undigested).is_err());
+    // Leaving it out is a contract that never signs in, so the signing digest fails.
+    let mut omitted = signing.as_object().unwrap().clone();
+    omitted.remove("aeat_sign_in");
+    assert!(contract(&Value::Object(omitted)).is_err());
+    for malformed in [json!([]), json!(["clave_movil", 1]), json!("clave_movil")] {
+        let mut refused = signing.clone();
+        refused["aeat_sign_in"] = malformed;
+        assert!(contract(&refused).is_err());
+    }
+}
+
+#[test]
 fn instants_are_spelled_as_python_and_the_wire_spell_them() {
     assert_eq!(
         utc_isoformat("2026-10-24T10:05:00.123Z").as_deref(),

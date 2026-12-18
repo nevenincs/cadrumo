@@ -121,8 +121,8 @@ def test_request_requires_sorted_unique_values_and_action_specific_shape() -> No
             casilla_values=(value,),
             reason="clear cannot carry values",
         )
-    with pytest.raises(ValidationError):
-        ModeloLocalObservationCasillaValue(casilla_id="base_imponible", value="125.000")
+    # The registry, not the wire, types a value by the casilla's data type.
+    assert ModeloLocalObservationCasillaValue(casilla_id="base_imponible", value="text value").value == "text value"
 
 
 def test_access_is_bound_to_the_submitted_period_and_requires_commit() -> None:

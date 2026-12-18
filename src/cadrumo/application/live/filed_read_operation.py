@@ -330,6 +330,7 @@ def build_filed_list_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=FILED_LIST_DEFINITION_ID,
         request_type=FiledListRequest,
         result_type=FiledListOperationReport,
@@ -355,6 +356,7 @@ def build_filed_discover_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=FILED_DISCOVER_DEFINITION_ID,
         request_type=FiledDiscoverRequest,
         result_type=FiledHistoryDiscoveryReport,

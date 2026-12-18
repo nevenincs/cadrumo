@@ -366,6 +366,9 @@ application:
         official_header_required: L'evidència oficial d'arrossegament del Model 303
           ha de portar exactament una capçalera d'origen {header_key}; l'evidència
           {source_kind} no en porta cap.
+        operator_disposition_required: La teva anotació a mà del Model 303 no indica
+          què va fer la declaració amb el resultat (ingrés, compensació o devolució),
+          així que no es pot arrossegar; l'evidència porta {source_kind}.
         registry_resolution_unavailable: Les definicions dels models no han pogut
           resoldre la correspondència de traspàs del Model {modelo} per a l'exercici
           {filing_year}, període {period}.
@@ -385,8 +388,8 @@ application:
           {derived_generated}. Només el contribuent pot decidir quins imports es van
           presentar; no hi ha recuperació automàtica segura.
         unsupported_provenance: La normalització de l'arrossegament del Model 303
-          només admet evidència oficial de l'AEAT o una presentació local de l'aplicació;
-          l'evidència porta {source_kind}.
+          només admet evidència oficial de l'AEAT, una presentació local de l'aplicació
+          o la teva anotació a mà de la declaració; l'evidència porta {source_kind}.
     maritime_exemption:
       errors:
         art_7p_inputs_required: S'aplica l'exempció de l'art. 7.p), de manera que
@@ -3428,6 +3431,17 @@ application:
         l'AEAT, perquè només el fitxer indica el tipus de declaració; un full de caselles
         no ho indica. Importa el fitxer presentat o indica les xifres presentades
         al camp protegit casilla_values sense fer servir --file.
+      external_import_joint_return_contradicts_file: 'La resposta sobre l''autoliquidació
+        conjunta que has donat contradiu la que indica el Model {modelo} ({period})
+        presentat, així que no s''ha registrat res. Omet la resposta: el fitxer presentat
+        ja la indica.'
+      external_import_justificante_boxes_unreadable: S'ha llegit el justificant, però
+        les seves pàgines de declaració no han donat les caselles presentades del
+        Model {modelo} ({period}), així que no s'ha registrat res. Importa el fitxer
+        presentat a l'AEAT o indica les xifres presentades a casilla_values.
+      external_import_justificante_evidence_kind: Un justificant en PDF només s'importa
+        amb evidence_kind aeat_justificante_pdf, no com a {evidence_kind}, així que
+        no s'ha registrat res.
       external_import_justificante_mismatch: El justificant proporcionat no coincideix
         amb el model %{modelo}, exercici %{filing_year}, període %{period}.
       external_import_justificante_missing: L’evidència (%{evidence_kind}) de la presentació
@@ -3437,6 +3451,9 @@ application:
         de l’objecte JSON, o obtén el justificant amb `aeat app live justificante
         pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el CSV
         com a identificador de l’evidència.
+      external_import_justificante_reference_not_csv: La referència de l'evidència
+        ha de ser el CSV imprès al justificant, així que no s'ha registrat res. Copia
+        el CSV del justificant a evidence_reference_id.
       external_import_m303_filing_evidence_required: La importació externa del model
         303 requereix evidència tipada completa de la instància de declaració i no
         la pot inferir dels valors de caselles.
@@ -3464,6 +3481,9 @@ application:
       external_import_source_revision_mismatch: La versió indicada a l'autoliquidació
         presentada fora de Cadrumo no és la que la teva declaració existent té assignada
         per a aquest model i període.
+      external_import_source_unreadable: No s'ha pogut llegir el fitxer ({reason}),
+        així que no s'ha registrat res. Aporta el justificant en PDF de l'AEAT, el
+        fitxer presentat a l'AEAT o un full de caselles.
       external_import_source_work_unit_ambiguous: Hi ha més d'una declaració activa
         per a aquest model, exercici i període, de manera que no es pot determinar
         a quina correspon la importació.
@@ -3646,6 +3666,19 @@ application:
         unsupported_period: aquest període no es pot comprovar amb el Llibre
       local_observation_actor_blank: Una correcció manual d'una observació ha d'indicar
         qui la registra.
+      local_observation_casilla_refusal:
+        ambiguous: 'números impresos que corresponen a més d''una casella, així que
+          envia l''identificador de la casella: %{casillas}'
+        decides_disposition: 'calen per saber si la declaració va ingressar, compensar
+          o demanar la devolució del resultat: %{casillas}'
+        invalid_text: 'tenen un text que aquest model no admet: %{casillas}'
+        malformed: 'no són referències de casella: %{casillas}'
+        not_amount: 'necessiten un import amb dos decimals com a màxim: %{casillas}'
+        repeated: 'indicades més d''una vegada per a la mateixa casella: %{casillas}'
+        unknown: 'no figuren en aquest model: %{casillas}'
+        unsupported_type: 'no es poden anotar a mà (el seu tipus entre parèntesis):
+          %{casillas}'
+      local_observation_casillas_refused: No s'ha desat res. %{refused_casillas}.
       local_observation_override_missing: El model %{modelo} %{period} %{filing_year}
         no té cap correcció manual teva per eliminar.
       local_observation_reason_blank: Una correcció manual d'una observació n'ha d'indicar
@@ -4213,6 +4246,11 @@ application:
       cross_period_operator_declared_suppression: El model %{source_modelo} de %{source_filing_year},
         període %{source_period}, no es fa servir aquí perquè vas indicar que la teva
         activitat va començar el %{activity_start_date}.
+      cross_period_operator_hand_observation:
+        message: 'Les dades del model %{source_modelo} de %{source_filing_year}, període
+          %{source_period}, són les que vas registrar a mà: compten com la teva declaració
+          d''aquella autoliquidació, no com un justificant de l''AEAT. Conserva aquella
+          declaració anterior com a justificant.'
       cross_period_zero_value_previous_filing: El model %{source_modelo} de %{source_filing_year},
         període %{source_period}, ha traslladat un zero a aquesta declaració (model
         %{target_modelo} de %{target_filing_year}, període %{target_period}). Comprova

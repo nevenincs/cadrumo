@@ -25,6 +25,7 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....core.period import Period
+from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.filing_record import (
@@ -59,6 +60,7 @@ from ..filing_record_import_contracts import (
     ModeloFilingRecordImportReconciliationProjection,
     ModeloFilingRecordImportRequest,
 )
+from ..filing_record_import_justificante import HeldJustificanteCustody
 from ..filing_record_import_operation import (
     build_modelo_filing_record_import_definition,
     build_modelo_filing_record_import_registration,
@@ -255,10 +257,20 @@ def test_request_is_secure_immutable_and_requires_one_canonical_input() -> None:
         )
 
 
+def _no_receipt_custody(_bucket_id: str, _operation: PinnedAuthorityOperation) -> HeldJustificanteCustody:
+    raise AssertionError("an import without a justificante PDF keeps no receipt")
+
+
+def _no_attachment_store(_bucket_id: str) -> AttachmentStoreProtocol:
+    raise AssertionError("an import whose filing answers are settled opens no attestation store")
+
+
 def test_secure_request_definition_and_commit_access_are_exact_profile() -> None:
     work_units = _WorkUnits((_unit(),))
     operation, factory = _ports_factory(work_units)
-    definition = build_modelo_filing_record_import_definition(factory)
+    definition = build_modelo_filing_record_import_definition(
+        factory, justificante_custody_factory=_no_receipt_custody, attachment_store_factory=_no_attachment_store
+    )
     registration = build_modelo_filing_record_import_registration(definition, factory)
     registry = OperationRegistry(definitions=(definition,), public_registrations=(registration,))
     request = _request()
@@ -414,7 +426,7 @@ def test_executor_parses_source_before_commit_and_guards_source_and_receipt_writ
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(operation_module, "read_filed_record_source", read_source)
-    monkeypatch.setattr(operation_module, "replayed_filing_instance_evidence", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(operation_module, "import_filing_instance_evidence", lambda *_args, **_kwargs: None)
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(
         operation_module,
@@ -447,7 +459,9 @@ def test_executor_parses_source_before_commit_and_guards_source_and_receipt_writ
             stored.append(operand)
             return "d" * 64
 
-    definition = build_modelo_filing_record_import_definition(factory)
+    definition = build_modelo_filing_record_import_definition(
+        factory, justificante_custody_factory=_no_receipt_custody, attachment_store_factory=_no_attachment_store
+    )
     request = _request(source_path="C:/private/evidence.xlsx")
     context = SimpleNamespace(
         authority_operation=operation,

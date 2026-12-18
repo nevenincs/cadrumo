@@ -17,6 +17,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
+from ...core.auth_provider import AuthProviderKind
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.hashing import canonical_json_bytes
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -29,6 +30,7 @@ from ...core.operations import (
     OperationEffect,
     profile_operation_subject,
 )
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from ...core.time.clock import now
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
@@ -426,7 +428,10 @@ def build_censal_preview_operation_definition(
             executor_type=CensalPreviewOperationExecutor,
             build=build,
         ),
-        phase_codes=_CENSAL_PREVIEW_PHASES,
+        # The remote read reuses any session it can prove and otherwise signs in
+        # with the configured provider, exactly as a live read does.
+        phase_codes=(*_CENSAL_PREVIEW_PHASES, AEAT_SIGN_IN_PHASE_CODE),
+        aeat_sign_in=frozenset(AuthProviderKind),
         interaction_kinds=frozenset(),
         capabilities=OperationCapabilities(
             durability=OperationDurability.RECORDED,

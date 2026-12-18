@@ -18,8 +18,10 @@ errors:
       Define la variable de entorno con la contraseña correcta.
     auth_auth_certificate_pre_expiry: El certificado digital está a punto de caducar.
       Renuévalo antes de que expire para evitar interrupciones.
-    auth_auth_clave_movil_clave_movil_approval_timeout: La autenticación Cl@ve no
-      se completó a tiempo. Aprueba la solicitud en tu dispositivo y vuelve a intentarlo.
+    auth_auth_clave_movil_clave_movil_approval_timeout: 'No se recibió a tiempo la
+      aprobación de Cl@ve Móvil en el teléfono, así que el inicio de sesión en la
+      AEAT no se completó. Puedes volver a intentar la lectura o el inicio de sesión:
+      aprueba la nueva solicitud en la app Cl@ve cuando llegue.'
     auth_auth_clave_movil_clave_movil_configuration: Faltan ajustes obligatorios de
       Cl@ve Móvil o son incorrectos. Revisa la configuración de Cl@ve.
     auth_auth_configuration: Faltan ajustes de autenticación obligatorios o son incorrectos.

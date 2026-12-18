@@ -284,7 +284,7 @@ def _local_refusal(call: object) -> ModeloLocalObservationError:
 
 @pytest.mark.parametrize(
     "casilla_values",
-    [{}, {"not a casilla": Decimal(1)}, {"0001": "1"}, {"9999": Decimal(1)}],
+    [{}, {"not a casilla": Decimal(1)}, {"0001": "one"}, {"9999": Decimal(1)}],
     ids=["no_values", "malformed_id", "not_decimal", "undeclared"],
 )
 def test_stated_casillas_the_registry_refuses_are_the_operators_decision(casilla_values: dict[str, object]) -> None:

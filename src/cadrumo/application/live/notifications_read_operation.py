@@ -317,6 +317,7 @@ def build_notifications_list_definition(ports_factory: NotificationsPortsFactory
     """Declare an exact-profile local notifications snapshot inventory."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=NOTIFICATIONS_LIST_DEFINITION_ID,
         request_type=NotificationsListRequest,
         result_type=NotificationsListOperationReport,
@@ -334,6 +335,7 @@ def build_notifications_show_definition(ports_factory: NotificationsPortsFactory
     """Declare an exact-profile local notifications snapshot detail view."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=NOTIFICATIONS_SHOW_DEFINITION_ID,
         request_type=NotificationsShowRequest,
         result_type=NotificationsShowOperationReport,
@@ -348,6 +350,7 @@ def build_notifications_latest_definition(ports_factory: NotificationsPortsFacto
     """Declare an exact-profile local latest-snapshot lookup."""
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
         definition_id=NOTIFICATIONS_LATEST_DEFINITION_ID,
         request_type=NotificationsLatestRequest,
         result_type=NotificationsLatestOperationReport,

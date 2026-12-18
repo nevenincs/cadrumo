@@ -7805,7 +7805,13 @@ mcp:
         hiba: azt mondja, hogy a hatás nem ismert, és az unknown_outcome tagja megmondja,
         hogyan olvasd ki a történteket. Ne ismételj meg egy ilyen választ adó hívást,
         hacsak nem tartalmazott idempotency_key-t, és akkor is csak ugyanazzal a kulccsal
-        ismételd meg'
+        ismételd meg. Az az aeat_sign_in-t felsoroló szerződésű művelet a profil munkamenetével
+        olvassa az AEAT-ot: újrahasznál minden AEAT-munkamenetet, amelyet igazolni
+        tud, máskülönben a profilban beállított szolgáltatóval jelentkezik be, amely
+        a felsoroltak egyike. A clave_movil bejelentkezést a személynek a telefonján
+        kell jóváhagynia, ezért szólj neki, mielőtt elindítod; amíg a bejelentkezés
+        várakozik, a művelet phase_code értéke aeat.sign-in. Az aeat_sign_in nélküli
+        művelet soha nem jelentkezik be az AEAT-ba'
       title: Művelet futtatása
     observe:
       argument:
@@ -11054,6 +11060,15 @@ operation:
                   mielőtt módosítási alapot elfogadna.'
               FilingDeclarationKind:
                 summary: Egy bevallás jogi fajtája egy időszak láncában.
+              ModeloWorkCalculateOrdinaryM303EvidenceRequestV2:
+                summary: 'Az operátor által készített rendes M303-adatok, amelyeket
+                  csak a kérés biztonságos őrzésén keresztül fogadunk el.
+
+
+                  A közös bevallásra vonatkozó választást minden időszakban megkérdezzük.
+                  A Modelo 390 igazolás-párját csak az év utolsó elszámolási időszakában
+                  kell megadni, minden más időszakban elutasítjuk; ezt a szabályt
+                  a végrehajtó alkalmazza.'
         list:
           description: Listázza a rögzített beadásaidat, mindet vagy egy nyomtatványét.
           name: Beadások

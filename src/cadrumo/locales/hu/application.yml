@@ -360,6 +360,9 @@ application:
         official_header_required: A hivatalos Modelo 303 átviteli bizonyítéknak pontosan
           egy {header_key} forrásfejlécet kell tartalmaznia; a(z) {source_kind} bizonyíték
           egyet sem tartalmaz.
+        operator_disposition_required: 'A Modelo 303 kézi rögzítésed nem mondja meg,
+          mit tett a bevallás az eredményével (befizetés, beszámítás vagy visszatérítés),
+          ezért nem vihető át; a bizonyíték ezt tartalmazza: {source_kind}.'
         registry_resolution_unavailable: A nyomtatványdefiníciók nem tudták feloldani
           a Modelo {modelo} áthozatali leképezését a(z) {filing_year}. adóév {period}
           időszakára.
@@ -379,8 +382,8 @@ application:
           levezetésnek ({derived_generated}). Csak az adózó döntheti el, mely összegeket
           nyújtották be; nincs biztonságos automatikus helyreállítás.
         unsupported_provenance: 'A Modelo 303 átvitel normalizálása csak hivatalos
-          AEAT-bizonyítékot vagy helyi alkalmazásbeli benyújtást fogad el; a bizonyíték
-          ezt tartalmazza: {source_kind}.'
+          AEAT-bizonyítékot, helyi alkalmazásbeli benyújtást vagy a bevallás kézi
+          rögzítését fogadja el; a bizonyíték ezt tartalmazza: {source_kind}.'
     maritime_exemption:
       errors:
         art_7p_inputs_required: A 7.p) cikk szerinti mentesség alkalmazandó, ezért
@@ -3384,6 +3387,17 @@ application:
         meg a bevallás típusát; egy mezőtáblázat nem. Importáld a benyújtott fájlt,
         vagy add meg a benyújtott összegeket a védett casilla_values mezőben, a --file
         kapcsoló nélkül.
+      external_import_joint_return_contradicts_file: 'Az együttes bevallásra adott
+        válaszod ellentmond annak, amit a benyújtott {modelo}-es nyomtatvány ({period})
+        feltüntet, ezért semmi sem lett rögzítve. Hagyd el a választ: a benyújtott
+        fájl már tartalmazza.'
+      external_import_justificante_boxes_unreadable: Az igazolás beolvasása sikerült,
+        de a bevallási oldalaiból nem olvashatók ki a {modelo}-es nyomtatvány ({period})
+        benyújtott mezői, ezért semmi sem lett rögzítve. Importáld az AEAT-nak benyújtott
+        fájlt, vagy add meg a benyújtott összegeket a casilla_values mezőben.
+      external_import_justificante_evidence_kind: Egy PDF-igazolás csak aeat_justificante_pdf
+        evidence_kind értékkel importálható, {evidence_kind} értékkel nem, ezért semmi
+        sem lett rögzítve.
       external_import_justificante_mismatch: A megadott igazolás nem egyezik a Modelo
         %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási évvel és a(z) %{period}
         időszakkal.
@@ -3394,6 +3408,9 @@ application:
         vagy töltsd le az igazolást az `aeat app live justificante pull --modelo MODELO
         --year YEAR --period PERIOD` paranccsal. Ezután használd a CSV-t a bizonyíték
         azonosítójaként.
+      external_import_justificante_reference_not_csv: A bizonyíték hivatkozásának
+        az igazoláson nyomtatott CSV-kódnak kell lennie, ezért semmi sem lett rögzítve.
+        Másold az igazolás CSV-kódját az evidence_reference_id mezőbe.
       external_import_m303_filing_evidence_required: A Modelo 303 külső importjához
         teljes, típusos bevallási bizonyíték szükséges; ez nem következtethető ki
         a mezőértékekből.
@@ -3419,6 +3436,9 @@ application:
       external_import_source_revision_mismatch: A Cadrumón kívül benyújtott bevalláson
         megnevezett változat nem az, amelyet a meglévő bevallásod tart nyilván az
         adott nyomtatványra és időszakra.
+      external_import_source_unreadable: A fájl nem olvasható ({reason}), ezért semmi
+        sem lett rögzítve. Add meg az AEAT PDF-igazolását, az AEAT-nak benyújtott
+        fájlt vagy egy mezőtáblázatot.
       external_import_source_work_unit_ambiguous: Az adott nyomtatványra, adóévre
         és időszakra több aktív bevallás is létezik, így az import nem rendelhető
         egyikhez sem.
@@ -3604,6 +3624,19 @@ application:
         unsupported_period: ez az időszak nem ellenőrizhető a Napló alapján
       local_observation_actor_blank: A megfigyelés kézi javításának meg kell neveznie
         a rögzítő személyt.
+      local_observation_casilla_refusal:
+        ambiguous: 'egynél több rovatot jelölő nyomtatott számok, ezért küldd inkább
+          a rovat azonosítóját: %{casillas}'
+        decides_disposition: 'ezek kellenek annak eldöntéséhez, hogy a bevallás befizette,
+          beszámította vagy visszaigényelte-e az eredményét: %{casillas}'
+        invalid_text: 'olyan szöveget tartalmaznak, amelyet ez a nyomtatvány nem fogad
+          el: %{casillas}'
+        malformed: 'nem rovathivatkozások: %{casillas}'
+        not_amount: 'legfeljebb két tizedesjegyű összeget kell megadni: %{casillas}'
+        repeated: 'ugyanarra a rovatra többször megadva: %{casillas}'
+        unknown: 'nem szerepelnek ezen a nyomtatványon: %{casillas}'
+        unsupported_type: 'kézzel nem rögzíthetők (típusuk zárójelben): %{casillas}'
+      local_observation_casillas_refused: Semmi sem lett rögzítve. %{refused_casillas}.
       local_observation_override_missing: A Modelo %{modelo} nyomtatvány %{period}
         %{filing_year} időszakában nincs az általad megadott, törölhető kézi javítás.
       local_observation_reason_blank: A kézi megfigyelés-felülírásnak meg kell adnia
@@ -4171,6 +4204,10 @@ application:
       cross_period_operator_declared_suppression: A Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) itt nincs felhasználva, mert azt adtad meg, hogy
         a tevékenységed %{activity_start_date} napon kezdődött.
+      cross_period_operator_hand_observation:
+        message: 'A Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
+          időszak) adatai a kézzel rögzített értékeid: ennek a bevallásnak a te nyilatkozataként
+          számítanak, nem AEAT-igazolásként. Őrizd meg a korábbi bevallást bizonyítékként.'
       cross_period_zero_value_previous_filing: A Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) nulla értéket vitt át ebbe a bevallásba (Modelo
         %{target_modelo}, %{target_filing_year}, %{target_period} időszak). Ellenőrizd,

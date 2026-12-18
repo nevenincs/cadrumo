@@ -14,6 +14,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.decimal.constants import ZERO
 from ...core.errors.hierarchy import CoreValidationError, TerminalPreconditionErrorMixin
 from ...core.modelo import Modelo
+from ...core.period import Period
 from ...core.result_disposition import ResultDisposition, result_disposition_is_refund
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.authority_artifact import AuthorityComponentCodecError
@@ -32,6 +34,11 @@ from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.runtime_graph import expression_casilla_refs
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_base import DateAxis
+from ...domain.iva.refund_eligibility import (
+    RedemeEnrolmentState,
+    RefundEligibilityOutcome,
+    refund_eligibility_for_period,
+)
 from ...domain.iva_compensation.filed_derivation import (
     CompensationCasillaDeclarations,
     M303CompensationAvailableDerivation,
@@ -294,9 +301,11 @@ def normalize_m303_carry_observation_envelope(
 
     Official AEAT evidence must contain exactly one registry-selected header.
     Local app evidence must carry the typed result determined at the filing
-    boundary.  Both paths converge here, where the result sign, supplied typed
-    projection, and the normalized available/generated pair are checked before
-    a later reader can treat the observation as carry evidence.
+    boundary, and an operator's hand record the disposition its own casillas
+    decided (:func:`operator_attested_m303_disposition`).  Every path converges
+    here, where the result sign, supplied typed projection, and the normalized
+    available/generated pair are checked before a later reader can treat the
+    observation as carry evidence.
     """
     if envelope.observation.modelo != form_for_role("iva.periodic", authority=operation):
         return envelope
@@ -447,6 +456,14 @@ def _resolve_result_disposition(
     if envelope.source_kind is ObservationSourceKind.APP_FILING:
         return _require_local_filing_disposition(envelope, supplied, header_projection, registry_mapping)
 
+    if envelope.source_kind is ObservationSourceKind.OPERATOR_MANUAL:
+        if supplied is None or supplied.provenance_kind != "operator_attested":
+            raise M303CarryIngressError(
+                translated_message=_translated_error("operator_disposition_required"),
+                context={"source_kind": envelope.source_kind},
+            )
+        return supplied
+
     raise M303CarryIngressError(
         translated_message=_translated_error("unsupported_provenance"),
         context={"source_kind": envelope.source_kind},
@@ -508,13 +525,7 @@ def _validate_disposition_result_sign(
             translated_message=_translated_error("result_casilla_required"),
             context={"casilla_id": casilla_ids["result"]},
         )
-    token = _disposition_token(disposition, entries=registry_mapping)
-    compatible = (
-        (token in _mapping_tokens(registry_mapping, "sign.negative") and resultado < ZERO)
-        or (token in _mapping_tokens(registry_mapping, "sign.positive") and resultado > ZERO)
-        or (token in _mapping_tokens(registry_mapping, "sign.zero") and resultado == ZERO)
-    )
-    if not compatible:
+    if not _disposition_fits_result_sign(disposition, resultado, registry_mapping):
         raise M303CarryIngressError(
             translated_message=_translated_error("disposition_result_sign_incompatible"),
             context={"disposition": disposition, "resultado": str(resultado)},
@@ -527,6 +538,119 @@ def _validate_disposition_result_sign(
                 },
             ),
         )
+
+
+def _disposition_fits_result_sign(
+    disposition: ResultDisposition,
+    resultado: Decimal,
+    registry_mapping: Mapping[str, str],
+) -> bool:
+    """Whether the registry admits ``disposition`` for a result of ``resultado``'s sign."""
+    token = _disposition_token(disposition, entries=registry_mapping)
+    return (
+        (token in _mapping_tokens(registry_mapping, "sign.negative") and resultado < ZERO)
+        or (token in _mapping_tokens(registry_mapping, "sign.positive") and resultado > ZERO)
+        or (token in _mapping_tokens(registry_mapping, "sign.zero") and resultado == ZERO)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class OperatorDispositionGap:
+    """The casilla a hand-recorded Modelo 303 must state before its disposition can be decided."""
+
+    casilla_id: CasillaId
+
+
+def _is_carry_forward_only_quarter(observation: RegistryModeloObservation) -> bool:
+    """Whether the law leaves a negative result of this quarter nothing but compensación.
+
+    A quarterly filer is not inscribed in the Registro de devolución mensual,
+    whose members settle by the calendar month (RIVA art. 71.3), so outside the
+    year's last period LIVA art. 115 admits no refund and the credit carries.
+    """
+    period = Period.from_year_and_code(observation.filing_year, observation.period)
+    if not period.is_quarterly:
+        return False
+    eligibility = refund_eligibility_for_period(period=period, redeme=RedemeEnrolmentState.NOT_ENROLLED)
+    return eligibility.outcome is RefundEligibilityOutcome.CARRY_FORWARD_ONLY
+
+
+def operator_attested_m303_disposition(
+    observation: RegistryModeloObservation,
+    *,
+    replaced: ResultDispositionProjection | None,
+    operation: PinnedAuthorityOperation,
+) -> ResultDispositionProjection | OperatorDispositionGap:
+    """Decide a hand-recorded Modelo 303's disposition from its own casillas.
+
+    A hand record of a filed return is the operator's attestation of it, so it
+    carries the disposition the carry needs, marked ``operator_attested`` and
+    never promoted to header or filing evidence. The result casilla's sign
+    decides it: positive is an ingreso, zero a negativa. A negative result is a
+    compensación when the stated generated (or available) compensation shows the
+    credit carried, and a devolución when it shows none. Otherwise the
+    disposition of the record it replaces stands when its sign still fits, and
+    a non-final quarter can only carry. Anything else returns the one casilla
+    whose figure would decide it.
+
+    Core types:
+    :class:`~cadrumo.domain.calculations.registry.bindings.RegistryModeloObservation`.
+    """
+    registry_mapping = selected_registry_mapping(
+        modelo=observation.modelo,
+        filing_year=observation.filing_year,
+        period=observation.period,
+        operation=operation,
+    )
+    casilla_ids = _selected_casilla_ids(registry_mapping)
+    values = observation.casilla_values
+    resultado = values.get(casilla_ids["result"])
+    if resultado is None:
+        return OperatorDispositionGap(casilla_id=casilla_ids["result"])
+    locator = f"operator-observation:{observation.modelo}:{observation.filing_year}:{observation.period}"
+
+    def attested(disposition: ResultDisposition, basis: str) -> ResultDispositionProjection:
+        return ResultDispositionProjection(
+            disposition=disposition,
+            provenance_kind="operator_attested",
+            provenance_locator=f"{locator}:{basis}",
+        )
+
+    replaced_fits = replaced is not None and _disposition_fits_result_sign(
+        replaced.disposition, resultado, registry_mapping
+    )
+    if resultado >= ZERO:
+        if replaced is not None and replaced_fits:
+            return attested(replaced.disposition, "replaced_disposition")
+        return attested(ResultDisposition.INGRESO if resultado > ZERO else ResultDisposition.NEGATIVA, "result_sign")
+    generated = values.get(casilla_ids["generated"])
+    if generated is not None:
+        carried = generated > ZERO
+        return attested(ResultDisposition.COMPENSACION if carried else ResultDisposition.DEVOLUCION, "generated")
+    available = values.get(casilla_ids["available"])
+    if available is not None:
+        carried = available > values.get(casilla_ids["posterior"], ZERO)
+        return attested(ResultDisposition.COMPENSACION if carried else ResultDisposition.DEVOLUCION, "available")
+    if replaced is not None and replaced_fits:
+        return attested(replaced.disposition, "replaced_disposition")
+    if _is_carry_forward_only_quarter(observation):
+        return attested(ResultDisposition.COMPENSACION, "non_final_quarter")
+    return OperatorDispositionGap(casilla_id=casilla_ids["generated"])
+
+
+def m303_carry_derived_casilla_ids(
+    *, filing_year: int, period: str, operation: PinnedAuthorityOperation
+) -> frozenset[CasillaId]:
+    """The carry pair casillas the ingress derives itself for one M303 filing scope."""
+    casilla_ids = _selected_casilla_ids(
+        selected_registry_mapping(
+            modelo=form_for_role("iva.periodic", authority=operation),
+            filing_year=filing_year,
+            period=period,
+            operation=operation,
+        )
+    )
+    return frozenset((casilla_ids["available"], casilla_ids["generated"]))
 
 
 def _normalize_carry_observation(
@@ -761,8 +885,11 @@ def _spliced_carry_observations(
 
 __all__ = [
     "M303CarryIngressError",
+    "OperatorDispositionGap",
+    "m303_carry_derived_casilla_ids",
     "m303_declaration_type_header_key",
     "normalize_m303_carry_observation_envelope",
+    "operator_attested_m303_disposition",
     "resolve_available_compensation_formula_id",
     "validate_normalized_m303_carry_observation_envelope",
 ]

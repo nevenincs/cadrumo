@@ -18,8 +18,10 @@ errors:
       Set the environment variable to the correct password.
     auth_auth_certificate_pre_expiry: The digital certificate is about to expire.
       Renew it before it expires to avoid interruptions.
-    auth_auth_clave_movil_clave_movil_approval_timeout: Cl@ve authentication did not
-      complete in time. Approve the request on your device and try again.
+    auth_auth_clave_movil_clave_movil_approval_timeout: 'The Cl@ve Móvil approval
+      was not received on the phone in time, so the AEAT sign-in did not complete.
+      You can retry the read or the sign-in: approve the new request in the Cl@ve
+      app when it arrives.'
     auth_auth_clave_movil_clave_movil_configuration: Required Cl@ve Móvil settings
       are missing or malformed. Review the Cl@ve configuration.
     auth_auth_configuration: Required authentication settings are missing or malformed.

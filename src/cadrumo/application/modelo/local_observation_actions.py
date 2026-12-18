@@ -31,11 +31,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field, ValidationError
 
 from ...core.casilla_id import CasillaId, validated_casilla_id
+from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import now
@@ -44,13 +47,14 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.bindings import (
     CasillaObservation,
+    CasillaObservationValueKind,
     RegistryModeloObservation,
 )
 from ...domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_targets,
     casillas_by_id,
     format_noncanonical_casilla_reference,
-    undeclared_casilla_ids,
+    text_family_casilla_ids,
 )
 from ...domain.calculations.registry.errors import (
     RegistrySnapshotError,
@@ -59,12 +63,21 @@ from ...domain.calculations.registry.errors import (
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.schema import ModeloRevision
+from ...domain.calculations.registry.schema_scalars import validate_registry_text_scalar
+from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
+from ..calculations.m303_carry_ingress import (
+    OperatorDispositionGap,
+    m303_carry_derived_casilla_ids,
+    operator_attested_m303_disposition,
+)
 from ..calculations.observations_repository import (
     CalculationObservationRepositoryProtocol,
+    ObservationEnvelopePayload,
     ObservationOverride,
     ObservationSourceKind,
+    ResultDispositionProjection,
     member_observation_key,
 )
 from .filing_import_refusal_profiles import FilingImportRefusalCause
@@ -76,6 +89,8 @@ from .work_selection import ModeloWorkSelectionMode, ModeloWorkSelectorRequest, 
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.schema_form_layouts import FormLayoutDefinition
+    from .action_errors import ModeloLocalObservationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +128,7 @@ class ModeloLocalObservationResult(BaseModel):
     revision_id: RevisionId
     observation_key: str
     source_kind: ObservationSourceKind
-    casilla_values: dict[CasillaId, Decimal] = Field(min_length=1)
+    casilla_values: dict[CasillaId, Decimal | str] = Field(min_length=1)
     captured_at: datetime
     captured_by: str
     override: ObservationOverride
@@ -156,9 +171,19 @@ def record_operator_local_observation[CasillaKey](
 
     The observation is grounded against the law-determined
     :class:`ModeloRevision` for ``modelo`` / ``filing_year`` /
-    ``period``. Every supplied casilla id must be a canonical numeric
-    casilla declared by that revision; printed-number aliases and
-    unknown ids are refused before the observation store is touched.
+    ``period``. Every supplied key must be a casilla id declared by that
+    revision, or a printed number (including the revision's form-layout box
+    number) naming exactly one; each value is typed by the casilla's declared
+    data type. Every refused casilla is named in one refusal before the
+    observation store is touched. Any modelo is recordable this way, 303
+    included: the figure stays a local, non-official observation.
+
+    A hand-recorded Modelo 303 is the operator's attestation of that return,
+    so it carries the result disposition its own casillas decide and feeds the
+    next period's compensación and the annual partition as ``operator_manual``
+    evidence, never as official or justificante evidence. Restating some
+    casillas of a stored 303 keeps the rest of that record, so one corrected
+    figure never drops the carry; the carry pair itself is derived again.
 
     The persisted envelope uses ``source_kind="operator_manual"`` and carries
     the revision id as its stamp plus an :class:`ObservationOverride` naming
@@ -174,25 +199,38 @@ def record_operator_local_observation[CasillaKey](
     """
     captured_by, stated_reason = _required_audit_text(actor=actor, reason=reason)
     _require_period_year(filing_year=filing_year, period=period)
-    if modelo == form_for_role("iva.periodic", authority=operation):
-        raise local_observation_refusal(
-            FilingImportRefusalCause.OBSERVABLE_MODELO,
-            message="Modelo 303 observations require canonical filed or official evidence with a result disposition",
-            context={"modelo": modelo, "filing_year": filing_year, "period": period.registry_token},
-        )
     revision = _load_revision(modelo=modelo, filing_year=filing_year, period=period, operation=operation)
-    canonical_values = canonical_casilla_values(revision=revision, casilla_values=casilla_values)
+    canonical_values = canonical_casilla_values(
+        revision=revision,
+        casilla_values=casilla_values,
+        form_layout=operation.form_layout(modelo, revision.id),
+    )
     observations = _observation_rows(revision=revision, casilla_values=canonical_values)
+    captured_at = clock or now()
+    key = member_observation_key(modelo, period, member_nif)
+    repo = ports.observation_repository
+    replaced = repo.load_observation_layers(modelo, period, member_nif=member_nif).effective
+    carry_return = modelo == form_for_role("iva.periodic", authority=operation)
+    if carry_return:
+        observations = _restated_over_replaced(
+            observations,
+            replaced=replaced,
+            revision=revision,
+            derived=m303_carry_derived_casilla_ids(
+                filing_year=filing_year, period=period.registry_token, operation=operation
+            ),
+        )
     observation = RegistryModeloObservation(
         modelo=modelo,
         filing_year=filing_year,
         period=period.registry_token,
         observations=observations,
     )
-    captured_at = clock or now()
-    key = member_observation_key(modelo, period, member_nif)
-    repo = ports.observation_repository
-    replaced = repo.load_observation_layers(modelo, period, member_nif=member_nif).effective
+    result_disposition = (
+        _attested_disposition(observation, replaced=replaced, revision=revision, operation=operation)
+        if carry_return
+        else None
+    )
     override = ObservationOverride(
         actor=captured_by,
         reason=stated_reason,
@@ -216,6 +254,7 @@ def record_operator_local_observation[CasillaKey](
             "official_evidence": "false",
             "filing_record_created": "false",
         },
+        result_disposition=result_disposition,
         override=override,
         operation=operation,
     )
@@ -429,126 +468,222 @@ def _require_local_observation_values[CasillaKey](casilla_values: Mapping[Casill
         )
 
 
-def _canonicalize_local_observation_values[CasillaKey](
-    casilla_values: Mapping[CasillaKey, object],
-) -> tuple[dict[CasillaId, Decimal], list[str], list[str]]:
-    """Separate canonical Decimal rows from malformed input diagnostics."""
-    canonical: dict[CasillaId, Decimal] = {}
-    malformed: list[str] = []
-    non_decimal: list[str] = []
-    for key, value in casilla_values.items():
+class CasillaRefusalReason(StrEnum):
+    """Why one stated casilla was not recorded; each names its context entry and words."""
+
+    MALFORMED = "malformed"
+    UNKNOWN = "unknown"
+    AMBIGUOUS = "ambiguous"
+    REPEATED = "repeated"
+    NOT_AMOUNT = "not_amount"
+    INVALID_TEXT = "invalid_text"
+    UNSUPPORTED_TYPE = "unsupported_type"
+    DECIDES_DISPOSITION = "decides_disposition"
+
+
+_REFUSAL_WORDS_KEY = "application.modelo.errors.local_observation_casilla_refusal"
+_CASILLAS_REFUSED_KEY = "application.modelo.errors.local_observation_casillas_refused"
+# One context value stays well inside the public error-detail bound, which
+# drops an over-long entry whole; the rest of a long list is counted instead.
+_MAX_LISTED_TEXT = 1_500
+
+
+@dataclass(slots=True)
+class _CasillaFaults:
+    """Every stated casilla the revision refuses, grouped by reason in the order stated."""
+
+    by_reason: dict[CasillaRefusalReason, list[str]]
+
+    def add(self, reason: CasillaRefusalReason, item: str) -> None:
+        self.by_reason.setdefault(reason, []).append(item)
+
+    def raise_if_any(self, revision: ModeloRevision) -> None:
+        if self.by_reason:
+            raise self.refusal(revision)
+
+    def refusal(self, revision: ModeloRevision) -> ModeloLocalObservationError:
+        context: dict[str, object] = {"revision_id": revision.id}
+        sentences: list[str] = []
+        refused_count = 0
+        for reason in CasillaRefusalReason:
+            items = self.by_reason.get(reason)
+            if items is None:
+                continue
+            refused_count += len(items)
+            listed = _bounded_listing(items)
+            context[f"{reason.value}_casillas"] = listed
+            sentences.append(tr(f"{_REFUSAL_WORDS_KEY}.{reason.value}", casillas=listed))
+        context["refused_casilla_count"] = refused_count
+        context["refused_casillas"] = "; ".join(sentences)
+        return local_observation_refusal(
+            FilingImportRefusalCause.OBSERVED_CASILLAS,
+            translated_message=_CASILLAS_REFUSED_KEY,
+            context=context,
+        )
+
+
+def _bounded_listing(items: list[str]) -> str:
+    """Join ``items``, counting those past the bound rather than dropping the whole entry."""
+    listed: list[str] = []
+    length = 0
+    for item in items:
+        if listed and length + len(item) + 2 > _MAX_LISTED_TEXT:
+            break
+        listed.append(item[:_MAX_LISTED_TEXT])
+        length += len(item) + 2
+    omitted = len(items) - len(listed)
+    text = ", ".join(listed)
+    return text if not omitted else f"{text} (+{omitted})"
+
+
+def _resolve_casilla_id(
+    key: object,
+    *,
+    declared: Mapping[CasillaId, CasillaDefinition],
+    revision: ModeloRevision,
+    form_layout: FormLayoutDefinition | None,
+    faults: _CasillaFaults,
+) -> CasillaId | None:
+    """Return the canonical id ``key`` names: itself, or the one casilla its printed number names."""
+    try:
+        casilla_id = validated_casilla_id(key, surface="local observation casilla")
+    except ValueError:
+        faults.add(CasillaRefusalReason.MALFORMED, repr(key))
+        return None
+    if casilla_id in declared:
+        return casilla_id
+    targets = casilla_noncanonical_reference_targets(revision, casilla_id, form_layout)
+    if len(targets) == 1:
+        return targets[0]
+    if targets:
+        faults.add(CasillaRefusalReason.AMBIGUOUS, format_noncanonical_casilla_reference(casilla_id, targets))
+    else:
+        faults.add(CasillaRefusalReason.UNKNOWN, casilla_id)
+    return None
+
+
+def _typed_casilla_value(
+    stated: CasillaId,
+    casilla: CasillaDefinition,
+    value: object,
+    *,
+    faults: _CasillaFaults,
+) -> Decimal | str | None:
+    """Type ``value`` by the casilla's declared data type: an amount, or validated text."""
+    data_type = str(casilla.data_type)
+    if data_type in NUMERIC_CASILLA_DATA_TYPES:
+        amount = _decimal_amount(value)
+        if amount is None:
+            faults.add(CasillaRefusalReason.NOT_AMOUNT, stated)
+        return amount
+    if casilla.id in text_family_casilla_ids((casilla,)):
+        text = value if isinstance(value, str) else str(value) if isinstance(value, Decimal) else None
         try:
-            casilla_id = validated_casilla_id(key, surface="local observation casilla")
-        except ValueError:
-            malformed.append(repr(key))
-            continue
-        if isinstance(value, bool) or not isinstance(value, Decimal):
-            non_decimal.append(casilla_id)
-            continue
-        canonical[casilla_id] = value
-    return canonical, malformed, non_decimal
+            if text is None:
+                raise RegistryValidationError(f"{data_type} value must be text")
+            return validate_registry_text_scalar(data_type, text)
+        except (RegistryValidationError, ValidationError, TypeError, ValueError):
+            faults.add(CasillaRefusalReason.INVALID_TEXT, stated)
+            return None
+    faults.add(CasillaRefusalReason.UNSUPPORTED_TYPE, f"{stated} ({data_type})")
+    return None
 
 
-def _raise_local_observation_input_errors(
-    *,
-    revision: ModeloRevision,
-    malformed: list[str],
-    non_decimal: list[str],
-) -> None:
-    """Raise canonical boundary diagnostics in their original precedence."""
-    if malformed:
-        raise local_observation_refusal(
-            FilingImportRefusalCause.OBSERVED_CASILLAS,
-            translated_message="errors.error.error_modelos",
-            context={"casillas": ",".join(sorted(malformed)), "revision_id": revision.id},
-        )
-    if non_decimal:
-        raise local_observation_refusal(
-            FilingImportRefusalCause.OBSERVED_CASILLAS,
-            translated_message="errors.error.error_modelos",
-            context={"casillas": ",".join(sorted(non_decimal)), "revision_id": revision.id},
-        )
-
-
-def _raise_unknown_local_observation_casillas(
-    *,
-    revision: ModeloRevision,
-    canonical: Mapping[CasillaId, Decimal],
-) -> None:
-    """Reject undeclared ids and explain printed-number ambiguity."""
-    unknown = undeclared_casilla_ids(revision, canonical)
-    if not unknown:
-        return
-    noncanonical = {
-        casilla_id: targets
-        for casilla_id in unknown
-        if (targets := casilla_noncanonical_reference_targets(revision, casilla_id))
-    }
-    if noncanonical:
-        details = "; ".join(
-            format_noncanonical_casilla_reference(casilla_id, targets)
-            for casilla_id, targets in sorted(noncanonical.items())
-        )
-        raise local_observation_refusal(
-            FilingImportRefusalCause.OBSERVED_CASILLAS,
-            translated_message="errors.error.error_modelos",
-            context={
-                "casillas": ",".join(sorted(noncanonical)),
-                "revision_id": revision.id,
-                "noncanonical_reference_targets": details,
-            },
-        )
-    raise local_observation_refusal(
-        FilingImportRefusalCause.OBSERVED_CASILLAS,
-        translated_message="errors.error.error_modelos",
-        context={"casillas": ",".join(unknown), "revision_id": revision.id},
-    )
-
-
-def _raise_non_numeric_local_observation_casillas(
-    *,
-    revision: ModeloRevision,
-    canonical: Mapping[CasillaId, Decimal],
-) -> None:
-    """Reject canonical ids whose registry declaration is not numeric."""
-    declared = casillas_by_id(revision)
-    non_numeric = sorted(
-        casilla_id for casilla_id in canonical if declared[casilla_id].data_type not in NUMERIC_CASILLA_DATA_TYPES
-    )
-    if non_numeric:
-        raise local_observation_refusal(
-            FilingImportRefusalCause.OBSERVED_CASILLAS,
-            translated_message="errors.error.error_modelos",
-            context={"casillas": ",".join(non_numeric), "revision_id": revision.id},
-        )
+def _decimal_amount(value: object) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, Decimal):
+        return value if value.is_finite() else None
+    if isinstance(value, str):
+        return try_parse_canonical_decimal(value, max_fraction_digits=2)
+    return None
 
 
 def canonical_casilla_values[CasillaKey](
     *,
     revision: ModeloRevision,
     casilla_values: Mapping[CasillaKey, object],
-) -> dict[CasillaId, Decimal]:
-    """Validate and return registry-canonical numeric local observation values.
+    form_layout: FormLayoutDefinition | None = None,
+) -> dict[CasillaId, Decimal | str]:
+    """Validate and return registry-canonical local observation values.
 
-    ``revision`` is a :class:`ModeloRevision`.
+    ``revision`` is a :class:`ModeloRevision`; ``form_layout`` is its own form
+    layout, whose printed box numbers name casillas too. A key is a canonical
+    ``casilla.id`` or a printed number naming exactly one casilla. Each value is
+    typed by the casilla's declared data type: an amount for a numeric casilla,
+    validated text for a text casilla. Every refused casilla is named, with why,
+    in one refusal; nothing is recorded while any is refused.
     """
     _require_local_observation_values(casilla_values)
-    canonical, malformed, non_decimal = _canonicalize_local_observation_values(casilla_values)
-    _raise_local_observation_input_errors(
-        revision=revision,
-        malformed=malformed,
-        non_decimal=non_decimal,
-    )
-    _raise_unknown_local_observation_casillas(revision=revision, canonical=canonical)
-    _raise_non_numeric_local_observation_casillas(revision=revision, canonical=canonical)
-
+    declared = casillas_by_id(revision)
+    faults = _CasillaFaults(by_reason={})
+    canonical: dict[CasillaId, Decimal | str] = {}
+    stated_by_id: dict[CasillaId, str] = {}
+    for key, value in casilla_values.items():
+        casilla_id = _resolve_casilla_id(
+            key, declared=declared, revision=revision, form_layout=form_layout, faults=faults
+        )
+        if casilla_id is None:
+            continue
+        stated = str(key)
+        first = stated_by_id.setdefault(casilla_id, stated)
+        if first != stated:
+            faults.add(CasillaRefusalReason.REPEATED, f"{first}, {stated} -> {casilla_id}")
+            continue
+        typed = _typed_casilla_value(stated, declared[casilla_id], value, faults=faults)
+        if typed is not None:
+            canonical[casilla_id] = typed
+    faults.raise_if_any(revision)
     return canonical
+
+
+def _restated_over_replaced(
+    stated: tuple[CasillaObservation, ...],
+    *,
+    replaced: ObservationEnvelopePayload | None,
+    revision: ModeloRevision,
+    derived: frozenset[CasillaId],
+) -> tuple[CasillaObservation, ...]:
+    """The replaced record's rows the operator did not restate, then the stated ones.
+
+    Rows the carry ingress derives itself are left out, so it derives them
+    again from the figures that now stand.
+    """
+    if replaced is None or replaced.stamped_revision_id != revision.id:
+        return stated
+    restated = {item.casilla_id for item in stated}
+    kept = tuple(
+        item
+        for item in replaced.observation.observations
+        if item.casilla_id not in restated and item.casilla_id not in derived
+    )
+    return (*kept, *stated)
+
+
+def _attested_disposition(
+    observation: RegistryModeloObservation,
+    *,
+    replaced: ObservationEnvelopePayload | None,
+    revision: ModeloRevision,
+    operation: PinnedAuthorityOperation,
+) -> ResultDispositionProjection:
+    """The disposition a hand-recorded Modelo 303 attests, or a refusal naming the casilla that decides it."""
+    decided = operator_attested_m303_disposition(
+        observation,
+        replaced=replaced.result_disposition if replaced is not None else None,
+        operation=operation,
+    )
+    if isinstance(decided, OperatorDispositionGap):
+        faults = _CasillaFaults(by_reason={})
+        faults.add(CasillaRefusalReason.DECIDES_DISPOSITION, decided.casilla_id)
+        raise faults.refusal(revision)
+    return decided
 
 
 def _observation_rows(
     *,
     revision: ModeloRevision,
-    casilla_values: Mapping[CasillaId, Decimal],
+    casilla_values: Mapping[CasillaId, Decimal | str],
 ) -> tuple[CasillaObservation, ...]:
     declared = casillas_by_id(revision)
     rows: list[CasillaObservation] = []
@@ -558,6 +693,11 @@ def _observation_rows(
             rows.append(
                 CasillaObservation(
                     casilla_id=casilla_id,
+                    value_kind=(
+                        CasillaObservationValueKind.TEXT
+                        if isinstance(value, str)
+                        else CasillaObservationValueKind.DECIMAL
+                    ),
                     value=value,
                     legal_refs=casilla.legal_refs,
                     source_refs=casilla.source_refs,
@@ -573,9 +713,11 @@ def _observation_rows(
 
 
 __all__ = [
+    "CasillaRefusalReason",
     "LocalObservationPorts",
     "ModeloLocalObservationClearResult",
     "ModeloLocalObservationResult",
+    "canonical_casilla_values",
     "clear_operator_local_observation",
     "record_operator_local_observation",
 ]

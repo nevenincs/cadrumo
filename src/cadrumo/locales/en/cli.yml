@@ -1392,8 +1392,9 @@ cli:
         import_declared_kind_help: Declaration type AEAT records for this presentation
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); required
           when AEAT already holds a confirmed declaration for the period
-        import_file_help: Path to a CSV or XLSX casilla manifest exported from the
-          external filing source
+        import_file_help: Path to AEAT's justificante PDF (its CSV is the evidence
+          reference), the file presented to the AEAT, or a CSV or XLSX casilla manifest
+          exported from the external filing source
         import_help: Store a return filed outside Cadrumo as a baseline filing record
           carrying imported AEAT-attested evidence. Send evidence_reference_id as
           a JSON string through --secrets-stdin or --secrets-fd. Without --file, include

@@ -66,17 +66,6 @@ def _door(evidence: CrossPeriodDependencyEvidence) -> CrossPeriodDoor:
         )
 
 
-def test_a_prior_year_figure_only_the_filer_stated_is_captured_from_the_aeat() -> None:
-    door = _door(
-        _prior_renta_evidence(
-            CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
-            CrossPeriodCleanStateBlocker.MISSING_CURRENT_FILING_RECORD,
-        )
-    )
-
-    assert door == CrossPeriodDoor("filed_evidence_missing", {"modelos": "100", "period": "0A", "year": _PRIOR_YEAR})
-
-
 def test_a_blocker_nothing_settles_still_names_no_door() -> None:
     door = _door(_prior_renta_evidence(CrossPeriodCleanStateBlocker.FILING_KIND_DISAGREEMENT))
 
@@ -108,16 +97,6 @@ def _revision_governing(modelo_id: str, year: int) -> str:
     )
 
 
-def _below_floor_evidence(*blockers: CrossPeriodCleanStateBlocker) -> CrossPeriodDependencyEvidence:
-    year = filing_year_envelope().floor - 1
-    return CrossPeriodDependencyEvidence(
-        requirement=_prior_renta_evidence().requirement.model_copy(
-            update={"filing_year": year, "period": Period.from_year_and_code(year, "0A")}
-        ),
-        blockers=blockers,
-    )
-
-
 def _door_for(
     evidence: CrossPeriodDependencyEvidence,
     target: WorkUnit | None,
@@ -133,32 +112,6 @@ def _door_for(
             operation=operation,
             target=target,
         )
-
-
-def test_a_source_below_the_floor_whose_figure_only_the_filer_stated_is_captured_from_the_aeat() -> None:
-    door = _door_for(
-        _below_floor_evidence(
-            CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
-            CrossPeriodCleanStateBlocker.MISSING_CURRENT_FILING_RECORD,
-        ),
-        _attest_target(),
-    )
-
-    assert door == CrossPeriodDoor(
-        "filed_evidence_missing", {"modelos": "100", "period": "0A", "year": filing_year_envelope().floor - 1}
-    )
-
-
-def test_a_source_inside_the_declared_years_whose_figure_only_the_filer_stated_is_captured_from_the_aeat() -> None:
-    door = _door_for(
-        _prior_renta_evidence(
-            CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE,
-            CrossPeriodCleanStateBlocker.MISSING_CURRENT_FILING_RECORD,
-        ),
-        _attest_target(),
-    )
-
-    assert door == CrossPeriodDoor("filed_evidence_missing", {"modelos": "100", "period": "0A", "year": _PRIOR_YEAR})
 
 
 def _statement_facts(target: WorkUnit) -> dict[str, str | int]:

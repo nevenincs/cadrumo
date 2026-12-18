@@ -175,6 +175,7 @@ def build_iva_wallet_history_capture_definition(
 
     return build_live_operation_definition(
         person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=True,
         definition_id=IVA_WALLET_HISTORY_CAPTURE_DEFINITION_ID,
         request_type=IvaWalletHistoryCaptureRequest,
         result_type=IvaCompensationHistoryCaptureReport,

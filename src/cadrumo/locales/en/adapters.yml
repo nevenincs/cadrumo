@@ -28,8 +28,9 @@ adapters:
       errors:
         already_active: Cl@ve Móvil already has an active session; call ClaveMovilAuthProvider.close()
           before authenticating again.
-        approval_timeout: Cl@ve Móvil browser authentication did not complete within
-          the configured timeout.
+        approval_timeout: 'The Cl@ve Móvil approval was not received on the phone
+          in time, so the AEAT sign-in did not complete. You can retry the read or
+          the sign-in: approve the new request in the Cl@ve app when it arrives.'
         desktop_unavailable: 'No interactive desktop is available. QR browser launch
           was refused. Open this link in your browser: %{authentication_url}'
         dni_nie_not_set: CADRUMO_CLAVE_MOVIL_DNI_NIE is not set; configure your DNI

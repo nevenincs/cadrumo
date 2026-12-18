@@ -587,6 +587,8 @@ def _cross_period_evidence_advisories(
         findings.append(_cross_period_operator_declared_suppression_advisory_finding(evidence))
     if evidence.non_official_local_chain_advisory:
         findings.append(_cross_period_non_official_local_chain_advisory_finding(evidence))
+    if evidence.operator_hand_observation_advisory:
+        findings.append(_cross_period_operator_hand_observation_advisory_finding(evidence))
     if evidence.suppressed_first_year_fractional:
         findings.append(_cross_period_first_year_fractional_suppression_advisory_finding(evidence))
     if evidence.zero_value_previous_filing_advisory:
@@ -923,6 +925,27 @@ def _cross_period_non_official_local_chain_advisory_finding(
     )
 
 
+def _cross_period_operator_hand_observation_advisory_finding(
+    evidence: CrossPeriodDependencyEvidence,
+) -> ModeloVerificationFinding:
+    """Disclose a dependency whose source figures the operator recorded by hand, as their attestation."""
+    requirement = evidence.requirement
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key="application.modelo.findings.cross_period_operator_hand_observation.message",
+        message_facts={
+            "source_modelo": requirement.source_modelo,
+            "source_filing_year": requirement.filing_year,
+            "source_period": requirement.period.registry_token,
+            "origin_code": requirement.origin.value,
+        },
+        legal_refs=_cross_period_requirement_legal_refs(requirement),
+        source_refs=_cross_period_requirement_source_refs(requirement),
+        disclosed_limitation=True,
+    )
+
+
 def _iva_wallet_decision_covers_cross_period_dependency(
     verdict: CrossPeriodCleanStateVerdict,
     evidence: CrossPeriodDependencyEvidence,
@@ -1086,7 +1109,7 @@ def _source_door(
     """The door of the source declaration itself, chosen by the first blocker."""
     requirement = evidence.requirement
     first = evidence.blockers[0]
-    if first in _STANDING_ROUTED_BLOCKERS or first is CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE:
+    if first in _STANDING_ROUTED_BLOCKERS:
         need = source_declaration_need(
             requirement.source_modelo,
             requirement.period,
@@ -1094,7 +1117,7 @@ def _source_door(
             work_catalogue=work_catalogue,
             calculation_catalogue=calculation_catalogue,
         )
-        door = _standing_door(evidence, first, need, operation=operation)
+        door = _standing_door(evidence, need, operation=operation)
         if door is not None:
             return door
     if first in _FILED_CAPTURE_BLOCKERS or first is CrossPeriodCleanStateBlocker.MISSING_OBSERVATION:
@@ -1104,21 +1127,11 @@ def _source_door(
 
 def _standing_door(
     evidence: CrossPeriodDependencyEvidence,
-    first: CrossPeriodCleanStateBlocker,
     need: ReconciliationSourceNeed | None,
     *,
     operation: PinnedAuthorityOperation,
 ) -> CrossPeriodDoor | None:
-    """The door where the source declaration stands, ``None`` to fall through.
-
-    A value only the filer stated moves on by where its declaration stands when
-    it is held here; one filed elsewhere, such as the prior-year Renta a
-    first-quarter pago fraccionado reads, is captured from the AEAT.
-    """
-    if first is CrossPeriodCleanStateBlocker.OPERATOR_MANUAL_SOURCE:
-        if need is not None and need.unit is not None:
-            return CrossPeriodDoor(*need.door())
-        return _filed_capture_door(evidence.requirement)
+    """The door where the source declaration stands, ``None`` to fall through."""
     if need is None:
         return None
     if need.unit is not None or _declaration_creatable(evidence, operation=operation):

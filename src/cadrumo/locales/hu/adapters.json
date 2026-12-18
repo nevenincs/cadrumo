@@ -12,7 +12,7 @@
 "adapters.auth.authenticator.errors.resume_failed": "A mentett AEAT munkamenet folytatása nem eredményezett használható környezetet.",
 "adapters.auth.authenticator.errors.session_stale": "Az AEAT munkamenet lejárt; az inaktivitási határidő eltelt.",
 "adapters.auth.clave_movil.errors.already_active": "A Cl@ve Móvil már aktív munkamenettel rendelkezik; hitelesítés előtt hívd meg a ClaveMovilAuthProvider.close() metódust.",
-"adapters.auth.clave_movil.errors.approval_timeout": "A Cl@ve Móvil böngészős hitelesítés nem fejeződött be a beállított időkorláton belül.",
+"adapters.auth.clave_movil.errors.approval_timeout": "A Cl@ve Móvil jóváhagyása nem érkezett meg időben a telefonon, ezért az AEAT-bejelentkezés nem fejeződött be. A lekérdezést vagy a bejelentkezést újra megpróbálhatod: hagyd jóvá az új kérést a Cl@ve alkalmazásban, amikor megérkezik.",
 "adapters.auth.clave_movil.errors.desktop_unavailable": "Nem érhető el interaktív asztal. A QR-kódos böngésző nem indult el. Nyisd meg ezt a hivatkozást a böngésződben: %{authentication_url}",
 "adapters.auth.clave_movil.errors.dni_nie_not_set": "A CADRUMO_CLAVE_MOVIL_DNI_NIE nincs beállítva; hitelesítés előtt add meg a DNI- vagy NIE-számodat.",
 "adapters.auth.clave_movil.errors.initial_navigation_timeout": "A Cl@ve Móvil kezdeti navigációja nem fejeződött be a beállított időkorláton belül.",
@@ -137,5 +137,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "A benyújtott fájlt nem sikerült beolvasni a nyomtatvány hivatalos rekordszerkezete szerint, így egyetlen rovatérték sem került ki belőle. A szerkezet és a benyújtott fájl nem ért egyet abban, hogy a fájl mely rekordokat tartalmazza."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "070019e2c367b89cf70fd8b12472690954168e845c2a2ed847a448396f867998"
+"source_sha256": "25873e18be9752216a8bc39a9afa6e25e05c5c917aeeb933eab79c3076b855da"
 }

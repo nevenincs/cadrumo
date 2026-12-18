@@ -18,7 +18,12 @@ import type {
 } from "./modelo";
 
 /**
- * One canonical casilla and decimal-text pair on the operation wire.
+ * One casilla and its value as text on the operation wire.
+ *
+ * The registry types the value by the casilla's declared data type: an amount
+ * in canonical decimal text for a numeric casilla, validated text for a text
+ * casilla. `casilla_id` may also be a printed number that names exactly one
+ * casilla; the recorded result carries the canonical id.
  */
 export type ModeloLocalObservationCasillaValue = {
   casilla_id: CasillaId;

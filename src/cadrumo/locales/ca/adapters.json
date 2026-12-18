@@ -12,7 +12,7 @@
 "adapters.auth.authenticator.errors.resume_failed": "La represa de la sessió AEAT persistida no ha produït un context utilitzable.",
 "adapters.auth.authenticator.errors.session_stale": "La sessió AEAT ha caducat; el termini d'inactivitat ha expirat.",
 "adapters.auth.clave_movil.errors.already_active": "Cl@ve Móvil ja té una sessió activa; crida ClaveMovilAuthProvider.close() abans de tornar a autenticar-te.",
-"adapters.auth.clave_movil.errors.approval_timeout": "L'autenticació per navegador de Cl@ve Móvil no s'ha completat dins del temps configurat.",
+"adapters.auth.clave_movil.errors.approval_timeout": "No s'ha rebut a temps l'aprovació de Cl@ve Móvil al telèfon, així que l'inici de sessió a l'AEAT no s'ha completat. Pots tornar a provar la lectura o l'inici de sessió: aprova la nova sol·licitud a l'app Cl@ve quan arribi.",
 "adapters.auth.clave_movil.errors.desktop_unavailable": "No hi ha cap escriptori interactiu disponible. El navegador QR no pot iniciar-se. Obre aquest enllaç al teu navegador: %{authentication_url}",
 "adapters.auth.clave_movil.errors.dni_nie_not_set": "CADRUMO_CLAVE_MOVIL_DNI_NIE no està configurat; configura el teu DNI o NIE abans d'autenticar-te.",
 "adapters.auth.clave_movil.errors.initial_navigation_timeout": "La navegació inicial a Cl@ve Móvil no s'ha completat dins del temps configurat.",
@@ -137,5 +137,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "No s'ha pogut llegir el fitxer presentat amb el disseny de registre oficial del model, de manera que no s'ha recuperat cap valor de casella. El disseny i el fitxer presentat no coincideixen en quins registres conté el fitxer."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2a8a071b25a62b5c3d9d2262d298e5a15ff86975dec5e9f1466592cf688a2076"
+"source_sha256": "889bbc716991019cee8362b56a6dd141c9c74fe4d6d552036d68173d85cee0c2"
 }

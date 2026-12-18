@@ -1487,8 +1487,9 @@ cli:
         import_declared_kind_help: Tipo de declaración que la AEAT registra para esta
           presentación (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatorio cuando la AEAT ya tiene una declaración confirmada del periodo
-        import_file_help: Ruta a un manifiesto de casillas CSV o XLSX exportado desde
-          la fuente de la declaración externa
+        import_file_help: Ruta al justificante en PDF de la AEAT (su CSV es la referencia
+          de la evidencia), al fichero presentado a la AEAT o a un manifiesto de casillas
+          CSV o XLSX exportado desde la fuente de la declaración externa
         import_help: Guarda una declaración presentada fuera de Cadrumo como registro
           de presentación base, con evidencia oficial importada de la AEAT. Envía
           evidence_reference_id como texto JSON por --secrets-stdin o --secrets-fd.

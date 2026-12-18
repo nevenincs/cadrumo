@@ -26,6 +26,7 @@ from pydantic import (
     model_validator,
 )
 
+from ...core.auth_provider import AuthProviderKind
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.hashing import canonical_json_bytes, content_hash_hex, reject_duplicate_json_members, reject_json_constant
 from ...core.identity.digest import ContentDigest
@@ -106,6 +107,10 @@ class OperationPublicDefinitionContractV1(BaseModel):
     reconciliation_policy: OperationReconciliationPolicy
     ephemeral_secret_required: bool
     transient_financial_operand: OperationTransientFinancialOperandPublicDeclarationV1 | None = None
+    #: The AEAT sign-in providers a run may start when no stored session can
+    #: be reused. Absent from the document, and from its digest, for an
+    #: operation that never signs in to AEAT.
+    aeat_sign_in: frozenset[AuthProviderKind] = Field(default=frozenset(), exclude_if=lambda value: not value)
     definition_contract_digest: ContentDigest
 
     @model_validator(mode="after")
