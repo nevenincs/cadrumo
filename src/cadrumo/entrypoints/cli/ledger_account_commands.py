@@ -54,11 +54,12 @@ from .profile_bound_clients import active_profile_id
 class OwnAccountAddSecrets(MachineSecretPayload):
     """Machine-channel account material for ``app ledger account add``.
 
-    ``iban`` is required; the SWIFT-BIC and the foreign-bank block are needed only
-    for an account outside the SEPA zone and are blank otherwise.
+    ``iban`` is absent for an account that has none; the SWIFT-BIC and the
+    foreign-bank block are needed only for an IBAN outside the SEPA zone and are
+    blank otherwise.
     """
 
-    iban: SecretStr
+    iban: SecretStr | None = None
     swift_bic: str = ""
     bank_name: str = ""
     bank_address: str = ""
@@ -139,7 +140,7 @@ def _designations(result: LedgerOwnAccountResult) -> tuple[OwnAccountDesignation
 
 def _account_line(account: OwnAccountProjection) -> str:
     closed = "" if account.closed_on is None else f"\tclosed {account.closed_on.isoformat()}"
-    return f"{account.own_account_id}\t{account.masked_iban}\t{account.currency}\t{account.label}{closed}"
+    return f"{account.own_account_id}\t{account.masked_iban or '-'}\t{account.currency}\t{account.label}{closed}"
 
 
 def _designation_lines(result: LedgerOwnAccountResult) -> list[str]:
@@ -165,8 +166,10 @@ def _emit_change(ctx: typer.Context, command: str, result: LedgerOwnAccountResul
 
 
 def _prompted_add_secrets() -> OwnAccountAddSecrets:
-    """Ask for the account material on a real console, without echo."""
-    iban = prompt_secret_no_echo(tr("cli.ledger.account.prompts.iban"))
+    """Ask for the account material on a real console, without echo; a blank IBAN means the account has none."""
+    iban = prompt_secret_no_echo(tr("cli.ledger.account.prompts.iban_optional")).strip()
+    if not iban:
+        return OwnAccountAddSecrets()
     if derive_sepa_marca(iban=normalise_iban(iban)) is not SepaMarca.RESTO_PAISES:
         return OwnAccountAddSecrets(iban=SecretStr(iban))
     return OwnAccountAddSecrets(
@@ -204,7 +207,7 @@ def account_add(
             action="add",
             label=label,
             holding=OwnAccountHolding(holding),
-            iban=secrets.iban.get_secret_value(),
+            iban=None if secrets.iban is None else secrets.iban.get_secret_value() or None,
             # A blank block is an absent one: the register defaults it, and a blank country is not a code.
             swift_bic=secrets.swift_bic or None,
             bank_name=secrets.bank_name or None,

@@ -13,6 +13,7 @@ from collections.abc import Sequence
 
 from ...core.i18n.render import tr
 from .import_ports import (
+    TABLE_STATEMENT_PROBLEMS,
     LedgerImportRowField,
     LedgerImportRowFinding,
     LedgerImportRowProblem,
@@ -42,6 +43,9 @@ _STATEMENT_PROBLEM_KEYS: dict[LedgerImportStatementProblem, str] = {
     LedgerImportStatementProblem.BALANCES_CONTRADICTED: "transactions.import.statement_problem.balances_contradicted",
     LedgerImportStatementProblem.NO_MOVEMENT: "transactions.import.statement_problem.no_movement",
     LedgerImportStatementProblem.PAGES_UNREAD: "transactions.import.statement_problem.pages_unread",
+    LedgerImportStatementProblem.COLUMNS_UNRECOGNISED: "transactions.import.statement_problem.columns_unrecognised",
+    LedgerImportStatementProblem.NO_DATA_ROWS: "transactions.import.statement_problem.no_data_rows",
+    LedgerImportStatementProblem.TABLE_UNREADABLE: "transactions.import.statement_problem.table_unreadable",
 }
 
 
@@ -84,9 +88,11 @@ def paged_refusal(
 ) -> bool:
     """Whether the refusal concerns a paged statement, which cannot be corrected and imported again.
 
-    Only a paged statement is refused for a problem of the statement as a whole.
+    A table refused as a whole is corrected in the file, as a table's rows are.
     """
-    return bool(statement_problems) or any(finding.page is not None for finding in findings)
+    return any(problem not in TABLE_STATEMENT_PROBLEMS for problem in statement_problems) or any(
+        finding.page is not None for finding in findings
+    )
 
 
 def paged_refusal_remedy(

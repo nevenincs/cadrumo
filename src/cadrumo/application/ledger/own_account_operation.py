@@ -6,6 +6,12 @@ arrive only in the secure request; the published result carries the masked view
 (country code and last four characters) and the opaque ``own_account_id``, never
 an IBAN, a BIC or a foreign-bank block.
 
+An account is registered by its label and holding; the IBAN is optional (an
+account without one cannot be designated, because a modelo writes an IBAN). A
+request that breaks a rule is refused before any effect, with one fault per
+offending field. The foreign-bank block (``bank_name``, ``bank_address``,
+``bank_city`` and ``bank_country_code``) is given whole or not at all.
+
 An account that ledger transactions reference is closed rather than removed, so
 the transactions keep a resolvable account; a designated account must be
 redesignated first.
@@ -20,7 +26,8 @@ from typing import Final, Literal
 from uuid import UUID
 
 import pydantic
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -34,6 +41,8 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ...domain.transactions.facets import TransactionFacet
 from ...domain.transactions.own_accounts import (
     OwnAccountDesignation,
+    OwnAccountFaultRule,
+    OwnAccountFieldFault,
     OwnAccountHolding,
     OwnAccountId,
     OwnAccountRegister,
@@ -41,6 +50,8 @@ from ...domain.transactions.own_accounts import (
     OwnAccountRole,
     OwnBankAccount,
     OwnBankAccountDetails,
+    own_account_detail_faults,
+    own_account_rule_fault,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -90,9 +101,13 @@ _DETAIL_FIELDS: Final = (
 class LedgerOwnAccountRequest(BaseModel):
     """One exact-profile own-account action; account material is private input.
 
-    ``add`` takes the full details, ``update`` replaces only the details it
-    names, ``close`` takes ``closed_on``, and the designation actions take a
-    ``role`` with an optional ``modelo`` (absent means every modelo).
+    ``add`` takes the label, holding and currency (the IBAN is optional, and its
+    country does not say which currency the account is held in) and any other
+    details, ``update`` replaces only the details it names, ``close`` takes
+    ``closed_on``, and the designation actions take a ``role`` with an optional
+    ``modelo`` (absent means every modelo). The foreign-bank block (``bank_name``,
+    ``bank_address``, ``bank_city``, ``bank_country_code``) is given whole or not
+    at all. A refusal names each offending field.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -127,13 +142,45 @@ class LedgerOwnAccountRequest(BaseModel):
         return self
 
 
+def _refuse_fields(faults: list[OwnAccountFieldFault]) -> None:
+    """Refuse the request with one fault per offending field, located at that field.
+
+    Each fault's words come from its own locale key, so what the operator reads
+    is the rule in the active output language rather than text written in code.
+    The fault carries its own kind rather than Pydantic's ``value_error``, whose
+    report prefixes the rule with an English ``Value error,``.
+    """
+    errors: list[InitErrorDetails] = [
+        {
+            "type": PydanticCustomError("own_account_fault", "{fault}", {"fault": fault.message}),
+            "loc": (fault.field,),
+            "input": None,
+        }
+        for fault in faults
+    ]
+    raise ValidationError.from_exception_data(LedgerOwnAccountRequest.__name__, errors)
+
+
 def _validate_account_details(request: LedgerOwnAccountRequest, details: list[str]) -> None:
     if details and request.action not in {"add", "update"}:
         raise ValueError(f"own account action {request.action!r} takes no account details")
-    if request.action == "add" and (request.label is None or request.holding is None or request.iban is None):
-        raise ValueError("adding an own account requires its label, holding and IBAN")
     if request.action == "update" and not details:
         raise ValueError("updating an own account requires at least one detail")
+    if request.action not in {"add", "update"}:
+        return
+    faults: list[OwnAccountFieldFault] = []
+    if request.action == "add":
+        if request.label is None:
+            faults.append(own_account_rule_fault("label", OwnAccountFaultRule.LABEL_REQUIRED))
+        if request.holding is None:
+            faults.append(own_account_rule_fault("holding", OwnAccountFaultRule.HOLDING_REQUIRED))
+        # An IBAN's country does not say which currency the account is held in.
+        if request.currency is None:
+            faults.append(own_account_rule_fault("currency", OwnAccountFaultRule.CURRENCY_REQUIRED))
+    given = {name: getattr(request, name) for name in details}
+    faults.extend(own_account_detail_faults(given))
+    if faults:
+        _refuse_fields(faults)
 
 
 def _validate_account_designation(request: LedgerOwnAccountRequest) -> None:
@@ -143,16 +190,16 @@ def _validate_account_designation(request: LedgerOwnAccountRequest) -> None:
 
 
 class OwnAccountProjection(BaseModel):
-    """Masked operator view of one own account."""
+    """Masked operator view of one own account; an account without an IBAN has no mask, country or marca."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     own_account_id: OwnAccountId
     label: str
     holding: OwnAccountHolding
-    masked_iban: str
-    country_code: CountryCodeAlpha2
-    sepa_marca: str = Field(min_length=1, max_length=1)
+    masked_iban: str | None = None
+    country_code: CountryCodeAlpha2 | None = None
+    sepa_marca: str | None = Field(default=None, min_length=1, max_length=1)
     has_swift_bic: bool
     has_bank_block: bool
     currency: str = Field(min_length=1, max_length=LEDGER_OWN_ACCOUNT_CURRENCY_MAX)
@@ -166,9 +213,9 @@ class OwnAccountProjection(BaseModel):
             own_account_id=account.own_account_id,
             label=account.label,
             holding=account.holding,
-            masked_iban=account.masked_iban,
-            country_code=account.country_code,
-            sepa_marca=account.sepa_marca.code_for(authority=authority),
+            masked_iban=account.masked_iban or None,
+            country_code=account.country_code or None,
+            sepa_marca=None if account.sepa_marca is None else account.sepa_marca.code_for(authority=authority),
             has_swift_bic=bool(account.swift_bic),
             has_bank_block=bool(account.bank_name),
             currency=account.currency,
@@ -213,7 +260,9 @@ def _details(fields: dict[str, object]) -> OwnBankAccountDetails:
     except pydantic.ValidationError as error:
         # Input is hidden from these messages, so they never carry account material.
         reasons = "; ".join(detail["msg"] for detail in error.errors())
-        raise OwnAccountRegisterValidationError(f"own account details are not valid: {reasons}") from None
+        raise OwnAccountRegisterValidationError(
+            translated_message="application.ledger.own_account.details_invalid", context={"faults": reasons}
+        ) from None
 
 
 def _requested_details(payload: LedgerOwnAccountRequest) -> dict[str, object]:
@@ -296,6 +345,17 @@ def _change_for(
     return remove
 
 
+def _require_applicable(
+    payload: LedgerOwnAccountRequest,
+    *,
+    bucket_id: str,
+    repository: OwnAccountRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Apply the change to the register as read, writing nothing, so a refusal leaves no effect."""
+    _change_for(payload, bucket_id=bucket_id, operation=operation)(repository.load())
+
+
 def _result(
     payload: LedgerOwnAccountRequest,
     register: OwnAccountRegister,
@@ -352,6 +412,15 @@ async def _publish_own_account_action(
     repository_factory: OwnAccountRepositoryFactory,
 ) -> str:
     """Publish reads without effect and settle mutations through the irreversible fence."""
+    if payload.action not in _READ_ACTIONS:
+        # Refuse a change the register would not take before the fence announces any effect.
+        await asyncio.to_thread(
+            _require_applicable,
+            payload,
+            bucket_id=bucket_id,
+            repository=repository_factory(bucket_id=bucket_id),
+            operation=context.authority_operation,
+        )
 
     async def run_action() -> LedgerOwnAccountResult:
         return await asyncio.to_thread(

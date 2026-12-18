@@ -281,7 +281,7 @@ class WorkbenchExportScreen(ModalScreen[WorkbenchExportRequest | None]):
 
     @staticmethod
     def _account_label(account: OwnAccountProjection, designated: str | None) -> str:
-        label = f"{account.own_account_id} · {account.label} · {account.masked_iban}"
+        label = f"{account.own_account_id} · {account.label} · {account.masked_iban or '-'}"
         if account.own_account_id == designated:
             return tr("tui.modelo.export.account.designated_option", account=label)
         return label

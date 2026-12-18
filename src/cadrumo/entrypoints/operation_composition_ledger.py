@@ -216,6 +216,29 @@ def compose_invoices_document_attach_operation(inputs: OperationCompositionInput
     return built((definition,), (build_invoice_document_attach_registration(definition),))
 
 
+def compose_invoices_document_detach_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the custody write that stops keeping a document as an invoice's source."""
+    from ..adapters.persistence.profile.catalogue_creation import build_catalogue_document_association
+    from ..application.invoices.document_detach_operation import (
+        InvoiceDocumentDetachPorts,
+        build_invoice_document_detach_definition,
+        build_invoice_document_detach_registration,
+    )
+
+    lifecycle = inputs.invoice_lifecycle()
+    attachments = inputs.attachments()
+
+    def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceDocumentDetachPorts:
+        return InvoiceDocumentDetachPorts(
+            invoice_reader=lifecycle(bucket_id=bucket_id, operation=operation).read_ports.invoice_reader,
+            attachment_store=attachments(bucket_id),
+            dissociate=build_catalogue_document_association(bucket_id=bucket_id, operation=operation).dissociate,
+        )
+
+    definition = build_invoice_document_detach_definition(ports)
+    return built((definition,), (build_invoice_document_detach_registration(definition),))
+
+
 def compose_invoice_figures_preview_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the read that answers an invoice draft with the backend's own figures."""
     from ..adapters.persistence.profile.catalogue_creation import CatalogueCreationRateProviderAdapter
@@ -423,7 +446,9 @@ def compose_ledger_export_operation(inputs: OperationCompositionInputs) -> Opera
     from .ledger_export_link_operation_composition import build_ledger_export_link_operation_ports
 
     definition = build_ledger_export_definition(
-        build_ledger_export_link_operation_ports, execution_caller_reader=inputs.execution_caller_reader
+        build_ledger_export_link_operation_ports,
+        inputs.own_accounts,
+        execution_caller_reader=inputs.execution_caller_reader,
     )
     return built((definition,), (build_ledger_export_registration(definition),))
 

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, override
 
+from .....application.ledger.import_ports import LedgerImportStatementProblem
 from .....core.logging import get_logger
 from .....core.workbook import FORMULA_CELL_REFUSAL, first_formula_cell_column
 from .....domain.transactions.raw_transaction import SourceFormat
@@ -120,11 +121,13 @@ class XlsxProvider(FinancialProvider):
             return ProviderValidation(
                 is_valid=False,
                 warnings=("Workbook does not contain a supported bank-statement header row",),
+                statement_problem=LedgerImportStatementProblem.COLUMNS_UNRECOGNISED,
             )
         if len(rows) <= self._last_header_index:
             return ProviderValidation(
                 is_valid=False,
                 warnings=("Worksheet has no data rows after the header",),
+                statement_problem=LedgerImportStatementProblem.NO_DATA_ROWS,
             )
         if not bool(find_column(header_lookup(header_row), STATEMENT_COLUMNS.currency)):
             warnings.append(f"Worksheet has no currency column; falling back to {default_currency()}")

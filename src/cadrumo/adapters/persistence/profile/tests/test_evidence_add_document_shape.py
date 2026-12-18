@@ -8,8 +8,10 @@ blob, no manifest, no catalogue row and no bucket event behind.
 from __future__ import annotations
 
 import hashlib
+from io import BytesIO
 from pathlib import Path
 
+import pikepdf
 import pytest
 
 from cadrumo.adapters.inbound.einvoice.shape import probe_document_shape
@@ -31,6 +33,7 @@ from cadrumo.application.ledger.evidence_errors import PurchaseInvoiceEvidenceIn
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
 from cadrumo.application.ledger.preconditions import LedgerPreconditionCondition
 from cadrumo.core.config import Settings
+from cadrumo.core.document_shape import DocumentShape
 from cadrumo.core.time.clock import now
 from cadrumo.domain.attachments.errors import AttachmentNotFoundError
 from cadrumo.tests.llm_vision_evidence_support import png_image
@@ -142,6 +145,36 @@ def test_add_stores_a_readable_pdf_and_records_the_digest_of_the_probed_bytes(
     assert result.record.media_kind is MediaKind.PDF
     assert AttachmentStore(objects=secure_objects).read_bytes(expected_digest) == pdf_file.read_bytes()
     assert len(result.bucket_event_ids) == 1
+
+
+def test_add_records_a_pdf_with_no_text_on_any_page_as_a_scan(
+    isolated_settings: Settings, secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    """A scanner's output has no text layer, so its record names the vision-read shape."""
+    scanned = pikepdf.Pdf.new()
+    for _ in range(2):
+        scanned.add_blank_page(page_size=(595, 842))
+    buffer = BytesIO()
+    scanned.save(buffer)
+    source = tmp_path / "scan.pdf"
+    source.write_bytes(buffer.getvalue())
+    svc = make_svc(isolated_settings, secure_objects)
+
+    result = svc.add(bucket_id=BUCKET_ID, source_path=source)
+
+    assert result.record.readability is not None
+    assert result.record.readability.document_shape is DocumentShape.PDF_SCAN
+
+
+def test_add_records_a_pdf_with_a_text_layer_as_text_readable(
+    isolated_settings: Settings, secure_objects: SecureObjectRepository, pdf_file: Path
+) -> None:
+    svc = make_svc(isolated_settings, secure_objects)
+
+    result = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file)
+
+    assert result.record.readability is not None
+    assert result.record.readability.document_shape is DocumentShape.PDF_TEXT_LAYER
 
 
 def test_add_stores_a_pdf_whose_header_follows_a_few_leading_bytes(

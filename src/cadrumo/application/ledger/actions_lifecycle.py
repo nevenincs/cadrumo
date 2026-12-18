@@ -276,6 +276,9 @@ def reviewed_exclusion(
                 # proportion, so clear it or the persisted row fails validation on load.
                 "business_pct": None,
                 "classified_by": CLASSIFIED_BY_MANUAL,
+                # The stated reason is the row's own why; without one the command names itself,
+                # as every classification write does, so a replaced decision's reason never lingers.
+                "classification_reason": reason.strip() or source_command,
                 "modified_at": now,
             },
         ),

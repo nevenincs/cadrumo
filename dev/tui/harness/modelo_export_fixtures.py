@@ -60,6 +60,7 @@ def _register(*, operation: PinnedAuthorityOperation) -> MemoryOwnAccountDoor:
                 label=label,
                 holding=OwnAccountHolding.TITULAR,
                 iban=iban,
+                currency="EUR",
             )
         )
     for role, account, modelo in (

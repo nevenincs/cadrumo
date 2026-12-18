@@ -130,3 +130,17 @@ def test_a_split_of_an_incoming_row_refuses_an_expense_category(
     assert parse_split_response(reply(None), spec=scoped).recommends_split
     with pytest.raises(LLMClassifierError, match="category"):
         parse_split_response(reply(category), spec=scoped)
+
+
+def test_a_row_without_description_is_prompted_with_amount_date_and_counterparty_only(
+    spec: PromptSpec, operation: PinnedAuthorityOperation
+) -> None:
+    """A movement printed without text gets no description line, never a placeholder, in either prompt."""
+    row = _transaction(TransactionDirection.OUTGOING, "", authority=operation)
+    scoped = spec.for_direction(row.direction)
+
+    for prompt in (scoped.render(row), build_split_prompt(row, spec=scoped, evidence_text="Factura")):
+        assert "Description:" not in prompt
+        assert "Amount: 29.00 EUR" in prompt
+        assert "Date: " in prompt
+        assert "Counterparty: " in prompt

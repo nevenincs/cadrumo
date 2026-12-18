@@ -59,7 +59,7 @@ from ..link_operation import (
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..persistence_ports import LedgerPersistenceConflictError
 from .bulk_classify_operation_support import PROFILE_ID
-from .export_link_operation_support import Rates, Subject
+from .export_link_operation_support import Rates, Subject, own_accounts_without_any
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -69,7 +69,11 @@ def _definition(subject: Subject, kind: str) -> OperationDefinition:
         assert bucket_id == str(PROFILE_ID) and operation is subject.operation and not subject.fence.active
         return subject.ports
 
-    return build_ledger_export_definition(factory) if kind == "export" else build_ledger_link_definition(factory)
+    return (
+        build_ledger_export_definition(factory, own_accounts_without_any)
+        if kind == "export"
+        else build_ledger_link_definition(factory)
+    )
 
 
 def _request(definition: OperationDefinition, payload: BaseModel) -> OperationRequest[BaseModel]:

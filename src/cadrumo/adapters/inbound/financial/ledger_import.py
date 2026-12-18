@@ -14,6 +14,7 @@ from typing import override
 
 from ....application.ledger.import_ports import (
     LedgerImportPorts,
+    LedgerImportRowFinding,
     LedgerParsedRow,
     LedgerProviderValidation,
     ProtectedStatementProvider,
@@ -62,6 +63,11 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
             raise _translate_provider_error(exc, operation="statement_account", path=path) from exc
 
     @override
+    def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
+        """Return the rows the last ingest set aside because they move no money."""
+        return self._provider.set_aside_rows()
+
+    @override
     def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> LedgerProviderValidation:
         """Return application validation facts while translating failures."""
         try:
@@ -82,6 +88,7 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
             ),
             reader_unavailable_verdict=result.reader_unavailable_verdict,
             columns_unrecognised=result.columns_unrecognised,
+            statement_problem=result.statement_problem,
         )
 
 

@@ -253,7 +253,8 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
     currency: IsoCurrencyCode = DEFAULT_CURRENCY
     direction: TransactionDirection
     counterparty: _LedgerOptionalText = None
-    description: str = Field(min_length=1)
+    #: Empty when the movement carries no text; never a placeholder.
+    description: str
     business_classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED
     business_pct: Decimal | None = None
     category_id: _LedgerOptionalText = None
@@ -319,7 +320,6 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
 
     @field_validator(
         "bucket_id",
-        "description",
         "actor",
         "source_command",
     )
@@ -330,6 +330,12 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
         if not trimmed:
             raise ValueError("field must not be blank")
         return trimmed
+
+    @field_validator("description")
+    @classmethod
+    @pydantic_validation_boundary
+    def _trim_description(cls, value: str) -> str:
+        return value.strip()
 
     @field_validator("notes")
     @classmethod
@@ -559,7 +565,7 @@ class LedgerTransactionPayload(_LedgerCountryCodeModel):
     currency: IsoCurrencyCode
     direction: str = Field(min_length=1)
     counterparty: str = ""
-    description: str = Field(min_length=1)
+    description: str
     # The reference the bank statement printed for the movement; None when it printed none.
     statement_reference: str | None = None
     business_classification: str = Field(min_length=1)
@@ -825,7 +831,7 @@ class LedgerImportPreviewRow(BaseModel):
     amount: str
     currency: IsoCurrencyCodeText
     direction: TransactionDirection
-    description: str = Field(min_length=1)
+    description: str
     counterparty: str | None = None
     outcome: LedgerImportPreviewOutcome
 
@@ -921,7 +927,7 @@ class LedgerReviewRow(BaseModel):
     id: TransactionId
     date: IsoDateText
     amount: str = Field(min_length=1)
-    description: str = Field(min_length=1)
+    description: str
     status: str = Field(min_length=1)
     transaction: LedgerTransactionPayload | None = None
 
@@ -1199,7 +1205,7 @@ class LedgerExportRow(BaseModel):
     currency: IsoCurrencyCode
     direction: NonEmptyStr
     counterparty: str = ""
-    description: NonEmptyStr
+    description: str
     business_classification: NonEmptyStr
     business_pct: str = ""
     category_id: str = ""
@@ -1218,6 +1224,8 @@ class LedgerExportRow(BaseModel):
     created_by: str = ""
     created_source_command: str = ""
     source_jurisdiction: str = ""
+    # The own account's label, never its identity; "" for a row bound to no registered account.
+    own_account_label: str = ""
     # FX provenance on the export hand-off: EUR
     # magnitude + applied CCY->EUR rate for foreign rows; "" for EUR-native rows.
     value_in_eur: str = ""

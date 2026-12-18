@@ -18,6 +18,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_lifecycle import archive_manual_transaction, mark_transaction_reviewed_excluded
+from cadrumo.application.ledger.history_query import LEDGER_HISTORY_EVENT_TYPES
 from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from cadrumo.application.ledger.review_projection import ledger_transaction_review_status
@@ -78,10 +79,10 @@ def _archive_manual_transaction(secure_objects: SecureObjectRepository, **kwargs
         return archive_manual_transaction(ports=ports, **kwargs)
 
 
-def _load_transactions(transaction_repository: Any) -> Any:
-    """Read the stored catalogue back under the pinned authority stored rows decode against."""
+def _load_transactions(transaction_repository: Any, transaction_id: str) -> Any:
+    """Read the stored row back under the pinned authority stored rows decode against."""
     with bundled_indexed_authority().operation() as operation:
-        return transaction_repository.load(operation=operation)
+        return transaction_repository.load_by_ids((transaction_id,), operation=operation)
 
 
 def _mark_reviewed_excluded(secure_objects: SecureObjectRepository, **kwargs: Any) -> Any:
@@ -154,7 +155,7 @@ def test_mark_reviewed_excluded_persists_state_quintet_and_event(
     assert ledger_transaction_review_status(result.transaction) is LedgerReviewStatus.EXCLUDED
 
     # Persisted across the encrypted boundary (roundtrip).
-    persisted = _load_transactions(transaction_repository).get(created.ref.transaction_id)
+    persisted = _load_transactions(transaction_repository, created.ref.transaction_id).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.business_classification is BusinessClassification.REVIEWED_EXCLUDED
     assert persisted.classified_by == "manual"
@@ -170,6 +171,61 @@ def test_mark_reviewed_excluded_persists_state_quintet_and_event(
     assert events[-1].payload["previous_classification"] == BusinessClassification.BUSINESS.value
     assert events[-1].payload["business_classification"] == BusinessClassification.REVIEWED_EXCLUDED.value
     assert events[-1].payload["reason"] == "not a business expense"
+
+
+def test_the_exclusion_reason_is_stored_on_the_row_and_the_exclusion_is_in_its_history(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transaction_repository, event_repository, created = _create_business_row(
+        secure_objects, idempotency_key="exclude-reason-row"
+    )
+
+    result = _mark_reviewed_excluded(
+        secure_objects,
+        bucket_id=BUCKET_ID,
+        transaction_id=created.ref.transaction_id,
+        actor="operator-A",
+        reason="  personal card charge, reimbursed  ",
+        transaction_repository=transaction_repository,
+        bucket_event_repository=event_repository,
+        occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+    )
+
+    assert result.transaction.classification_reason == "personal card charge, reimbursed"
+    persisted = _load_transactions(transaction_repository, created.ref.transaction_id).get(created.ref.transaction_id)
+    assert persisted is not None
+    assert persisted.classification_reason == "personal card charge, reimbursed"
+    # The history read keeps an event only when its type is one the row's history lists.
+    story = [
+        event.event_type
+        for event in event_repository.load().for_bucket(BUCKET_ID)
+        if event.object_id == created.ref.transaction_id and event.event_type in LEDGER_HISTORY_EVENT_TYPES
+    ]
+    assert story == [
+        BucketEventType.LEDGER_TRANSACTION_CREATED,
+        BucketEventType.LEDGER_TRANSACTION_REVIEWED_EXCLUDED,
+    ]
+
+
+def test_an_exclusion_without_a_reason_replaces_the_reason_of_the_decision_it_ends(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transaction_repository, event_repository, created = _create_business_row(
+        secure_objects, idempotency_key="exclude-no-reason-row"
+    )
+    assert created.transaction.classification_reason != ""
+
+    result = _mark_reviewed_excluded(
+        secure_objects,
+        bucket_id=BUCKET_ID,
+        transaction_id=created.ref.transaction_id,
+        actor="operator-A",
+        transaction_repository=transaction_repository,
+        bucket_event_repository=event_repository,
+        occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+    )
+
+    assert result.transaction.classification_reason == "aeat app ledger exclude"
 
 
 def test_mark_reviewed_excluded_clears_business_pct_and_survives_roundtrip(
@@ -198,7 +254,7 @@ def test_mark_reviewed_excluded_clears_business_pct_and_survives_roundtrip(
         occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
     )
 
-    persisted = _load_transactions(transaction_repository).get(created.ref.transaction_id)
+    persisted = _load_transactions(transaction_repository, created.ref.transaction_id).get(created.ref.transaction_id)
     assert persisted is not None
     assert persisted.business_classification is BusinessClassification.REVIEWED_EXCLUDED
     assert persisted.business_pct is None

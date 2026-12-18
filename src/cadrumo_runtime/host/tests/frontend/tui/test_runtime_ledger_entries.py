@@ -222,7 +222,9 @@ def _definition(definition_id: str) -> tuple[OperationDefinition, OperationPubli
         LEDGER_CHECK_OPERATION_DEFINITION_ID: lambda: build_ledger_check_definition(_PORTS),
         LEDGER_PREFLIGHT_OPERATION_DEFINITION_ID: lambda: build_ledger_preflight_definition(_PORTS),
         LEDGER_RESET_OPERATION_DEFINITION_ID: lambda: build_ledger_reset_definition(_PORTS),
-        LEDGER_EXPORT_OPERATION_DEFINITION_ID: lambda: build_ledger_export_definition(_PORTS),
+        LEDGER_EXPORT_OPERATION_DEFINITION_ID: lambda: build_ledger_export_definition(
+            _PORTS, cast(OwnAccountRepositoryFactory, _never)
+        ),
     }
     registrations: dict[str, Callable[[OperationDefinition], OperationPublicDefinitionRegistrationV1]] = {
         LEDGER_LIST_OPERATION_DEFINITION_ID: build_ledger_list_registration,

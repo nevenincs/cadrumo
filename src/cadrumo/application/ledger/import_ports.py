@@ -25,6 +25,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.own_accounts import OwnBankAccount
 from ...domain.transactions.raw_transaction import RawTransaction
 from ..operator_actions.models import PreconditionVerdict
 from .preconditions import LedgerPreconditionErrorMixin
@@ -65,6 +66,7 @@ class LedgerProviderValidation:
     unavailable_optional_extra: Mapping[str, str | bool] | None = None
     reader_unavailable_verdict: PreconditionVerdict | None = None
     columns_unrecognised: bool = False
+    statement_problem: LedgerImportStatementProblem | None = None
 
 
 class LedgerImportReaderUnavailableError(LedgerPreconditionErrorMixin, TransactionValidationError):
@@ -137,6 +139,22 @@ class LedgerImportStatementProblem(StrEnum):
     """No movement read for the statement is printed on it."""
     PAGES_UNREAD = "pages_unread"
     """Some page carries no text and could not be transcribed, so the statement would import incomplete."""
+    COLUMNS_UNRECOGNISED = "columns_unrecognised"
+    """The table's header names no date, amount and description columns."""
+    NO_DATA_ROWS = "no_data_rows"
+    """The table holds no row below its header."""
+    TABLE_UNREADABLE = "table_unreadable"
+    """The file is not a readable delimited table."""
+
+
+TABLE_STATEMENT_PROBLEMS: frozenset[LedgerImportStatementProblem] = frozenset(
+    {
+        LedgerImportStatementProblem.COLUMNS_UNRECOGNISED,
+        LedgerImportStatementProblem.NO_DATA_ROWS,
+        LedgerImportStatementProblem.TABLE_UNREADABLE,
+    }
+)
+"""Problems of a table as a whole, which the person can correct in the file and import again."""
 
 
 class LedgerImportRowFinding(BaseModel):
@@ -190,6 +208,33 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
         self.statement_problems = statement_problems
 
 
+class LedgerImportFilesRefusedError(TransactionValidationError):
+    """Refuse an import every one of whose files was refused, so it read nothing into the ledger.
+
+    The refusal's detail names each file and why, as a partly refused import does.
+    """
+
+
+class LedgerImportOwnAccountRequiredError(TransactionValidationError):
+    """Refuse an import that names no own account while the profile registers some.
+
+    Rows imported with no account would be stored unlinked from the account they
+    moved through; the refusal's detail lists the registered accounts to choose from.
+    """
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        accounts: tuple[OwnBankAccount, ...],
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+    ) -> None:
+        """Retain the registered accounts the import can name."""
+        super().__init__(message, context=context, translated_message=translated_message)
+        self.accounts = accounts
+
+
 @runtime_checkable
 class LedgerProviderResolverProtocol(Protocol):
     """Resolve one canonical provider ID to an application source port."""
@@ -226,7 +271,10 @@ class LedgerImportPorts:
 
 
 __all__ = [
+    "TABLE_STATEMENT_PROBLEMS",
+    "LedgerImportFilesRefusedError",
     "LedgerImportInvalidRowsError",
+    "LedgerImportOwnAccountRequiredError",
     "LedgerImportPorts",
     "LedgerImportReaderUnavailableError",
     "LedgerImportRowField",

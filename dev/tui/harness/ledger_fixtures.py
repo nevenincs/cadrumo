@@ -65,7 +65,12 @@ def _seed(door: MemoryOwnAccountDoor) -> None:
     ):
         door.apply(
             LedgerOwnAccountRequest(
-                profile_id=OWN_ACCOUNT_PROFILE_ID, action="add", label=label, holding=holding, iban=iban
+                profile_id=OWN_ACCOUNT_PROFILE_ID,
+                action="add",
+                label=label,
+                holding=holding,
+                iban=iban,
+                currency="EUR",
             )
         )
     door.apply(

@@ -242,7 +242,7 @@ def _replay_withholding(persona: Persona, world: PersonaWorld) -> None:
 
 
 def _imported_transactions(
-    persona: Persona, world: PersonaWorld, *, operation: PinnedAuthorityOperation
+    persona: Persona, world: PersonaWorld, *, operation: PinnedAuthorityOperation, own_account_id: str | None
 ) -> dict[str, str]:
     """Import the statement and map each ledger ref to the transaction it became."""
     rows = persona.ledger
@@ -251,7 +251,12 @@ def _imported_transactions(
     result = run_operation(
         world,
         LEDGER_IMPORT_OPERATION_DEFINITION_ID,
-        LedgerImportRequest(profile_id=world.profile_id, files=(statement,), provider=LedgerProviderID.CSV),
+        LedgerImportRequest(
+            profile_id=world.profile_id,
+            files=(statement,),
+            provider=LedgerProviderID.CSV,
+            own_account_id=own_account_id,
+        ),
         LedgerImportResultProjection,
     )
     if result.imported != len(rows) or result.refused_files:

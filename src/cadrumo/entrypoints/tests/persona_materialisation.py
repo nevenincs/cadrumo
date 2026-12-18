@@ -203,9 +203,15 @@ def materialise_persona(
         if scope.includes(ReplayScope.HOUSEHOLD):
             _replay_household(persona, world)
         if scope.includes(ReplayScope.FULL):
-            replay_own_accounts(persona, world.profile_id, partial(settle_operation, world))
+            own_account_ids = replay_own_accounts(persona, world.profile_id, partial(settle_operation, world))
             _replay_withholding(persona, world)
-            transactions = _imported_transactions(persona, world, operation=pinned_operation_for_tests())
+            # The statement belongs to the first account the persona states, as a registered account must be named.
+            transactions = _imported_transactions(
+                persona,
+                world,
+                operation=pinned_operation_for_tests(),
+                own_account_id=own_account_ids[0] if own_account_ids else None,
+            )
             invoices = _replay_ledger(persona, world, transactions)
             replay_rentals(
                 persona,

@@ -8,11 +8,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import override
 from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
 
+from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ....core.errors.severity import BaseSeverity
@@ -22,14 +24,17 @@ from ....core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from ....core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import BucketTransactionRef, TransactionCatalogue
-from ....domain.transactions.own_accounts import OwnAccountRegister
+from ....domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRegister, OwnBankAccountDetails
 from ...operations.execution_actor import OperationExecutionCaller
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
+from ...operations.refusal_evidence import OperationRefusalEvidence
+from ...operator_actions.preconditions import no_action_precondition_verdict
 from ...tests.operation_host_fakes import RecordingEvents, executor_context
 from ...transactions.diagnostics import LedgerImportDiagnosticKind
 from ...user_profile.access_contracts import SessionKind
@@ -44,12 +49,18 @@ from ..import_operation import (
     LedgerImportExecutionResult,
     LedgerImportExecutor,
     LedgerImportOperationPorts,
+    LedgerImportOwnAccountChoice,
     LedgerImportPreviewFile,
     LedgerImportRequest,
     LedgerImportResultProjection,
     project_ledger_import_result,
 )
-from ..import_ports import LedgerImportPorts
+from ..import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportPorts,
+    LedgerImportReaderUnavailableError,
+    LedgerImportStatementProblem,
+)
 from ..models import (
     LedgerImportDiagnosticReport,
     LedgerImportPreviewRow,
@@ -115,14 +126,29 @@ class _NoOwnAccounts:
         raise AssertionError("ledger import never writes the own-account register")
 
 
+class _RegisteredOwnAccounts:
+    """A profile that has registered the given own accounts."""
+
+    def __init__(self, register: OwnAccountRegister) -> None:
+        self._register = register
+
+    def load(self) -> OwnAccountRegister:
+        return self._register
+
+    def mutate(self, change: Callable[[OwnAccountRegister], OwnAccountRegister]) -> OwnAccountRegister:
+        raise AssertionError("ledger import never writes the own-account register")
+
+
 class _PortsFactory:
     def __init__(
         self,
         operation: PinnedAuthorityOperation,
         transaction_repository: ProfileOnlyCatalogueRepository[TransactionCatalogue],
+        own_accounts: _NoOwnAccounts | _RegisteredOwnAccounts | None = None,
     ) -> None:
         self.operation = operation
         self.transaction_repository = transaction_repository
+        self.own_accounts = _NoOwnAccounts() if own_accounts is None else own_accounts
 
     def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerImportOperationPorts:
         assert bucket_id == str(_PROFILE)
@@ -133,7 +159,7 @@ class _PortsFactory:
             bucket_event_repository=UnusedBucketEventRepository(),
             currency_normalizer=CurrencyNormalizationService(),
             operation=operation,
-            own_accounts=_NoOwnAccounts(),
+            own_accounts=self.own_accounts,
         )
 
 
@@ -205,7 +231,9 @@ def test_over_budget_file_is_refused_before_persist_and_later_small_file_fits(
         prepared_paths.append(name)
         return SimpleNamespace(
             command=command,
-            source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(counts[name], "a" * 64)),
+            source=SimpleNamespace(
+                statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(counts[name], "a" * 64)
+            ),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -264,7 +292,9 @@ def test_a_file_whose_parsed_bytes_differ_from_the_preview_digest_is_refused_bef
         del ports, own_accounts, operation
         return SimpleNamespace(
             command=command,
-            source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(2, digests[command.path.name])),
+            source=SimpleNamespace(
+                statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(2, digests[command.path.name])
+            ),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -342,7 +372,8 @@ def test_each_source_is_staged_under_the_session_label_for_automation_and_the_pr
         del ports, own_accounts, operation
         actors.append(command.actor)
         return SimpleNamespace(
-            command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(1, "a" * 64))
+            command=command,
+            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(1, "a" * 64)),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -396,7 +427,8 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
     def prepare(command, *, ports, own_accounts, operation):
         del ports, own_accounts, operation
         return SimpleNamespace(
-            command=command, source=SimpleNamespace(statement_account=None, parsed_rows=_parsed_rows(rows, "a" * 64))
+            command=command,
+            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(rows, "a" * 64)),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -528,3 +560,155 @@ def test_an_import_at_the_row_bound_fits_the_public_result_document() -> None:
 
     for result in (written, previewed):
         assert len(result.model_dump_json().encode()) < PROJECTION_RESULT_MAX_BYTES
+
+
+class _DigestOperands(_StoringOperands):
+    """Secure-operand port answering a content digest, as a refusal's detail reference must be."""
+
+    @override
+    async def put(self, result: LedgerImportExecutionResult, *, written_at):
+        await super().put(result, written_at=written_at)
+        return "d" * 64
+
+
+def _refused_import(
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    prepare,
+    own_accounts: _RegisteredOwnAccounts | None = None,
+    dry_run: bool = False,
+) -> tuple[object, list[LedgerImportExecutionResult], RecordingEvents]:
+    """Run one import of ``statement.csv`` whose staging ``prepare`` decides, and return what it settled."""
+    repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
+    stored: list[LedgerImportExecutionResult] = []
+    events = RecordingEvents()
+
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
+        raise AssertionError("a refused file is never persisted")
+
+    _install_import_pipeline(monkeypatch, prepare=prepare, persist=persist)
+    context = executor_context(
+        LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+        profile_id=str(_PROFILE),
+        operation=operation,
+        cancellation=_Cancellation(),
+        events=events,
+        operands=_DigestOperands(stored),
+    )
+    request = OperationRequest(
+        definition_id=LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=LedgerImportRequest(
+            profile_id=_PROFILE, files=(_SOURCES / "statement.csv",), provider=LedgerProviderID.CSV, dry_run=dry_run
+        ),
+    )
+    outcome = asyncio.run(
+        LedgerImportExecutor(_PortsFactory(operation, repository, own_accounts)).execute(request, context)
+    )
+    return outcome, stored, events
+
+
+def _refused_receipt(refusal_code: str) -> OperationTerminalReceipt:
+    return OperationTerminalReceipt(
+        identity=OperationIdentity(
+            operation_id="a" * 64,
+            definition_id=LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+        ),
+        revision=1,
+        condition=OperationTerminalCondition.REFUSED,
+        effect=OperationEffect.NONE,
+        settled_at=datetime(2026, 11, 8, 12, 0, tzinfo=UTC),
+        refusal_ref=refusal_code,
+        refusal_detail_ref="d" * 64,
+    )
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_an_import_whose_every_file_is_refused_settles_refused_naming_each_file(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation, dry_run: bool
+) -> None:
+    """Nothing read is a refusal, never a success that imported nothing; its detail names the refused file."""
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del command, ports, own_accounts, operation
+        raise LedgerImportInvalidRowsError(
+            "refused", findings=(), valid_row_count=0, statement_problems=(LedgerImportStatementProblem.NO_DATA_ROWS,)
+        )
+
+    outcome, stored, events = _refused_import(operation, monkeypatch, prepare=prepare, dry_run=dry_run)
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == "REFUSED_LEDGER_IMPORT_FILES_REFUSED"
+    assert events.effects == [OperationEffect.NONE]
+    (refusal,) = stored[0].refused_files
+    assert refusal.reason_code == "invalid_rows"
+    assert refusal.statement_problems == (LedgerImportStatementProblem.NO_DATA_ROWS,)
+    assert refusal.finding_words
+    assert refusal.remedy_words is None
+    projected = project_ledger_import_result(stored[0], _refused_receipt(outcome.refusal_code))
+    assert projected.imported == 0
+    assert projected.refused_files == stored[0].refused_files
+
+
+def test_an_import_naming_no_own_account_for_unlinked_rows_is_refused_listing_every_registered_account(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    """Rows are never stored unlinked while an account is registered; an account without an IBAN is listed too.
+
+    Nothing is persisted: the refusal comes before any write.
+    """
+    register = OwnAccountRegister().with_new_account(
+        OwnBankAccountDetails.model_validate({"label": "Cuenta en dólares", "holding": OwnAccountHolding.TITULAR})
+    )
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
+        # The statement names no account, so its row binds to none.
+        unlinked = SimpleNamespace(
+            own_account_id=None, raw=SimpleNamespace(provenance=SimpleNamespace(source_sha256="a" * 64))
+        )
+        return SimpleNamespace(
+            command=command, source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=(unlinked,))
+        )
+
+    outcome, stored, events = _refused_import(
+        operation, monkeypatch, prepare=prepare, own_accounts=_RegisteredOwnAccounts(register)
+    )
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == "REFUSED_LEDGER_IMPORT_OWN_ACCOUNT_REQUIRED"
+    assert events.effects == [OperationEffect.NONE]
+    (account,) = register.accounts
+    projected = project_ledger_import_result(stored[0], _refused_receipt(outcome.refusal_code))
+    assert projected.own_account_choices == (
+        LedgerImportOwnAccountChoice(
+            own_account_id=account.own_account_id, label="Cuenta en dólares", holding=OwnAccountHolding.TITULAR
+        ),
+    )
+
+
+def test_a_statement_whose_reader_needs_a_model_states_its_setup_and_the_csv_alternative(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    """A PDF whose local AI is not running is a setup state, served with words, not a dead end."""
+    verdict = no_action_precondition_verdict(
+        condition_id="llm.agent.model_run_completed",
+        facts={"model_run_refusal": ModelRunRefusalCode.SERVICE_UNAVAILABLE.value, "model_role": "text_extraction"},
+        provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
+        outcome=NoRecoveryOutcome.OPERATOR_DECISION,
+    )
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del command, ports, own_accounts, operation
+        raise LedgerImportReaderUnavailableError(precondition_verdict=verdict)
+
+    outcome, stored, _ = _refused_import(operation, monkeypatch, prepare=prepare, dry_run=True)
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    (refusal,) = stored[0].refused_files
+    assert refusal.reason_code == "reader_unavailable"
+    assert refusal.reader_setup is ModelRunRefusalCode.SERVICE_UNAVAILABLE
+    assert refusal.reader_setup_words is not None
+    assert refusal.reader_setup_words.strip()

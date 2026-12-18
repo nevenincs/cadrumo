@@ -48,6 +48,7 @@ from .export_link_operation_ports import (
     settle_export_link_failure,
 )
 from .models import LedgerExportCommand
+from .own_account_ports import OwnAccountRepositoryFactory
 from .protocols import TransactionRowCoCommitWriterProtocol
 
 LEDGER_EXPORT_OPERATION_DEFINITION_ID = "ledger.export"
@@ -106,6 +107,7 @@ class LedgerExportRowProjection(BaseModel):
     counterparty: str
     description: str
     source_jurisdiction: str
+    own_account_label: str = ""
     business_classification: str
     business_pct: str
     category_id: str
@@ -169,11 +171,13 @@ class LedgerExportExecutor:
     def __init__(
         self,
         factory: LedgerActionPortsFactory,
+        own_account_repository_factory: OwnAccountRepositoryFactory,
         *,
         execution_caller_reader: OperationExecutionCallerReader | None = None,
     ) -> None:
-        """Retain the exact-profile canonical action-port factory."""
+        """Retain the exact-profile canonical action-port factory and the own-account register reader."""
         self._factory = factory
+        self._own_account_repository_factory = own_account_repository_factory
         self._execution_caller_reader = execution_caller_reader
 
     async def execute(self, request: OperationRequest[BaseModel], context: OperationExecutorContext) -> str:
@@ -213,6 +217,11 @@ class LedgerExportExecutor:
             # The file names each linked invoice by its number and its counterparty's NIF, and
             # a movement that pays invoices states their IVA.
             invoices = ports.invoice_repository.load(operation=context.authority_operation).invoices
+            # The file names each movement's own account by its label, read from the register.
+            own_account_labels = {
+                account.own_account_id: account.label
+                for account in self._own_account_repository_factory(bucket_id=str(payload.profile_id)).load().accounts
+            }
             with validating_governed_facts(context.authority_operation):
                 result = export_ledger_transactions(
                     LedgerExportCommand(
@@ -230,6 +239,7 @@ class LedgerExportExecutor:
                     bucket_event_repository=ports.bucket_event_repository,
                     mutation_writer=publish,
                     invoices=invoices,
+                    own_account_labels=own_account_labels,
                     ledger_state=original,
                     operation=context.authority_operation,
                 )
@@ -292,6 +302,7 @@ def resolve_ledger_export_access(
 
 def build_ledger_export_definition(
     factory: LedgerActionPortsFactory,
+    own_account_repository_factory: OwnAccountRepositoryFactory,
     *,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
 ) -> OperationDefinition:
@@ -303,7 +314,9 @@ def build_ledger_export_definition(
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=LedgerExportExecutionResult,
         executor_type=LedgerExportExecutor,
-        build=lambda: LedgerExportExecutor(factory, execution_caller_reader=execution_caller_reader),
+        build=lambda: LedgerExportExecutor(
+            factory, own_account_repository_factory, execution_caller_reader=execution_caller_reader
+        ),
         capabilities=RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES,
     )
 

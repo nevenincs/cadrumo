@@ -84,14 +84,15 @@ class LedgerExportRowPayload(OutputSchema):
     magnitude plus the ``direction`` authority; every other column is
     a string the serializer already emits ("" for an absent optional column).
 
-    "Mirrors" is meant literally, and for four columns it was not true. The
-    canonical row requires content in ``lifecycle_state``, ``direction``,
-    ``description`` and ``business_classification``; this payload accepted an
-    empty string in each. A payload looser than the record it projects lets a
+    "Mirrors" is meant literally, and for three columns it was not true. The
+    canonical row requires content in ``lifecycle_state``, ``direction`` and
+    ``business_classification``; this payload accepted an empty string in
+    each. A payload looser than the record it projects lets a
     consumer validate a row the producer could never have emitted, so the
     published schema promised less than the data actually carries. The columns
     that are genuinely optional keep their ``""`` default -- that is the
-    serializer's absent-column spelling, not a missing bound.
+    serializer's absent-column spelling, not a missing bound. ``description``
+    is empty for a movement whose statement printed no text.
     """
 
     bucket_id: BucketId
@@ -107,7 +108,7 @@ class LedgerExportRowPayload(OutputSchema):
     currency: IsoCurrencyCode
     direction: NonEmptyStr
     counterparty: str = ""
-    description: NonEmptyStr
+    description: str
     business_classification: NonEmptyStr
     business_pct: str = ""
     category_id: str = ""
@@ -126,6 +127,7 @@ class LedgerExportRowPayload(OutputSchema):
     created_by: str = ""
     created_source_command: str = ""
     source_jurisdiction: str = ""
+    own_account_label: str = ""
     value_in_eur: str = ""
     fx_rate: str = ""
 

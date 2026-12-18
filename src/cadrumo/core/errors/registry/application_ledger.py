@@ -830,6 +830,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.invoices.document_detach_operation.InvoiceDocumentDetachRefusedError",
+        ErrorCode(
+            code="REFUSED_INVOICE_DOCUMENT_DETACH",
+            category=ErrorCategory.REFUSED,
+            message_key="application.invoices.document_detach.errors.document_not_attached",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.prorrata_register.election.ProrrataElectionError",
         ErrorCode(
             code="REFUSED_PRORRATA_ELECTION",
@@ -925,6 +935,26 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             code="REFUSED_LEDGER_IMPORT_ROWS_INVALID",
             category=ErrorCategory.REFUSED,
             message_key="errors.refused.refused_ledger_import_rows_invalid",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.ledger.import_ports.LedgerImportFilesRefusedError",
+        ErrorCode(
+            code="REFUSED_LEDGER_IMPORT_FILES_REFUSED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_ledger_import_files_refused",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.ledger.import_ports.LedgerImportOwnAccountRequiredError",
+        ErrorCode(
+            code="REFUSED_LEDGER_IMPORT_OWN_ACCOUNT_REQUIRED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_ledger_import_own_account_required",
             retryable=False,
             runbook_id=None,
         ),

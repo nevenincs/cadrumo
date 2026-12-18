@@ -56,6 +56,10 @@ from typing import ClassVar, Final, Literal, NamedTuple
 
 from pydantic import BaseModel
 
+from .....application.ledger.import_ports import (
+    LedgerImportRowFinding,
+    LedgerImportStatementProblem,
+)
 from .....application.ledger.invoice_label_vocabulary import MONTHS
 from .....application.operator_actions.models import PreconditionVerdict
 from .....core.config import load_settings
@@ -197,6 +201,9 @@ class ProviderValidation(BaseModel):
         columns_unrecognised: The source is a table whose columns no built-in
             statement reader recognises, so only the lane that names columns
             with a model reads it. Set only beside ``reader_unavailable_verdict``.
+        statement_problem: What makes an invalid source unreadable as a
+            statement as a whole, when one problem names it, so the refusal
+            names it rather than a bare validation failure.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -208,6 +215,7 @@ class ProviderValidation(BaseModel):
     unavailable_optional_extra: Mapping[str, str | bool] | None = None
     reader_unavailable_verdict: PreconditionVerdict | None = None
     columns_unrecognised: bool = False
+    statement_problem: LedgerImportStatementProblem | None = None
 
 
 #: One import stamps every row of a file with the same resolved source path, and
@@ -295,6 +303,7 @@ class FinancialProvider(ABC):
     source_format: ClassVar[SourceFormat]
     verification_source: ClassVar[CorpusVerificationSource]
     provisional_pending_specimen: ClassVar[bool]
+    _set_aside_rows: tuple[LedgerImportRowFinding, ...] = ()
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         """Enforce corpus-discipline declarations at subclass definition time.
@@ -395,6 +404,18 @@ class FinancialProvider(ABC):
         del path, source_sha256
         return None
 
+    def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
+        """The rows the last completed :meth:`ingest` read but did not yield, because they move no money.
+
+        A zero-amount row is not a movement, so it neither imports nor refuses
+        its statement; it is named here so the import reports it.
+        """
+        return self._set_aside_rows
+
+    def record_set_aside_rows(self, rows: tuple[LedgerImportRowFinding, ...]) -> None:
+        """Record the rows the ingest in progress sets aside, for :meth:`set_aside_rows`."""
+        self._set_aside_rows = rows
+
     def _read_source_bytes(self, path: Path) -> bytes:
         """Read raw source bytes after enforcing adapter input safety guards.
 
@@ -452,18 +473,18 @@ class RowDescription(NamedTuple):
     from_counterparty: bool
 
 
-def row_description(description: str | None, counterparty: str | None) -> RowDescription | None:
+def row_description(description: str | None, counterparty: str | None) -> RowDescription:
     """Read a row's description, taking its counterparty when the description cell is blank.
 
     A statement that leaves a movement's free-text reference empty still names
-    who it was with; that name describes the movement. A row with neither has no
-    description, and its reader refuses it naming the row.
+    who it was with; that name describes the movement. A row with neither is
+    still a movement: its description is empty, never a placeholder.
     """
     if description is not None and description.strip():
         return RowDescription(description, from_counterparty=False)
     if counterparty is not None and counterparty.strip():
         return RowDescription(counterparty, from_counterparty=True)
-    return None
+    return RowDescription("", from_counterparty=False)
 
 
 def canonical_valid_iban(text: str) -> str | None:

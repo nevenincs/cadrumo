@@ -43,6 +43,7 @@ def _register(*, refund_scope: str | None, authority: PinnedAuthorityOperation) 
                 label=label,
                 holding=OwnAccountHolding.TITULAR,
                 iban=iban,
+                currency="EUR",
             )
         )
     for role, account, modelo in (

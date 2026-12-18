@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from functools import lru_cache
+from itertools import islice
 from pathlib import Path
 from typing import override
 
@@ -36,6 +37,7 @@ from .....application.ledger.import_ports import (
     LedgerImportRowField,
     LedgerImportRowFinding,
     LedgerImportRowProblem,
+    LedgerImportStatementProblem,
 )
 from .....application.ledger.invoice_label_vocabulary import CURRENCY_CODES
 from .....core.decimal.grammar import DecimalSeparatorValue
@@ -45,9 +47,10 @@ from .....core.logging import get_logger
 from .....core.models import STRICT_FROZEN_CONFIG
 from .....core.parsing.codes import normalise_iso_4217_currency
 from .....core.tabular import (
+    CANDIDATE_DELIMITERS,
     TabularSourceError,
     decode_tabular_bytes,
-    detect_tabular_delimiter,
+    score_delimiter,
 )
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.raw_transaction import SourceFormat
@@ -112,6 +115,7 @@ _ISO_4217_HEADER_SUFFIX = r"^(.+?) \(?([a-z]{3})\)?$"
 _CURRENCY_SUFFIX_RE = re.compile(_ISO_4217_HEADER_SUFFIX)
 
 _MINIMUM_HEADER_SCORE = 3
+_HEADER_SEARCH_ROWS = 10
 """How many statement columns a row must name before it counts as the header."""
 
 STATEMENT_COLUMNS = CsvColumnMap(
@@ -311,11 +315,13 @@ class CsvProvider(FinancialProvider):
             return ProviderValidation(
                 is_valid=False,
                 warnings=(str(exc),),
+                statement_problem=LedgerImportStatementProblem.TABLE_UNREADABLE,
             )
         if not rows:
             return ProviderValidation(
                 is_valid=False,
                 warnings=("CSV file is empty",),
+                statement_problem=LedgerImportStatementProblem.NO_DATA_ROWS,
                 detected_encoding=encoding,
                 detected_dialect=describe_dialect(dialect),
             )
@@ -331,6 +337,7 @@ class CsvProvider(FinancialProvider):
             return ProviderValidation(
                 is_valid=False,
                 warnings=(_UNRECOGNISED_HEADERS,),
+                statement_problem=LedgerImportStatementProblem.COLUMNS_UNRECOGNISED,
                 detected_encoding=encoding,
                 detected_dialect=describe_dialect(dialect),
             )
@@ -339,6 +346,7 @@ class CsvProvider(FinancialProvider):
             return ProviderValidation(
                 is_valid=False,
                 warnings=("CSV has no data rows after the header",),
+                statement_problem=LedgerImportStatementProblem.NO_DATA_ROWS,
                 detected_encoding=encoding,
                 detected_dialect=describe_dialect(dialect),
             )
@@ -401,6 +409,8 @@ class CsvProvider(FinancialProvider):
         summary = summary_row_positions(mapped_rows, lookup)
         movements: list[ParsedLedgerRow] = []
         findings: list[LedgerImportRowFinding] = []
+        set_aside: list[LedgerImportRowFinding] = []
+        self.record_set_aside_rows(())
         for position, raw_fields in enumerate(mapped_rows):
             source_row_index = header_index + 2 + position
             if row_is_blank(raw_fields) or position in summary:
@@ -418,12 +428,15 @@ class CsvProvider(FinancialProvider):
             )
             if isinstance(outcome, ParsedLedgerRow):
                 movements.append(outcome)
+            elif (zero := zero_amount_row(outcome)) is not None:
+                set_aside.append(zero)
             else:
                 findings.extend(outcome)
         refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=self.name)
         check_summary_totals(
             (mapped_rows[position] for position in sorted(summary)), lookup, conventions, movements, "CSV"
         )
+        self.record_set_aside_rows(tuple(set_aside))
         yield from movements
 
     def _load_rows(
@@ -451,22 +464,34 @@ class CsvProvider(FinancialProvider):
         return text, encoding
 
     def _sniff_dialect(self, text: str) -> type[csv.Dialect]:
-        """Detect the CSV delimiter through the shared whole-file dialect scorer."""
-        delimiter = detect_tabular_delimiter(text)
-        if delimiter is None:
-            return csv.excel
+        """Choose the delimiter under which the file names a statement's columns.
 
-        class _DetectedDialect(csv.excel):
-            pass
-
-        _DetectedDialect.delimiter = delimiter
-        return _DetectedDialect
+        The shared whole-file rectangle score ranks the candidates. A short file
+        whose descriptions print several `` | `` separators can make ``|``
+        outscore ``,``: every row then splits inside its quoted description and
+        no header is left. A statement names its columns in a header, so the
+        best-ranked candidate under which one is found wins; with none found the
+        best rectangle does, and the header refusal names the file.
+        """
+        ranked = _ranked_delimiters(text)
+        for delimiter in ranked:
+            dialect = _delimited_dialect(delimiter)
+            try:
+                leading = [
+                    [cell.strip() for cell in row]
+                    for row in islice(csv.reader(io.StringIO(text), dialect), _HEADER_SEARCH_ROWS)
+                ]
+            except csv.Error:
+                continue
+            if self._locate_header(leading) is not None:
+                return dialect
+        return _delimited_dialect(ranked[0]) if ranked else csv.excel
 
     def _locate_header(self, rows: list[list[str]]) -> tuple[int, list[str], Mapping[str, str]] | None:
         """Locate the row that best names the statement columns, or ``None`` when none does."""
         best: tuple[int, list[str], Mapping[str, str]] | None = None
         best_score = -1
-        for index, row in enumerate(rows[:10]):
+        for index, row in enumerate(rows[:_HEADER_SEARCH_ROWS]):
             if not any(cell.strip() for cell in row):
                 continue
             lookup = header_lookup(row)
@@ -477,6 +502,26 @@ class CsvProvider(FinancialProvider):
         if best_score < _MINIMUM_HEADER_SCORE:
             return None
         return best
+
+
+def _ranked_delimiters(text: str) -> tuple[str, ...]:
+    """The candidate delimiters that split ``text`` into a rectangle, best whole-file score first.
+
+    Equal scores keep the shared candidate order, as the shared detector does.
+    """
+    scored = [
+        (score_delimiter(text, delimiter, '"')[0], position, delimiter)
+        for position, delimiter in enumerate(CANDIDATE_DELIMITERS)
+    ]
+    return tuple(delimiter for score, _, delimiter in sorted(scored, key=lambda item: (-item[0], item[1])) if score > 0)
+
+
+def _delimited_dialect(delimiter: str) -> type[csv.Dialect]:
+    class _DetectedDialect(csv.excel):
+        pass
+
+    _DetectedDialect.delimiter = delimiter
+    return _DetectedDialect
 
 
 def _csv_source_warnings(
@@ -699,9 +744,7 @@ def parse_tabular_transaction_row(
         finding(LedgerImportRowField.CURRENCY, LedgerImportRowProblem.UNREADABLE)
     counterparty = _value_from_aliases(raw_fields, lookup, columns.counterparty)
     description = row_description(_value_from_aliases(raw_fields, lookup, columns.description), counterparty)
-    if description is None:
-        finding(LedgerImportRowField.DESCRIPTION, LedgerImportRowProblem.MISSING)
-    if findings or booked_date is None or amount is None or currency is None or description is None:
+    if findings or booked_date is None or amount is None or currency is None:
         return tuple(findings)
     return ParsedTabularTransactionRow(
         provider_transaction_id=transaction_id,
@@ -758,6 +801,15 @@ def read_tabular_movement(
     except (ValueError, FinancialValidationError, InvalidFinancialSourceError):
         # The fields read, but together they are not a movement the ledger holds.
         return (LedgerImportRowFinding(row=source_row_index, field=None, problem=LedgerImportRowProblem.INVALID),)
+
+
+def zero_amount_row(findings: Sequence[LedgerImportRowFinding]) -> LedgerImportRowFinding | None:
+    """The finding that sets a row aside because its amount is zero, or ``None`` when no finding does.
+
+    A zero-amount row moves no money, so it is not a movement whatever else it
+    leaves blank: it is set aside and named, never refused and never stored.
+    """
+    return next((item for item in findings if item.problem is LedgerImportRowProblem.ZERO_AMOUNT), None)
 
 
 def refuse_invalid_rows(

@@ -610,6 +610,11 @@ def _vision_evidence_section() -> list[str]:
     ]
 
 
+def _description_line(description: str) -> tuple[str, ...]:
+    """Return the prompt's description line, or none for a movement printed without text."""
+    return (f"  Description: {description}",) if description else ()
+
+
 def _evidence_block(evidence_text: str | None, evidence_image_present: bool) -> list[str]:
     """Select the evidence instruction: inlined text, attached image, or none."""
     if evidence_text is not None and evidence_text:
@@ -728,7 +733,7 @@ def _render_prompt(
         f"  Amount: {raw.amount} {raw.currency}",
         f"  Direction: {_DIRECTION_HINTS[transaction.direction]}",
         f"  Counterparty: {raw.counterparty or '(unknown)'}",
-        f"  Description: {raw.description}",
+        *_description_line(raw.description),
         "",
         *_evidence_block(evidence_text, evidence_image_present),
         "Classify it as exactly one of these BusinessClassification values:",
@@ -934,7 +939,7 @@ def build_split_prompt(
         f"  Amount: {raw.amount} {raw.currency}",
         f"  Direction: {_DIRECTION_HINTS[transaction.direction]}",
         f"  Counterparty: {raw.counterparty or '(unknown)'}",
-        f"  Description: {raw.description}",
+        *_description_line(raw.description),
         "",
         *_evidence_block(evidence_text, evidence_image_present),
         "Propose how to divide this transaction into children, one per distinct line or category on "

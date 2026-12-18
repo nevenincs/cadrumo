@@ -30,10 +30,14 @@ from ....application.ledger.actions_import import LedgerProviderID
 from ....application.ledger.import_operation import (
     MAX_LEDGER_IMPORT_FILES,
     LedgerImportFileRefusal,
+    LedgerImportOwnAccountChoice,
     LedgerImportResultProjection,
 )
+from ....application.ledger.import_ports import LedgerImportInvalidRowsError, LedgerImportStatementProblem
+from ....core.errors.error_codes import build_error_envelope
 from ....core.i18n.render import tr
-from ....core.operations import OperationEffect
+from ....core.operations import OperationEffect, OperationTerminalCondition
+from ....domain.transactions.own_accounts import OwnAccountHolding
 from .. import ledger_import_commands, operation_ledger_import
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -130,3 +134,88 @@ def test_statement_stream_never_reads_stdin_before_contract_admission(monkeypatc
         operation_ledger_import.import_ledger_stream_for_cli(
             context, apply=False, source_sha256=None, own_account_id=None
         )
+
+
+def _refused_import(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    refusal_code: str,
+    refused_files: tuple[LedgerImportFileRefusal, ...] = (),
+    own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = (),
+) -> None:
+    """Stand in for an import the worker settled refused, with its result as the refusal's detail."""
+
+    def submit(_ctx: typer.Context, **_options: object) -> object:
+        return RegisteredOperationCompletion(
+            operation_id="b" * 64,
+            projection=LedgerImportResultProjection(
+                profile_id=_PROFILE,
+                rows=0,
+                imported=0,
+                skipped=0,
+                likely_duplicates=0,
+                dry_run=False,
+                verify=False,
+                bucket_id=str(_PROFILE),
+                refused_files=refused_files,
+                own_account_choices=own_account_choices,
+            ),
+            effect=OperationEffect.NONE,
+            terminal_condition=OperationTerminalCondition.REFUSED,
+            refusal_code=refusal_code,
+        )
+
+    monkeypatch.setattr(ledger_import_commands, "import_ledger_sources_for_cli", submit)
+
+
+def test_a_refused_statement_names_its_statement_problem_in_the_error_envelope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    named = tmp_path / "ledger-export.csv"
+    named.write_text("x", encoding="utf-8")
+    _refused_import(
+        monkeypatch,
+        refusal_code="REFUSED_LEDGER_IMPORT_FILES_REFUSED",
+        refused_files=(
+            LedgerImportFileRefusal(
+                file_name=named.name,
+                reason_code="invalid_rows",
+                statement_problems=(LedgerImportStatementProblem.COLUMNS_UNRECOGNISED,),
+                finding_words=(tr("transactions.import.statement_problem.columns_unrecognised"),),
+            ),
+        ),
+    )
+
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        _import(named)
+
+    envelope = build_error_envelope(refused.value)
+    assert envelope.code == "REFUSED_LEDGER_IMPORT_ROWS_INVALID"
+    assert envelope.context is not None
+    # The refusal says which problem refused the statement, as its stable token and in words.
+    assert envelope.context["statement_problems"] == "columns_unrecognised"
+    assert tr("transactions.import.statement_problem.columns_unrecognised") in envelope.context["rows"]
+
+
+def test_an_import_naming_no_own_account_lists_the_registered_accounts_in_the_error_envelope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    named = tmp_path / "statement.csv"
+    named.write_text("x", encoding="utf-8")
+    _refused_import(
+        monkeypatch,
+        refusal_code="REFUSED_LEDGER_IMPORT_OWN_ACCOUNT_REQUIRED",
+        own_account_choices=(
+            LedgerImportOwnAccountChoice(own_account_id="acc-01", label="Current", holding=OwnAccountHolding.TITULAR),
+            LedgerImportOwnAccountChoice(own_account_id="acc-02", label="Savings", holding=OwnAccountHolding.COTITULAR),
+        ),
+    )
+
+    with pytest.raises(CliRefusedBoundaryError) as refused:
+        _import(named)
+
+    envelope = build_error_envelope(refused.value)
+    assert envelope.code == "REFUSED_LEDGER_IMPORT_OWN_ACCOUNT_REQUIRED"
+    assert envelope.context is not None
+    assert envelope.context["accounts"] == "acc-01 Current; acc-02 Savings"
+    assert envelope.context["account_count"] == "2"

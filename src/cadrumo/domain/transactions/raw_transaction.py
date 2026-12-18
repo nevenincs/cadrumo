@@ -150,7 +150,9 @@ class RawTransaction(BaseModel):
             uppercased before validation, so a padded source cell is accepted.
         counterparty: Optional counterparty descriptor; trimmed and
             collapsed to ``None`` when blank.
-        description: Non-blank narrative.
+        description: The statement's narrative, trimmed; empty when the
+            statement printed neither a description nor a counterparty for the
+            movement. Never a placeholder.
         provenance: Per-row :class:`RawProvenance` metadata.
         raw_fields: Frozen mapping of original source columns to
             stringified values, preserved verbatim for audit.
@@ -171,20 +173,27 @@ class RawTransaction(BaseModel):
     amount: Decimal
     currency: str = Field(min_length=3, max_length=3)
     counterparty: str | None = None
-    description: str = Field(min_length=1)
+    description: str
     provenance: RawProvenance
     raw_fields: Mapping[str, str]
     statement_reference: str | None = Field(default=None, min_length=1, exclude_if=lambda value: value is None)
 
-    @field_validator("provider_transaction_id", "description")
+    @field_validator("provider_transaction_id")
     @classmethod
     @pydantic_validation_boundary
     def _reject_blank_strings(cls, value: str) -> str:
-        """Trim and reject blank strings on identifier / narrative fields."""
+        """Trim and reject a blank identifier."""
         trimmed = value.strip()
         if not trimmed:
             raise TransactionValidationError("field must not be blank")
         return trimmed
+
+    @field_validator("description")
+    @classmethod
+    @pydantic_validation_boundary
+    def _trim_description(cls, value: str) -> str:
+        """Trim the narrative; an empty one means the statement printed no text."""
+        return value.strip()
 
     @field_validator("amount")
     @classmethod

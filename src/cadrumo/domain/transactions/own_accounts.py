@@ -8,9 +8,13 @@ the ledger links transactions to them and every modelo resolves its charge
 Identity is a register-assigned ordinal (``acc-01``, ``acc-02``...). It is never
 derived from the account number and never reused, so it is safe in command
 arguments, receipts and events and stable across golden replays. The account
-number is IBAN-only: an account outside the SEPA zone additionally needs its
-SWIFT-BIC and the full foreign-bank block that the DR303 cuenta-devolución
-record carries for ``Marca SEPA = 3``.
+number is an IBAN when the account has one: an IBAN account outside the SEPA
+zone additionally needs its SWIFT-BIC and the full foreign-bank block that the
+DR303 cuenta-devolución record carries for ``Marca SEPA = 3``. An account
+without an IBAN (a Wise USD or other domestic-number account) is registered by
+label and holding alone; it can never be designated for a modelo role, because a
+modelo writes an IBAN. The foreign-bank block is given whole (name, address,
+city and country together) or not at all.
 
 This module holds the document and its invariants only; it reads no store and
 resolves no filing. Every field is financial identity data, so the models hide
@@ -23,14 +27,18 @@ See Also:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Final
 
+import pydantic
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from ...core.errors.hierarchy import CadrumoError, CoreValidationError, pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_CURRENCY
+from ...core.i18n.render import tr
 from ...core.iban import BIC_SHAPE_RE, IBAN_SHAPE_RE, iban_mod_97, mask_iban, normalise_iban
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -82,17 +90,175 @@ class OwnAccountRole(StrEnum):
     """Cuenta de devolución: the account AEAT pays a refund into."""
 
 
+class OwnAccountFaultRule(StrEnum):
+    """Each rule an own-account request can break, apart from a field's own validator."""
+
+    LABEL_REQUIRED = "label_required"
+    HOLDING_REQUIRED = "holding_required"
+    CURRENCY_REQUIRED = "currency_required"
+    BANK_BLOCK_INCOMPLETE = "bank_block_incomplete"
+    BANK_COUNTRY_NOT_IBAN_COUNTRY = "bank_country_not_iban_country"
+    SWIFT_BIC_OUTSIDE_SEPA = "swift_bic_outside_sepa"
+    BANK_BLOCK_OUTSIDE_SEPA = "bank_block_outside_sepa"
+    CLOSED_BEFORE_OPENED = "closed_before_opened"
+
+
+@dataclass(frozen=True, slots=True)
+class OwnAccountFieldFault:
+    """One field of an own-account request that breaks a rule, with the rule in words.
+
+    ``key`` is the locale key the rule is worded under and ``message`` is that
+    key rendered: a surface shows the rendered words, while a caller that needs
+    the rule itself reads the key. The text never carries account material.
+    """
+
+    field: str
+    key: str
+    message: str
+
+
+_BANK_BLOCK_FIELDS: Final = ("bank_name", "bank_address", "bank_city", "bank_country_code")
+
+_OWN_ACCOUNT_RULE_LOCALE_KEYS: Final[dict[OwnAccountFaultRule, str]] = {
+    OwnAccountFaultRule.LABEL_REQUIRED: "transactions.own_account.fault.label_required",
+    OwnAccountFaultRule.HOLDING_REQUIRED: "transactions.own_account.fault.holding_required",
+    OwnAccountFaultRule.CURRENCY_REQUIRED: "transactions.own_account.fault.currency_required",
+    OwnAccountFaultRule.BANK_BLOCK_INCOMPLETE: "transactions.own_account.fault.bank_block_incomplete",
+    OwnAccountFaultRule.BANK_COUNTRY_NOT_IBAN_COUNTRY: "transactions.own_account.fault.bank_country_not_iban_country",
+    OwnAccountFaultRule.SWIFT_BIC_OUTSIDE_SEPA: "transactions.own_account.fault.swift_bic_outside_sepa",
+    OwnAccountFaultRule.BANK_BLOCK_OUTSIDE_SEPA: "transactions.own_account.fault.bank_block_outside_sepa",
+    OwnAccountFaultRule.CLOSED_BEFORE_OPENED: "transactions.own_account.fault.closed_before_opened",
+}
+"""The locale key wording each rule, so no fault carries a message written in code."""
+
+_OWN_ACCOUNT_FIELD_LOCALE_KEYS: Final[dict[str, str]] = {
+    "label": "transactions.own_account.fault.field.label",
+    "holding": "transactions.own_account.fault.field.holding",
+    "iban": "transactions.own_account.fault.field.iban",
+    "swift_bic": "transactions.own_account.fault.field.swift_bic",
+    "bank_name": "transactions.own_account.fault.field.bank_name",
+    "bank_address": "transactions.own_account.fault.field.bank_address",
+    "bank_city": "transactions.own_account.fault.field.bank_city",
+    "bank_country_code": "transactions.own_account.fault.field.bank_country_code",
+    "currency": "transactions.own_account.fault.field.currency",
+    "opened_on": "transactions.own_account.fault.field.opened_on",
+    "closed_on": "transactions.own_account.fault.field.closed_on",
+}
+"""The locale key saying what each detail field takes, for a value its own validator refused."""
+
+
+def own_account_rule_fault(field: str, rule: OwnAccountFaultRule, *, locale: str | None = None) -> OwnAccountFieldFault:
+    """Word the rule ``field`` breaks, in ``locale`` or the active output language."""
+    key = _OWN_ACCOUNT_RULE_LOCALE_KEYS[rule]
+    return OwnAccountFieldFault(field=field, key=key, message=tr(key, locale=locale))
+
+
+def own_account_field_fault(field: str, *, locale: str | None = None) -> OwnAccountFieldFault:
+    """Say what ``field`` takes, for a value the field's own validator refused.
+
+    A field with no key of its own is told the generic rule, so a field added to
+    the details model reaches the operator in words before its key is authored.
+    """
+    key = _OWN_ACCOUNT_FIELD_LOCALE_KEYS.get(field)
+    if key is None:
+        return OwnAccountFieldFault(
+            field=field,
+            key="transactions.own_account.fault.field.unstated",
+            message=tr("transactions.own_account.fault.field.unstated", locale=locale),
+        )
+    return OwnAccountFieldFault(field=field, key=key, message=tr(key, locale=locale))
+
+
+def _cross_field_faults(
+    *,
+    iban: str,
+    swift_bic: str,
+    block: Mapping[str, str],
+    opened_on: date | None,
+    closed_on: date | None,
+    locale: str | None = None,
+) -> tuple[OwnAccountFieldFault, ...]:
+    """Name every field that breaks a rule spanning several fields, given canonical values."""
+    faults: list[OwnAccountFieldFault] = []
+    named: set[str] = set()
+
+    def add(field: str, rule: OwnAccountFaultRule) -> None:
+        if field not in named:
+            named.add(field)
+            faults.append(own_account_rule_fault(field, rule, locale=locale))
+
+    if any(block.values()):
+        for field in _BANK_BLOCK_FIELDS:
+            if not block[field]:
+                add(field, OwnAccountFaultRule.BANK_BLOCK_INCOMPLETE)
+    if iban:
+        country = iban[:2]
+        if block["bank_country_code"] and block["bank_country_code"] != country:
+            add("bank_country_code", OwnAccountFaultRule.BANK_COUNTRY_NOT_IBAN_COUNTRY)
+        if derive_sepa_marca(iban=iban, bank_country_code=block["bank_country_code"]) is SepaMarca.RESTO_PAISES:
+            if not swift_bic:
+                add("swift_bic", OwnAccountFaultRule.SWIFT_BIC_OUTSIDE_SEPA)
+            for field in _BANK_BLOCK_FIELDS:
+                if not block[field]:
+                    add(field, OwnAccountFaultRule.BANK_BLOCK_OUTSIDE_SEPA)
+    if opened_on is not None and closed_on is not None and closed_on < opened_on:
+        add("closed_on", OwnAccountFaultRule.CLOSED_BEFORE_OPENED)
+    return tuple(faults)
+
+
+def _canonical_text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def own_account_detail_faults(
+    fields: Mapping[str, object], *, locale: str | None = None
+) -> tuple[OwnAccountFieldFault, ...]:
+    """Return one fault per offending field of the operator-entered ``fields``; empty when they hold.
+
+    Only the fields given are judged: an absent field is not a fault here, so a
+    partial update and a whole add are checked by the same rules. The rules that
+    need the stored account (an IBAN or SWIFT-BIC the request leaves unchanged)
+    are judged again when the change is applied. Every fault is worded from its
+    own locale key, in ``locale`` or the active output language.
+    """
+    named: dict[str, OwnAccountFieldFault] = {}
+    try:
+        OwnBankAccountDetails.model_validate({"label": "x", "holding": OwnAccountHolding.TITULAR, **fields})
+    except pydantic.ValidationError as error:
+        for detail in error.errors():
+            if detail["loc"]:
+                # One fault per field: a field that breaks several of its own rules is told what it takes.
+                named.setdefault(str(detail["loc"][0]), own_account_field_fault(str(detail["loc"][0]), locale=locale))
+    field_faults = tuple(named.values())
+    faulted = set(named)
+    block = {name: _canonical_text(fields.get(name)) for name in _BANK_BLOCK_FIELDS}
+    block["bank_country_code"] = block["bank_country_code"].upper()
+    opened_on = fields.get("opened_on")
+    closed_on = fields.get("closed_on")
+    # A rule that needs an IBAN is not judged against one that is itself refused.
+    iban = "" if "iban" in faulted else normalise_iban(str(fields.get("iban") or ""))
+    cross = _cross_field_faults(
+        iban=iban,
+        swift_bic=_canonical_text(fields.get("swift_bic")).replace(" ", "").upper(),
+        block=block,
+        opened_on=opened_on if isinstance(opened_on, date) else None,
+        closed_on=closed_on if isinstance(closed_on, date) else None,
+        locale=locale,
+    )
+    return (*field_faults, *(fault for fault in cross if fault.field not in faulted))
+
+
 class OwnBankAccountDetails(BaseModel):
     """The operator-entered facts of one own account, without its register identity.
 
     Attributes:
         label: Operator name for the account, shown beside its mask.
         holding: The taxpayer's attested holding of the account.
-        iban: Canonical IBAN (uppercase, separator-free, mod-97 verified).
-        swift_bic: SWIFT-BIC; required outside the SEPA zone.
-        bank_name: Foreign-bank name; required outside the SEPA zone.
-        bank_address: Foreign-bank address; required outside the SEPA zone.
-        bank_city: Foreign-bank city; required outside the SEPA zone.
+        iban: Canonical IBAN (uppercase, separator-free, mod-97 verified); empty for an account that has none.
+        swift_bic: SWIFT-BIC; required for an IBAN outside the SEPA zone.
+        bank_name: Foreign-bank name; the block is given whole or not at all.
+        bank_address: Foreign-bank address; the block is given whole or not at all.
+        bank_city: Foreign-bank city; the block is given whole or not at all.
         bank_country_code: Foreign-bank country; equals the IBAN country when given.
         currency: ISO 4217 currency the account is held in.
         opened_on: When the account was opened, when known.
@@ -103,7 +269,7 @@ class OwnBankAccountDetails(BaseModel):
 
     label: str = Field(min_length=1, max_length=128)
     holding: OwnAccountHolding
-    iban: str
+    iban: str = ""
     swift_bic: str = ""
     bank_name: str = Field(default="", max_length=128)
     bank_address: str = Field(default="", max_length=64)
@@ -126,6 +292,8 @@ class OwnBankAccountDetails(BaseModel):
         if not isinstance(value, str):
             raise OwnAccountRegisterValidationError("own account iban must be a string")
         canonical = normalise_iban(value)
+        if not canonical:
+            return canonical
         if not IBAN_SHAPE_RE.match(canonical):
             raise OwnAccountRegisterValidationError("own account iban does not match the ISO 13616 shape")
         if iban_mod_97(canonical) != 1:
@@ -166,39 +334,38 @@ class OwnBankAccountDetails(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _bank_block_invariants(self) -> OwnBankAccountDetails:
-        block = (self.bank_name, self.bank_address, self.bank_city, self.bank_country_code)
-        if any(block) and not all(block):
-            raise OwnAccountRegisterValidationError(
-                "the foreign-bank block needs its name, address, city and country together",
-            )
-        if self.bank_country_code and self.bank_country_code != self.country_code:
-            raise OwnAccountRegisterValidationError("the foreign-bank country must be the IBAN country")
-        if self.sepa_marca is SepaMarca.RESTO_PAISES and not (self.swift_bic and all(block)):
-            raise OwnAccountRegisterValidationError(
-                "an account outside the SEPA zone needs its SWIFT-BIC and the full foreign-bank block",
-            )
-        self._validate_date_window()
+        faults = _cross_field_faults(
+            iban=self.iban,
+            swift_bic=self.swift_bic,
+            block={name: getattr(self, name) for name in _BANK_BLOCK_FIELDS},
+            opened_on=self.opened_on,
+            closed_on=self.closed_on,
+        )
+        if faults:
+            raise OwnAccountRegisterValidationError("; ".join(fault.message for fault in faults))
         return self
 
-    def _validate_date_window(self) -> None:
-        """Refuse an account whose closure precedes its opening."""
-        if self.opened_on is not None and self.closed_on is not None and self.closed_on < self.opened_on:
-            raise OwnAccountRegisterValidationError("an account cannot close before it opened")
+    @property
+    def has_iban(self) -> bool:
+        """Whether the account has an IBAN; only such an account can be designated for a modelo role."""
+        return bool(self.iban)
 
     @property
     def country_code(self) -> str:
-        """The account country: the IBAN's ISO 3166-1 prefix."""
-        return self.iban[:2]
+        """The account country: the IBAN's ISO 3166-1 prefix, else the foreign bank's; empty when neither is known."""
+        return self.iban[:2] or self.bank_country_code
 
     @property
-    def sepa_marca(self) -> SepaMarca:
-        """The DR303 ``Marca SEPA`` the account country derives."""
-        return derive_sepa_marca(iban=self.iban)
+    def sepa_marca(self) -> SepaMarca | None:
+        """The DR303 ``Marca SEPA`` the account country derives; ``None`` when the account has no country."""
+        if not self.country_code:
+            return None
+        return derive_sepa_marca(iban=self.iban or None, bank_country_code=self.bank_country_code)
 
     @property
     def masked_iban(self) -> str:
-        """The operator-facing mask: country code and last four characters."""
-        return mask_iban(self.iban)
+        """The operator-facing mask: country code and last four characters; empty without an IBAN."""
+        return mask_iban(self.iban) if self.iban else ""
 
     def open_on(self, day: date) -> bool:
         """Whether the account can be used on ``day``: opened by then and not yet closed."""
@@ -240,6 +407,11 @@ class OwnAccountDesignation(BaseModel):
         return (self.role, None if self.modelo is None else self.modelo.value)
 
 
+def _label_key(label: str) -> str:
+    """The form in which two labels are the same label."""
+    return " ".join(label.casefold().split())
+
+
 class OwnAccountRegister(BaseModel):
     """Encrypted register document: the taxpayer's own accounts and their designations.
 
@@ -270,9 +442,14 @@ class OwnAccountRegister(BaseModel):
             raise OwnAccountRegisterValidationError("register carries a repeated own_account_id")
         if any(_ordinal_of(account_id) > self.last_ordinal for account_id in ids):
             raise OwnAccountRegisterValidationError("register carries an own_account_id beyond its last ordinal")
-        ibans = [account.iban for account in self.accounts]
+        ibans = [account.iban for account in self.accounts if account.iban]
         if len(ibans) != len(set(ibans)):
             raise OwnAccountRegisterValidationError("register carries the same account number twice")
+        labels = [_label_key(account.label) for account in self.accounts if not account.iban]
+        if len(labels) != len(set(labels)):
+            raise OwnAccountRegisterValidationError(
+                "register carries the same label twice for accounts without an IBAN"
+            )
         self._validate_designations(frozenset(ids))
         return self
 
@@ -284,6 +461,13 @@ class OwnAccountRegister(BaseModel):
         unknown = sorted({designation.own_account_id for designation in self.designations} - account_ids)
         if unknown:
             raise OwnAccountRegisterValidationError(f"designations name unregistered accounts: {unknown}")
+        without_iban = sorted(
+            {d.own_account_id for d in self.designations if not self.account(d.own_account_id).has_iban}
+        )
+        if without_iban:
+            raise OwnAccountRegisterValidationError(
+                f"designations name accounts without an IBAN, which a modelo cannot use: {without_iban}",
+            )
 
     def next_account_id(self) -> str:
         """The identity the next added account receives."""
@@ -306,14 +490,27 @@ class OwnAccountRegister(BaseModel):
         """The designations that name ``own_account_id``."""
         return tuple(d for d in self.designations if d.own_account_id == own_account_id)
 
+    def _require_distinct(self, details: OwnBankAccountDetails, *, replacing: str | None = None) -> None:
+        """Refuse a duplicate: by IBAN when ``details`` has one, else by label among accounts without an IBAN."""
+        others = [account for account in self.accounts if account.own_account_id != replacing]
+        if details.iban:
+            if any(account.iban == details.iban for account in others):
+                raise OwnAccountRegisterValidationError("the same account number is already registered")
+        elif any(not account.iban and _label_key(account.label) == _label_key(details.label) for account in others):
+            raise OwnAccountRegisterValidationError(
+                "an account without an IBAN already has the same label; give the account number or another label",
+            )
+
     def with_new_account(self, details: OwnBankAccountDetails) -> OwnAccountRegister:
         """Return a register with ``details`` added under the next ordinal identity."""
+        self._require_distinct(details)
         account = OwnBankAccount.model_validate({**_detail_fields(details), "own_account_id": self.next_account_id()})
         return self._replace(last_ordinal=self.last_ordinal + 1, accounts=(*self.accounts, account))
 
     def with_updated_account(self, own_account_id: str, details: OwnBankAccountDetails) -> OwnAccountRegister:
         """Return a register with the operator-entered facts of ``own_account_id`` replaced."""
         current = self.account(own_account_id)
+        self._require_distinct(details, replacing=own_account_id)
         return self._replace(
             accounts=tuple(
                 current.with_details(details) if account is current else account for account in self.accounts
@@ -343,6 +540,10 @@ class OwnAccountRegister(BaseModel):
 
     def with_designation(self, designation: OwnAccountDesignation) -> OwnAccountRegister:
         """Return a register where ``designation`` replaces any earlier one for its role and scope."""
+        if not self.account(designation.own_account_id).has_iban:
+            raise OwnAccountRegisterValidationError(
+                f"own account {designation.own_account_id!r} has no IBAN, which a modelo cannot use",
+            )
         kept = tuple(existing for existing in self.designations if existing.key != designation.key)
         return self._replace(designations=(*kept, designation))
 
@@ -372,6 +573,8 @@ class OwnAccountRegister(BaseModel):
 __all__ = [
     "OWN_ACCOUNT_REGISTER_SCHEMA_VERSION",
     "OwnAccountDesignation",
+    "OwnAccountFaultRule",
+    "OwnAccountFieldFault",
     "OwnAccountHolding",
     "OwnAccountId",
     "OwnAccountRegister",
@@ -380,5 +583,8 @@ __all__ = [
     "OwnAccountRole",
     "OwnBankAccount",
     "OwnBankAccountDetails",
+    "own_account_detail_faults",
+    "own_account_field_fault",
     "own_account_id_for",
+    "own_account_rule_fault",
 ]

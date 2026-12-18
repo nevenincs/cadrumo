@@ -16,7 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....application.export.tabular import ExportSerializationFormat, serialize_tabular_rows
-from ....application.ledger.models import LedgerExportResult, LedgerExportRow
+from ....application.ledger.models import LedgerExportResult, LedgerExportRow, LedgerTransactionPayload
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification
@@ -576,14 +576,21 @@ def test_transaction_payload_carries_d6_timestamps() -> None:
     [
         ("transaction_id", "bad"),
         ("date", "not-date"),
-        ("description", ""),
         ("currency", "X"),
     ],
 )
 def test_transaction_payload_rejects_malformed_values_the_canonical_model_rejects(field: str, value: object) -> None:
-    """A malformed identity/date/description/currency crosses the same wall LedgerTransactionPayload holds."""
+    """A malformed identity/date/currency crosses the same wall LedgerTransactionPayload holds."""
     with pytest.raises(ValidationError):
         TransactionPayload.model_validate(_transaction_payload(**{field: value}))
+
+
+def test_transaction_payload_carries_an_empty_description_as_no_text() -> None:
+    """A movement whose statement printed no text crosses with an empty description, never a placeholder."""
+    canonical = LedgerTransactionPayload.model_validate(_transaction_payload(description=""))
+    payload = TransactionPayload.model_validate(_transaction_payload(description=""))
+    assert canonical.description == ""
+    assert payload.description == ""
 
 
 def test_ledger_add_result_refuses_a_malformed_nested_transaction() -> None:

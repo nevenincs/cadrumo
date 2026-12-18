@@ -24,6 +24,16 @@ a guess, so an unworded value stays visible rather than blank. A value the
 movement does not state, such as a counterparty its invoice does not name
 either, is a blank cell, as every missing value is.
 
+A movement bound to an own account names it by the account's label, never by
+its identity; a movement bound to none has a blank account cell.
+
+A text cell a spreadsheet program would read as a formula, because it starts
+with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return, is written with a
+leading apostrophe in a text file and with the cell's hidden quote prefix in a
+workbook, so a description such as ``-`` or ``=SUM(A1)`` is never evaluated.
+Removing one leading apostrophe gives the stored text back. A plain number such
+as ``-12.50`` keeps no mark.
+
 The EUR value column appears only when some movement is in another currency;
 it then holds every row's figure in euros, a euro movement's own amount
 included, so the column sums.
@@ -60,6 +70,7 @@ from ..modelo.value_presentation import date_words, format_casilla_value, money_
 _COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     ("date", "desktop.ledger.column.date"),
     ("description", "desktop.ledger.column.description"),
+    ("account", "desktop.ledger.column.account"),
     ("counterparty", "desktop.ledger.column.counterparty"),
     ("tax_id", "desktop.ledger.export.tsv.tax_id"),
     ("counterparty_country", "desktop.ledger.field.counterparty_country"),
@@ -95,6 +106,7 @@ def readable_export_table(
     *,
     invoices: Mapping[str, Invoice],
     paid_invoices: Mapping[str, Sequence[Invoice]],
+    own_account_labels: Mapping[str, str],
     language: OutputLanguage,
     include_inactive: bool,
     typed: bool,
@@ -105,7 +117,9 @@ def readable_export_table(
     ``invoices`` is the profile's invoice catalogue by id; a movement linked to
     an invoice the catalogue does not hold names none. ``paid_invoices`` maps
     each movement that is an invoice's payment to the invoices it pays, each
-    with every movement that pays it. ``typed`` keeps figures
+    with every movement that pays it. ``own_account_labels`` names each
+    registered own account by its label, the only way the file names one; a
+    movement bound to none has a blank account cell. ``typed`` keeps figures
     as numbers and dates as dates, for a workbook; otherwise both are written
     in ``language``.
     """
@@ -123,6 +137,7 @@ def readable_export_table(
                 transaction,
                 invoices=invoices,
                 paid=paid_invoices.get(transaction.transaction_id, ()),
+                own_account_labels=own_account_labels,
                 language=language,
                 typed=typed,
                 authority=authority,
@@ -197,6 +212,7 @@ def _cells(
     *,
     invoices: Mapping[str, Invoice],
     paid: Sequence[Invoice],
+    own_account_labels: Mapping[str, str],
     language: OutputLanguage,
     typed: bool,
     authority: GovernedFactSource,
@@ -221,6 +237,7 @@ def _cells(
     return {
         "date": day(raw.value_date or raw.booked_date),
         "description": raw.description,
+        "account": "" if transaction.own_account_id is None else own_account_labels.get(transaction.own_account_id, ""),
         "counterparty": counterparty,
         "tax_id": (invoice.counterparty_tax_id or "") if invoice is not None else "",
         "counterparty_country": iva.country or "",

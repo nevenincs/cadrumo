@@ -149,7 +149,6 @@ def test_a_row_without_a_date_between_movements_is_still_refused(tmp_path: Path)
         LedgerImportRowFinding(
             row=3, field=LedgerImportRowField.BOOKED_DATE, problem=LedgerImportRowProblem.UNREADABLE
         ),
-        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
     )
     assert refused.value.valid_row_count == 2
 
@@ -451,7 +450,10 @@ def test_the_printed_reference_column_is_read_trimmed_and_absent_when_blank(tmp_
 
 
 def test_every_invalid_row_is_named_with_its_field_and_the_valid_rows_are_counted(tmp_path: Path) -> None:
-    """One bad row no longer hides the others: each is named, with every field it cannot supply."""
+    """One bad row no longer hides the others: each is named, with every field it cannot supply.
+
+    The zero-amount row moves no money: it is set aside, neither named as invalid nor counted as read.
+    """
     source = tmp_path / "extracto.csv"
     source.write_text(
         "Fecha operación;Fecha valor;Concepto;Beneficiario;Importe;Moneda\n"
@@ -468,8 +470,6 @@ def test_every_invalid_row_is_named_with_its_field_and_the_valid_rows_are_counte
 
     assert refused.value.findings == (
         LedgerImportRowFinding(row=3, field=LedgerImportRowField.BOOKED_DATE, problem=LedgerImportRowProblem.MISSING),
-        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
-        LedgerImportRowFinding(row=4, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.ZERO_AMOUNT),
     )
     assert refused.value.valid_row_count == 2
 
@@ -517,8 +517,8 @@ def test_a_blank_description_takes_the_counterparty_and_provenance_says_so(tmp_p
     assert unreferenced.raw.provenance.model_dump()["description_from_counterparty"] is True
 
 
-def test_a_row_with_neither_description_nor_counterparty_is_refused_by_row_and_field(tmp_path: Path) -> None:
-    """Nothing describes the movement, so the statement is refused naming that row's description."""
+def test_a_row_with_neither_description_nor_counterparty_is_read_with_no_description(tmp_path: Path) -> None:
+    """Nothing describes the movement, yet it moved money: it is read with an empty description, no placeholder."""
     source = tmp_path / "statement.csv"
     source.write_text(
         _PARTNER_AND_REFERENCE_HEADER
@@ -527,9 +527,10 @@ def test_a_row_with_neither_description_nor_counterparty_is_refused_by_row_and_f
         encoding="utf-8",
     )
 
-    with pytest.raises(LedgerImportInvalidRowsError) as refused:
-        tuple(CsvProvider().ingest(source))
+    described, undescribed = (parsed.raw for parsed in CsvProvider().ingest(source))
 
-    assert refused.value.findings == (
-        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
-    )
+    assert described.description == "Invoice 1"
+    assert undescribed.description == ""
+    assert undescribed.counterparty is None
+    assert undescribed.amount == Decimal("12.30")
+    assert undescribed.provenance.description_from_counterparty is False

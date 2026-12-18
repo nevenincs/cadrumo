@@ -252,7 +252,7 @@ class InventoryClaimCandidatePayload(OutputSchema):
     transaction_id: NonEmptyStr
     booked_date: IsoDateText
     counterparty: str | None = None
-    description: NonEmptyStr
+    description: str
     currency: IsoCurrencyCode
     taxable_base: str | None = None
     iva_amount: str | None = None

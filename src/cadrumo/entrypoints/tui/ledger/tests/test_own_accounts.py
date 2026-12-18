@@ -99,6 +99,7 @@ async def _add(pilot: Pilot[None], screen: LedgerOwnAccountsScreen, label: str, 
     await _press(pilot, screen, "own-account-new")
     screen.query_one("#own-account-label", Input).value = label
     screen.query_one("#own-account-iban", Input).value = iban
+    screen.query_one("#own-account-currency", Input).value = "EUR"
     await _review_and_confirm(pilot, screen, "own-account-review")
 
 
@@ -162,6 +163,27 @@ async def test_own_account_setup_adds_edits_designates_and_closes_masked(operati
             await _review_and_confirm(pilot, screen, "own-account-review-close")
             assert str(table.get_row_at(1)[5]) == tr("tui.ledger.own_accounts.state.closed", date=_CLOSED_ON)
             _assert_masked(screen)
+
+
+@pytest.mark.asyncio
+async def test_an_own_account_without_an_iban_is_added_by_its_label(operation: PinnedAuthorityOperation) -> None:
+    door = MemoryOwnAccountDoor(authority=operation)
+    screen = _screen(door)
+    with override_settings(cadrumo_output_language="en"):
+        async with WorkspaceHostApp(screen).run_test(size=(120, 60)) as pilot:
+            await settle(pilot)
+            await _press(pilot, screen, "own-account-new")
+            screen.query_one("#own-account-label", Input).value = "wallet"
+            screen.query_one("#own-account-currency", Input).value = "USD"
+            await _press(pilot, screen, "own-account-review")
+            assert screen.staged is not None, str(screen.query_one("#ledger-refusal", Static).render())
+            assert screen.staged.iban is None
+            await _press(pilot, screen, "own-account-confirm")
+            assert door.requests[-2].action == "add"
+            assert door.requests[-2].iban is None
+            table = screen.query_one("#ledger-own-accounts", DataTable)
+            assert table.row_count == 1
+            assert table.get_row_at(0)[:3] == ["acc-01", "wallet", "-"]
 
 
 @pytest.mark.asyncio
@@ -313,6 +335,7 @@ async def test_an_own_account_write_with_an_unknown_outcome_drops_its_secrets_an
             await _press(pilot, screen, "own-account-new")
             screen.query_one("#own-account-label", Input).value = "main"
             screen.query_one("#own-account-iban", Input).value = SYNTHETIC_ES_IBAN
+            screen.query_one("#own-account-currency", Input).value = "EUR"
             await _press(pilot, screen, "own-account-review")
             assert screen.staged is not None
             screen.query_one("#own-account-confirm", Button).press()
@@ -366,6 +389,7 @@ async def test_an_own_account_write_that_fails_unexpectedly_does_not_stay_in_fli
             await _press(pilot, screen, "own-account-new")
             screen.query_one("#own-account-label", Input).value = "main"
             screen.query_one("#own-account-iban", Input).value = SYNTHETIC_ES_IBAN
+            screen.query_one("#own-account-currency", Input).value = "EUR"
             await _press(pilot, screen, "own-account-review")
             staged = screen.staged
             assert staged is not None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO, StringIO
@@ -28,6 +29,7 @@ from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
+from cadrumo.domain.transactions.own_accounts import own_account_id_for
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -63,12 +65,17 @@ def _export(
     language: OutputLanguage = OutputLanguage.ES,
     include_inactive: bool = False,
     with_foreign_row: bool = False,
+    with_dash_row: bool = False,
+    sale_own_account_id: str | None = None,
+    own_account_labels: Mapping[str, str] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerExportResult, str, str]:
     """Store a linked purchase, a sale and a fee naming no counterparty, then export them.
 
     ``with_foreign_row`` adds a 100 USD subscription after the fee, converted at
-    half a euro per dollar. Returns the result and the purchase's and the sale's ids.
+    half a euro per dollar. ``with_dash_row`` adds a movement whose whole
+    description is ``-``. ``sale_own_account_id`` binds the sale to that own
+    account, and ``own_account_labels`` is the register the export reads. Returns the result and the purchase's and the sale's ids.
     """
     transaction_repository, event_repository = repositories(secure_objects)
     day = latest_period_end() - timedelta(days=40)
@@ -120,6 +127,7 @@ def _export(
                 iva_amount=Decimal("43.39"),
                 iva_category=IvaCategory("domestic_general"),
                 counterparty_country="ES",
+                own_account_id=sale_own_account_id,
                 idempotency_key="readable-sale",
             ),
             ports=ports,
@@ -140,6 +148,21 @@ def _export(
             occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
             operation=operation,
         )
+        if with_dash_row:
+            create_manual_transaction(
+                ManualLedgerTransactionCommand(
+                    bucket_id=BUCKET_ID,
+                    booked_date=day + timedelta(days=4),
+                    amount=Decimal("3"),
+                    direction=TransactionDirection.OUTGOING,
+                    description="-",
+                    business_classification=BusinessClassification.BUSINESS,
+                    idempotency_key="readable-dash",
+                ),
+                ports=ports,
+                occurred_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+                operation=operation,
+            )
         if with_foreign_row:
             create_manual_transaction(
                 ManualLedgerTransactionCommand(
@@ -170,6 +193,7 @@ def _export(
                 ledger_state=transaction_repository,
                 bucket_event_repository=event_repository,
                 invoices=ports.invoice_repository.load(operation=ports.operation).invoices,
+                own_account_labels=own_account_labels,
                 operation=ports.operation,
             )
     return result, purchase, sale
@@ -187,6 +211,7 @@ def test_the_export_heads_and_words_each_column_as_the_grid_does_in_spanish(
     assert result.fieldnames == (
         "Fecha",
         "Descripción",
+        "Cuenta",
         "Contraparte",
         "NIF",
         "País de la contraparte",
@@ -291,6 +316,50 @@ def test_the_export_writes_a_formula_looking_cell_as_inert_text(
 
     purchase, *_ = _csv_rows(result)
     assert purchase["Descripción"] == "'=SUM(A1:A9) material"
+
+
+def test_a_description_that_is_only_a_dash_is_written_with_the_leading_apostrophe(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    result, _, _ = _export(secure_objects, with_dash_row=True, operation=pinned_operation_for_tests())
+
+    *_, dash = _csv_rows(result)
+    assert dash["Descripción"] == "'-"
+    assert dash["Importe"] == "3,00"
+
+
+def test_the_export_names_a_movements_own_account_by_its_label_never_its_identity(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    account_id = own_account_id_for(1)
+    result, purchase, sale = _export(
+        secure_objects,
+        sale_own_account_id=account_id,
+        own_account_labels={account_id: "Cuenta N26"},
+        operation=pinned_operation_for_tests(),
+    )
+
+    purchase_row, sale_row, fee_row = _csv_rows(result)
+    assert (purchase_row["Cuenta"], sale_row["Cuenta"], fee_row["Cuenta"]) == ("", "Cuenta N26", "")
+    assert account_id not in result.payload.decode("utf-8-sig")
+    reported = {row.transaction_id: row.own_account_label for row in result.rows}
+    assert reported[sale] == "Cuenta N26"
+    assert reported[purchase] == ""
+
+
+def test_a_movement_whose_own_account_the_register_no_longer_holds_has_a_blank_account_cell(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    account_id = own_account_id_for(1)
+    result, _, _ = _export(
+        secure_objects,
+        sale_own_account_id=account_id,
+        own_account_labels={},
+        operation=pinned_operation_for_tests(),
+    )
+
+    assert {row["Cuenta"] for row in _csv_rows(result)} == {""}
+    assert account_id not in result.payload.decode("utf-8-sig")
 
 
 def test_the_export_is_written_in_the_requested_language(secure_objects: SecureObjectRepository) -> None:

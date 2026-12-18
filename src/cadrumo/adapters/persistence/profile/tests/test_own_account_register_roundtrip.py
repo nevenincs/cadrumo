@@ -136,9 +136,9 @@ def test_a_refused_change_writes_nothing(tmp_path: Path) -> None:
         repository.mutate(lambda current: current.with_new_account(_spanish_account()))
         before = repository.load()
 
-        with pytest.raises(ValueError, match="same account number twice"):
+        with pytest.raises(OwnAccountRegisterValidationError, match="same account number is already"):
             repository.mutate(lambda current: current.with_new_account(_spanish_account()))
-        with pytest.raises(ValueError, match="unregistered accounts"):
+        with pytest.raises(OwnAccountRegisterValidationError, match="is not registered"):
             repository.mutate(
                 lambda current: current.with_designation(
                     OwnAccountDesignation(role=OwnAccountRole.REFUND, own_account_id="acc-09"),

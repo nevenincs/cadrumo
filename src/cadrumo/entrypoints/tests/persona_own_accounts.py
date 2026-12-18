@@ -40,10 +40,15 @@ def _added(account: OwnAccount, profile_id: UUID, settle: SettleOperation) -> st
     return result.own_account_id
 
 
-def replay_own_accounts(persona: Persona, profile_id: UUID, settle: SettleOperation) -> None:
-    """Register each account the persona states, then designate it for each role it states."""
+def replay_own_accounts(persona: Persona, profile_id: UUID, settle: SettleOperation) -> tuple[str, ...]:
+    """Register each account the persona states, then designate it for each role it states.
+
+    Returns the registered account ids in the persona's stated order.
+    """
+    registered: list[str] = []
     for account in persona.own_accounts:
         own_account_id = _added(account, profile_id, settle)
+        registered.append(own_account_id)
         for designation in account.designations:
             settle(
                 LEDGER_OWN_ACCOUNT_OPERATION_DEFINITION_ID,
@@ -55,6 +60,7 @@ def replay_own_accounts(persona: Persona, profile_id: UUID, settle: SettleOperat
                     modelo=designation.modelo,
                 ),
             )
+    return tuple(registered)
 
 
 __all__ = ["PersonaOwnAccountError", "SettleOperation", "replay_own_accounts"]

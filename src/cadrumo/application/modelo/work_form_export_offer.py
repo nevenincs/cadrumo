@@ -854,7 +854,7 @@ def _own_account_question(
     settlement: _Settlement,
 ) -> ModeloFormElectionQuestion:
     today = today_madrid()
-    open_accounts = tuple(account for account in register.accounts if account.open_on(today))
+    open_accounts = tuple(account for account in register.accounts if account.has_iban and account.open_on(today))
     if election is ModeloFormElection.CHARGE_ACCOUNT:
         # AEAT admits a direct debit here only from a Spanish account.
         spanish = tuple(account for account in open_accounts if account.country_code == _DEBIT_ACCOUNT_COUNTRY)

@@ -27,9 +27,11 @@ from .....application.ledger.import_operation import (
     LedgerImportResultProjection,
     project_ledger_import_result,
 )
+from .....application.ledger.import_ports import LedgerImportStatementProblem
 from .....application.ledger.tests.action_port_fakes import InMemoryEventRepository
 from .....application.ledger.tests.in_memory_transaction_repository import InMemoryTransactionRepository
 from .....application.operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
+from .....application.operations.refusal_evidence import OperationRefusalEvidence
 from .....application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
     RecordingEvents,
@@ -118,8 +120,11 @@ def _import(
     effects: list[OperationEffect] | None = None,
     **options: object,
 ) -> LedgerImportResultProjection:
-    """Run one import to its settled projection, as the operation host would."""
-    stored = RecordingOperands("secure-result-reference")
+    """Run one import to its settled projection, as the operation host would.
+
+    An import that read nothing settles refused, its result kept as the refusal's detail.
+    """
+    stored = RecordingOperands("e" * 64)
     recorded = RecordingEvents()
 
     def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerImportOperationPorts:
@@ -148,9 +153,10 @@ def _import(
             {"profile_id": _PROFILE, "files": (path,), "provider": provider, **options}
         ),
     )
-    asyncio.run(LedgerImportExecutor(ports).execute(request, context))
+    outcome = asyncio.run(LedgerImportExecutor(ports).execute(request, context))
     execution = stored.stored[0]
     assert isinstance(execution, LedgerImportExecutionResult)
+    refused = isinstance(outcome, OperationRefusalEvidence)
     receipt = OperationTerminalReceipt(
         identity=OperationIdentity(
             operation_id="a" * 64,
@@ -158,10 +164,12 @@ def _import(
             subject_ref=profile_operation_subject(str(_PROFILE)),
         ),
         revision=1,
-        condition=OperationTerminalCondition.SUCCEEDED,
+        condition=OperationTerminalCondition.REFUSED if refused else OperationTerminalCondition.SUCCEEDED,
         effect=recorded.effects[-1],
         settled_at=datetime(filing_year_envelope().horizon, 11, 19, 12, 0, tzinfo=UTC),
-        result_ref="secure-result-reference",
+        result_ref=None if refused else "e" * 64,
+        refusal_ref=outcome.refusal_code if refused else None,
+        refusal_detail_ref=outcome.detail_ref if refused else None,
     )
     if effects is not None:
         effects.extend(recorded.effects)
@@ -253,11 +261,12 @@ def test_registering_the_statement_account_adds_one_masked_account_and_binds_eve
     result = _import(profile, operation, _BBVA, register_statement_account=_REGISTRATION, effects=effects)
 
     (account,) = profile.register.load().accounts
-    assert (account.label, account.holding, account.iban, account.masked_iban) == (
+    assert (account.label, account.holding, account.iban, account.masked_iban, account.currency) == (
         "Cuenta BBVA",
         OwnAccountHolding.TITULAR,
         _IBAN_BBVA,
         _MASK,
+        "EUR",
     )
     assert result.registered_own_account_id == account.own_account_id == "acc-01"
     assert [(item.own_account_id, item.registrable) for item in result.statement_accounts] == [("acc-01", False)]
@@ -330,14 +339,21 @@ def test_a_statement_that_names_no_valid_account_cannot_register_one(
 
 
 def test_an_invoice_pdf_read_as_a_bank_statement_is_a_per_file_refusal(operation: PinnedAuthorityOperation) -> None:
-    """Detection over a non-statement PDF ends as a refusal of that file, not a failed operation."""
-    for provider in (LedgerProviderID.AUTO, LedgerProviderID.CSV):
+    """Detection over a non-statement PDF ends as a refusal of that file, not a failed operation.
+
+    Read as a CSV, the file is named as no readable table rather than refused anonymously.
+    """
+    expected = {
+        LedgerProviderID.AUTO: ("transaction_validation", ()),
+        LedgerProviderID.CSV: ("invalid_rows", (LedgerImportStatementProblem.TABLE_UNREADABLE,)),
+    }
+    for provider, (reason_code, problems) in expected.items():
         profile = _Profile(_Register())
 
         result = _import(profile, operation, _INVOICE_PDF, provider=provider)
 
-        assert [(item.file_name, item.reason_code) for item in result.refused_files] == [
-            (_INVOICE_PDF.name, "transaction_validation"),
+        assert [(item.file_name, item.reason_code, item.statement_problems) for item in result.refused_files] == [
+            (_INVOICE_PDF.name, reason_code, problems),
         ], provider
         assert result.imported == 0
 
@@ -374,8 +390,11 @@ def test_registering_the_statement_account_is_refused_with_a_chosen_account() ->
 def test_a_registering_preview_counts_the_import_that_registering_writes_and_registers_nothing(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Rows stored with no account are new rows once bound, so a preview read with no account would say none are."""
-    profile = _Profile(_Register(_IBAN_OTHER))
+    """Rows stored with no account are new rows once bound, so a preview read with no account would say none are.
+
+    The rows were stored before any account was registered: with one registered, an import naming none is refused.
+    """
+    profile = _Profile(_Register())
     _import(profile, operation, _BBVA)
 
     unbound = _import(profile, operation, _BBVA, dry_run=True)
@@ -386,7 +405,7 @@ def test_a_registering_preview_counts_the_import_that_registering_writes_and_reg
     assert preview.registered_own_account_id is None
     assert preview.settled_effect is OperationEffect.NONE
     assert [(item.own_account_id, item.registrable) for item in preview.statement_accounts] == [(None, True)]
-    assert len(profile.register.load().accounts) == 1
+    assert profile.register.load().accounts == ()
     assert _IBAN_BBVA not in preview.model_dump_json()
 
     written = _import(
@@ -397,7 +416,7 @@ def test_a_registering_preview_counts_the_import_that_registering_writes_and_reg
         expected_source_sha256=tuple(item.sha256 for item in preview.source_digests),
     )
 
-    assert written.registered_own_account_id == "acc-02"
+    assert written.registered_own_account_id == "acc-01"
     # A preview names no imported row, but it names the duplicates by the ids the write gives them.
     assert [ref.transaction_id for ref in written.likely_duplicate_transaction_refs] == [
         ref.transaction_id for ref in preview.likely_duplicate_transaction_refs
@@ -499,3 +518,22 @@ def test_a_preview_after_the_import_marks_its_rows_as_already_in_the_ledger(
     assert written.imported == 2
     assert written.preview_files == ()
     assert [row.outcome for row in again.preview_files[0].rows] == ["already_in_ledger", "already_in_ledger"]
+
+
+def test_an_account_registered_without_an_iban_is_never_the_one_a_statement_names(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A statement naming an IBAN binds to no IBAN-less account, so an import naming none is refused listing it."""
+    register = _Register()
+    register.document = register.document.with_new_account(
+        OwnBankAccountDetails(label="Cuenta en dólares", holding=OwnAccountHolding.TITULAR)
+    )
+    profile = _Profile(register)
+
+    preview = _import(profile, operation, _BBVA, dry_run=True)
+
+    assert [(item.own_account_id, item.label) for item in preview.own_account_choices] == [
+        ("acc-01", "Cuenta en dólares")
+    ]
+    assert preview.imported == 0
+    assert profile.transactions.load(operation=operation).transactions == {}

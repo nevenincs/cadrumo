@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.application.ledger.actions_import import LedgerProviderID
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from cadrumo.tests.cli_json_support import require_json_object
 
@@ -245,14 +246,18 @@ def test_malformed_csv_date_import_preserves_contract_across_locales(
 def test_import_of_a_headers_only_csv_explains_zero_rows(tmp_path: Path) -> None:
     """A parsed-but-empty CSV explains the zero result, never silently.
 
-    A header-only source fails provider validation outright and must retain
-    the canonical typed refusal rather than becoming a zero-row success.
+    A header-only source is refused as a statement, and the refusal names the
+    problem the file has as a whole rather than reporting a zero-row success.
     """
     statement = tmp_path / "empty.csv"
     statement.write_text(N26_HEADER, encoding="utf-8")
     result = invoke(["--format", "json", "app", "ledger", "import", "--file", str(statement), "--provider", "csv"])
     assert result.exit_code != 0
-    _assert_transaction_validation_error(result.output)
+    error = require_json_object(_json_document(result.output)["error"])
+    assert error["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID", result.output
+    context = require_json_object(error["context"])
+    assert context["statement_problems"] == "no_data_rows", result.output
+    assert context["rows"] == tr("transactions.import.statement_problem.no_data_rows"), result.output
 
 
 @pytest.mark.parametrize("locale", ["ca", "en", "es", "hu"])

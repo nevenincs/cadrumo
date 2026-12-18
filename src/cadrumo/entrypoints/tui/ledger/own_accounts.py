@@ -327,7 +327,7 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
             # The register's own validator previews the IBAN, BIC and bank-block rules before review.
             OwnBankAccountDetails.model_validate(fields)
             request = self._request(action="add", **fields)
-            mask = mask_iban(request.iban or "")
+            mask = "-" if request.iban is None else mask_iban(request.iban)
             holding = tr(f"tui.ledger.own_accounts.holding.{fields['holding']}")
             return request, tr("tui.ledger.own_accounts.stage.add", label=request.label, account=mask, holding=holding)
         current = self._selected()
@@ -342,7 +342,7 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
             raise ValueError(tr("tui.ledger.records.no_change"))
         request = self._request(action="update", own_account_id=current.own_account_id, **changes)
         named = ", ".join(_change_label(name, value) for name, value in changes.items())
-        return request, tr("tui.ledger.own_accounts.stage.update", account=current.masked_iban, fields=named)
+        return request, tr("tui.ledger.own_accounts.stage.update", account=current.masked_iban or "-", fields=named)
 
     def _stage(self, button_id: str) -> tuple[LedgerOwnAccountRequest, str]:
         """Build the request one review button asks for and its masked summary."""
@@ -358,12 +358,14 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
         current = self._selected()
         if button_id == "own-account-review-remove":
             request = self._request(action="remove", own_account_id=current.own_account_id)
-            return request, tr("tui.ledger.own_accounts.stage.remove", account=current.masked_iban, label=current.label)
+            return request, tr(
+                "tui.ledger.own_accounts.stage.remove", account=current.masked_iban or "-", label=current.label
+            )
         if button_id == "own-account-review-close":
             closed_on = require_iso8601_date(self._value("#own-account-closed-on").strip())
             request = self._request(action="close", own_account_id=current.own_account_id, closed_on=closed_on)
             return request, tr(
-                "tui.ledger.own_accounts.stage.close", account=current.masked_iban, date=closed_on.isoformat()
+                "tui.ledger.own_accounts.stage.close", account=current.masked_iban or "-", date=closed_on.isoformat()
             )
         request = self._request(
             action="designate",
@@ -373,7 +375,7 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
         )
         return request, tr(
             "tui.ledger.own_accounts.stage.designate",
-            account=current.masked_iban,
+            account=current.masked_iban or "-",
             role=_role_label(role),
             scope=_scope_label(modelo),
         )
@@ -505,7 +507,7 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
             table.add_row(
                 account.own_account_id,
                 account.label,
-                account.masked_iban,
+                account.masked_iban or "-",
                 tr(f"tui.ledger.own_accounts.holding.{account.holding.value}"),
                 ", ".join(roles) or "-",
                 _state_label(account),
@@ -556,12 +558,12 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
                         "tui.ledger.own_accounts.detail.account",
                         id=account.own_account_id,
                         label=account.label,
-                        account=account.masked_iban,
+                        account=account.masked_iban or "-",
                     ),
                     tr(
                         "tui.ledger.own_accounts.detail.holding",
                         holding=tr(f"tui.ledger.own_accounts.holding.{account.holding.value}"),
-                        country=account.country_code,
+                        country=account.country_code or "-",
                         currency=account.currency,
                     ),
                     tr(
@@ -585,7 +587,7 @@ class LedgerOwnAccountsScreen(LedgerWorkspaceScreen):
             mode.update(tr("tui.ledger.own_accounts.mode.add"))
             return
         account = self._selected()
-        mode.update(tr("tui.ledger.own_accounts.mode.edit", account=account.masked_iban, label=account.label))
+        mode.update(tr("tui.ledger.own_accounts.mode.edit", account=account.masked_iban or "-", label=account.label))
 
     def _set_staged_controls(self, *, staged: bool) -> None:
         """Freeze the form while a request is staged, so only the reviewed request is sent."""

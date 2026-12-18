@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -21,6 +21,7 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.own_accounts import OwnAccountRegister
 from ...invoices.catalogue_creation import build_catalogue_invoice
 from ...operations.owner import OperationExecutorContext
 from ..persistence_ports import LedgerPersistenceConflictError
@@ -32,6 +33,25 @@ from .test_classification_rule_plan import (
     ClassificationScenario,
     transaction,
 )
+
+
+class OwnAccounts:
+    """A profile's own-account register held in memory, read by the export and never written."""
+
+    def __init__(self, register: OwnAccountRegister | None = None) -> None:
+        self._register = register or OwnAccountRegister()
+
+    def load(self) -> OwnAccountRegister:
+        return self._register
+
+    def mutate(self, change: Callable[[OwnAccountRegister], OwnAccountRegister]) -> OwnAccountRegister:
+        raise AssertionError("a ledger export never writes the own-account register")
+
+
+def own_accounts_without_any(*, bucket_id: str) -> OwnAccounts:
+    """The own-account register of a profile that has registered no account."""
+    del bucket_id
+    return OwnAccounts()
 
 
 class Rates:

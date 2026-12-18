@@ -54,7 +54,8 @@ _GOOD_ROWS = (
 # File rows 5, 6 and 7 (the header is row 1).
 _INVALID_ROWS = (
     ";11/04/2026;Sin fecha de operacion;Proveedor SL;-10,00;3485,75;EUR\n"
-    # Neither a concepto nor a beneficiario describes this movement.
+    # File row 6, which has neither a concepto nor a beneficiario, is still a
+    # movement: it imports with no description rather than refusing the file.
     "12/04/2026;12/04/2026;;;-10,00;3475,75;EUR\n"
     "13/04/2026;13/04/2026;Importe ilegible;Proveedor SL;diez;3465,75;EUR\n"
 )
@@ -84,7 +85,6 @@ def _row_words() -> list[str]:
 
     return [
         tr("transactions.import.row_finding.missing", locale="es", where=where(5), field=field("booked_date")),
-        tr("transactions.import.row_finding.missing", locale="es", where=where(6), field=field("description")),
         tr("transactions.import.row_finding.unreadable", locale="es", where=where(7), field=field("amount")),
     ]
 
@@ -99,11 +99,10 @@ def test_a_dry_run_names_every_invalid_row_with_its_field_and_the_rows_it_read(t
     (notice,) = [item for item in envelope["notices"] if item["code"] == "ledger.import.file_refused"]
     context = notice["context"]
     assert context["reason_code"] == "invalid_rows"
-    assert context["invalid_rows"] == "3"
-    assert context["valid_rows"] == "3"
+    assert (context["invalid_rows"], context["valid_rows"]) == ("2", "4"), context
     assert context["rows"] == "; ".join(_row_words())
     assert notice["message"] == tr(
-        "cli.ledger.import.file_refused_invalid_rows", locale="es", file="extracto.csv", invalid=3, valid=3
+        "cli.ledger.import.file_refused_invalid_rows", locale="es", file="extracto.csv", invalid=2, valid=4
     )
 
 
@@ -120,7 +119,7 @@ def test_a_real_import_refuses_the_file_while_any_row_is_invalid_and_lists_the_r
         "cli.ledger.import.statement_rows_invalid",
         locale="es",
         file="extracto.csv",
-        invalid=3,
+        invalid=2,
         rows="; ".join(_row_words()),
     )
     listed = invoke(["--format", "json", "app", "ledger", "list"])

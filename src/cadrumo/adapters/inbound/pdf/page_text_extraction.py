@@ -164,8 +164,33 @@ def extract_pages_text_concatenated(
         raise error_class(f"pdfplumber failed to open {INPUT_PDF_SOURCE_LABEL}: {failure}") from exc
 
 
+def pdf_has_text_layer(pdf_bytes: bytes) -> bool:
+    """Return whether any page of ``pdf_bytes`` carries non-blank extractable text.
+
+    Opens the PDF once and stops at the first page whose ``extract_text()`` is
+    non-blank, so a text PDF costs one page and a long scan costs one pass that
+    ends at the last page. A document that pdfplumber cannot open has no
+    readable text layer, so it returns ``False`` rather than raising.
+
+    Args:
+        pdf_bytes: In-memory source PDF bytes.
+
+    Returns:
+        ``True`` when a page has text; ``False`` when every page is blank or the
+        PDF cannot be opened.
+    """
+    import pdfplumber
+
+    try:
+        with pdfplumber.open(BytesIO(pdf_bytes)) as pdf:
+            return any((page.extract_text() or "").strip() for page in pdf.pages)
+    except Exception:
+        return False
+
+
 __all__ = [
     "extract_pages_text_concatenated",
     "extract_pages_text_from_bytes",
     "extract_pages_text_from_path",
+    "pdf_has_text_layer",
 ]

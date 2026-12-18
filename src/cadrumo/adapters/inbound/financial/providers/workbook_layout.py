@@ -32,6 +32,7 @@ from .csv import (
     refuse_invalid_rows,
     row_is_blank,
     summary_row_positions,
+    zero_amount_row,
 )
 
 __all__ = [
@@ -124,6 +125,8 @@ def iter_worksheet_rows(
     summary = summary_row_positions(text_rows, match.lookup)
     movements: list[ParsedLedgerRow] = []
     findings: list[LedgerImportRowFinding] = []
+    set_aside: list[LedgerImportRowFinding] = []
+    provider.record_set_aside_rows(())
     for position, (row, raw_fields) in enumerate(zip(data_rows, text_rows, strict=True)):
         source_row_index = match.header_index + 2 + position
         if row_is_blank(raw_fields) or position in summary:
@@ -141,10 +144,13 @@ def iter_worksheet_rows(
         )
         if isinstance(outcome, ParsedLedgerRow):
             movements.append(outcome)
+        elif (zero := zero_amount_row(outcome)) is not None:
+            set_aside.append(zero)
         else:
             findings.extend(outcome)
     refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=provider.name)
     check_summary_totals(
         (text_rows[position] for position in sorted(summary)), match.lookup, conventions, movements, "worksheet"
     )
+    provider.record_set_aside_rows(tuple(set_aside))
     yield from movements

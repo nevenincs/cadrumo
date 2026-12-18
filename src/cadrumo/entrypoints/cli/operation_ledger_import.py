@@ -45,13 +45,18 @@ def require_ledger_import_correlation(
     """Require ledger import correlation."""
     result = completed.projection
     expected_effect = result.settled_effect
+    # An import refused before any file was read accounts for no file: the
+    # refusal names the registered accounts to choose from instead.
+    accounts_for_files = completed.terminal_condition is OperationTerminalCondition.SUCCEEDED or bool(
+        result.refused_files
+    )
     invalid = (
         invalid_ledger_import_receipt(completed, result, profile_id, expected_effect)
         or invalid_ledger_import_selection(result, dry_run, verify, period)
         or len(result.validations) != len(result.sources)
         # The operation plans a named directory into its files, so each entry
         # accounts for at least one outcome.
-        or len(result.validations) + len(result.refused_files) < len(files)
+        or (accounts_for_files and len(result.validations) + len(result.refused_files) < len(files))
     )
     if invalid:
         raise invalid_completion_error(completed)
@@ -92,6 +97,9 @@ def import_ledger_sources_for_cli(
         request_version=1,
         result_version=1,
         timeout=120,
+        # An import that wrote nothing settles refused with its result as the
+        # refusal's detail; without it the command would know only the code.
+        allow_refusal_detail=True,
     )
     require_ledger_import_correlation(completed, client.profile_id, files, dry_run, verify, period)
     return completed
@@ -155,10 +163,22 @@ def invalid_ledger_import_receipt(
     profile_id: UUID,
     expected_effect: OperationEffect,
 ) -> bool:
-    """Invalid ledger import receipt."""
+    """Invalid ledger import receipt.
+
+    An import that wrote nothing settles refused and carries its result as the
+    refusal's own detail, so the command can say which statement problem, which
+    rows or which accounts refused it. That refusal is a settled outcome of this
+    exact operation; any other terminal condition is not.
+    """
+    settled = (
+        completed.terminal_condition is OperationTerminalCondition.SUCCEEDED and completed.refusal_code is None
+    ) or (
+        completed.terminal_condition is OperationTerminalCondition.REFUSED
+        and completed.refusal_code is not None
+        and completed.effect is OperationEffect.NONE
+    )
     return (
-        completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
-        or completed.refusal_code is not None
+        not settled
         or completed.effect is not expected_effect
         or (result.profile_id != profile_id)
         or (result.bucket_id != str(profile_id))

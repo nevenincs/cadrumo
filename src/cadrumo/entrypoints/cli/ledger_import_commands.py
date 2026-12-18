@@ -7,6 +7,8 @@ from pathlib import Path
 
 import typer
 
+from cadrumo_client.commands.errors import CliRecordedOperationError
+
 from ...application.ledger.actions_import import LedgerProviderID
 from ...application.ledger.import_finding_words import paged_refusal, refusal_finding_words
 from ...application.ledger.import_operation import (
@@ -18,13 +20,16 @@ from ...application.ledger.import_operation import (
 )
 from ...application.ledger.import_ports import (
     LedgerImportInvalidRowsError,
+    LedgerImportOwnAccountRequiredError,
     LedgerImportReaderUnavailableError,
     ProtectedStatementProvider,
 )
 from ...application.ledger.reading_model_refusal import model_run_refusal_code, reading_model_not_selected
 from ...application.operator_actions.models import PreconditionVerdict
+from ...core.errors.error_codes import get_registered_error_code
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
+from ...core.operations import OperationTerminalCondition
 from ...domain.transactions.errors import TransactionValidationError
 from .common import bad, emit_envelope
 from .ledger_interchange_results import LedgerImportPayload, LedgerImportStreamPayload
@@ -116,6 +121,36 @@ def _row_findings_words(refusal: LedgerImportFileRefusal) -> list[str]:
         refusal_finding_words(
             refusal.row_findings, refusal.statement_problems, counted_invalid_rows=refusal.invalid_row_count
         )
+    )
+
+
+def _statement_problem_context(refusal: LedgerImportFileRefusal) -> dict[str, str]:
+    """Name the problems that refuse the statement as a whole, as their stable tokens.
+
+    The refusal's words already say each problem in the operator's language; the
+    tokens name the same problems so a caller reading the envelope can act on
+    which one it was rather than on prose.
+    """
+    if not refusal.statement_problems:
+        return {}
+    return {"statement_problems": ", ".join(problem.value for problem in refusal.statement_problems)}
+
+
+def _own_account_required_refusal(result: LedgerImportResultProjection) -> CliRecordedOperationError:
+    """Rebuild the worker's refusal of an import that named no own account, naming each account to choose.
+
+    The worker refuses before reading any file and keeps the registered accounts
+    as the refusal's own detail, so the command repeats them rather than telling
+    the operator to look at a result the refusal never prints.
+    """
+    code = get_registered_error_code(LedgerImportOwnAccountRequiredError)
+    return CliRecordedOperationError(
+        code.code,
+        context={
+            "accounts": "; ".join(f"{choice.own_account_id} {choice.label}" for choice in result.own_account_choices),
+            "account_count": str(len(result.own_account_choices)),
+        },
+        translated_message="cli.ledger.import.own_account_required",
     )
 
 
@@ -232,6 +267,10 @@ def ledger_import(
         own_account_id=account,
     )
     result = completed.projection
+    if completed.terminal_condition is OperationTerminalCondition.REFUSED and not result.refused_files:
+        # The import named no own account while the profile registers some, so
+        # no file was read at all: the refusal names the accounts to choose from.
+        raise _own_account_required_refusal(result)
     if not result.validations and result.refused_files:
         refusal = result.refused_files[0]
         verdict = _reader_verdict(refusal)
@@ -265,6 +304,7 @@ def ledger_import(
                         "invalid": refusal.invalid_row_count,
                         "valid": refusal.valid_row_count,
                         "rows": "; ".join(_row_findings_words(refusal)),
+                        **_statement_problem_context(refusal),
                     },
                     findings=refusal.row_findings,
                     statement_problems=refusal.statement_problems,

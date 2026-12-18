@@ -104,6 +104,7 @@ def _settle_import(
     *,
     files: tuple[Path, ...],
     provider: LedgerProviderID,
+    read_nothing: bool = True,
 ) -> tuple[OperationEffect | None, LedgerImportResultProjection]:
     async def run() -> OperationObservationSuccessV1:
         submitted, _observed = await driver.run(
@@ -115,7 +116,12 @@ def _settle_import(
 
     observed = asyncio.run(run())
     projection = observed.projection
-    assert projection.terminal_condition is OperationTerminalCondition.SUCCEEDED, projection
+    # An import every file of which is refused read nothing: it settles refused, its result the refusal's detail.
+    if read_nothing:
+        assert projection.terminal_condition is OperationTerminalCondition.REFUSED, projection
+        assert projection.refusal_ref == "REFUSED_LEDGER_IMPORT_FILES_REFUSED", projection
+    else:
+        assert projection.terminal_condition is OperationTerminalCondition.SUCCEEDED, projection
     result = conformance.resolve_result_projection(
         driver,
         registry,
@@ -161,6 +167,9 @@ def _assert_names_no_action(refusal: LedgerImportFileRefusal, role: ModelRole) -
     assert refusal.precondition_verdict is not None
     assert refusal.precondition_verdict.to_verdict().action is None
     assert refusal.next_step is None, "only a role with no picked model is led to the model choice"
+    assert refusal.reader_setup is ModelRunRefusalCode.MODEL_NOT_INSTALLED
+    assert refusal.reader_setup_words is not None
+    assert refusal.reader_setup_words.strip()
 
 
 def _assert_leads_to_the_model_choice(refusal: LedgerImportFileRefusal) -> None:
@@ -185,7 +194,9 @@ def test_a_folder_imports_its_readable_statement_and_refuses_the_export_it_needs
             tmp_path / "runtime", cleanup=conformance.OperationRuntimeCloseWitness()
         ) as (driver, registry, profile_id),
     ):
-        effect, result = _settle_import(driver, registry, profile_id, files=(folder,), provider=LedgerProviderID.AUTO)
+        effect, result = _settle_import(
+            driver, registry, profile_id, files=(folder,), provider=LedgerProviderID.AUTO, read_nothing=False
+        )
 
     assert effect is OperationEffect.UPDATED
     assert (result.rows, result.imported) == (1, 1), "the readable statement is imported beside the refused export"

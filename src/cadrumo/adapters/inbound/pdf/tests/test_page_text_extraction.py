@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+from io import BytesIO
 from pathlib import Path
 
+import pikepdf
 import pytest
 
 from .....domain.justificante.errors import PdfModeloImportError
@@ -12,6 +14,7 @@ from ..page_text_extraction import (
     extract_pages_text_concatenated,
     extract_pages_text_from_bytes,
     extract_pages_text_from_path,
+    pdf_has_text_layer,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
@@ -112,6 +115,57 @@ def test_empty_pdf_raises_not_crashes() -> None:
     assert rasterisation.value.context is not None
     assert rasterisation.value.context["rasterisation_stage"] == "document_open"
     assert rasterisation.value.context["rasterisation_error_type"]
+
+
+def _blank_pdf(page_count: int) -> bytes:
+    pdf = pikepdf.Pdf.new()
+    for _ in range(page_count):
+        pdf.add_blank_page(page_size=(595, 842))
+    buffer = BytesIO()
+    pdf.save(buffer)
+    return buffer.getvalue()
+
+
+def _text_page_then_blank_pages(blank_pages: int) -> bytes:
+    """The real text-layer invoice with ``blank_pages`` text-free pages appended."""
+    pdf = pikepdf.Pdf.open(BytesIO(_read_corpus("zugferd_en16931_invoice.pdf")))
+    for _ in range(blank_pages):
+        pdf.add_blank_page(page_size=(595, 842))
+    buffer = BytesIO()
+    pdf.save(buffer)
+    return buffer.getvalue()
+
+
+def test_pdf_has_text_layer_is_true_for_a_real_text_pdf() -> None:
+    assert pdf_has_text_layer(_read_corpus("zugferd_en16931_invoice.pdf")) is True
+
+
+def test_pdf_has_text_layer_is_false_for_a_real_scan_and_a_blank_pdf() -> None:
+    assert pdf_has_text_layer(_read_corpus("scanned_invoice_from_commons_1.pdf")) is False
+    assert pdf_has_text_layer(_blank_pdf(3)) is False
+
+
+def test_pdf_has_text_layer_is_false_when_the_pdf_cannot_be_opened() -> None:
+    assert pdf_has_text_layer(b"") is False
+    assert pdf_has_text_layer(b"%PDF-1.7 not a document") is False
+
+
+def test_pdf_has_text_layer_stops_at_the_first_page_with_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A text first page ends the scan: later pages are never extracted."""
+    from pdfplumber.page import Page
+
+    data = _text_page_then_blank_pages(4)
+    original = Page.extract_text
+    extracted_pages: list[int] = []
+
+    def counting_extract_text(self: Page) -> str:
+        extracted_pages.append(self.page_number)
+        return original(self)
+
+    monkeypatch.setattr(Page, "extract_text", counting_extract_text)
+
+    assert pdf_has_text_layer(data) is True
+    assert extracted_pages == [1]
 
 
 class TestPdfplumberPathErrorHygiene:

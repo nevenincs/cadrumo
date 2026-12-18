@@ -34,6 +34,7 @@ from cadrumo.application.ledger.import_operation import (
 )
 from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
 from cadrumo.application.operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
+from cadrumo.application.operations.refusal_evidence import OperationRefusalEvidence
 from cadrumo.application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
     RecordingEvents,
@@ -106,8 +107,11 @@ def _import(
     effects: list[OperationEffect] | None = None,
     dry_run: bool = False,
 ) -> LedgerImportResultProjection:
-    """Run one import to its settled projection, as the operation host would."""
-    stored = RecordingOperands("secure-result-reference")
+    """Run one import to its settled projection, as the operation host would.
+
+    An import that read nothing settles refused, its result kept as the refusal's detail.
+    """
+    stored = RecordingOperands("e" * 64)
     recorded = RecordingEvents()
 
     def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerImportOperationPorts:
@@ -137,12 +141,13 @@ def _import(
         ),
     )
     try:
-        asyncio.run(LedgerImportExecutor(ports).execute(request, context))
+        outcome = asyncio.run(LedgerImportExecutor(ports).execute(request, context))
     finally:
         if effects is not None:
             effects.extend(recorded.effects)
     execution = stored.stored[0]
     assert isinstance(execution, LedgerImportExecutionResult)
+    refused = isinstance(outcome, OperationRefusalEvidence)
     receipt = OperationTerminalReceipt(
         identity=OperationIdentity(
             operation_id="a" * 64,
@@ -150,10 +155,12 @@ def _import(
             subject_ref=profile_operation_subject(str(_PROFILE)),
         ),
         revision=1,
-        condition=OperationTerminalCondition.SUCCEEDED,
+        condition=OperationTerminalCondition.REFUSED if refused else OperationTerminalCondition.SUCCEEDED,
         effect=recorded.effects[-1],
         settled_at=datetime(filing_year_envelope().horizon, 12, 31, 12, 0, tzinfo=UTC),
-        result_ref="secure-result-reference",
+        result_ref=None if refused else "e" * 64,
+        refusal_ref=outcome.refusal_code if refused else None,
+        refusal_detail_ref=outcome.detail_ref if refused else None,
     )
     return project_ledger_import_result(execution, receipt)
 

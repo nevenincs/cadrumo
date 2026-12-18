@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import override
 
+from .....application.ledger.import_ports import LedgerImportStatementProblem
 from .....core.tabular import TabularSourceError
 from .....core.workbook import FORMULA_CELL_REFUSAL, first_formula_cell_column
 from .....core.xls_workbook import XlsWorksheet, read_xls_workbook
@@ -78,6 +79,7 @@ class XlsProvider(FinancialProvider):
             return ProviderValidation(
                 is_valid=False,
                 warnings=("Worksheet has no data rows after the header",),
+                statement_problem=LedgerImportStatementProblem.NO_DATA_ROWS,
             )
         warnings: tuple[str, ...] = ()
         if not bool(find_column(match.lookup, STATEMENT_COLUMNS.currency)):

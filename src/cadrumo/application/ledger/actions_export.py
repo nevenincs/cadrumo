@@ -82,6 +82,7 @@ def export_ledger_transactions(
     occurred_at: datetime | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     invoices: Mapping[str, Invoice] | None = None,
+    own_account_labels: Mapping[str, str] | None = None,
     ledger_state: LedgerExportStateReader,
     operation: PinnedAuthorityOperation,
 ) -> LedgerExportResult:
@@ -105,6 +106,10 @@ def export_ledger_transactions(
     invoices states their IVA, the source a 303 declares from, in its tax
     columns; ``operation`` is the authority that partition and the invoices'
     rates are read under.
+
+    ``own_account_labels`` maps each registered own account's identity to its
+    label; the file and the report name a movement's account by that label,
+    never by its identity, and leave it blank for a movement bound to none.
 
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
@@ -132,13 +137,20 @@ def export_ledger_transactions(
     )
     if ledger_state.load_revision() != revision:
         raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
+    labels = own_account_labels or {}
     rows = tuple(
-        ledger_export_row(bucket_id=command.bucket_id, transaction=transaction) for transaction in transactions
+        ledger_export_row(
+            bucket_id=command.bucket_id,
+            transaction=transaction,
+            own_account_label=_own_account_label(transaction, labels),
+        )
+        for transaction in transactions
     )
     fieldnames, cells = readable_export_table(
         transactions,
         invoices=invoices or {},
         paid_invoices=_paid_invoices(repository, bucket_id=command.bucket_id, invoices=invoices, operation=operation),
+        own_account_labels=labels,
         language=command.language,
         include_inactive=command.include_inactive,
         typed=command.export_format is ExportSerializationFormat.XLSX,
@@ -303,8 +315,13 @@ def optional_text(value: str | None) -> str:
     return value or ""
 
 
-def ledger_export_row(*, bucket_id: str, transaction: Transaction) -> LedgerExportRow:
-    """Project a transaction into a ledger export row for the bucket."""
+def _own_account_label(transaction: Transaction, labels: Mapping[str, str]) -> str:
+    """The label of the own account a movement is bound to; blank when it names none or the register lost it."""
+    return "" if transaction.own_account_id is None else labels.get(transaction.own_account_id, "")
+
+
+def ledger_export_row(*, bucket_id: str, transaction: Transaction, own_account_label: str = "") -> LedgerExportRow:
+    """Project a transaction into a ledger export row naming its own account by ``own_account_label``."""
     raw = transaction.raw
     effective_date = raw.value_date or raw.booked_date
     return LedgerExportRow(
@@ -323,6 +340,7 @@ def ledger_export_row(*, bucket_id: str, transaction: Transaction) -> LedgerExpo
         counterparty=raw.display_counterparty,
         description=raw.description,
         source_jurisdiction=optional_text(transaction.source_jurisdiction),
+        own_account_label=own_account_label,
         business_classification=transaction.business_classification.value,
         business_pct=optional_decimal(transaction.business_pct),
         category_id=optional_text(transaction.category_id),

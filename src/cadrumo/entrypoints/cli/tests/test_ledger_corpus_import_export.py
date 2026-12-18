@@ -60,7 +60,14 @@ def test_export_csv_is_refused_by_raw_bank_import_provider(tmp_path: Path, invok
         ["--format", "json", "app", "ledger", "import", "--file", str(out), "--provider", "csv"], invoke_cli=invoke_cli
     )
     assert reimported.exit_code != 0, reimported.output
-    assert json.loads(reimported.output)["error"]["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID", reimported.output
+    # Its only file is refused, so the import settles refused having written
+    # nothing, and the refusal's own detail reaches the envelope: which rows,
+    # which field of each and how many there are, not the code alone.
+    error = json.loads(reimported.output)["error"]
+    assert error["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID", reimported.output
+    assert error["context"]["valid"] == "0", reimported.output
+    assert int(error["context"]["invalid"]) > 0, reimported.output
+    assert tr("transactions.import.row_field.booked_date") in error["context"]["rows"], reimported.output
     assert len(list_ledger_rows_via_cli()) == before, reimported.output
 
 

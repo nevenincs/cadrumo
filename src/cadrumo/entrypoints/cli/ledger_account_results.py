@@ -25,9 +25,9 @@ class OwnAccountPayload(OutputSchema):
     own_account_id: NonEmptyStr
     label: NonEmptyStr
     holding: NonEmptyStr
-    masked_iban: NonEmptyStr
-    country_code: CountryCodeAlpha2
-    sepa_marca: NonEmptyStr
+    masked_iban: NonEmptyStr | None = None
+    country_code: CountryCodeAlpha2 | None = None
+    sepa_marca: NonEmptyStr | None = None
     has_swift_bic: bool
     has_bank_block: bool
     currency: IsoCurrencyCode

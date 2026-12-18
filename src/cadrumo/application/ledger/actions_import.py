@@ -194,6 +194,8 @@ class _PreparedSourceImport(NamedTuple):
     source_verification: LedgerSourceVerificationReport
     statement_account: str | None = None
     """The canonical IBAN the whole statement names, held privately; never projected whole."""
+    set_aside_rows: tuple[LedgerImportRowFinding, ...] = ()
+    """The rows the statement prints that move no money, so they are named rather than imported."""
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -456,6 +458,7 @@ def _prepare_source_import(
         validation=validation,
         source_verification=source_verification,
         statement_account=statement_account,
+        set_aside_rows=provider.set_aside_rows(),
     )
 
 
@@ -480,8 +483,11 @@ def _account_matches(account: OwnBankAccount, identifier: str) -> bool:
     """Whether a statement's account identifier names ``account``.
 
     The identifier matches the full IBAN, or the domestic account number an
-    IBAN carries after its country code and check digits.
+    IBAN carries after its country code and check digits. An account
+    registered without an IBAN is named by no statement identifier.
     """
+    if not account.has_iban:
+        return False
     canonical = normalise_iban(identifier)
     return canonical in {account.iban, account.iban[4:]}
 
@@ -1057,6 +1063,12 @@ def _validate_import_source(
                 context={"reason": reason},
                 precondition_verdict=verdict,
                 columns_unrecognised=validation.columns_unrecognised,
+            )
+        if validation.statement_problem is not None:
+            # The file is refused for a problem of the table as a whole, which
+            # the refusal names, so it never reads as a file of no rows at all.
+            raise LedgerImportInvalidRowsError(
+                reason, findings=(), valid_row_count=0, statement_problems=(validation.statement_problem,)
             )
         raise TransactionValidationError(
             translated_message="errors.transaction.ledger_import_failed",

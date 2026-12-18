@@ -8,20 +8,24 @@ execution are proven in the persistence roundtrip and executor conformance tests
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Iterable
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Callable, Generator, Iterable
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import get_args, override
+from types import SimpleNamespace
+from typing import cast, get_args, override
 from uuid import UUID
 
 import pydantic
 import pytest
+from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
-from ....core.operations import OperationFrontendProjection, profile_operation_subject
+from ....core.i18n.render import tr
+from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
+from ....core.request_faults import request_faults
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.transactions.date_partition import LedgerDatePartition
@@ -41,8 +45,10 @@ from ...operations.access_resolution import (
     resolve_operation_access,
 )
 from ...operations.models import OperationRequest
+from ...operations.owner import OperationExecutorContext
 from ...operations.registry import OperationRegistry
 from ..own_account_operation import (
+    LedgerOwnAccountExecutor,
     LedgerOwnAccountRequest,
     LedgerOwnAccountResult,
     OwnAccountAction,
@@ -62,7 +68,7 @@ _ES_IBAN = "ES9121000418450200051332"
 _ES_IBAN_2 = "ES7921000813610123456789"
 _READS = ("list", "show")
 _ACTION_FIELDS: dict[str, dict[str, object]] = {
-    "add": {"label": "synthetic account", "holding": OwnAccountHolding.TITULAR, "iban": _ES_IBAN},
+    "add": {"label": "synthetic account", "holding": OwnAccountHolding.TITULAR, "iban": _ES_IBAN, "currency": "EUR"},
     "list": {},
     "show": {"own_account_id": "acc-01"},
     "update": {"own_account_id": "acc-01", "label": "renamed"},
@@ -153,7 +159,15 @@ def _apply(
 def _add(
     register: _Register, iban: str = _ES_IBAN, label: str = "synthetic account", *, authority: PinnedAuthorityOperation
 ) -> LedgerOwnAccountResult:
-    return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban, authority=authority)
+    return _apply(
+        register, "add", label=label, holding=OwnAccountHolding.TITULAR, iban=iban, currency="EUR", authority=authority
+    )
+
+
+def _add_without_iban(
+    register: _Register, label: str = "Wise USD", *, authority: PinnedAuthorityOperation
+) -> LedgerOwnAccountResult:
+    return _apply(register, "add", label=label, holding=OwnAccountHolding.TITULAR, currency="USD", authority=authority)
 
 
 def _unused_repository(*, bucket_id: str) -> OwnAccountRepositoryProtocol:
@@ -165,16 +179,37 @@ def test_the_public_schemas_bind_and_round_trip(operation: PinnedAuthorityOperat
     registration = build_ledger_own_account_registration(definition)
     assert registration.contract.definition_id == definition.definition_id == "ledger.own_account"
 
-    request = _request("add", label="synthetic", holding=OwnAccountHolding.TITULAR, iban=_ES_IBAN)
+    request = _request("add", label="synthetic", holding=OwnAccountHolding.TITULAR, iban=_ES_IBAN, currency="EUR")
     assert LedgerOwnAccountRequest.model_validate_json(request.model_dump_json()) == request
     result = _add(_Register(), authority=operation)
     assert LedgerOwnAccountResult.model_validate_json(result.model_dump_json()) == result
 
 
+def test_an_add_without_a_label_holding_or_currency_names_each_field_and_words_it_from_its_key() -> None:
+    with pytest.raises(pydantic.ValidationError) as caught:
+        _request("add")
+
+    faults = request_faults(caught.value)
+    assert [fault.location for fault in faults] == [("label",), ("holding",), ("currency",)]
+    assert [fault.message for fault in faults] == [
+        tr("transactions.own_account.fault.label_required"),
+        tr("transactions.own_account.fault.holding_required"),
+        tr("transactions.own_account.fault.currency_required"),
+    ]
+    assert [fault.type for fault in faults] == ["own_account_fault"] * 3
+
+
+def test_an_add_with_an_iban_but_no_currency_is_refused_for_the_currency() -> None:
+    """A Spanish IBAN can hold a euro or a foreign-currency account, so its country states no currency."""
+    with pytest.raises(pydantic.ValidationError) as caught:
+        _request("add", label="synthetic", holding=OwnAccountHolding.TITULAR, iban=_ES_IBAN)
+
+    assert [fault.location for fault in request_faults(caught.value)] == [("currency",)]
+
+
 @pytest.mark.parametrize(
     ("action", "fields", "reason"),
     [
-        ("add", {"label": "x", "holding": OwnAccountHolding.TITULAR}, "label, holding and IBAN"),
         ("show", {}, "requires account id"),
         ("list", {"own_account_id": "acc-01"}, "takes no account id"),
         ("close", {"own_account_id": "acc-01"}, "closed_on"),
@@ -207,16 +242,189 @@ def test_add_assigns_the_next_id_and_publishes_only_the_mask(operation: PinnedAu
     assert register.document.account("acc-01").iban == _ES_IBAN
 
 
-def test_invalid_details_refuse_with_the_registered_error_and_no_account_material(
+def test_invalid_details_refuse_at_the_request_with_the_field_and_no_account_material(
     operation: PinnedAuthorityOperation,
 ) -> None:
     register = _Register()
 
-    with pytest.raises(OwnAccountRegisterValidationError, match="mod-97") as caught:
+    with pytest.raises(pydantic.ValidationError) as caught:
         _add(register, iban="ES9121000418450200051333", authority=operation)
 
     assert "0418450200051333" not in str(caught.value)
+    (fault,) = request_faults(caught.value)
+    # The refusal says what the IBAN field takes, worded from its own locale key.
+    assert (fault.location, fault.message) == (("iban",), tr("transactions.own_account.fault.field.iban"))
     assert register.document == OwnAccountRegister()
+
+
+def test_add_without_an_iban_registers_by_label_and_holding_and_publishes_no_mask(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    register = _Register()
+
+    result = _add_without_iban(register, authority=operation)
+
+    assert result.changed is True
+    (account,) = result.accounts
+    assert (account.label, account.holding, account.currency) == ("Wise USD", OwnAccountHolding.TITULAR, "USD")
+    assert (account.masked_iban, account.country_code, account.sepa_marca) == (None, None, None)
+    assert register.document.account("acc-01").iban == ""
+    assert LedgerOwnAccountResult.model_validate_json(result.model_dump_json()) == result
+
+
+def test_duplicates_are_found_by_iban_when_present_else_by_label(operation: PinnedAuthorityOperation) -> None:
+    register = _Register()
+    _add(register, authority=operation)
+    _add_without_iban(register, authority=operation)
+
+    with pytest.raises(OwnAccountRegisterValidationError, match="same account number is already"):
+        _add(register, label="another label", authority=operation)
+    with pytest.raises(OwnAccountRegisterValidationError, match="already has the same label"):
+        _add_without_iban(register, label="  wise usd ", authority=operation)
+    _add_without_iban(register, label="Sabadell", authority=operation)
+    _add(register, iban=_ES_IBAN_2, label="Wise USD", authority=operation)
+
+    assert [account.own_account_id for account in register.document.accounts] == [
+        "acc-01",
+        "acc-02",
+        "acc-03",
+        "acc-04",
+    ]
+
+
+def test_an_account_without_an_iban_cannot_be_designated(operation: PinnedAuthorityOperation) -> None:
+    register = _Register()
+    _add_without_iban(register, authority=operation)
+
+    with pytest.raises(OwnAccountRegisterValidationError, match="has no IBAN"):
+        _apply(register, "designate", own_account_id="acc-01", role=OwnAccountRole.REFUND, authority=operation)
+
+
+_BANK_BLOCK = {
+    "bank_name": "Synthetic Bank",
+    "bank_address": "1 Synthetic Street",
+    "bank_city": "Synthetic City",
+    "bank_country_code": "ES",
+}
+
+
+@pytest.mark.parametrize("action", ["add", "update"])
+def test_a_partial_bank_block_is_refused_with_one_fault_per_missing_field(action: str) -> None:
+    fields: dict[str, object] = {"bank_name": "Synthetic Bank", "bank_city": "Synthetic City"}
+    if action == "add":
+        fields |= {"label": "x", "holding": OwnAccountHolding.TITULAR, "iban": _ES_IBAN, "currency": "EUR"}
+    else:
+        fields |= {"own_account_id": "acc-01"}
+
+    with pytest.raises(pydantic.ValidationError) as caught:
+        _request(action, **fields)
+
+    faults = request_faults(caught.value)
+    assert [fault.location for fault in faults] == [("bank_address",), ("bank_country_code",)]
+    assert all(fault.message == tr("transactions.own_account.fault.bank_block_incomplete") for fault in faults)
+    assert _ES_IBAN not in str(caught.value)
+
+
+def test_a_whole_bank_block_is_accepted(operation: PinnedAuthorityOperation) -> None:
+    register = _Register()
+
+    result = _apply(
+        register,
+        "add",
+        label="x",
+        holding=OwnAccountHolding.TITULAR,
+        iban=_ES_IBAN,
+        currency="EUR",
+        **_BANK_BLOCK,
+        authority=operation,
+    )
+
+    assert result.accounts[0].has_bank_block is True
+
+
+def test_each_offending_field_of_an_add_gets_its_own_fault() -> None:
+    with pytest.raises(pydantic.ValidationError) as caught:
+        _request(
+            "add",
+            label="x",
+            holding=OwnAccountHolding.TITULAR,
+            iban=_ES_IBAN,
+            swift_bic="NOT A BIC",
+            bank_name="Synthetic Bank",
+            bank_address="1 Synthetic Street",
+            bank_city="Synthetic City",
+            bank_country_code="FR",
+            currency="EUR",
+        )
+
+    assert sorted(fault.location for fault in request_faults(caught.value)) == [("bank_country_code",), ("swift_bic",)]
+
+
+class _Effects:
+    """The operation host's executor surface: effects announced before and after the fence."""
+
+    def __init__(self, operation: PinnedAuthorityOperation) -> None:
+        self.effects: list[OperationEffect] = []
+        self._operation = operation
+
+    def context(self) -> OperationExecutorContext:
+        recorder = self
+
+        class Cancellation:
+            @asynccontextmanager
+            async def irreversible_section(self) -> AsyncGenerator[None]:
+                yield
+
+        class Events:
+            async def phase(self, phase: str) -> None:
+                assert phase == "ledger.own_account"
+
+            async def effect(self, effect: OperationEffect) -> None:
+                recorder.effects.append(effect)
+
+        class Operands:
+            async def put(self, operand: BaseModel, *, written_at: datetime) -> str:
+                return "d" * 64
+
+        return cast(
+            OperationExecutorContext,
+            SimpleNamespace(
+                identity=SimpleNamespace(
+                    definition_id="ledger.own_account", subject_ref=profile_operation_subject(str(_PROFILE))
+                ),
+                authority_operation=self._operation,
+                cancellation=Cancellation(),
+                events=Events(),
+                operands=Operands(),
+            ),
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_refused_change_announces_no_effect_and_an_applied_one_does(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+    register = _Register()
+    effects = _Effects(operation)
+    executor = LedgerOwnAccountExecutor(lambda *, bucket_id: register)
+
+    def request(**fields: object) -> OperationRequest[LedgerOwnAccountRequest]:
+        return OperationRequest[LedgerOwnAccountRequest](
+            definition_id="ledger.own_account",
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+            payload=_request("add", label="Wise USD", holding=OwnAccountHolding.TITULAR, currency="USD", **fields),
+        )
+
+    with _transactions(authority=operation):
+        await executor.execute(request(), effects.context())
+        assert effects.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
+        effects.effects.clear()
+        with pytest.raises(OwnAccountRegisterValidationError, match="already has the same label"):
+            await executor.execute(request(), effects.context())
+
+    assert effects.effects == []
+    assert len(register.document.accounts) == 1
 
 
 def test_list_and_show_read_without_changing_anything(operation: PinnedAuthorityOperation) -> None:

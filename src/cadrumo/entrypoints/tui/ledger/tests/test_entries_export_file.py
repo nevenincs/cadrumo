@@ -22,7 +22,7 @@ from textual.widgets import Button, Input
 from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.export_operation import LedgerExportRequest, build_ledger_export_definition
 from .....application.ledger.tests.bulk_classify_operation_support import PROFILE_ID
-from .....application.ledger.tests.export_link_operation_support import Subject
+from .....application.ledger.tests.export_link_operation_support import Subject, own_accounts_without_any
 from .....application.operations.models import OperationRequest
 from .....core.config import override_settings
 from .....core.external_constants import OutputLanguage
@@ -93,7 +93,7 @@ def test_the_tui_export_writes_a_readable_file_in_the_workbench_language(
             del bucket_id, operation
             return subject.ports
 
-        definition = build_ledger_export_definition(ports)
+        definition = build_ledger_export_definition(ports, own_accounts_without_any)
         payload = typed.model_copy(update={"profile_id": PROFILE_ID})
         request = OperationRequest[BaseModel](
             definition_id=definition.definition_id,

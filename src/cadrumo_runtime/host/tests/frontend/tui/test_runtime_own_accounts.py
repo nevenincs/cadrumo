@@ -95,6 +95,7 @@ def _add_request() -> LedgerOwnAccountRequest:
         label="main",
         holding=OwnAccountHolding.TITULAR,
         iban=_ES_IBAN,
+        currency="EUR",
     )
 
 

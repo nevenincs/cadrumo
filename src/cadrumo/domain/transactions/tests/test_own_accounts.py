@@ -13,10 +13,12 @@ from datetime import date
 import pydantic
 import pytest
 
+from ....core.i18n.render import tr
 from ....core.modelo import Modelo
 from ...iva.sepa_marca import SepaMarca
 from ..own_accounts import (
     OwnAccountDesignation,
+    OwnAccountFaultRule,
     OwnAccountHolding,
     OwnAccountRegister,
     OwnAccountRegisterError,
@@ -24,7 +26,9 @@ from ..own_accounts import (
     OwnAccountRole,
     OwnBankAccount,
     OwnBankAccountDetails,
+    own_account_detail_faults,
     own_account_id_for,
+    own_account_rule_fault,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -77,7 +81,6 @@ def test_a_printed_iban_is_stored_canonical() -> None:
     [
         ("ES9121000418450200051333", "mod-97"),
         ("ES91", "ISO 13616"),
-        ("", "ISO 13616"),
     ],
 )
 def test_an_invalid_iban_is_refused_without_echoing_it(iban: str, reason: str) -> None:
@@ -105,7 +108,7 @@ def test_a_sepa_account_needs_no_bank_block_or_bic() -> None:
 
 def test_an_account_outside_sepa_needs_bic_and_the_full_bank_block() -> None:
     cause = _validation_cause(lambda: _details(_TR_IBAN))
-    assert "outside the SEPA zone" in str(cause)
+    assert tr("transactions.own_account.fault.swift_bic_outside_sepa") in str(cause)
 
     complete = _details(
         _TR_IBAN,
@@ -123,7 +126,7 @@ def test_an_account_outside_sepa_needs_bic_and_the_full_bank_block() -> None:
 def test_a_partial_bank_block_is_refused() -> None:
     cause = _validation_cause(lambda: _details(_DE_IBAN, bank_name="Synthetic Bank"))
 
-    assert "name, address, city and country together" in str(cause)
+    assert tr("transactions.own_account.fault.bank_block_incomplete") in str(cause)
 
 
 def test_the_bank_country_must_be_the_iban_country() -> None:
@@ -137,7 +140,7 @@ def test_the_bank_country_must_be_the_iban_country() -> None:
         ),
     )
 
-    assert "IBAN country" in str(cause)
+    assert tr("transactions.own_account.fault.bank_country_not_iban_country") in str(cause)
 
 
 @pytest.mark.parametrize("bic", ["ABCD", "ABCDES2", "ABCDES2X1", "1BCDES2X"])
@@ -150,7 +153,7 @@ def test_a_malformed_bic_is_refused(bic: str) -> None:
 def test_an_account_cannot_close_before_it_opened() -> None:
     cause = _validation_cause(lambda: _details(opened_on=date(2026, 3, 1), closed_on=date(2026, 2, 1)))
 
-    assert "close before it opened" in str(cause)
+    assert tr("transactions.own_account.fault.closed_before_opened") in str(cause)
 
 
 def test_a_bad_currency_is_refused_and_a_padded_one_folds() -> None:
@@ -198,7 +201,7 @@ def test_the_same_account_number_twice_is_refused() -> None:
 
     cause = _validation_cause(lambda: register.with_new_account(_details(_ES_IBAN, label="duplicate")))
 
-    assert "same account number twice" in str(cause)
+    assert "same account number is already registered" in str(cause)
 
 
 def test_a_stored_id_beyond_the_last_ordinal_is_refused() -> None:
@@ -237,7 +240,7 @@ def test_a_designation_cannot_name_a_missing_account() -> None:
 
     cause = _validation_cause(lambda: _register(_ES_IBAN).with_designation(designation))
 
-    assert "unregistered accounts" in str(cause)
+    assert "is not registered" in str(cause)
 
 
 def test_a_modelo_scoped_designation_wins_over_the_all_scope() -> None:
@@ -306,3 +309,53 @@ def test_a_designated_account_cannot_be_removed() -> None:
 def test_removing_an_absent_designation_is_refused() -> None:
     with pytest.raises(OwnAccountRegisterError, match="no designation"):
         _register(_ES_IBAN).without_designation(OwnAccountRole.REFUND, Modelo("303"))
+
+
+def test_an_account_without_an_iban_is_held_by_label_and_holding() -> None:
+    details = OwnBankAccountDetails.model_validate(
+        {"label": "Wise USD", "holding": OwnAccountHolding.TITULAR, "currency": "USD"},
+    )
+
+    assert (details.iban, details.has_iban, details.country_code, details.masked_iban) == ("", False, "", "")
+    assert details.sepa_marca is None
+
+
+def test_the_fault_function_names_one_field_per_broken_rule() -> None:
+    faults = own_account_detail_faults(
+        {
+            "iban": _ES_IBAN,
+            "swift_bic": "NOT A BIC",
+            "bank_name": "Synthetic Bank",
+            "bank_country_code": "FR",
+        },
+    )
+
+    assert sorted(fault.field for fault in faults) == ["bank_address", "bank_city", "bank_country_code", "swift_bic"]
+    assert own_account_detail_faults({"label": "Wise USD", "currency": "USD"}) == ()
+
+
+def test_every_fault_names_the_locale_key_its_words_come_from() -> None:
+    faults = own_account_detail_faults(
+        {"iban": _TR_IBAN, "opened_on": date(2026, 3, 1), "closed_on": date(2026, 2, 1)},
+    )
+
+    keys = {fault.field: fault.key for fault in faults}
+    assert keys["swift_bic"] == "transactions.own_account.fault.swift_bic_outside_sepa"
+    assert keys["bank_name"] == "transactions.own_account.fault.bank_block_outside_sepa"
+    assert keys["closed_on"] == "transactions.own_account.fault.closed_before_opened"
+    # No fault carries words written in code: each one is its key, rendered.
+    assert all(fault.message == tr(fault.key) for fault in faults)
+
+
+def test_a_field_its_own_validator_refuses_is_told_what_that_field_takes() -> None:
+    (fault,) = own_account_detail_faults({"currency": "EURO"})
+
+    assert (fault.field, fault.key) == ("currency", "transactions.own_account.fault.field.currency")
+    assert fault.message == tr("transactions.own_account.fault.field.currency")
+
+
+def test_a_fault_is_worded_in_the_language_it_is_asked_for() -> None:
+    fault = own_account_rule_fault("label", OwnAccountFaultRule.LABEL_REQUIRED, locale="es")
+
+    assert fault.key == "transactions.own_account.fault.label_required"
+    assert fault.message == tr("transactions.own_account.fault.label_required", locale="es")

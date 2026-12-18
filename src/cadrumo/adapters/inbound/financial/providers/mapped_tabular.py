@@ -335,10 +335,6 @@ class MappedTabularProvider(FinancialProvider):
             )
         counterparty = row.value_for(FieldRole.COUNTERPARTY_NAME)
         description = row_description(row.value_for(FieldRole.NOTES), counterparty)
-        if description is None:
-            raise InvalidFinancialSourceError(
-                f"row at line {row.source_line_number} carries no description",
-            )
         return _MappedRowFields(
             booked_date=parse_date_value(raw_date, day_first=True, label="date"),
             amount=parse_amount_value(raw_amount, decimal_separator=table.dialect.decimal_separator),

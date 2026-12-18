@@ -74,6 +74,7 @@ def _accounts(*, authority: PinnedAuthorityOperation) -> MemoryOwnAccountDoor:
                 label=label,
                 holding=OwnAccountHolding.TITULAR,
                 iban=iban,
+                currency="EUR",
             )
         )
     return door

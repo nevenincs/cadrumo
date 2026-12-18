@@ -20,6 +20,7 @@ from xml.etree.ElementTree import Element
 from ....core.document_shape import DocumentShape, pdf_header_present
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.image_media_type import detect_image_media_type
+from ..pdf.page_text_extraction import pdf_has_text_layer
 from .xml import EInvoiceXmlParseError, parse_hardened_xml
 
 __all__ = [
@@ -263,11 +264,13 @@ def probe_document_shape(data: bytes | bytearray, *, has_text_layer: bool | None
         data: The document's full in-memory bytes.
         has_text_layer: Whether the caller has already established that a PDF
             carries extractable text. Supplied by callers that have run the
-            text-layer extractor, so the probe never re-runs it. When omitted a
-            PDF with no embedded structured record resolves to
-            :attr:`DocumentShape.PDF_TEXT_LAYER`, the conservative answer: it
-            routes to text extraction, which then reports emptiness itself
-            rather than the probe pre-judging a scan.
+            text-layer extractor, so the probe does not re-run it. When
+            ``None`` and the PDF has no embedded structured record, the probe
+            runs the shared first-text-page check itself, which stops at the
+            first page with text: a PDF whose pages all extract blank, or
+            that cannot be opened, resolves to
+            :attr:`DocumentShape.PDF_SCAN`; any page with text resolves to
+            :attr:`DocumentShape.PDF_TEXT_LAYER`.
 
     Returns:
         The derived shape, or :attr:`DocumentShape.UNKNOWN` when the bytes match
@@ -283,9 +286,9 @@ def probe_document_shape(data: bytes | bytearray, *, has_text_layer: bool | None
             del name
             if _xml_shape(payload) is not None:
                 return DocumentShape.PDF_EMBEDDED_XML
-        if has_text_layer is False:
-            return DocumentShape.PDF_SCAN
-        return DocumentShape.PDF_TEXT_LAYER
+        if has_text_layer is None:
+            has_text_layer = pdf_has_text_layer(bytes(data))
+        return DocumentShape.PDF_TEXT_LAYER if has_text_layer else DocumentShape.PDF_SCAN
     if _is_image(data):
         return DocumentShape.IMAGE
     shape = _xml_shape(data)

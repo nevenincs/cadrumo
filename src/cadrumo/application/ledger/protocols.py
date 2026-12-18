@@ -28,6 +28,7 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.transactions.raw_transaction import RawTransaction
 from ..operator_actions.models import PreconditionVerdict
+from .import_ports import LedgerImportRowFinding, LedgerImportStatementProblem
 
 
 @runtime_checkable
@@ -94,6 +95,11 @@ class ProviderValidationProtocol(Protocol):
         """Whether no built-in statement reader recognises the table's columns, so only a model names them."""
         ...
 
+    @property
+    def statement_problem(self) -> LedgerImportStatementProblem | None:
+        """What makes an invalid source unreadable as a statement as a whole, when one problem names it."""
+        ...
+
 
 @runtime_checkable
 class FinancialProviderProtocol(Protocol):
@@ -115,6 +121,10 @@ class FinancialProviderProtocol(Protocol):
 
     def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> ProviderValidationProtocol:
         """Validate ``path`` and return a structured validation result."""
+        ...
+
+    def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
+        """The rows the last completed ingest read but did not yield because they move no money."""
         ...
 
     def statement_account(self, path: Path, *, source_sha256: str) -> str | None:

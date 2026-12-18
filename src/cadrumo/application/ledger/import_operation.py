@@ -9,14 +9,17 @@ from pathlib import Path
 from typing import ClassVar, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, Field, NonNegativeInt, model_validator
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.errors.error_codes import get_registered_error_code
 from ...core.errors.severity import BaseSeverity
 from ...core.hashing import sha256_hex
 from ...core.hex import Hex64Str
+from ...core.i18n.render import tr as render_translation
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -45,6 +48,7 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_period import PublicPeriod
+from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.secret_submission import LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -65,10 +69,13 @@ from .actions_import import (
 )
 from .import_finding_words import paged_refusal_remedy, refusal_finding_words
 from .import_ports import (
+    LedgerImportFilesRefusedError,
     LedgerImportInvalidRowsError,
+    LedgerImportOwnAccountRequiredError,
     LedgerImportPorts,
     LedgerImportReaderUnavailableError,
     LedgerImportRowFinding,
+    LedgerImportRowProblem,
     LedgerImportStatementProblem,
     ProtectedStatementProvider,
     invalid_row_count,
@@ -91,6 +98,8 @@ LEDGER_IMPORT_OPERATION_DEFINITION_ID = "ledger.import"
 MAX_LEDGER_IMPORT_FILES = 128
 MAX_LEDGER_IMPORT_REFUSALS = 2 * MAX_LEDGER_IMPORT_FILES
 """Every requested entry and every planned file can each be refused once."""
+MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES = 256
+"""The registered accounts a refusal for naming no own account lists."""
 MAX_LEDGER_IMPORT_ROWS = 16_384
 """The rows one import reads, across its files.
 
@@ -286,6 +295,12 @@ class LedgerImportFileRefusal(BaseModel):
     """Only for ``reader_unavailable``: the step that lets the file be read, where
     the verdict states one, worded in the worker's language. A role with no
     picked reading model leads to choosing one."""
+    reader_setup: ModelRunRefusalCode | None = None
+    """Only for ``reader_unavailable``: the setup state of the model the file's reader needs, as the
+    agent service stated it, so a surface offers setup rather than a dead end."""
+    reader_setup_words: str | None = None
+    """Only for ``reader_unavailable``: what sets the reader up, and that the bank's CSV export of the
+    same statement imports with no model, worded in the worker's language."""
     columns_unrecognised: bool = False
     """Only for ``reader_unavailable``: the file is a table whose columns no
     built-in statement reader recognises, so only a model could name them. The
@@ -315,6 +330,10 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError("a ledger import file refusal carries a verdict exactly when its reader was unavailable")
         if self.next_step is not None and self.reason_code != "reader_unavailable":
             raise ValueError("a ledger import file refusal serves a step only when its reader was unavailable")
+        if (
+            self.reader_setup is not None or self.reader_setup_words is not None
+        ) and self.reason_code != "reader_unavailable":
+            raise ValueError("a ledger import file refusal states a reader setup only when its reader was unavailable")
         if self.columns_unrecognised and self.reason_code != "reader_unavailable":
             raise ValueError("a ledger import file refusal names unread columns only when its reader was unavailable")
         if (self.reason_code == "invalid_rows") != bool(self.row_findings or self.statement_problems):
@@ -385,6 +404,31 @@ class LedgerImportStatementAccount(BaseModel):
         return self
 
 
+class LedgerImportSkippedRow(BaseModel):
+    """One statement row an import set aside because it moves no money, by its file's position in the plan.
+
+    A zero-amount row is not a movement: it is neither imported nor a reason to
+    refuse its statement. ``row`` is its one-based position in the file, header
+    rows included. No value from the row is kept.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    file_index: NonNegativeInt
+    row: PositiveInt
+    problem: Literal[LedgerImportRowProblem.ZERO_AMOUNT] = LedgerImportRowProblem.ZERO_AMOUNT
+
+
+class LedgerImportOwnAccountChoice(BaseModel):
+    """One registered own account an import can name, without its account number."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    own_account_id: OwnAccountId
+    label: str = Field(min_length=1, max_length=LEDGER_OWN_ACCOUNT_LABEL_MAX)
+    holding: OwnAccountHolding
+
+
 class LedgerImportPreviewFile(BaseModel):
     """The rows a dry run parsed from one planned file, by its position in the plan.
 
@@ -442,6 +486,12 @@ class LedgerImportResultProjection(BaseModel):
     """The own account this import added to the register from its statement, when it did."""
     preview_files: tuple[LedgerImportPreviewFile, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     """A dry run's parsed rows per file, in source order; empty for an import that writes."""
+    skipped_rows: tuple[LedgerImportSkippedRow, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
+    """Each row a read file prints that moves no money, set aside rather than imported, in plan and file order."""
+    own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
+    )
+    """Only on a refusal for naming no own account: the registered accounts the import can name."""
 
     @property
     def settled_effect(self) -> OperationEffect:
@@ -500,6 +550,7 @@ class _LedgerImportExecutionFile(BaseModel):
     file_index: NonNegativeInt
     source_sha256: ContentDigest | None = None
     result: LedgerSourceImportResult = Field(repr=False)
+    skipped_rows: tuple[LedgerImportRowFinding, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
 
 
 class LedgerImportExecutionResult(BaseModel):
@@ -515,6 +566,9 @@ class LedgerImportExecutionResult(BaseModel):
     refused_files: tuple[LedgerImportFileRefusal, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_REFUSALS)
     statement_accounts: tuple[LedgerImportStatementAccount, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     registered_own_account_id: OwnAccountId | None = None
+    own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
+    )
 
 
 def _safe_file_name(path: Path) -> str:
@@ -651,6 +705,18 @@ def _project_import_result_facts(
     return _project_result_facts(aggregate, bucket_id=bucket_id)
 
 
+def _import_receipt_settles(receipt: OperationTerminalReceipt) -> bool:
+    """A success, or a refusal of an import that wrote nothing, carrying its result as detail."""
+    if receipt.condition is OperationTerminalCondition.SUCCEEDED:
+        return True
+    return (
+        receipt.condition is OperationTerminalCondition.REFUSED
+        and receipt.refusal_ref in _import_refusal_codes()
+        and receipt.refusal_detail_ref is not None
+        and receipt.effect is OperationEffect.NONE
+    )
+
+
 def project_ledger_import_result(
     result: BaseModel,
     terminal_receipt: OperationTerminalReceipt,
@@ -660,7 +726,7 @@ def project_ledger_import_result(
     if not isinstance(result, LedgerImportExecutionResult):
         raise ValueError("unexpected ledger import execution result")
     if (
-        terminal_receipt.condition is not OperationTerminalCondition.SUCCEEDED
+        not _import_receipt_settles(terminal_receipt)
         or terminal_receipt.identity.definition_id != LEDGER_IMPORT_OPERATION_DEFINITION_ID
         or terminal_receipt.identity.subject_ref != profile_operation_subject(str(result.profile_id))
     ):
@@ -688,6 +754,12 @@ def project_ledger_import_result(
         ),
         statement_accounts=result.statement_accounts,
         registered_own_account_id=result.registered_own_account_id,
+        skipped_rows=tuple(
+            LedgerImportSkippedRow(file_index=item.file_index, row=finding.row)
+            for item in result.files
+            for finding in item.skipped_rows
+        ),
+        own_account_choices=result.own_account_choices,
         preview_files=tuple(
             LedgerImportPreviewFile(file_index=item.file_index, rows=item.result.preview_rows)
             for item in result.files
@@ -754,12 +826,17 @@ def _prepare_import_file(
         verdict = exc.terminal_precondition_verdict
         if verdict is None:
             return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="transaction_validation")
-        wording = reader_refusal_next_step(model_run_refusal_code(verdict))
+        refusal_code = model_run_refusal_code(verdict)
+        wording = reader_refusal_next_step(refusal_code)
+        setup = _reader_setup(refusal_code)
+        language = served_words_language()
         return LedgerImportFileRefusal(
             file_name=_safe_file_name(path),
             reason_code="reader_unavailable",
             precondition_verdict=PreconditionVerdictSnapshot.from_verdict(verdict),
-            next_step=None if wording is None else wording(served_words_language()),
+            next_step=None if wording is None else wording(language),
+            reader_setup=setup,
+            reader_setup_words=_reader_setup_words(setup, locale=language.value),
             columns_unrecognised=exc.columns_unrecognised,
         )
     except MissingOptionalExtraError:
@@ -782,6 +859,34 @@ def _prepare_import_file(
     if payload.register_statement_account is not None and prepared.source.statement_account is None:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="statement_account_missing")
     return prepared
+
+
+_READER_SETUP_WORDS_KEYS: dict[ModelRunRefusalCode, str] = {
+    ModelRunRefusalCode.SERVICE_UNAVAILABLE: "transactions.import.reader_setup.start_local_ai",
+    ModelRunRefusalCode.LANE_UNAVAILABLE: "transactions.import.reader_setup.start_local_ai",
+    ModelRunRefusalCode.MODEL_NOT_INSTALLED: "transactions.import.reader_setup.download_model",
+    ModelRunRefusalCode.NOT_SIGNED_IN: "transactions.import.reader_setup.sign_in",
+    ModelRunRefusalCode.NO_SELECTION: "transactions.import.reader_setup.choose_model",
+    ModelRunRefusalCode.MODEL_CANNOT_READ_IMAGES: "transactions.import.reader_setup.choose_model",
+    ModelRunRefusalCode.MODEL_DOES_NOT_FIT: "transactions.import.reader_setup.choose_model",
+}
+_READER_SETUP_FALLBACK_KEY = "transactions.import.reader_setup.unavailable"
+
+
+def _reader_setup(refusal_code: str | None) -> ModelRunRefusalCode | None:
+    """The agent service's stated setup state of the reading model, or ``None`` when it stated none it defines."""
+    try:
+        return None if refusal_code is None else ModelRunRefusalCode(refusal_code)
+    except ValueError:
+        return None
+
+
+def _reader_setup_words(setup: ModelRunRefusalCode | None, *, locale: str) -> str:
+    """Say how to set up the reading model for ``setup``, offering the CSV export as the alternative."""
+    if setup is None:
+        return render_translation(_READER_SETUP_FALLBACK_KEY, locale=locale)
+    setup_key = _READER_SETUP_WORDS_KEYS.get(setup, _READER_SETUP_FALLBACK_KEY)
+    return render_translation(setup_key, locale=locale)
 
 
 def _invalid_rows_refusal(path: Path, error: LedgerImportInvalidRowsError) -> LedgerImportFileRefusal:
@@ -896,7 +1001,26 @@ def _compose_staged_imports(
             continue
         staged_rows += len(outcome.source.parsed_rows)
         staged.append((index, path, outcome))
+    if _leaves_rows_unlinked(payload, own_accounts, staged):
+        # A row the import names no account for, and whose statement names no
+        # registered one, would be stored unlinked from the account it moved
+        # through while accounts are registered: the import names its account.
+        raise LedgerImportOwnAccountRequiredError(
+            translated_message="errors.refused.refused_ledger_import_own_account_required",
+            accounts=tuple(own_accounts.accounts),
+        )
     return ports, staged, refusals
+
+
+def _leaves_rows_unlinked(
+    payload: LedgerImportRequest, own_accounts: OwnAccountRegister, staged: list[_StagedImport]
+) -> bool:
+    """Whether an import naming no own account would store a row unlinked while accounts are registered."""
+    if payload.own_account_id is not None or payload.register_statement_account is not None:
+        return False
+    if not own_accounts.accounts:
+        return False
+    return any(row.own_account_id is None for _, _, prepared in staged for row in prepared.source.parsed_rows)
 
 
 def _stage_protected_statement(
@@ -959,6 +1083,11 @@ def _register_statement_account(
         return bind_prepared_import_to_own_account(prepared, fact.own_account_id), None
     if payload.dry_run:
         return bind_prepared_import_to_own_account(prepared, register.next_account_id()), None
+    # The account is held in the one currency its statement's rows move; a statement
+    # in several currencies, or none, does not say which.
+    currencies = {row.raw.currency for row in prepared.source.parsed_rows}
+    if len(currencies) != 1:
+        return None
     try:
         with validating_governed_facts(ports.operation):
             added = apply_own_account_request(
@@ -968,6 +1097,7 @@ def _register_statement_account(
                     label=registration.label,
                     holding=registration.holding,
                     iban=statement_account,
+                    currency=next(iter(currencies)),
                 ),
                 bucket_id=bucket_id,
                 repository=ports.own_accounts,
@@ -1048,6 +1178,7 @@ def _persist_staged_imports(
                 file_name=_safe_file_name(path),
                 file_index=index,
                 source_sha256=parsed_source_sha256(prepared),
+                skipped_rows=prepared.source.set_aside_rows,
                 result=(
                     result.model_copy(update={"preview_rows": ()})
                     if isinstance(payload, LedgerImportStreamRequest)
@@ -1069,6 +1200,35 @@ def _persist_staged_imports(
     )
 
 
+def _every_file_refused(payload: _ImportRequest, execution: LedgerImportExecutionResult) -> bool:
+    """Whether a named-file import read nothing: every file was refused and no account was registered."""
+    return (
+        isinstance(payload, LedgerImportRequest)
+        and not execution.files
+        and bool(execution.refused_files)
+        and execution.registered_own_account_id is None
+    )
+
+
+async def _refuse_import(
+    context: OperationExecutorContext,
+    execution: LedgerImportExecutionResult,
+    error_type: type[LedgerImportFilesRefusedError | LedgerImportOwnAccountRequiredError],
+) -> OperationRefusalEvidence:
+    """Settle the import refused with nothing written, its result kept as the refusal's detail."""
+    detail_ref = await context.operands.put(execution, written_at=now())
+    await context.events.effect(OperationEffect.NONE)
+    return OperationRefusalEvidence(refusal_code=get_registered_error_code(error_type).code, detail_ref=detail_ref)
+
+
+def _import_refusal_codes() -> frozenset[str]:
+    """The refusals a named-file import settles with its result as detail."""
+    return frozenset(
+        get_registered_error_code(error_type).code
+        for error_type in (LedgerImportFilesRefusedError, LedgerImportOwnAccountRequiredError)
+    )
+
+
 async def _publish_staged_imports(
     context: OperationExecutorContext,
     *,
@@ -1077,8 +1237,8 @@ async def _publish_staged_imports(
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
-) -> str:
-    """Publish a dry-run or all-refused result without entering COMMIT."""
+) -> str | OperationRefusalEvidence:
+    """Publish a dry-run result, or refuse an import whose every file was refused, without entering COMMIT."""
     execution = await asyncio.to_thread(
         _persist_staged_imports,
         bucket_id=bucket_id,
@@ -1088,6 +1248,8 @@ async def _publish_staged_imports(
         refusals=refusals,
         operation=context.authority_operation,
     )
+    if _every_file_refused(payload, execution):
+        return await _refuse_import(context, execution, LedgerImportFilesRefusedError)
     reference = await context.operands.put(execution, written_at=now())
     await context.events.effect(OperationEffect.NONE)
     return reference
@@ -1101,7 +1263,7 @@ async def _commit_staged_imports(
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
-) -> str:
+) -> str | OperationRefusalEvidence:
     """Settle the irreversible import with UNKNOWN then its measured final effect."""
     async with context.cancellation.irreversible_section():
         await context.events.effect(OperationEffect.UNKNOWN)
@@ -1114,6 +1276,9 @@ async def _commit_staged_imports(
             refusals=refusals,
             operation=context.authority_operation,
         )
+        if _every_file_refused(payload, execution):
+            # Nothing was written: no file persisted and no account was registered.
+            return await _refuse_import(context, execution, LedgerImportFilesRefusedError)
         effect = (
             OperationEffect.UPDATED
             if execution.registered_own_account_id is not None
@@ -1138,7 +1303,9 @@ class LedgerImportExecutor:
         self._ports = ports
         self._execution_caller_reader = execution_caller_reader
 
-    async def execute(self, request: OperationRequest[_ImportRequest], context: OperationExecutorContext) -> str:
+    async def execute(
+        self, request: OperationRequest[_ImportRequest], context: OperationExecutorContext
+    ) -> str | OperationRefusalEvidence:
         """Parse before the fresh local-write guard and publish a private result."""
         payload = request.payload
         bucket_id = str(payload.profile_id)
@@ -1158,7 +1325,22 @@ class LedgerImportExecutor:
                     task_name="ledger-import-stream-read",
                 )
         else:
-            ports, staged, refusals = await self._stage(payload, context, actor=actor)
+            try:
+                ports, staged, refusals = await self._stage(payload, context, actor=actor)
+            except LedgerImportOwnAccountRequiredError as exc:
+                refused = LedgerImportExecutionResult(
+                    profile_id=payload.profile_id,
+                    dry_run=payload.dry_run,
+                    verify=payload.verify,
+                    period=payload.period,
+                    own_account_choices=tuple(
+                        LedgerImportOwnAccountChoice(
+                            own_account_id=account.own_account_id, label=account.label, holding=account.holding
+                        )
+                        for account in exc.accounts[:MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES]
+                    ),
+                )
+                return await _refuse_import(context, refused, LedgerImportOwnAccountRequiredError)
         if payload.dry_run or not staged:
             return await await_cancellation_complete(
                 _publish_staged_imports(
@@ -1217,6 +1399,7 @@ def build_ledger_import_definition(
         executor_type=LedgerImportExecutor,
         build=lambda: LedgerImportExecutor(ports, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        refusal_detail_codes=_import_refusal_codes(),
     )
 
 
