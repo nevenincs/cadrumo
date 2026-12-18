@@ -32,7 +32,7 @@ def _code(reason: PrevisionSocialRefusalReason) -> str:
 
 def test_every_refusal_of_the_write_path_is_a_reason_the_operation_serves() -> None:
     assert set(get_args(PrevisionSocialContributionWriteRefusal.__value__)) <= set(_REASONS)
-    assert len(_REASONS) == 15
+    assert len(_REASONS) == 14
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))

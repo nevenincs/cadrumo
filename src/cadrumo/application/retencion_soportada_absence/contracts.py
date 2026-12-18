@@ -28,7 +28,6 @@ RETENCION_SOPORTADA_ABSENCE_REVISION_REFUSAL_CODE: Final = "REFUSED_RETENCION_SO
 type RetencionSoportadaAbsenceOperationId = Literal["attest", "withdraw", "list"]
 
 type RetencionSoportadaAbsenceOperationRefusalReason = Literal[
-    "ejercicio_unsupported",
     "family_not_declared",
     "records_present",
     "already_attested",

@@ -46,7 +46,6 @@ __all__ = [
 ]
 
 _MESSAGE_LOCALE_KEYS: Final[dict[str, str]] = {
-    "ejercicio_unsupported": "aggregation.modelo_232_related_party.errors.ejercicio_unsupported",
     "code_unknown": "aggregation.modelo_232_related_party.errors.code_unknown",
     "already_stated": "aggregation.modelo_232_related_party.errors.already_stated",
     "not_stated": "aggregation.modelo_232_related_party.errors.not_stated",

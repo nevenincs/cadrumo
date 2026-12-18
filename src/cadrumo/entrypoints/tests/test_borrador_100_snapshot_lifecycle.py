@@ -27,7 +27,6 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
-from ...domain.calculations.registry.temporal import select_authored_revision_metadata
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ..adapter_composition_ports import build_borrador_100_snapshot_repository
 
@@ -89,9 +88,7 @@ def _store_snapshot_below_support_floor(operation: PinnedAuthorityOperation, buc
     support = operation.supported_filing_years()
     filing_year = support.floor - 1
     period = Period.from_year_and_code(filing_year, "0A")
-    revision_id = select_authored_revision_metadata(
-        operation.modelo_directory("100"), filing_year=support.projection_coordinate(filing_year), period="0A"
-    ).id
+    revision_id = operation.revision_for_context("100", filing_year=filing_year, period="0A").id
     ref = RegistrySnapshotRef(modelo="100", revision_id=revision_id, modelo_year=filing_year, period="0A")
     values = {_CERTIFICATE: Decimal("15.25")}
     source = _source(filing_year)

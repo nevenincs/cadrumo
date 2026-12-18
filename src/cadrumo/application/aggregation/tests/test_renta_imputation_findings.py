@@ -364,6 +364,24 @@ def test_each_election_box_states_its_criterion_by_its_mark(
     assert history.stated == {year - 1: criterion}
 
 
+def test_a_return_below_the_floor_states_its_election_through_the_projected_edition(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    year = operation.supported_filing_years().floor
+    history = imputation_filing_history(
+        bucket_id=BUCKET_ID,
+        year=year,
+        annual_form="100",
+        annual_period_code="0A",
+        load_observation=lambda _modelo, period: (
+            _flag_observation(period.filing_year, "0169", "X") if period.filing_year == year - 1 else None
+        ),
+        filing_records=ModeloRecordCatalogue(records={}),
+        authority=operation,
+    )
+    assert history.stated == {year - 1: _COBROS}
+
+
 def test_a_box_that_is_not_an_election_box_states_nothing(operation: PinnedAuthorityOperation) -> None:
     year = 2025
     history = imputation_filing_history(

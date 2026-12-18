@@ -239,8 +239,6 @@ class Borrador100SnapshotRefusalReason(StrEnum):
     ``REGISTRY_COORDINATE_UNCONFIRMED`` means the stored registry revision no
     longer re-confirms for its coordinate. ``BINDING_KEYS_NOT_ADMITTED`` means a
     stored key is a free casilla key or a binding the revision does not admit.
-    ``COORDINATE_OUTSIDE_SUPPORT`` means the stored filing year lies outside the
-    registry support envelope, which resolves no snapshot for it.
     ``PRINTED_OBSERVATIONS_UNRESOLVED`` means a kept printed value names a box
     the law-selected revision no longer identifies through registry continuity.
     Either way the snapshot is kept as stored and the document has to be
@@ -249,14 +247,12 @@ class Borrador100SnapshotRefusalReason(StrEnum):
 
     REGISTRY_COORDINATE_UNCONFIRMED = "registry_coordinate_unconfirmed"
     BINDING_KEYS_NOT_ADMITTED = "binding_keys_not_admitted"
-    COORDINATE_OUTSIDE_SUPPORT = "coordinate_outside_support"
     PRINTED_OBSERVATIONS_UNRESOLVED = "printed_observations_unresolved"
 
 
 Borrador100SnapshotRefusalReasonValue = Literal[
     Borrador100SnapshotRefusalReason.REGISTRY_COORDINATE_UNCONFIRMED,
     Borrador100SnapshotRefusalReason.BINDING_KEYS_NOT_ADMITTED,
-    Borrador100SnapshotRefusalReason.COORDINATE_OUTSIDE_SUPPORT,
     Borrador100SnapshotRefusalReason.PRINTED_OBSERVATIONS_UNRESOLVED,
 ]
 """The same refusal reasons where a CLI payload must accept the plain token."""

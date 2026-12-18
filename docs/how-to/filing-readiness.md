@@ -86,7 +86,7 @@ Modelo 100 would look like from the quarters filed so far:
 `--ccaa` names your autonomous community of tax residence, which selects the
 regional scale for the Modelo 100 calculation.
 
-The projection needs a version of the official Modelo 100 form for the year you project. Until that year's version is published, `project` refuses and says that no version of the form covers the filing year. A covered year also needs the date-valued profile facts a Renta filer declares.
+The projection uses the official Modelo 100 form for the year you project. Until that year's version is published, `project` calculates from the nearest published version and warns that the year is projected from it. The year also needs the date-valued profile facts a Renta filer declares.
 
 The output shows the accumulated Modelo 130 figures (income, expenses, net
 result, instalments paid) and the projected Modelo 100 result: the taxable

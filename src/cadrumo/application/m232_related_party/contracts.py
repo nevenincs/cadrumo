@@ -59,7 +59,6 @@ type Modelo232RelatedPartyOperationId = Literal[
 ]
 
 type Modelo232RelatedPartyOperationRefusalReason = Literal[
-    "ejercicio_unsupported",
     "code_unknown",
     "already_stated",
     "not_stated",

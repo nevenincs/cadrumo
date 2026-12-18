@@ -52,7 +52,6 @@ export type RetencionSoportadaAbsenceMutationProjection = {
 };
 
 export type RetencionSoportadaAbsenceOperationRefusalReason =
-  | "ejercicio_unsupported"
   | "family_not_declared"
   | "records_present"
   | "already_attested"
@@ -154,7 +153,6 @@ export type RetencionSoportadaCantidad =
 
 export type RetencionSoportadaCertificadoRefusalReason =
   | "own_tax_id"
-  | "ejercicio_unsupported"
   | "family_not_declared"
   | "identity_mismatch"
   | "stale_revision"

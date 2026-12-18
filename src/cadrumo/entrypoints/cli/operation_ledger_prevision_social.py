@@ -44,7 +44,6 @@ _REFUSAL_EFFECTS = frozenset({OperationEffect.NONE, OperationEffect.PARTIAL})
 """A refusal leaves nothing, or only the certificate bytes custody kept before the record was refused."""
 
 _REFUSAL_MESSAGE_LOCALE_KEYS: Final[dict[str, str]] = {
-    "ejercicio_unsupported": "aggregation.prevision_social_contribution.errors.ejercicio_unsupported",
     "identity_mismatch": "aggregation.prevision_social_contribution.errors.identity_mismatch",
     "certificate_not_in_custody": "aggregation.prevision_social_contribution.errors.certificate_not_in_custody",
     "unplaced_clave": "aggregation.prevision_social_contribution.served.unplaced_clave",

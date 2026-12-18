@@ -24,7 +24,6 @@ keeps an operation and a "none" statement from standing together.
 
 Every write is refused, before anything is stored, when:
 
-* the ejercicio is outside the filing years the pinned authority supports;
 * an operation's relationship, type or valuation code is not published by the
   record design pinned for its ejercicio;
 * a related-party operation of a type the registry lists as always specific
@@ -127,7 +126,6 @@ def m232_guard_key(ejercicio: int) -> str:
 
 
 type Modelo232RefusalReason = Literal[
-    "ejercicio_unsupported",
     "code_unknown",
     "already_stated",
     "not_stated",
@@ -138,7 +136,6 @@ type Modelo232RefusalReason = Literal[
 """Why a statement or its withdrawal was refused before it reached storage."""
 
 M232_RELATED_PARTY_MESSAGE_LOCALE_KEYS: Final[Mapping[str, str]] = {
-    "ejercicio_unsupported": "aggregation.modelo_232_related_party.errors.ejercicio_unsupported",
     "code_unknown": "aggregation.modelo_232_related_party.errors.code_unknown",
     "already_stated": "aggregation.modelo_232_related_party.errors.already_stated",
     "not_stated": "aggregation.modelo_232_related_party.errors.not_stated",

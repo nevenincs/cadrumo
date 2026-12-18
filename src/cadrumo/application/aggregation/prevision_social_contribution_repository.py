@@ -126,7 +126,6 @@ class PrevisionSocialContributionRevisionConflictError(CadrumoError):
 
 
 type PrevisionSocialContributionWriteRefusal = Literal[
-    "ejercicio_unsupported",
     "identity_mismatch",
     "certificate_not_in_custody",
     "unplaced_clave",
@@ -147,7 +146,6 @@ _PLACEMENT_REFUSALS: Final[Mapping[PrevisionSocialPlacementRefusal, PrevisionSoc
 
 
 _WRITE_REFUSAL_ERROR_LOCALE_KEYS: Final[Mapping[PrevisionSocialContributionWriteRefusal, str]] = {
-    "ejercicio_unsupported": "aggregation.prevision_social_contribution.errors.ejercicio_unsupported",
     "identity_mismatch": "aggregation.prevision_social_contribution.errors.identity_mismatch",
     "certificate_not_in_custody": "aggregation.prevision_social_contribution.errors.certificate_not_in_custody",
 }

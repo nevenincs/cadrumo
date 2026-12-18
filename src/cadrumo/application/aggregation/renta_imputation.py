@@ -459,7 +459,6 @@ def imputation_filing_history(
     The boxes are the ones the pinned authority's revision for each past year gives the
     cash-election roles.
     """
-    supported_years = authority.supported_filing_years().years
     stated: dict[int, ActivityImputationCriterion] = {}
     filed_on: dict[int, date] = {}
     lookback_years = cash_election_minimum_years(filing_year=year, authority=authority)
@@ -469,7 +468,7 @@ def imputation_filing_history(
         if record is not None:
             filed_on[past] = record.filed_at.date()
         observation = load_observation(annual_form, period)
-        if observation is not None and past in supported_years:
+        if observation is not None:
             criterion = _criterion_stated_by(observation, annual_form, past, annual_period_code, authority)
             if criterion is not None:
                 stated[past] = criterion

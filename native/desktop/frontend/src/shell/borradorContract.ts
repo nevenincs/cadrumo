@@ -185,8 +185,6 @@ export type Borrador100SnapshotDetail = {
  * `REGISTRY_COORDINATE_UNCONFIRMED` means the stored registry revision no
  * longer re-confirms for its coordinate. `BINDING_KEYS_NOT_ADMITTED` means a
  * stored key is a free casilla key or a binding the revision does not admit.
- * `COORDINATE_OUTSIDE_SUPPORT` means the stored filing year lies outside the
- * registry support envelope, which resolves no snapshot for it.
  * `PRINTED_OBSERVATIONS_UNRESOLVED` means a kept printed value names a box the
  * law-selected revision no longer identifies through registry continuity.
  * Either way the snapshot is kept as stored and the document has to be
@@ -195,7 +193,6 @@ export type Borrador100SnapshotDetail = {
 export type Borrador100SnapshotRefusalReason =
   | "registry_coordinate_unconfirmed"
   | "binding_keys_not_admitted"
-  | "coordinate_outside_support"
   | "printed_observations_unresolved";
 
 /**

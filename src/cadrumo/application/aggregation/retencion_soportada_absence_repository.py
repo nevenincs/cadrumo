@@ -60,7 +60,6 @@ def retencion_soportada_absence_key(identity: RetencionSoportadaAbsenceIdentity)
 
 
 type RetencionSoportadaAbsenceRefusalReason = Literal[
-    "ejercicio_unsupported",
     "family_not_declared",
     "records_present",
     "already_attested",
@@ -69,7 +68,6 @@ type RetencionSoportadaAbsenceRefusalReason = Literal[
 """Why an attestation or its withdrawal was refused before it reached storage."""
 
 RETENCION_SOPORTADA_ABSENCE_MESSAGE_LOCALE_KEYS: Final[Mapping[str, str]] = {
-    "ejercicio_unsupported": "aggregation.retencion_soportada_absence.errors.ejercicio_unsupported",
     "family_not_declared": "aggregation.retencion_soportada_absence.errors.family_not_declared",
     "records_present": "aggregation.retencion_soportada_absence.errors.records_present",
     "already_attested": "aggregation.retencion_soportada_absence.errors.already_attested",

@@ -31,7 +31,7 @@ def _code(reason: RetencionSoportadaCertificadoRefusalReason) -> str:
 
 
 def test_the_operation_has_fourteen_refusal_reasons() -> None:
-    assert len(_REASONS) == 14
+    assert len(_REASONS) == 13
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))

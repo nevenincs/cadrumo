@@ -16,7 +16,6 @@ from .contracts import RetencionSoportadaAbsenceOperationRefusalReason
 __all__ = ["served_absence_refusal_words"]
 
 _SERVED_REFUSAL_LOCALE_KEYS: Final[dict[str, str]] = {
-    "ejercicio_unsupported": "aggregation.retencion_soportada_absence.served.ejercicio_unsupported",
     "family_not_declared": "aggregation.retencion_soportada_absence.served.family_not_declared",
     "records_present": "aggregation.retencion_soportada_absence.served.records_present",
     "already_attested": "aggregation.retencion_soportada_absence.served.already_attested",

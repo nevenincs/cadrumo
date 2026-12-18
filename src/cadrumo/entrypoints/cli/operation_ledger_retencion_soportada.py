@@ -45,7 +45,6 @@ _REFUSAL_EFFECTS = frozenset({OperationEffect.NONE, OperationEffect.PARTIAL})
 
 _REFUSAL_MESSAGE_LOCALE_KEYS = {
     "own_tax_id": "aggregation.retencion_soportada.errors.own_tax_id",
-    "ejercicio_unsupported": "aggregation.retencion_soportada.errors.ejercicio_unsupported",
     "family_not_declared": "aggregation.retencion_soportada.errors.family_not_declared",
     "identity_mismatch": "aggregation.retencion_soportada.errors.identity_mismatch",
     "stale_revision": "aggregation.retencion_soportada.errors.stale_revision",

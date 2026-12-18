@@ -16,7 +16,6 @@ from ..operations.error_detail import operation_catalogue_refusal_words
 from .contracts import PrevisionSocialRefusalReason
 
 _SERVED_REFUSAL_LOCALE_KEYS: Final[dict[str, str]] = {
-    "ejercicio_unsupported": "aggregation.prevision_social_contribution.served.ejercicio_unsupported",
     "identity_mismatch": "aggregation.prevision_social_contribution.served.identity_mismatch",
     "certificate_not_in_custody": "aggregation.prevision_social_contribution.served.certificate_not_in_custody",
     "unplaced_clave": "aggregation.prevision_social_contribution.served.unplaced_clave",

@@ -50,7 +50,6 @@ from ...core.storage_taxonomy_locations import storage_path
 from ...core.time.clock import wall_now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
-from ...domain.calculations.registry.temporal import select_authored_revision_metadata
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ...tests.aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
 from ..adapter_composition_ports import build_borrador_100_snapshot_repository
@@ -130,12 +129,10 @@ def _store_legacy_borrador(operation: PinnedAuthorityOperation, bucket_id: str) 
 
 
 def _store_borrador_below_support_floor(operation: PinnedAuthorityOperation, bucket_id: str) -> Borrador100Snapshot:
-    """Store an active borrador whose year the registry authors but its support envelope refuses."""
+    """Store an active borrador for the year below the floor, stamped with the edition that year projects from."""
     filing_year = operation.supported_filing_years().floor - 1
     period = Period.from_year_and_code(filing_year, "0A")
-    revision_id = select_authored_revision_metadata(
-        operation.modelo_directory("100"), filing_year=filing_year, period="0A"
-    ).id
+    revision_id = operation.revision_for_context("100", filing_year=filing_year, period="0A").id
     ref = RegistrySnapshotRef(modelo="100", revision_id=revision_id, modelo_year=filing_year, period="0A")
     values = {"renta-retencion-soportada-trabajo": Decimal("15.25")}
     source = "file-import:sha256:" + "3" * 64
@@ -300,23 +297,19 @@ def test_an_earlier_schema_borrador_beside_a_current_one_is_counted_and_the_area
     )
 
 
-def test_a_borrador_outside_the_support_envelope_is_named_as_refused_without_failing_the_status(
+def test_a_borrador_below_the_floor_is_read_like_any_other_year(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     valid_at = _CAPTURED_AT + timedelta(days=2)
     with isolated_runtime_profile(tmp_path=tmp_path) as runtime:
-        outside = _store_borrador_below_support_floor(operation, runtime.bucket_id)
+        _below_floor = _store_borrador_below_support_floor(operation, runtime.bucket_id)
         _capture_borrador(operation, runtime.bucket_id, captured_at=valid_at)
         _store_filed(operation, modelo="303")
         result = _status(operation, runtime.bucket_id, days_later=3)
 
     borrador = _area(result, AeatSyncStatusArea.BORRADOR_100)
     assert (borrador.state, borrador.last_brought_at) == (AeatSyncAreaState.CURRENT, valid_at)
-    assert borrador.refused_snapshots == (
-        AeatSyncRefusedSnapshotV1(
-            snapshot_id=outside.snapshot_id, reason=Borrador100SnapshotRefusalReason.COORDINATE_OUTSIDE_SUPPORT
-        ),
-    )
+    assert borrador.refused_snapshots == ()
     assert _area(result, AeatSyncStatusArea.IVA_WALLET).state is AeatSyncAreaState.CURRENT
 
 

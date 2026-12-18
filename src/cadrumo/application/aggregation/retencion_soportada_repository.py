@@ -88,7 +88,6 @@ class RetencionSoportadaRevisionConflictError(CadrumoError):
 
 type RetencionSoportadaRefusalReason = Literal[
     "own_tax_id",
-    "ejercicio_unsupported",
     "family_not_declared",
     "identity_mismatch",
     "certificate_not_in_custody",

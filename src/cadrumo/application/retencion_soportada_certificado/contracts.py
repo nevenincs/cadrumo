@@ -18,7 +18,6 @@ type RetencionSoportadaOperationId = Literal["list", "record", "remove"]
 
 type RetencionSoportadaCertificadoRefusalReason = Literal[
     "own_tax_id",
-    "ejercicio_unsupported",
     "family_not_declared",
     "identity_mismatch",
     "stale_revision",

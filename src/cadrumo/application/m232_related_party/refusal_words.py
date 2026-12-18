@@ -16,7 +16,6 @@ from .contracts import Modelo232RelatedPartyOperationRefusalReason
 __all__ = ["served_m232_related_party_refusal_words"]
 
 _SERVED_REFUSAL_LOCALE_KEYS: Final[dict[str, str]] = {
-    "ejercicio_unsupported": "aggregation.modelo_232_related_party.served.ejercicio_unsupported",
     "code_unknown": "aggregation.modelo_232_related_party.served.code_unknown",
     "already_stated": "aggregation.modelo_232_related_party.served.already_stated",
     "not_stated": "aggregation.modelo_232_related_party.served.not_stated",

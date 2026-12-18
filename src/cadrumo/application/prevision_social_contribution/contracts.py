@@ -17,7 +17,6 @@ PREVISION_SOCIAL_REVISION_REFUSAL_CODE: Final = "REFUSED_PREVISION_SOCIAL_CONTRI
 type PrevisionSocialOperationId = Literal["list", "record", "remove"]
 
 type PrevisionSocialRefusalReason = Literal[
-    "ejercicio_unsupported",
     "identity_mismatch",
     "certificate_not_in_custody",
     "unplaced_clave",

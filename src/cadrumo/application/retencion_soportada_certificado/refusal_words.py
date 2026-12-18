@@ -16,7 +16,6 @@ from .contracts import RetencionSoportadaCertificadoRefusalReason
 
 _SERVED_REFUSAL_LOCALE_KEYS: Final[dict[str, str]] = {
     "own_tax_id": "aggregation.retencion_soportada.served.own_tax_id",
-    "ejercicio_unsupported": "aggregation.retencion_soportada.served.ejercicio_unsupported",
     "family_not_declared": "aggregation.retencion_soportada.served.family_not_declared",
     "identity_mismatch": "aggregation.retencion_soportada.served.identity_mismatch",
     "stale_revision": "aggregation.retencion_soportada.served.stale_revision",
