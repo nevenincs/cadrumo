@@ -60,6 +60,8 @@ const whole = (key: string, label: string, required = false) =>
   field("whole", key, label, required);
 const year = (key: string, label: string, required = false) =>
   field("year", key, label, required);
+const yearOrDate = (key: string, label: string, required = false) =>
+  field("year_or_date", key, label, required);
 const flag = (key: string, label: string, required = false) =>
   field("flag", key, label, required);
 const choice = (
@@ -479,7 +481,7 @@ export const factsOfOtherConditions = (
  * method's. */
 const CONDITION_FACT: Record<string, () => FormField> = {
   building_construction_date: () =>
-    date(
+    yearOrDate(
       "building_construction_date",
       "desktop.ledger.assets.field.building_construction_date",
     ),

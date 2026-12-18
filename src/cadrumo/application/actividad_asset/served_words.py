@@ -21,9 +21,15 @@ from ...core.decimal.grammar import CENT_FRACTION_DIGITS
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import lookup_translation, tr
+from ...domain.renta.actividad_asset.errors import (
+    FAULT_FACT_PREFIX,
+    FAULT_FACT_SEPARATOR,
+    REQUEST_FACTS_REFUSED_KEY,
+    fault_fact_key,
+)
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import format_casilla_value, group_decimal_text
-from ..operations.error_detail import operation_refusal_words
+from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH, operation_refusal_words
 from .activity_asset_read_models import (
     ACTIVITY_ASSET_LABEL_NAMESPACE,
     ActivityAssetDisposalCalculationView,
@@ -45,6 +51,7 @@ _UNFILLED: Final = re.compile(r"%\{\w+\}|\{\w+\}")
 #: Fact names a sentence is never filled with; they identify records for a screen to act on.
 _NOT_SAID_FACTS: Final = frozenset({"conflicting_claim_ids"})
 
+_RECORD_INVALID_KEY: Final = "ledger.actividad_asset.errors.request_record_invalid"
 _UNNAMED_ELEMENT_LOCALE_KEY: Final = "application.actividad_asset.served.handoff.unnamed_element"
 _OPENING_REMEDY_LOCALE_KEY: Final = "application.actividad_asset.served.opening_remedy"
 _NAME_SEPARATOR: Final = ", "
@@ -131,6 +138,37 @@ def reason_words(
     return None if not said or _UNFILLED.search(said) else said
 
 
+def combined_refusal_words(facts: Sequence[ActivityAssetReasonFact], language: OutputLanguage) -> ServedWords | None:
+    """Say a refusal of several faults: how many and which fields, then each fault's own sentence in order.
+
+    A fault whose sentence cannot be said whole is said as the field it concerns, so no fault is dropped.
+    """
+    header = reason_words(
+        REQUEST_FACTS_REFUSED_KEY, (fact for fact in facts if not fact.key.startswith(FAULT_FACT_PREFIX)), language
+    )
+    if header is None:
+        return None
+    by_key = {fact.key: fact for fact in facts}
+    said = [header]
+    index = 1
+    while (fault := by_key.get(fault_fact_key(index))) is not None:
+        prefix = f"{fault.key}{FAULT_FACT_SEPARATOR}"
+        own = tuple(
+            fact.model_copy(update={"key": fact.key.removeprefix(prefix)})
+            for fact in facts
+            if fact.key.startswith(prefix)
+        )
+        sentence = reason_words(fault.value, own, language) or reason_words(
+            _RECORD_INVALID_KEY,
+            (fact for fact in own if fact.key == "field"),
+            language,
+        )
+        said.append(f"{index}) {sentence or fault.value}")
+        index += 1
+    text = " ".join(said)
+    return text if len(text) <= MAX_OPERATION_ERROR_WORDS_LENGTH else None
+
+
 def remedy_words(field_key: str | None, language: OutputLanguage) -> ServedWords | None:
     """Say which entry settles what a reason lacks, or ``None`` when the field has no word."""
     field = _catalogue_word(field_key, language)
@@ -207,7 +245,11 @@ def refusal_words(
     catalogue renders, which is the language returned with it. ``None`` for an error that has no public sentence.
     """
     if language is not None:
-        said = reason_words(key, facts, language)
+        said = (
+            combined_refusal_words(tuple(facts), language)
+            if key == REQUEST_FACTS_REFUSED_KEY
+            else reason_words(key, facts, language)
+        )
         if said is not None:
             return said, language
     if isinstance(error, CadrumoError):

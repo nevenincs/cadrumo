@@ -199,8 +199,6 @@ aggregation:
         before you state it again.
       code_unknown: A relationship, operation type or valuation method is not one
         the Modelo 232 design publishes for that year.
-      ejercicio_unsupported: This year is outside the filing years the application
-        supports.
       none_stated: You stated that this year had no related-party or tax-haven operations.
         Withdraw that statement before you add an operation.
       not_stated: No statement in force exists to withdraw, or the statement given
@@ -243,7 +241,6 @@ aggregation:
         Withdraw it before you state it again.
       code_unknown: A relationship type, operation type or valuation method is not
         one the Modelo 232 design publishes for this year.
-      ejercicio_unsupported: This year is outside the filing years Cadrumo supports.
       none_stated: You stated that this year had no related-party or tax-haven operations.
         Withdraw that statement before you add an operation.
       not_stated: There is no statement in force here to withdraw.
@@ -347,8 +344,6 @@ aggregation:
         stored in your profile, so the record was not stored. Add the document first.
       clave_pair_undefined: The Modelo 345 record design defines no such --subclave
         for this --clave, or this clave takes a subclave you left out.
-      ejercicio_unsupported: This year is outside the years Cadrumo calculates, so
-        the pension contribution record was not stored.
       identity_mismatch: The record's issuer, plan, key or year do not match the record
         you asked to change, so nothing was stored.
       not_found: No pension contribution record exists for that issuer reference,
@@ -381,8 +376,6 @@ aggregation:
       design_not_bundled: Cadrumo holds no Modelo 345 record design for this year,
         so it places no pension contribution. Enter the contribution boxes yourself
         as operator values.
-      ejercicio_unsupported: This year is outside the filing years Cadrumo supports,
-        so the pension contribution record was not stored.
       identity_mismatch: The record does not match the issuer, plan, clave or certificate
         already stored for it, so nothing was stored.
       indirect_match: A box of the reduction for pension contributions fits this Modelo
@@ -531,8 +524,6 @@ aggregation:
         Use the operator declaration origin if you have no certificate.
       certificate_not_in_custody: No stored certificate has that SHA-256, or the stored
         file no longer matches it. Record the certificate with --certificate-file.
-      ejercicio_unsupported: The ejercicio of this record is outside the filing years
-        Cadrumo supports.
       family_not_declared: The Modelo 100 revision for this ejercicio reads no withholding
         suffered, so the record would never reach a calculation.
       identity_mismatch: The record does not match the payer, income class or certificate
@@ -568,7 +559,6 @@ aggregation:
       certificate_not_in_custody: Cadrumo holds no stored certificate with that fingerprint,
         or the stored file no longer matches it. Choose the certificate file so Cadrumo
         keeps it among your encrypted documents.
-      ejercicio_unsupported: This year is outside the filing years Cadrumo supports.
       family_not_declared: The Modelo 100 for this year reads no withholding suffered,
         so a record here would never reach a calculation.
       identity_mismatch: The record does not match the payer, income class or certificate
@@ -592,8 +582,6 @@ aggregation:
     errors:
       already_attested: An active absence attestation already exists for this income
         class and ejercicio.
-      ejercicio_unsupported: The ejercicio of this attestation is outside the filing
-        years Cadrumo supports.
       family_not_declared: The Modelo 100 revision for this ejercicio reads no withholding
         suffered, so the attestation would never reach a calculation.
       not_attested: No active absence attestation exists for this income class and
@@ -605,7 +593,6 @@ aggregation:
     served:
       already_attested: This income class already has an active statement of no withholding
         for this year.
-      ejercicio_unsupported: This year is outside the filing years Cadrumo supports.
       family_not_declared: The Modelo 100 for this year reads no withholding suffered,
         so a statement here would never reach a calculation.
       not_attested: This income class has no active statement to withdraw.
@@ -6833,8 +6820,10 @@ ledger:
         applies only to new elements.
       charging_infrastructure_period_not_enrolled: 'Cadrumo doesn''t support this
         yet: charging infrastructure entering service in this tax period (LIS DA 18a.2).'
-      claim_not_under_current_revision: This changed since you opened it. Refresh
-        and try again.
+      claim_not_under_current_revision: This forecast was worked out under revision
+        %{claim_revision_id}, but the asset's current revision is number %{current_revision_number}
+        (%{current_revision_id}). Ask for the forecast again, which uses the current
+        revision, and record that one.
       claim_revision_absent: This changed since you opened it. Refresh and try again.
       claim_superseded_replay: This depreciation charge was already replaced by a
         correction and cannot be recorded again.
@@ -6848,8 +6837,9 @@ ledger:
         constant-percentage weighting for this amortisation period.'
       correction_below_effective_claims: The correction leaves the depreciation charges
         in effect above the new amortisable basis; replace them in the same correction.
-      correction_must_supersede_current: This changed since you opened it. Refresh
-        and try again.
+      correction_must_supersede_current: 'A correction replaces the asset''s current
+        revision, number %{current_revision_number}: pass supersedes_revision_id =
+        %{current_revision_id} and send it again.'
       covered_interval_empty: The covered interval must end after it starts.
       covered_interval_outside_tax_year: The covered interval must stay inside one
         tax year.
@@ -6861,8 +6851,9 @@ ledger:
         the day the period ends.
       covered_until_has_no_day_before: The day the period ends before needs a day
         ahead of it.
-      creation_requires_first_revision: This changed since you opened it. Refresh
-        and try again.
+      creation_requires_first_revision: A new asset starts with its revision 1, which
+        replaces none (revision %{revision_number} was given). To change an asset
+        that already exists, correct it with ledger.actividad-asset.correct.
       declared_acquisition_after_service: The acquisition date cannot be later than
         the date the element entered service.
       declared_acquisition_date_required: An element acquired outside the ledger needs
@@ -7043,8 +7034,9 @@ ledger:
       plan_years_not_ascending: The plan must list its tax years in ascending order.
       primary_purchase_lineage_shape: A purchase names its ledger row and the fingerprint
         of its evidence, and states no acquisition date or activity of its own.
-      profile_modality_mismatch: The estimation modality of this asset (normal or
-        simplified) must match the one declared in your profile (RIRPF art. 28.3).
+      profile_modality_mismatch: 'This asset elects the "%{elected}" modality, but
+        your profile declares "%{declared}" direct estimation (RIRPF art. 28.3). Correct
+        its election to the declared modality and a class of its table: %{declared_table_class_keys}.'
       reduced_size_acceleration_new_only: Reduced-size acceleration applies only to
         new elements (LIS art. 103.1).
       reduced_size_evidence_required: Reduced-size acceleration requires its evidence.
@@ -7068,8 +7060,10 @@ ledger:
         taken then cannot be taken freely later.
       renewable_thermal_requires_fossil_replacement: A thermal installation qualifies
         only when it replaces one using fossil energy (LIS DA 17a.1).
-      request_record_invalid: The request has a fact that the register cannot accept;
-        check the facts of the element.
+      request_facts_refused: 'The request has %{count} facts that are missing or invalid
+        (%{fields}); correct all of them and send it again:'
+      request_record_invalid: The request's %{field} is missing or the register cannot
+        accept it; check it.
       research_development_building_requires_building_class: The R&D building method
         requires a building table class.
       research_development_building_table_class_required: An R&D building election
@@ -7113,8 +7107,9 @@ ledger:
         must keep the same element and covered period.
       table_class_group_not_a_flag: The tax tables give this table class a group classification
         that can't be read, so the amortisation can't be worked out.
-      table_class_not_enrolled: 'Cadrumo doesn''t support this yet: this table class
-        in this estimation modality.'
+      table_class_not_enrolled: 'The class "%{class_key}" is not in the amortization
+        table of "%{regime}" direct estimation (RIRPF art. 30): it belongs to the
+        other table. Choose one of this table''s classes: %{regime_table_class_keys}.'
       table_class_required: This method requires a class from the official amortisation
         table.
       table_class_without_group_classification: 'Cadrumo doesn''t support this yet:
@@ -7124,8 +7119,12 @@ ledger:
       tax_residence_unresolved: Your tax residence could not be read, so the register
         cannot say whether Modelos 100 and 130 of the AEAT apply.
       tax_year_without_edition: The form for tax year {tax_year} isn't available yet.
+      used_building_construction_year_ambiguous: 'With only the construction year
+        (%{construction_year}) it cannot be told whether the building was %{minimum_age}
+        years old when it entered service on %{in_service_date} (RIS art. 4.3): give
+        the full construction date.'
       used_building_requires_construction_date: A used building requires its construction
-        date.
+        date or, if that is all you know, its construction year (RIS art. 4.3).
       used_original_price_not_enrolled: 'Cadrumo doesn''t support this yet: the originating-price
         base of RIS art. 4.3 in this estimation modality.'
       used_original_price_requires_used_asset: RIS art. 4.3.b and 4.3.c take the originating

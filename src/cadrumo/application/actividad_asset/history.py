@@ -321,6 +321,7 @@ class ActivityAssetHistory(BaseModel):
         if latest is None:
             if revision.revision_number != 1 or revision.supersedes_revision_id is not None:
                 raise ActividadAssetValidationError(
+                    context={"field": "revision_number", "revision_number": revision.revision_number},
                     translated_message="ledger.actividad_asset.errors.creation_requires_first_revision",
                 )
         elif (
@@ -328,6 +329,11 @@ class ActivityAssetHistory(BaseModel):
             or revision.supersedes_revision_id != latest.revision_id
         ):
             raise ActividadAssetClaimConflictError(
+                context={
+                    "field": "supersedes_revision_id",
+                    "current_revision_id": latest.revision_id,
+                    "current_revision_number": latest.revision_number,
+                },
                 translated_message="ledger.actividad_asset.errors.correction_must_supersede_current",
             )
 
@@ -396,6 +402,11 @@ class ActivityAssetHistory(BaseModel):
         current = current_revisions(self.revisions)[claim.asset_id]
         if current.revision_id != revision.revision_id:
             raise ActividadAssetClaimConflictError(
+                context={
+                    "claim_revision_id": revision.revision_id,
+                    "current_revision_id": current.revision_id,
+                    "current_revision_number": current.revision_number,
+                },
                 translated_message="ledger.actividad_asset.errors.claim_not_under_current_revision",
             )
         _require_claim_within_boundary(claim, current)

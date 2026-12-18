@@ -134,6 +134,7 @@ from .operations import (
     SupersedingClaimRequest,
     pinned_edition,
     pinned_m130_periods,
+    supersede_current_refusal,
 )
 from .profile_activities import declared_activities
 from .register_reads import register_years
@@ -548,9 +549,7 @@ def assigned_correction(
     if snapshot.revision_number is not None:
         revision = snapshot.to_domain()
     elif superseded is None:
-        raise ActividadAssetValidationError(
-            translated_message="ledger.actividad_asset.errors.correction_must_supersede_current"
-        )
+        raise supersede_current_refusal(operations.inspect(snapshot.asset_id)[-1])
     else:
         revision = snapshot.to_domain(revision_number=superseded.revision_number + 1)
     if superseded is not None and revision.amortization != superseded.amortization:

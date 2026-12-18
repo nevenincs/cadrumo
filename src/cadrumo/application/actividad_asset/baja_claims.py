@@ -1,5 +1,6 @@
 """Recompute activity-asset claims affected by a disposal boundary."""
 
+from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
 
@@ -14,12 +15,15 @@ from ...domain.renta.actividad_asset.election import FREE_AMOUNT_METHODS, Direct
 from ...domain.renta.actividad_asset.errors import ActividadAssetValidationError
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from .history import ActivityAssetHistory
-from .ports import ActivityAssetForecastOperation, TaxpayerModalityReader
+from .ports import ActivityAssetForecastOperation
+
+ModalityGuard = Callable[[ActivityAssetRevision], None]
+"""Refuse a revision whose election the profile's modality does not admit."""
 
 
 def baja_supersessions(
     forecast: ActivityAssetForecastOperation,
-    taxpayer_modality: TaxpayerModalityReader,
+    require_modality: ModalityGuard,
     revision: ActivityAssetRevision,
     history: ActivityAssetHistory,
     *,
@@ -47,7 +51,7 @@ def baja_supersessions(
     )
     if not recompute:
         return tuple(recorded)
-    require_profile_modality(revision.amortization.regime, taxpayer_modality())
+    require_modality(revision)
     for claim in recompute:
         replacement = _baja_recomputed_claim(
             forecast,
@@ -122,10 +126,24 @@ def _baja_needs_recomputation(claim: AmortizationClaim, boundary: date | None) -
     return crossing or restored
 
 
-def require_profile_modality(elected: DirectEstimationRegime, declared: DirectEstimationRegime) -> None:
-    """Refuse an election whose modality the taxpayer profile does not declare (RIRPF art. 28.3)."""
+def require_profile_modality(
+    elected: DirectEstimationRegime,
+    declared: DirectEstimationRegime,
+    *,
+    declared_table_class_keys: Iterable[str] = (),
+) -> None:
+    """Refuse an election whose modality the taxpayer profile does not declare (RIRPF art. 28.3).
+
+    The refusal names both modalities and the classes of the declared modality's table, which
+    are the ones a corrected election can take.
+    """
     if declared is not elected:
         raise ActividadAssetValidationError(
-            context={"elected": elected.value, "declared": declared.value},
+            context={
+                "field": "amortization.regime",
+                "elected": elected.value,
+                "declared": declared.value,
+                "declared_table_class_keys": ", ".join(declared_table_class_keys) or "-",
+            },
             translated_message="ledger.actividad_asset.errors.profile_modality_mismatch",
         )

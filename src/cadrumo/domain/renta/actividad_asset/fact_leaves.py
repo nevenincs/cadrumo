@@ -27,6 +27,7 @@ class FactKind(StrEnum):
 
     TEXT = "text"
     DATE = "date"
+    YEAR_OR_DATE = "year_or_date"
     WHOLE = "whole"
     FLAG = "flag"
     CHOICE = "choice"
@@ -58,6 +59,9 @@ Share = typing.Annotated[Decimal, FactKind.SHARE]
 
 ClassKey = typing.Annotated[str, FactKind.CLASS]
 """A key of the amortization table's classes, worded by the table's own name for it."""
+
+YearOrDate = FactKind.YEAR_OR_DATE
+"""Marks a union of a day and a year as one fact stated with the precision its source gives."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +109,10 @@ def _unwrap(annotation: object, markers: tuple[FactKind, ...] = (), *, internal:
             collected_markers.extend(item for item in metadata if isinstance(item, FactKind))
             internal = internal or Internal in metadata
             continue
+        if origin in {typing.Union, types.UnionType} and FactKind.YEAR_OR_DATE in collected_markers:
+            annotation, union_optional = _unwrap_year_or_date(annotation)
+            optional = optional or union_optional
+            continue
         if origin in {typing.Union, types.UnionType}:
             annotation, union_optional = _unwrap_union(annotation)
             optional = optional or union_optional
@@ -120,6 +128,15 @@ def _unwrap_union(annotation: object) -> tuple[object, bool]:
     return members[0], len(members) != len(args)
 
 
+def _unwrap_year_or_date(annotation: object) -> tuple[object, bool]:
+    """Read a day-or-year union as the one fact it is: a day, or only its year where no day is known."""
+    args = typing.get_args(annotation)
+    members = {_unwrap(member).base for member in args if member is not type(None)}
+    if members != {date, int}:
+        raise TypeError(f"a year-or-date fact is a day or a year: {annotation!r}")
+    return date, len(args) != len([member for member in args if member is not type(None)])
+
+
 def _field_markers(field: FieldInfo) -> tuple[FactKind, ...]:
     return tuple(item for item in field.metadata if isinstance(item, FactKind))
 
@@ -131,6 +148,8 @@ def _field_is_internal(field: FieldInfo) -> bool:
 def _kind_of(base: object, markers: tuple[FactKind, ...], path: str) -> tuple[FactKind, type[StrEnum] | None]:
     if isinstance(base, type) and issubclass(base, StrEnum):
         return FactKind.CHOICE, base
+    if FactKind.YEAR_OR_DATE in markers:
+        return FactKind.YEAR_OR_DATE, None
     for primitive, kind in ((bool, FactKind.FLAG), (int, FactKind.WHOLE), (date, FactKind.DATE)):
         if base is primitive:
             return kind, None
@@ -211,6 +230,7 @@ __all__ = [
     "FactVisibility",
     "Internal",
     "Share",
+    "YearOrDate",
     "fact_leaves",
     "indexed_to_step_path",
 ]

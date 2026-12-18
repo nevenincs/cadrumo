@@ -2,22 +2,39 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from .disposal import ActivityAssetDisposal
 from .election import ACQUIRED_CONDITION_FACTS
-from .errors import ActividadAssetUnsupportedError, ActividadAssetValidationError
-from .lifecycle import REGISTERABLE_ACQUISITION_SHAPES, AcquisitionShape, ActivityAssetRevision, AssetKind
+from .errors import ActividadAssetUnsupportedError, ActividadAssetValidationError, collect_faults, raise_combined
+from .lifecycle import (
+    REGISTERABLE_ACQUISITION_SHAPES,
+    AcquisitionShape,
+    ActivityAssetRevision,
+    AssetKind,
+    construction_earliest_day,
+)
 
 
 def validate_revision(revision: ActivityAssetRevision) -> None:
-    """Validate the shape and cross-fact relationships of a revision."""
-    _validate_revision_lineage(revision)
-    _validate_primary_purchase(revision)
-    _validate_further_acquisitions(revision)
-    _validate_service_dates(revision)
-    _validate_opening_year(revision)
-    _validate_residual_basis(revision)
-    _validate_building_construction_date(revision)
-    _validate_vehicle_affectation(revision)
+    """Validate the shape and cross-fact relationships of a revision, refusing every broken rule at once."""
+    raise_combined(
+        collect_faults(
+            *(
+                partial(rule, revision)
+                for rule in (
+                    _validate_revision_lineage,
+                    _validate_primary_purchase,
+                    _validate_further_acquisitions,
+                    _validate_service_dates,
+                    _validate_opening_year,
+                    _validate_residual_basis,
+                    _validate_building_construction_date,
+                    _validate_vehicle_affectation,
+                )
+            )
+        )
+    )
 
 
 def _validate_revision_lineage(revision: ActivityAssetRevision) -> None:
@@ -162,7 +179,7 @@ def _validate_building_construction_date(revision: ActivityAssetRevision) -> Non
                 context={"field": "building_construction_date"},
                 translated_message="ledger.actividad_asset.errors.building_construction_date_requires_used_asset",
             )
-        if revision.building_construction_date > revision.in_service_date:
+        if construction_earliest_day(revision.building_construction_date) > revision.in_service_date:
             raise ActividadAssetValidationError(
                 context={"field": "building_construction_date"},
                 translated_message="ledger.actividad_asset.errors.building_construction_date_after_service",

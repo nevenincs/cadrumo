@@ -45,6 +45,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
     AcquisitionShape,
     ActivityAssetRevision,
     AssetKind,
+    ConstructionYearOrDate,
 )
 from ...domain.renta.actividad_asset.register_records import ActivityAssetDescriptor, ActivityAssetHistoryEvent
 from ...domain.renta.actividad_asset.schedule import ScheduledAmortizationCharge, last_day_covered
@@ -291,7 +292,9 @@ class _ActivityAssetRevisionFields(BaseModel):
     """The recorded baja.  A correction changes it by stating another and removes it by stating null."""
     opening_history: OpeningHistorySnapshot
     acquired_condition: AcquiredCondition
-    building_construction_date: date | None = None
+    building_construction_date: ConstructionYearOrDate | None = None
+    """When a used building was built: an ISO day, or the bare year (a number) where that is all the cadastral
+    record gives; a year is kept as a year, never written in as a day."""
     amortization: ActivityAssetAmortizationElectionSnapshot
     vehicle_affectation: VehicleAffectation | None = None
 

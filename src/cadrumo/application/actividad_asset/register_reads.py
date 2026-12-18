@@ -266,6 +266,7 @@ def element_plan(revision: ActivityAssetRevision, context: RegisterReadContext) 
     basis = revision.amortizable_ceiling()
     minimum = Decimal("0")
     minimum_reason_key: str | None = None
+    expected_total: Decimal | None = revision.opening_history.accumulated_amount or Decimal("0")
     for row in _walk_to_settlement(revision, context):
         claimable = _claimable(revision, row, context.history)
         bounds = context.minimum_bounds(revision, row.tax_year)
@@ -275,8 +276,41 @@ def element_plan(revision: ActivityAssetRevision, context: RegisterReadContext) 
                 _MINIMUM_UNRESOLVED_KEY if not bounds.edition_available else NO_TABLE_MINIMUM_REASON_KEY
             )
         minimum += year or Decimal("0")
-        rows.append(_plan_row(revision, context, row, claimable, basis, minimum, minimum_reason_key))
+        expected = None if expected_total is None else _expected_charge(row, basis, expected_total)
+        if expected is not None and expected_total is not None:
+            expected_total += expected
+        elif row.absence is not PlanFigureAbsence.COVERED_BY_OPENING:
+            expected_total = None
+        rows.append(
+            _plan_row(revision, context, row, claimable, basis, minimum, minimum_reason_key).model_copy(
+                update={
+                    "expected": None if expected is None else _amount(expected),
+                    "expected_through": (
+                        None if expected is None or expected_total is None else _amount(min(basis, expected_total))
+                    ),
+                }
+            )
+        )
     return tuple(rows)
+
+
+def _expected_charge(row: WalkedYear, basis: Decimal, expected_before: Decimal) -> Decimal | None:
+    """Work out a year's charge on the expected schedule, or ``None`` where it has no figure.
+
+    A year whose claims cover it charges what they record.  Any other year takes its maximum
+    while the basis lasts, and never less than it already records, so the schedule ends at the
+    depreciable basis instead of repeating a maximum on a value an unclaimed year left pending.
+    """
+    if row.absence is PlanFigureAbsence.COVERED_BY_OPENING:
+        return None
+    if row.claims and not row.gaps:
+        return row.claimed
+    if row.absence in (PlanFigureAbsence.BASIS_EXHAUSTED, PlanFigureAbsence.PERIOD_ELAPSED):
+        return row.claimed
+    if row.charge is None or row.absence is not None:
+        return None
+    remaining = max(basis - expected_before, Decimal("0"))
+    return max(row.claimed, min(row.charge.amount, remaining))
 
 
 def _plan_row(

@@ -176,7 +176,7 @@ export type ActivityAssetCorrectionRevisionSnapshot = {
   disposal: ActivityAssetDisposalSnapshot | null;
   opening_history: OpeningHistorySnapshot;
   acquired_condition: AcquiredCondition;
-  building_construction_date?: string | null;
+  building_construction_date?: string | number | null;
   amortization: ActivityAssetAmortizationElectionSnapshot;
   vehicle_affectation?: VehicleAffectation | null;
   revision_number?: number | null;
@@ -461,7 +461,7 @@ export type ActivityAssetRevisionSnapshot = {
   disposal: ActivityAssetDisposalSnapshot | null;
   opening_history: OpeningHistorySnapshot;
   acquired_condition: AcquiredCondition;
-  building_construction_date: string | null;
+  building_construction_date: string | number | null;
   amortization: ActivityAssetAmortizationElectionSnapshot;
   vehicle_affectation: VehicleAffectation | null;
   revision_number: number;

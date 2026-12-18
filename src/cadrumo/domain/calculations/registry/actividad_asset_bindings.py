@@ -37,8 +37,12 @@ from ...renta.actividad_asset.errors import (
     PercentFact,
     VehicleAffectationRecovery,
 )
-from ...renta.actividad_asset.lifecycle import ActivityAssetRevision, AssetKind
-from ...renta.actividad_asset.schedule import ScheduleAuthority, add_fractional_years, add_years
+from ...renta.actividad_asset.lifecycle import ActivityAssetRevision, AssetKind, construction_year
+from ...renta.actividad_asset.schedule import (
+    ScheduleAuthority,
+    add_fractional_years,
+    construction_age_bounds,
+)
 from ...renta.actividad_asset.vehicle_affectation import require_vehicle_affected
 from ...renta.actividad_asset.workforce import (
     WorkforceWindows,
@@ -366,7 +370,13 @@ def _table_bounds(parameters: ActivityAssetParameters, asset_revision: ActivityA
     period_years = parameters.keyed(period_id, class_key)
     if maximum_percent is None or period_years is None:
         raise ActividadAssetUnsupportedError(
-            context={"class_key": class_key, "regime": election.regime.value},
+            context={
+                "class_key": class_key,
+                "regime": election.regime.value,
+                "regime_table_class_keys": ", ".join(
+                    _regime_table_class_keys(parameters, election.regime, asset_revision.asset_kind)
+                ),
+            },
             translated_message="ledger.actividad_asset.errors.table_class_not_enrolled",
         )
     return _TableBounds(
@@ -379,6 +389,30 @@ def _table_bounds(parameters: ActivityAssetParameters, asset_revision: ActivityA
             parameters.reference(period_id, class_key),
             kind_reference,
         ),
+    )
+
+
+def _regime_table_class_keys(
+    parameters: ActivityAssetParameters, regime: DirectEstimationRegime, asset_kind: AssetKind
+) -> tuple[str, ...]:
+    """List the classes the modality's own table bounds for the asset's kind in the tax year.
+
+    Each modality has its own table (RIRPF art. 30.1.a gives the simplified one its
+    own groups), so a class of the other table names none of its rows.
+    """
+    coefficient_id = ACTIVITY_ASSET_COEFFICIENT_IDS[regime]
+    period_id = ACTIVITY_ASSET_PERIOD_IDS[regime]
+    kind_id = (
+        ACTIVITY_ASSET_INTANGIBLE_CLASS_ID if asset_kind is AssetKind.INTANGIBLE else ACTIVITY_ASSET_MATERIAL_CLASS_ID
+    )
+    return tuple(
+        sorted(
+            key
+            for key in {entry.key for entry in parameters.require(coefficient_id).keyed_brackets}
+            if parameters.keyed(coefficient_id, key) is not None
+            and parameters.keyed(period_id, key) is not None
+            and parameters.keyed(kind_id, key) == Decimal("1")
+        )
     )
 
 
@@ -413,13 +447,20 @@ def _is_used_for_amortization(
             translated_message="ledger.actividad_asset.errors.used_building_requires_construction_date"
         )
     minimum_age, comparison = parameters.scalar(ACTIVITY_ASSET_USED_BUILDING_AGE_ID)
-    age = _whole_years_between(built, asset_revision.in_service_date)
-    return _reaches(Decimal(age), minimum_age, comparison)
-
-
-def _whole_years_between(start: date, end: date) -> int:
-    years = end.year - start.year
-    return years if add_years(start, years) <= end else years - 1
+    youngest, oldest = construction_age_bounds(built, asset_revision.in_service_date)
+    if _reaches(Decimal(youngest), minimum_age, comparison):
+        return True
+    if not _reaches(Decimal(oldest), minimum_age, comparison):
+        return False
+    raise ActividadAssetIncompleteError(
+        context={
+            "field": "building_construction_date",
+            "construction_year": construction_year(built),
+            "in_service_date": asset_revision.in_service_date,
+            "minimum_age": minimum_age,
+        },
+        translated_message="ledger.actividad_asset.errors.used_building_construction_year_ambiguous",
+    )
 
 
 def _reaches(value: Decimal, threshold: Decimal, comparison: ThresholdComparison) -> bool:

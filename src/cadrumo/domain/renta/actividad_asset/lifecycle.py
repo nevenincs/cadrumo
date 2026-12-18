@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import MAXYEAR, MINYEAR, date
 from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
@@ -22,7 +22,7 @@ from ....core.tipos_actividad import TipoActividad
 from .disposal import ActivityAssetDisposal
 from .election import AcquiredCondition, ActivityAssetAmortizationElection, AmortizationMethod
 from .errors import ActividadAssetUnsupportedError, ActividadAssetValidationError
-from .fact_leaves import Internal, Share
+from .fact_leaves import Internal, Share, YearOrDate
 from .identity_cache import CachedIdentityModel
 from .vehicle_affectation import VehicleAffectation
 
@@ -486,6 +486,32 @@ declared date and activity place the element on a return without moving a claim'
 """
 
 
+ConstructionYear = Annotated[int, Field(ge=MINYEAR, le=MAXYEAR)]
+"""A building's construction year where only the year is known, as the cadastral record states it."""
+
+ConstructionYearOrDate = Annotated[date | ConstructionYear, YearOrDate]
+"""When a building was built: the day where it is known, else only its year.
+
+The cadastral record gives a year of construction, so a year is stated as itself and never
+written in as a day the record does not give; every reader uses only the precision it needs.
+"""
+
+
+def construction_year(value: ConstructionYearOrDate) -> int:
+    """Return the year a building was built in, whichever precision it was stated with."""
+    return value.year if isinstance(value, date) else value
+
+
+def construction_earliest_day(value: ConstructionYearOrDate) -> date:
+    """Return the earliest day the building can have been built on."""
+    return value if isinstance(value, date) else date(value, 1, 1)
+
+
+def construction_latest_day(value: ConstructionYearOrDate) -> date:
+    """Return the latest day the building can have been built on."""
+    return value if isinstance(value, date) else date(value, 12, 31)
+
+
 class _ActivityDeclaringRow(Protocol):
     """What the activity of an element is read from on its acquisition row."""
 
@@ -519,7 +545,8 @@ class ActivityAssetRevision(CachedIdentityModel):
     disposal: ActivityAssetDisposal | None = None
     opening_history: OpeningAmortizationHistory
     acquired_condition: AcquiredCondition
-    building_construction_date: date | None = None
+    building_construction_date: ConstructionYearOrDate | None = None
+    """When a used building was built: a day, or only the year where that is all the record gives."""
     amortization: ActivityAssetAmortizationElection
     vehicle_affectation: VehicleAffectation | None = None
 

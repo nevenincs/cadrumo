@@ -27,6 +27,7 @@ export type FormControl =
   | "quantity"
   | "whole"
   | "year"
+  | "year_or_date"
   | "choice"
   | "flag"
   | "candidate";
@@ -94,6 +95,8 @@ export function specOf(found: FormField): FieldSpec | null {
       return { kind: "integer" };
     case "year":
       return { kind: "year" };
+    case "year_or_date":
+      return { kind: "text" };
     case "choice":
     case "flag":
     case "candidate":
@@ -148,6 +151,12 @@ export function parseField(found: FormField, raw: string): Parsed<FormValue> {
       return parseLine(raw);
     case "date":
       return parseIsoDate(raw);
+    case "year_or_date": {
+      // A cadastral record gives only the year, so a bare year stays a year
+      // and is never written in as a day.
+      const typed = raw.trim();
+      return /^\d{4}$/.test(typed) ? value(Number(typed)) : parseIsoDate(raw);
+    }
     case "amount": {
       const parsed = parseDecimal(raw, TAX_AMOUNT_RULE);
       return parsed.kind === "value"

@@ -208,8 +208,6 @@ aggregation:
         mielőtt újra megteszed.
       code_unknown: A kapcsolat, a ügylet típusa vagy az értékelési módszer nem szerepel
         a 232-es modell adott évi tervében.
-      ejercicio_unsupported: Ez az év kívül esik az alkalmazás által támogatott bevallási
-        éveken.
       none_stated: Kijelentetted, hogy ebben az évben nem volt kapcsolt felekkel vagy
         adóparadicsommal végzett ügyleted. Vond vissza ezt a nyilatkozatot, mielőtt
         ügyletet adsz hozzá.
@@ -255,8 +253,6 @@ aggregation:
         mielőtt újra megteszed.
       code_unknown: A kapcsolat típusa, az ügylet típusa vagy az értékelési módszer
         nem szerepel a 232-es modell erre az évre közzétett tervében.
-      ejercicio_unsupported: Ez az év kívül esik a Cadrumo által támogatott bevallási
-        éveken.
       none_stated: Kijelentetted, hogy ebben az évben nem volt kapcsolt felekkel vagy
         adóparadicsommal végzett ügyleted. Vond vissza ezt a nyilatkozatot, mielőtt
         ügyletet adsz hozzá.
@@ -364,8 +360,6 @@ aggregation:
       clave_pair_undefined: A 345-ös modell rekordterve nem határoz meg ilyen --subclave
         értéket ehhez a --clave értékhez, vagy ehhez a kulcshoz alkulcs tartozik,
         amelyet nem adtál meg.
-      ejercicio_unsupported: Ez az év kívül esik azokon, amelyeket a Cadrumo kiszámít,
-        ezért a hozzájárulási rekord nem lett mentve.
       identity_mismatch: A rekord kibocsátója, terve, kulcsa vagy éve nem egyezik
         azzal a rekorddal, amelyet módosítani szeretnél, ezért semmi sem lett mentve.
       not_found: Ebben az évben nincs hozzájárulási rekord ezzel a kibocsátói hivatkozással,
@@ -401,8 +395,6 @@ aggregation:
       design_not_bundled: A Cadrumo nem rendelkezik az erre az évre vonatkozó 345-ös
         modell rekordtervével, ezért egyetlen nyugdíj-hozzájárulást sem helyez el.
         Add meg te a hozzájárulási mezőket kezelői értékként.
-      ejercicio_unsupported: Ez az év kívül esik azokon, amelyeket a Cadrumo támogat,
-        ezért a hozzájárulási rekord nem lett mentve.
       identity_mismatch: A rekord nem egyezik a hozzá már tárolt kibocsátóval, tervvel,
         kulccsal vagy igazolással, ezért semmi sem lett mentve.
       indirect_match: A társadalombiztosítási rendszerekbe fizetett hozzájárulások
@@ -557,8 +549,6 @@ aggregation:
       certificate_not_in_custody: Egyetlen eltárolt igazolásnak sincs ilyen SHA-256
         ujjlenyomata, vagy az eltárolt fájl már nem egyezik vele. Rögzítsd az igazolást
         a --certificate-file kapcsolóval.
-      ejercicio_unsupported: A rekord ejercicio-ja kívül esik a Cadrumo által támogatott
-        bevallási éveken.
       family_not_declared: Az adóév Modelo 100 változata nem olvas elszenvedett levonást,
         így a rekord soha nem jutna el egy számításhoz.
       identity_mismatch: A rekord nem egyezik a hozzá már tárolt kifizetővel, jövedelemtípussal
@@ -595,8 +585,6 @@ aggregation:
       certificate_not_in_custody: A Cadrumo nem tárol ilyen ujjlenyomatú igazolást,
         vagy az eltárolt fájl már nem egyezik vele. Válaszd ki az igazolás fájlját,
         hogy a Cadrumo a titkosított dokumentumaid között megőrizze.
-      ejercicio_unsupported: Ez az adóév kívül esik a Cadrumo által támogatott bevallási
-        éveken.
       family_not_declared: Az adóév Modelo 100 változata nem olvas elszenvedett levonást,
         így az itteni rekord soha nem jutna el egy számításhoz.
       identity_mismatch: A rekord nem egyezik a hozzá már tárolt kifizetővel, jövedelemosztállyal
@@ -619,8 +607,6 @@ aggregation:
   retencion_soportada_absence:
     errors:
       already_attested: Erre a jövedelemosztályra és adóévre már van aktív hiánynyilatkozat.
-      ejercicio_unsupported: A nyilatkozat adóéve kívül esik a Cadrumo által támogatott
-        bevallási éveken.
       family_not_declared: Az adóév Modelo 100 változata nem olvas elszenvedett levonást,
         így a nyilatkozat soha nem jutna el egy számításig.
       not_attested: Erre a jövedelemosztályra és adóévre nincs aktív hiánynyilatkozat.
@@ -631,8 +617,6 @@ aggregation:
     served:
       already_attested: Erre a jövedelemosztályra ebben az adóévben már van aktív
         levonásmentességi nyilatkozat.
-      ejercicio_unsupported: Ez az adóév kívül esik a Cadrumo által támogatott bevallási
-        éveken.
       family_not_declared: Az adóév Modelo 100 változata nem olvas elszenvedett levonást,
         így az itteni nyilatkozat soha nem jutna el egy számításhoz.
       not_attested: Ennek a jövedelemosztálynak nincs aktív nyilatkozata, amelyet
@@ -6957,8 +6941,10 @@ ledger:
         csak új elemekre alkalmazható.
       charging_infrastructure_period_not_enrolled: 'A Cadrumo ezt még nem támogatja:
         ebben az adóidőszakban üzembe álló töltőinfrastruktúra (LIS DA 18a.2).'
-      claim_not_under_current_revision: Ez megváltozott, mióta megnyitottad. Frissíts,
-        és próbáld újra.
+      claim_not_under_current_revision: Ez az előrejelzés a(z) %{claim_revision_id}
+        változattal készült, de az eszköz hatályos változata a(z) %{current_revision_number}.
+        (%{current_revision_id}). Kérd újra az előrejelzést, amely a hatályos változatot
+        használja, és azt rögzítsd.
       claim_revision_absent: Ez megváltozott, mióta megnyitottad. Frissíts, és próbáld
         újra.
       claim_superseded_replay: Ezt az elszámolást egy javítás már felváltotta, ezért
@@ -6973,8 +6959,9 @@ ledger:
         százalék súlyozása erre az értékcsökkenési időtartamra.'
       correction_below_effective_claims: A javítás után az érvényes elszámolások meghaladják
         az új leírható alapot; ugyanabban a javításban cseréld le őket.
-      correction_must_supersede_current: Ez megváltozott, mióta megnyitottad. Frissíts,
-        és próbáld újra.
+      correction_must_supersede_current: 'A javítás az eszköz hatályos, %{current_revision_number}.
+        változatát váltja fel: add meg a supersedes_revision_id = %{current_revision_id}
+        értéket, és küldd el újra.'
       covered_interval_empty: A fedezett időszaknak a kezdete után kell végződnie.
       covered_interval_outside_tax_year: A fedezett időszaknak egy adóéven belül kell
         maradnia.
@@ -6986,8 +6973,9 @@ ledger:
         napját megelőző napnak kell lennie.
       covered_until_has_no_day_before: Az időszak záró napjának kell, hogy legyen
         előző napja.
-      creation_requires_first_revision: Ez megváltozott, mióta megnyitottad. Frissíts,
-        és próbáld újra.
+      creation_requires_first_revision: 'Az új eszköz az 1. változatával kezdődik,
+        amely egyiket sem váltja fel (a megadott változat: %{revision_number}). Egy
+        már létező eszközt a ledger.actividad-asset.correct művelettel javíts.'
       declared_acquisition_after_service: A beszerzés dátuma nem lehet későbbi az
         eszköz üzembe helyezésénél.
       declared_acquisition_date_required: A naplón kívül beszerzett eszközhöz meg
@@ -7174,8 +7162,10 @@ ledger:
       primary_purchase_lineage_shape: A vásárlás megnevezi a főkönyvi tételét és a
         bizonylata ujjlenyomatát, saját beszerzési dátumot vagy tevékenységet pedig
         nem ad meg.
-      profile_modality_mismatch: Az eszköz becslési módozatának (normál vagy egyszerűsített)
-        egyeznie kell a profilodban megadottal (RIRPF 28.3 cikk).
+      profile_modality_mismatch: 'Ez az eszköz a(z) „%{elected}” módozatot választja,
+        de a profilod a(z) „%{declared}” közvetlen becslést adja meg (RIRPF 28.3 cikk).
+        Javítsd a választását a megadott módozatra és a táblázatának egy osztályára:
+        %{declared_table_class_keys}.'
       reduced_size_acceleration_new_only: A kisméretű vállalkozásokra vonatkozó gyorsítás
         csak új elemekre alkalmazható (LIS 103.1 cikk).
       reduced_size_evidence_required: A kisméretű vállalkozásokra vonatkozó gyorsításhoz
@@ -7202,8 +7192,10 @@ ledger:
         szabadon.
       renewable_thermal_requires_fossil_replacement: Hőtermelő létesítmény csak akkor
         jogosult, ha fosszilis energiát használó létesítményt vált ki (LIS DA 17a.1).
-      request_record_invalid: A kérés olyan adatot tartalmaz, amelyet a nyilvántartás
-        nem fogadhat el; ellenőrizd az eszköz adatait.
+      request_facts_refused: 'A kérésben %{count} adat hiányzik vagy érvénytelen (%{fields});
+        javítsd mindet, és küldd el újra:'
+      request_record_invalid: A kérés %{field} adata hiányzik, vagy a nyilvántartás
+        nem fogadhatja el; ellenőrizd.
       research_development_building_requires_building_class: A K+F épület módszerhez
         épület táblázati osztály szükséges.
       research_development_building_table_class_required: A K+F épület szerinti választáshoz
@@ -7252,8 +7244,9 @@ ledger:
       table_class_group_not_a_flag: Az adótáblák ehhez a táblázati osztályhoz olyan
         csoportbesorolást adnak, amelyet nem lehet beolvasni, ezért az értékcsökkenést
         nem lehet kiszámítani.
-      table_class_not_enrolled: 'A Cadrumo ezt még nem támogatja: ez a táblázati osztály
-        ebben a becslési módozatban.'
+      table_class_not_enrolled: 'A(z) „%{class_key}” osztály nem szerepel a(z) „%{regime}”
+        közvetlen becslés értékcsökkenési táblázatában (RIRPF 30. cikk): a másik táblázathoz
+        tartozik. Válassz a táblázat osztályai közül: %{regime_table_class_keys}.'
       table_class_required: Ehhez a módszerhez a hivatalos értékcsökkenési táblázat
         egy osztálya szükséges.
       table_class_without_group_classification: 'A Cadrumo ezt még nem támogatja:
@@ -7264,8 +7257,11 @@ ledger:
         a nyilvántartás nem tudja megmondani, hogy az AEAT 100-as és 130-as modellje
         alkalmazandó-e.
       tax_year_without_edition: A(z) {tax_year}. adóévre nincs 100-as modell kiadás.
+      used_building_construction_year_ambiguous: 'Csak az építés évéből (%{construction_year})
+        nem állapítható meg, hogy az épület %{minimum_age} éves volt-e, amikor %{in_service_date}
+        napján használatba vették (RIS 4.3 cikk): add meg a teljes építési dátumot.'
       used_building_requires_construction_date: Használt épülethez meg kell adni az
-        építés dátumát.
+        építés dátumát, vagy ha csak azt ismered, az évét (RIS 4.3 cikk).
       used_original_price_not_enrolled: 'A Cadrumo ezt még nem támogatja: a RIS 4.3
         cikk szerinti eredeti ár alap ebben a becslési módozatban.'
       used_original_price_requires_used_asset: A RIS 4.3.b és 4.3.c cikke az eredeti

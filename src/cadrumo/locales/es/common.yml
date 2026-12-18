@@ -214,8 +214,6 @@ aggregation:
         de volver a declararla.
       code_unknown: Un tipo de vinculación, un tipo de operación o un método de valoración
         no es de los que el diseño del modelo 232 publica para ese año.
-      ejercicio_unsupported: Este año queda fuera de los ejercicios que admite la
-        aplicación.
       none_stated: Declaraste que este año no tuvo operaciones vinculadas ni con paraísos
         fiscales. Retira esa declaración antes de añadir una operación.
       not_stated: No hay una declaración vigente que retirar, o la declaración indicada
@@ -260,7 +258,6 @@ aggregation:
         antes de volver a declararla.
       code_unknown: Un tipo de vinculación, de operación o un método de valoración
         no es de los que el diseño del modelo 232 publica para este año.
-      ejercicio_unsupported: Este año queda fuera de los ejercicios que admite Cadrumo.
       none_stated: Declaraste que este año no tuvo operaciones vinculadas ni con paraísos
         fiscales. Retira esa declaración antes de añadir una operación.
       not_stated: Aquí no hay ninguna declaración vigente que retirar.
@@ -370,8 +367,6 @@ aggregation:
         primero el documento.
       clave_pair_undefined: El diseño de registro del modelo 345 no define esa --subclave
         para esta --clave, o esta clave lleva una subclave que no has indicado.
-      ejercicio_unsupported: Este ejercicio está fuera de los que Cadrumo calcula,
-        así que el registro de aportaciones no se ha guardado.
       identity_mismatch: El emisor, el plan, la clave o el ejercicio del registro
         no coinciden con el registro que quieres cambiar, así que no se ha guardado
         nada.
@@ -406,8 +401,6 @@ aggregation:
       design_not_bundled: Cadrumo no tiene el diseño de registro del modelo 345 de
         este ejercicio, así que no sitúa ninguna aportación a sistemas de previsión
         social. Introduce tú las casillas de aportaciones como valores del operador.
-      ejercicio_unsupported: Este ejercicio está fuera de los que Cadrumo admite,
-        así que el registro de aportaciones no se ha guardado.
       identity_mismatch: El registro no coincide con el emisor, el plan, la clave
         o el certificado ya guardados para él, así que no se ha guardado nada.
       indirect_match: Una casilla de la reducción por aportaciones a sistemas de previsión
@@ -565,8 +558,6 @@ aggregation:
         operador.
       certificate_not_in_custody: Ningún certificado guardado tiene ese SHA-256, o
         el archivo guardado ya no coincide con él. Registra el certificado con --certificate-file.
-      ejercicio_unsupported: El ejercicio de este registro está fuera de los años
-        de presentación que admite Cadrumo.
       family_not_declared: La revisión del Modelo 100 de este ejercicio no lee retenciones
         soportadas, así que el registro nunca llegaría a un cálculo.
       identity_mismatch: El registro no coincide con el pagador, la clase de renta
@@ -604,8 +595,6 @@ aggregation:
       certificate_not_in_custody: Cadrumo no tiene guardado ningún certificado con
         esa huella, o el archivo guardado ya no coincide con ella. Elige el archivo
         del certificado para que Cadrumo lo guarde entre tus documentos cifrados.
-      ejercicio_unsupported: Este ejercicio está fuera de los años de presentación
-        que admite Cadrumo.
       family_not_declared: El Modelo 100 de este ejercicio no lee retenciones soportadas,
         así que un registro aquí nunca llegaría a un cálculo.
       identity_mismatch: El registro no coincide con el pagador, la clase de renta
@@ -629,8 +618,6 @@ aggregation:
     errors:
       already_attested: Ya hay una declaración de ausencia activa para esta clase
         de renta y ejercicio.
-      ejercicio_unsupported: El ejercicio de esta declaración está fuera de los años
-        de presentación que Cadrumo admite.
       family_not_declared: La revisión del Modelo 100 de este ejercicio no lee retenciones
         soportadas, así que la declaración nunca llegaría a un cálculo.
       not_attested: No hay ninguna declaración de ausencia activa para esta clase
@@ -642,8 +629,6 @@ aggregation:
     served:
       already_attested: Esta clase de renta ya tiene una declaración activa de ausencia
         de retenciones para este ejercicio.
-      ejercicio_unsupported: Este ejercicio está fuera de los años de presentación
-        que admite Cadrumo.
       family_not_declared: El Modelo 100 de este ejercicio no lee retenciones soportadas,
         así que una declaración aquí nunca llegaría a un cálculo.
       not_attested: Esta clase de renta no tiene ninguna declaración activa que retirar.
@@ -6980,8 +6965,10 @@ ledger:
       charging_infrastructure_period_not_enrolled: 'Cadrumo todavía no admite esto:
         infraestructura de recarga que entra en funcionamiento en este periodo impositivo
         (LIS DA 18a.2).'
-      claim_not_under_current_revision: Esto cambió desde que lo abriste. Actualiza
-        e inténtalo de nuevo.
+      claim_not_under_current_revision: Esta previsión se calculó con la revisión
+        %{claim_revision_id}, pero la vigente del elemento es la %{current_revision_number}
+        (%{current_revision_id}). Pide de nuevo la previsión, que usará la revisión
+        vigente, y registra esa.
       claim_revision_absent: Esto cambió desde que lo abriste. Actualiza e inténtalo
         de nuevo.
       claim_superseded_replay: Esta dotación ya fue sustituida por una corrección
@@ -6996,8 +6983,9 @@ ledger:
         del porcentaje constante para este plazo de amortización.'
       correction_below_effective_claims: La corrección deja cargos vigentes por encima
         de la nueva base amortizable; sustitúyelos en la misma corrección.
-      correction_must_supersede_current: Esto cambió desde que lo abriste. Actualiza
-        e inténtalo de nuevo.
+      correction_must_supersede_current: 'Una corrección sustituye a la revisión vigente
+        del elemento, la %{current_revision_number}: indica supersedes_revision_id
+        = %{current_revision_id} y vuelve a enviarla.'
       covered_interval_empty: El intervalo cubierto debe terminar después de empezar.
       covered_interval_outside_tax_year: El intervalo cubierto debe quedar dentro
         de un ejercicio.
@@ -7009,8 +6997,9 @@ ledger:
         anterior al que termina el periodo.
       covered_until_has_no_day_before: El día en que termina el periodo necesita un
         día anterior.
-      creation_requires_first_revision: Esto cambió desde que lo abriste. Actualiza
-        e inténtalo de nuevo.
+      creation_requires_first_revision: Un elemento nuevo empieza por su revisión
+        1, que no sustituye a ninguna (se indicó la %{revision_number}). Para cambiar
+        un elemento que ya existe, corrígelo con ledger.actividad-asset.correct.
       declared_acquisition_after_service: La fecha de adquisición no puede ser posterior
         a la entrada en funcionamiento del elemento.
       declared_acquisition_date_required: Un elemento adquirido fuera del libro necesita
@@ -7197,8 +7186,9 @@ ledger:
       primary_purchase_lineage_shape: Una compra indica su movimiento del libro y
         la huella de su justificante, y no declara fecha de adquisición ni actividad
         propias.
-      profile_modality_mismatch: La modalidad de estimación de este elemento (normal
-        o simplificada) debe coincidir con la declarada en tu perfil (RIRPF art. 28.3).
+      profile_modality_mismatch: 'Este elemento elige la modalidad «%{elected}», pero
+        tu perfil declara la estimación directa «%{declared}» (RIRPF art. 28.3). Corrige
+        su elección con la modalidad declarada y una clase de su tabla: %{declared_table_class_keys}.'
       reduced_size_acceleration_new_only: La aceleración de empresa de reducida dimensión
         solo se aplica a elementos nuevos (LIS art. 103.1).
       reduced_size_evidence_required: La aceleración de empresa de reducida dimensión
@@ -7226,8 +7216,10 @@ ledger:
       renewable_thermal_requires_fossil_replacement: Una instalación térmica solo
         cumple los requisitos cuando sustituye a otra que utiliza energía fósil (LIS
         DA 17a.1).
-      request_record_invalid: La solicitud tiene un dato que el registro no puede
-        aceptar; revisa los datos del elemento.
+      request_facts_refused: 'La solicitud tiene %{count} datos que faltan o no son
+        válidos (%{fields}); corrígelos todos y vuelve a enviarla:'
+      request_record_invalid: El dato %{field} de la solicitud falta o el registro
+        no puede aceptarlo; revísalo.
       research_development_building_requires_building_class: El método de edificio
         de I+D requiere una clase de tabla de edificio.
       research_development_building_table_class_required: La elección de edificio
@@ -7276,8 +7268,9 @@ ledger:
       table_class_group_not_a_flag: Las tablas tributarias dan a esta clase de tabla
         una clasificación de grupo que no se puede leer, así que no se puede calcular
         la amortización.
-      table_class_not_enrolled: 'Cadrumo todavía no admite esto: esta clase de tabla
-        en esta modalidad de estimación.'
+      table_class_not_enrolled: 'La clase «%{class_key}» no está en la tabla de amortización
+        de la estimación directa «%{regime}» (RIRPF art. 30): es de la otra tabla.
+        Elige una de las clases de esta tabla: %{regime_table_class_keys}.'
       table_class_required: Este método exige una clase de la tabla de amortización
         oficial.
       table_class_without_group_classification: 'Cadrumo todavía no admite esto: esta
@@ -7288,8 +7281,12 @@ ledger:
         no puede decir si se aplican los Modelos 100 y 130 de la AEAT.
       tax_year_without_edition: Ninguna edición del Modelo 100 cubre el ejercicio
         {tax_year}.
+      used_building_construction_year_ambiguous: 'Con solo el año de construcción
+        (%{construction_year}) no se sabe si el edificio tenía %{minimum_age} años
+        al entrar en servicio el %{in_service_date} (RIS art. 4.3): indica la fecha
+        de construcción completa.'
       used_building_requires_construction_date: Un edificio usado requiere su fecha
-        de construcción.
+        o, si solo lo conoces, su año de construcción (RIS art. 4.3).
       used_original_price_not_enrolled: 'Cadrumo todavía no admite esto: la base del
         precio de origen del RIS art. 4.3 en esta modalidad de estimación.'
       used_original_price_requires_used_asset: El RIS art. 4.3.b y 4.3.c toman el

@@ -472,7 +472,7 @@ required_text = ["Tabla de coeficientes de amortización lineal", "Sistemas y pr
 id = "renta-actividad-inmovilizado-amortizacion-simplificada-coeficiente-lineal-maximo"
 data_type = "keyed_bracket_table"
 unit = "percent"
-legal_refs = ["ley-35-2006:art-28", "rd-439-2007:art-30"]
+legal_refs = ["ley-35-2006:art-28", "rd-439-2007:art-30", "orden-1998-03-27:primero"]
 
 [[revisions."2022".parameters.keyed_brackets]]
 key = "edificio-otra-construccion"
@@ -531,7 +531,7 @@ required_text = ["Tabla de amortizaciones simplificada", "Edificios y otras cons
 id = "renta-actividad-inmovilizado-amortizacion-simplificada-periodo-maximo-anos"
 data_type = "keyed_bracket_table"
 unit = "years"
-legal_refs = ["ley-35-2006:art-28", "rd-439-2007:art-30"]
+legal_refs = ["ley-35-2006:art-28", "rd-439-2007:art-30", "orden-1998-03-27:primero"]
 
 [[revisions."2022".parameters.keyed_brackets]]
 key = "edificio-otra-construccion"

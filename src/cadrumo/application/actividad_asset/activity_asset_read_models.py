@@ -357,6 +357,20 @@ class ActivityAssetPlanRow(_ReadModel):
     method: AmortizationMethod
     coefficient: PublicDecimal | None = None
     planned: PublicDecimal | None = None
+    """The most this year can charge, on the claims recorded before it: a per-year maximum, not a schedule entry.
+
+    An earlier year left unclaimed leaves its value pending, so the maxima of several unclaimed years add
+    up past the depreciable basis; ``expected`` is the schedule that ends at it.
+    """
+    expected: PublicDecimal | None = None
+    """This year's charge on the expected schedule: what is recorded in a fully claimed year, else the year's
+    maximum while the depreciable basis lasts, so the expected charges sum to the basis and never above it.
+
+    Null for a year an opening amount covers, and from the first year with no figure to work out on.
+    """
+    expected_through: PublicDecimal | None = None
+    """The expected schedule's total from entry to this year's end, opening amount included; at most the
+    depreciable basis. Null where ``expected`` is."""
     absence: PlanFigureAbsence | None = None
     absence_reason_key: str | None = None
     absence_reason_facts: tuple[ActivityAssetReasonFact, ...] = ()

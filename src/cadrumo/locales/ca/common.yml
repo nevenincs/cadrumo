@@ -211,7 +211,6 @@ aggregation:
         abans de tornar-la a declarar.
       code_unknown: Un tipus de vinculació, un tipus d'operació o un mètode de valoració
         no és dels que el disseny del model 232 publica per a aquest any.
-      ejercicio_unsupported: Aquest any queda fora dels exercicis que admet l'aplicació.
       none_stated: Vas declarar que aquest any no va tenir operacions vinculades ni
         amb paradisos fiscals. Retira aquesta declaració abans d'afegir una operació.
       not_stated: No hi ha cap declaració vigent per retirar, o la declaració indicada
@@ -257,7 +256,6 @@ aggregation:
         Retira-la abans de tornar-la a declarar.
       code_unknown: Un tipus de vinculació, d'operació o un mètode de valoració no
         és dels que el disseny del model 232 publica per a aquest any.
-      ejercicio_unsupported: Aquest any queda fora dels exercicis que admet Cadrumo.
       none_stated: Vas declarar que aquest any no va tenir operacions vinculades ni
         amb paradisos fiscals. Retira aquesta declaració abans d'afegir una operació.
       not_stated: Aquí no hi ha cap declaració vigent per retirar.
@@ -369,8 +367,6 @@ aggregation:
       clave_pair_undefined: El disseny de registre del model 345 no defineix aquesta
         --subclave per a aquesta --clave, o aquesta clau porta una subclau que no
         has indicat.
-      ejercicio_unsupported: Aquest exercici és fora dels que Cadrumo calcula, així
-        que el registre d'aportacions no s'ha desat.
       identity_mismatch: L'emissor, el pla, la clau o l'exercici del registre no coincideixen
         amb el registre que vols canviar, així que no s'ha desat res.
       not_found: No existeix cap registre d'aportacions amb aquesta referència d'emissor,
@@ -404,8 +400,6 @@ aggregation:
       design_not_bundled: Cadrumo no té el disseny de registre del model 345 d'aquest
         exercici, així que no situa cap aportació a sistemes de previsió social. Introdueix
         tu les caselles d'aportacions com a valors de l'operador.
-      ejercicio_unsupported: Aquest exercici és fora dels que Cadrumo admet, així
-        que el registre d'aportacions no s'ha desat.
       identity_mismatch: El registre no coincideix amb l'emissor, el pla, la clau
         o el certificat ja desats per a ell, així que no s'ha desat res.
       indirect_match: Una casella de la reducció per aportacions a sistemes de previsió
@@ -562,8 +556,6 @@ aggregation:
         Si no tens certificat, fes servir l'origen declaració de l'operador.
       certificate_not_in_custody: Cap certificat desat té aquest SHA-256, o el fitxer
         desat ja no hi coincideix. Registra el certificat amb --certificate-file.
-      ejercicio_unsupported: L'exercici d'aquest registre és fora dels anys de presentació
-        que admet Cadrumo.
       family_not_declared: La revisió del Model 100 d'aquest exercici no llegeix retencions
         suportades, així que el registre no arribaria mai a un càlcul.
       identity_mismatch: El registre no coincideix amb el pagador, la classe de renda
@@ -600,8 +592,6 @@ aggregation:
       certificate_not_in_custody: Cadrumo no té desat cap certificat amb aquesta empremta,
         o el fitxer desat ja no hi coincideix. Tria el fitxer del certificat perquè
         Cadrumo el desi entre els teus documents xifrats.
-      ejercicio_unsupported: Aquest exercici és fora dels anys de presentació que
-        admet Cadrumo.
       family_not_declared: El Model 100 d'aquest exercici no llegeix retencions suportades,
         així que un registre aquí no arribaria mai a un càlcul.
       identity_mismatch: El registre no coincideix amb el pagador, la classe de renda
@@ -625,8 +615,6 @@ aggregation:
     errors:
       already_attested: Ja hi ha una declaració d'absència activa per a aquesta classe
         de renda i exercici.
-      ejercicio_unsupported: L'exercici d'aquesta declaració és fora dels anys de
-        presentació que Cadrumo admet.
       family_not_declared: La revisió del Model 100 d'aquest exercici no llegeix retencions
         suportades, de manera que la declaració mai no arribaria a un càlcul.
       not_attested: No hi ha cap declaració d'absència activa per a aquesta classe
@@ -638,8 +626,6 @@ aggregation:
     served:
       already_attested: Aquesta classe de renda ja té una declaració activa d'absència
         de retencions per a aquest exercici.
-      ejercicio_unsupported: Aquest exercici és fora dels anys de presentació que
-        admet Cadrumo.
       family_not_declared: El Model 100 d'aquest exercici no llegeix retencions suportades,
         així que una declaració aquí no arribaria mai a un càlcul.
       not_attested: Aquesta classe de renda no té cap declaració activa per retirar.
@@ -6971,8 +6957,10 @@ ledger:
       charging_infrastructure_period_not_enrolled: 'Cadrumo encara no admet això:
         infraestructura de recàrrega que entra en funcionament en aquest període impositiu
         (LIS DA 18a.2).'
-      claim_not_under_current_revision: Això ha canviat des que ho vas obrir. Actualitza
-        i torna-ho a provar.
+      claim_not_under_current_revision: Aquesta previsió es va calcular amb la revisió
+        %{claim_revision_id}, però la vigent de l'element és la %{current_revision_number}
+        (%{current_revision_id}). Demana de nou la previsió, que farà servir la revisió
+        vigent, i registra aquesta.
       claim_revision_absent: Això ha canviat des que ho vas obrir. Actualitza i torna-ho
         a provar.
       claim_superseded_replay: Aquesta dotació ja ha estat substituïda per una correcció
@@ -6986,8 +6974,9 @@ ledger:
         del percentatge constant per a aquest termini d''amortització.'
       correction_below_effective_claims: La correcció deixa càrrecs vigents per sobre
         de la nova base amortitzable; substitueix-los en la mateixa correcció.
-      correction_must_supersede_current: Això ha canviat des que ho vas obrir. Actualitza
-        i torna-ho a provar.
+      correction_must_supersede_current: 'Una correcció substitueix la revisió vigent
+        de l''element, la %{current_revision_number}: indica supersedes_revision_id
+        = %{current_revision_id} i torna-la a enviar.'
       covered_interval_empty: L'interval cobert ha d'acabar després de començar.
       covered_interval_outside_tax_year: L'interval cobert ha de quedar dins d'un
         exercici.
@@ -6999,8 +6988,9 @@ ledger:
         al que acaba el període.
       covered_until_has_no_day_before: El dia en què acaba el període necessita un
         dia anterior.
-      creation_requires_first_revision: Això ha canviat des que ho vas obrir. Actualitza
-        i torna-ho a provar.
+      creation_requires_first_revision: Un element nou comença per la seva revisió
+        1, que no en substitueix cap (s'ha indicat la %{revision_number}). Per canviar
+        un element que ja existeix, corregeix-lo amb ledger.actividad-asset.correct.
       declared_acquisition_after_service: La data d'adquisició no pot ser posterior
         a l'entrada en funcionament de l'element.
       declared_acquisition_date_required: Un element adquirit fora del llibre necessita
@@ -7190,9 +7180,10 @@ ledger:
       primary_purchase_lineage_shape: Una compra indica el seu moviment del llibre
         i l'empremta del seu justificant, i no declara data d'adquisició ni activitat
         pròpies.
-      profile_modality_mismatch: La modalitat d'estimació d'aquest element (normal
-        o simplificada) ha de coincidir amb la declarada al teu perfil (RIRPF art.
-        28.3).
+      profile_modality_mismatch: 'Aquest element tria la modalitat «%{elected}», però
+        el teu perfil declara l''estimació directa «%{declared}» (RIRPF art. 28.3).
+        Corregeix-ne l''elecció amb la modalitat declarada i una classe de la seva
+        taula: %{declared_table_class_keys}.'
       reduced_size_acceleration_new_only: L'acceleració d'empresa de reduïda dimensió
         només s'aplica a elements nous (LIS art. 103.1).
       reduced_size_evidence_required: L'acceleració d'empresa de reduïda dimensió
@@ -7219,8 +7210,10 @@ ledger:
       renewable_thermal_requires_fossil_replacement: Una instal·lació tèrmica només
         compleix els requisits quan en substitueix una que utilitza energia fòssil
         (LIS DA 17a.1).
-      request_record_invalid: La sol·licitud té una dada que el registre no pot acceptar;
-        revisa les dades de l'element.
+      request_facts_refused: 'La sol·licitud té %{count} dades que falten o no són
+        vàlides (%{fields}); corregeix-les totes i torna-la a enviar:'
+      request_record_invalid: La dada %{field} de la sol·licitud falta o el registre
+        no la pot acceptar; revisa-la.
       research_development_building_requires_building_class: El mètode d'edifici de
         R+D requereix una classe de taula d'edifici.
       research_development_building_table_class_required: L'elecció d'edifici de R+D
@@ -7269,8 +7262,9 @@ ledger:
       table_class_group_not_a_flag: Les taules tributàries donen a aquesta classe
         de taula una classificació de grup que no es pot llegir, així que no es pot
         calcular l'amortització.
-      table_class_not_enrolled: 'Cadrumo encara no admet això: aquesta classe de taula
-        en aquesta modalitat d''estimació.'
+      table_class_not_enrolled: 'La classe «%{class_key}» no és a la taula d''amortització
+        de l''estimació directa «%{regime}» (RIRPF art. 30): és de l''altra taula.
+        Tria una de les classes d''aquesta taula: %{regime_table_class_keys}.'
       table_class_required: Aquest mètode exigeix una classe de la taula d'amortització
         oficial.
       table_class_without_group_classification: 'Cadrumo encara no admet això: aquesta
@@ -7280,8 +7274,12 @@ ledger:
       tax_residence_unresolved: No s'ha pogut llegir la teva residència fiscal, així
         que el registre no pot dir si s'apliquen els Models 100 i 130 de l'AEAT.
       tax_year_without_edition: Cap edició del Model 100 cobreix l'exercici {tax_year}.
+      used_building_construction_year_ambiguous: 'Amb només l''any de construcció
+        (%{construction_year}) no se sap si l''edifici tenia %{minimum_age} anys quan
+        va entrar en servei el %{in_service_date} (RIS art. 4.3): indica la data de
+        construcció completa.'
       used_building_requires_construction_date: Un edifici usat requereix la seva
-        data de construcció.
+        data o, si només el coneixes, el seu any de construcció (RIS art. 4.3).
       used_original_price_not_enrolled: 'Cadrumo encara no admet això: la base del
         preu originari del RIS art. 4.3 en aquesta modalitat d''estimació.'
       used_original_price_requires_used_asset: El RIS art. 4.3.b i 4.3.c prenen el

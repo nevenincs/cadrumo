@@ -56,6 +56,8 @@ from ...domain.renta.actividad_asset.errors import (
     ActividadAssetError,
     ActividadAssetIncompleteError,
     ActividadAssetValidationError,
+    collect_faults,
+    raise_combined,
 )
 from ...domain.renta.actividad_asset.lifecycle import (
     ActivityAssetRevision,
@@ -239,6 +241,52 @@ def _year_end(tax_year: int) -> date:
     return date(tax_year, 12, 31)
 
 
+_CLASS_FIT_REFUSALS: frozenset[str] = frozenset(
+    {
+        "ledger.actividad_asset.errors.table_class_not_enrolled",
+        "ledger.actividad_asset.errors.table_class_wrong_kind",
+    }
+)
+"""The schedule refusals that say an election's table class does not fit its modality or kind."""
+
+_CREATION_FACT_REFUSALS: frozenset[str] = frozenset(
+    {
+        "ledger.actividad_asset.errors.used_building_requires_construction_date",
+        "ledger.actividad_asset.errors.used_building_construction_year_ambiguous",
+    }
+)
+"""The schedule refusals of a fact the class needs, which a creation states or is refused."""
+
+
+def _require_first_revision(revision: ActivityAssetRevision) -> None:
+    if revision.revision_number != 1:
+        raise ActividadAssetValidationError(
+            context={"field": "revision_number", "revision_number": revision.revision_number},
+            translated_message="ledger.actividad_asset.errors.creation_requires_first_revision",
+        )
+
+
+def require_supersedes_current(revision: ActivityAssetRevision, current: ActivityAssetRevision) -> None:
+    """Refuse a correction that does not supersede the element's current revision, naming that revision."""
+    if (
+        revision.revision_number != current.revision_number + 1
+        or revision.supersedes_revision_id != current.revision_id
+    ):
+        raise supersede_current_refusal(current)
+
+
+def supersede_current_refusal(current: ActivityAssetRevision) -> ActividadAssetValidationError:
+    """The refusal of a correction that names no current revision: it states the id to pass."""
+    return ActividadAssetValidationError(
+        context={
+            "field": "supersedes_revision_id",
+            "current_revision_id": current.revision_id,
+            "current_revision_number": current.revision_number,
+        },
+        translated_message="ledger.actividad_asset.errors.correction_must_supersede_current",
+    )
+
+
 class ActivityAssetOperations:
     """One use-case boundary shared by CLI, TUI, and installed acceptance flows."""
 
@@ -268,12 +316,10 @@ class ActivityAssetOperations:
     ) -> ActivityAssetHistory:
         """Create an asset from its first immutable revision and first descriptor, in one write.
 
-        An identical retry returns the recorded history; a differing one is refused.
+        An identical retry returns the recorded history; a differing one is refused.  Every fact
+        the creation lacks or breaks is refused at once: the election's fit to the profile's
+        modality, a fact its class needs, and the acquisition the ledger must hold.
         """
-        if revision.revision_number != 1:
-            raise ActividadAssetValidationError(
-                translated_message="ledger.actividad_asset.errors.creation_requires_first_revision"
-            )
         history = self._service.reopen()
         recorded = next((item for item in history.revisions if item.asset_id == revision.asset_id), None)
         if recorded is not None:
@@ -282,9 +328,17 @@ class ActivityAssetOperations:
                 for item in history.descriptors
             ):
                 return history
-            raise ActividadAssetValidationError(translated_message="ledger.actividad_asset.errors.asset_already_exists")
-        require_acquisition_in_ledger(revision, self._ledger)
-        require_current_acquisition_evidence(revision, self._ledger)
+            raise ActividadAssetValidationError(
+                context={"asset_id": revision.asset_id},
+                translated_message="ledger.actividad_asset.errors.asset_already_exists",
+            )
+        raise_combined(
+            collect_faults(
+                lambda: _require_first_revision(revision),
+                lambda: self._require_election_fits(revision, creating=True),
+                lambda: self._require_acquisition(revision),
+            )
+        )
         return self._service.apply(
             lambda current: current.append_revision(revision, recorded_at=recorded_at, origin=origin).describe(
                 revision.asset_id,
@@ -331,15 +385,15 @@ class ActivityAssetOperations:
         if any(item.revision_id == revision.revision_id for item in history.revisions):
             return history
         current = self.inspect(revision.asset_id)[-1]
-        if (
-            revision.revision_number != current.revision_number + 1
-            or revision.supersedes_revision_id != current.revision_id
-        ):
-            raise ActividadAssetValidationError(
-                translated_message="ledger.actividad_asset.errors.correction_must_supersede_current"
+        raise_combined(
+            collect_faults(
+                lambda: require_supersedes_current(revision, current),
+                lambda: (
+                    self._require_election_fits(revision) if revision.amortization != current.amortization else None
+                ),
+                lambda: self._require_acquisition(revision, recorded=current),
             )
-        require_acquisition_in_ledger(revision, self._ledger)
-        require_current_acquisition_evidence(revision, self._ledger, recorded=current)
+        )
         baja_claims = self._changed_disposal_claims(revision, current, history, origin=origin)
         replaced = {claim.supersedes_claim_id for claim in baja_claims}
         claims = (
@@ -375,7 +429,9 @@ class ActivityAssetOperations:
         for disposal in (revision.disposal, current.disposal):
             if disposal is not None:
                 self._require_common_territory(_year_end(disposal.disposal_date.year))
-        return baja_supersessions(self._forecast_operation, self._taxpayer_modality, revision, history, origin=origin)
+        return baja_supersessions(
+            self._forecast_operation, self._require_profile_modality, revision, history, origin=origin
+        )
 
     def _superseding_claims(
         self,
@@ -399,7 +455,7 @@ class ActivityAssetOperations:
                 )
             self._require_common_territory(_year_end(superseded.tax_year))
             targets.append((superseded, request))
-        require_profile_modality(revision.amortization.regime, self._taxpayer_modality())
+        self._require_profile_modality(revision)
         revisions = (*history.revisions, revision)
         working = (*history.claims, *starting_from)
         recorded: list[AmortizationClaim] = []
@@ -454,7 +510,9 @@ class ActivityAssetOperations:
                 translated_message="ledger.actividad_asset.errors.disposal_already_recorded",
             )
         revision = current.with_disposal(disposal)
-        claims = baja_supersessions(self._forecast_operation, self._taxpayer_modality, revision, history, origin=origin)
+        claims = baja_supersessions(
+            self._forecast_operation, self._require_profile_modality, revision, history, origin=origin
+        )
 
         def mutation(latest: ActivityAssetHistory) -> ActivityAssetHistory:
             if not latest.same_tax_facts(history):
@@ -491,7 +549,9 @@ class ActivityAssetOperations:
             )
         preview = history.apply_correction(
             revision,
-            baja_supersessions(self._forecast_operation, self._taxpayer_modality, revision, history, origin=None),
+            baja_supersessions(
+                self._forecast_operation, self._require_profile_modality, revision, history, origin=None
+            ),
         )
         return disposal, self._calculate(revision, disposal, preview)
 
@@ -544,7 +604,7 @@ class ActivityAssetOperations:
     ) -> ScheduledAmortizationCharge:
         history = self._service.reopen()
         revision = self.inspect(asset_id)[-1]
-        require_profile_modality(revision.amortization.regime, self._taxpayer_modality())
+        self._require_profile_modality(revision)
         return self._charge_for_year(
             revision,
             history,
@@ -624,7 +684,7 @@ class ActivityAssetOperations:
             equal_figures_claim(current_history.claims, claim) is not None
         ):
             return self._service.record_claim(claim)
-        require_profile_modality(revision.amortization.regime, self._taxpayer_modality())
+        self._require_profile_modality(revision)
         recomputed = self._charge_for_year(
             revision,
             current_history,
@@ -739,6 +799,68 @@ class ActivityAssetOperations:
             left_out=left_out_of_handoff((material_m130, intangible_m130), names, language),
         )
 
+    def _require_acquisition(
+        self, revision: ActivityAssetRevision, *, recorded: ActivityAssetRevision | None = None
+    ) -> None:
+        """Refuse an acquisition the ledger does not hold, then evidence it no longer matches.
+
+        The evidence is read from the row, so a missing row is the one fault of the two.
+        """
+        require_acquisition_in_ledger(revision, self._ledger)
+        require_current_acquisition_evidence(revision, self._ledger, recorded=recorded)
+
+    def _require_profile_modality(self, revision: ActivityAssetRevision) -> None:
+        """Refuse an election under the modality the profile does not declare, naming the classes that fit.
+
+        Every write and read that charges goes through this one guard (RIRPF art. 28.3).
+        """
+        declared = self._taxpayer_modality()
+        if revision.amortization.regime is declared:
+            return
+        require_profile_modality(
+            revision.amortization.regime,
+            declared,
+            declared_table_class_keys=self._table_class_keys(
+                revision.asset_kind, declared, self._election_year(revision)
+            ),
+        )
+
+    def _table_class_keys(
+        self, asset_kind: AssetKind, regime: DirectEstimationRegime, tax_year: int
+    ) -> tuple[str, ...]:
+        """List the classes the modality's own table bounds for ``asset_kind``; none where no edition states them."""
+        try:
+            _, modelo = self._authority.edition(tax_year)
+            options = activity_asset_form_options(
+                modelo,
+                tax_year=tax_year,
+                asset_kind=asset_kind,
+                regime=regime,
+                class_labels=self._authority.class_labels(regime, tax_year),
+            )
+        except RegistryError:
+            return ()
+        return tuple(group.class_key for group in options.table_groups)
+
+    def _require_election_fits(self, revision: ActivityAssetRevision, *, creating: bool = False) -> None:
+        """Refuse an election that does not fit the profile's modality: its modality, then its table class.
+
+        The class is judged as the charge judges it, under the edition of the year the element
+        enters service; a year no edition serves leaves the class to the charge.  At creation a
+        fact the class needs, such as a used building's construction date, is refused here too,
+        rather than first when the plan reads it.
+        """
+        self._require_profile_modality(revision)
+        tax_year = self._election_year(revision)
+        try:
+            self._authority.schedule_authority(revision, tax_year)
+        except RegistryError:
+            return
+        except ActividadAssetError as error:
+            refused = _CLASS_FIT_REFUSALS | (_CREATION_FACT_REFUSALS if creating else frozenset())
+            if error.translated_message in refused:
+                raise
+
     def _require_common_territory(self, period_end: date) -> None:
         """Refuse a write for a period the residence places in a foral territory, or an unreadable residence.
 
@@ -788,8 +910,9 @@ class ActivityAssetOperations:
         return default_register_year(years, today=self._authority.today())
 
     def plan(self, asset_id: str) -> tuple[ActivityAssetPlanRow, ...]:
-        """Work out one element's plan, year by year."""
+        """Work out one element's plan, year by year, refusing an election that does not fit the profile."""
         revision = self.inspect(asset_id)[-1]
+        self._require_election_fits(revision)
         return element_plan(revision, self._read_context(self._service.reopen()))
 
     def plan_limits(self, asset_id: str) -> ActivityAssetElectionLimits:
@@ -894,4 +1017,6 @@ __all__ = [
     "ActivityAssetOperations",
     "ActivityAssetRegisterAuthority",
     "SupersedingClaimRequest",
+    "require_supersedes_current",
+    "supersede_current_refusal",
 ]

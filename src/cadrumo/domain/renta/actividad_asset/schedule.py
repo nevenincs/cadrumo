@@ -46,7 +46,14 @@ from .errors import (
     ActividadAssetUnsupportedError,
     ActividadAssetValidationError,
 )
-from .lifecycle import ActivityAssetRevision, AssetKind, OpeningHistoryStatus
+from .lifecycle import (
+    ActivityAssetRevision,
+    AssetKind,
+    ConstructionYearOrDate,
+    OpeningHistoryStatus,
+    construction_earliest_day,
+    construction_latest_day,
+)
 
 _RATE_METHODS: frozenset[AmortizationMethod] = frozenset(
     {
@@ -827,6 +834,24 @@ def add_years(start: date, years: int) -> date:
     return date(target_year, start.month, day)
 
 
+def whole_years_between(start: date, end: date) -> int:
+    """Return the whole years from ``start`` to ``end``, an anniversary counting on its own day."""
+    years = end.year - start.year
+    return years if add_years(start, years) <= end else years - 1
+
+
+def construction_age_bounds(built: ConstructionYearOrDate, on: date) -> tuple[int, int]:
+    """Return the least and the most whole years a building can be old on ``on``.
+
+    A day gives one age.  A year alone gives the ages of a building built on its last and on
+    its first day, so a rule reads a year only where every day of it gives the same answer.
+    """
+    return (
+        whole_years_between(construction_latest_day(built), on),
+        whole_years_between(construction_earliest_day(built), on),
+    )
+
+
 def add_fractional_years(start: date, years: Decimal) -> date:
     """Return the instant a possibly fractional number of years after ``start``.
 
@@ -857,10 +882,12 @@ __all__ = [
     "add_fractional_years",
     "add_years",
     "calendar_days_in_tax_year",
+    "construction_age_bounds",
     "covered_until_after",
     "last_day_covered",
     "require_claim_after_opening_year",
     "require_method_continuity",
     "require_opening_method",
     "schedule_charge",
+    "whole_years_between",
 ]

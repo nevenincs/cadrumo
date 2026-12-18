@@ -555,6 +555,8 @@ export type ActivityAssetPlanRow = {
   method: AmortizationMethod;
   coefficient: PublicDecimal | null;
   planned: PublicDecimal | null;
+  expected: PublicDecimal | null;
+  expected_through: PublicDecimal | null;
   absence: PlanFigureAbsence | null;
   absence_reason_key: string | null;
   absence_reason_facts: ActivityAssetReasonFact[];
@@ -711,6 +713,7 @@ export type ClaimProjectionSnapshot = {
 export type FactKind =
   | "text"
   | "date"
+  | "year_or_date"
   | "whole"
   | "flag"
   | "choice"

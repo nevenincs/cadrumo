@@ -331,15 +331,22 @@ def test_operations_use_effective_profile_history_for_the_free_depreciation_cap_
 
 
 def test_forecast_refuses_an_election_the_taxpayer_modality_does_not_declare() -> None:
+    repository = MemoryRepository()
+    revision = operations_revision()
+    ActivityAssetOperations(
+        repository=repository,
+        ledger=ledger(),
+        forecast_operation=linear_forecast,
+        taxpayer_modality=simplified,
+        register_authority=memory_register_authority(),
+    ).create(revision, describing(revision))
     operations = ActivityAssetOperations(
-        repository=MemoryRepository(),
+        repository=repository,
         ledger=ledger(),
         forecast_operation=linear_forecast,
         taxpayer_modality=_normal,
         register_authority=memory_register_authority(),
     )
-    revision = operations_revision()
-    operations.create(revision, describing(revision))
 
     with pytest.raises(ActividadAssetValidationError, match="profile_modality_mismatch"):
         operations.forecast(

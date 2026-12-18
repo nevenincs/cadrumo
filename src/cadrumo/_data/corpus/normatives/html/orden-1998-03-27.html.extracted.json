@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "source_kind": "normatives_html",
+  "status": "ok",
+  "source_relpath": "src/cadrumo/_data/corpus/normatives/html/orden-1998-03-27.html",
+  "source_sha256": "0797e66972abd334c57369113d07c801cb3e8f1f46e0a5ede1e4c90d8595df3e",
+  "preprocessor_id": "normatives-html",
+  "preprocessor_version": "1.4",
+  "attribution": "Source: Boletin Oficial del Estado (BOE) / Agencia Estatal de Administracion Tributaria. Reused with attribution. Official source: https://www.boe.es/buscar/doc.php?id=BOE-A-1998-7200",
+  "units": [
+    {
+      "text": "La Tabla de Amortización Simplificada que deberán aplicar los sujetos pasivos del Impuesto sobre la Renta de las Personas Físicas que ejerzan actividades empresariales o profesionales y determinen su rendimiento neto por la modalidad simplificada del método de estimación directa será la siguiente:\nGrupo\nElementos patrimoniales\nCoeficiente líneal máximo\n-\nPorcentaje\nPeríodo máximo\n-\nAños\n1\nEdificios y otras construcciones\n3\n68\n2\nInstalaciones, mobiliario, enseres y resto del inmovilizado material\n10\n20\n3\nMaquinaria\n12\n18\n4\nElementos de transporte\n16\n14\n5\nEquipos para tratamiento de la información y sistemas y programas informáticos\n26\n10\n6\nÚtiles y herramientas\n30\n8\n7\nGanado vacuno, porcino, ovino y caprino\n16\n14\n8\nGanado equino y frutales no cítricos\n8\n25\n9\nFrutales cítricos y viñedos\n4\n50\n10\nOlivar\n2\n100",
+      "title": "Primero.",
+      "section": "Primero.",
+      "anchor": null
+    },
+    {
+      "text": "La tabla de amortización simplificada se aplicará conforme a las normas que, para el inmovilizado material, contienen los artículos 1 y 2 del Reglamento del Impuesto sobre Sociedades, aprobado por el Real Decreto 537/1997, de 14 de abril.",
+      "title": "Segundo.",
+      "section": "Segundo.",
+      "anchor": null
+    },
+    {
+      "text": "La presente Orden entrará en vigor el día de su publicación en el «Boletín Oficial del Estado» con efectos 1 de enero de 1998.\nLo que comunico a V. E. y a V. I. para su conocimiento y efectos.\nMadrid, 27 de marzo de 1998.\nDE RATO Y FIGAREDO\nExcmo. Sr. Secretario de Estado de Hacienda e Ilmo. Sr. Director general de la Agencia Estatal de Administración Tributaria.\nAnálisis\nANÁLISIS\nRango: Orden\nFecha de disposición: 27/03/1998\nFecha de publicación: 28/03/1998\nFecha de entrada en vigor: 28/03/1998\nEfectos desde el 1 de enero de 1998.\nReferencias anteriores\nDE CONFORMIDAD con el art. 20 del Reglamento aprobado por Real Decreto 1841/1991, de 30 de diciembre (Ref. BOE-A-1991-30904).\nCITA:\nReal Decreto 37/1998, de 16 de enero (Ref. BOE-A-1998-1000).\nReglamento aprobado por Real Decreto 537/1997, de 14 de abril (Ref. BOE-A-1997-8767).\nMaterias\nEstimación directa\nImpuesto sobre la Renta de las Personas Físicas",
+      "title": "Disposición final.",
+      "section": "Disposición final.",
+      "anchor": null
+    }
+  ]
+}
