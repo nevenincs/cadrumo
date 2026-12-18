@@ -173,7 +173,7 @@ class LedgerUnlinkResult(BaseModel):
                 or self.actor is None
                 or len(self.bucket_event_ids) != 1
                 or self.refusal is not None
-                or self.transaction.invoice_id is not None
+                or self.transaction.invoice_id == self.invoice_id
                 or self.transaction.transaction_id in self.invoice_linked_transaction_ids
                 or not self.transaction.transaction_id.startswith(self.transaction_id.strip().lower())
             ):

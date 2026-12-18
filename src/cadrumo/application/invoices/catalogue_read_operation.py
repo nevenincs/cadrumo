@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -385,6 +386,59 @@ def _linked_movements(
     }
 
 
+@dataclass(frozen=True, slots=True)
+class _PaymentGroupReads:
+    """The movements each read invoice's payment group holds, and the invoices sharing them."""
+
+    movements: Mapping[str, Mapping[str, Transaction]]
+    sharing: Mapping[str, Invoice]
+
+
+def _payment_group_reads(
+    invoices: Sequence[Invoice],
+    ports: InvoiceInspectionReadPorts,
+    movements: TransactionCatalogueRepositoryProtocol,
+    *,
+    profile: str,
+    operation: PinnedAuthorityOperation,
+) -> _PaymentGroupReads:
+    """Read, by key, the other invoices the read invoices' movements pay, and those invoices' movements.
+
+    A movement may pay several invoices, so what it pays of one depends on the
+    others; reading them lets the payment be shared out rather than counted
+    whole against each. Nothing else of either catalogue is read.
+    """
+    linked = _linked_movements(invoices, movements, operation=operation)
+    movement_ids = sorted({transaction_id for found in linked.values() for transaction_id in found})
+    known = {invoice.invoice_id for invoice in invoices}
+    wanted = {
+        movement.invoice_id
+        for found in linked.values()
+        for movement in found.values()
+        if movement.invoice_id is not None
+    }
+    if movement_ids:
+        citing = ports.invoices.invoice_ids_citing_transactions(movement_ids)
+        wanted.update(invoice_id for invoice_ids in citing.values() for invoice_id in invoice_ids)
+    wanted -= known
+    others: list[Invoice] = []
+    if wanted:
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(sorted(wanted), operation=operation), profile)
+        others = [invoice for invoice_id in sorted(wanted) if (invoice := stored.get(invoice_id, authority=operation))]
+    pool = {transaction_id: movement for found in linked.values() for transaction_id, movement in found.items()}
+    if others:
+        for found in _linked_movements(others, movements, operation=operation).values():
+            pool.update(found)
+    group_movements = {
+        invoice.invoice_id: {**pool, **linked[invoice.invoice_id]} if others else linked[invoice.invoice_id]
+        for invoice in invoices
+    }
+    return _PaymentGroupReads(
+        movements=group_movements,
+        sharing={invoice.invoice_id: invoice for invoice in (*invoices, *others)},
+    )
+
+
 def _named_invoice_ids(payload: InvoiceListRequest, ports: InvoiceInspectionReadPorts) -> tuple[str, ...] | None:
     """Return the ids a keyed narrowing names, each found by key, or ``None`` for a list that is not narrowed."""
     if payload.invoice_ids is not None:
@@ -451,13 +505,17 @@ def _capture_invoice_page(
                 more = more or index < len(pairs) - 1
                 break
     documents = InvoiceDocumentIndex.read(ports.documents) if chosen else InvoiceDocumentIndex({})
-    linked = _linked_movements(chosen, movements, operation=authority)
+    groups = _payment_group_reads(chosen, ports, movements, profile=profile, operation=authority)
     return InvoiceListResult(
         profile_id=payload.profile_id,
         kind=payload.kind,
         items=tuple(
             CatalogueInvoiceSnapshot.from_invoice(
-                invoice, documents=documents, transactions=linked[invoice.invoice_id], authority=authority
+                invoice,
+                documents=documents,
+                transactions=groups.movements[invoice.invoice_id],
+                sharing=groups.sharing,
+                authority=authority,
             )
             for invoice in chosen
         ),
@@ -494,11 +552,15 @@ def _capture_invoice_view(
     except InvoiceLookupRefusedError as exc:
         outcome: InvoiceViewOutcome = InvoiceViewRefusal(reason=exc.reason, candidate_ids=exc.candidate_ids)
     else:
+        groups = _payment_group_reads(
+            (invoice,), ports, movements, profile=str(payload.profile_id), operation=authority
+        )
         outcome = InvoiceViewSuccess(
             invoice=CatalogueInvoiceSnapshot.from_invoice(
                 invoice,
                 documents=InvoiceDocumentIndex.read(ports.documents),
-                transactions=_linked_movements((invoice,), movements, operation=authority)[invoice_id],
+                transactions=groups.movements[invoice_id],
+                sharing=groups.sharing,
                 authority=authority,
             )
         )

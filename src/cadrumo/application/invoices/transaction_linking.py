@@ -93,11 +93,14 @@ def unlink_invoice_transaction_catalogues(
     *,
     invoice_id: str,
     transaction_id: str,
+    other_citing_invoice_ids: tuple[str, ...] = (),
 ) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
     """Remove the link between one invoice and one transaction on both sides.
 
-    The invoice drops the transaction from its ``linked_transaction_ids`` and the
-    transaction's ``invoice_id`` is cleared when it names this invoice; a side
+    The invoice drops the transaction from its ``linked_transaction_ids``. When
+    the transaction's ``invoice_id`` names this invoice it passes to the first of
+    ``other_citing_invoice_ids``, the other invoices the movement still pays, or
+    is cleared when there is none; a side
     that does not cite the other is left as it is, so a one-sided link is
     removed too. The caller persists both catalogues in one unit of work.
 
@@ -106,6 +109,7 @@ def unlink_invoice_transaction_catalogues(
         transactions: The :class:`TransactionCatalogue` holding the movement side.
         invoice_id: The invoice to unlink.
         transaction_id: The movement to unlink.
+        other_citing_invoice_ids: The other stored invoices citing the movement, in id order.
 
     Returns the updated ``(invoices, transactions)`` catalogues.
     """
@@ -113,7 +117,14 @@ def unlink_invoice_transaction_catalogues(
     updated_invoices = unlink_transaction(invoices, invoice_id, canonical_transaction_id)
     transaction = transactions.get(canonical_transaction_id)
     updated_transactions = (
-        unlink_invoice(transactions, canonical_transaction_id)
+        unlink_invoice(
+            transactions,
+            canonical_transaction_id,
+            successor_invoice_id=next(
+                (other for other in other_citing_invoice_ids if other != invoice_id),
+                None,
+            ),
+        )
         if transaction is not None and transaction.invoice_id == invoice_id
         else transactions
     )

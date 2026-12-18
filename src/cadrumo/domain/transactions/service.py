@@ -42,6 +42,11 @@ def link_invoice(
 ) -> TransactionCatalogue:
     """Return a new catalogue with ``invoice_id`` linked to one transaction.
 
+    A movement may pay several invoices; each invoice records the movement among
+    its ``linked_transaction_ids``. The movement's own ``invoice_id`` names the
+    first invoice linked to it, so a later link to another invoice keeps it and
+    is recorded on that invoice's side alone.
+
     A linked invoice documents the movement, so the party the invoice names is
     the movement's counterparty. A movement that names none takes the
     invoice's; one that already names a counterparty keeps it, since that is
@@ -63,28 +68,32 @@ def link_invoice(
     if transaction.raw.counterparty is None and invoice_counterparty is not None:
         stored["raw"] = {**stored["raw"], "counterparty": invoice_counterparty}
     updated_transaction = _validate_transaction_update(
-        {**stored, "invoice_id": invoice_id},
+        {**stored, "invoice_id": transaction.invoice_id or invoice_id},
         context=f"invalid invoice link for transaction: {transaction_id}",
     )
     return _replace_transaction(catalogue, updated_transaction)
 
 
-def unlink_invoice(catalogue: TransactionCatalogue, transaction_id: str) -> TransactionCatalogue:
-    """Return a new catalogue with one transaction's invoice reference cleared.
+def unlink_invoice(
+    catalogue: TransactionCatalogue, transaction_id: str, *, successor_invoice_id: str | None = None
+) -> TransactionCatalogue:
+    """Return a new catalogue with one transaction's invoice reference cleared or handed on.
 
     Args:
         catalogue: Source catalogue.
         transaction_id: Stable transaction identifier to update.
+        successor_invoice_id: Another invoice the movement still pays, which it
+            names instead; ``None`` when no other invoice cites it.
 
     Returns:
-        A fresh immutable :class:`TransactionCatalogue` whose transaction names no
-        invoice. A transaction that names none is returned value-equal.
+        A fresh immutable :class:`TransactionCatalogue` whose transaction names
+        ``successor_invoice_id``. A transaction that names none is returned value-equal.
     """
     transaction = _require_transaction(catalogue, transaction_id)
     if transaction.invoice_id is None:
         return catalogue
     updated_transaction = _validate_transaction_update(
-        {**transaction.model_dump(mode="python"), "invoice_id": None},
+        {**transaction.model_dump(mode="python"), "invoice_id": successor_invoice_id},
         context=f"invalid invoice unlink for transaction: {transaction_id}",
     )
     return _replace_transaction(catalogue, updated_transaction)

@@ -7,24 +7,40 @@ beside the stored status and offer the status the coverage supports as an
 explicit change.
 
 A linked movement counts toward the coverage when it flows the way the invoice
-is settled, in the invoice's currency, and still carries its own amount. A
-movement in another currency has no amount to add without a conversion the
-link does not state; a split parent passed its amount to its parts. Each
-uncounted movement says why.
+is settled and still carries its own amount; a split parent passed its amount
+to its parts. Each uncounted movement says why.
+
+One movement may pay several invoices, and one invoice may be paid by several
+movements. The invoices and movements joined by links form one payment group,
+and the group's cash is shared among its invoices, oldest invoice first, each up
+to what it leaves to be paid; whatever is left over lands on the newest. Cash
+that settles the whole group within the link tolerance of each invoice settles
+each invoice whole, so cent rounding across a shared payment is no overpayment.
+
+Figures meet in the invoice's own currency when every movement and invoice of
+the group is stated in it. Otherwise they meet in EUR: each movement at its own
+EUR value and each invoice at the rate stamped on it. Those are two conversions
+of one payment at two dates, so what separates them is an exchange difference,
+never a part payment or an overpayment (LIVA art. 79.Once fixes the base of an
+operation stated in foreign currency at the rate of its devengo). EUR cash that
+falls short of the invoice reads as a part payment unless the person stated the
+invoice paid, in which case the shortfall is the exchange loss. A movement with
+no EUR value has nothing to add across currencies and is named uncounted.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
+from ...core.external_constants import DEFAULT_CURRENCY
 from ..transactions.enums import TransactionLifecycleState
 from ..transactions.models import Transaction
 from .enums import PaymentStatus
 from .models import Invoice
-from .service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settling_direction
+from .service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settlement_eur, invoice_settling_direction
 
 if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
@@ -52,11 +68,12 @@ class LinkedMovement:
 
 @dataclass(frozen=True, slots=True)
 class LinkedPayment:
-    """What the linked movements pay of one invoice, in the invoice's own currency."""
+    """What the linked movements pay of one invoice."""
 
-    #: The cash the invoice settles for: its total less any retención withheld.
+    #: What the invoice leaves to be paid: its total less any retención withheld,
+    #: in the invoice's currency, or in EUR when :attr:`in_eur`.
     settlement: Decimal
-    #: The sum of the counted movements' amounts.
+    #: The invoice's share of its payment group's counted cash, stated as :attr:`settlement` is.
     covered: Decimal
     coverage: PaymentCoverage
     #: The payment status the coverage supports and the stored status does not state.
@@ -65,16 +82,36 @@ class LinkedPayment:
     movements: tuple[LinkedMovement, ...]
     #: Linked ids no stored movement carries.
     missing: tuple[str, ...]
+    #: Whether the figures meet in EUR because a movement is in another currency than its invoice.
+    in_eur: bool = False
+    #: The movements' EUR value less the invoice's at its stamped rate, when the
+    #: coverage is whole across currencies: a gain when positive, a loss when negative.
+    exchange_difference_eur: Decimal | None = None
+    #: The other invoices sharing a movement with this one, by id.
+    shared_with: tuple[str, ...] = ()
 
 
-def _uncounted(transaction: Transaction, invoice: Invoice) -> UncountedCause | None:
+def _linked_ids(invoice: Invoice, transactions: Mapping[str, Transaction]) -> list[str]:
+    """Return the ids linked to ``invoice`` by either record: its own list, then the movements naming it."""
+    linked = dict.fromkeys(invoice.linked_transaction_ids)
+    for transaction_id, transaction in transactions.items():
+        if transaction.invoice_id == invoice.invoice_id:
+            linked.setdefault(transaction_id)
+    return list(linked)
+
+
+def _direction_or_split(transaction: Transaction, invoice: Invoice) -> UncountedCause | None:
     if transaction.direction is not invoice_settling_direction(invoice.kind):
         return "direction"
-    if transaction.raw.currency != invoice.currency:
-        return "currency"
     if transaction.lifecycle_state is TransactionLifecycleState.SPLIT:
         return "split"
     return None
+
+
+def _eur_value(transaction: Transaction) -> Decimal | None:
+    if transaction.raw.currency == DEFAULT_CURRENCY:
+        return transaction.raw.amount
+    return transaction.value_in_eur
 
 
 def _coverage(covered: Decimal, settlement: Decimal) -> PaymentCoverage:
@@ -95,25 +132,159 @@ def _offer(coverage: PaymentCoverage, stored: PaymentStatus) -> PaymentStatus | 
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class _Group:
+    """The invoices joined by links to one invoice, and the movements they count."""
+
+    invoices: tuple[Invoice, ...]
+    counted: dict[str, Transaction]
+
+
+def _payment_group(invoice: Invoice, transactions: Mapping[str, Transaction], sharing: Mapping[str, Invoice]) -> _Group:
+    """Follow links from ``invoice`` through its movements to every invoice ``sharing`` holds that cites one."""
+    candidates = {
+        invoice.invoice_id: invoice,
+        **{key: value for key, value in sharing.items() if key != invoice.invoice_id},
+    }
+    seen = {invoice.invoice_id: invoice}
+    counted: dict[str, Transaction] = {}
+    pending = [invoice]
+    while pending:
+        current = pending.pop()
+        for transaction_id in _linked_ids(current, transactions):
+            movement = transactions.get(transaction_id)
+            if movement is None or _direction_or_split(movement, current) is not None:
+                continue
+            counted[transaction_id] = movement
+            for other in candidates.values():
+                if other.invoice_id in seen:
+                    continue
+                if transaction_id in other.linked_transaction_ids or movement.invoice_id == other.invoice_id:
+                    seen[other.invoice_id] = other
+                    pending.append(other)
+    ordered = tuple(sorted(seen.values(), key=lambda each: (each.issued_at, each.invoice_id)))
+    return _Group(invoices=ordered, counted=counted)
+
+
+@dataclass(frozen=True, slots=True)
+class _Figures:
+    """A group's cash and each invoice's settlement, stated in one currency."""
+
+    cash: Decimal
+    owed: dict[str, Decimal]
+    in_eur: bool
+
+
+def _figures(group: _Group, *, authority: GovernedFactSource) -> _Figures | None:
+    """Put the group's cash and settlements in one currency, or ``None`` when no conversion is stated."""
+    currencies = {each.currency for each in group.invoices}
+    movement_currencies = {movement.raw.currency for movement in group.counted.values()}
+    if len(currencies) == 1 and movement_currencies <= currencies:
+        return _Figures(
+            cash=sum((movement.raw.amount for movement in group.counted.values()), Decimal(0)),
+            owed={each.invoice_id: invoice_settlement(each, authority=authority) for each in group.invoices},
+            in_eur=False,
+        )
+    owed: dict[str, Decimal] = {}
+    for each in group.invoices:
+        settled_eur = (
+            invoice_settlement(each, authority=authority)
+            if each.currency == DEFAULT_CURRENCY
+            else invoice_settlement_eur(each, authority=authority)
+        )
+        if settled_eur is None:
+            return None
+        owed[each.invoice_id] = settled_eur
+    cash = Decimal(0)
+    for movement in group.counted.values():
+        value = _eur_value(movement)
+        if value is None:
+            return None
+        cash += value
+    return _Figures(cash=cash, owed=owed, in_eur=True)
+
+
+def _share(invoice_id: str, group: _Group, figures: _Figures) -> Decimal:
+    """Return ``invoice_id``'s share of the group's cash: oldest invoice first, the rest on the newest."""
+    if len(group.invoices) == 1:
+        return figures.cash
+    total = sum(figures.owed.values(), Decimal(0))
+    if abs(figures.cash - total) <= INVOICE_MATCH_TOLERANCE * len(group.invoices):
+        return figures.owed[invoice_id]
+    remaining = figures.cash
+    for position, each in enumerate(group.invoices):
+        last = position == len(group.invoices) - 1
+        share = remaining if last else max(min(remaining, figures.owed[each.invoice_id]), Decimal(0))
+        if each.invoice_id == invoice_id:
+            return share
+        remaining -= share
+    return Decimal(0)
+
+
+def _judged(
+    invoice: Invoice, covered: Decimal, settlement: Decimal, *, in_eur: bool
+) -> tuple[PaymentCoverage, Decimal | None]:
+    """Return the coverage and, across currencies, the exchange difference of a whole coverage."""
+    if not in_eur:
+        return _coverage(covered, settlement), None
+    if covered <= 0:
+        return "none", None
+    if covered >= settlement - INVOICE_MATCH_TOLERANCE or invoice.payment_status is PaymentStatus.PAID:
+        return "whole", covered - settlement
+    return "partial", None
+
+
 def linked_payment(
-    invoice: Invoice, transactions: Mapping[str, Transaction], *, authority: GovernedFactSource
+    invoice: Invoice,
+    transactions: Mapping[str, Transaction],
+    *,
+    authority: GovernedFactSource,
+    sharing: Mapping[str, Invoice] | None = None,
 ) -> LinkedPayment:
     """Read what the movements linked to ``invoice`` pay of it.
 
     A link is one fact held by either record: the invoice's
     ``linked_transaction_ids`` or a movement's own ``invoice_id``. Both are
-    read, so a link only one side records still counts.
+    read, so a link only one side records still counts. ``sharing`` holds the
+    other invoices that may cite the same movements, and ``transactions`` their
+    movements too, so a payment shared among invoices is shared out rather than
+    counted whole against each.
     """
-    linked = dict.fromkeys(invoice.linked_transaction_ids)
-    for transaction_id, transaction in transactions.items():
-        if transaction.invoice_id == invoice.invoice_id:
-            linked.setdefault(transaction_id)
-    found = [transactions[transaction_id] for transaction_id in linked if transaction_id in transactions]
-    found.sort(key=lambda transaction: (transaction.raw.booked_date, transaction.transaction_id))
-    movements = tuple(LinkedMovement(transaction=each, uncounted=_uncounted(each, invoice)) for each in found)
-    covered = sum((each.transaction.raw.amount for each in movements if each.uncounted is None), Decimal(0))
-    settlement = invoice_settlement(invoice, authority=authority)
-    coverage = _coverage(covered, settlement)
+    linked = _linked_ids(invoice, transactions)
+    found = sorted(
+        (transactions[transaction_id] for transaction_id in linked if transaction_id in transactions),
+        key=lambda transaction: (transaction.raw.booked_date, transaction.transaction_id),
+    )
+    group = _payment_group(invoice, transactions, sharing or {})
+    figures = _figures(group, authority=authority)
+    if figures is None:
+        # No stated conversion joins the group: the invoice is read alone.
+        group = _Group(
+            invoices=(invoice,), counted={key: value for key, value in group.counted.items() if key in linked}
+        )
+        figures = _figures(group, authority=authority)
+    if figures is None:
+        # Nor alone: only the movements in its own currency count.
+        group = _Group(
+            invoices=(invoice,),
+            counted={key: value for key, value in group.counted.items() if value.raw.currency == invoice.currency},
+        )
+        figures = _Figures(
+            cash=sum((movement.raw.amount for movement in group.counted.values()), Decimal(0)),
+            owed={invoice.invoice_id: invoice_settlement(invoice, authority=authority)},
+            in_eur=False,
+        )
+    movements = tuple(
+        LinkedMovement(
+            transaction=each,
+            uncounted=_direction_or_split(each, invoice)
+            or (None if each.transaction_id in group.counted else "currency"),
+        )
+        for each in found
+    )
+    settlement = figures.owed[invoice.invoice_id]
+    covered = _share(invoice.invoice_id, group, figures)
+    coverage, exchange = _judged(invoice, covered, settlement, in_eur=figures.in_eur)
     return LinkedPayment(
         settlement=settlement,
         covered=covered,
@@ -121,7 +292,50 @@ def linked_payment(
         offer=_offer(coverage, invoice.payment_status),
         movements=movements,
         missing=tuple(transaction_id for transaction_id in linked if transaction_id not in transactions),
+        in_eur=figures.in_eur,
+        exchange_difference_eur=exchange,
+        shared_with=tuple(each.invoice_id for each in group.invoices if each.invoice_id != invoice.invoice_id),
     )
+
+
+def payment_groups(
+    invoices: Sequence[Invoice], transactions: Mapping[str, Transaction]
+) -> tuple[tuple[tuple[Invoice, ...], tuple[Transaction, ...]], ...]:
+    """Partition ``invoices`` into payment groups: those joined, through shared movements, by links.
+
+    Each group holds its invoices, oldest first, and the movements linked to any
+    of them that ``transactions`` holds, oldest first; an invoice with no linked
+    movement found is a group of its own with none.
+    """
+    by_id = {invoice.invoice_id: invoice for invoice in invoices}
+    owner: dict[str, str] = {}
+    parent = {invoice_id: invoice_id for invoice_id in by_id}
+
+    def root(invoice_id: str) -> str:
+        while parent[invoice_id] != invoice_id:
+            parent[invoice_id] = parent[parent[invoice_id]]
+            invoice_id = parent[invoice_id]
+        return invoice_id
+
+    for invoice in invoices:
+        for transaction_id in _linked_ids(invoice, transactions):
+            if transaction_id not in transactions:
+                continue
+            first = owner.setdefault(transaction_id, invoice.invoice_id)
+            parent[root(invoice.invoice_id)] = root(first)
+    members: dict[str, list[Invoice]] = {}
+    for invoice in invoices:
+        members.setdefault(root(invoice.invoice_id), []).append(invoice)
+    groups: list[tuple[tuple[Invoice, ...], tuple[Transaction, ...]]] = []
+    for grouped in members.values():
+        ids = {each.invoice_id for each in grouped}
+        movements = sorted(
+            (transactions[transaction_id] for transaction_id, invoice_id in owner.items() if root(invoice_id) in ids),
+            key=lambda transaction: (transaction.raw.booked_date, transaction.transaction_id),
+        )
+        ordered = tuple(sorted(grouped, key=lambda each: (each.issued_at, each.invoice_id)))
+        groups.append((ordered, tuple(movements)))
+    return tuple(groups)
 
 
 __all__ = [
@@ -130,4 +344,5 @@ __all__ = [
     "PaymentCoverage",
     "UncountedCause",
     "linked_payment",
+    "payment_groups",
 ]

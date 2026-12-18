@@ -390,3 +390,41 @@ def test_a_received_invoice_without_its_factura_is_the_one_reported(operation: P
     )
 
     assert [invoice.invoice_number for invoice in missing] == ["R-23"]
+
+
+def _group_contradicted(invoices: tuple[Invoice, ...], *movements: Transaction) -> tuple[Invoice, ...]:
+    """The invoices the real partition rule finds contradicted when ``movements`` pay ``invoices`` together."""
+    partition = InvoicePaymentPartition(
+        paid_transaction_ids=frozenset(movement.transaction_id for movement in movements),
+        source_invoices=invoices,
+        linked_movements={movement.transaction_id: movement for movement in movements},
+    )
+    return contradicting_linked_invoices(partition)
+
+
+def test_one_figured_payment_for_two_invoices_is_compared_with_both_together() -> None:
+    shared = _eur_movement("eur-shared", base="800.00", cuota="168.00")
+    first = _received("G-1", base=Decimal("500.00"), paid_by=(shared,))
+    second = _received("G-2", base=Decimal("300.00"), paid_by=(shared,))
+
+    assert _group_contradicted((first, second), shared) == ()
+    wrong = _eur_movement("eur-shared-wrong", base="900.00", cuota="168.00")
+    third = _received("G-3", base=Decimal("500.00"), paid_by=(wrong,))
+    fourth = _received("G-4", base=Decimal("300.00"), paid_by=(wrong,))
+    assert set(_group_contradicted((third, fourth), wrong)) == {third, fourth}
+
+
+def test_a_cent_of_rounding_per_invoice_is_no_contradiction() -> None:
+    shared = _eur_movement("eur-rounded", base="800.01", cuota="167.99")
+    first = _received("G-5", base=Decimal("500.00"), paid_by=(shared,))
+    second = _received("G-6", base=Decimal("300.00"), paid_by=(shared,))
+
+    assert _group_contradicted((first, second), shared) == ()
+
+
+def test_instalments_that_together_state_the_invoice_are_no_contradiction() -> None:
+    half = _eur_movement("eur-half-1", base="500.00", cuota="105.00")
+    other_half = _eur_movement("eur-half-2", base="500.00", cuota="105.00")
+    invoice = _received("G-7", base=Decimal("1000.00"), paid_by=(half, other_half))
+
+    assert _group_contradicted((invoice,), half, other_half) == ()

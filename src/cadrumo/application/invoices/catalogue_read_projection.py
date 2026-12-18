@@ -230,7 +230,7 @@ class InvoiceLinkedPaymentSnapshot(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    #: The sum of the counted movements, in the invoice's currency.
+    #: The invoice's share of the counted movements: in its own currency, or in EUR when ``in_eur``.
     covered: PublicDecimal
     coverage: PaymentCoverage
     offer: PaymentStatus | None
@@ -238,6 +238,14 @@ class InvoiceLinkedPaymentSnapshot(BaseModel):
     movements: tuple[InvoiceLinkedMovementSnapshot, ...]
     #: Linked ids no stored movement carries.
     missing: tuple[TransactionId, ...]
+    #: Whether ``covered`` is stated in EUR because a movement is in another currency than its invoice.
+    in_eur: bool = False
+    #: Across currencies, a whole coverage's EUR difference between the movements and
+    #: the invoice at its stamped rate: an exchange gain when positive, a loss when negative.
+    exchange_difference_eur: PublicDecimal | None = None
+    #: The other invoices a linked movement also pays; the payment is shared among
+    #: them, oldest invoice first, so it is not counted whole against each.
+    shared_with: tuple[InvoiceId, ...] = ()
 
     @classmethod
     def from_linked_payment(cls, found: LinkedPayment) -> Self:
@@ -259,6 +267,9 @@ class InvoiceLinkedPaymentSnapshot(BaseModel):
                 for each in found.movements
             ),
             missing=found.missing,
+            in_eur=found.in_eur,
+            exchange_difference_eur=_optional_decimal(found.exchange_difference_eur),
+            shared_with=found.shared_with,
         )
 
 
@@ -408,6 +419,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
         *,
         documents: InvoiceDocumentIndex,
         transactions: Mapping[str, Transaction] | None = None,
+        sharing: Mapping[str, Invoice] | None = None,
         authority: GovernedFactSource,
     ) -> Self:
         """Copy the existing list/view surface and the invoice's stored documents without forwarding the aggregate.
@@ -416,6 +428,8 @@ class CatalogueInvoiceSnapshot(BaseModel):
         no document merely because it did not look. ``transactions`` is the
         profile's movement catalogue; given, the snapshot says what the linked
         movements pay, and omitted it says nothing about payment by links.
+        ``sharing`` holds the other invoices those movements also pay, with
+        their movements among ``transactions``, so a shared payment is shared out.
         """
         provenance = invoice.provenance
         return cls(
@@ -488,7 +502,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
                 None
                 if transactions is None
                 else InvoiceLinkedPaymentSnapshot.from_linked_payment(
-                    linked_payment(invoice, transactions, authority=authority)
+                    linked_payment(invoice, transactions, authority=authority, sharing=sharing)
                 )
             ),
             payment_reference=(

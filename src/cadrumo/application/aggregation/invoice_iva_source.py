@@ -20,20 +20,24 @@ the same operation would otherwise be declared twice.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel, Field
 
+from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...domain.calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
 from ...domain.invoices.enums import RectificationFact
+from ...domain.invoices.linked_payment import payment_groups
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.payment_matching import suggest_payments
 from ...domain.invoices.rectification import missing_rectification_facts
@@ -42,12 +46,14 @@ from ...domain.invoices.rectification_modification import (
     RectificationModificationRefusal,
 )
 from ...domain.invoices.rectification_period import RectificationPeriodRefusal
+from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa
+from .currency_predicates import effective_eur_iva_amount, effective_eur_taxable_base, is_non_eur_without_conversion
 from .errors import AggregationValidationError
 from .invoice_devengo import invoice_devengo_in_period
-from .renta_income_evidence import iva_amount_comparison, taxable_base_comparison
+from .renta_income_evidence import row_settles_invoice
 from .source_mesh import CalculationSourceDiagnostic
 
 if TYPE_CHECKING:
@@ -217,44 +223,83 @@ def partition_invoice_payments(
     )
 
 
-def _fully_figured_payments(invoice: Invoice, linked_movements: Mapping[str, Transaction]) -> tuple[Transaction, ...]:
-    """Return the paying movements when every one states both a base and a cuota, else nothing."""
-    movements = tuple(
-        movement
-        for transaction_id in invoice.linked_transaction_ids
-        if (movement := linked_movements.get(transaction_id)) is not None
-    )
-    if any(movement.taxable_base is None or movement.iva_amount is None for movement in movements):
-        return ()
-    return movements
+def _stated_sum(
+    invoice: Invoice, movements: Sequence[Transaction], stated: Callable[[Transaction], Decimal | None]
+) -> Decimal | None:
+    """Sum the figure each movement states, a refund taking off what a payment adds; ``None`` if one states none."""
+    total = Decimal(0)
+    for movement in movements:
+        figure = stated(movement)
+        if figure is None:
+            return None
+        total += figure if row_settles_invoice(invoice, movement) else -figure
+    return total
 
 
-def _paying_movements_contradict(invoice: Invoice, linked_movements: Mapping[str, Transaction]) -> bool:
-    """Whether every paying movement states figures that sum to a different base or cuota.
+def _invoice_figure_eur(invoice: Invoice, native: Decimal, eur: Decimal | None) -> Decimal | None:
+    return native if invoice.currency == DEFAULT_CURRENCY else eur
 
-    The figures meet in one currency by the settlement rule: as stated in the invoice's
-    own currency, otherwise in EUR. A side with no EUR value leaves nothing to compare.
+
+def _group_figures(
+    invoices: Sequence[Invoice], movements: Sequence[Transaction]
+) -> tuple[tuple[Callable[[Transaction], Decimal | None], Decimal], ...] | None:
+    """Return, for the base and the cuota, how a movement states it and the invoices' sum, in one currency.
+
+    Figures meet as stated when the group holds one currency, otherwise in EUR:
+    each movement at its own EUR figure and each invoice at its stamped rate. A
+    side with no EUR value leaves nothing to compare.
     """
-    movements = _fully_figured_payments(invoice, linked_movements)
-    if not movements:
+    currencies = {movement.raw.currency for movement in movements} | {invoice.currency for invoice in invoices}
+    if len(currencies) == 1:
+        return (
+            (lambda movement: movement.taxable_base, sum((each.base_total for each in invoices), Decimal(0))),
+            (lambda movement: movement.iva_amount, sum((each.iva_total for each in invoices), Decimal(0))),
+        )
+    if any(is_non_eur_without_conversion(movement) for movement in movements):
+        return None
+    bases = [_invoice_figure_eur(each, each.base_total, each.base_total_eur) for each in invoices]
+    cuotas = [_invoice_figure_eur(each, each.iva_total, each.iva_total_eur) for each in invoices]
+    if any(value is None for value in (*bases, *cuotas)):
+        return None
+    return (
+        (effective_eur_taxable_base, sum((value for value in bases if value is not None), Decimal(0))),
+        (effective_eur_iva_amount, sum((value for value in cuotas if value is not None), Decimal(0))),
+    )
+
+
+def _group_contradicts(invoices: Sequence[Invoice], movements: Sequence[Transaction]) -> bool:
+    """Whether every movement of a payment group states figures summing to another base or cuota.
+
+    The group's invoices and movements are compared together, since one movement
+    may pay several invoices and several movements one invoice; each invoice adds
+    the link tolerance, for the cent each was rounded to.
+    """
+    figures = _group_figures(invoices, movements) if movements else None
+    if figures is None:
         return False
-    base = taxable_base_comparison(invoice, movements)
-    cuota = iva_amount_comparison(invoice, movements)
-    return any(comparison is not None and comparison.cash != comparison.owed for comparison in (base, cuota))
+    tolerance = INVOICE_MATCH_TOLERANCE * len(invoices)
+    sums = [_stated_sum(invoices[0], movements, stated) for stated, _ in figures]
+    if any(cash is None for cash in sums):
+        return False
+    return any(
+        cash is not None and abs(round_to_cents(cash) - owed) > tolerance
+        for cash, (_, owed) in zip(sums, figures, strict=True)
+    )
 
 
 def contradicting_linked_invoices(partition: InvoicePaymentPartition) -> tuple[Invoice, ...]:
     """Return the invoices whose paying movements state a different base or cuota.
 
-    A movement may carry its own figures; when every movement paying an invoice
-    does, their sum must equal the invoice's totals in one currency. A partial set of
-    figures is payment evidence only and is not compared.
+    A movement may carry its own figures; when every movement of a payment group
+    (the invoices and movements joined by links) does, their sum must equal the
+    group's invoices' totals within the link tolerance of each invoice. A partial
+    set of figures is payment evidence only and is not compared.
     """
-    return tuple(
-        invoice
-        for invoice in partition.source_invoices
-        if _paying_movements_contradict(invoice, partition.linked_movements)
-    )
+    found: list[Invoice] = []
+    for invoices, movements in payment_groups(partition.source_invoices, partition.linked_movements):
+        if _group_contradicts(invoices, movements):
+            found.extend(invoices)
+    return tuple(found)
 
 
 def refuse_contradicting_linked_movements(contradicted: Sequence[Invoice]) -> None:

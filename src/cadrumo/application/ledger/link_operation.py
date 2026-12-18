@@ -102,7 +102,12 @@ class LedgerLinkRequest(BaseModel):
 
 
 class LedgerLinkProjection(BaseModel):
-    """The accepted mutation quintet and existing invoice-only link metadata."""
+    """The accepted mutation quintet and existing invoice-only link metadata.
+
+    A movement may pay several invoices. ``transaction.invoice_id`` names the
+    first invoice linked to it, which a later link to another invoice keeps;
+    the later invoice records the movement on its own side.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -120,7 +125,7 @@ class LedgerLinkProjection(BaseModel):
         if (
             self.bucket_id != str(self.profile_id)
             or self.transaction.transaction_id != self.transaction_id
-            or self.transaction.invoice_id != self.invoice_id
+            or self.transaction.invoice_id is None
         ):
             raise ValueError("ledger linkage result contradicts its profile or reciprocal link")
         return self

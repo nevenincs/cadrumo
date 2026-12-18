@@ -165,8 +165,14 @@ def unlink_manual_transaction_invoice(
         expected_invoice_linked_transaction_ids=expected_invoice_linked_transaction_ids,
         ports=ports,
     )
+    # The movement may pay other invoices too; the first of them becomes the one it names.
+    citing = invoices_repo.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id]
     updated_invoices, updated_transactions = unlink_invoice_transaction_catalogues(
-        invoices, transactions, invoice_id=invoice_id, transaction_id=current.transaction_id
+        invoices,
+        transactions,
+        invoice_id=invoice_id,
+        transaction_id=current.transaction_id,
+        other_citing_invoice_ids=tuple(sorted(other for other in citing if other != invoice_id)),
     )
     event = build_ledger_bucket_event(
         bucket_id=bucket_id,

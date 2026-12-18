@@ -897,3 +897,38 @@ def test_committed_effect_survives_cancellation_or_a_failed_receipt_write(
     asyncio.run(exercise())
     assert old_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load(operation=operation)
     assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
+
+
+def test_one_transfer_paying_two_invoices_settles_each_and_keeps_both_links(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """605,00 and 363,00 paid by one transfer of 968,00: neither invoice shows it exceeded."""
+    first = _invoice(objects, InvoiceKind.ISSUED, "2026-031", base="500.00", operation=operation)
+    second = _invoice(objects, InvoiceKind.ISSUED, "2026-032", base="300.00", operation=operation)
+    transfer = _movement(objects, "968.00", TransactionDirection.INCOMING, "cobro-doble", operation=operation)
+
+    _link(objects, transfer, first.invoice_id, operation=operation)
+    _link(objects, transfer, second.invoice_id, operation=operation)
+
+    stored = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=operation
+    ).get(transfer)
+    assert stored is not None
+    assert stored.invoice_id == first.invoice_id
+    for invoice, other, owed in ((first, second, "605.00"), (second, first, "363.00")):
+        payment = _payment(invoice.invoice_id, operation)
+        assert (payment.coverage, Decimal(payment.covered.decimal), payment.offer) == (
+            "whole",
+            Decimal(owed),
+            PaymentStatus.PAID,
+        )
+        assert payment.shared_with == (other.invoice_id,)
+
+    _unlink(objects, transfer, first.invoice_id, operation=operation)
+
+    handed_on = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects), operation=operation
+    ).get(transfer)
+    assert handed_on is not None
+    assert handed_on.invoice_id == second.invoice_id
+    assert _payment(second.invoice_id, operation).coverage == "exceeds"
