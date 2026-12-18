@@ -3,12 +3,13 @@ cli:
     ledger:
       account:
         account_id_help: L'identificador del compte propi, per exemple acc-01.
-        add_help: Afegeix un compte del qual ets titular; introdueix-ne l'IBAN amb
-          --secrets-stdin, --secrets-fd o la sol·licitud sense eco.
+        add_help: Afegeix un compte del qual ets titular; si té IBAN, introdueix-lo
+          amb --secrets-stdin, --secrets-fd o la sol·licitud sense eco.
         close_help: Tanca un compte propi en una data; es conserva per als moviments
           que l'utilitzen.
         closed_on_help: Data de tancament del compte (AAAA-MM-DD).
-        currency_help: Moneda ISO 4217 del compte; EUR si s'omet.
+        currency_help: Moneda ISO 4217 del compte; obligatòria en afegir-lo, perquè
+          el país de l'IBAN no la indica.
         designate_help: Designa un compte propi per al càrrec o la devolució, per
           a un model o per a tots.
         group_help: Configura els teus comptes bancaris propis i designa'ls per a
@@ -477,6 +478,10 @@ cli:
         country_code_help: 'Codi de país ISO 3166-1 alfa-2 de la contrapart. Obligatori:
           determina l''encaminament de totes dues informatives, per això mai no es
           dóna per suposat.'
+        detach_document_attachment_help: Adreça de contingut del document, tal com
+          apareix a la factura o com es va retornar en adjuntar-lo.
+        detach_document_help: Deixa de desar un document com a origen d'una factura.
+          El document continua desat.
         document_received_on_help: Data en què vas rebre la factura rectificativa
           (ISO AAAA-MM-DD). Només s'aplica a una factura rebuda i no pot ser anterior
           a la data d'expedició.
@@ -3727,7 +3732,7 @@ cli:
         bank_address: 'Adreça del banc: '
         bank_city: 'Ciutat del banc: '
         bank_name: 'Nom del banc: '
-        iban: 'IBAN: '
+        iban_optional: 'IBAN (deixa-ho en blanc si el compte no en té): '
         swift_bic: 'SWIFT-BIC: '
       unchanged: 'Sense canvis: el registre ja tenia aquests valors.'
     actividad_asset:
@@ -4133,7 +4138,11 @@ cli:
       every_period_help: Exporta cada exercici dels teus registres, un any cada vegada,
         en lloc d'un sol període.
       format_help: Format de serialització d'exportació
-      help: Exportar moviments canònics dels teus registres des del perfil actiu
+      help: Exportar els moviments dels teus registres des del perfil actiu, amb el
+        compte propi de cada un pel seu nom. Un text que comenci per =, +, - o @ s'escriu
+        amb un apòstrof al davant perquè un full de càlcul no el llegeixi com a fórmula;
+        treu aquest apòstrof per recuperar el text original (per exemple, la descripció
+        - surt com '-).
       include_inactive_help: Incloure moviments arxivats i apartats
       output_help: Camí on escriure el fitxer exportat dels teus registres
       period_help: 'Període de declaració com a testimoni AEAT: 1T-4T (trimestres),
@@ -4196,6 +4205,8 @@ cli:
         dades.'
       no_rows_in_period: 'No s''ha importat cap entrada: cap fila de l''arxiu té una
         data dins del període seleccionat.'
+      own_account_required: 'Indica amb --account el compte propi al qual pertany
+        aquest extracte. Els comptes registrats són: {accounts}'
       period_help: 'Importa només les files amb data valor (o data de càrrec) dins
         d''aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix
         --year.'

@@ -861,7 +861,7 @@ def _prepare_import_file(
     return prepared
 
 
-_READER_SETUP_WORDS_KEYS: dict[ModelRunRefusalCode, str] = {
+_READER_SETUP_WORDS_LOCALE_KEYS: dict[ModelRunRefusalCode, str] = {
     ModelRunRefusalCode.SERVICE_UNAVAILABLE: "transactions.import.reader_setup.start_local_ai",
     ModelRunRefusalCode.LANE_UNAVAILABLE: "transactions.import.reader_setup.start_local_ai",
     ModelRunRefusalCode.MODEL_NOT_INSTALLED: "transactions.import.reader_setup.download_model",
@@ -870,7 +870,7 @@ _READER_SETUP_WORDS_KEYS: dict[ModelRunRefusalCode, str] = {
     ModelRunRefusalCode.MODEL_CANNOT_READ_IMAGES: "transactions.import.reader_setup.choose_model",
     ModelRunRefusalCode.MODEL_DOES_NOT_FIT: "transactions.import.reader_setup.choose_model",
 }
-_READER_SETUP_FALLBACK_KEY = "transactions.import.reader_setup.unavailable"
+_READER_SETUP_FALLBACK_LOCALE_KEY = "transactions.import.reader_setup.unavailable"
 
 
 def _reader_setup(refusal_code: str | None) -> ModelRunRefusalCode | None:
@@ -884,8 +884,8 @@ def _reader_setup(refusal_code: str | None) -> ModelRunRefusalCode | None:
 def _reader_setup_words(setup: ModelRunRefusalCode | None, *, locale: str) -> str:
     """Say how to set up the reading model for ``setup``, offering the CSV export as the alternative."""
     if setup is None:
-        return render_translation(_READER_SETUP_FALLBACK_KEY, locale=locale)
-    setup_key = _READER_SETUP_WORDS_KEYS.get(setup, _READER_SETUP_FALLBACK_KEY)
+        return render_translation(_READER_SETUP_FALLBACK_LOCALE_KEY, locale=locale)
+    setup_key = _READER_SETUP_WORDS_LOCALE_KEYS.get(setup, _READER_SETUP_FALLBACK_LOCALE_KEY)
     return render_translation(setup_key, locale=locale)
 
 

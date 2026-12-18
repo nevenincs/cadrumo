@@ -73,7 +73,7 @@ from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.errors import IvaRateNotFoundError
 from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ..aggregation.counterpart import counterpart_catalogue_entry, counterpart_operation_catalogue_entries
-from .catalogue_add_contracts import INVOICE_NUMBER_RECORDED_TRANSLATION
+from .catalogue_add_contracts import INVOICE_NUMBER_RECORDED_LOCALE_KEY
 from .catalogue_creation_ports import (
     CatalogueCreationPorts,
     CatalogueInvoiceRateProviderPort,
@@ -878,7 +878,7 @@ def require_unused_issuer_number(*, invoice: Invoice, ports: CatalogueCreationPo
     if already_recorded is not None:
         raise InvoiceValidationError(
             "an invoice with the same number from the same issuer is already recorded",
-            translated_message=INVOICE_NUMBER_RECORDED_TRANSLATION,
+            translated_message=INVOICE_NUMBER_RECORDED_LOCALE_KEY,
             context={
                 "invoice_id": already_recorded.invoice_id,
                 "invoice_number": already_recorded.invoice_number,

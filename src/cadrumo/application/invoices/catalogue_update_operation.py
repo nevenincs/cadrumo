@@ -36,6 +36,7 @@ from ..operations.public_scalar import PublicDecimal
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .catalogue_add_contracts import DeclaredFxRate
 from .catalogue_lifecycle import CatalogueInvoicePatch, update_catalogue_invoice
 from .catalogue_lifecycle_ports import CatalogueLifecyclePortsFactory
 from .catalogue_read_projection import CatalogueInvoiceSnapshot
@@ -78,7 +79,7 @@ class InvoiceUpdateValues(BaseModel):
     art_80_tres_obligations_attested: bool | None = None
     exercised_deduction_period: str | None = Field(default=None, min_length=1)
     payment_id: str | None = None
-    declared_fx_rate: PublicDecimal | None = None
+    declared_fx_rate: DeclaredFxRate = None
     taxable_base: PublicDecimal | None = None
     iva_amount: PublicDecimal | None = None
     total: PublicDecimal | None = None

@@ -5,9 +5,13 @@
 /**
  * One exact-profile own-account action; account material is private input.
  *
- * `add` takes the full details, `update` replaces only the details it names,
- * `close` takes `closed_on`, and the designation actions take a `role` with an
- * optional `modelo` (absent means every modelo).
+ * `add` takes the label, holding and currency (the IBAN is optional, and its
+ * country does not say which currency the account is held in) and any other
+ * details, `update` replaces only the details it names, `close` takes
+ * `closed_on`, and the designation actions take a `role` with an optional
+ * `modelo` (absent means every modelo). The foreign-bank block (`bank_name`,
+ * `bank_address`, `bank_city`, `bank_country_code`) is given whole or not at
+ * all. A refusal names each offending field.
  */
 export type LedgerOwnAccountRequest = {
   profile_id: string;
@@ -73,15 +77,16 @@ export type OwnAccountDesignationProjection = {
 export type OwnAccountHolding = "titular" | "cotitular";
 
 /**
- * Masked operator view of one own account.
+ * Masked operator view of one own account; an account without an IBAN has no
+ * mask, country or marca.
  */
 export type OwnAccountProjection = {
   own_account_id: string;
   label: string;
   holding: OwnAccountHolding;
-  masked_iban: string;
-  country_code: string;
-  sepa_marca: string;
+  masked_iban: string | null;
+  country_code: string | null;
+  sepa_marca: string | null;
   has_swift_bic: boolean;
   has_bank_block: boolean;
   currency: string;

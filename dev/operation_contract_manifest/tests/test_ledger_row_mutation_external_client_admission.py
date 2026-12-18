@@ -260,7 +260,7 @@ def _run[ResultT: BaseModel](
 
 def _stored_row(profile_id: UUID, transaction_id: str, operation: PinnedAuthorityOperation) -> Transaction:
     ports = compose_ledger_action_ports(bucket_id=str(profile_id), operation=operation)
-    stored = ports.transaction_repository.load(operation=operation).get(transaction_id)
+    stored = ports.transaction_repository.load_by_ids((transaction_id,), operation=operation).get(transaction_id)
     assert stored is not None
     return stored
 

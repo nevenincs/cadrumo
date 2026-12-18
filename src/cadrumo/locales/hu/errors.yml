@@ -1931,6 +1931,11 @@ errors:
       válaszolt, amelyet ez a parancs nem tudott értelmezni, ezért semmi sem került
       átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot,
       és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.
+    refused_ledger_import_files_refused: 'Semmi sem lett importálva: minden fájl elutasításra
+      került. Minden fájlnál ott az ok.'
+    refused_ledger_import_own_account_required: Vannak regisztrált saját számláid,
+      ezért add meg, melyikhez tartozik ez a kivonat (own_account_id). A regisztrált
+      számlák az eredményben szerepelnek.
     refused_ledger_import_rows_invalid: A kivonatban vannak olyan sorok, amelyek nem
       érvényes pénzmozgások, ezért nem lett importálva.
     refused_ledger_own_account_register_validation: Egy saját bankszámla vagy annak

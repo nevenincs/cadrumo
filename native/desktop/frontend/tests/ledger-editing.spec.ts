@@ -24,7 +24,7 @@ import {
   type ChoiceLabels,
   type EditSubject,
 } from "../src/components/ledger/editing/editingModel";
-import type { LedgerInvoiceMatchMismatch } from "../src/shell/ledgerInvoiceContract";
+import type { LedgerInvoiceMatchMismatch } from "../src/shell/ledgerInvoiceReadContract";
 import type { StepReport } from "../src/shell/ledgerApply";
 import {
   EMPTY_STAGE,

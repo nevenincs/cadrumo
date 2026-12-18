@@ -1028,11 +1028,20 @@ application:
           su clave de operación del Modelo 349: la categoría por sí sola no distingue
           una entrega intracomunitaria ordinaria (clave E) de una entrega posterior
           a una importación exenta (clave M, o H mediante representante fiscal).'
+        invoice_number_already_recorded: 'Ya hay una factura con el número %{invoice_number}
+          de este emisor: %{invoice_id}. Un número es único dentro de su serie para
+          su emisor, sea cual sea la moneda o la fecha.'
         stated_total_mismatch: El total indicado, %{stated}, no es la suma de la base,
           la cuota y los recargos de la factura, que da %{expected}. Revisa la base,
           la cuota y el total tal como figuran en la factura.
         unsupported_iva_rate: 'El tipo de IVA %{iva_rate} no se reconoce; usa uno
           de: %{accepted}.'
+    document_detach:
+      errors:
+        document_not_attached: El documento %{attachment_id} no está registrado como
+          origen de la factura %{invoice_id}, así que no hay nada que quitar.
+        document_not_found: El documento %{attachment_id} no está guardado en este
+          perfil, así que no se puede quitar de la factura %{invoice_id}.
     figures_preview:
       finding:
         base_total_not_line_sum: La base total no coincide con la suma de los subtotales
@@ -1042,9 +1051,10 @@ application:
         iva_total_not_line_sum: El IVA total no coincide con la suma de las cuotas
           de las líneas.
         line_amount_negative: Un precio, un subtotal o una cuota de IVA no puede ser
-          negativo.
-        line_iva_mismatch: La cuota indicada, %{stated}, difiere en más de un céntimo
-          del subtotal por el tipo, %{expected}.
+          negativo. Registra un abono como invoice_class RECTIFICATIVA con importes
+          positivos y rectification_direction minoracion.
+        line_iva_mismatch: La cuota indicada, %{stated}, difiere del subtotal por
+          el tipo, %{expected}, en más de los %{tolerance} que permite su redondeo.
         line_iva_not_zero_for_nonnumeric: Una línea exenta o no sujeta no lleva cuota
           de IVA, pero esta indica %{stated}.
         line_quantity_not_positive: La cantidad debe ser mayor que cero.
@@ -1114,7 +1124,8 @@ application:
           recibiste la rectificativa, por lo que una factura emitida no la lleva.
         intra_community_spanish_identification: Una entrega intracomunitaria exenta
           no puede indicar un adquirente que compra con un NIF-IVA español.
-        invoice_class_undeclared: El registro no declara esa clase de factura.
+        invoice_class_undeclared: 'El registro no declara esa clase de factura. Usa
+          una de estas: {accepted}.'
         invoice_number_blank: El número de factura no puede quedar en blanco.
         iva_category_undeclared: El registro no declara esa categoría de IVA en esta
           fecha.
@@ -1147,8 +1158,8 @@ application:
           guardada: en una factura guardada puedes moverla, pero no añadirla ni quitarla.'
         operation_type_required: Esta categoría de IVA necesita una clave de operación
           del Modelo 349.
-        other_invoice_rule: El libro rechazaría esta factura por otra regla. Comprueba
-          sus datos con el documento.
+        other_invoice_rule: 'El libro rechazaría esta factura por otra regla, en {fields}:
+          {cause}'
         rectification_art_80_tres_attestation_not_allowed: Esa declaración corresponde
           a una rectificación por cliente en concurso.
         rectification_elected_period_outside_window: El periodo que elegiste queda
@@ -1598,6 +1609,8 @@ application:
         Una cuota a la Seguridad Social o un tributo no es la contraprestación de
         ninguna entrega ni servicio (LIVA art. 4.Uno), así que no lleva IVA ni llega
         al modelo 303. Si indicas una categoría de IVA, cuenta la tuya.'
+    own_account:
+      details_invalid: 'Los datos de la cuenta propia no son válidos: {faults}'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Su categoría de IVA lo
         marca como una factura errónea o anulada, así que no se declara.

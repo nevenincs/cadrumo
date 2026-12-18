@@ -54,7 +54,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
-    INVOICE_NUMBER_RECORDED_TRANSLATION,
+    INVOICE_NUMBER_RECORDED_LOCALE_KEY,
     InvoiceAddExecutionResult,
     InvoiceAddLine,
     InvoiceAddRequest,
@@ -203,7 +203,7 @@ async def _commit_invoice_add(
                 actor=actor,
             )
         except InvoiceValidationError as error:
-            if error.translated_message == INVOICE_NUMBER_RECORDED_TRANSLATION:
+            if error.translated_message == INVOICE_NUMBER_RECORDED_LOCALE_KEY:
                 recorded_id = (error.context or {}).get("invoice_id")
                 if not isinstance(recorded_id, str):
                     raise

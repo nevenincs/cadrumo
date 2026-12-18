@@ -1,10 +1,10 @@
 {
 "entries": {
 "cli.app.ledger.account.account_id_help": "L'identificador del compte propi, per exemple acc-01.",
-"cli.app.ledger.account.add_help": "Afegeix un compte del qual ets titular; introdueix-ne l'IBAN amb --secrets-stdin, --secrets-fd o la sol·licitud sense eco.",
+"cli.app.ledger.account.add_help": "Afegeix un compte del qual ets titular; si té IBAN, introdueix-lo amb --secrets-stdin, --secrets-fd o la sol·licitud sense eco.",
 "cli.app.ledger.account.close_help": "Tanca un compte propi en una data; es conserva per als moviments que l'utilitzen.",
 "cli.app.ledger.account.closed_on_help": "Data de tancament del compte (AAAA-MM-DD).",
-"cli.app.ledger.account.currency_help": "Moneda ISO 4217 del compte; EUR si s'omet.",
+"cli.app.ledger.account.currency_help": "Moneda ISO 4217 del compte; obligatòria en afegir-lo, perquè el país de l'IBAN no la indica.",
 "cli.app.ledger.account.designate_help": "Designa un compte propi per al càrrec o la devolució, per a un model o per a tots.",
 "cli.app.ledger.account.group_help": "Configura els teus comptes bancaris propis i designa'ls per a càrrecs i devolucions de models.",
 "cli.app.ledger.account.holding_help": "Si n'ets titular únic (`titular`) o cotitular (`cotitular`).",
@@ -237,6 +237,8 @@
 "cli.app.ledger.invoice.attach_document_help": "Desa el document d'una factura (el PDF o la factura electrònica) amb ella.",
 "cli.app.ledger.invoice.attach_document_source_help": "Ruta del fitxer del document.",
 "cli.app.ledger.invoice.country_code_help": "Codi de país ISO 3166-1 alfa-2 de la contrapart. Obligatori: determina l'encaminament de totes dues informatives, per això mai no es dóna per suposat.",
+"cli.app.ledger.invoice.detach_document_attachment_help": "Adreça de contingut del document, tal com apareix a la factura o com es va retornar en adjuntar-lo.",
+"cli.app.ledger.invoice.detach_document_help": "Deixa de desar un document com a origen d'una factura. El document continua desat.",
 "cli.app.ledger.invoice.document_received_on_help": "Data en què vas rebre la factura rectificativa (ISO AAAA-MM-DD). Només s'aplica a una factura rebuda i no pot ser anterior a la data d'expedició.",
 "cli.app.ledger.invoice.duplicate_help": "Respon quina factura desada pot ser ja un document, sense escriure res.",
 "cli.app.ledger.invoice.duplicate_invalid": "El tipus de factura i les dades del document han de tenir la forma esperada.",
@@ -1821,7 +1823,7 @@
 "cli.ledger.account.prompts.bank_address": "Adreça del banc: ",
 "cli.ledger.account.prompts.bank_city": "Ciutat del banc: ",
 "cli.ledger.account.prompts.bank_name": "Nom del banc: ",
-"cli.ledger.account.prompts.iban": "IBAN: ",
+"cli.ledger.account.prompts.iban_optional": "IBAN (deixa-ho en blanc si el compte no en té): ",
 "cli.ledger.account.prompts.swift_bic": "SWIFT-BIC: ",
 "cli.ledger.account.unchanged": "Sense canvis: el registre ja tenia aquests valors.",
 "cli.ledger.actividad_asset.plan_minimum": "Amortització mínima",
@@ -2012,7 +2014,7 @@
 "cli.ledger.exclude.yes_help": "Confirma la decisió d'exclusió revisada.",
 "cli.ledger.export.every_period_help": "Exporta cada exercici dels teus registres, un any cada vegada, en lloc d'un sol període.",
 "cli.ledger.export.format_help": "Format de serialització d'exportació",
-"cli.ledger.export.help": "Exportar moviments canònics dels teus registres des del perfil actiu",
+"cli.ledger.export.help": "Exportar els moviments dels teus registres des del perfil actiu, amb el compte propi de cada un pel seu nom. Un text que comenci per =, +, - o @ s'escriu amb un apòstrof al davant perquè un full de càlcul no el llegeixi com a fórmula; treu aquest apòstrof per recuperar el text original (per exemple, la descripció - surt com '-).",
 "cli.ledger.export.include_inactive_help": "Incloure moviments arxivats i apartats",
 "cli.ledger.export.output_help": "Camí on escriure el fitxer exportat dels teus registres",
 "cli.ledger.export.period_help": "Període de declaració com a testimoni AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Combina'l amb --year per triar l'any.",
@@ -2040,6 +2042,7 @@
 "cli.ledger.import.next_step.choose_reading_model": "Tria el model de lectura a l'aplicació d'escriptori, a Agent > Configuració de l'agent > Models per tasca > Extracció, i torna a importar l'extracte.",
 "cli.ledger.import.no_rows_imported": "No s'ha importat cap entrada: l'arxiu s'ha analitzat però no contenia files de dades. Un CSV bancari ha de tenir una fila de capçalera amb una columna de data, import i descripció seguida d'almenys una fila de dades.",
 "cli.ledger.import.no_rows_in_period": "No s'ha importat cap entrada: cap fila de l'arxiu té una data dins del període seleccionat.",
+"cli.ledger.import.own_account_required": "Indica amb --account el compte propi al qual pertany aquest extracte. Els comptes registrats són: {accounts}",
 "cli.ledger.import.period_help": "Importa només les files amb data valor (o data de càrrec) dins d'aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix --year.",
 "cli.ledger.import.provider_help": "Proveïdor del format de l'extracte.",
 "cli.ledger.import.statement_lines_invalid": "Extracte rebutjat: no s'ha importat res de {file}: {rows}. Un PDF no es pot corregir: importa aquest període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests moviments a mà al llibre de moviments.",
@@ -2548,5 +2551,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a2e04f026d8eeaa42d7bd9c14a3e49154f518dc707d03a337498398bb38483f4"
+"source_sha256": "9f82b99c51363ebbb21290162d100dd84a506b523bcd3cc8c17da8196ae32753"
 }

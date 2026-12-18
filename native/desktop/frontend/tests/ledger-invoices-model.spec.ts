@@ -9,8 +9,8 @@ import { readLocaleDecimal } from "../src/shared/numbers";
 import type {
   InvoiceFiguresPreviewWindowRequest,
   InvoiceFiguresPreviewResult,
-  InvoiceViewProjection,
 } from "../src/shell/ledgerInvoiceContract";
+import type { InvoiceViewProjection } from "../src/shell/ledgerInvoiceReadContract";
 import type { CatalogueInvoiceSnapshot } from "../src/shell/ledgerInvoiceContract";
 import {
   InvoicePreviewSession,

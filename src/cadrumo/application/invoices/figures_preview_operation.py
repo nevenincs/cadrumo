@@ -50,6 +50,7 @@ from ...domain.invoices.figures import (
     dated_rate_slots,
     rate_refusal_finding,
 )
+from ...domain.invoices.models import Invoice
 from ...domain.iva.errors import IvaRateNotFoundError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -73,6 +74,7 @@ from .figures_preview_contracts import (
     INVALID_INVOICE_REFUSAL,
     INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID,
     InvoiceFiguresPreviewExecutionResult,
+    InvoiceFiguresPreviewFxConversion,
     InvoiceFiguresPreviewLine,
     InvoiceFiguresPreviewOnDateSource,
     InvoiceFiguresPreviewRequest,
@@ -94,6 +96,7 @@ from .figures_preview_rule_findings import (
     Verdict,
     draft_rule_findings,
     other_rule_finding,
+    refusal_cause_words,
     rule_finding_of,
     with_refusing_rule,
 )
@@ -317,13 +320,24 @@ def _add_lines(
     return tuple(projected)
 
 
-def _validated_invoice_id(
+def _fx_conversion(invoice: Invoice) -> InvoiceFiguresPreviewFxConversion | None:
+    """Return the conversion stamp add would store, or ``None`` for a euro or unconverted draft."""
+    if invoice.fx_rate is None or invoice.fx_rate_date is None or invoice.fx_rate_source is None:
+        return None
+    return InvoiceFiguresPreviewFxConversion(
+        rate=PublicDecimal(decimal=format(invoice.fx_rate, "f")),
+        rate_date=invoice.fx_rate_date,
+        source=invoice.fx_rate_source,
+    )
+
+
+def _validated_invoice(
     request: InvoiceFiguresPreviewRequest,
     lines: tuple[InvoiceAddLine, ...],
     *,
     operation: PinnedAuthorityOperation,
     rate_provider: CatalogueInvoiceRateProviderPort,
-) -> str:
+) -> Invoice:
     """Run the add operation's own construction; nothing it returns is persisted."""
     if (
         request.kind is None
@@ -344,6 +358,7 @@ def _validated_invoice_id(
             "invoice_number": request.invoice_number,
             "issued_at": request.issued_at,
             "currency": request.currency,
+            "declared_fx_rate": request.declared_fx_rate,
             "notes": request.notes,
             "iva_category": request.iva_category,
             "operation_type": request.operation_type,
@@ -353,6 +368,10 @@ def _validated_invoice_id(
             "invoice_class": request.invoice_class,
             "series": request.series,
             "rectifies_invoice_number": request.rectifies_invoice_number,
+            "rectification_method": request.rectification_method,
+            "rectification_cause": request.rectification_cause,
+            "rectification_direction": request.rectification_direction,
+            "document_received_on": request.document_received_on,
             "recargo_amount": request.recargo_amount,
             "business_premises_lease": (
                 None if request.business_premises_lease is None else request.business_premises_lease.model_dump()
@@ -368,7 +387,7 @@ def _validated_invoice_id(
         authority_operation=operation,
         rate_provider=rate_provider,
     )
-    return invoice.invoice_id
+    return invoice
 
 
 def _refusal_code_of(error: ValidationError | InvoiceValidationError) -> RefusalCode | None:
@@ -405,17 +424,16 @@ def _verdict(
             if code is None:
                 raise InternalInvariantError("a complete invoice draft has an unknown figure and no finding")
             return Verdict(code)
-        return Verdict(
-            invoice_id=_validated_invoice_id(request, add_lines, operation=operation, rate_provider=rate_provider)
-        )
+        invoice = _validated_invoice(request, add_lines, operation=operation, rate_provider=rate_provider)
+        return Verdict(invoice_id=invoice.invoice_id, fx_conversion=_fx_conversion(invoice))
     except RegistryValidationError:
         # Caught first: it is a CoreValidationError, and corrupt authority must stay a failure.
         raise
     except (InvoiceValidationError, ValidationError) as refused:
         code = _refusal_code_of(refused) or _first_refusal_code(findings) or INVALID_INVOICE_REFUSAL
         return Verdict(code, refused_by=rule_finding_of(refused))
-    except CoreValidationError:
-        return Verdict(INVALID_INVOICE_REFUSAL, refused_by=other_rule_finding())
+    except CoreValidationError as refused:
+        return Verdict(INVALID_INVOICE_REFUSAL, refused_by=other_rule_finding(cause=refusal_cause_words(refused)))
     except DecimalException:
         return Verdict(FigureFindingCode.FIGURE_OUT_OF_RANGE)
 
@@ -467,7 +485,7 @@ def _with_other_rule_finding(
     every_finding: tuple[FigureFinding, ...],
 ) -> tuple[LocatedRuleFinding, ...]:
     if verdict.refusal_code is not None and not rule_findings and _first_refusal_code(every_finding) is None:
-        return (LocatedRuleFinding(other_rule_finding()),)
+        return (LocatedRuleFinding(verdict.refused_by or other_rule_finding(cause=str(verdict.refusal_code))),)
     return rule_findings
 
 
@@ -535,6 +553,7 @@ def _preview_invoice_figures(
         invoice_id=verdict.invoice_id,
         rule_findings=tuple(project_rule_finding(item) for item in rule_findings),
         verdict_scope="whole_draft" if request.stored is None else "correction_facts",
+        fx_conversion=verdict.fx_conversion,
     )
 
 

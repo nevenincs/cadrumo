@@ -55,6 +55,7 @@ from ..catalogue_add_operation import (
 )
 from ..catalogue_creation_ports import CatalogueCreationPorts
 from ..tests.catalogue_creation_fakes import in_memory_catalogue_creation_ports
+from .figures_preview_support import preview_line
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -848,3 +849,133 @@ def test_an_issued_used_goods_margin_invoice_is_stored_under_its_stated_category
     (stored,) = ports.invoice_repository.load().values()
     assert stored.iva_category == IvaCategory("special_regime_used_goods")
     assert (stored.base_total, stored.iva_total) == (Decimal("1500.00"), Decimal("0.00"))
+
+
+def test_a_created_receipt_names_the_stored_invoice_at_its_top_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    context, ports = _execute_add(_request(), monkeypatch)
+
+    assert context.operands.value is not None
+    result = context.operands.value.result
+    assert result.outcome == "created"
+    (stored,) = ports.invoice_repository.load().values()
+    assert result.invoice is not None
+    assert result.invoice_id == result.invoice.invoice_id == stored.invoice_id
+
+
+def test_the_lines_a_preview_was_asked_about_are_accepted_by_add_with_their_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    preview_lines = (
+        preview_line("first", subtotal="100.00", iva_amount="21.00"),
+        preview_line("second", subtotal="100.00", iva_amount="21.00"),
+    )
+    lines = tuple(InvoiceAddLine.model_validate_json(line.model_dump_json(exclude_none=True)) for line in preview_lines)
+    assert tuple(line.key for line in lines) == ("first", "second")
+
+    context, ports = _execute_add(_request(taxable_base=None, iva_rate=None, lines=lines), monkeypatch)
+
+    assert context.operands.value is not None
+    assert context.operands.value.result.outcome == "created"
+    (stored,) = ports.invoice_repository.load().values()
+    assert len(stored.lines) == 2
+
+
+def test_an_add_line_without_a_key_is_still_accepted() -> None:
+    line = InvoiceAddLine(
+        description="Service",
+        quantity=PublicDecimal(decimal="1"),
+        unit_price=PublicDecimal(decimal="100.00"),
+        subtotal=PublicDecimal(decimal="100.00"),
+        iva_rate="RATE_21",
+        iva_amount=PublicDecimal(decimal="21.00"),
+    )
+    assert line.key is None
+
+
+@pytest.mark.parametrize("key", ["", "k" * 129])
+def test_a_line_key_keeps_the_previews_length_bounds(key: str) -> None:
+    with pytest.raises(ValidationError):
+        InvoiceAddLine.model_validate_json(preview_line(key, subtotal="100.00", iva_amount="21.00").model_dump_json())
+
+
+def test_two_lines_may_not_share_a_key() -> None:
+    lines = tuple(
+        InvoiceAddLine.model_validate_json(
+            preview_line("same", subtotal="100.00", iva_amount="21.00").model_dump_json(exclude_none=True)
+        )
+        for _ in range(2)
+    )
+    with pytest.raises(ValidationError, match="line keys must be unique"):
+        _request(taxable_base=None, iva_rate=None, lines=lines)
+
+
+def _add_in_turn(
+    payloads: tuple[InvoiceAddRequest, ...], monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[_Context], CatalogueCreationPorts]:
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
+    ports = in_memory_catalogue_creation_ports()
+
+    def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> CatalogueCreationPorts:
+        assert bucket_id == str(_PROFILE)
+        return ports
+
+    contexts: list[_Context] = []
+    with private_authority_lease() as authority_operation:
+        for payload in payloads:
+            context = _Context(authority_operation)
+            asyncio.run(
+                InvoiceAddExecutor(factory).execute(
+                    OperationRequest[InvoiceAddRequest](
+                        definition_id=INVOICE_ADD_OPERATION_DEFINITION_ID,
+                        subject_ref=profile_operation_subject(str(_PROFILE)),
+                        payload=payload,
+                    ),
+                    context,
+                )
+            )
+            contexts.append(context)
+    return contexts, ports
+
+
+def test_the_same_supplier_and_number_in_another_currency_is_refused_naming_the_first_invoice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RD 1619/2012 art. 6.1.a: a number is unique within its series for its issuer, whatever the currency."""
+    euros = _request(invoice_number="N-1")
+    dollars = _request(invoice_number="n 1", currency="USD", declared_fx_rate=PublicDecimal(decimal="0.9250"))
+
+    (first, second), ports = _add_in_turn((euros, dollars), monkeypatch)
+
+    assert first.operands.value is not None
+    created = first.operands.value.result.invoice
+    assert created is not None
+    assert second.operands.value is not None
+    refused = second.operands.value.result
+    assert (refused.outcome, refused.validation_code) == ("validation_error", "invoice_number_already_recorded")
+    assert refused.invoice_id == created.invoice_id
+    assert refused.refusal_fields == ("invoice_number",)
+    assert refused.refusal_words is not None
+    assert second.events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
+    assert len(ports.invoice_repository.load()) == 1
+
+
+def test_another_supplier_with_the_same_number_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    first = _request(invoice_number="N-1")
+    other = _request(
+        invoice_number="N-1", counterparty_name="Other synthetic supplier", counterparty_tax_id="B00015016"
+    )
+
+    (_, second), ports = _add_in_turn((first, other), monkeypatch)
+
+    assert second.operands.value is not None
+    assert second.operands.value.result.outcome == "created"
+    assert len(ports.invoice_repository.load()) == 2
+
+
+def test_the_identical_invoice_added_twice_keeps_its_own_duplicate_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    (_, second), ports = _add_in_turn((_request(), _request()), monkeypatch)
+
+    assert second.operands.value is not None
+    assert second.operands.value.result.validation_code == "duplicate_invoice"
+    assert len(ports.invoice_repository.load()) == 1

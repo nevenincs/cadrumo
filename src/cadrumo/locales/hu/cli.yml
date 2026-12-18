@@ -3,12 +3,14 @@ cli:
     ledger:
       account:
         account_id_help: A saját számla azonosítója, például acc-01.
-        add_help: Adj hozzá egy számlát, amelynek tulajdonosa vagy; az IBAN-t a --secrets-stdin,
-          a --secrets-fd vagy a visszhang nélküli bekérés útján add meg.
+        add_help: Adj hozzá egy számlát, amelynek tulajdonosa vagy; ha van IBAN-ja,
+          a --secrets-stdin, a --secrets-fd vagy a visszhang nélküli bekérés útján
+          add meg.
         close_help: Zárj le egy saját számlát egy adott napon; a rá hivatkozó tételek
           miatt megmarad a nyilvántartásban.
         closed_on_help: A számla megszüntetésének dátuma (ÉÉÉÉ-HH-NN).
-        currency_help: A számla ISO 4217 pénzneme; megadás nélkül EUR.
+        currency_help: A számla ISO 4217 pénzneme; hozzáadáskor kötelező, mert az
+          IBAN országa nem mutatja meg.
         designate_help: Jelölj ki egy saját számlát terhelésre vagy visszatérítésre,
           egy modellhez vagy mindegyikhez.
         group_help: Állítsd be a saját bankszámláidat, és jelöld ki őket a modellek
@@ -470,6 +472,10 @@ cli:
         attach_document_source_help: A dokumentumfájl elérési útja.
         country_code_help: 'Az ügyfél ISO 3166-1 alfa-2 országkódja. Kötelező: mindkét
           adatszolgáltatás útválasztását meghatározza, ezért soha nem feltételezzük.'
+        detach_document_attachment_help: A dokumentum tartalmi címe, ahogy a számlán
+          megjelenik, vagy ahogy a csatoláskor visszakaptad.
+        detach_document_help: Megszünteti, hogy egy dokumentum egy számla forrása
+          legyen. Maga a dokumentum tárolva marad.
         document_received_on_help: Az a nap, amikor megkaptad a helyesbítő számlát
           (ISO ÉÉÉÉ-HH-NN). Csak beérkezett számlára érvényes, és nem lehet korábbi
           a kiállítás dátumánál.
@@ -3699,7 +3705,7 @@ cli:
         bank_address: 'Bank címe: '
         bank_city: 'Bank városa: '
         bank_name: 'Bank neve: '
-        iban: 'IBAN: '
+        iban_optional: 'IBAN (hagyd üresen, ha a számlának nincs): '
         swift_bic: 'SWIFT-BIC: '
       unchanged: 'Nincs változás: a nyilvántartás már ezeket az értékeket tartalmazta.'
     actividad_asset:
@@ -4098,7 +4104,10 @@ cli:
       every_period_help: Minden bevallási év exportálása a nyilvántartásból, évenként,
         egyetlen időszak helyett.
       format_help: Exportálási sorosítási formátum.
-      help: Kanonikus nyilvántartási sorok exportálása az aktív profilból.
+      help: A nyilvántartásod mozgásainak exportálása az aktív profilból, mindegyiknél
+        a saját számla nevével. A =, +, - vagy @ jellel kezdődő szöveg elé aposztróf
+        kerül, hogy a táblázatkezelő ne olvassa képletként; töröld ezt az aposztrófot
+        az eredeti szöveghez (például a - leírás '-ként íródik).
       include_inactive_help: Archivált és elrejtett tranzakciók bevonása.
       output_help: Az exportált nyilvántartási fájl elérési útja.
       period_help: 'Bevallási időszak AEAT tokenként: 1T-4T (negyedévek), 0A (éves),
@@ -4160,6 +4169,8 @@ cli:
         (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.'
       no_rows_in_period: 'Nem importáltál bejegyzést: a fájl egyik sorának dátuma
         sem esik a kiválasztott időszakba.'
+      own_account_required: 'Add meg a --account kapcsolóval, melyik saját számlához
+        tartozik ez a kivonat. A nyilvántartott számlák: {accounts}'
       period_help: 'Csak azokat a sorokat importálja, amelyek értéknapja (vagy könyvelési
         napja) ebbe az AEAT-időszakba esik: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok).
         A --year megadása kötelező.'

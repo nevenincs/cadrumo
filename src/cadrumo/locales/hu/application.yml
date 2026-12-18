@@ -1015,11 +1015,20 @@ application:
           különbözteti meg a szokásos Közösségen belüli értékesítést (E kulcs) az
           adómentes importot követő értékesítéstől (M kulcs, illetve H pénzügyi képviselő
           esetén).'
+        invoice_number_already_recorded: 'Már van számla ezzel a számmal (%{invoice_number})
+          ettől a kiállítótól: %{invoice_id}. Egy szám a sorozatán belül egyedi a
+          kiállítójánál, a pénznemtől és a dátumtól függetlenül.'
         stated_total_mismatch: A megadott végösszeg (%{stated}) nem a számla adóalapjának,
           ÁFA-összegének és pótdíjainak összege, amely %{expected}. Ellenőrizd az
           adóalapot, az ÁFA-összeget és a végösszeget úgy, ahogy a számlán szerepelnek.
         unsupported_iva_rate: 'A(z) %{iva_rate} IVA-kulcs nem ismert; használd az
           alábbiak egyikét: %{accepted}.'
+    document_detach:
+      errors:
+        document_not_attached: A(z) %{attachment_id} dokumentum nincs a(z) %{invoice_id}
+          számla forrásaként nyilvántartva, így nincs mit eltávolítani.
+        document_not_found: A(z) %{attachment_id} dokumentum nincs tárolva ebben a
+          profilban, ezért nem távolítható el a(z) %{invoice_id} számláról.
     figures_preview:
       finding:
         base_total_not_line_sum: Az alapösszeg nem egyezik a sorok részösszegeinek
@@ -1031,8 +1040,10 @@ application:
         iva_total_not_line_sum: Az áfa összesen nem egyezik a sorok áfa-összegeinek
           összegével.
         line_amount_negative: Az ár, a részösszeg és az áfa összege nem lehet negatív.
-        line_iva_mismatch: A megadott áfa-összeg (%{stated}) több mint egy centtel
-          eltér a részösszeg és a kulcs szorzatától (%{expected}).
+          A jóváírást invoice_class RECTIFICATIVA számlaként rögzítsd, pozitív összegekkel
+          és rectification_direction minoracion értékkel.
+        line_iva_mismatch: A megadott áfa-összeg (%{stated}) a kerekítés által megengedett
+          %{tolerance} értéknél jobban eltér a részösszeg és a kulcs szorzatától (%{expected}).
         line_iva_not_zero_for_nonnumeric: A mentes vagy az áfa hatályán kívüli sor
           nem tartalmaz áfát, de ezen %{stated} szerepel.
         line_quantity_not_positive: A mennyiségnek nullánál nagyobbnak kell lennie.
@@ -1102,7 +1113,8 @@ application:
           kaptad meg a helyesbítést, ezért kiállított számlán nem szerepel.
         intra_community_spanish_identification: Mentes Közösségen belüli értékesítés
           nem nevezhet meg spanyol IVA-számmal vásárló partnert.
-        invoice_class_undeclared: A nyilvántartás nem ismer ilyen számlaosztályt.
+        invoice_class_undeclared: 'A nyilvántartás nem ismer ilyen számlaosztályt.
+          Ezek közül választhatsz: {accepted}.'
         invoice_number_blank: A számla sorszáma nem maradhat üresen.
         iva_category_undeclared: A nyilvántartás ezen a napon nem ismer ilyen IVA-kategóriát.
         lease_only_on_issued: Üzlethelyiség-bérletet csak kiállított számla rögzít.
@@ -1131,8 +1143,8 @@ application:
           tárolt számlán áthelyezheted, de nem adhatod hozzá és nem veheted el.'
         operation_type_required: Ehhez az IVA-kategóriához kell a Modelo 349 műveleti
           kódja.
-        other_invoice_rule: A főkönyv egy másik szabály miatt elutasítaná ezt a számlát.
-          Ellenőrizd az adatait a bizonylat alapján.
+        other_invoice_rule: 'A főkönyv egy másik szabály miatt elutasítaná ezt a számlát,
+          itt: {fields}: {cause}'
         rectification_art_80_tres_attestation_not_allowed: Ez a nyilatkozat a fizetésképtelenné
           vált vevő miatti helyesbítéshez tartozik.
         rectification_elected_period_outside_window: A választott időszak kívül esik
@@ -1580,6 +1592,8 @@ application:
         vagy szolgáltatásnak (LIVA 4.Uno cikk), ezért nem terheli IVA, és nem kerül
         a 303-as modell egyik mezőjébe sem. Ha megadsz egy IVA-kategóriát, a tiéd
         számít.'
+    own_account:
+      details_invalid: 'A saját számla adatai nem érvényesek: {faults}'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Az IVA-kategóriája hibás
         vagy érvénytelenített számlaként jelöli, így nem kerül bevallásra.

@@ -163,7 +163,7 @@ def _execute_batch(
         run = run_evidence_batch(
             bucket_id=str(payload.profile_id),
             sources=payload.sources,
-            source_directory=Path(payload.source_directory),
+            source_directory=None if payload.source_directory is None else Path(payload.source_directory),
             direction=payload.direction,
             evidence_ports=ports.evidence,
             extraction_ports=ports.extraction,

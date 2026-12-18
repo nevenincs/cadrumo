@@ -1883,6 +1883,11 @@ errors:
       in a form this command could not read, so nothing was taken from the document.
       Nothing was saved; run the command again, and if it keeps happening the reader
       model is the thing to change.
+    refused_ledger_import_files_refused: 'Nothing was imported: every file was refused.
+      Each file says why.'
+    refused_ledger_import_own_account_required: You have own accounts registered,
+      so name the one this statement belongs to (own_account_id). The registered accounts
+      are listed in the result.
     refused_ledger_import_rows_invalid: The statement has rows that are not valid
       movements, so it was not imported.
     refused_ledger_own_account_register_validation: An own bank account or its designation

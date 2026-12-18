@@ -9,7 +9,7 @@ from uuid import UUID
 from cadrumo.application.invoices.catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
-    INVOICE_NUMBER_RECORDED_TRANSLATION,
+    INVOICE_NUMBER_RECORDED_LOCALE_KEY,
     InvoiceAddBusinessPremisesLease,
     InvoiceAddLine,
     InvoiceAddRequest,
@@ -30,7 +30,7 @@ _DUPLICATE_INVOICE_TRANSLATION = "application.invoices.creation.errors.duplicate
 _INVALID_INVOICE_TRANSLATION = "errors.refused.refused_cli_validation_boundary"
 _TRANSLATION_BY_VALIDATION_CODE = {
     "duplicate_invoice": _DUPLICATE_INVOICE_TRANSLATION,
-    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_TRANSLATION,
+    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_LOCALE_KEY,
 }
 
 

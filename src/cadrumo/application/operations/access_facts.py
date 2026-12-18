@@ -204,6 +204,9 @@ _LOCAL_READS: Final = (
 _NETWORK_READS: Final = (
     # The probe browses once to the tax agency's public landing page and reads its answer.
     "diagnostics.connectivity.probe",
+    # The extraction call reads a stored document through the reader at its
+    # endpoint setting, which can name another host, and keeps nothing.
+    "ledger.evidence.extract",
 )
 
 _LOCAL_WRITES: Final = (
@@ -393,7 +396,6 @@ _NETWORK_WRITES: Final = (
     "ledger.evidence.batch",
     # Confirmation creates the invoice, which may need an exchange rate.
     "ledger.evidence.confirm",
-    "ledger.evidence.extract",
     "ledger.import",
     "ledger.import-stream",
     "ledger.invoice.add",

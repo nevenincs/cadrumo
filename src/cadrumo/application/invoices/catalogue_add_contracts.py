@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -34,7 +34,34 @@ from .catalogue_read_projection import CatalogueInvoiceSnapshot
 
 INVOICE_ADD_OPERATION_DEFINITION_ID = "ledger.invoice.add"
 INVOICE_ADD_VALIDATION_REFUSAL_CODE = "REFUSED_INVOICE_ADD_VALIDATION"
+
+INVOICE_NUMBER_RECORDED_LOCALE_KEY = "application.invoices.creation.errors.invoice_number_already_recorded"
+"""The words of the refusal for a number this issuer already used, whatever the currency or date."""
+
+type InvoiceAddValidationCode = Literal["invalid_invoice", "duplicate_invoice", "invoice_number_already_recorded"]
+"""Why an add was refused as a validation outcome; the last two name the stored invoice they met."""
+
+
+def validation_refusal_names_stored_invoice(code: InvoiceAddValidationCode | None) -> bool:
+    """Whether a refusal with ``code`` carries the id of the stored invoice it met."""
+    return code == "duplicate_invoice" or code == "invoice_number_already_recorded"
+
+
 INVOICE_LINE_DESCRIPTION_MAX_LENGTH = 4096
+
+DeclaredFxRate = Annotated[
+    PublicDecimal | None,
+    Field(
+        description=(
+            "Euros per one unit of currency, stated by the person, for example the rate the invoice prints. "
+            "Omitted, the rate is the European Central Bank euro reference rate for the devengo date (the "
+            "operation date, else the issue date), or the last one published before it: the official rate "
+            "(Ley 46/1998 art. 36) that LIVA art. 79.Once and RD 1619/2012 art. 12 apply. The reply's fx_rate, "
+            "fx_rate_date and fx_rate_source (ecb_reference or operator_declared) state the rate used."
+        )
+    ),
+]
+"""The one wire definition of a stated exchange rate, shared by add, update and preview."""
 
 
 class InvoiceAddValidationRefusedError(CadrumoError):
@@ -51,6 +78,7 @@ class InvoiceAddLine(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
+    key: str | None = Field(default=None, min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=INVOICE_LINE_DESCRIPTION_MAX_LENGTH)
     quantity: PublicDecimal
     unit_price: PublicDecimal
@@ -194,10 +222,25 @@ class InvoiceAddRequest(BaseModel):
     iva_rate: PublicDecimal | None = None
     currency: IsoCurrencyCodeText
     notes: str = ""
-    iva_category: str | None = Field(default=None, min_length=1, max_length=128)
+    iva_category: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description=(
+            "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary "
+            "member of this operation's describe reply."
+        ),
+    )
     operation_type: IntracomOperationType | None = None
     operation_date: date | None = None
-    retention_rate: PublicDecimal | None = None
+    retention_rate: PublicDecimal | None = Field(
+        default=None,
+        description=(
+            "The IRPF retención as a fraction of the base, never a percentage: 0.15 means 15 %. "
+            "It lies between 0 and 1, needs retention_amount stated with it, and retention_amount "
+            "equals the base times this fraction within one cent."
+        ),
+    )
     retention_amount: PublicDecimal | None = None
     invoice_class: str | None = Field(default=None, min_length=1, max_length=64)
     series: str | None = None
@@ -232,12 +275,19 @@ class InvoiceAddRequest(BaseModel):
     lines: tuple[InvoiceAddLine, ...] = ()
     #: The euro value of one unit of ``currency`` the operator states was in
     #: force at the invoice date; it wins over the published rate.
-    declared_fx_rate: PublicDecimal | None = None
+    declared_fx_rate: DeclaredFxRate = None
     #: The cuota the invoice prints for ``taxable_base`` at ``iva_rate``
     #: (RD 1619/2012 art. 6.1.j); kept as printed within a cent of base x rate.
     iva_amount: PublicDecimal | None = None
     #: The total the invoice prints, a check on the figures the record keeps.
     total: PublicDecimal | None = None
+
+    @model_validator(mode="after")
+    def _line_keys_unique(self) -> InvoiceAddRequest:
+        keys = [line.key for line in self.lines if line.key is not None]
+        if len(set(keys)) != len(keys):
+            raise ValueError("invoice line keys must be unique")
+        return self
 
     @model_validator(mode="after")
     def _line_input_shape(self) -> InvoiceAddRequest:
@@ -262,7 +312,7 @@ class InvoiceAddResult(BaseModel):
     bucket_event_ids: tuple[str, ...] = Field(default=(), max_length=1)
     euro_value_pending: bool = False
     simplificada_tax_id_advisory_required: bool = False
-    validation_code: Literal["invalid_invoice", "duplicate_invoice"] | None = None
+    validation_code: InvoiceAddValidationCode | None = None
     #: The finished sentence a frontend shows for a refusal, worded by the
     #: operation error detail's rules, and the language it is in.
     refusal_words: str | None = Field(default=None, min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)
@@ -284,7 +334,7 @@ class InvoiceAddResult(BaseModel):
         cls,
         profile_id: UUID,
         *,
-        code: Literal["invalid_invoice", "duplicate_invoice"],
+        code: InvoiceAddValidationCode,
         invoice_id: str | None = None,
         words: tuple[str, OutputLanguage] | None = None,
         fields: tuple[str, ...] = (),
@@ -315,6 +365,7 @@ class InvoiceAddResult(BaseModel):
             outcome="created",
             profile_id=profile_id,
             invoice=invoice,
+            invoice_id=invoice.invoice_id,
             bucket_event_ids=bucket_event_ids,
             euro_value_pending=euro_value_pending,
             simplificada_tax_id_advisory_required=simplificada_tax_id_advisory_required,
@@ -353,7 +404,7 @@ def _require_created_invoice_result(result: InvoiceAddResult) -> None:
         or result.invoice.bucket_id is None
         or result.invoice.bucket_id != str(result.profile_id)
         or len(result.bucket_event_ids) != 1
-        or result.invoice_id is not None
+        or result.invoice_id != result.invoice.invoice_id
         or result.validation_code is not None
         or result.refusal_words is not None
         or result.refusal_words_language is not None
@@ -369,7 +420,7 @@ def _require_invoice_validation_refusal(result: InvoiceAddResult) -> None:
         or result.euro_value_pending
         or result.simplificada_tax_id_advisory_required
         or result.validation_code is None
-        or (result.validation_code == "duplicate_invoice") != (result.invoice_id is not None)
+        or validation_refusal_names_stored_invoice(result.validation_code) != (result.invoice_id is not None)
         or (result.refusal_words is None) != (result.refusal_words_language is None)
     ):
         raise ValueError("invoice validation refusal detail is incomplete")
@@ -408,11 +459,14 @@ __all__ = [
     "INVOICE_ADD_OPERATION_DEFINITION_ID",
     "INVOICE_ADD_VALIDATION_REFUSAL_CODE",
     "INVOICE_LINE_DESCRIPTION_MAX_LENGTH",
+    "INVOICE_NUMBER_RECORDED_LOCALE_KEY",
     "InvoiceAddBusinessPremisesLease",
     "InvoiceAddExecutionResult",
     "InvoiceAddLine",
     "InvoiceAddRequest",
     "InvoiceAddResult",
+    "InvoiceAddValidationCode",
     "InvoiceAddValidationRefusedError",
     "project_invoice_add_result",
+    "validation_refusal_names_stored_invoice",
 ]

@@ -13,7 +13,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -57,6 +57,16 @@ class InvoiceDocumentDetachRefusalReason(StrEnum):
     NOT_ATTACHED = "not_attached"
 
 
+_REFUSAL_LOCALE_KEYS: Final[dict[InvoiceDocumentDetachRefusalReason, str]] = {
+    InvoiceDocumentDetachRefusalReason.DOCUMENT_NOT_FOUND: (
+        "application.invoices.document_detach.errors.document_not_found"
+    ),
+    InvoiceDocumentDetachRefusalReason.NOT_ATTACHED: (
+        "application.invoices.document_detach.errors.document_not_attached"
+    ),
+}
+
+
 class InvoiceDocumentDetachRefusedError(InvoiceError):
     """The named document is not kept, or is not recorded as that invoice's source."""
 
@@ -71,14 +81,7 @@ class InvoiceDocumentDetachRefusedError(InvoiceError):
         self.reason = reason
         self.invoice_id = invoice_id
         self.attachment_id = attachment_id
-        key = {
-            InvoiceDocumentDetachRefusalReason.DOCUMENT_NOT_FOUND: (
-                "application.invoices.document_detach.errors.document_not_found"
-            ),
-            InvoiceDocumentDetachRefusalReason.NOT_ATTACHED: (
-                "application.invoices.document_detach.errors.document_not_attached"
-            ),
-        }[reason]
+        key = _REFUSAL_LOCALE_KEYS[reason]
         super().__init__(translated_message=key, context={"invoice_id": invoice_id, "attachment_id": attachment_id})
 
 

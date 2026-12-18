@@ -1,10 +1,10 @@
 {
 "entries": {
 "cli.app.ledger.account.account_id_help": "A saját számla azonosítója, például acc-01.",
-"cli.app.ledger.account.add_help": "Adj hozzá egy számlát, amelynek tulajdonosa vagy; az IBAN-t a --secrets-stdin, a --secrets-fd vagy a visszhang nélküli bekérés útján add meg.",
+"cli.app.ledger.account.add_help": "Adj hozzá egy számlát, amelynek tulajdonosa vagy; ha van IBAN-ja, a --secrets-stdin, a --secrets-fd vagy a visszhang nélküli bekérés útján add meg.",
 "cli.app.ledger.account.close_help": "Zárj le egy saját számlát egy adott napon; a rá hivatkozó tételek miatt megmarad a nyilvántartásban.",
 "cli.app.ledger.account.closed_on_help": "A számla megszüntetésének dátuma (ÉÉÉÉ-HH-NN).",
-"cli.app.ledger.account.currency_help": "A számla ISO 4217 pénzneme; megadás nélkül EUR.",
+"cli.app.ledger.account.currency_help": "A számla ISO 4217 pénzneme; hozzáadáskor kötelező, mert az IBAN országa nem mutatja meg.",
 "cli.app.ledger.account.designate_help": "Jelölj ki egy saját számlát terhelésre vagy visszatérítésre, egy modellhez vagy mindegyikhez.",
 "cli.app.ledger.account.group_help": "Állítsd be a saját bankszámláidat, és jelöld ki őket a modellek terheléseihez és visszatérítéseihez.",
 "cli.app.ledger.account.holding_help": "Egyedüli vagy társtulajdonosként vagy-e a számla tulajdonosa.",
@@ -237,6 +237,8 @@
 "cli.app.ledger.invoice.attach_document_help": "Egy számla dokumentumát (a PDF-et vagy az e-számlát) a számlával együtt tárolja.",
 "cli.app.ledger.invoice.attach_document_source_help": "A dokumentumfájl elérési útja.",
 "cli.app.ledger.invoice.country_code_help": "Az ügyfél ISO 3166-1 alfa-2 országkódja. Kötelező: mindkét adatszolgáltatás útválasztását meghatározza, ezért soha nem feltételezzük.",
+"cli.app.ledger.invoice.detach_document_attachment_help": "A dokumentum tartalmi címe, ahogy a számlán megjelenik, vagy ahogy a csatoláskor visszakaptad.",
+"cli.app.ledger.invoice.detach_document_help": "Megszünteti, hogy egy dokumentum egy számla forrása legyen. Maga a dokumentum tárolva marad.",
 "cli.app.ledger.invoice.document_received_on_help": "Az a nap, amikor megkaptad a helyesbítő számlát (ISO ÉÉÉÉ-HH-NN). Csak beérkezett számlára érvényes, és nem lehet korábbi a kiállítás dátumánál.",
 "cli.app.ledger.invoice.duplicate_help": "Megválaszolja, melyik tárolt számla lehet már a dokumentum, és nem ír semmit.",
 "cli.app.ledger.invoice.duplicate_invalid": "A számla típusának és a dokumentum adatainak a várt alakúnak kell lenniük.",
@@ -1821,7 +1823,7 @@
 "cli.ledger.account.prompts.bank_address": "Bank címe: ",
 "cli.ledger.account.prompts.bank_city": "Bank városa: ",
 "cli.ledger.account.prompts.bank_name": "Bank neve: ",
-"cli.ledger.account.prompts.iban": "IBAN: ",
+"cli.ledger.account.prompts.iban_optional": "IBAN (hagyd üresen, ha a számlának nincs): ",
 "cli.ledger.account.prompts.swift_bic": "SWIFT-BIC: ",
 "cli.ledger.account.unchanged": "Nincs változás: a nyilvántartás már ezeket az értékeket tartalmazta.",
 "cli.ledger.actividad_asset.plan_minimum": "Minimális értékcsökkenés",
@@ -2012,7 +2014,7 @@
 "cli.ledger.exclude.yes_help": "Erősítsd meg az átnézett-kizárt döntést.",
 "cli.ledger.export.every_period_help": "Minden bevallási év exportálása a nyilvántartásból, évenként, egyetlen időszak helyett.",
 "cli.ledger.export.format_help": "Exportálási sorosítási formátum.",
-"cli.ledger.export.help": "Kanonikus nyilvántartási sorok exportálása az aktív profilból.",
+"cli.ledger.export.help": "A nyilvántartásod mozgásainak exportálása az aktív profilból, mindegyiknél a saját számla nevével. A =, +, - vagy @ jellel kezdődő szöveg elé aposztróf kerül, hogy a táblázatkezelő ne olvassa képletként; töröld ezt az aposztrófot az eredeti szöveghez (például a - leírás '-ként íródik).",
 "cli.ledger.export.include_inactive_help": "Archivált és elrejtett tranzakciók bevonása.",
 "cli.ledger.export.output_help": "Az exportált nyilvántartási fájl elérési útja.",
 "cli.ledger.export.period_help": "Bevallási időszak AEAT tokenként: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok). A --year kapcsolóval add meg az évet.",
@@ -2040,6 +2042,7 @@
 "cli.ledger.import.next_step.choose_reading_model": "Válaszd ki az olvasómodellt az asztali alkalmazásban: Ügynök > Ügynök beállításai > Modellek feladatonként > Kinyerés, majd importáld újra a kivonatot.",
 "cli.ledger.import.no_rows_imported": "Nem importáltak bejegyzéseket: a fájl sikeresen elemzett, de nem tartalmazott adatsorokat. A banki CSV-nek fejlécsorral kell rendelkeznie (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.",
 "cli.ledger.import.no_rows_in_period": "Nem importáltál bejegyzést: a fájl egyik sorának dátuma sem esik a kiválasztott időszakba.",
+"cli.ledger.import.own_account_required": "Add meg a --account kapcsolóval, melyik saját számlához tartozik ez a kivonat. A nyilvántartott számlák: {accounts}",
 "cli.ledger.import.period_help": "Csak azokat a sorokat importálja, amelyek értéknapja (vagy könyvelési napja) ebbe az AEAT-időszakba esik: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok). A --year megadása kötelező.",
 "cli.ledger.import.provider_help": "Kivonatformátum-szolgáltató.",
 "cli.ledger.import.statement_lines_invalid": "Elutasított kivonat: a(z) {file} fájlból semmi sem lett importálva: {rows}. Egy PDF nem javítható: importáld ezt az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd fel ezeket a pénzmozgásokat kézzel a főkönyvben.",
@@ -2548,5 +2551,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cae2c317fe2d0d44a508588a245bb3531e74bf6183bcaad50283c66df120c4c7"
+"source_sha256": "ea41c194fc702d06cad3eeea6624e1adf43e9df34f4715c5d516bc34251a0e16"
 }

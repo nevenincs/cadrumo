@@ -925,6 +925,8 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Solo los documentos PDF, JPEG y PNG se pueden mostrar como página.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "El lector automático no ha podido funcionar, así que no se ha leído nada.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "El lector de documentos respondió en un formato que este comando no ha podido leer, así que no se ha tomado nada del documento. No se ha guardado nada; vuelve a ejecutar el comando y, si sigue ocurriendo, lo que hay que cambiar es el modelo lector.",
+"errors.refused.refused_ledger_import_files_refused": "No se ha importado nada: se han rechazado todos los archivos. Cada archivo indica por qué.",
+"errors.refused.refused_ledger_import_own_account_required": "Tienes cuentas propias registradas, así que indica a cuál pertenece este extracto (own_account_id). Las cuentas registradas se listan en el resultado.",
 "errors.refused.refused_ledger_import_rows_invalid": "El extracto tiene filas que no son movimientos válidos, así que no se ha importado.",
 "errors.refused.refused_ledger_own_account_register_validation": "Una cuenta bancaria propia o su designación no superó la validación.",
 "errors.refused.refused_ledger_write_invalid": "Este movimiento incumple una regla del libro, así que no se ha guardado nada. Corrígelo y vuelve a intentarlo.",
@@ -1126,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8fc3e6020b31e9c25286590e27b158c6ffe3a1bcf43c96553badb13882e76705"
+"source_sha256": "915843b659d6d350922df87b470f8827497f95b26545b037df5830e7c126551b"
 }

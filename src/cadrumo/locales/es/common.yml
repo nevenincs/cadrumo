@@ -1527,7 +1527,6 @@ desktop:
     ask_agent_held: Una tarea en segundo plano ya está clasificando este movimiento.
     ask_agent_none: 'No puedes preguntar por ninguno de los movimientos seleccionados:
       todos son de solo lectura o ya se están clasificando.'
-    authorise: Autorizar la lectura fuera de este ordenador
     call_failed: La petición no ha obtenido respuesta.
     call_unknown: La petición se ha enviado, pero no se sabe si ha surtido efecto.
     cancel: Cancelar
@@ -1543,11 +1542,6 @@ desktop:
       movement_not_found: El movimiento ya no está guardado
       timed_out: El modelo no ha respondido a tiempo
       unknown: 'Interrumpido: el resultado es desconocido'
-    consent_scope:
-      agent_session: Para esta sesión del agente
-      once: Para esta tarea
-      remembered: Hasta que lo retire
-    consent_scope_prompt: ¿Durante cuánto tiempo puede leer fuera de este ordenador?
     dismiss: Descartar
     empty: No hay tareas en segundo plano.
     failed: '{count} fallidos'
@@ -1559,10 +1553,8 @@ desktop:
     off_host: leídos fuera de este ordenador por {model}
     outcome:
       applied: 'Aplicadas: {applied}. Sin aplicar: {refused}.'
-      authorised: Autorizado. Volviendo a preguntar por los movimientos que lo necesitaban.
       cancelled: Cancelada.
       cancelling: 'Cancelando: primero termina el movimiento que se está consultando.'
-      consent_revoked: Consentimiento retirado.
       dismissed: Descartada. Sus propuestas no se han aplicado.
       enqueued: En cola.
       retried: Volviendo a preguntar por los movimientos fallidos.
@@ -1598,8 +1590,6 @@ desktop:
       queued: En espera
       running: En curso
       settled: Terminada
-    switch_local: Usar un modelo de este ordenador
-    switch_local_elsewhere: Elige un modelo de este ordenador en los ajustes del agente.
     waiting: 'En espera: hay otra tarea en curso, y esta empieza cuando termine.'
   browser:
     acquiring: Cadrumo está iniciando tu sesión. Haz clic o pulsa una tecla para tomar
@@ -2906,7 +2896,6 @@ desktop:
         paused: 'En pausa: el lector está ocupado'
         pending_review: Pendiente de tu revisión
         refused: No aceptado
-      cancel: Cancelar
       check: Comprobar
       check_failed: No se pudo comprobar el resultado ({code}). Sigue sin saberse.
         Pulsa Comprobar de nuevo.
@@ -2916,22 +2905,17 @@ desktop:
       choose_folder: Elegir una carpeta…
       choose_record: Elige un registro
       chosen: Documentos elegidos
-      close: Cerrar
       column:
         action: Acción
         captured: Recibido
         document: Documento
         field: Campo
         kind: Tipo
-        model: Modelo de lenguaje
         outcome: Resultado
-        provider: Leído por
         size: Tamaño
         source: Origen
-        stamp: Sello
         state: Estado
         value: Valor
-        when: Cuándo
       confirm: Confirmar como factura
       confirm_anyway: Confirmar igualmente
       confirm_heading: Confirmar como factura
@@ -7774,10 +7758,15 @@ mcp:
         envía para él. Un contrato cuyo payload nombra valores que su esquema no puede
         enumerar se describe con payload_vocabulary: para user-profile.patch, usa
         user-profile.view page_kind=questions para las respuestas guardadas, question_id,
-        ``prompts`` y ``choices``. La descripción por defecto omite el catálogo para
-        mantener pequeño el esquema. Para páginas de vocabulario opcionales define
-        vocabulary_limit (1–20) y luego vocabulary_cursor con next_cursor; las páginas
-        están limitadas en bytes. Mantén logical_generation sin cambios entre páginas'
+        ``prompts`` y ``choices``. Para una operación cuya solicitud tiene un campo
+        iva_category (alta y vista previa de factura, clasificar, actualización por
+        lotes), payload_vocabulary también enumera los tokens de categoría de IVA
+        con su significado en iva_categories, además de iva_category_paths, que indica
+        dónde está el campo; los tokens se paginan con vocabulary_limit y vocabulary_cursor.
+        La descripción por defecto omite el catálogo para mantener pequeño el esquema.
+        Para páginas de vocabulario opcionales define vocabulary_limit (1–20) y luego
+        vocabulary_cursor con next_cursor; las páginas están limitadas en bytes. Mantén
+        logical_generation sin cambios entre páginas'
       title: Describir una operación
     execute:
       description: 'Envía una operación registrada con la autoridad actual del perfil.
@@ -9552,6 +9541,25 @@ operation:
           description: Añade a mano una factura a tus registros.
           name: Añadir una factura
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros por cada unidad de la moneda de la factura, según
+                  lo indiques, por ejemplo el tipo que imprime la factura. Si lo omites,
+                  se usa el tipo de referencia del euro del Banco Central Europeo
+                  de la fecha de devengo (la fecha de la operación o, si no, la de
+                  expedición), o el último publicado antes de ella: el tipo oficial
+                  que aplica el art. 79.Once de la LIVA. Los campos fx_rate, fx_rate_date
+                  y fx_rate_source (ecb_reference u operator_declared) de la respuesta
+                  indican el tipo usado.'
+              iva_category:
+                description: La categoría de IVA de la factura. Los valores aceptados
+                  se listan en el miembro payload_vocabulary de la respuesta de describe
+                  de esta operación.
+              retention_rate:
+                description: 'La retención del IRPF como fracción de la base, no como
+                  porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
+                  también retention_amount, y retention_amount es la base multiplicada
+                  por esta fracción con una diferencia máxima de un céntimo.'
             model:
               IntracomOperationType:
                 summary: Letras de clave de operación del Modelo 349 que llevan los
@@ -9571,8 +9579,16 @@ operation:
         attach_document:
           description: Adjunta a una factura un archivo o un documento guardado.
           name: Adjuntar un documento a una factura
+        detach_document:
+          description: Deja de registrar un documento guardado como origen de una
+            factura. El documento sigue guardado y puedes adjuntarlo a otra factura.
+          name: Quitar un documento de una factura
         duplicate:
-          description: Comprueba si la factura de un documento ya está en tus registros.
+          description: 'Indica una factura guardada que el documento podría ser ya:
+            un posible duplicado, no una prueba. La base number es el mismo número;
+            la base party_day_total con same_number en false es otra factura de la
+            misma contraparte, día e importe total, y matched_invoice_number es su
+            número.'
           name: Buscar una factura duplicada
           request:
             model:
@@ -9669,6 +9685,25 @@ operation:
           description: Muestra las cifras de una factura en borrador antes de guardarla.
           name: Vista previa de una factura
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros por cada unidad de la moneda de la factura, según
+                  lo indiques, por ejemplo el tipo que imprime la factura. Si lo omites,
+                  se usa el tipo de referencia del euro del Banco Central Europeo
+                  de la fecha de devengo (la fecha de la operación o, si no, la de
+                  expedición), o el último publicado antes de ella: el tipo oficial
+                  que aplica el art. 79.Once de la LIVA. El campo fx_conversion de
+                  la respuesta indica el tipo usado, su fecha y su origen (ecb_reference
+                  u operator_declared).'
+              iva_category:
+                description: La categoría de IVA de la factura. Los valores aceptados
+                  se listan en el miembro payload_vocabulary de la respuesta de describe
+                  de esta operación.
+              retention_rate:
+                description: 'La retención del IRPF como fracción de la base, no como
+                  porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
+                  también retention_amount, y retention_amount es la base multiplicada
+                  por esta fracción con una diferencia máxima de un céntimo.'
             model:
               IntracomOperationType:
                 summary: Letras de clave de operación del Modelo 349 que llevan los
@@ -9740,6 +9775,16 @@ operation:
                 summary: Los campos de la factura que se cambian; los valores que
                   omite se conservan.
               InvoiceUpdateValues:
+                field:
+                  declared_fx_rate:
+                    description: 'Euros por cada unidad de la moneda de la factura,
+                      según lo indiques, por ejemplo el tipo que imprime la factura.
+                      Si lo omites, se usa el tipo de referencia del euro del Banco
+                      Central Europeo de la fecha de devengo (la fecha de la operación
+                      o, si no, la de expedición), o el último publicado antes de
+                      ella: el tipo oficial que aplica el art. 79.Once de la LIVA.
+                      Los campos fx_rate, fx_rate_date y fx_rate_source (ecb_reference
+                      u operator_declared) de la respuesta indican el tipo usado.'
                 summary: Valores de corrección seguros para el transporte; la selección
                   la lleva la máscara de campos del parche.
               PaymentStatus:
@@ -9821,6 +9866,11 @@ operation:
         description: Lista los movimientos de tus registros.
         name: Movimientos
         request:
+          field:
+            filters:
+              description: Cláusulas de selección, cada una escrita KEY=VALUE, y cada
+                clave como máximo una vez. Las claves son status, period, year, issue,
+                import, classification, text, direction y account.
           model:
             LedgerSortField:
               summary: 'El conjunto cerrado de campos por los que se puede ordenar
@@ -9943,6 +9993,11 @@ operation:
           name: Retirar la cifra de negocios
       own_account:
         description: Añade, cambia, cierra o quita tus propias cuentas bancarias.
+          Una cuenta necesita un nombre y cómo la tienes; el IBAN es opcional (una
+          cuenta sin IBAN no se puede elegir para un modelo). Los datos del banco
+          extranjero (nombre, dirección, ciudad y país) van juntos o no van. Una petición
+          que incumple una regla se rechaza antes de cambiar nada, con un mensaje
+          por campo.
         name: Cuentas propias
         request:
           model:
@@ -13410,6 +13465,22 @@ transactions:
     paged_refusal_remedy: 'No importado: un PDF no se puede corregir. Importa ese
       periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
       a mano.'
+    reader_setup:
+      choose_model: Ningún modelo de lectura elegido puede leer este extracto. Elige
+        uno en los ajustes de IA y vuelve a importar, o importa el CSV que exporta
+        tu banco del mismo extracto, que no necesita ningún modelo.
+      download_model: El modelo de lectura elegido no está descargado. Descárgalo
+        en los ajustes de IA y vuelve a importar, o importa el CSV que exporta tu
+        banco del mismo extracto, que no necesita ningún modelo.
+      sign_in: El servicio de IA que lee este extracto necesita que inicies sesión.
+        Inicia sesión en los ajustes de IA y vuelve a importar, o importa el CSV que
+        exporta tu banco del mismo extracto, que no necesita ningún modelo.
+      start_local_ai: El modelo que lee este extracto no está en marcha. Configura
+        o inicia la IA local en los ajustes de IA y vuelve a importarlo, o importa
+        el CSV que exporta tu banco del mismo extracto, que no necesita ningún modelo.
+      unavailable: El modelo que lee este extracto no está disponible ahora. Revisa
+        los ajustes de IA y vuelve a importar, o importa el CSV que exporta tu banco
+        del mismo extracto, que no necesita ningún modelo.
     row_field:
       amount: el importe
       booked_date: la fecha de operación
@@ -13437,12 +13508,47 @@ transactions:
     statement_problem:
       balances_contradicted: los saldos impresos no cuadran con los movimientos leídos,
         así que falta, sobra o se ha leído mal algún movimiento
+      columns_unrecognised: La cabecera del archivo no nombra columnas de fecha, importe
+        y concepto.
       date_order_conflict: el extracto imprime fechas en orden día-mes y también mes-día
+      no_data_rows: El archivo no tiene ninguna fila debajo de la cabecera.
       no_movement: ningún movimiento leído aparece impreso en el extracto
       pages_unread: alguna página no tiene texto y no se ha podido transcribir, así
         que el extracto quedaría incompleto
+      table_unreadable: El archivo no es una tabla delimitada legible.
     unreadable: Archivo ilegible o formato no soportado
     verified: Importación verificada con éxito
+  own_account:
+    fault:
+      bank_block_incomplete: El nombre, la dirección, la ciudad y el país del banco
+        extranjero se indican juntos o no se indican.
+      bank_block_outside_sepa: Una cuenta fuera de la zona SEPA necesita el nombre,
+        la dirección, la ciudad y el país del banco extranjero.
+      bank_country_not_iban_country: El país del banco extranjero debe ser el país
+        del IBAN.
+      closed_before_opened: Una cuenta no puede cerrarse antes de abrirse.
+      currency_required: 'Para añadir una cuenta propia indica su moneda: el país
+        del IBAN no dice en qué moneda está la cuenta.'
+      field:
+        bank_address: 'La dirección del banco extranjero: hasta 64 caracteres.'
+        bank_city: 'La ciudad del banco extranjero: hasta 32 caracteres.'
+        bank_country_code: El país del banco extranjero con su código ISO 3166-1 de
+          dos letras.
+        bank_name: 'El nombre del banco extranjero: hasta 128 caracteres.'
+        closed_on: La fecha en la que se cerró la cuenta, como aaaa-mm-dd.
+        currency: La moneda en la que tienes la cuenta, con su código ISO 4217 de
+          tres letras.
+        holding: 'Cómo tienes la cuenta: titular o cotitular.'
+        iban: 'Un IBAN válido: la longitud propia del país y el dígito de control
+          mod-97 correcto.'
+        label: 'El nombre de la cuenta: hasta 128 caracteres y no vacío.'
+        opened_on: La fecha en la que se abrió la cuenta, como aaaa-mm-dd.
+        swift_bic: 'Un SWIFT-BIC como lo escribe la norma ISO 9362: 8 u 11 caracteres.'
+        unstated: Este campo no admite el valor indicado.
+      holding_required: 'Para añadir una cuenta propia, indica cómo la tienes: como
+        titular o como cotitular.'
+      label_required: Para añadir una cuenta propia, indica el nombre que le das.
+      swift_bic_outside_sepa: Una cuenta fuera de la zona SEPA necesita su SWIFT-BIC.
 tui:
   aeat_auth:
     blocked: 'Completa estos requisitos antes de sincronizar:'
@@ -15397,7 +15503,7 @@ tui:
         currency: Moneda
         date_placeholder: AAAA-MM-DD
         holding: Tu titularidad (debes ser titular de la cuenta)
-        iban: IBAN (oculto)
+        iban: IBAN (oculto; en blanco si la cuenta no tiene)
         label: Nombre de la cuenta
         modelo: Modelo (en blanco para todos)
         opened_on: Fecha de apertura (opcional)

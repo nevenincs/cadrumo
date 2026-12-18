@@ -925,6 +925,8 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Oldalként csak PDF-, JPEG- és PNG-dokumentum jeleníthető meg.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "Az automatikus olvasó nem tudott elindulni, ezért semmi sem lett beolvasva.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "A dokumentumolvasó olyan formában válaszolt, amelyet ez a parancs nem tudott értelmezni, ezért semmi sem került átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot, és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.",
+"errors.refused.refused_ledger_import_files_refused": "Semmi sem lett importálva: minden fájl elutasításra került. Minden fájlnál ott az ok.",
+"errors.refused.refused_ledger_import_own_account_required": "Vannak regisztrált saját számláid, ezért add meg, melyikhez tartozik ez a kivonat (own_account_id). A regisztrált számlák az eredményben szerepelnek.",
 "errors.refused.refused_ledger_import_rows_invalid": "A kivonatban vannak olyan sorok, amelyek nem érvényes pénzmozgások, ezért nem lett importálva.",
 "errors.refused.refused_ledger_own_account_register_validation": "Egy saját bankszámla vagy annak kijelölése nem ment át az ellenőrzésen.",
 "errors.refused.refused_ledger_write_invalid": "Ez a tétel megsért egy főkönyvi szabályt, ezért semmi sem mentődött el. Javítsd ki, és próbáld újra.",
@@ -1126,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f7d52b08c4025127086206af73a9eda72fb7aceb218a271f0569c7c0e82878fc"
+"source_sha256": "c13b44cb85e8f08c22ed8683bbbcb9863823cfbc7dc696548815dccef36da7c2"
 }

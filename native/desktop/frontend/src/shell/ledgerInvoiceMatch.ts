@@ -8,7 +8,7 @@ import type {
   LedgerInvoiceMatchWindowRequest,
   LedgerInvoiceMatchResult,
   LedgerInvoiceMatchStagedLink,
-} from "./ledgerInvoiceContract";
+} from "./ledgerInvoiceReadContract";
 import type { LedgerPort } from "./ledger";
 import { LatestAnswerSession, type LatestAnswer } from "./ledgerLatestAnswer";
 import { readAnswer } from "./ledgerWindow";

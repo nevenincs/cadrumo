@@ -3,12 +3,13 @@ cli:
     ledger:
       account:
         account_id_help: El identificador de la cuenta propia, por ejemplo acc-01.
-        add_help: Añade una cuenta de la que eres titular; introduce su IBAN con --secrets-stdin,
-          --secrets-fd o la solicitud sin eco.
+        add_help: Añade una cuenta de la que eres titular; si tiene IBAN, introdúcelo
+          con --secrets-stdin, --secrets-fd o la solicitud sin eco.
         close_help: Cierra una cuenta propia en una fecha; se conserva para los movimientos
           que la usan.
         closed_on_help: Fecha de cierre de la cuenta (AAAA-MM-DD).
-        currency_help: Moneda ISO 4217 de la cuenta; EUR si se omite.
+        currency_help: Moneda ISO 4217 de la cuenta; obligatoria al añadirla, porque
+          el país del IBAN no la indica.
         designate_help: Designa una cuenta propia para el cargo o la devolución, para
           un modelo o para todos.
         group_help: Configura tus cuentas bancarias propias y desígnalas para cargos
@@ -480,6 +481,10 @@ cli:
         country_code_help: 'Código de país ISO 3166-1 alfa-2 de la contraparte. Obligatorio:
           determina el encaminamiento de ambas declaraciones informativas, por lo
           que nunca se presupone.'
+        detach_document_attachment_help: Dirección de contenido del documento, tal
+          como aparece en la factura o como se devolvió al adjuntarlo.
+        detach_document_help: Deja de guardar un documento como origen de una factura.
+          El documento sigue guardado.
         document_received_on_help: Fecha en que recibiste la factura rectificativa
           (ISO AAAA-MM-DD). Solo se aplica a una factura recibida y no puede ser anterior
           a la fecha de expedición.
@@ -3746,7 +3751,7 @@ cli:
         bank_address: 'Dirección del banco: '
         bank_city: 'Ciudad del banco: '
         bank_name: 'Nombre del banco: '
-        iban: 'IBAN: '
+        iban_optional: 'IBAN (déjalo en blanco si la cuenta no tiene): '
         swift_bic: 'SWIFT-BIC: '
       unchanged: 'Sin cambios: el registro ya tenía estos valores.'
     actividad_asset:
@@ -4152,7 +4157,11 @@ cli:
       every_period_help: Exporta cada ejercicio de tus registros, un año cada vez,
         en lugar de un solo periodo.
       format_help: Formato de serialización de exportación
-      help: Exportar movimientos canónicos de tus registros desde el perfil activo
+      help: Exportar los movimientos de tus registros desde el perfil activo, con
+        la cuenta propia de cada uno por su nombre. Un texto que empiece por =, +,
+        - o @ se escribe con un apóstrofo delante para que una hoja de cálculo no
+        lo lea como fórmula; quita ese apóstrofo para recuperar el texto original
+        (por ejemplo, la descripción - sale como '-).
       include_inactive_help: Incluir movimientos archivados y apartados
       output_help: Ruta donde escribir el fichero exportado de tus registros
       period_help: 'Periodo de declaración como token AEAT: 1T-4T (trimestres), 0A
@@ -4214,6 +4223,8 @@ cli:
         de datos.'
       no_rows_in_period: 'No se importó ninguna entrada: ninguna fila del archivo
         tiene una fecha dentro del periodo seleccionado.'
+      own_account_required: 'Indica con --account la cuenta propia a la que pertenece
+        este extracto. Las cuentas registradas son: {accounts}'
       period_help: 'Importa solo las filas cuya fecha valor (o fecha de cargo) cae
         en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere
         --year.'

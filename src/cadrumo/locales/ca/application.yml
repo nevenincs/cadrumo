@@ -1022,11 +1022,20 @@ application:
           la seva clau d''operació del Model 349: la categoria per si sola no distingeix
           un lliurament intracomunitari ordinari (clau E) d''un lliurament posterior
           a una importació exempta (clau M, o H mitjançant representant fiscal).'
+        invoice_number_already_recorded: 'Ja hi ha una factura amb el número %{invoice_number}
+          d''aquest emissor: %{invoice_id}. Un número és únic dins de la seva sèrie
+          per al seu emissor, sigui quina sigui la moneda o la data.'
         stated_total_mismatch: El total indicat, %{stated}, no és la suma de la base,
           la quota i els recàrrecs de la factura, que dona %{expected}. Revisa la
           base, la quota i el total tal com figuren a la factura.
         unsupported_iva_rate: 'El tipus d''IVA %{iva_rate} no es reconeix; usa un
           de: %{accepted}.'
+    document_detach:
+      errors:
+        document_not_attached: El document %{attachment_id} no està registrat com
+          a origen de la factura %{invoice_id}, així que no hi ha res per treure.
+        document_not_found: El document %{attachment_id} no està desat en aquest perfil,
+          així que no es pot treure de la factura %{invoice_id}.
     figures_preview:
       finding:
         base_total_not_line_sum: La base total no coincideix amb la suma dels subtotals
@@ -1037,8 +1046,10 @@ application:
         iva_total_not_line_sum: L'IVA total no coincideix amb la suma de les quotes
           de les línies.
         line_amount_negative: Un preu, un subtotal o una quota d'IVA no pot ser negatiu.
-        line_iva_mismatch: La quota indicada, %{stated}, difereix en més d'un cèntim
-          del subtotal pel tipus, %{expected}.
+          Registra un abonament com a invoice_class RECTIFICATIVA amb imports positius
+          i rectification_direction minoracion.
+        line_iva_mismatch: La quota indicada, %{stated}, difereix del subtotal pel
+          tipus, %{expected}, en més dels %{tolerance} que permet el seu arrodoniment.
         line_iva_not_zero_for_nonnumeric: Una línia exempta o no subjecta no porta
           quota d'IVA, però aquesta en indica %{stated}.
         line_quantity_not_positive: La quantitat ha de ser més gran que zero.
@@ -1107,7 +1118,8 @@ application:
           rebre la rectificativa, per això una factura emesa no en porta.
         intra_community_spanish_identification: Un lliurament intracomunitari exempt
           no pot indicar un adquirent que compra amb un NIF-IVA espanyol.
-        invoice_class_undeclared: El registre no declara aquesta classe de factura.
+        invoice_class_undeclared: 'El registre no declara aquesta classe de factura.
+          Fes servir una d''aquestes: {accepted}.'
         invoice_number_blank: El número de factura no pot quedar en blanc.
         iva_category_undeclared: El registre no declara aquesta categoria d'IVA en
           aquesta data.
@@ -1140,8 +1152,8 @@ application:
           desada: en una factura desada pots moure-la, però no afegir-la ni treure-la.'
         operation_type_required: Aquesta categoria d'IVA necessita una clau d'operació
           del Modelo 349.
-        other_invoice_rule: El llibre rebutjaria aquesta factura per una altra regla.
-          Comprova'n les dades amb el document.
+        other_invoice_rule: 'El llibre rebutjaria aquesta factura per una altra regla,
+          a {fields}: {cause}'
         rectification_art_80_tres_attestation_not_allowed: Aquesta declaració correspon
           a una rectificació per client en concurs.
         rectification_elected_period_outside_window: El període que vas triar queda
@@ -1591,6 +1603,8 @@ application:
         Una quota a la Seguretat Social o un tribut no és la contraprestació de cap
         lliurament ni servei (LIVA art. 4.Un), així que no porta IVA ni arriba al
         model 303. Si indiques una categoria d''IVA, compta la teva.'
+    own_account:
+      details_invalid: 'Les dades del compte propi no són vàlides: {faults}'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
         el marca com una factura errònia o anul·lada, així que no es declara.

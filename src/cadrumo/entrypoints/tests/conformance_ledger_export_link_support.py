@@ -35,7 +35,7 @@ from ...core.period import Period
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.ledger_walk import every_transaction
@@ -142,6 +142,7 @@ def _seed_invoice(context: ConformanceFamilyContext) -> Invoice:
     invoice = Invoice.model_validate(
         {
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": str(context.profile_id),
             "invoice_number": "LINK-2025-001",
             "issued_at": date(filing_year_envelope().horizon, 5, 1),

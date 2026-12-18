@@ -14,12 +14,16 @@ from ...core.parsing.codes import normalise_iso_4217_currency
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
+from ...domain.calculations.registry.invoice_legal_classification import (
+    InvoiceLegalClassificationCatalogue,
+    resolve_invoice_legal_classification_catalogue,
+)
 from ...domain.invoices.business_premises import (
     lease_reference_fit_finding,
     lease_reference_situation_finding,
     require_situacion_inmueble,
 )
-from ...domain.invoices.enums import InvoiceClass, default_invoice_class
+from ...domain.invoices.enums import InvoiceClass, IvaRate, default_invoice_class, resolve_iva_rate_token
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.figures import FigureFindingCode
 from ...domain.invoices.models import invoice_class_findings
@@ -42,6 +46,7 @@ from .catalogue_add_operation import (
 )
 from .figures_preview_contracts import (
     INVALID_INVOICE_REFUSAL,
+    InvoiceFiguresPreviewFxConversion,
     InvoiceFiguresPreviewRequest,
 )
 
@@ -61,6 +66,7 @@ class Verdict(NamedTuple):
     refusal_code: RefusalCode | None = None
     invoice_id: str | None = None
     refused_by: InvoiceRuleFinding | None = None
+    fx_conversion: InvoiceFiguresPreviewFxConversion | None = None
 
 
 def rule_finding_of(error: ValidationError | InvoiceValidationError) -> InvoiceRuleFinding:
@@ -70,7 +76,21 @@ def rule_finding_of(error: ValidationError | InvoiceValidationError) -> InvoiceR
         named = _named_rule_finding(cause, located)
         if named is not None:
             return named
-    return other_rule_finding(refusal_fields(error))
+    return other_rule_finding(refusal_fields(error), cause=refusal_cause_words(error))
+
+
+def refusal_cause_words(error: BaseException) -> str:
+    """Words for the refusal behind ``error``: the first stated cause, else where validation met it."""
+    if isinstance(error, ValidationError):
+        causes, _located = refusal_causes(error)
+        stated = next((str(cause) for cause in causes if isinstance(cause, BaseException) and str(cause)), None)
+        if stated is not None:
+            return stated
+        return "; ".join(
+            f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}" if detail["loc"] else detail["msg"]
+            for detail in error.errors(include_url=False, include_input=False)
+        )
+    return str(error) or type(error).__name__
 
 
 def _named_rule_finding(cause: object, located: tuple[str, ...]) -> InvoiceRuleFinding | None:
@@ -87,12 +107,14 @@ def _named_rule_finding(cause: object, located: tuple[str, ...]) -> InvoiceRuleF
     )
 
 
-def other_rule_finding(fields: tuple[str, ...] = ()) -> InvoiceRuleFinding:
-    """Name a refusal by a rule outside the figures when no rule is named."""
+def other_rule_finding(fields: tuple[str, ...] = (), *, cause: str) -> InvoiceRuleFinding:
+    """Name a refusal by a rule outside the figures when no rule is named, carrying what refused it."""
+    located = fields or ("invoice",)
     return InvoiceRuleFinding(
         InvoiceRuleFindingCode.OTHER_INVOICE_RULE,
-        "the invoice is refused by a rule outside the figures",
-        fields or ("invoice",),
+        cause,
+        located,
+        values={"cause": cause, "fields": ", ".join(located)},
     )
 
 
@@ -175,7 +197,13 @@ def _stated_class(
             authority=operation
         )
     except InvoiceValidationError as refused:
-        return InvoiceRuleFinding(InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED, str(refused), ("invoice_class",))
+        accepted = resolve_invoice_legal_classification_catalogue(authority=operation).invoice_class_choices
+        return InvoiceRuleFinding(
+            InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED,
+            str(refused),
+            ("invoice_class",),
+            values={"accepted": ", ".join(str(token) for token in accepted)},
+        )
 
 
 def _stated_category(
@@ -209,10 +237,66 @@ def _class_rule_findings(
             rectifies_invoice_number=(request.rectifies_invoice_number or "").strip().upper() or None,
             category=None if isinstance(category, InvoiceRuleFinding) else category,
             tax_id_missing=request.counterparty_tax_id is None,
+            counterparty_country=_valid_country(request.counterparty_country)[0],
+            line_rates=_stated_line_rates(request, on_date, operation),
             effective_date=on_date,
             authority=operation,
         ),
     )
+
+
+def _stated_line_rates(
+    request: InvoiceFiguresPreviewRequest, on_date: date, operation: PinnedAuthorityOperation
+) -> tuple[IvaRate, ...]:
+    """Every line's rate slot, or none when a line states no slot the registry declares."""
+    rates: list[IvaRate] = []
+    for line in request.lines:
+        if line.iva_rate is None:
+            return ()
+        try:
+            rates.append(resolve_iva_rate_token(line.iva_rate, on_date, authority=operation))
+        except RegistryValidationError:
+            return ()
+    return tuple(rates)
+
+
+def _rectification_token_findings(
+    request: InvoiceFiguresPreviewRequest,
+    on_date: date,
+    operation: PinnedAuthorityOperation,
+) -> tuple[InvoiceRuleFinding, ...]:
+    """Ask fact 0141 for each stated rectification token, naming the field and the tokens it declares."""
+    stated = (
+        ("rectification_method", request.rectification_method),
+        ("rectification_cause", request.rectification_cause),
+        ("rectification_direction", request.rectification_direction),
+    )
+    if all(value is None for _name, value in stated):
+        return ()
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=operation)
+    return tuple(
+        other_rule_finding((name,), cause=refused)
+        for name, value in stated
+        if value is not None
+        for refused in (_undeclared_rectification_token(catalogue, name, value),)
+        if refused is not None
+    )
+
+
+def _undeclared_rectification_token(
+    catalogue: InvoiceLegalClassificationCatalogue, field_name: str, value: str
+) -> str | None:
+    require = {
+        "rectification_method": catalogue.require_rectification_method,
+        "rectification_cause": catalogue.require_rectification_cause,
+        "rectification_direction": catalogue.require_rectification_direction,
+    }[field_name]
+    try:
+        require(value)
+    except RegistryValidationError as refused:
+        # The catalogue refuses a stated token this way and names the tokens it declares.
+        return str(refused)
+    return None
 
 
 def _lease_situation_findings(
@@ -304,6 +388,7 @@ def draft_rule_findings(
             *_counterparty_rule_findings(request, authority=operation),
             *_currency_rule_findings(request),
             *_class_rule_findings(request, on_date, operation),
+            *_rectification_token_findings(request, on_date, operation),
             *_lease_rule_findings(request, authority=operation),
             *_operation_date_rule_findings(request),
         )

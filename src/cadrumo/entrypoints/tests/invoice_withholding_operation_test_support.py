@@ -31,7 +31,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
-from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
+from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, iva_rate_percentage
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.entrypoints.adapter_composition_ports import (
@@ -92,6 +92,7 @@ def seed_invoice_withholding_conformance_case(
         invoice = Invoice.model_validate(
             {
                 "kind": InvoiceKind.RECEIVED,
+                "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
                 "bucket_id": bucket_id,
                 "invoice_number": "CONFORMANCE-WITHHOLDING-2025-001",
                 "issued_at": issued_on,

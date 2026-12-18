@@ -32,7 +32,7 @@ import {
 import type {
   LedgerInvoiceDuplicateWindowRequest,
   LedgerInvoiceMatchWindowRequest,
-} from "../shell/ledgerInvoiceContract";
+} from "../shell/ledgerInvoiceReadContract";
 import type { CatalogueInvoiceSnapshot } from "../shell/ledgerInvoiceContract";
 import type {
   LedgerSplitCheckWindowRequest,

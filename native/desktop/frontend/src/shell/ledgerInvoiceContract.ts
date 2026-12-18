@@ -64,8 +64,6 @@ export type CatalogueInvoiceSnapshot = {
 
 export type ContentDigest = string;
 
-export type DuplicateBasis = "number" | "party_day_total";
-
 export type EntryOptionFamily =
   | "country"
   | "currency"
@@ -146,6 +144,7 @@ export type InvoiceAddBusinessPremisesLease = {
  * worker.
  */
 export type InvoiceAddLine = {
+  key?: string | null;
   description: string;
   quantity: PublicDecimal;
   unit_price: PublicDecimal;
@@ -171,9 +170,19 @@ export type InvoiceAddRequest = {
   iva_rate?: PublicDecimal | null;
   currency: string;
   notes?: string;
+  /**
+   * The IVA category of the invoice. The accepted values are listed in the
+   * payload_vocabulary member of this operation's describe reply.
+   */
   iva_category?: string | null;
   operation_type?: IntracomOperationType | null;
   operation_date?: string | null;
+  /**
+   * The IRPF retención as a fraction of the base, never a percentage: 0.15
+   * means 15 %. It lies between 0 and 1, needs retention_amount stated with
+   * it, and retention_amount equals the base times this fraction within one
+   * cent.
+   */
   retention_rate?: PublicDecimal | null;
   retention_amount?: PublicDecimal | null;
   invoice_class?: string | null;
@@ -192,6 +201,15 @@ export type InvoiceAddRequest = {
   recargo_amount?: PublicDecimal | null;
   business_premises_lease?: InvoiceAddBusinessPremisesLease | null;
   lines?: InvoiceAddLine[];
+  /**
+   * Euros per one unit of currency, stated by the person, for example the rate
+   * the invoice prints. Omitted, the rate is the European Central Bank euro
+   * reference rate for the devengo date (the operation date, else the issue
+   * date), or the last one published before it: the official rate (Ley 46/1998
+   * art. 36) that LIVA art. 79.Once and RD 1619/2012 art. 12 apply. The
+   * reply's fx_rate, fx_rate_date and fx_rate_source (ecb_reference or
+   * operator_declared) state the rate used.
+   */
   declared_fx_rate?: PublicDecimal | null;
   iva_amount?: PublicDecimal | null;
   total?: PublicDecimal | null;
@@ -208,19 +226,14 @@ export type InvoiceAddResult = {
   bucket_event_ids: string[];
   euro_value_pending: boolean;
   simplificada_tax_id_advisory_required: boolean;
-  validation_code: "invalid_invoice" | "duplicate_invoice" | null;
+  validation_code: InvoiceAddValidationCode | null;
   refusal_words: string | null;
   refusal_words_language: OutputLanguage | null;
   refusal_fields: string[];
 };
 
-/**
- * The dates one invoice would be saved with.
- */
-export type InvoiceDates = {
-  issued_at: string;
-  operation_date?: string | null;
-};
+export type InvoiceAddValidationCode =
+  "invalid_invoice" | "duplicate_invoice" | "invoice_number_already_recorded";
 
 /**
  * The invoice and the document now recorded as its source.
@@ -285,6 +298,16 @@ export type InvoiceFiguresPreviewFinding = {
 };
 
 /**
+ * The rate add would stamp on a foreign-currency draft: euros per unit, its
+ * date and its source.
+ */
+export type InvoiceFiguresPreviewFxConversion = {
+  rate: PublicDecimal;
+  rate_date: string;
+  source: string;
+};
+
+/**
  * A draft's premises facts as typed; any length is asked about, and a served
  * finding answers it.
  */
@@ -344,6 +367,12 @@ export type InvoiceFiguresPreviewRequest = {
   base_total?: PublicDecimal | null;
   iva_rate?: PublicDecimal | null;
   recargo_amount?: PublicDecimal | null;
+  /**
+   * The IRPF retención as a fraction of the base, never a percentage: 0.15
+   * means 15 %. It lies between 0 and 1, needs retention_amount stated with
+   * it, and retention_amount equals the base times this fraction within one
+   * cent.
+   */
   retention_rate?: PublicDecimal | null;
   retention_amount?: PublicDecimal | null;
   printed_total?: PublicDecimal | null;
@@ -353,11 +382,29 @@ export type InvoiceFiguresPreviewRequest = {
   counterparty_tax_id?: string | null;
   counterparty_country?: string | null;
   currency?: string | null;
+  /**
+   * Euros per one unit of currency, stated by the person, for example the rate
+   * the invoice prints. Omitted, the rate is the European Central Bank euro
+   * reference rate for the devengo date (the operation date, else the issue
+   * date), or the last one published before it: the official rate (Ley 46/1998
+   * art. 36) that LIVA art. 79.Once and RD 1619/2012 art. 12 apply. The
+   * reply's fx_rate, fx_rate_date and fx_rate_source (ecb_reference or
+   * operator_declared) state the rate used.
+   */
+  declared_fx_rate?: PublicDecimal | null;
   invoice_class?: string | null;
+  /**
+   * The IVA category of the invoice. The accepted values are listed in the
+   * payload_vocabulary member of this operation's describe reply.
+   */
   iva_category?: string | null;
   operation_type?: IntracomOperationType | null;
   series?: string | null;
   rectifies_invoice_number?: string | null;
+  rectification_method?: string | null;
+  rectification_cause?: string | null;
+  rectification_direction?: string | null;
+  document_received_on?: string | null;
   notes?: string;
   business_premises_lease?: InvoiceFiguresPreviewLease | null;
   stored?: InvoiceFiguresPreviewStored | null;
@@ -390,6 +437,7 @@ export type InvoiceFiguresPreviewResult = {
   invoice_id: string | null;
   rule_findings: InvoiceFiguresPreviewRuleFinding[];
   verdict_scope: InvoiceFiguresPreviewVerdictScope;
+  fx_conversion: InvoiceFiguresPreviewFxConversion | null;
 };
 
 /**
@@ -501,47 +549,10 @@ export type InvoiceLinkedPaymentSnapshot = {
   offer: PaymentStatus | null;
   movements: InvoiceLinkedMovementSnapshot[];
   missing: TransactionId[];
+  in_eur: boolean;
+  exchange_difference_eur: PublicDecimal | null;
+  shared_with: InvoiceId[];
 };
-
-/**
- * Independent authorized frontend schema of one page of the inventory.
- */
-export type InvoiceListProjection = {
-  items: CatalogueInvoiceSnapshot[];
-  next_cursor: PageCursor | null;
-  profile_id: string;
-  kind: InvoiceKind | null;
-};
-
-/**
- * Inspect one page of the canonical catalogue, optionally of one kind.
- *
- * The list returns at most `limit` invoices, newest issue date first, and the
- * result names the `cursor` of the page after it; only that page is read.
- * Every invoice is read by following that cursor to its end. `issued_from` and
- * `issued_to` keep the invoices issued on those days and between them.
- *
- * `invoice_ids` narrows the list to those invoices, `transaction_ids` to the
- * invoices that cite those movements, and `invoice_numbers` to the invoices
- * carrying exactly one of those numbers; each is read by key and served newest
- * first in one page with no cursor.
- */
-export type InvoiceListRequest = {
-  profile_id: string;
-  kind?: InvoiceKind | null;
-  issued_from?: string | null;
-  issued_to?: string | null;
-  invoice_ids?: InvoiceId[] | null;
-  transaction_ids?: string[] | null;
-  invoice_numbers?: string[] | null;
-  limit?: PageLimit;
-  cursor?: PageCursor | null;
-};
-
-/**
- * Finite reasons why an invoice selector cannot identify one record.
- */
-export type InvoiceLookupRefusalReason = "required" | "not_found" | "ambiguous";
 
 /**
  * The movement the person named as the one that paid the invoice.
@@ -554,41 +565,6 @@ export type InvoicePaymentReferenceSnapshot = {
   transaction_id: TransactionId;
   state: PaymentReferenceState;
   movement: InvoiceReferencedMovementSnapshot | null;
-};
-
-/**
- * One declaration registered as presented whose period holds one of the dates.
- */
-export type InvoicePresentedDeclaration = {
-  modelo: string;
-  filing_year: number;
-  period: string;
-  period_words: string;
-  calculation_revision_id: string;
-};
-
-/**
- * The exact profile, the language its periods are named in, and the invoice's
- * dates.
- *
- * A correction asks with the dates as stored and as corrected: a move out of a
- * presented period changes that declaration as much as a move into one. The
- * answer is the union over every date given, so the count carries no meaning.
- */
-export type InvoicePresentedDeclarationsRequest = {
-  profile_id: string;
-  output_language: OutputLanguage;
-  dates: InvoiceDates[];
-};
-
-/**
- * Every presented declaration the dates fall in, in modelo, year and period
- * order; empty when none.
- */
-export type InvoicePresentedDeclarationsResult = {
-  profile_id: string;
-  output_language: OutputLanguage;
-  declarations: InvoicePresentedDeclaration[];
 };
 
 /**
@@ -720,46 +696,19 @@ export type InvoiceUpdateValues = {
   art_80_tres_obligations_attested?: boolean | null;
   exercised_deduction_period?: string | null;
   payment_id?: string | null;
+  /**
+   * Euros per one unit of currency, stated by the person, for example the rate
+   * the invoice prints. Omitted, the rate is the European Central Bank euro
+   * reference rate for the devengo date (the operation date, else the issue
+   * date), or the last one published before it: the official rate (Ley 46/1998
+   * art. 36) that LIVA art. 79.Once and RD 1619/2012 art. 12 apply. The
+   * reply's fx_rate, fx_rate_date and fx_rate_source (ecb_reference or
+   * operator_declared) state the rate used.
+   */
   declared_fx_rate?: PublicDecimal | null;
   taxable_base?: PublicDecimal | null;
   iva_amount?: PublicDecimal | null;
   total?: PublicDecimal | null;
-};
-
-export type InvoiceViewOutcome = InvoiceViewSuccess | InvoiceViewRefusal;
-
-/**
- * Independent authorized schema for selected-record disclosure.
- */
-export type InvoiceViewProjection = {
-  profile_id: string;
-  invoice_id: string;
-  outcome: InvoiceViewOutcome;
-};
-
-/**
- * Finite lookup guidance released only through authorized result access.
- */
-export type InvoiceViewRefusal = {
-  kind: "refused";
-  reason: InvoiceLookupRefusalReason;
-  candidate_ids: InvoiceId[];
-};
-
-/**
- * An invoice identity or prefix, kept out of the generic operation journal.
- */
-export type InvoiceViewRequest = {
-  profile_id: string;
-  invoice_id: string;
-};
-
-/**
- * One explicitly selected canonical record.
- */
-export type InvoiceViewSuccess = {
-  kind: "success";
-  invoice: CatalogueInvoiceSnapshot;
 };
 
 /**
@@ -872,133 +821,6 @@ export type LedgerDetachRequest = {
 };
 
 /**
- * What a document states, as read or corrected. Blank or unreadable facts
- * match nothing.
- */
-export type LedgerInvoiceDuplicateRequest = {
-  profile_id: string;
-  kind: InvoiceKind;
-  invoice_number?: string | null;
-  counterparty_tax_id?: string | null;
-  invoice_date?: string | null;
-  grand_total?: string | null;
-};
-
-/**
- * The stored invoice found, if any, and what it shares with the document.
- */
-export type LedgerInvoiceDuplicateResult = {
-  profile_id: string;
-  invoice_id: string | null;
-  basis: DuplicateBasis | null;
-};
-
-/**
- * An invoice the movement may be linked to by hand.
- */
-export type LedgerInvoiceMatchInvoiceChoice = {
-  invoice_id: InvoiceId;
-  settles: boolean;
-  staged_for: TransactionId | null;
-  linked: number;
-};
-
-/**
- * What stands against one named link; `found` is false when the movement or
- * the invoice is gone.
- */
-export type LedgerInvoiceMatchJudgement = {
-  transaction_id: TransactionId;
-  invoice_id: InvoiceId;
-  found: boolean;
-  mismatches: LedgerInvoiceMatchMismatch[];
-};
-
-/**
- * One way a judged movement and invoice do not agree; the fields besides
- * `kind` are the kind's own.
- */
-export type LedgerInvoiceMatchMismatch = {
-  kind: "amount" | "currency" | "counterparty" | "linked_elsewhere";
-  difference: PublicDecimal | null;
-  movement: string | null;
-  invoice: string | null;
-  count: number | null;
-};
-
-/**
- * A movement the invoice may be linked to by hand.
- */
-export type LedgerInvoiceMatchMovementChoice = {
-  transaction_id: TransactionId;
-  settles: boolean;
-};
-
-/**
- * One movement and one invoice that settle each other, and the evidence the
- * pair stands on.
- */
-export type LedgerInvoiceMatchPair = {
-  transaction_id: TransactionId;
-  invoice_id: InvoiceId;
-  number: boolean;
-  gap: number;
-  counterparty: boolean;
-};
-
-/**
- * What to propose, given the links already staged.
- *
- * With `invoice_id` only that invoice is weighed, and the open movements near
- * its issue day come back as choices. With `transaction_id` the invoices of
- * that movement's flow come back as choices, and only that movement's
- * suggestion is returned.
- */
-export type LedgerInvoiceMatchRequest = {
-  profile_id: string;
-  staged?: LedgerInvoiceMatchStagedLink[];
-  invoice_id?: InvoiceId | null;
-  transaction_id?: TransactionId | null;
-  judge?: LedgerInvoiceMatchStagedLink[];
-};
-
-/**
- * The suggestions newest movement first, and the choices the request asked
- * for.
- */
-export type LedgerInvoiceMatchResult = {
-  profile_id: string;
-  suggestions: LedgerInvoiceMatchSuggestion[];
-  window_days: number;
-  invoice_choices: LedgerInvoiceMatchInvoiceChoice[] | null;
-  movement_choices: LedgerInvoiceMatchMovementChoice[] | null;
-  judgements: LedgerInvoiceMatchJudgement[];
-};
-
-/**
- * A link the person has staged and not saved: the movement and the invoice it
- * takes.
- */
-export type LedgerInvoiceMatchStagedLink = {
-  transaction_id: TransactionId;
-  invoice_id: InvoiceId;
-};
-
-/**
- * A movement's best invoice, with what competes with it.
- */
-export type LedgerInvoiceMatchSuggestion = {
-  transaction_id: TransactionId;
-  invoice_id: InvoiceId;
-  number: boolean;
-  gap: number;
-  counterparty: boolean;
-  ambiguous: boolean;
-  ties: LedgerInvoiceMatchPair[];
-  others: LedgerInvoiceMatchPair[];
-};
-
-/**
  * Complete mutation result or closed canonical refusal without invoice values.
  *
  * `invoice_id` is the selector the operator supplied for a refusal and the one
@@ -1022,6 +844,10 @@ export type LedgerLinkOperationResult = {
 
 /**
  * The accepted mutation quintet and existing invoice-only link metadata.
+ *
+ * A movement may pay several invoices. `transaction.invoice_id` names the
+ * first invoice linked to it, which a later link to another invoice keeps; the
+ * later invoice records the movement on its own side.
  */
 export type LedgerLinkProjection = {
   profile_id: string;
@@ -1280,16 +1106,6 @@ export type LinkInconsistencyDirection = "invoice-only" | "transaction-only";
  */
 export type OutputLanguage = "es" | "en" | "ca" | "hu";
 
-/**
- * Where the page starts: the next_cursor of the page before it.
- */
-export type PageCursor = string;
-
-/**
- * Rows to serve at most.
- */
-export type PageLimit = number;
-
 export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
 
 export type PaymentReferenceState = "found" | "missing" | "unread";
@@ -1399,22 +1215,6 @@ export type LedgerInvoiceContracts = {
     request: InvoiceDocumentAttachRequest;
     result: InvoiceDocumentAttachProjection;
   };
-  "ledger.invoice.duplicate": {
-    request: LedgerInvoiceDuplicateRequest;
-    result: LedgerInvoiceDuplicateResult;
-  };
-  "ledger.invoice.list": {
-    request: InvoiceListRequest;
-    result: InvoiceListProjection;
-  };
-  "ledger.invoice.match": {
-    request: LedgerInvoiceMatchRequest;
-    result: LedgerInvoiceMatchResult;
-  };
-  "ledger.invoice.presented-declarations": {
-    request: InvoicePresentedDeclarationsRequest;
-    result: InvoicePresentedDeclarationsResult;
-  };
   "ledger.invoice.preview": {
     request: InvoiceFiguresPreviewRequest;
     result: InvoiceFiguresPreviewResult;
@@ -1426,10 +1226,6 @@ export type LedgerInvoiceContracts = {
   "ledger.invoice.update": {
     request: InvoiceUpdateRequest;
     result: InvoiceUpdateResult;
-  };
-  "ledger.invoice.view": {
-    request: InvoiceViewRequest;
-    result: InvoiceViewProjection;
   };
   "ledger.link": {
     request: LedgerLinkRequest;
@@ -1453,13 +1249,6 @@ export type InvoiceFiguresPreviewWindowRequest = Omit<
   "profile_id"
 >;
 
-export type InvoiceListWindowRequest = Omit<InvoiceListRequest, "profile_id">;
-
-export type InvoicePresentedDeclarationsWindowRequest = Omit<
-  InvoicePresentedDeclarationsRequest,
-  "profile_id"
->;
-
 export type InvoiceRemoveWindowRequest = Omit<
   InvoiceRemoveRequest,
   "profile_id"
@@ -1470,23 +1259,11 @@ export type InvoiceUpdateWindowRequest = Omit<
   "profile_id"
 >;
 
-export type InvoiceViewWindowRequest = Omit<InvoiceViewRequest, "profile_id">;
-
 export type LedgerAttachWindowRequest = Omit<LedgerAttachRequest, "profile_id">;
 
 export type LedgerCheckWindowRequest = Omit<LedgerCheckRequest, "profile_id">;
 
 export type LedgerDetachWindowRequest = Omit<LedgerDetachRequest, "profile_id">;
-
-export type LedgerInvoiceDuplicateWindowRequest = Omit<
-  LedgerInvoiceDuplicateRequest,
-  "profile_id"
->;
-
-export type LedgerInvoiceMatchWindowRequest = Omit<
-  LedgerInvoiceMatchRequest,
-  "profile_id"
->;
 
 export type LedgerLinkWindowRequest = Omit<LedgerLinkRequest, "profile_id">;
 

@@ -10,10 +10,9 @@ import type {
   IntracomOperationType,
   InvoiceKind,
   OutputLanguage,
-  PageCursor,
-  PageLimit,
   PublicDecimal,
 } from "./ledgerInvoiceContract";
+import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
 
 /**
  * Either the assembled criteria or the complete set of blocking gaps.

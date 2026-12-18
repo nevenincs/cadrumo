@@ -925,6 +925,8 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Només els documents PDF, JPEG i PNG es poden mostrar com a pàgina.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "El lector automàtic no ha pogut funcionar, així que no s'ha llegit res.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "El lector de documents ha respost en un format que aquesta ordre no ha pogut llegir, així que no s'ha pres res del document. No s'ha desat res; torna a executar l'ordre i, si continua passant, el que cal canviar és el model lector.",
+"errors.refused.refused_ledger_import_files_refused": "No s'ha importat res: s'han rebutjat tots els fitxers. Cada fitxer indica per què.",
+"errors.refused.refused_ledger_import_own_account_required": "Tens comptes propis registrats, així que indica a quin pertany aquest extracte (own_account_id). Els comptes registrats es llisten al resultat.",
 "errors.refused.refused_ledger_import_rows_invalid": "L'extracte té files que no són moviments vàlids, així que no s'ha importat.",
 "errors.refused.refused_ledger_own_account_register_validation": "Un compte bancari propi o la seva designació no ha superat la validació.",
 "errors.refused.refused_ledger_write_invalid": "Aquest moviment incompleix una regla del llibre, així que no s'ha desat res. Corregeix-lo i torna-ho a provar.",
@@ -1126,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "78509f77f1d8d325939502f61b6ee122fc22b153698be217916e8a9c2ec2ded6"
+"source_sha256": "6c8cf79c47e4a950e81a44fb0f5a4976b2e976a1d4916e1e6b3045416818ec43"
 }

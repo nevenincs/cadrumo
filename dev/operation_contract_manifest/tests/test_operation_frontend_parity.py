@@ -561,7 +561,7 @@ _LOCAL_OBSERVATION: Mapping[str, Any] = {
 
 _STATED_FOR_THE_PERSON: Mapping[str, tuple[Mapping[str, Any], ...]] = {
     "ledger.own_account": (
-        {"action": "add", "label": "synthetic", "holding": "titular", "iban": _SAMPLE_IBAN},
+        {"action": "add", "label": "synthetic", "holding": "titular", "iban": _SAMPLE_IBAN, "currency": "EUR"},
         {"action": "update", "own_account_id": _SAMPLE_ACCOUNT, "label": "synthetic"},
         {"action": "close", "own_account_id": _SAMPLE_ACCOUNT, "closed_on": f"{_YEAR}-06-30"},
         {"action": "remove", "own_account_id": _SAMPLE_ACCOUNT},

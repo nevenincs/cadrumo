@@ -925,6 +925,8 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Only PDF, JPEG and PNG documents can be shown as a page.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "The automatic reader could not run, so nothing was read.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "The document reader answered in a form this command could not read, so nothing was taken from the document. Nothing was saved; run the command again, and if it keeps happening the reader model is the thing to change.",
+"errors.refused.refused_ledger_import_files_refused": "Nothing was imported: every file was refused. Each file says why.",
+"errors.refused.refused_ledger_import_own_account_required": "You have own accounts registered, so name the one this statement belongs to (own_account_id). The registered accounts are listed in the result.",
 "errors.refused.refused_ledger_import_rows_invalid": "The statement has rows that are not valid movements, so it was not imported.",
 "errors.refused.refused_ledger_own_account_register_validation": "An own bank account or its designation failed validation.",
 "errors.refused.refused_ledger_write_invalid": "This entry breaks a ledger rule, so nothing was saved. Correct the entry and try again.",
@@ -1126,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3bc16ed78c857c2618229045cd846277da76550c6032955eda65277177701aba"
+"source_sha256": "c8c41aa2b27bd45208c27a02cc2a84501705970958855e7a3476f2c37e2ab347"
 }

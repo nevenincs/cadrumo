@@ -66,16 +66,21 @@ FAMILIES: dict[str, tuple[str, tuple[str, ...]]] = {
             "ledger.detach",
             "ledger.invoice.add",
             "ledger.invoice.attach_document",
+            "ledger.invoice.preview",
+            "ledger.invoice.remove",
+            "ledger.invoice.update",
+            "ledger.link",
+            "ledger.purchase_evidence.release",
+        ),
+    ),
+    "invoiceRead": (
+        "LedgerInvoiceReadContracts",
+        (
             "ledger.invoice.duplicate",
             "ledger.invoice.list",
             "ledger.invoice.match",
             "ledger.invoice.presented-declarations",
-            "ledger.invoice.preview",
-            "ledger.invoice.remove",
-            "ledger.invoice.update",
             "ledger.invoice.view",
-            "ledger.link",
-            "ledger.purchase_evidence.release",
         ),
     ),
     "invoiceImport": (
@@ -269,13 +274,22 @@ FAMILIES: dict[str, tuple[str, tuple[str, ...]]] = {
 #: they are written; a family's types are in the first of these that reaches them.
 EARLIER: dict[str, tuple[str, ...]] = {
     "classificationJob": ("classification",),
-    "invoiceImport": ("invoice",),
-    "document": ("invoice", "invoiceImport"),
-    "documentReview": ("invoice", "invoiceImport", "document"),
-    "movement": ("classification", "invoice", "invoiceImport", "document", "documentReview"),
+    "invoiceRead": ("invoice",),
+    "invoiceImport": ("invoice", "invoiceRead"),
+    "document": ("invoice", "invoiceRead", "invoiceImport"),
+    "documentReview": ("invoice", "invoiceRead", "invoiceImport", "document"),
+    "movement": (
+        "classification",
+        "invoice",
+        "invoiceRead",
+        "invoiceImport",
+        "document",
+        "documentReview",
+    ),
     "movementCheck": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -284,6 +298,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "inventory": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -293,6 +308,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "activityAsset": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -303,6 +319,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "activityAssetRead": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -314,6 +331,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "entry": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -326,6 +344,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "read": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -339,6 +358,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "prorrata": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -353,6 +373,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "withholding": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -368,6 +389,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "capitalGoods": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -384,6 +406,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "ownAccount": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",
@@ -401,6 +424,7 @@ EARLIER: dict[str, tuple[str, ...]] = {
     "transfer": (
         "classification",
         "invoice",
+        "invoiceRead",
         "invoiceImport",
         "document",
         "documentReview",

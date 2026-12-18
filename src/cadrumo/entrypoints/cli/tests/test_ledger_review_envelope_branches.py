@@ -61,10 +61,9 @@ def test_a_canonical_row_projects_onto_the_transport_row() -> None:
         {"date": "bad"},
         {"date": "2026-5-1"},
         {"amount": ""},
-        {"description": ""},
         {"status": ""},
     ],
-    ids=["short-id", "non-hex-id", "short-date", "unpadded-date", "blank-amount", "blank-description", "blank-status"],
+    ids=["short-id", "non-hex-id", "short-date", "unpadded-date", "blank-amount", "blank-status"],
 )
 def test_the_transport_row_refuses_what_the_canonical_row_refuses(overrides: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
@@ -141,8 +140,8 @@ def test_mixing_the_list_and_detail_branches_is_refused() -> None:
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"id": "bad"}, {"date": "bad"}, {"amount": ""}, {"description": ""}, {"review_status": ""}],
-    ids=["bad-id", "bad-date", "blank-amount", "blank-description", "blank-status"],
+    [{"id": "bad"}, {"date": "bad"}, {"amount": ""}, {"review_status": ""}],
+    ids=["bad-id", "bad-date", "blank-amount", "blank-status"],
 )
 def test_a_malformed_detail_branch_is_refused(overrides: dict[str, object]) -> None:
     detail: dict[str, object] = {

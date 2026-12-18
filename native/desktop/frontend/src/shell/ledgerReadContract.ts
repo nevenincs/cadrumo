@@ -11,9 +11,8 @@ import type {
   LedgerCheckIssueProjection,
   LedgerReviewStatus,
   LedgerTransactionProjection,
-  PageCursor,
-  PageLimit,
 } from "./ledgerInvoiceContract";
+import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
 
 /**
  * How a sealed revision's recorded state of one store compares with that store
@@ -123,6 +122,11 @@ export type LedgerListProjection = {
  */
 export type LedgerListRequest = {
   profile_id: string;
+  /**
+   * Selection clauses, each KEY=VALUE, each key at most once. The keys are
+   * status, period, year, issue, import, classification, text, direction and
+   * account.
+   */
   filters?: string[];
   group?: string | null;
   by_group?: boolean;

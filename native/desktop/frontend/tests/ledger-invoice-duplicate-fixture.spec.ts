@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { answerInvoiceDuplicate } from "../src/dev/ledgerDuplicateFixture";
-import type { LedgerInvoiceDuplicateWindowRequest } from "../src/shell/ledgerInvoiceContract";
+import type { LedgerInvoiceDuplicateWindowRequest } from "../src/shell/ledgerInvoiceReadContract";
 import type { CatalogueInvoiceSnapshot } from "../src/shell/ledgerInvoiceContract";
 import recorded from "@fixtures/ledger-recordings/ledgerInvoiceDuplicate.json" with { type: "json" };
 

@@ -359,7 +359,7 @@ export type InventoryEvidenceAddProjection = {
 export type InventoryEvidenceAddRequest = {
   profile_id: string;
   source_path: FileToken;
-  source_directory: string;
+  source_directory?: string | null;
 };
 
 /**

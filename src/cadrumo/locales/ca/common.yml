@@ -1521,7 +1521,6 @@ desktop:
     ask_agent_held: Una tasca en segon pla ja està classificant aquest moviment.
     ask_agent_none: 'No pots preguntar per cap dels moviments seleccionats: tots són
       de només lectura o ja s''estan classificant.'
-    authorise: Autoritza la lectura fora d'aquest ordinador
     call_failed: La petició no ha obtingut resposta.
     call_unknown: La petició s'ha enviat, però no se sap si ha tingut efecte.
     cancel: Cancel·la
@@ -1537,11 +1536,6 @@ desktop:
       movement_not_found: El moviment ja no està desat
       timed_out: El model no ha respost a temps
       unknown: 'Interromput: el resultat és desconegut'
-    consent_scope:
-      agent_session: Per a aquesta sessió de l'agent
-      once: Per a aquesta tasca
-      remembered: Fins que el retiri
-    consent_scope_prompt: Durant quant de temps pot llegir fora d'aquest ordinador?
     dismiss: Descarta
     empty: No hi ha tasques en segon pla.
     failed: '{count} fallits'
@@ -1553,10 +1547,8 @@ desktop:
     off_host: llegits fora d'aquest ordinador per {model}
     outcome:
       applied: 'Aplicades: {applied}. Sense aplicar: {refused}.'
-      authorised: Autoritzat. Tornant a preguntar pels moviments que ho necessitaven.
       cancelled: Cancel·lada.
       cancelling: 'Cancel·lant: primer acaba el moviment que s''està consultant.'
-      consent_revoked: Consentiment retirat.
       dismissed: Descartada. Les seves propostes no s'han aplicat.
       enqueued: En cua.
       retried: Tornant a preguntar pels moviments fallits.
@@ -1592,9 +1584,6 @@ desktop:
       queued: En espera
       running: En curs
       settled: Acabada
-    switch_local: Fes servir un model d'aquest ordinador
-    switch_local_elsewhere: Tria un model d'aquest ordinador a la configuració de
-      l'agent.
     waiting: 'En espera: hi ha una altra tasca en curs, i aquesta comença quan acabi.'
   browser:
     acquiring: Cadrumo està iniciant la teva sessió. Fes clic o prem una tecla per
@@ -2910,7 +2899,6 @@ desktop:
         paused: 'En pausa: el lector està ocupat'
         pending_review: Pendent de la teva revisió
         refused: No acceptat
-      cancel: Cancel·la
       check: Comprova
       check_failed: No s'ha pogut comprovar el resultat ({code}). Continua sense saber-se.
         Prem Comprova de nou.
@@ -2920,22 +2908,17 @@ desktop:
       choose_folder: Tria una carpeta…
       choose_record: Tria un registre
       chosen: Documents triats
-      close: Tanca
       column:
         action: Acció
         captured: Rebut
         document: Document
         field: Camp
         kind: Tipus
-        model: Model de llenguatge
         outcome: Resultat
-        provider: Llegit per
         size: Mida
         source: Origen
-        stamp: Segell
         state: Estat
         value: Valor
-        when: Quan
       confirm: Confirma com a factura
       confirm_anyway: Confirma igualment
       confirm_heading: Confirmar com a factura
@@ -7769,10 +7752,15 @@ mcp:
         envia per a ell. Un contracte el payload del qual anomena valors que el seu
         esquema no pot enumerar es descriu amb payload_vocabulary: per a user-profile.patch,
         usa user-profile.view page_kind=questions per a les respostes desades, question_id,
-        ``prompts`` i ``choices``. La descripció per defecte omet el catàleg per mantenir
-        petit l''esquema. Per a pàgines de vocabulari opcionals defineix vocabulary_limit
-        (1–20) i després vocabulary_cursor amb next_cursor; les pàgines estan limitades
-        en bytes. Mantén logical_generation sense canvis entre pàgines'
+        ``prompts`` i ``choices``. Per a una operació la sol·licitud de la qual té
+        un camp iva_category (alta i vista prèvia de factura, classificar, actualització
+        per lots), payload_vocabulary també enumera els tokens de categoria d''IVA
+        amb el seu significat a iva_categories, a més d''iva_category_paths, que indica
+        on és el camp; els tokens es paginen amb vocabulary_limit i vocabulary_cursor.
+        La descripció per defecte omet el catàleg per mantenir petit l''esquema. Per
+        a pàgines de vocabulari opcionals defineix vocabulary_limit (1–20) i després
+        vocabulary_cursor amb next_cursor; les pàgines estan limitades en bytes. Mantén
+        logical_generation sense canvis entre pàgines'
       title: Descriure una operació
     execute:
       description: 'Envia una operació registrada amb l''autoritat actual del perfil.
@@ -9513,6 +9501,26 @@ operation:
           description: Afegeix a mà una factura als teus registres.
           name: Afegir una factura
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros per cada unitat de la moneda de la factura, tal
+                  com l''indiquis, per exemple el tipus que imprimeix la factura.
+                  Si l''omets, s''usa el tipus de referència de l''euro del Banc Central
+                  Europeu de la data de meritació (la data de l''operació o, si no,
+                  la d''expedició), o l''últim publicat abans: el tipus oficial que
+                  aplica l''art. 79.Once de la LIVA. Els camps fx_rate, fx_rate_date
+                  i fx_rate_source (ecb_reference o operator_declared) de la resposta
+                  indiquen el tipus usat.'
+              iva_category:
+                description: La categoria d'IVA de la factura. Els valors acceptats
+                  es llisten al membre payload_vocabulary de la resposta de describe
+                  d'aquesta operació.
+              retention_rate:
+                description: 'La retenció de l''IRPF com a fracció de la base, no
+                  com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
+                  que indiquis també retention_amount, i retention_amount és la base
+                  multiplicada per aquesta fracció amb una diferència màxima d''un
+                  cèntim.'
             model:
               IntracomOperationType:
                 summary: Lletres de clau d'operació del Model 349 que porten els registres
@@ -9532,8 +9540,16 @@ operation:
         attach_document:
           description: Adjunta a una factura un fitxer o un document desat.
           name: Adjuntar un document a una factura
+        detach_document:
+          description: Deixa de registrar un document desat com a origen d'una factura.
+            El document continua desat i el pots adjuntar a una altra factura.
+          name: Treure un document d'una factura
         duplicate:
-          description: Comprova si la factura d'un document ja és als teus registres.
+          description: 'Indica una factura desada que el document podria ser ja: un
+            possible duplicat, no una prova. La base number és el mateix número; la
+            base party_day_total amb same_number en false és una altra factura de
+            la mateixa contrapart, dia i total, i matched_invoice_number n''és el
+            número.'
           name: Cercar una factura duplicada
           request:
             model:
@@ -9629,6 +9645,26 @@ operation:
           description: Mostra les xifres d'una factura en esborrany abans de desar-la.
           name: Previsualitzar una factura
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros per cada unitat de la moneda de la factura, tal
+                  com l''indiquis, per exemple el tipus que imprimeix la factura.
+                  Si l''omets, s''usa el tipus de referència de l''euro del Banc Central
+                  Europeu de la data de meritació (la data de l''operació o, si no,
+                  la d''expedició), o l''últim publicat abans: el tipus oficial que
+                  aplica l''art. 79.Once de la LIVA. El camp fx_conversion de la resposta
+                  indica el tipus usat, la seva data i el seu origen (ecb_reference
+                  o operator_declared).'
+              iva_category:
+                description: La categoria d'IVA de la factura. Els valors acceptats
+                  es llisten al membre payload_vocabulary de la resposta de describe
+                  d'aquesta operació.
+              retention_rate:
+                description: 'La retenció de l''IRPF com a fracció de la base, no
+                  com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
+                  que indiquis també retention_amount, i retention_amount és la base
+                  multiplicada per aquesta fracció amb una diferència màxima d''un
+                  cèntim.'
             model:
               IntracomOperationType:
                 summary: Lletres de clau d'operació del Model 349 que porten els registres
@@ -9699,6 +9735,16 @@ operation:
                 summary: Els camps de la factura que es canvien; els valors que omet
                   es conserven.
               InvoiceUpdateValues:
+                field:
+                  declared_fx_rate:
+                    description: 'Euros per cada unitat de la moneda de la factura,
+                      tal com l''indiquis, per exemple el tipus que imprimeix la factura.
+                      Si l''omets, s''usa el tipus de referència de l''euro del Banc
+                      Central Europeu de la data de meritació (la data de l''operació
+                      o, si no, la d''expedició), o l''últim publicat abans: el tipus
+                      oficial que aplica l''art. 79.Once de la LIVA. Els camps fx_rate,
+                      fx_rate_date i fx_rate_source (ecb_reference o operator_declared)
+                      de la resposta indiquen el tipus usat.'
                 summary: Valors de correcció segurs per al transport; la selecció
                   la porta la màscara de camps del pedaç.
               PaymentStatus:
@@ -9776,6 +9822,11 @@ operation:
         description: Llista els moviments dels teus registres.
         name: Moviments
         request:
+          field:
+            filters:
+              description: Clàusules de selecció, cadascuna escrita KEY=VALUE, i cada
+                clau com a màxim una vegada. Les claus són status, period, year, issue,
+                import, classification, text, direction i account.
           model:
             LedgerSortField:
               summary: 'El conjunt tancat de camps pels quals es pot ordenar un resultat
@@ -9895,7 +9946,11 @@ operation:
           description: Retira la xifra de negocis que vas indicar.
           name: Retirar la xifra de negocis
       own_account:
-        description: Afegeix, canvia, tanca o treu els teus propis comptes bancaris.
+        description: Afegeix, canvia, tanca o treu els teus comptes bancaris propis.
+          Un compte necessita un nom i com el tens; l'IBAN és opcional (un compte
+          sense IBAN no es pot triar per a un model). Les dades del banc estranger
+          (nom, adreça, ciutat i país) van juntes o no hi van. Una petició que incompleix
+          una regla es rebutja abans de canviar res, amb un missatge per camp.
         name: Comptes propis
         request:
           model:
@@ -13302,6 +13357,22 @@ transactions:
     paged_refusal_remedy: 'No importat: un PDF no es pot corregir. Importa aquest
       període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
       moviments a mà.'
+    reader_setup:
+      choose_model: Cap model de lectura triat no pot llegir aquest extracte. Tria'n
+        un als ajustos d'IA i torna a importar, o importa el CSV que exporta el teu
+        banc del mateix extracte, que no necessita cap model.
+      download_model: El model de lectura triat no està descarregat. Descarrega'l
+        als ajustos d'IA i torna a importar, o importa el CSV que exporta el teu banc
+        del mateix extracte, que no necessita cap model.
+      sign_in: El servei d'IA que llegeix aquest extracte necessita que iniciïs sessió.
+        Inicia sessió als ajustos d'IA i torna a importar, o importa el CSV que exporta
+        el teu banc del mateix extracte, que no necessita cap model.
+      start_local_ai: El model que llegeix aquest extracte no està en marxa. Configura
+        o inicia la IA local als ajustos d'IA i torna'l a importar, o importa el CSV
+        que exporta el teu banc del mateix extracte, que no necessita cap model.
+      unavailable: El model que llegeix aquest extracte no està disponible ara. Revisa
+        els ajustos d'IA i torna a importar, o importa el CSV que exporta el teu banc
+        del mateix extracte, que no necessita cap model.
     row_field:
       amount: l'import
       booked_date: la data d'operació
@@ -13328,12 +13399,47 @@ transactions:
     statement_problem:
       balances_contradicted: els saldos impresos no quadren amb els moviments llegits,
         així que falta, sobra o s'ha llegit malament algun moviment
+      columns_unrecognised: La capçalera del fitxer no anomena columnes de data, import
+        i concepte.
       date_order_conflict: l'extracte imprimeix dates en ordre dia-mes i també mes-dia
+      no_data_rows: El fitxer no té cap fila sota la capçalera.
       no_movement: cap moviment llegit no apareix imprès a l'extracte
       pages_unread: alguna pàgina no té text i no s'ha pogut transcriure, així que
         l'extracte quedaria incomplet
+      table_unreadable: El fitxer no és una taula delimitada llegible.
     unreadable: Arxiu il·legible o format no suportat
     verified: Importació verificada amb èxit
+  own_account:
+    fault:
+      bank_block_incomplete: El nom, l'adreça, la ciutat i el país del banc estranger
+        s'indiquen junts o no s'indiquen.
+      bank_block_outside_sepa: Un compte fora de la zona SEPA necessita el nom, l'adreça,
+        la ciutat i el país del banc estranger.
+      bank_country_not_iban_country: El país del banc estranger ha de ser el país
+        de l'IBAN.
+      closed_before_opened: Un compte no es pot tancar abans d'obrir-se.
+      currency_required: 'Per afegir un compte propi indica''n la moneda: el país
+        de l''IBAN no diu en quina moneda és el compte.'
+      field:
+        bank_address: 'L''adreça del banc estranger: fins a 64 caràcters.'
+        bank_city: 'La ciutat del banc estranger: fins a 32 caràcters.'
+        bank_country_code: El país del banc estranger amb el seu codi ISO 3166-1 de
+          dues lletres.
+        bank_name: 'El nom del banc estranger: fins a 128 caràcters.'
+        closed_on: La data en què es va tancar el compte, com a aaaa-mm-dd.
+        currency: La moneda en què tens el compte, amb el seu codi ISO 4217 de tres
+          lletres.
+        holding: 'Com tens el compte: titular o cotitular.'
+        iban: 'Un IBAN vàlid: la longitud pròpia del país i el dígit de control mod-97
+          correcte.'
+        label: 'El nom del compte: fins a 128 caràcters i no buit.'
+        opened_on: La data en què es va obrir el compte, com a aaaa-mm-dd.
+        swift_bic: 'Un SWIFT-BIC tal com l''escriu la norma ISO 9362: 8 o 11 caràcters.'
+        unstated: Aquest camp no admet el valor indicat.
+      holding_required: 'Per afegir un compte propi, indica com el tens: com a titular
+        o com a cotitular.'
+      label_required: Per afegir un compte propi, indica el nom que li dones.
+      swift_bic_outside_sepa: Un compte fora de la zona SEPA necessita el seu SWIFT-BIC.
 tui:
   aeat_auth:
     blocked: 'Completa aquests requisits abans de sincronitzar:'
@@ -15278,7 +15384,7 @@ tui:
         currency: Moneda
         date_placeholder: AAAA-MM-DD
         holding: La teva titularitat (has de ser titular del compte)
-        iban: IBAN (ocult)
+        iban: IBAN (ocult; en blanc si el compte no en té)
         label: Nom del compte
         modelo: Model (en blanc per a tots)
         opened_on: Data d'obertura (opcional)

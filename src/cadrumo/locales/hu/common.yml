@@ -1502,7 +1502,6 @@ desktop:
     ask_agent_held: Egy háttérfeladat már besorolja ezt a tételt.
     ask_agent_none: 'A kijelölt tételek egyikéről sem kérdezhetsz: mind csak olvasható,
       vagy már besorolás alatt áll.'
-    authorise: Számítógépen kívüli olvasás engedélyezése
     call_failed: A kérésre nem érkezett válasz.
     call_unknown: A kérés elküldve, de nem tudni, hogy érvényesült-e.
     cancel: Leállítás
@@ -1518,11 +1517,6 @@ desktop:
       movement_not_found: A tétel már nincs tárolva
       timed_out: A modell nem válaszolt időben
       unknown: 'Megszakadt: az eredmény ismeretlen'
-    consent_scope:
-      agent_session: Erre az ügynökmunkamenetre
-      once: Erre a feladatra
-      remembered: Amíg vissza nem vonom
-    consent_scope_prompt: Meddig olvashat ezen a számítógépen kívül?
     dismiss: Elvetés
     empty: Nincs háttérfeladat.
     failed: '{count} sikertelen'
@@ -1534,10 +1528,8 @@ desktop:
     off_host: 'ezen a számítógépen kívül olvassa: {model}'
     outcome:
       applied: 'Alkalmazva: {applied}. Nem alkalmazva: {refused}.'
-      authorised: Engedélyezve. Újra lekérdezi azokat a tételeket, amelyekhez ez kellett.
       cancelled: Leállítva.
       cancelling: 'Leállítás alatt: előbb befejeződik az éppen lekérdezett tétel.'
-      consent_revoked: Hozzájárulás visszavonva.
       dismissed: Elvetve. A javaslatai nem lettek alkalmazva.
       enqueued: Sorba állítva.
       retried: Újra lekérdezi a sikertelen tételeket.
@@ -1573,9 +1565,6 @@ desktop:
       queued: Várakozik
       running: Fut
       settled: Befejeződött
-    switch_local: Ezen a számítógépen futó modell használata
-    switch_local_elsewhere: Válassz egy ezen a számítógépen futó modellt az ügynök
-      beállításaiban.
     waiting: 'Várakozik: egy másik feladat fut, ez akkor indul, amikor az befejeződik.'
   browser:
     acquiring: A Cadrumo bejelentkeztet. Kattints, vagy nyomj meg egy billentyűt,
@@ -2889,7 +2878,6 @@ desktop:
         paused: 'Szünetel: az olvasó foglalt'
         pending_review: A te ellenőrzésedre vár
         refused: Nem elfogadva
-      cancel: Mégse
       check: Ellenőrzés
       check_failed: Az eredményt nem sikerült ellenőrizni ({code}). Továbbra sem ismert.
         Nyomd meg újra az Ellenőrzést.
@@ -2899,22 +2887,17 @@ desktop:
       choose_folder: Mappa kiválasztása…
       choose_record: Válassz egy bejegyzést
       chosen: Kiválasztott dokumentumok
-      close: Bezárás
       column:
         action: Művelet
         captured: Beérkezett
         document: Dokumentum
         field: Mező
         kind: Típus
-        model: Modell
         outcome: Eredmény
-        provider: Olvasta
         size: Méret
         source: Forrás
-        stamp: Jelölés
         state: Állapot
         value: Érték
-        when: Mikor
       confirm: Megerősítés számlaként
       confirm_anyway: Megerősítés mégis
       confirm_heading: Megerősítés számlaként
@@ -7755,10 +7738,14 @@ mcp:
         értékeket nevez meg, amelyeket a sémája nem tud felsorolni, a payload_vocabulary-val
         van leírva: a user-profile.patch esetén a mentett válaszokhoz használd a user-profile.view
         page_kind=questions-t, a question_id, ``prompts`` és ``choices`` értékeket.
-        Az alapértelmezett leírás kihagyja a katalógust, hogy a séma kicsi maradjon.
-        Az opcionális szókincslapokhoz állítsd be a vocabulary_limit-et (1–20), majd
-        a vocabulary_cursor-t a next_cursor-ra; a lapok mérete bájtban korlátozott.
-        A logical_generation maradjon változatlan a lapok között'
+        Az a művelet, amelynek kérésében van iva_category mező (számla felvétele és
+        előnézete, besorolás, kötegelt frissítés), a payload_vocabulary az áfakategória-tokeneket
+        is felsorolja jelentésükkel az iva_categories alatt, valamint az iva_category_paths
+        a mező helyét nevezi meg; a tokenek a vocabulary_limit és a vocabulary_cursor
+        szerint lapozhatók. Az alapértelmezett leírás kihagyja a katalógust, hogy
+        a séma kicsi maradjon. Az opcionális szókincslapokhoz állítsd be a vocabulary_limit-et
+        (1–20), majd a vocabulary_cursor-t a next_cursor-ra; a lapok mérete bájtban
+        korlátozott. A logical_generation maradjon változatlan a lapok között'
       title: Művelet leírása
     execute:
       description: 'Beküld egy regisztrált műveletet az aktuális profiljogosultsággal.
@@ -9476,6 +9463,25 @@ operation:
           description: Kézzel felvesz egy számlát a nyilvántartásodba.
           name: Számla hozzáadása
           request:
+            field:
+              declared_fx_rate:
+                description: 'Hány eurót ér a számla pénznemének egy egysége, ahogy
+                  megadod, például a számlán feltüntetett árfolyam. Ha elhagyod, az
+                  Európai Központi Bank euró-referenciaárfolyama érvényes az adókötelezettség
+                  keletkezésének napján (a teljesítés napján, ennek hiányában a kiállítás
+                  napján), vagy az előtte utoljára közzétett: ez a LIVA 79.Once cikke
+                  szerinti hivatalos árfolyam. A válasz fx_rate, fx_rate_date és fx_rate_source
+                  (ecb_reference vagy operator_declared) mezője adja meg a használt
+                  árfolyamot.'
+              iva_category:
+                description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
+                  a műveletnek a describe-válaszában a payload_vocabulary tagja sorolja
+                  fel.
+              retention_rate:
+                description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
+                  nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
+                  meg kell adnod a retention_amount mezőt is, és a retention_amount
+                  az alap és e tört szorzata, legfeljebb egy cent eltéréssel.'
             model:
               IntracomOperationType:
                 summary: A Modelo 349 műveleti kulcsának betűi, amelyeket a számlarekordok
@@ -9495,8 +9501,17 @@ operation:
         attach_document:
           description: Fájlt vagy tárolt dokumentumot csatol egy számlához.
           name: Dokumentum csatolása egy számlához
+        detach_document:
+          description: Megszünteti, hogy egy tárolt dokumentum egy számla forrásaként
+            legyen nyilvántartva. A dokumentum tárolva marad, és egy másik számlához
+            csatolhatod.
+          name: Dokumentum eltávolítása egy számláról
         duplicate:
-          description: Ellenőrzi, hogy egy dokumentum számlája szerepel-e már a nyilvántartásodban.
+          description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga
+            a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos
+            számlaszámot jelent; a party_day_total alap false értékű same_number mellett
+            ugyanazon fél, nap és végösszeg másik számláját jelenti, és a matched_invoice_number
+            annak a számlaszáma.'
           name: Számlaismétlődés keresése
           request:
             model:
@@ -9592,6 +9607,25 @@ operation:
           description: Megmutatja egy számlatervezet összegeit mentés előtt.
           name: Számla előnézete
           request:
+            field:
+              declared_fx_rate:
+                description: 'Hány eurót ér a számla pénznemének egy egysége, ahogy
+                  megadod, például a számlán feltüntetett árfolyam. Ha elhagyod, az
+                  Európai Központi Bank euró-referenciaárfolyama érvényes az adókötelezettség
+                  keletkezésének napján (a teljesítés napján, ennek hiányában a kiállítás
+                  napján), vagy az előtte utoljára közzétett: ez a LIVA 79.Once cikke
+                  szerinti hivatalos árfolyam. A válasz fx_conversion mezője adja
+                  meg a használt árfolyamot, annak dátumát és forrását (ecb_reference
+                  vagy operator_declared).'
+              iva_category:
+                description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
+                  a műveletnek a describe-válaszában a payload_vocabulary tagja sorolja
+                  fel.
+              retention_rate:
+                description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
+                  nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
+                  meg kell adnod a retention_amount mezőt is, és a retention_amount
+                  az alap és e tört szorzata, legfeljebb egy cent eltéréssel.'
             model:
               IntracomOperationType:
                 summary: A Modelo 349 műveleti kulcsának betűi, amelyeket a számlarekordok
@@ -9661,6 +9695,16 @@ operation:
               InvoiceUpdatePatch:
                 summary: A számla módosítandó mezői; a kihagyott értékek megmaradnak.
               InvoiceUpdateValues:
+                field:
+                  declared_fx_rate:
+                    description: 'Hány eurót ér a számla pénznemének egy egysége,
+                      ahogy megadod, például a számlán feltüntetett árfolyam. Ha elhagyod,
+                      az Európai Központi Bank euró-referenciaárfolyama érvényes az
+                      adókötelezettség keletkezésének napján (a teljesítés napján,
+                      ennek hiányában a kiállítás napján), vagy az előtte utoljára
+                      közzétett: ez a LIVA 79.Once cikke szerinti hivatalos árfolyam.
+                      A válasz fx_rate, fx_rate_date és fx_rate_source (ecb_reference
+                      vagy operator_declared) mezője adja meg a használt árfolyamot.'
                 summary: Átvitelbiztos javítási értékek; a kiválasztást a javítás
                   mezőmaszkja hordozza.
               PaymentStatus:
@@ -9740,6 +9784,11 @@ operation:
         description: Listázza a nyilvántartásod tételeit.
         name: Tételek
         request:
+          field:
+            filters:
+              description: 'Kijelölési feltételek, mindegyik KEY=VALUE alakban, és
+                mindegyik kulcs legfeljebb egyszer szerepelhet. A kulcsok: status,
+                period, year, issue, import, classification, text, direction és account.'
           model:
             LedgerSortField:
               summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
@@ -9855,7 +9904,11 @@ operation:
           description: Visszavonja az általad megadott nettó árbevételt.
           name: Nettó árbevétel visszavonása
       own_account:
-        description: Saját bankszámlák felvétele, módosítása, lezárása vagy eltávolítása.
+        description: Add hozzá, módosítsd, zárd le vagy töröld a saját bankszámláidat.
+          A számlához név és birtoklási forma kell; az IBAN nem kötelező (IBAN nélküli
+          számlát nem lehet modellhez kijelölni). A külföldi bank adatai (név, cím,
+          város és ország) együtt szerepelnek, vagy egyáltalán nem. A szabályt sértő
+          kérést a rendszer még a változtatás előtt elutasítja, mezőnként egy üzenettel.
         name: Saját számlák
         request:
           model:
@@ -13228,6 +13281,22 @@ transactions:
     paged_refusal_remedy: 'Nem lett importálva: egy PDF nem javítható. Importáld ezt
       az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd
       fel ezeket a pénzmozgásokat kézzel.'
+    reader_setup:
+      choose_model: Egyik kiválasztott olvasómodell sem tudja beolvasni ezt a kivonatot.
+        Válassz egyet az MI-beállításokban, és importálj újra, vagy importáld a bankod
+        CSV-exportját ugyanerről a kivonatról, amihez nem kell modell.
+      download_model: A kiválasztott olvasómodell nincs letöltve. Töltsd le az MI-beállításokban,
+        és importálj újra, vagy importáld a bankod CSV-exportját ugyanerről a kivonatról,
+        amihez nem kell modell.
+      sign_in: A kivonatot olvasó MI-szolgáltatáshoz be kell jelentkezned. Jelentkezz
+        be az MI-beállításokban, és importálj újra, vagy importáld a bankod CSV-exportját
+        ugyanerről a kivonatról, amihez nem kell modell.
+      start_local_ai: A kivonatot olvasó modell nem fut. Állítsd be vagy indítsd el
+        a helyi MI-t az MI-beállításokban, és importáld újra, vagy importáld a bankod
+        CSV-exportját ugyanerről a kivonatról, amihez nem kell modell.
+      unavailable: A kivonatot olvasó modell most nem érhető el. Nézd meg az MI-beállításokat,
+        és importálj újra, vagy importáld a bankod CSV-exportját ugyanerről a kivonatról,
+        amihez nem kell modell.
     row_field:
       amount: az összeg
       booked_date: a könyvelés dátuma
@@ -13254,13 +13323,45 @@ transactions:
     statement_problem:
       balances_contradicted: a kinyomtatott egyenlegek nem egyeznek a beolvasott pénzmozgásokkal,
         tehát egy pénzmozgás hiányzik, fölösleges vagy rosszul lett beolvasva
+      columns_unrecognised: A fájl fejléce nem nevez meg dátum-, összeg- és leírásoszlopot.
       date_order_conflict: a kivonat a dátumokat nap-hónap és hónap-nap sorrendben
         is nyomtatja
+      no_data_rows: A fájlban nincs sor a fejléc alatt.
       no_movement: egyetlen beolvasott pénzmozgás sincs kinyomtatva a kivonaton
       pages_unread: egy oldalon nincs szöveg, és nem sikerült átírni, így a kivonat
         hiányos lenne
+      table_unreadable: A fájl nem olvasható tagolt táblázat.
     unreadable: Olvashatatlan fájl vagy nem támogatott formátum.
     verified: Az import sikeresen ellenőrizve.
+  own_account:
+    fault:
+      bank_block_incomplete: A külföldi bank nevét, címét, városát és országát együtt
+        add meg, vagy egyiket sem.
+      bank_block_outside_sepa: A SEPA-övezeten kívüli számlához meg kell adni a külföldi
+        bank nevét, címét, városát és országát.
+      bank_country_not_iban_country: A külföldi bank országa az IBAN országa kell
+        legyen.
+      closed_before_opened: A számla nem zárható le a megnyitása előtt.
+      currency_required: 'Saját számla hozzáadásához add meg a pénznemét: az IBAN
+        országa nem mondja meg, milyen pénznemben vezetik a számlát.'
+      field:
+        bank_address: 'A külföldi bank címe: legfeljebb 64 karakter.'
+        bank_city: 'A külföldi bank városa: legfeljebb 32 karakter.'
+        bank_country_code: A külföldi bank országa az ISO 3166-1 kétbetűs kódjával.
+        bank_name: 'A külföldi bank neve: legfeljebb 128 karakter.'
+        closed_on: A számla lezárásának dátuma, éééé-hh-nn alakban.
+        currency: A számla devizája az ISO 4217 hárombetűs kódjával.
+        holding: 'Hogyan birtoklod a számlát: titular vagy cotitular.'
+        iban: 'Érvényes IBAN: az adott ország hossza és helyes mod-97 ellenőrző jegy.'
+        label: 'A számla neve: legfeljebb 128 karakter, és nem lehet üres.'
+        opened_on: A számla megnyitásának dátuma, éééé-hh-nn alakban.
+        swift_bic: 'SWIFT-BIC az ISO 9362 szerint: 8 vagy 11 karakter.'
+        unstated: Ez a mező nem fogadja el a megadott értéket.
+      holding_required: 'Saját számla hozzáadásához add meg, hogyan birtoklod: tulajdonosként
+        vagy társtulajdonosként.'
+      label_required: Saját számla hozzáadásához add meg a nevét.
+      swift_bic_outside_sepa: A SEPA-övezeten kívüli számlához meg kell adni a SWIFT-BIC
+        kódját.
 tui:
   aeat_auth:
     blocked: 'A szinkronizálás előtt teljesítsd ezeket a feltételeket:'
@@ -15197,7 +15298,7 @@ tui:
         currency: Pénznem
         date_placeholder: ÉÉÉÉ-HH-NN
         holding: Tulajdonosi viszonyod (a számla a tiéd kell legyen)
-        iban: IBAN (rejtett)
+        iban: IBAN (rejtett; hagyd üresen, ha a számlának nincs)
         label: A számla neve
         modelo: Modelo (üresen mindegyikre)
         opened_on: Nyitás dátuma (nem kötelező)

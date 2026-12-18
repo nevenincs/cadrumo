@@ -671,7 +671,6 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "records",
             "attachments",
             "folder",
-            "sent",
             "readers",
         ),
         "desktop.ledger.documents.batch_status.": (

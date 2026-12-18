@@ -6,14 +6,10 @@
 // saved link can be removed later from the movement. Nothing here decides
 // which pair is best.
 
-import type {
-  LedgerCheckProjection,
-  LedgerInvoiceMatchResult,
-} from "../../../shell/ledgerInvoiceContract";
-import type {
-  CatalogueInvoiceSnapshot,
-  LedgerInvoiceMatchPair,
-} from "../../../shell/ledgerInvoiceContract";
+import type { LedgerCheckProjection } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerInvoiceMatchResult } from "../../../shell/ledgerInvoiceReadContract";
+import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerInvoiceMatchPair } from "../../../shell/ledgerInvoiceReadContract";
 import type { StageEvent, StagedAction } from "../../../shell/ledgerStage";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 

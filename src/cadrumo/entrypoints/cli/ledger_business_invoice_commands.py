@@ -27,7 +27,7 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ...application.cli_exception_preconditions import CliExceptionPrecondition
 from ...application.invoices.catalogue_add_contracts import (
-    INVOICE_NUMBER_RECORDED_TRANSLATION,
+    INVOICE_NUMBER_RECORDED_LOCALE_KEY,
     InvoiceAddBusinessPremisesLease,
     InvoiceAddLine,
     InvoiceAddRequest,
@@ -1216,7 +1216,7 @@ def _options_for_fields(ctx: typer.Context, fields: Sequence[str]) -> tuple[str,
 _INVOICE_VALIDATION_CODE: Final = "ERROR_INVOICE_VALIDATION"
 _INVOICE_ADD_REFUSAL_WORDS: Final = {
     "duplicate_invoice": "application.invoices.creation.errors.duplicate_invoice",
-    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_TRANSLATION,
+    "invoice_number_already_recorded": INVOICE_NUMBER_RECORDED_LOCALE_KEY,
 }
 
 

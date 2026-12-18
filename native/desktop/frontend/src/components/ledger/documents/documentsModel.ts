@@ -8,7 +8,7 @@
 
 import type { FieldSpec } from "../../../shared/fieldKind";
 import { heldDecimal } from "../../../shared/numbers";
-import type { LedgerInvoiceDuplicateWindowRequest } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerInvoiceDuplicateWindowRequest } from "../../../shell/ledgerInvoiceReadContract";
 import type {
   CatalogueInvoiceSnapshot,
   InvoiceKind,

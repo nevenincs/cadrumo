@@ -77,6 +77,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.inventory.registered_options_operation",
     "cadrumo.application.invoices.catalogue_add_operation",
     "cadrumo.application.invoices.document_attach_operation",
+    "cadrumo.application.invoices.document_detach_operation",
     "cadrumo.application.invoices.duplicate_check_operation",
     "cadrumo.application.invoices.catalogue_intake_operation",
     "cadrumo.application.invoices.catalogue_intake_executor",

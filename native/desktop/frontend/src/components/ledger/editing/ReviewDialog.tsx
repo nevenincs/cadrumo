@@ -17,10 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { facts, factsGap, labelled } from "@/shell/compose";
-import type {
-  CatalogueInvoiceSnapshot,
-  LedgerInvoiceMatchJudgement,
-} from "../../../shell/ledgerInvoiceContract";
+import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
+import type { LedgerInvoiceMatchJudgement } from "../../../shell/ledgerInvoiceReadContract";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { OutputLanguage } from "../../../shell/ledgerClassificationContract";
 import { useInvoiceMatches } from "../../../shell/ledgerInvoiceMatch";

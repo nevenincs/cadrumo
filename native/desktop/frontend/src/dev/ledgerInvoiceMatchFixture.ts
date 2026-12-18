@@ -13,13 +13,13 @@ import {
 import type {
   LedgerInvoiceMatchWindowRequest,
   LedgerInvoiceMatchResult,
-} from "../shell/ledgerInvoiceContract";
+} from "../shell/ledgerInvoiceReadContract";
+import type { CatalogueInvoiceSnapshot } from "../shell/ledgerInvoiceContract";
 import type {
-  CatalogueInvoiceSnapshot,
   LedgerInvoiceMatchMismatch,
   LedgerInvoiceMatchPair,
   LedgerInvoiceMatchSuggestion,
-} from "../shell/ledgerInvoiceContract";
+} from "../shell/ledgerInvoiceReadContract";
 import type { LedgerTransactionReviewProjection } from "../shell/ledgerReadContract";
 
 /** The movements the stand-in reads need nothing of a row but the movement. */

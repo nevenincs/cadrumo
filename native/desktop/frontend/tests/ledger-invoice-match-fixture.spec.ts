@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { answerInvoiceMatch } from "../src/dev/ledgerInvoiceMatchFixture";
 import { settlementOf } from "../src/dev/ledgerSettlement";
-import type {
-  CatalogueInvoiceSnapshot,
-  LedgerInvoiceMatchPair,
-} from "../src/shell/ledgerInvoiceContract";
+import type { CatalogueInvoiceSnapshot } from "../src/shell/ledgerInvoiceContract";
+import type { LedgerInvoiceMatchPair } from "../src/shell/ledgerInvoiceReadContract";
 import recorded from "@fixtures/ledger-recordings/ledgerInvoiceMatch.json" with { type: "json" };
 import { catalogueInvoice, hexId, movement } from "./support/ledger";
 import type { LedgerTransactionReviewProjection } from "../src/shell/ledgerReadContract";

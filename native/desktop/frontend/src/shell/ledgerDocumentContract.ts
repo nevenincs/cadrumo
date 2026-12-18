@@ -6,8 +6,6 @@ import type {
   ContentDigest,
   InvoiceKind,
   OutputLanguage,
-  PageCursor,
-  PageLimit,
   PublicDecimal,
   PublicNamedScalar,
   PublicPeriod,
@@ -15,6 +13,7 @@ import type {
   WorkUnitId,
 } from "./ledgerInvoiceContract";
 import type { PreconditionVerdictSnapshot } from "./ledgerInvoiceImportContract";
+import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
 
 /**
  * Non-secret manifest facts exposed to an invoice-review operator.
@@ -186,7 +185,7 @@ export type LedgerEvidenceAddRequest = {
   iva_amount?: string | null;
   notes?: string;
   idempotency_key?: string | null;
-  source_directory: string;
+  source_directory?: string | null;
 };
 
 /**
@@ -253,7 +252,7 @@ export type LedgerEvidenceBatchProjection = {
 export type LedgerEvidenceBatchRequest = {
   profile_id: string;
   sources: FileToken[];
-  source_directory: string;
+  source_directory?: string | null;
   direction: InvoiceKind;
 };
 
@@ -347,7 +346,7 @@ export type LedgerEvidenceProbeProjection = {
 export type LedgerEvidenceProbeRequest = {
   profile_id: string;
   source_path: FileToken;
-  source_directory: string;
+  source_directory?: string | null;
 };
 
 /**

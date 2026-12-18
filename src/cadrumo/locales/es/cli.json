@@ -1,10 +1,10 @@
 {
 "entries": {
 "cli.app.ledger.account.account_id_help": "El identificador de la cuenta propia, por ejemplo acc-01.",
-"cli.app.ledger.account.add_help": "Añade una cuenta de la que eres titular; introduce su IBAN con --secrets-stdin, --secrets-fd o la solicitud sin eco.",
+"cli.app.ledger.account.add_help": "Añade una cuenta de la que eres titular; si tiene IBAN, introdúcelo con --secrets-stdin, --secrets-fd o la solicitud sin eco.",
 "cli.app.ledger.account.close_help": "Cierra una cuenta propia en una fecha; se conserva para los movimientos que la usan.",
 "cli.app.ledger.account.closed_on_help": "Fecha de cierre de la cuenta (AAAA-MM-DD).",
-"cli.app.ledger.account.currency_help": "Moneda ISO 4217 de la cuenta; EUR si se omite.",
+"cli.app.ledger.account.currency_help": "Moneda ISO 4217 de la cuenta; obligatoria al añadirla, porque el país del IBAN no la indica.",
 "cli.app.ledger.account.designate_help": "Designa una cuenta propia para el cargo o la devolución, para un modelo o para todos.",
 "cli.app.ledger.account.group_help": "Configura tus cuentas bancarias propias y desígnalas para cargos y devoluciones de modelos.",
 "cli.app.ledger.account.holding_help": "Si eres titular único de la cuenta (`titular`) o cotitular (`cotitular`).",
@@ -237,6 +237,8 @@
 "cli.app.ledger.invoice.attach_document_help": "Guarda el documento de una factura (su PDF o la factura electrónica) junto a ella.",
 "cli.app.ledger.invoice.attach_document_source_help": "Ruta del archivo del documento.",
 "cli.app.ledger.invoice.country_code_help": "Código de país ISO 3166-1 alfa-2 de la contraparte. Obligatorio: determina el encaminamiento de ambas declaraciones informativas, por lo que nunca se presupone.",
+"cli.app.ledger.invoice.detach_document_attachment_help": "Dirección de contenido del documento, tal como aparece en la factura o como se devolvió al adjuntarlo.",
+"cli.app.ledger.invoice.detach_document_help": "Deja de guardar un documento como origen de una factura. El documento sigue guardado.",
 "cli.app.ledger.invoice.document_received_on_help": "Fecha en que recibiste la factura rectificativa (ISO AAAA-MM-DD). Solo se aplica a una factura recibida y no puede ser anterior a la fecha de expedición.",
 "cli.app.ledger.invoice.duplicate_help": "Responde qué factura guardada puede ser ya un documento, sin escribir nada.",
 "cli.app.ledger.invoice.duplicate_invalid": "El tipo de factura y los datos del documento deben tener la forma esperada.",
@@ -1821,7 +1823,7 @@
 "cli.ledger.account.prompts.bank_address": "Dirección del banco: ",
 "cli.ledger.account.prompts.bank_city": "Ciudad del banco: ",
 "cli.ledger.account.prompts.bank_name": "Nombre del banco: ",
-"cli.ledger.account.prompts.iban": "IBAN: ",
+"cli.ledger.account.prompts.iban_optional": "IBAN (déjalo en blanco si la cuenta no tiene): ",
 "cli.ledger.account.prompts.swift_bic": "SWIFT-BIC: ",
 "cli.ledger.account.unchanged": "Sin cambios: el registro ya tenía estos valores.",
 "cli.ledger.actividad_asset.plan_minimum": "Amortización mínima",
@@ -2012,7 +2014,7 @@
 "cli.ledger.exclude.yes_help": "Confirma la decisión de exclusión revisada.",
 "cli.ledger.export.every_period_help": "Exporta cada ejercicio de tus registros, un año cada vez, en lugar de un solo periodo.",
 "cli.ledger.export.format_help": "Formato de serialización de exportación",
-"cli.ledger.export.help": "Exportar movimientos canónicos de tus registros desde el perfil activo",
+"cli.ledger.export.help": "Exportar los movimientos de tus registros desde el perfil activo, con la cuenta propia de cada uno por su nombre. Un texto que empiece por =, +, - o @ se escribe con un apóstrofo delante para que una hoja de cálculo no lo lea como fórmula; quita ese apóstrofo para recuperar el texto original (por ejemplo, la descripción - sale como '-).",
 "cli.ledger.export.include_inactive_help": "Incluir movimientos archivados y apartados",
 "cli.ledger.export.output_help": "Ruta donde escribir el fichero exportado de tus registros",
 "cli.ledger.export.period_help": "Periodo de declaración como token AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Combínalo con --year para elegir el año.",
@@ -2040,6 +2042,7 @@
 "cli.ledger.import.next_step.choose_reading_model": "Elige el modelo de lectura en la aplicación de escritorio, en Agente > Ajustes del agente > Modelos por tarea > Extracción, y vuelve a importar el extracto.",
 "cli.ledger.import.no_rows_imported": "No se importó ninguna entrada: el archivo se analizó pero no contenía filas de datos. Un CSV bancario debe tener una fila de cabecera con una columna de fecha, importe y descripción seguida de al menos una fila de datos.",
 "cli.ledger.import.no_rows_in_period": "No se importó ninguna entrada: ninguna fila del archivo tiene una fecha dentro del periodo seleccionado.",
+"cli.ledger.import.own_account_required": "Indica con --account la cuenta propia a la que pertenece este extracto. Las cuentas registradas son: {accounts}",
 "cli.ledger.import.period_help": "Importa solo las filas cuya fecha valor (o fecha de cargo) cae en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere --year.",
 "cli.ledger.import.provider_help": "Proveedor del formato del extracto.",
 "cli.ledger.import.statement_lines_invalid": "Extracto rechazado: no se ha importado nada de {file}: {rows}. Un PDF no se puede corregir: importa ese periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos a mano en el libro de movimientos.",
@@ -2548,5 +2551,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2d67f3d02cf8cfea1ed7c74aab6abd6238fe0f660b5893860c6e4fc89a7cce5f"
+"source_sha256": "800cbd130602df71d6308434f35362b26ca7b06de00267505028a3add7cf3f6b"
 }

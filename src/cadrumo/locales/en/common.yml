@@ -1473,7 +1473,6 @@ desktop:
     ask_agent_held: A background job is already classifying this movement.
     ask_agent_none: 'None of the selected movements can be asked about: each is read-only
       or already being classified.'
-    authorise: Authorise reading off this computer
     call_failed: The request got no answer.
     call_unknown: The request was sent, but whether it took effect is unknown.
     cancel: Cancel
@@ -1489,11 +1488,6 @@ desktop:
       movement_not_found: The movement is no longer stored
       timed_out: The model did not answer in time
       unknown: 'Interrupted: the outcome is unknown'
-    consent_scope:
-      agent_session: For this agent session
-      once: For this job
-      remembered: Until I withdraw it
-    consent_scope_prompt: For how long may it read off this computer?
     dismiss: Dismiss
     empty: No background tasks.
     failed: '{count} failed'
@@ -1505,10 +1499,8 @@ desktop:
     off_host: read off this computer by {model}
     outcome:
       applied: 'Applied: {applied}. Not applied: {refused}.'
-      authorised: Authorised. Asking again for the movements that needed it.
       cancelled: Cancelled.
       cancelling: 'Cancelling: the movement being asked finishes first.'
-      consent_revoked: Consent withdrawn.
       dismissed: Dismissed. Its proposals were not applied.
       enqueued: Queued.
       retried: Asking again for the failed movements.
@@ -1544,8 +1536,6 @@ desktop:
       queued: Waiting
       running: Running
       settled: Finished
-    switch_local: Use a model on this computer
-    switch_local_elsewhere: Choose a model on this computer in the agent's settings.
     waiting: 'Waiting: another job is running, and this one starts when it ends.'
   browser:
     acquiring: Cadrumo is signing you in. Click or press a key to take over.
@@ -2841,7 +2831,6 @@ desktop:
         paused: 'Paused: the reader is busy'
         pending_review: Waiting for your review
         refused: Not accepted
-      cancel: Cancel
       check: Check
       check_failed: Couldn't check the outcome ({code}). It is still unknown. Press
         Check again.
@@ -2851,22 +2840,17 @@ desktop:
       choose_folder: Choose a folder…
       choose_record: Choose a record
       chosen: Chosen documents
-      close: Close
       column:
         action: Action
         captured: Received
         document: Document
         field: Field
         kind: Type
-        model: Model
         outcome: Outcome
-        provider: Read by
         size: Size
         source: Source
-        stamp: Stamp
         state: State
         value: Value
-        when: When
       confirm: Confirm as invoice
       confirm_anyway: Confirm anyway
       confirm_heading: Confirm as an invoice
@@ -7595,10 +7579,14 @@ mcp:
         the typed input execute submits for it. A contract whose payload names values
         its schema cannot enumerate is described with payload_vocabulary: for user-profile.patch,
         use user-profile.view page_kind=questions for saved answers, question_id,
-        prompts and choices. The default description omits the catalogue to keep the
-        schema small. For optional vocabulary pages set vocabulary_limit (1–20), then
-        vocabulary_cursor to next_cursor; pages are byte-bounded. Keep logical_generation
-        unchanged across pages'
+        prompts and choices. For an operation whose request has an iva_category field
+        (invoice add and preview, classify, update batch), payload_vocabulary also
+        lists the IVA category tokens with their meanings as iva_categories, plus
+        iva_category_paths naming where the field sits; the tokens come in pages set
+        by vocabulary_limit and vocabulary_cursor. The default description omits the
+        catalogue to keep the schema small. For optional vocabulary pages set vocabulary_limit
+        (1–20), then vocabulary_cursor to next_cursor; pages are byte-bounded. Keep
+        logical_generation unchanged across pages'
       title: Describe an operation
     execute:
       description: 'Submit one registered operation under current profile authority.
@@ -9232,6 +9220,24 @@ operation:
           description: Add an invoice to your records by hand.
           name: Add an invoice
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros per one unit of the invoice''s currency, as you
+                  state it, for example the rate the invoice prints. Left out, the
+                  rate is the European Central Bank euro reference rate for the devengo
+                  date (the operation date, else the issue date), or the last one
+                  published before it: the official rate LIVA art. 79.Once applies.
+                  The reply''s fx_rate, fx_rate_date and fx_rate_source (ecb_reference
+                  or operator_declared) state the rate used.'
+              iva_category:
+                description: The IVA category of the invoice. The accepted values
+                  are listed in the payload_vocabulary member of this operation's
+                  describe reply.
+              retention_rate:
+                description: 'The IRPF retención as a fraction of the base, not a
+                  percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
+                  stated with it, and retention_amount equals the base times this
+                  fraction within one cent.'
             model:
               IntracomOperationType:
                 summary: Modelo 349 operation-key letters carried by invoice records.
@@ -9250,8 +9256,15 @@ operation:
         attach_document:
           description: Attach a file or a stored document to an invoice.
           name: Attach a document to an invoice
+        detach_document:
+          description: Stop recording a kept document as an invoice's source. The
+            document stays stored and can be attached to another invoice.
+          name: Remove a document from an invoice
         duplicate:
-          description: Check whether a document's invoice is already in your records.
+          description: 'Report a stored invoice the document may already be: a possible
+            duplicate, not proof. Basis number is the same number; basis party_day_total
+            with same_number false is a different invoice of the same party, day and
+            total, and matched_invoice_number is its number.'
           name: Look for a duplicate invoice
           request:
             model:
@@ -9343,6 +9356,24 @@ operation:
           description: Show the figures of a draft invoice before saving it.
           name: Preview an invoice
           request:
+            field:
+              declared_fx_rate:
+                description: 'Euros per one unit of the invoice''s currency, as you
+                  state it, for example the rate the invoice prints. Left out, the
+                  rate is the European Central Bank euro reference rate for the devengo
+                  date (the operation date, else the issue date), or the last one
+                  published before it: the official rate LIVA art. 79.Once applies.
+                  The reply''s fx_conversion states the rate used, its date and its
+                  source (ecb_reference or operator_declared).'
+              iva_category:
+                description: The IVA category of the invoice. The accepted values
+                  are listed in the payload_vocabulary member of this operation's
+                  describe reply.
+              retention_rate:
+                description: 'The IRPF retención as a fraction of the base, not a
+                  percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
+                  stated with it, and retention_amount equals the base times this
+                  fraction within one cent.'
             model:
               IntracomOperationType:
                 summary: Modelo 349 operation-key letters carried by invoice records.
@@ -9409,6 +9440,16 @@ operation:
               InvoiceUpdatePatch:
                 summary: The invoice fields to change; values it leaves out are kept.
               InvoiceUpdateValues:
+                field:
+                  declared_fx_rate:
+                    description: 'Euros per one unit of the invoice''s currency, as
+                      you state it, for example the rate the invoice prints. Left
+                      out, the rate is the European Central Bank euro reference rate
+                      for the devengo date (the operation date, else the issue date),
+                      or the last one published before it: the official rate LIVA
+                      art. 79.Once applies. The reply''s fx_rate, fx_rate_date and
+                      fx_rate_source (ecb_reference or operator_declared) state the
+                      rate used.'
                 summary: Wire-safe correction values; selection is carried by the
                   patch field mask.
               PaymentStatus:
@@ -9484,6 +9525,11 @@ operation:
         description: List the movements in your records.
         name: Movements
         request:
+          field:
+            filters:
+              description: Selection clauses, each written KEY=VALUE, each key at
+                most once. The keys are status, period, year, issue, import, classification,
+                text, direction and account.
           model:
             LedgerSortField:
               summary: 'The closed set of fields a ``ledger list`` result may be sorted
@@ -9594,7 +9640,11 @@ operation:
           description: Withdraw the turnover you stated.
           name: Withdraw the cifra de negocios
       own_account:
-        description: Add, change, close or remove your own bank accounts.
+        description: Add, change, close or remove your own bank accounts. An account
+          needs a label and how you hold it; the IBAN is optional (an account without
+          one cannot be chosen for a modelo). The foreign-bank details (name, address,
+          city and country) go together or not at all. A request that breaks a rule
+          is refused before anything changes, with one message per field.
         name: Own accounts
         request:
           model:
@@ -12845,6 +12895,22 @@ transactions:
     paged_refusal_remedy: 'Not imported: a PDF cannot be corrected. Import that period
       from the CSV, Excel or OFX file your bank exports, or add those movements by
       hand.'
+    reader_setup:
+      choose_model: No chosen reading model can read this statement. Choose one in
+        the AI settings and import again, or import your bank's CSV export of the
+        same statement, which needs no model.
+      download_model: The chosen reading model is not downloaded. Download it in the
+        AI settings and import again, or import your bank's CSV export of the same
+        statement, which needs no model.
+      sign_in: The AI service that reads this statement needs you to sign in. Sign
+        in in the AI settings and import again, or import your bank's CSV export of
+        the same statement, which needs no model.
+      start_local_ai: The model that reads this statement is not running. Set up or
+        start the local AI in the AI settings and import it again, or import your
+        bank's CSV export of the same statement, which needs no model.
+      unavailable: The model that reads this statement is not available now. Check
+        the AI settings and import again, or import your bank's CSV export of the
+        same statement, which needs no model.
     row_field:
       amount: the amount
       booked_date: the booking date
@@ -12871,12 +12937,46 @@ transactions:
     statement_problem:
       balances_contradicted: the printed balances do not agree with the movements
         read, so a movement is missing, extra or misread
+      columns_unrecognised: The file's header names no date, amount and description
+        columns.
       date_order_conflict: the statement prints dates both day-month and month-day
+      no_data_rows: The file has no row below its header.
       no_movement: no movement read appears printed on the statement
       pages_unread: a page has no text and could not be transcribed, so the statement
         would be incomplete
+      table_unreadable: The file is not a readable delimited table.
     unreadable: Unreadable file or unsupported format
     verified: Import verified successfully
+  own_account:
+    fault:
+      bank_block_incomplete: The foreign bank's name, address, city and country are
+        given together or not at all.
+      bank_block_outside_sepa: An account outside the SEPA zone needs the foreign
+        bank's name, address, city and country.
+      bank_country_not_iban_country: The foreign bank's country must be the country
+        of the IBAN.
+      closed_before_opened: An account cannot close before it opened.
+      currency_required: 'Adding an own account needs its currency: the IBAN''s country
+        does not say which currency the account is held in.'
+      field:
+        bank_address: 'The foreign bank''s address: up to 64 characters.'
+        bank_city: 'The foreign bank''s city: up to 32 characters.'
+        bank_country_code: The foreign bank's country as its two-letter ISO 3166-1
+          code.
+        bank_name: 'The foreign bank''s name: up to 128 characters.'
+        closed_on: The date the account was closed, as yyyy-mm-dd.
+        currency: The currency the account is held in, as its three-letter ISO 4217
+          code.
+        holding: 'How you hold the account: titular or cotitular.'
+        iban: 'A valid IBAN: the country''s own length and a correct mod-97 check.'
+        label: 'The name of the account: up to 128 characters, and not empty.'
+        opened_on: The date the account was opened, as yyyy-mm-dd.
+        swift_bic: 'A SWIFT-BIC as ISO 9362 writes it: 8 or 11 characters.'
+        unstated: This field does not take the value given.
+      holding_required: 'Adding an own account needs how you hold it: as holder or
+        as joint holder.'
+      label_required: Adding an own account needs the name you give it.
+      swift_bic_outside_sepa: An account outside the SEPA zone needs its SWIFT-BIC.
 tui:
   aeat_auth:
     blocked: 'Complete these requirements before synchronizing:'
@@ -14786,7 +14886,7 @@ tui:
         currency: Currency
         date_placeholder: YYYY-MM-DD
         holding: Your holding (you must hold the account)
-        iban: IBAN (hidden)
+        iban: IBAN (hidden; blank if the account has none)
         label: Name for the account
         modelo: Modelo (blank for every modelo)
         opened_on: Opened on (optional)

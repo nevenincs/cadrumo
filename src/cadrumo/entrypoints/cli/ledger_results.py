@@ -246,6 +246,8 @@ class LedgerInvoiceDuplicateEnvelope(OutputSchema):
 
     invoice_id: str | None
     basis: str | None
+    matched_invoice_number: str | None
+    same_number: bool
 
 
 class LedgerInvoiceMatchPairPayload(OutputSchema):
@@ -397,8 +399,8 @@ class TransactionPayload(OutputSchema):
     """Nested CLI copy of :class:`LedgerTransactionPayload`.
 
     Field constraints mirror the canonical projection so a malformed
-    identity, date, currency, or blank description that
-    ``LedgerTransactionPayload`` refuses is refused at the CLI boundary too.
+    identity, date or currency that ``LedgerTransactionPayload`` refuses is
+    refused at the CLI boundary too.
     """
 
     transaction_id: TransactionId
@@ -411,7 +413,7 @@ class TransactionPayload(OutputSchema):
     currency: IsoCurrencyCode
     direction: NonEmptyStr
     counterparty: str = ""
-    description: NonEmptyStr
+    description: str
     statement_reference: str | None = None
     business_classification: NonEmptyStr
     business_pct: str | None = None
@@ -485,16 +487,17 @@ class LedgerReviewRowPayload(OutputSchema):
 
     Mirrors the canonical row's constraints rather than restating its fields as
     free strings: the id is the content-addressed transaction identity, the
-    date is the 10-character ISO day, and the amount, description and review
-    status are the values the row was projected from. Declared as bare ``str``
-    this transport accepted ``id='bad'``, ``date='bad'`` and blank
-    amount/description that :class:`LedgerReviewRow` itself refuses.
+    date is the 10-character ISO day, and the amount and review status are the
+    values the row was projected from. Declared as bare ``str`` this transport
+    accepted ``id='bad'``, ``date='bad'`` and a blank amount that
+    :class:`LedgerReviewRow` itself refuses. The description is empty for a
+    movement whose statement printed no text.
     """
 
     id: TransactionId
     date: IsoDateText
     amount: NonEmptyStr
-    description: NonEmptyStr
+    description: str
     status: NonEmptyStr
     transaction: TransactionPayload | None = None
 
@@ -1060,7 +1063,7 @@ class LedgerReviewResult(OutputSchema):
     id: TransactionId | None = None
     date: IsoDateText | None = None
     amount: NonEmptyStr | None = None
-    description: NonEmptyStr | None = None
+    description: str | None = None
     review_status: NonEmptyStr | None = None
     transaction: TransactionPayload | None = None
     verbose: bool | None = None

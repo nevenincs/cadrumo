@@ -2037,6 +2037,11 @@ errors:
       en un formato que este comando no ha podido leer, así que no se ha tomado nada
       del documento. No se ha guardado nada; vuelve a ejecutar el comando y, si sigue
       ocurriendo, lo que hay que cambiar es el modelo lector.
+    refused_ledger_import_files_refused: 'No se ha importado nada: se han rechazado
+      todos los archivos. Cada archivo indica por qué.'
+    refused_ledger_import_own_account_required: Tienes cuentas propias registradas,
+      así que indica a cuál pertenece este extracto (own_account_id). Las cuentas
+      registradas se listan en el resultado.
     refused_ledger_import_rows_invalid: El extracto tiene filas que no son movimientos
       válidos, así que no se ha importado.
     refused_ledger_own_account_register_validation: Una cuenta bancaria propia o su

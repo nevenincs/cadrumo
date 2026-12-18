@@ -10,10 +10,9 @@ import type {
   CalculationRevisionId,
   ContentDigest,
   LedgerTransactionProjection,
-  PageCursor,
-  PageLimit,
   WorkUnitId,
 } from "./ledgerInvoiceContract";
+import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
 import type {
   LedgerClassifyOperationResult,
   LedgerRemovalBlockerProjection,

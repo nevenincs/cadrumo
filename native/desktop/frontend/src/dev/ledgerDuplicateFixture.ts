@@ -8,7 +8,7 @@ import { sameDecimal } from "../shell/ledgerGrammar";
 import type {
   LedgerInvoiceDuplicateWindowRequest,
   LedgerInvoiceDuplicateResult,
-} from "../shell/ledgerInvoiceContract";
+} from "../shell/ledgerInvoiceReadContract";
 import type { CatalogueInvoiceSnapshot } from "../shell/ledgerInvoiceContract";
 
 const folded = (text: string | null | undefined) =>
@@ -40,6 +40,8 @@ export function answerInvoiceDuplicate(
       profile_id: profileId,
       invoice_id: byNumber.invoice_id,
       basis: "number",
+      matched_invoice_number: byNumber.invoice_number,
+      same_number: true,
     };
   const total = request.grand_total;
   const byDay = same.find(
@@ -55,6 +57,14 @@ export function answerInvoiceDuplicate(
         profile_id: profileId,
         invoice_id: byDay.invoice_id,
         basis: "party_day_total",
+        matched_invoice_number: byDay.invoice_number,
+        same_number: !!number && folded(byDay.invoice_number) === number,
       }
-    : { profile_id: profileId, invoice_id: null, basis: null };
+    : {
+        profile_id: profileId,
+        invoice_id: null,
+        basis: null,
+        matched_invoice_number: null,
+        same_number: false,
+      };
 }

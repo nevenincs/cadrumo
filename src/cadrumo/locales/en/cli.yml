@@ -3,12 +3,13 @@ cli:
     ledger:
       account:
         account_id_help: The own account id, for example acc-01.
-        add_help: Add an account you hold; enter its IBAN through --secrets-stdin,
+        add_help: Add an account you hold; if it has an IBAN, enter it through --secrets-stdin,
           --secrets-fd or the no-echo prompt.
         close_help: Close an own account on a date; it stays on record for the transactions
           that use it.
         closed_on_help: Date the account was closed (YYYY-MM-DD).
-        currency_help: ISO 4217 currency of the account; EUR when omitted.
+        currency_help: ISO 4217 currency of the account; required when adding it,
+          as the IBAN's country does not say it.
         designate_help: Designate an own account for the charge or refund role, for
           one modelo or for all.
         group_help: Set up your own bank accounts and designate them for modelo charges
@@ -449,6 +450,10 @@ cli:
         attach_document_source_help: Path of the document file.
         country_code_help: 'Counterparty ISO 3166-1 alpha-2 country code. Required:
           it routes both information returns, so it is never assumed.'
+        detach_document_attachment_help: Content address of the document, as shown
+          on the invoice or returned when it was attached.
+        detach_document_help: Stop keeping a document as the source of an invoice.
+          The document itself stays stored.
         document_received_on_help: Date you received the factura rectificativa (ISO
           YYYY-MM-DD). It applies to a received invoice only, and cannot be earlier
           than the issue date.
@@ -3492,7 +3497,7 @@ cli:
         bank_address: 'Bank address: '
         bank_city: 'Bank city: '
         bank_name: 'Bank name: '
-        iban: 'IBAN: '
+        iban_optional: 'IBAN (leave blank if the account has none): '
         swift_bic: 'SWIFT-BIC: '
       unchanged: 'No change: the register already held these values.'
     actividad_asset:
@@ -3879,7 +3884,11 @@ cli:
       every_period_help: Export every filing year your records hold, one year at a
         time, instead of one period.
       format_help: Export serialization format
-      help: Export canonical rows of your records from the active profile
+      help: Export the movements of your records from the active profile, naming each
+        one's own account by its label. Text that starts with =, +, - or @ is written
+        with a leading apostrophe so a spreadsheet does not read it as a formula;
+        remove that apostrophe to get the original text back (for example, the description
+        - is written as '-).
       include_inactive_help: Include archived and stashed transactions
       output_help: Path to write the exported records file
       period_help: 'Filing period as an AEAT token: 1T-4T (quarters), 0A (annual),
@@ -3938,6 +3947,8 @@ cli:
         a description column followed by at least one data row.'
       no_rows_in_period: 'No entries were imported: none of the file''s rows has a
         date within the selected period.'
+      own_account_required: 'Name the own account this statement belongs to with --account.
+        The registered accounts are: {accounts}'
       period_help: 'Import only rows whose value date (or booking date) falls in this
         AEAT period: 1T-4T (quarters), 0A (annual), 01-12 (months). Requires --year.'
       provider_help: Statement format provider.

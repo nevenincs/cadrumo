@@ -1,10 +1,10 @@
 {
 "entries": {
 "cli.app.ledger.account.account_id_help": "The own account id, for example acc-01.",
-"cli.app.ledger.account.add_help": "Add an account you hold; enter its IBAN through --secrets-stdin, --secrets-fd or the no-echo prompt.",
+"cli.app.ledger.account.add_help": "Add an account you hold; if it has an IBAN, enter it through --secrets-stdin, --secrets-fd or the no-echo prompt.",
 "cli.app.ledger.account.close_help": "Close an own account on a date; it stays on record for the transactions that use it.",
 "cli.app.ledger.account.closed_on_help": "Date the account was closed (YYYY-MM-DD).",
-"cli.app.ledger.account.currency_help": "ISO 4217 currency of the account; EUR when omitted.",
+"cli.app.ledger.account.currency_help": "ISO 4217 currency of the account; required when adding it, as the IBAN's country does not say it.",
 "cli.app.ledger.account.designate_help": "Designate an own account for the charge or refund role, for one modelo or for all.",
 "cli.app.ledger.account.group_help": "Set up your own bank accounts and designate them for modelo charges and refunds.",
 "cli.app.ledger.account.holding_help": "Whether you hold the account alone (`titular`) or jointly (`cotitular`).",
@@ -237,6 +237,8 @@
 "cli.app.ledger.invoice.attach_document_help": "Store an invoice's document (its PDF or e-invoice) with it.",
 "cli.app.ledger.invoice.attach_document_source_help": "Path of the document file.",
 "cli.app.ledger.invoice.country_code_help": "Counterparty ISO 3166-1 alpha-2 country code. Required: it routes both information returns, so it is never assumed.",
+"cli.app.ledger.invoice.detach_document_attachment_help": "Content address of the document, as shown on the invoice or returned when it was attached.",
+"cli.app.ledger.invoice.detach_document_help": "Stop keeping a document as the source of an invoice. The document itself stays stored.",
 "cli.app.ledger.invoice.document_received_on_help": "Date you received the factura rectificativa (ISO YYYY-MM-DD). It applies to a received invoice only, and cannot be earlier than the issue date.",
 "cli.app.ledger.invoice.duplicate_help": "Answer which stored invoice a document may already be, without writing anything.",
 "cli.app.ledger.invoice.duplicate_invalid": "The invoice kind and the document's facts must have the expected shape.",
@@ -1821,7 +1823,7 @@
 "cli.ledger.account.prompts.bank_address": "Bank address: ",
 "cli.ledger.account.prompts.bank_city": "Bank city: ",
 "cli.ledger.account.prompts.bank_name": "Bank name: ",
-"cli.ledger.account.prompts.iban": "IBAN: ",
+"cli.ledger.account.prompts.iban_optional": "IBAN (leave blank if the account has none): ",
 "cli.ledger.account.prompts.swift_bic": "SWIFT-BIC: ",
 "cli.ledger.account.unchanged": "No change: the register already held these values.",
 "cli.ledger.actividad_asset.plan_minimum": "Minimum amortisation",
@@ -2012,7 +2014,7 @@
 "cli.ledger.exclude.yes_help": "Confirm the reviewed-excluded decision.",
 "cli.ledger.export.every_period_help": "Export every filing year your records hold, one year at a time, instead of one period.",
 "cli.ledger.export.format_help": "Export serialization format",
-"cli.ledger.export.help": "Export canonical rows of your records from the active profile",
+"cli.ledger.export.help": "Export the movements of your records from the active profile, naming each one's own account by its label. Text that starts with =, +, - or @ is written with a leading apostrophe so a spreadsheet does not read it as a formula; remove that apostrophe to get the original text back (for example, the description - is written as '-).",
 "cli.ledger.export.include_inactive_help": "Include archived and stashed transactions",
 "cli.ledger.export.output_help": "Path to write the exported records file",
 "cli.ledger.export.period_help": "Filing period as an AEAT token: 1T-4T (quarters), 0A (annual), 01-12 (months). Combine with --year to choose the year.",
@@ -2040,6 +2042,7 @@
 "cli.ledger.import.next_step.choose_reading_model": "Choose the reading model in the desktop app, under Agent > Agent settings > Models per task > Extraction, then import the statement again.",
 "cli.ledger.import.no_rows_imported": "No entries were imported: the file parsed but contained no data rows. A bank CSV must have a header row naming a date, an amount, and a description column followed by at least one data row.",
 "cli.ledger.import.no_rows_in_period": "No entries were imported: none of the file's rows has a date within the selected period.",
+"cli.ledger.import.own_account_required": "Name the own account this statement belongs to with --account. The registered accounts are: {accounts}",
 "cli.ledger.import.period_help": "Import only rows whose value date (or booking date) falls in this AEAT period: 1T-4T (quarters), 0A (annual), 01-12 (months). Requires --year.",
 "cli.ledger.import.provider_help": "Statement format provider.",
 "cli.ledger.import.statement_lines_invalid": "Statement refused: nothing was imported from {file}: {rows}. A PDF cannot be corrected: import that period from the CSV, Excel or OFX file your bank exports, or add those movements by hand in the ledger.",
@@ -2548,5 +2551,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9903891579a15bb18b3c4728d75d6413de0fe1ee9ab28fb7d67fcab57be8b936"
+"source_sha256": "3a28df08790c1747fbada3d5fcb0bb799f24a7f6f6a8bd86146f9e8b0d1f4895"
 }

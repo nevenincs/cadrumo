@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import type { LedgerPort } from "../../../shell/ledger";
 import type {
   InvoiceAddWindowRequest,
-  InvoiceDates,
-  InvoicePresentedDeclaration,
   InvoiceUpdateWindowRequest,
   OutputLanguage,
 } from "../../../shell/ledgerInvoiceContract";
+import type {
+  InvoiceDates,
+  InvoicePresentedDeclaration,
+} from "../../../shell/ledgerInvoiceReadContract";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import { readAnswer } from "../../../shell/ledgerWindow";
 

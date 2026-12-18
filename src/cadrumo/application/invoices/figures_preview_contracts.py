@@ -22,6 +22,7 @@ from ...domain.invoices.figures import (
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.schema import InvoiceKind
 from ..operations.public_scalar import PublicDecimal, PublicNamedScalar
+from .catalogue_add_contracts import DeclaredFxRate
 
 INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID: Final = "ledger.invoice.preview"
 
@@ -111,7 +112,14 @@ class InvoiceFiguresPreviewRequest(BaseModel):
     # The IVA percentage of a new draft stated as one base, as an add states it.
     iva_rate: PublicDecimal | None = None
     recargo_amount: PublicDecimal | None = None
-    retention_rate: PublicDecimal | None = None
+    retention_rate: PublicDecimal | None = Field(
+        default=None,
+        description=(
+            "The IRPF retención as a fraction of the base, never a percentage: 0.15 means 15 %. "
+            "It lies between 0 and 1, needs retention_amount stated with it, and retention_amount "
+            "equals the base times this fraction within one cent."
+        ),
+    )
     retention_amount: PublicDecimal | None = None
     printed_total: PublicDecimal | None = None
     kind: InvoiceKind | None = None
@@ -120,11 +128,26 @@ class InvoiceFiguresPreviewRequest(BaseModel):
     counterparty_tax_id: str | None = None
     counterparty_country: str | None = Field(default=None, max_length=16)
     currency: str | None = Field(default=None, max_length=16)
+    declared_fx_rate: DeclaredFxRate = None
     invoice_class: str | None = Field(default=None, max_length=64)
-    iva_category: str | None = Field(default=None, max_length=128)
+    iva_category: str | None = Field(
+        default=None,
+        max_length=128,
+        description=(
+            "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary "
+            "member of this operation's describe reply."
+        ),
+    )
     operation_type: IntracomOperationType | None = None
     series: str | None = None
     rectifies_invoice_number: str | None = None
+    #: The facts a factura rectificativa states, as add takes them: a credit note
+    #: is a ``RECTIFICATIVA`` with positive amounts and ``rectification_direction``
+    #: ``minoracion``, judged by add's own construction.
+    rectification_method: str | None = Field(default=None, min_length=1, max_length=128)
+    rectification_cause: str | None = Field(default=None, min_length=1, max_length=128)
+    rectification_direction: str | None = Field(default=None, min_length=1, max_length=128)
+    document_received_on: date | None = None
     notes: str = ""
     business_premises_lease: InvoiceFiguresPreviewLease | None = None
     stored: InvoiceFiguresPreviewStored | None = None
@@ -223,6 +246,16 @@ class InvoiceFiguresPreviewRuleFinding(BaseModel):
     label_key: str
 
 
+class InvoiceFiguresPreviewFxConversion(BaseModel):
+    """The rate add would stamp on a foreign-currency draft: euros per unit, its date and its source."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    rate: PublicDecimal
+    rate_date: date
+    source: str
+
+
 class InvoiceFiguresPreviewResult(BaseModel):
     """The backend's whole answer for one draft, bound to it by ``input_digest``.
 
@@ -251,6 +284,7 @@ class InvoiceFiguresPreviewResult(BaseModel):
     invoice_id: str | None = None
     rule_findings: tuple[InvoiceFiguresPreviewRuleFinding, ...] = ()
     verdict_scope: InvoiceFiguresPreviewVerdictScope = "whole_draft"
+    fx_conversion: InvoiceFiguresPreviewFxConversion | None = None
 
     @model_validator(mode="after")
     def _coherent_verdict(self) -> InvoiceFiguresPreviewResult:

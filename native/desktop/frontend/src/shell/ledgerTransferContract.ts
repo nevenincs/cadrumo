@@ -91,6 +91,7 @@ export type LedgerExportRowProjection = {
   counterparty: string;
   description: string;
   source_jurisdiction: string;
+  own_account_label: string;
   business_classification: string;
   business_pct: string;
   category_id: string;
@@ -167,6 +168,8 @@ export type LedgerImportFileRefusal = {
     | "invalid_rows";
   precondition_verdict: PreconditionVerdictSnapshot | null;
   next_step: OperationNextStepV1 | null;
+  reader_setup: ModelRunRefusalCode | null;
+  reader_setup_words: string | null;
   columns_unrecognised: boolean;
   row_findings: LedgerImportRowFinding[];
   statement_problems: LedgerImportStatementProblem[];
@@ -174,6 +177,15 @@ export type LedgerImportFileRefusal = {
   remedy_words: string | null;
   invalid_row_count: number;
   valid_row_count: number;
+};
+
+/**
+ * One registered own account an import can name, without its account number.
+ */
+export type LedgerImportOwnAccountChoice = {
+  own_account_id: string;
+  label: string;
+  holding: OwnAccountHolding;
 };
 
 /**
@@ -258,6 +270,8 @@ export type LedgerImportResultProjection = {
   statement_accounts: LedgerImportStatementAccount[];
   registered_own_account_id: string | null;
   preview_files: LedgerImportPreviewFile[];
+  skipped_rows: LedgerImportSkippedRow[];
+  own_account_choices: LedgerImportOwnAccountChoice[];
 };
 
 /**
@@ -301,6 +315,20 @@ export type LedgerImportRowProblem =
   | "unaccounted";
 
 /**
+ * One statement row an import set aside because it moves no money, by its
+ * file's position in the plan.
+ *
+ * A zero-amount row is not a movement: it is neither imported nor a reason to
+ * refuse its statement. `row` is its one-based position in the file, header
+ * rows included. No value from the row is kept.
+ */
+export type LedgerImportSkippedRow = {
+  file_index: number;
+  row: number;
+  problem: "zero_amount";
+};
+
+/**
  * The SHA-256 of the bytes parsed from one planned file, by its position in
  * the plan.
  *
@@ -341,7 +369,10 @@ export type LedgerImportStatementProblem =
   | "date_order_conflict"
   | "balances_contradicted"
   | "no_movement"
-  | "pages_unread";
+  | "pages_unread"
+  | "columns_unrecognised"
+  | "no_data_rows"
+  | "table_unreadable";
 
 /**
  * Bounded validation facts, with provider warning prose withheld.
@@ -361,6 +392,26 @@ export type LedgerImportValidationProjection = {
  */
 export type LedgerProviderID =
   "auto" | "csv" | "ofx" | "qfx" | "xlsx" | "xls" | "pdf";
+
+/**
+ * Why a model run produced no usable output; exactly one per refusal.
+ */
+export type ModelRunRefusalCode =
+  | "service_unavailable"
+  | "not_signed_in"
+  | "profile_locked"
+  | "no_selection"
+  | "unknown_role"
+  | "lane_unavailable"
+  | "model_not_installed"
+  | "model_cannot_read_images"
+  | "model_does_not_fit"
+  | "input_not_supported"
+  | "option_not_supported"
+  | "run_failed"
+  | "output_invalid"
+  | "timeout"
+  | "refused_by_provider";
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */
