@@ -32,6 +32,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
+from ...adapters.persistence.profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -66,7 +67,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation, 
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
@@ -159,6 +160,7 @@ def _invoice(idx: int, year: int, bucket_id: str) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice.model_validate(
         {
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "kind": InvoiceKind.RECEIVED if idx % 2 else InvoiceKind.ISSUED,
             "bucket_id": bucket_id,
             "invoice_number": f"HOME-READ-{year}-{idx:03d}",
@@ -346,10 +348,8 @@ def test_the_registered_home_read_settles_with_the_same_home(world: _HomeWorld) 
     assert projection.home.projection is not None
 
 
-def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
-    world: _HomeWorld, caplog: pytest.LogCaptureFixture
-) -> None:
-    """A tally short of one row is never served: Home counts decoded rows by the same rule, and says it did."""
+def test_home_refuses_a_tally_short_of_a_row_and_serves_the_same_home_once_it_is_upgraded(world: _HomeWorld) -> None:
+    """A tally short of one row is never served and never replaced by decoding the ledger: Home asks for the upgrade."""
     tallied = _direct_home(world)
     bucket_id = str(world.profile_id)
     objects = secure_object_repository_for_bucket(bucket_id, load_settings())
@@ -363,12 +363,8 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
     with objects.engine.begin() as connection:
         connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": missing})
     try:
-        assert (
-            TransactionCatalogueRepository(bucket_id=bucket_id).state_tally(operation=pinned_operation_for_tests())
-            is None
-        )
-        with caplog.at_level(logging.INFO, logger="cadrumo.application.ledger.state_counts"):
-            decoded = _direct_home(world)
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            _direct_home(world)
     finally:
         # Adoption rebuilds a tally only once its built marker is gone; it then records every stored row again.
         with objects.engine.begin() as connection:
@@ -378,12 +374,7 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
             )
         TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout(operation=pinned_operation_for_tests())
 
-    assert _without_capture_instants(decoded) == _without_capture_instants(tallied)
-    assert any("decoded rows" in record.getMessage() for record in caplog.records)
-    assert (
-        TransactionCatalogueRepository(bucket_id=bucket_id).state_tally(operation=pinned_operation_for_tests())
-        is not None
-    )
+    assert _without_capture_instants(_direct_home(world)) == _without_capture_instants(tallied)
 
 
 def test_home_reads_the_stored_payer_fact_answers_and_shows_what_resolving_the_invoices_shows(
@@ -446,7 +437,8 @@ _DECODING_READS: Final = (
         (
             "iter_filed_pages",
             "_load_catalogue",
-            "load_revisioned",
+            "load_dated_in_range",
+            "load_fully_validated_by_ids",
             "load_for_date_range",
             "load_date_page",
             "load_facet_page",
