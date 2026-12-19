@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import MAXYEAR, MINYEAR, date
 from decimal import Decimal
 from enum import StrEnum
@@ -21,7 +21,12 @@ from ....core.money.rounding import round_to_cents
 from ....core.tipos_actividad import TipoActividad
 from .disposal import ActivityAssetDisposal
 from .election import AcquiredCondition, ActivityAssetAmortizationElection, AmortizationMethod
-from .errors import ActividadAssetUnsupportedError, ActividadAssetValidationError
+from .errors import (
+    ActividadAssetUnsupportedError,
+    ActividadAssetValidationError,
+    collect_faults,
+    raise_combined,
+)
 from .fact_leaves import Internal, Share, YearOrDate
 from .identity_cache import CachedIdentityModel
 from .vehicle_affectation import VehicleAffectation
@@ -264,59 +269,91 @@ class ActivityAssetBasis(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_basis_shape(self) -> Self:
+        if self.stage is AssetBasisStage.WHOLE_PROPERTY:
+            stage_checks = self._whole_property_checks()
+        elif self.stage is AssetBasisStage.TAXPAYER_OWNED:
+            stage_checks = self._taxpayer_owned_checks()
+        else:
+            stage_checks = self._business_allocated_checks()
+        raise_combined(collect_faults(self._require_positive_basis_amount, *stage_checks))
+        return self
+
+    def _require_positive_basis_amount(self) -> None:
         if self.basis_amount <= Decimal("0"):
             raise ActividadAssetValidationError(
                 context={"field": "basis_amount"},
                 translated_message="ledger.actividad_asset.errors.basis_amount_not_positive",
             )
-        if self.stage is AssetBasisStage.WHOLE_PROPERTY:
-            self._require_whole_property_facts()
-        elif self.stage is AssetBasisStage.TAXPAYER_OWNED:
-            self._require_taxpayer_owned_facts()
-        else:
-            self._require_business_allocated_facts()
-        return self
 
-    def _require_whole_property_facts(self) -> None:
+    def _whole_property_checks(self) -> tuple[Callable[[], None], ...]:
+        return (
+            self._require_whole_property_for_property,
+            self._require_property_components,
+            self._require_whole_property_ownership_mode,
+            self._refuse_whole_property_business_use_share,
+            self._refuse_whole_property_prior_allocation,
+            self._validate_direct_ownership,
+        )
+
+    def _require_whole_property_for_property(self) -> None:
         if not self.is_property:
             raise ActividadAssetValidationError(
                 context={"field": "is_property"},
                 translated_message="ledger.actividad_asset.errors.basis_whole_property_only_for_property",
             )
-        self._require_property_components()
+
+    def _require_whole_property_ownership_mode(self) -> None:
         if self.ownership_mode is None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "ownership_mode"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_requires_fact",
             )
+
+    def _refuse_whole_property_business_use_share(self) -> None:
         if self.business_use_share is not None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "business_use_share"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_refuses_fact",
             )
+
+    def _refuse_whole_property_prior_allocation(self) -> None:
         if self.prior_allocation_provenance is not None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "prior_allocation_provenance"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_refuses_fact",
             )
-        self._validate_direct_ownership()
 
-    def _require_taxpayer_owned_facts(self) -> None:
+    def _taxpayer_owned_checks(self) -> tuple[Callable[[], None], ...]:
+        return (
+            self._refuse_taxpayer_owned_ownership,
+            self._refuse_taxpayer_owned_property,
+            self._refuse_taxpayer_owned_prior_allocation,
+            self._refuse_taxpayer_owned_property_components,
+            lambda: self._require_share(self.business_use_share, "business_use_share"),
+        )
+
+    def _refuse_taxpayer_owned_ownership(self) -> None:
         if self.ownership_mode is not None or self.ownership_share is not None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "ownership_mode"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_refuses_fact",
             )
+
+    def _refuse_taxpayer_owned_property(self) -> None:
         if self.is_property:
             raise ActividadAssetValidationError(
                 context={"field": "is_property"},
                 translated_message="ledger.actividad_asset.errors.basis_mixed_use_needs_whole_property",
             )
+
+    def _refuse_taxpayer_owned_prior_allocation(self) -> None:
         if self.prior_allocation_provenance is not None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "prior_allocation_provenance"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_refuses_fact",
             )
+
+    def _refuse_taxpayer_owned_property_components(self) -> None:
         ordinary_asset_property_facts = (
             self.construction_cost,
             self.land_cost,
@@ -328,19 +365,29 @@ class ActivityAssetBasis(BaseModel):
                 context={"stage": self.stage.value, "field": "construction_cost"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_refuses_fact",
             )
-        self._require_share(self.business_use_share, "business_use_share")
 
-    def _require_business_allocated_facts(self) -> None:
+    def _business_allocated_checks(self) -> tuple[Callable[[], None], ...]:
+        return (
+            self._refuse_business_allocated_property,
+            self._require_business_allocated_provenance,
+            self._refuse_business_allocated_allocation_facts,
+        )
+
+    def _refuse_business_allocated_property(self) -> None:
         if self.is_property:
             raise ActividadAssetValidationError(
                 context={"field": "is_property"},
                 translated_message="ledger.actividad_asset.errors.basis_mixed_use_needs_whole_property",
             )
+
+    def _require_business_allocated_provenance(self) -> None:
         if self.prior_allocation_provenance is None:
             raise ActividadAssetValidationError(
                 context={"stage": self.stage.value, "field": "prior_allocation_provenance"},
                 translated_message="ledger.actividad_asset.errors.basis_stage_requires_fact",
             )
+
+    def _refuse_business_allocated_allocation_facts(self) -> None:
         if any(
             value is not None
             for value in (

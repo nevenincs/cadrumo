@@ -5,7 +5,7 @@ Its pinned edition lookup returns the :class:`ModeloRevision` used by each tax-y
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -313,12 +313,14 @@ class ActivityAssetOperations:
         *,
         recorded_at: datetime | None = None,
         origin: str | None = None,
+        admission_faults: Sequence[ActividadAssetError] = (),
     ) -> ActivityAssetHistory:
         """Create an asset from its first immutable revision and first descriptor, in one write.
 
         An identical retry returns the recorded history; a differing one is refused.  Every fact
-        the creation lacks or breaks is refused at once: the election's fit to the profile's
-        modality, a fact its class needs, and the acquisition the ledger must hold.
+        the creation lacks or breaks is refused at once: ``admission_faults`` the request's own
+        admission found (such as a chosen fact the election leaves out), the election's fit to the
+        profile's modality, a fact its class needs, and the acquisition the ledger must hold.
         """
         history = self._service.reopen()
         recorded = next((item for item in history.revisions if item.asset_id == revision.asset_id), None)
@@ -333,11 +335,14 @@ class ActivityAssetOperations:
                 translated_message="ledger.actividad_asset.errors.asset_already_exists",
             )
         raise_combined(
-            collect_faults(
-                lambda: _require_first_revision(revision),
-                lambda: self._require_election_fits(revision, creating=True),
-                lambda: self._require_acquisition(revision),
-            )
+            [
+                *admission_faults,
+                *collect_faults(
+                    lambda: _require_first_revision(revision),
+                    lambda: self._require_election_fits(revision, creating=True),
+                    lambda: self._require_acquisition(revision),
+                ),
+            ]
         )
         return self._service.apply(
             lambda current: current.append_revision(revision, recorded_at=recorded_at, origin=origin).describe(

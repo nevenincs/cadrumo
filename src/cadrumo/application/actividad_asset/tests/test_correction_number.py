@@ -95,9 +95,13 @@ def test_a_new_element_whose_coefficient_is_left_out_is_refused_and_one_that_sta
     unstated = ActivityAssetRevisionSnapshot.from_domain(register_revision())
     stated = ActivityAssetRevisionSnapshot.from_domain(_with_coefficient(register_revision(), "0.2"))
 
+    revision, admission_faults = admitted_creation(unstated)
+    operations, _ = register_operations()
     with pytest.raises(ActividadAssetValidationError, match="election_requires_fact"):
-        admitted_creation(unstated)
-    assert admitted_creation(stated).amortization.linear_coefficient == Decimal("0.2")
+        operations.create(revision, NAME, admission_faults=admission_faults)
+    admitted, no_faults = admitted_creation(stated)
+    assert no_faults == ()
+    assert admitted.amortization.linear_coefficient == Decimal("0.2")
 
 
 def test_a_correction_keeping_an_election_recorded_without_a_coefficient_is_admitted() -> None:

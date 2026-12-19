@@ -22,7 +22,12 @@ from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.errors import FilterParseError
-from ..review.filter import LedgerReviewFilterSpec, LedgerReviewStatus
+from ..review.filter import (
+    LedgerReviewFilterSpec,
+    LedgerReviewStatus,
+    ledger_filter_grammar,
+    ledger_filter_refusal,
+)
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
 from .id_resolution import resolve_lineage_transaction
@@ -44,7 +49,7 @@ class LedgerReviewRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    filters: tuple[str, ...] = ()
+    filters: tuple[str, ...] = Field(default=(), description=ledger_filter_grammar())
     transaction_prefix: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[0-9a-f]+$")
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
@@ -52,8 +57,8 @@ class LedgerReviewRequest(BaseModel):
         """Resolve authority and execution through the same canonical grammar."""
         try:
             return LedgerReviewFilterSpec.from_strings(self.filters)
-        except FilterParseError:
-            raise ValueError("invalid ledger review filters") from None
+        except FilterParseError as error:
+            raise ValueError(ledger_filter_refusal(self.filters, error)) from None
 
     @model_validator(mode="after")
     def valid_filters(self) -> LedgerReviewRequest:

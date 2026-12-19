@@ -51,7 +51,7 @@ from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.errors import FilterParseError
-from ..review.filter import LedgerReviewFilterSpec
+from ..review.filter import LedgerReviewFilterSpec, ledger_filter_grammar, ledger_filter_refusal
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
 from .entry_options_operation import ENTRY_OPTION_LABEL_PREFIX
@@ -236,10 +236,7 @@ class LedgerListRequest(BaseModel):
     profile_id: UUID
     filters: tuple[str, ...] = Field(
         default=(),
-        description=(
-            "Selection clauses, each KEY=VALUE, each key at most once. The keys are status, period, year, "
-            "issue, import, classification, text, direction and account."
-        ),
+        description=ledger_filter_grammar(),
     )
     group: str | None = None
     by_group: bool = False
@@ -254,8 +251,8 @@ class LedgerListRequest(BaseModel):
         """Resolve scope and execution through the same canonical grammar."""
         try:
             return LedgerReviewFilterSpec.from_strings(self.filters)
-        except FilterParseError:
-            raise ValueError("invalid ledger selection filters") from None
+        except FilterParseError as error:
+            raise ValueError(ledger_filter_refusal(self.filters, error)) from None
 
     @model_validator(mode="after")
     def valid_filters(self) -> LedgerListRequest:

@@ -22,6 +22,7 @@ from ...operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
 from ...operations.models import OperationRequest
 from ...operations.page_contract import PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX
 from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
+from ...review.filter import LedgerReviewFilterKey, LedgerReviewStatus
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
 from ..list_operation import (
@@ -108,9 +109,44 @@ def test_list_request_refuses_malformed_filters_without_echoing_private_input(ra
     with pytest.raises(ValidationError) as error:
         LedgerListRequest(profile_id=_PROFILE, filters=(raw_filter,))
 
-    assert "invalid ledger selection filters" in str(error.value)
+    assert "invalid ledger selection filter" in str(error.value)
     assert raw_filter not in str(error.value)
     assert "private-filter-sentinel" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("filters", "named", "unnamed"),
+    [
+        (("status=nope",), ("clause 1", "status", "pending"), ("nope",)),
+        (("year=2024", "period=9T"), ("clause 2", "period"), ("9T",)),
+        (("text=a", "foo=secret-value"), ("clause 2",), ("foo", "secret-value")),
+        (("status=pending", "status=reviewed"), ("clause 2", "repeats key status"), ()),
+        (("period=1T",), ("clause 1", "together"), ()),
+    ],
+)
+def test_list_request_refusal_names_the_clause_and_never_the_typed_value(
+    filters: tuple[str, ...],
+    named: tuple[str, ...],
+    unnamed: tuple[str, ...],
+) -> None:
+    with pytest.raises(ValidationError) as error:
+        LedgerListRequest(profile_id=_PROFILE, filters=filters)
+
+    message = str(error.value)
+    assert "invalid ledger selection filter" in message
+    for expected in named:
+        assert expected in message
+    for typed in unnamed:
+        assert typed not in message
+
+
+def test_list_request_schema_describes_every_filter_key_and_status() -> None:
+    description = LedgerListRequest.model_json_schema()["properties"]["filters"]["description"]
+
+    for key in LedgerReviewFilterKey:
+        assert key.value in description
+    for status in LedgerReviewStatus:
+        assert status.value in description
 
 
 @pytest.mark.parametrize("limit", [0, -1, PAGE_LIMIT_MAX + 1])

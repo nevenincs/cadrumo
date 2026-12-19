@@ -15,8 +15,11 @@ from ..filter import (
     FilterClause,
     InvoiceReviewFilterSpec,
     InvoiceReviewStatus,
+    LedgerReviewFilterKey,
     LedgerReviewFilterSpec,
     LedgerReviewStatus,
+    ledger_filter_grammar,
+    ledger_filter_refusal,
     parse_filter_clause,
     parse_filter_clauses,
 )
@@ -322,3 +325,72 @@ def test_specs_reject_inconsistent_construction() -> None:
             clauses=clauses,
             period=Period.from_year_and_code(2026, "1T"),
         )
+
+
+# ---------------------------------------------------------------------
+# Ledger grammar and refusal wording
+# ---------------------------------------------------------------------
+
+
+def test_ledger_filter_grammar_lists_every_key_and_its_enum_values() -> None:
+    grammar = ledger_filter_grammar()
+
+    assert grammar.startswith("Selection clauses, each KEY=VALUE, each key at most once. status: ")
+    for key in LedgerReviewFilterKey:
+        assert f"{key.value}: " in grammar
+    for status in LedgerReviewStatus:
+        assert status.value in grammar
+    for issue in LedgerImportDiagnosticKind:
+        assert issue.value in grammar
+    for classification in BusinessClassification:
+        assert classification.value.lower() in grammar
+    for direction in TransactionDirection:
+        assert direction.value.lower() in grammar
+
+
+def _ledger_refusal(filters: tuple[str, ...]) -> str:
+    with pytest.raises(FilterParseError) as raised:
+        LedgerReviewFilterSpec.from_strings(filters)
+    return ledger_filter_refusal(filters, raised.value)
+
+
+@pytest.mark.parametrize(
+    ("filters", "named", "unnamed"),
+    (
+        (("status=pending", "no-equals-sentinel"), ("clause 2", "is not KEY=VALUE"), ("no-equals-sentinel",)),
+        (("text=a", "=value-sentinel"), ("clause 2", "has no key"), ("value-sentinel",)),
+        (("status=",), ("clause 1", "has no value"), ()),
+        (
+            ("text=a", "foo=secret-value"),
+            ("clause 2", "has a key that is not one of: status, period"),
+            ("foo", "secret-value"),
+        ),
+        (("status=pending", "status=reviewed"), ("clause 2", "repeats key status"), ()),
+        (("year=2024",), ("together",), ("2024",)),
+        (("year=2024", "period=9T"), ("clause 2", "key period takes 1T-4T, 0A or 01-12"), ("9T",)),
+        (("year=20x4", "period=1T"), ("clause 1", "key year takes a four-digit filing year"), ("20x4",)),
+        (
+            ("account=ES0000000000",),
+            ("clause 1", "key account takes an own-account id such as acc-01"),
+            ("ES0000000000",),
+        ),
+        (
+            ("direction=sideways",),
+            ("clause 1", "key direction takes incoming, outgoing, internal_transfer"),
+            ("sideways",),
+        ),
+    ),
+)
+def test_ledger_filter_refusal_names_the_clause_and_never_the_typed_value(
+    filters: tuple[str, ...],
+    named: tuple[str, ...],
+    unnamed: tuple[str, ...],
+) -> None:
+    message = _ledger_refusal(filters)
+
+    assert message.startswith("invalid ledger selection filter: ")
+    assert message.endswith(ledger_filter_grammar())
+    for expected in named:
+        assert expected in message
+    for typed in unnamed:
+        assert typed not in message

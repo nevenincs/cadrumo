@@ -20,6 +20,21 @@ class ActividadAssetValidationError(ActividadAssetError):
     """Raised when a lifecycle fact violates its typed contract."""
 
 
+class ActividadAssetCombinedRefusalError(ActividadAssetValidationError):
+    """One validation refusal that names several faults of the same request, kept in order."""
+
+    def __init__(
+        self,
+        *,
+        faults: tuple[ActividadAssetError, ...],
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+    ) -> None:
+        """Retain the faults beside the combined facts that word them."""
+        super().__init__(context=context, translated_message=translated_message)
+        self.faults = faults
+
+
 class ActividadAssetUnsupportedError(ActividadAssetError):
     """Raised when a requested asset shape has no enrolled authority."""
 
@@ -108,6 +123,11 @@ def combined_refusal(faults: Sequence[ActividadAssetError]) -> ActividadAssetErr
     A single fault is its own refusal.  Several are one validation refusal that names each in
     order, with the facts each one is worded by, so a caller corrects every fact in one pass.
     """
+    faults = [
+        part
+        for fault in faults
+        for part in (fault.faults if isinstance(fault, ActividadAssetCombinedRefusalError) else (fault,))
+    ]
     if not faults:
         return None
     if len(faults) == 1:
@@ -121,7 +141,11 @@ def combined_refusal(faults: Sequence[ActividadAssetError]) -> ActividadAssetErr
         context[key] = fault.translated_message or ""
         for name, value in (fault.context or {}).items():
             context[f"{key}{FAULT_FACT_SEPARATOR}{name}"] = value
-    return ActividadAssetValidationError(context=context, translated_message=REQUEST_FACTS_REFUSED_KEY)
+    return ActividadAssetCombinedRefusalError(
+        faults=tuple(faults),
+        context=context,
+        translated_message=REQUEST_FACTS_REFUSED_KEY,
+    )
 
 
 def collect_faults(*checks: Callable[[], object]) -> list[ActividadAssetError]:
@@ -148,6 +172,7 @@ __all__ = [
     "REQUEST_FACTS_REFUSED_KEY",
     "ActividadAssetAcceleratedDa18DepreciationError",
     "ActividadAssetClaimConflictError",
+    "ActividadAssetCombinedRefusalError",
     "ActividadAssetError",
     "ActividadAssetIncompleteError",
     "ActividadAssetPeriodElapsedError",

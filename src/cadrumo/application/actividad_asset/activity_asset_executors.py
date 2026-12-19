@@ -44,6 +44,8 @@ from ...domain.renta.actividad_asset.errors import (
     ActividadAssetIncompleteError,
     ActividadAssetUnsupportedError,
     ActividadAssetValidationError,
+    collect_faults,
+    combined_refusal,
 )
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from ...domain.renta.actividad_asset.schedule import (
@@ -428,12 +430,14 @@ class ActivityAssetCreateExecutor:
                 )
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
+                    revision, admission_faults = admitted_creation(payload.revision)
                     history = await asyncio.to_thread(
                         operations.create,
-                        admitted_creation(payload.revision),
+                        revision,
                         payload.descriptor,
                         recorded_at=now(),
                         origin=ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID,
+                        admission_faults=admission_faults,
                     )
                 except (
                     ActividadAssetClaimConflictError,
@@ -526,11 +530,24 @@ class ActivityAssetInspectExecutor:
         return await await_cancellation_complete(capture(), task_name="activity-asset-inspect")
 
 
-def admitted_creation(snapshot: ActivityAssetRevisionSnapshot) -> ActivityAssetRevision:
-    """Read a new element's first revision, refusing an election that leaves a choice of the taxpayer unstated."""
-    revision = snapshot.to_domain()
-    revision.amortization.require_chosen_facts()
-    return revision
+def admitted_creation(
+    snapshot: ActivityAssetRevisionSnapshot,
+) -> tuple[ActivityAssetRevision, tuple[ActividadAssetError, ...]]:
+    """Read a new element's first revision and every choice of the taxpayer its election leaves unstated.
+
+    A record that cannot be read is refused at once, naming every fault of it and each unstated
+    choice of its election.  A readable one is returned with those unstated choices, which the
+    creation refuses together with every fault it finds against the profile and the ledger.
+    """
+    try:
+        revision = snapshot.to_domain()
+    except ActividadAssetError as unreadable:
+        try:
+            election = snapshot.amortization.to_domain()
+        except ActividadAssetError:
+            raise unreadable from None
+        raise combined_refusal([unreadable, *collect_faults(election.require_chosen_facts)]) or unreadable from None
+    return revision, tuple(collect_faults(revision.amortization.require_chosen_facts))
 
 
 def assigned_correction(

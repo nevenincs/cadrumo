@@ -4,18 +4,27 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
-from typing import Self, overload
+from typing import Final, Self, overload
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+#: The texts ``str(Decimal(x))`` writes for a finite value: sign, digits, fraction and exponent.
+PUBLIC_DECIMAL_PATTERN: Final = r"^-?\d+(\.\d+)?(E[+-]\d+)?$"
 
 
 class PublicDecimal(BaseModel):
     """An explicit decimal discriminator preserves a fact's scalar type."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    decimal: str
+    decimal: str = Field(
+        pattern=PUBLIC_DECIMAL_PATTERN,
+        description=(
+            "Decimal text: an optional '-', digits and an optional '.' with fraction digits, such as '825.62' "
+            "or '0.25'; no thousands separator, comma, '+' or spaces. The text is kept as written."
+        ),
+    )
 
     @model_validator(mode="after")
     def _canonical_decimal(self) -> Self:

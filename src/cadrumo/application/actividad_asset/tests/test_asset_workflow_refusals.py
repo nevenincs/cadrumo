@@ -14,7 +14,10 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.application.actividad_asset.activity_asset_executors import activity_asset_executors_refusal
+from cadrumo.application.actividad_asset.activity_asset_executors import (
+    activity_asset_executors_refusal,
+    admitted_creation,
+)
 from cadrumo.application.actividad_asset.operation_dtos import ActivityAssetRevisionSnapshot
 from cadrumo.application.actividad_asset.operations import ActivityAssetOperations
 from cadrumo.core.external_constants import OutputLanguage
@@ -28,10 +31,12 @@ from cadrumo.domain.renta.actividad_asset.election import (
 )
 from cadrumo.domain.renta.actividad_asset.errors import (
     REQUEST_FACTS_REFUSED_KEY,
+    ActividadAssetCombinedRefusalError,
     ActividadAssetError,
     ActividadAssetIncompleteError,
     ActividadAssetUnsupportedError,
     ActividadAssetValidationError,
+    combined_refusal,
 )
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
     AcquisitionLineageReference,
@@ -43,6 +48,7 @@ from cadrumo.domain.renta.actividad_asset.lifecycle import (
     ConstructionYearOrDate,
     OpeningAmortizationHistory,
     OpeningHistoryStatus,
+    OwnershipMode,
 )
 from cadrumo.domain.renta.actividad_asset.schedule import construction_age_bounds
 
@@ -246,6 +252,92 @@ def test_a_single_fault_stays_its_own_refusal() -> None:
     )
 
     assert _refused(broken.to_domain).translated_message == _ERRORS + "residual_value_not_below_basis"
+
+
+def test_a_basis_breaking_several_stage_rules_is_refused_once_naming_each() -> None:
+    valid = ActivityAssetRevisionSnapshot.from_domain(_revision())
+    broken = ActivityAssetRevisionSnapshot.model_validate(
+        valid.model_dump()
+        | {
+            "basis": valid.basis.model_dump()
+            | {
+                "stage": AssetBasisStage.TAXPAYER_OWNED,
+                "prior_allocation_provenance": None,
+                "ownership_mode": OwnershipMode.SOLE,
+                "is_property": True,
+            }
+        }
+    )
+
+    refused = _refused(broken.to_domain)
+
+    assert isinstance(refused, ActividadAssetCombinedRefusalError)
+    assert refused.translated_message == REQUEST_FACTS_REFUSED_KEY
+    facts = dict(refused.context or {})
+    assert facts["count"] == 3
+    assert facts["fields"] == "ownership_mode, is_property, business_use_share"
+    assert facts["fault_01"] == _ERRORS + "basis_stage_refuses_fact"
+    assert facts["fault_02"] == _ERRORS + "basis_mixed_use_needs_whole_property"
+    assert facts["fault_03"] == _ERRORS + "basis_share_out_of_range"
+    assert [fault.translated_message for fault in refused.faults] == [facts[f"fault_0{n}"] for n in (1, 2, 3)]
+
+
+def test_an_unreadable_record_is_refused_once_with_the_choices_its_election_leaves_unstated() -> None:
+    valid = ActivityAssetRevisionSnapshot.from_domain(_revision())
+    broken = ActivityAssetRevisionSnapshot.model_validate(
+        valid.model_dump()
+        | {
+            "basis": valid.basis.model_dump()
+            | {
+                "stage": AssetBasisStage.TAXPAYER_OWNED,
+                "prior_allocation_provenance": None,
+                "ownership_mode": OwnershipMode.SOLE,
+                "is_property": True,
+            }
+        }
+    )
+
+    refused = _refused(lambda: admitted_creation(broken))
+
+    assert isinstance(refused, ActividadAssetCombinedRefusalError)
+    facts = dict(refused.context or {})
+    assert facts["count"] == 4
+    assert facts["fields"] == "ownership_mode, is_property, business_use_share, linear_coefficient"
+    assert facts["fault_04"] == _ERRORS + "election_requires_fact"
+    assert REQUEST_FACTS_REFUSED_KEY not in {fault.translated_message for fault in refused.faults}
+
+
+def test_a_creation_refuses_an_unstated_choice_with_the_acquisition_the_ledger_lacks() -> None:
+    operations = ActivityAssetOperations(
+        repository=MemoryRepository(),
+        ledger=MemoryLedger(),
+        forecast_operation=register_forecast,
+        taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
+        register_authority=memory_register_authority(),
+    )
+    revision, admission_faults = admitted_creation(ActivityAssetRevisionSnapshot.from_domain(_revision()))
+
+    refused = _refused(lambda: operations.create(revision, describing(revision), admission_faults=admission_faults))
+
+    facts = dict(refused.context or {})
+    assert facts["count"] == 2
+    assert facts["fault_01"] == _ERRORS + "election_requires_fact"
+    assert facts["fault_01__field"] == "linear_coefficient"
+    assert facts["fault_02"] == _ERRORS + "acquisition_transaction_missing"
+
+
+def test_a_combined_refusal_joining_more_faults_lists_each_fault_once_flat() -> None:
+    first = ActividadAssetValidationError(context={"field": "a"}, translated_message=_ERRORS + "one")
+    second = ActividadAssetValidationError(context={"field": "b"}, translated_message=_ERRORS + "two")
+    third = ActividadAssetValidationError(context={"field": "c"}, translated_message=_ERRORS + "three")
+    inner = combined_refusal([first, second])
+
+    joined = combined_refusal([inner, third]) if inner is not None else None
+
+    assert isinstance(joined, ActividadAssetCombinedRefusalError)
+    assert joined.faults == (first, second, third)
+    assert dict(joined.context or {})["fields"] == "a, b, c"
+    assert all(not isinstance(fault, ActividadAssetCombinedRefusalError) for fault in joined.faults)
 
 
 def test_a_used_building_without_its_construction_date_is_refused_at_creation() -> None:

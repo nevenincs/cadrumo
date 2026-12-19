@@ -165,7 +165,7 @@ def test_ordinary_material_and_intangible_assets_do_not_need_property_facts() ->
             business_use_share=Decimal("1"),
             construction_cost=Decimal("800"),
         )
-    with pytest.raises(ValidationError, match="basis_mixed_use_needs_whole_property"):
+    with pytest.raises(ValidationError) as combined:
         ActivityAssetBasis(
             stage=AssetBasisStage.TAXPAYER_OWNED,
             basis_amount=Decimal("1000"),
@@ -176,6 +176,8 @@ def test_ordinary_material_and_intangible_assets_do_not_need_property_facts() ->
             office_area=Decimal("10"),
             total_area=Decimal("100"),
         )
+    refusal = combined.value.errors()[0]["ctx"]["error"].__cause__
+    assert refusal.context["fault_01"].endswith("basis_mixed_use_needs_whole_property")
     with pytest.raises(ValidationError, match="basis_stage_requires_fact"):
         ActivityAssetBasis(
             stage=AssetBasisStage.BUSINESS_ALLOCATED,
