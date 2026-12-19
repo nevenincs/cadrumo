@@ -39,7 +39,7 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
-from cadrumo.core.operations import OperationLifecycle, OperationTerminalCondition
+from cadrumo.core.operations import OperationDurability, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import DisclosurePageRequest
@@ -811,6 +811,9 @@ def _result(
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
     if projection is None:
         projection = _concluded_projection(client, request.operation_id, deadline)
+    if projection is not None and projection.definition_contract.durability is OperationDurability.EPHEMERAL:
+        reply["result_retained"] = False
+        reply["result_note"] = notice(McpNotice.RESULT_GIVEN_ONCE, binding.language)
     if projection is not None and projection.terminal_condition is not None:
         reply["operation_outcome"] = projection.terminal_condition.value
         if projection.terminal_condition is OperationTerminalCondition.REFUSED and projection.refusal_ref is not None:

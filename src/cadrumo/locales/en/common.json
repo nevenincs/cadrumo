@@ -5633,6 +5633,8 @@
 "mcp.notice.person_act_remedy": "Only the signed-in person can do this, in the Cadrumo desktop app: entering or changing credentials and secrets, managing who can reach this profile, acting in the live AEAT Sede, picking files in the desktop, writing the profile archive and finishing the profile. Ask the person to do it there, and never ask for a password, a key or any other secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo could not authorize this tool connection within its parent session. This does not mean the person is signed out. Ask them to restart the agent; if it persists, check Cadrumo's logs. Do not ask for credentials.",
 "mcp.notice.profile_changed_remedy": "The person is now signed in to another profile than the one this agent session served, so this session is over and nothing of either profile is reachable through it. Ask the person to start a new agent session in Cadrumo",
+"mcp.notice.result_given_once": "this read's result is given once and is not kept: read it from this reply; to see it again, run the read again, which changes nothing",
+"mcp.notice.result_not_held": "This operation is not held: either it is unknown here, or it was a read whose result is given once and not kept, and its completion in execute was that result; run the read again to see it again, which changes nothing",
 "mcp.notice.settling": "The operation is settling and its outcome is not known yet. Do not submit it again: observe it again until it is terminal, then read it with result.",
 "mcp.notice.sign_in_remedy": "Nobody is signed in to Cadrumo for this profile, and no key the person configured admits this server. Ask the person to sign in to Cadrumo, then call again. You cannot sign in, and you never ask for a password, a key or any other secret",
 "mcp.notice.subject_fixed": "the fixed subject %{literal}",
@@ -10922,5 +10924,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8da4931531eaefd5c3bfbba0f58c1990018799990c0c02f97815c702d731794e"
+"source_sha256": "c71894751b4144c73b2786efe026b1b2e9df7355244bce3f9d6129519ecaaac0"
 }
