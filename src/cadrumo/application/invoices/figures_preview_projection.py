@@ -10,6 +10,7 @@ from ...domain.invoices.figures import (
     InvoiceFigures,
     LineFigures,
     StatedFigure,
+    figure_finding_words_key,
 )
 from ...domain.invoices.rule_findings import rule_finding_words_key
 from ..operations.public_scalar import PublicDecimal, project_facts
@@ -62,7 +63,7 @@ def project_finding(finding: FigureFinding, line_key: str | None = None) -> Invo
         fields=finding.fields,
         line_key=line_key,
         values=project_facts(finding.values),
-        label_key=f"{INVOICE_FIGURES_PREVIEW_LABEL_PREFIX}finding.{finding.code.value}",
+        label_key=figure_finding_words_key(finding.code),
     )
 
 

@@ -498,7 +498,10 @@ def test_a_finding_becomes_a_refusal_with_its_message_code_and_fields() -> None:
     assert refusal.context == {
         "finding_code": "line_subtotal_mismatch",
         "fields": ("subtotal", "quantity", "unit_price"),
+        "expected": "100.0000",
+        "stated": "100.02",
     }
+    assert refusal.translated_message == "application.invoices.figures_preview.finding.line_subtotal_mismatch"
 
 
 def test_the_totals_identity_is_exact_on_the_model(operation: GovernedFactSource) -> None:

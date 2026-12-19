@@ -9493,11 +9493,7 @@ operation:
             csatolhatod.
           name: Dokumentum eltávolítása egy számláról
         duplicate:
-          description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga
-            a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos
-            számlaszámot jelent; a party_day_total alap false értékű same_number mellett
-            ugyanazon fél, nap és végösszeg másik számláját jelenti, és a matched_invoice_number
-            annak a számlaszáma.'
+          description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos számlaszámot jelent; a party_day_total alap ugyanazt a felet, napot és végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs számlaszám, és a matched_invoice_number a tárolt számlaszám. Ugyanazon kibocsátó két eltérő számlaszáma két számla, és nem egyezik.'
           name: Számlaismétlődés keresése
           request:
             model:

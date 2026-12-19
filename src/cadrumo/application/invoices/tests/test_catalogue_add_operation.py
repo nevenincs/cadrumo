@@ -18,6 +18,7 @@ from pydantic import BaseModel, ValidationError
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
+from ....core.i18n.render import tr
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -29,6 +30,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.currency.service import OPERATOR_DECLARED_RATE_SOURCE
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
+from ....domain.invoices.figures import FigureFindingCode, figure_finding_words_key
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ...operations import profile_guard
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
@@ -979,3 +981,27 @@ def test_the_identical_invoice_added_twice_keeps_its_own_duplicate_refusal(monke
     assert second.operands.value is not None
     assert second.operands.value.result.validation_code == "duplicate_invoice"
     assert len(ports.invoice_repository.load()) == 1
+
+
+def test_a_negative_credit_note_line_is_refused_with_the_words_that_say_how_one_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A credit note is a RECTIFICATIVA of positive magnitudes and direction minoracion, and add says so."""
+    lines = (
+        InvoiceAddLine.model_validate_json(
+            preview_line(unit_price="-43.23", subtotal="-43.23", iva_amount="0", iva_rate="RATE_0").model_dump_json(
+                exclude_none=True
+            )
+        ),
+    )
+
+    context, ports = _execute_add(_request(taxable_base=None, iva_rate=None, lines=lines), monkeypatch)
+
+    assert context.operands.value is not None
+    result = context.operands.value.result
+    assert (result.outcome, result.validation_code) == ("validation_error", "invalid_invoice")
+    assert result.refusal_words_language is not None
+    words_key = figure_finding_words_key(FigureFindingCode.LINE_AMOUNT_NEGATIVE)
+    assert result.refusal_words == tr(words_key, locale=result.refusal_words_language.value)
+    assert "RECTIFICATIVA" in result.refusal_words
+    assert len(ports.invoice_repository.load()) == 0

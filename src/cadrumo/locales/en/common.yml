@@ -9251,10 +9251,7 @@ operation:
             document stays stored and can be attached to another invoice.
           name: Remove a document from an invoice
         duplicate:
-          description: 'Report a stored invoice the document may already be: a possible
-            duplicate, not proof. Basis number is the same number; basis party_day_total
-            with same_number false is a different invoice of the same party, day and
-            total, and matched_invoice_number is its number.'
+          description: 'Report a stored invoice the document may already be: a possible duplicate, not proof. Basis number is the same number; basis party_day_total is the same party, day and total where the document or the stored invoice states no number, and matched_invoice_number is the stored number. Two different numbers of one issuer are two invoices and match nothing.'
           name: Look for a duplicate invoice
           request:
             model:
