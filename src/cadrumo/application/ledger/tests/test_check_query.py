@@ -292,3 +292,14 @@ def test_an_explicit_period_reports_and_reads_only_that_period(operation: Pinned
     assert "2024" in check.periods[0]
     assert check.checked_transaction_count == 1
     assert ledger.windows == [(period.start_date, period.end_date)]
+
+
+def test_every_period_reaches_a_year_below_the_supported_floor(operation: PinnedAuthorityOperation) -> None:
+    """A year older than the envelope is projected and checked, never refused for its year."""
+    below = operation.supported_filing_years().floor - 1
+    ledger = _Ledger(_transaction(provider_id="a", booked=date(below, 6, 1)))
+
+    check = _check(ledger, operation)
+
+    assert check.periods == (str(below),)
+    assert check.checked_transaction_count == 1

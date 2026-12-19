@@ -1932,7 +1932,8 @@ errors:
       átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot,
       és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.
     refused_ledger_import_files_refused: 'Semmi sem lett importálva: minden fájl elutasításra
-      került. Minden fájlnál ott az ok.'
+      került, vagy minden sora félre lett téve, mert a nulla összeg nem pénzmozgás.
+      Minden fájlnál ott az ok.'
     refused_ledger_import_own_account_required: Vannak regisztrált saját számláid,
       ezért add meg, melyikhez tartozik ez a kivonat (own_account_id). A regisztrált
       számlák az eredményben szerepelnek.
@@ -2364,6 +2365,13 @@ errors:
       nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól.
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
+    attachment_linked_elsewhere: A(z) {attachment_id} dokumentum már egy másik mozgáshoz
+      van csatolva. Előbb ott válaszd le az `aeat app ledger detach` paranccsal, aztán
+      csatold ehhez.
+    attachment_not_found: A(z) {attachment_id} dokumentum nem található a tárolt dokumentumaid
+      között, vagy a tárolt fájlját nem sikerült ellenőrizni.
+    attachment_other_profile: A(z) {attachment_id} dokumentum egy másik profilhoz
+      tartozik, ezért nem csatolható ennek a profilnak egyik mozgásához sem.
     eur_figures:
       derived_without_rate: A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot,
         amellyel számolták őket, annak dátumát és forrását.

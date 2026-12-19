@@ -613,10 +613,12 @@ def _verify_single_attachment(
         raise TransactionValidationError(
             "attachment_ids must reference existing secure attachment manifests and blobs",
             context={"attachment_id": attachment_id},
+            translated_message="errors.transaction.attachment_not_found",
         ) from exc
     if attachment.bucket_id != command.bucket_id:
         raise TransactionValidationError(
             "attachment_ids must belong to the manual ledger command bucket",
+            translated_message="errors.transaction.attachment_other_profile",
             context={
                 "attachment_id": attachment_id,
                 "command_bucket_id": command.bucket_id,
@@ -627,6 +629,7 @@ def _verify_single_attachment(
         raise TransactionValidationError(
             "attachment_id is linked to different ledger transactions",
             context={"attachment_id": attachment_id, "transaction_id": transaction_id},
+            translated_message="errors.transaction.attachment_linked_elsewhere",
         )
 
 

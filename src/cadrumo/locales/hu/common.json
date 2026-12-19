@@ -6073,7 +6073,7 @@
 "operation.definition.ledger.exclude.description": "Szándékosan kizártnak jelöl egy átnézett tételt a bevallásokból.",
 "operation.definition.ledger.exclude.name": "Tétel kizárása a bevallásokból",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
-"operation.definition.ledger.export.description": "Fájlba menti a nyilvántartásodat az általad választott helyre.",
+"operation.definition.ledger.export.description": "Fájlba menti a nyilvántartásodat az általad választott helyre. Az =, +, - vagy @ jellel kezdődő szöveges cellát a program kezdő aposztróffal írja ki, hogy a táblázatkezelők ne futtassák képletként; a számokat változtatás nélkül írja.",
 "operation.definition.ledger.export.name": "Nyilvántartás exportálása",
 "operation.definition.ledger.export.request.model.ExportSerializationFormat.summary": "A táblázatformátumok, amelyekben a mozgások exportálhatók.",
 "operation.definition.ledger.export.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
@@ -7539,6 +7539,8 @@
 "transactions.own_account.fault.bank_country_not_iban_country": "A külföldi bank országa az IBAN országa kell legyen.",
 "transactions.own_account.fault.closed_before_opened": "A számla nem zárható le a megnyitása előtt.",
 "transactions.own_account.fault.currency_required": "Saját számla hozzáadásához add meg a pénznemét: az IBAN országa nem mondja meg, milyen pénznemben vezetik a számlát.",
+"transactions.own_account.fault.duplicate_iban": "Egy másik saját számlának már ez a számlaszáma.",
+"transactions.own_account.fault.duplicate_label": "Egy másik, IBAN nélküli saját számlának már ez a neve: add meg a számlaszámot, vagy adj másik nevet.",
 "transactions.own_account.fault.field.bank_address": "A külföldi bank címe: legfeljebb 64 karakter.",
 "transactions.own_account.fault.field.bank_city": "A külföldi bank városa: legfeljebb 32 karakter.",
 "transactions.own_account.fault.field.bank_country_code": "A külföldi bank országa az ISO 3166-1 kétbetűs kódjával.",
@@ -10922,5 +10924,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9b2168591196e580dd57b0591a38548411170dea6624c30795ca26677dcd2fda"
+"source_sha256": "4e1d547a2d24fa6c1a429aca7fe3925e2374777a78daa04bd89e793c12d9e0f7"
 }

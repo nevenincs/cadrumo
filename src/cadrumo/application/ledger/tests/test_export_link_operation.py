@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,7 +20,7 @@ from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenial
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
 
 from ....core.config import override_settings
-from ....core.hashing import sha256_hex
+from ....core.hashing import canonical_json_bytes, sha256_hex
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -62,6 +64,9 @@ from .bulk_classify_operation_support import PROFILE_ID
 from .export_link_operation_support import Rates, Subject, own_accounts_without_any
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+#: Far below the 16 MiB result cap, and above any report of one file: its size must not grow with its rows.
+_EXPORT_REPORT_BYTES_BOUND = 4096
 
 
 def _definition(subject: Subject, kind: str) -> OperationDefinition:
@@ -136,13 +141,8 @@ def test_export_fences_real_file_then_guarded_event_and_preserves_effects(
         assert isinstance(retained, LedgerExportExecutionResult)
         projection = retained.projection
         assert projection.sha256 == sha256_hex(target.read_bytes()) and projection.byte_size == target.stat().st_size
-        assert projection.row_count == 1 and projection.rows[0].transaction_id == subject.transaction.transaction_id
-        assert (
-            projection.rows[0].notes == ""
-            and projection.rows[0].iva_amount == ""
-            and projection.rows[0].amount == "10.00"
-        )
-        assert "payload" not in projection.model_dump()
+        assert projection.row_count == 1
+        assert "payload" not in projection.model_dump() and "rows" not in projection.model_dump()
         assert len(subject.events.load().events) == 1 and subject.repository.commits == 1
         registration = build_ledger_export_registration(definition)
         assert registration.result_projector is not None
@@ -161,6 +161,31 @@ def test_export_fences_real_file_then_guarded_event_and_preserves_effects(
         )
         assert len(subject.events.load().events) == (0 if mode == "conflict" else 1)
     assert not subject.fence.active
+
+
+@pytest.mark.parametrize("extra_rows", [0, 20000])
+def test_an_export_report_names_the_file_and_stays_small_however_many_rows_it_writes(
+    authority_operation: PinnedAuthorityOperation, tmp_path: Path, extra_rows: int
+) -> None:
+    # A row's old report entry was about 1 KiB, so a ledger of about 17,000 rows overran the 16 MiB
+    # result cap and settled refused after the file was written; 20,001 rows exceed it, and the
+    # report must still settle succeeded with a size that does not follow the row count.
+    with override_settings(cadrumo_active_profile=str(PROFILE_ID)):
+        subject = Subject(authority_operation, extra_rows=extra_rows)
+        target = tmp_path / "ledger.csv"
+        definition = _definition(subject, "export")
+        request = _request(
+            definition, LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target), every_period=True)
+        )
+        asyncio.run(definition.executor_factory.create().execute(request, subject.context(definition.definition_id)))
+
+        retained = subject.operands.values[0]
+        assert isinstance(retained, LedgerExportExecutionResult)
+        projection = retained.projection
+        written = len(list(csv.DictReader(StringIO(target.read_text(encoding="utf-8-sig")), delimiter=";")))
+        assert written == extra_rows + 1 == projection.row_count
+        assert len(canonical_json_bytes(projection.model_dump(mode="json"))) < _EXPORT_REPORT_BYTES_BOUND
+        assert subject.effects.effects[-1] is OperationEffect.UPDATED
 
 
 def test_denied_artifact_writer_creates_no_file_or_event(subject: Subject, tmp_path: Path) -> None:

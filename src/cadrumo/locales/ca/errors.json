@@ -925,7 +925,7 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Només els documents PDF, JPEG i PNG es poden mostrar com a pàgina.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "El lector automàtic no ha pogut funcionar, així que no s'ha llegit res.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "El lector de documents ha respost en un format que aquesta ordre no ha pogut llegir, així que no s'ha pres res del document. No s'ha desat res; torna a executar l'ordre i, si continua passant, el que cal canviar és el model lector.",
-"errors.refused.refused_ledger_import_files_refused": "No s'ha importat res: s'han rebutjat tots els fitxers. Cada fitxer indica per què.",
+"errors.refused.refused_ledger_import_files_refused": "No s'ha importat res: s'han rebutjat tots els fitxers, o totes les seves files s'han deixat apart perquè un import zero no és cap moviment. Cada fitxer indica per què.",
 "errors.refused.refused_ledger_import_own_account_required": "Tens comptes propis registrats, així que indica a quin pertany aquest extracte (own_account_id). Els comptes registrats es llisten al resultat.",
 "errors.refused.refused_ledger_import_rows_invalid": "L'extracte té files que no són moviments vàlids, així que no s'ha importat.",
 "errors.refused.refused_ledger_own_account_register_validation": "Un compte bancari propi o la seva designació no ha superat la validació.",
@@ -1100,6 +1100,9 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "L'emmagatzematge d'arrencada en fred no pot ometre una ruta de base de dades explícita.",
 "errors.storage.runtime.not_ready": "El runtime d'emmagatzematge no està preparat per a emmagatzematge vinculat al perfil: %{details}",
 "errors.storage.stored_data_validation_boundary": "Un registre de perfil o flux de treball emmagatzemat ja no coincideix amb l'esquema esperat - les dades al disc han divergit del format actual. Executa `aeat config repair` per diagnosticar i recuperar.",
+"errors.transaction.attachment_linked_elsewhere": "El document {attachment_id} ja està adjunt a un altre moviment. Separa'l allà primer amb `aeat app ledger detach` i després adjunta'l a aquest.",
+"errors.transaction.attachment_not_found": "No s'ha trobat el document {attachment_id} entre els teus documents desats, o no s'ha pogut verificar el seu fitxer desat.",
+"errors.transaction.attachment_other_profile": "El document {attachment_id} pertany a un altre perfil, així que no es pot adjuntar a un moviment d'aquest.",
 "errors.transaction.eur_figures.derived_without_rate": "Unes xifres en euros calculades han d'indicar el tipus de canvi amb què es van calcular, la seva data i el seu origen.",
 "errors.transaction.eur_figures.more_than_cents": "Les xifres en euros admeten com a molt dos decimals.",
 "errors.transaction.eur_figures.pair_incomplete": "La base i la quota en euros van juntes: indica-les totes dues, o cap.",
@@ -1128,5 +1131,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6c8cf79c47e4a950e81a44fb0f5a4976b2e976a1d4916e1e6b3045416818ec43"
+"source_sha256": "5c8554cd1c58e5c7bd9bcd3f8ee78bd33c584947af1c4acfc0aa7349f6eacab1"
 }

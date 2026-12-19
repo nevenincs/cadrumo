@@ -9151,7 +9151,10 @@ operation:
                 esta enumeración, de modo que las comprobaciones del cargador sigan
                 sincronizadas.'
       export:
-        description: Guarda tus registros en un archivo donde elijas.
+        description: Guarda tus registros en un archivo donde elijas. Una celda de
+          texto que empieza por =, +, - o @ se escribe con un apóstrofo delante para
+          que las hojas de cálculo no la ejecuten como fórmula; los números se escriben
+          sin cambios.
         name: Exportar tus registros
         request:
           model:
@@ -13518,6 +13521,9 @@ transactions:
       closed_before_opened: Una cuenta no puede cerrarse antes de abrirse.
       currency_required: 'Para añadir una cuenta propia indica su moneda: el país
         del IBAN no dice en qué moneda está la cuenta.'
+      duplicate_iban: Otra cuenta propia ya tiene este número de cuenta.
+      duplicate_label: 'Otra cuenta propia sin IBAN ya tiene este nombre: indica el
+        número de cuenta o pon otro nombre.'
       field:
         bank_address: 'La dirección del banco extranjero: hasta 64 caracteres.'
         bank_city: 'La ciudad del banco extranjero: hasta 32 caracteres.'

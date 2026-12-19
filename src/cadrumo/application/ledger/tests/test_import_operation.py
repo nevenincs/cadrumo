@@ -18,6 +18,7 @@ from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ....core.errors.severity import BaseSeverity
+from ....core.i18n.render import tr
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -59,6 +60,9 @@ from ..import_ports import (
     LedgerImportInvalidRowsError,
     LedgerImportPorts,
     LedgerImportReaderUnavailableError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
     LedgerImportStatementProblem,
 )
 from ..models import (
@@ -578,16 +582,20 @@ def _refused_import(
     prepare,
     own_accounts: _RegisteredOwnAccounts | None = None,
     dry_run: bool = False,
+    persist=None,
 ) -> tuple[object, list[LedgerImportExecutionResult], RecordingEvents]:
-    """Run one import of ``statement.csv`` whose staging ``prepare`` decides, and return what it settled."""
+    """Run one import of ``statement.csv`` whose staging ``prepare`` decides, and return what it settled.
+
+    ``persist`` stands for the store a read file reaches; by default no file does.
+    """
     repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
     stored: list[LedgerImportExecutionResult] = []
     events = RecordingEvents()
 
-    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
+    def refusing_persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
         raise AssertionError("a refused file is never persisted")
 
-    _install_import_pipeline(monkeypatch, prepare=prepare, persist=persist)
+    _install_import_pipeline(monkeypatch, prepare=prepare, persist=refusing_persist if persist is None else persist)
     context = executor_context(
         LEDGER_IMPORT_OPERATION_DEFINITION_ID,
         profile_id=str(_PROFILE),
@@ -650,6 +658,87 @@ def test_an_import_whose_every_file_is_refused_settles_refused_naming_each_file(
     projected = project_ledger_import_result(stored[0], _refused_receipt(outcome.refusal_code))
     assert projected.imported == 0
     assert projected.refused_files == stored[0].refused_files
+
+
+_ZERO_AMOUNT_ROW = LedgerImportRowFinding(
+    row=3, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.ZERO_AMOUNT
+)
+
+
+def _read_statement(
+    *, parsed: int, set_aside: tuple[LedgerImportRowFinding, ...], stored: int = 0
+) -> tuple[Callable[..., SimpleNamespace], Callable[..., LedgerSourceImportResult]]:
+    """A ``prepare`` and a ``persist`` for one statement of ``parsed`` movements, ``stored`` of them held already."""
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
+        return SimpleNamespace(
+            command=command,
+            source=SimpleNamespace(
+                statement_account=None, set_aside_rows=set_aside, parsed_rows=_parsed_rows(parsed, "a" * 64)
+            ),
+        )
+
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
+        del staged, transaction_repository, bucket_event_repository, currency_normalizer, operation
+        return _source_result(bucket_id=str(_PROFILE), rows=parsed).model_copy(
+            update={"imported": parsed - stored, "skipped": stored}
+        )
+
+    return prepare, persist
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_an_import_whose_every_row_is_set_aside_settles_refused_keeping_the_set_aside_rows(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation, dry_run: bool
+) -> None:
+    """A file read to nothing but zero-amount rows imports nothing, so it is refused rather than succeeded."""
+    prepare, persist = _read_statement(parsed=0, set_aside=(_ZERO_AMOUNT_ROW,))
+
+    outcome, stored, events = _refused_import(operation, monkeypatch, prepare=prepare, persist=persist, dry_run=dry_run)
+
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert outcome.refusal_code == "REFUSED_LEDGER_IMPORT_FILES_REFUSED"
+    assert events.effects[-1] is OperationEffect.NONE
+    assert OperationEffect.UPDATED not in events.effects
+    assert stored[0].refused_files == ()
+    projected = project_ledger_import_result(stored[0], _refused_receipt(outcome.refusal_code))
+    assert projected.imported == 0
+    assert [(row.file_index, row.row, row.problem) for row in projected.skipped_rows] == [
+        (0, 3, LedgerImportRowProblem.ZERO_AMOUNT)
+    ]
+
+
+def test_a_refusal_for_set_aside_rows_is_worded_for_them_in_every_language() -> None:
+    for locale in ("en", "es", "ca", "hu"):
+        words = tr("errors.refused.refused_ledger_import_files_refused", locale=locale)
+        assert words != "errors.refused.refused_ledger_import_files_refused"
+    assert "set aside" in tr("errors.refused.refused_ledger_import_files_refused", locale="en")
+
+
+@pytest.mark.parametrize(
+    ("parsed", "stored", "set_aside"),
+    [
+        pytest.param(2, 0, (_ZERO_AMOUNT_ROW,), id="zero_and_nonzero_rows"),
+        pytest.param(2, 2, (), id="reimport_of_rows_all_stored"),
+        pytest.param(2, 2, (_ZERO_AMOUNT_ROW,), id="reimport_with_a_zero_row_too"),
+    ],
+)
+def test_an_import_that_read_a_movement_is_not_refused_for_its_set_aside_rows(
+    monkeypatch: pytest.MonkeyPatch,
+    operation: PinnedAuthorityOperation,
+    parsed: int,
+    stored: int,
+    set_aside: tuple[LedgerImportRowFinding, ...],
+) -> None:
+    """Rows set aside beside rows read, or rows already stored, leave the import succeeded."""
+    prepare, persist = _read_statement(parsed=parsed, set_aside=set_aside, stored=stored)
+
+    outcome, results, events = _refused_import(operation, monkeypatch, prepare=prepare, persist=persist)
+
+    assert outcome == "d" * 64
+    assert events.effects[-1] is (OperationEffect.NONE if stored == parsed else OperationEffect.UPDATED)
+    assert results[0].files[0].skipped_rows == set_aside
 
 
 def test_an_import_naming_no_own_account_for_unlinked_rows_is_refused_listing_every_registered_account(

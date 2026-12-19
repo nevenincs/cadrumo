@@ -6073,7 +6073,7 @@
 "operation.definition.ledger.exclude.description": "Marca un moviment revisat com a exclòs expressament de les declaracions.",
 "operation.definition.ledger.exclude.name": "Excloure un moviment de les declaracions",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
-"operation.definition.ledger.export.description": "Desa els teus registres en un fitxer on triïs.",
+"operation.definition.ledger.export.description": "Desa els teus registres en un fitxer on triïs. Una cel·la de text que comença per =, +, - o @ s'escriu amb un apòstrof al davant perquè els fulls de càlcul no l'executin com a fórmula; els números s'escriuen sense canvis.",
 "operation.definition.ledger.export.name": "Exportar els teus registres",
 "operation.definition.ledger.export.request.model.ExportSerializationFormat.summary": "Els formats de taula que pot escriure una exportació de moviments.",
 "operation.definition.ledger.export.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
@@ -7539,6 +7539,8 @@
 "transactions.own_account.fault.bank_country_not_iban_country": "El país del banc estranger ha de ser el país de l'IBAN.",
 "transactions.own_account.fault.closed_before_opened": "Un compte no es pot tancar abans d'obrir-se.",
 "transactions.own_account.fault.currency_required": "Per afegir un compte propi indica'n la moneda: el país de l'IBAN no diu en quina moneda és el compte.",
+"transactions.own_account.fault.duplicate_iban": "Un altre compte propi ja té aquest número de compte.",
+"transactions.own_account.fault.duplicate_label": "Un altre compte propi sense IBAN ja té aquest nom: indica el número de compte o posa un altre nom.",
 "transactions.own_account.fault.field.bank_address": "L'adreça del banc estranger: fins a 64 caràcters.",
 "transactions.own_account.fault.field.bank_city": "La ciutat del banc estranger: fins a 32 caràcters.",
 "transactions.own_account.fault.field.bank_country_code": "El país del banc estranger amb el seu codi ISO 3166-1 de dues lletres.",
@@ -10922,5 +10924,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "44a04c59bc43ba61a2f95e88ce6b5280402c9a2372db863e2475368c794fc9a8"
+"source_sha256": "650bafb2bf371dd877290f72c9d25bf71111a732ede248378b9f48e21e402bf1"
 }

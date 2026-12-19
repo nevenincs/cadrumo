@@ -98,9 +98,7 @@ def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation
         assert projection.export_format is ExportSerializationFormat.CSV
         assert projection.media_type == _CSV_MEDIA_TYPE
         assert projection.output_path == str(output_path)
-        # Active rows inside the period, ordered by effective date then id.
-        # actions_export.py `_ledger_export_rows`.
-        assert [row.transaction_id for row in projection.rows] == [row[0] for row in expected_rows]
+        # Active rows inside the period; the report counts them and never carries them.
         assert projection.row_count == len(expected_rows)
 
         payload = output_path.read_bytes()

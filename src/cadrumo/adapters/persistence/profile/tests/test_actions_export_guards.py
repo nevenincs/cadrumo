@@ -144,8 +144,14 @@ def test_export_ledger_transactions_reads_requested_bucket_only(secure_objects: 
     )
 
     assert result.row_count == 1
-    assert result.rows[0].bucket_id == BUCKET_ID
-    assert result.rows[0].transaction_id == first.ref.transaction_id
+    (exported,) = (
+        event
+        for event in event_repo_a.load().for_bucket(BUCKET_ID)
+        if event.event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
+    )
+    assert (
+        exported.payload["first_transaction_id"] == exported.payload["last_transaction_id"] == first.ref.transaction_id
+    )
     assert b"bucket b row" not in result.payload
     assert [event.event_type for event in event_repo_b.load().for_bucket(OTHER_BUCKET_ID)] == [
         BucketEventType.LEDGER_TRANSACTION_CREATED,

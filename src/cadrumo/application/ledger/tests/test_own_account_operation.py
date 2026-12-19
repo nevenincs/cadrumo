@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
+from ....core.errors.error_codes import resolve_error_message
 from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.request_faults import request_faults
@@ -425,6 +426,66 @@ async def test_a_refused_change_announces_no_effect_and_an_applied_one_does(
 
     assert effects.effects == []
     assert len(register.document.accounts) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("first", "second", "field", "rule"),
+    [
+        pytest.param(
+            {"label": "Main", "iban": _ES_IBAN},
+            {"label": "Another name", "iban": _ES_IBAN},
+            "iban",
+            "transactions.own_account.fault.duplicate_iban",
+            id="duplicate_iban",
+        ),
+        pytest.param(
+            {"label": "Wise USD", "currency": "USD"},
+            {"label": " wise usd ", "currency": "USD"},
+            "label",
+            "transactions.own_account.fault.duplicate_label",
+            id="duplicate_label",
+        ),
+    ],
+)
+async def test_a_duplicate_account_is_refused_before_any_write_naming_its_field_in_words(
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    first: dict[str, object],
+    second: dict[str, object],
+    field: str,
+    rule: str,
+) -> None:
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+    register = _Register()
+    effects = _Effects(operation)
+    executor = LedgerOwnAccountExecutor(lambda *, bucket_id: register)
+
+    def request(**fields: object) -> OperationRequest[LedgerOwnAccountRequest]:
+        return OperationRequest[LedgerOwnAccountRequest](
+            definition_id="ledger.own_account",
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+            payload=_request("add", holding=OwnAccountHolding.TITULAR, **{"currency": "EUR", **fields}),
+        )
+
+    with _transactions(authority=operation):
+        await executor.execute(request(**first), effects.context())
+        effects.effects.clear()
+        with pytest.raises(OwnAccountRegisterValidationError) as caught:
+            await executor.execute(request(**second), effects.context())
+
+    assert effects.effects == []
+    assert len(register.document.accounts) == 1
+    (fault,) = caught.value.faults
+    assert fault.field == field
+    assert fault.key == rule
+    # The faults are worded in the active output language, as every own-account refusal's are.
+    words = resolve_error_message(caught.value)
+    assert tr(rule) in words
+    assert words != tr(rule)
+    assert _ES_IBAN not in words
+    assert fault.message == tr(rule)
+    assert all(tr(rule, locale=locale) != rule for locale in ("en", "es", "ca", "hu"))
 
 
 def test_list_and_show_read_without_changing_anything(operation: PinnedAuthorityOperation) -> None:

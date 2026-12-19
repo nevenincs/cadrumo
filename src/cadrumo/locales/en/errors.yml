@@ -1883,8 +1883,9 @@ errors:
       in a form this command could not read, so nothing was taken from the document.
       Nothing was saved; run the command again, and if it keeps happening the reader
       model is the thing to change.
-    refused_ledger_import_files_refused: 'Nothing was imported: every file was refused.
-      Each file says why.'
+    refused_ledger_import_files_refused: 'Nothing was imported: every file was refused,
+      or every row in it was set aside because a zero amount is not a movement. Each
+      file says why.'
     refused_ledger_import_own_account_required: You have own accounts registered,
       so name the one this statement belongs to (own_account_id). The registered accounts
       are listed in the result.
@@ -2307,6 +2308,13 @@ errors:
       matches the expected schema - the data on disk has drifted from the current
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
+    attachment_linked_elsewhere: The document {attachment_id} is already attached
+      to another movement. Detach it there first with `aeat app ledger detach`, then
+      attach it to this one.
+    attachment_not_found: The document {attachment_id} was not found among your stored
+      documents, or its stored file could not be verified.
+    attachment_other_profile: The document {attachment_id} belongs to another profile,
+      so it cannot be attached to a movement in this one.
     eur_figures:
       derived_without_rate: Derived euro figures must name the exchange rate they
         were worked out at, its date and its source.

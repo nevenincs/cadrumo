@@ -56,7 +56,23 @@ class OwnAccountRegisterError(CadrumoError):
 
 
 class OwnAccountRegisterValidationError(OwnAccountRegisterError):
-    """Raised when a register document, account or designation fails its invariants."""
+    """Raised when a register document, account or designation fails its invariants.
+
+    A refusal that offends named fields carries one fault per field, each worded
+    from its own locale key, beside the words that name them.
+    """
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+        faults: tuple[OwnAccountFieldFault, ...] = (),
+    ) -> None:
+        """Retain the field faults the refusal names."""
+        super().__init__(message, context=context, translated_message=translated_message)
+        self.faults = faults
 
 
 OwnAccountId = Annotated[str, StringConstraints(pattern=r"^acc-[0-9]+$")]
@@ -101,6 +117,8 @@ class OwnAccountFaultRule(StrEnum):
     SWIFT_BIC_OUTSIDE_SEPA = "swift_bic_outside_sepa"
     BANK_BLOCK_OUTSIDE_SEPA = "bank_block_outside_sepa"
     CLOSED_BEFORE_OPENED = "closed_before_opened"
+    DUPLICATE_IBAN = "duplicate_iban"
+    DUPLICATE_LABEL = "duplicate_label"
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +146,8 @@ _OWN_ACCOUNT_RULE_LOCALE_KEYS: Final[dict[OwnAccountFaultRule, str]] = {
     OwnAccountFaultRule.SWIFT_BIC_OUTSIDE_SEPA: "transactions.own_account.fault.swift_bic_outside_sepa",
     OwnAccountFaultRule.BANK_BLOCK_OUTSIDE_SEPA: "transactions.own_account.fault.bank_block_outside_sepa",
     OwnAccountFaultRule.CLOSED_BEFORE_OPENED: "transactions.own_account.fault.closed_before_opened",
+    OwnAccountFaultRule.DUPLICATE_IBAN: "transactions.own_account.fault.duplicate_iban",
+    OwnAccountFaultRule.DUPLICATE_LABEL: "transactions.own_account.fault.duplicate_label",
 }
 """The locale key wording each rule, so no fault carries a message written in code."""
 
@@ -151,6 +171,20 @@ def own_account_rule_fault(field: str, rule: OwnAccountFaultRule, *, locale: str
     """Word the rule ``field`` breaks, in ``locale`` or the active output language."""
     key = _OWN_ACCOUNT_RULE_LOCALE_KEYS[rule]
     return OwnAccountFieldFault(field=field, key=key, message=tr(key, locale=locale))
+
+
+def _duplicate_refusal(message: str, fault: OwnAccountFieldFault) -> OwnAccountRegisterValidationError:
+    """Refuse an account the register already holds, naming the field and wording it from its key.
+
+    The words are the ones every own-account details refusal carries, so a
+    duplicate reads like the rest; the fault holds no account material.
+    """
+    return OwnAccountRegisterValidationError(
+        message,
+        context={"faults": fault.message, "fields": fault.field},
+        translated_message="application.ledger.own_account.details_invalid",
+        faults=(fault,),
+    )
 
 
 def own_account_field_fault(field: str, *, locale: str | None = None) -> OwnAccountFieldFault:
@@ -495,10 +529,14 @@ class OwnAccountRegister(BaseModel):
         others = [account for account in self.accounts if account.own_account_id != replacing]
         if details.iban:
             if any(account.iban == details.iban for account in others):
-                raise OwnAccountRegisterValidationError("the same account number is already registered")
+                raise _duplicate_refusal(
+                    "the same account number is already registered",
+                    own_account_rule_fault("iban", OwnAccountFaultRule.DUPLICATE_IBAN),
+                )
         elif any(not account.iban and _label_key(account.label) == _label_key(details.label) for account in others):
-            raise OwnAccountRegisterValidationError(
+            raise _duplicate_refusal(
                 "an account without an IBAN already has the same label; give the account number or another label",
+                own_account_rule_fault("label", OwnAccountFaultRule.DUPLICATE_LABEL),
             )
 
     def with_new_account(self, details: OwnBankAccountDetails) -> OwnAccountRegister:

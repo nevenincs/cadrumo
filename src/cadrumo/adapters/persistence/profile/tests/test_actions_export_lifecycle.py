@@ -12,6 +12,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.actions_export import export_ledger_transactions
 from cadrumo.application.ledger.actions_lifecycle import stash_manual_transaction
 from cadrumo.application.ledger.models import LedgerExportCommand, ManualLedgerTransactionCommand
+from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -93,9 +94,13 @@ def test_export_ledger_transactions_excludes_inactive_rows_by_default(secure_obj
         operation=_pinned_operation(),
     )
 
-    assert tuple(row.transaction_id for row in active_only.rows) == (active.ref.transaction_id,)
-    assert tuple(row.transaction_id for row in with_inactive.rows) == (
-        active.ref.transaction_id,
-        inactive.ref.transaction_id,
+    active_event, with_inactive_event = (
+        event
+        for event in event_repository.load().for_bucket(BUCKET_ID)
+        if event.event_type is BucketEventType.LEDGER_TRANSACTION_EXPORTED
     )
-    assert with_inactive.rows[1].lifecycle_state == "STASHED"
+    assert (active_only.row_count, with_inactive.row_count) == (1, 2)
+    assert active_event.payload["first_transaction_id"] == active_event.payload["last_transaction_id"]
+    assert active_event.payload["first_transaction_id"] == active.ref.transaction_id
+    assert with_inactive_event.payload["first_transaction_id"] == active.ref.transaction_id
+    assert with_inactive_event.payload["last_transaction_id"] == inactive.ref.transaction_id

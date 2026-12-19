@@ -118,12 +118,6 @@ DECLARED_EXCEPTIONS: dict[str, str] = {
         "IsoCurrencyCode, so the canonical normalisation happens at that "
         "command boundary"
     ),
-    "application/ledger/export_operation.py::currency": (
-        "a public projection of LedgerExportRow.currency, which is already "
-        "IsoCurrencyCode; the operation schema contract forbids restating that "
-        "annotation here, and the row it copies cannot hold a value the "
-        "canonical policy would reject"
-    ),
     "application/actividad_asset/activity_asset_read_models.py::currency": (
         "a registered operation's public acquisition-candidate projection, whose "
         "schema contract forbids IsoCurrencyCode's core-schema hook; "

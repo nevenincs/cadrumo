@@ -137,16 +137,14 @@ def _require_ledger_export_result(
     output_path: str,
     export_format: ExportSerializationFormat,
 ) -> None:
-    """Correlate published export identity, row ownership, and one event."""
+    """Correlate published export identity and one event."""
     if (
         _ledger_export_terminal_invalid(completed)
         or projection.profile_id != profile_id
         or projection.bucket_id != str(profile_id)
         or projection.output_path != output_path
         or (projection.export_format is not export_format)
-        or (projection.row_count != len(projection.rows))
         or (len(projection.bucket_event_ids) != 1)
-        or any(row.bucket_id != str(profile_id) for row in projection.rows)
     ):
         raise invalid_completion_error(completed)
 

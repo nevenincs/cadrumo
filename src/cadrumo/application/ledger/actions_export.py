@@ -6,9 +6,8 @@ chosen movements as a file a person reads (see
 :mod:`~cadrumo.application.ledger.export_readable`) through
 :func:`~cadrumo.application.export.tabular.serialize_tabular_rows`, emits a
 ``LEDGER_TRANSACTION_EXPORTED`` bucket event, and returns
-:class:`~cadrumo.application.ledger.models.LedgerExportResult`, whose
-:class:`~cadrumo.application.ledger.models.LedgerExportRow` report of the same
-movements stays on the machine. No importer reads the file back.
+:class:`~cadrumo.application.ledger.models.LedgerExportResult`, which names the
+file and carries its bytes but not its rows. No importer reads the file back.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.atomic_write import atomic_write_bytes
-from ...core.decimal.formatting import format_decimal
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import content_hash_hex
 from ...core.period import Period
@@ -33,7 +31,6 @@ from .actions_common import (
     build_ledger_bucket_event,
     commit_with_guarded_events,
     normalise_timestamp,
-    optional_decimal,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
 )
@@ -42,7 +39,6 @@ from .manual_read import LedgerSelectionNeedsPeriodError
 from .models import (
     LedgerExportCommand,
     LedgerExportResult,
-    LedgerExportRow,
 )
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
@@ -138,14 +134,7 @@ def export_ledger_transactions(
     if ledger_state.load_revision() != revision:
         raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
     labels = own_account_labels or {}
-    rows = tuple(
-        ledger_export_row(
-            bucket_id=command.bucket_id,
-            transaction=transaction,
-            own_account_label=_own_account_label(transaction, labels),
-        )
-        for transaction in transactions
-    )
+    transaction_ids = tuple(transaction.transaction_id for transaction in transactions)
     fieldnames, cells = readable_export_table(
         transactions,
         invoices=invoices or {},
@@ -177,7 +166,7 @@ def export_ledger_transactions(
         bucket_id=command.bucket_id,
         export_format=command.export_format.value,
         sha256=serialized.sha256,
-        transaction_ids=tuple(row.transaction_id for row in rows),
+        transaction_ids=transaction_ids,
     )
     event = build_ledger_bucket_event(
         bucket_id=command.bucket_id,
@@ -194,9 +183,9 @@ def export_ledger_transactions(
             "byte_size": str(serialized.byte_size),
             "sha256": serialized.sha256,
             "output_path": str(command.output_path) if command.output_path is not None else "",
-            "transaction_ids_sha256": content_hash_hex(tuple(row.transaction_id for row in rows)),
-            "first_transaction_id": rows[0].transaction_id if rows else "",
-            "last_transaction_id": rows[-1].transaction_id if rows else "",
+            "transaction_ids_sha256": content_hash_hex(transaction_ids),
+            "first_transaction_id": transaction_ids[0] if transaction_ids else "",
+            "last_transaction_id": transaction_ids[-1] if transaction_ids else "",
         },
     )
 
@@ -217,7 +206,6 @@ def export_ledger_transactions(
         byte_size=serialized.byte_size,
         sha256=serialized.sha256,
         fieldnames=serialized.fieldnames,
-        rows=rows,
         payload=serialized.payload,
         bucket_event_ids=(event.event_id,),
     )
@@ -288,7 +276,7 @@ def _ledger_export_transactions(
     include_inactive: bool,
     period: Period | None,
 ) -> tuple[Transaction, ...]:
-    """The movements an export takes, in date order: the one selection the file and the report share."""
+    """The movements an export takes, in date order: the one selection the file and its event share."""
     transactions = (
         transaction
         for transaction in catalogue.values()
@@ -303,67 +291,6 @@ def _ledger_export_transactions(
                 item.transaction_id,
             ),
         )
-    )
-
-
-def optional_text(value: str | None) -> str:
-    """Render an unset optional text field as an empty export cell.
-
-    The sibling of :func:`optional_decimal` for the string columns: an export
-    row carries a blank cell, never the word ``None``.
-    """
-    return value or ""
-
-
-def _own_account_label(transaction: Transaction, labels: Mapping[str, str]) -> str:
-    """The label of the own account a movement is bound to; blank when it names none or the register lost it."""
-    return "" if transaction.own_account_id is None else labels.get(transaction.own_account_id, "")
-
-
-def ledger_export_row(*, bucket_id: str, transaction: Transaction, own_account_label: str = "") -> LedgerExportRow:
-    """Project a transaction into a ledger export row naming its own account by ``own_account_label``."""
-    raw = transaction.raw
-    effective_date = raw.value_date or raw.booked_date
-    return LedgerExportRow(
-        bucket_id=bucket_id,
-        transaction_id=transaction.transaction_id,
-        lifecycle_state=transaction.lifecycle_state.value,
-        invoice_id=optional_text(transaction.invoice_id),
-        booked_date=raw.booked_date.isoformat(),
-        value_date="" if raw.value_date is None else raw.value_date.isoformat(),
-        operation_date="" if transaction.operation_date is None else transaction.operation_date.isoformat(),
-        accrual_date="" if transaction.accrual_date is None else transaction.accrual_date.isoformat(),
-        effective_date=effective_date.isoformat(),
-        amount=format_decimal(raw.amount),
-        currency=raw.currency,
-        direction=transaction.direction.value,
-        counterparty=raw.display_counterparty,
-        description=raw.description,
-        source_jurisdiction=optional_text(transaction.source_jurisdiction),
-        own_account_label=own_account_label,
-        business_classification=transaction.business_classification.value,
-        business_pct=optional_decimal(transaction.business_pct),
-        category_id=optional_text(transaction.category_id),
-        taxable_base=optional_decimal(transaction.taxable_base),
-        iva_rate=optional_decimal(transaction.iva_rate),
-        iva_amount=optional_decimal(transaction.iva_amount),
-        iva_category=transaction.iva_category.value if transaction.iva_category is not None else "",
-        counterparty_country=optional_text(transaction.counterparty_country),
-        counterparty_identification_state=(
-            transaction.counterparty_identification_state.value
-            if transaction.counterparty_identification_state is not None
-            else ""
-        ),
-        irpf_category=optional_text(transaction.irpf_category),
-        usage_ratio_id=optional_text(transaction.usage_ratio_id),
-        prorrata_reference=optional_text(transaction.prorrata_reference),
-        purchase_invoice_evidence_id=optional_text(transaction.purchase_invoice_evidence_id),
-        attachment_ids=",".join(transaction.attachment_ids),
-        notes=transaction.notes,
-        created_by=optional_text(transaction.created_by),
-        created_source_command=optional_text(transaction.source_command),
-        value_in_eur=optional_decimal(transaction.value_in_eur),
-        fx_rate=optional_decimal(transaction.fx_rate),
     )
 
 

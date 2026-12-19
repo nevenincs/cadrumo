@@ -423,7 +423,6 @@ def _export_matches(
         and result.bucket_id == str(request.profile_id)
         and result.output_path == request.output_path
         and result.export_format is request.export_format
-        and result.row_count == len(result.rows)
         and len(result.bucket_event_ids) == 1
     )
 

@@ -6073,7 +6073,7 @@
 "operation.definition.ledger.exclude.description": "Mark a reviewed movement as deliberately left out of the declarations.",
 "operation.definition.ledger.exclude.name": "Exclude a movement from filing",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
-"operation.definition.ledger.export.description": "Save your records to a file where you choose.",
+"operation.definition.ledger.export.description": "Save your records to a file where you choose. A text cell that starts with =, +, - or @ is written with a leading apostrophe so spreadsheets do not run it as a formula; numbers are written unchanged.",
 "operation.definition.ledger.export.name": "Export your records",
 "operation.definition.ledger.export.request.model.ExportSerializationFormat.summary": "The table formats a movements export can write.",
 "operation.definition.ledger.export.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
@@ -7539,6 +7539,8 @@
 "transactions.own_account.fault.bank_country_not_iban_country": "The foreign bank's country must be the country of the IBAN.",
 "transactions.own_account.fault.closed_before_opened": "An account cannot close before it opened.",
 "transactions.own_account.fault.currency_required": "Adding an own account needs its currency: the IBAN's country does not say which currency the account is held in.",
+"transactions.own_account.fault.duplicate_iban": "Another own account already has this account number.",
+"transactions.own_account.fault.duplicate_label": "Another own account without an IBAN already has this name: give the account number or another name.",
 "transactions.own_account.fault.field.bank_address": "The foreign bank's address: up to 64 characters.",
 "transactions.own_account.fault.field.bank_city": "The foreign bank's city: up to 32 characters.",
 "transactions.own_account.fault.field.bank_country_code": "The foreign bank's country as its two-letter ISO 3166-1 code.",
@@ -10922,5 +10924,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8da4931531eaefd5c3bfbba0f58c1990018799990c0c02f97815c702d731794e"
+"source_sha256": "4004e2c9da9d7c89f32d0f42e89a770291c7aa1f8f49c64ca7e5026304d66b4c"
 }
