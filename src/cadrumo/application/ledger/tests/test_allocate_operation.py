@@ -379,10 +379,11 @@ def test_an_allocation_prorrata_reference_must_use_the_reference_grammar() -> No
         submitted("prorrata:2026:provisional:especial:sector-retail"),
     )
     assert sectoral.prorrata_reference == "prorrata:2026:provisional:especial:sector-retail"
+    earlier = operation.LedgerAllocateRequest.model_validate_json(submitted("prorrata:1999:provisional:general"))
+    assert earlier.prorrata_reference == "prorrata:1999:provisional:general"
 
     for malformed in (
         "telefonia_movil",
-        "prorrata:1999:provisional:general",
         "prorrata:2026:usage_ratio_personal:general",
         "prorrata:2026:provisional:general:sector with spaces",
         "prorrata:2026:provisional:general:" + "s" * 128,
