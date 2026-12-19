@@ -71,7 +71,7 @@ def _store(invoice_number: str, *, operation: PinnedAuthorityOperation) -> str:
     return create_catalogue_invoice(invoice=invoice, ports=ports).invoice.invoice_id
 
 
-def _asked(invoice_number: str, *, operation: PinnedAuthorityOperation) -> LedgerInvoiceDuplicateResult:
+def _asked(invoice_number: str | None, *, operation: PinnedAuthorityOperation) -> LedgerInvoiceDuplicateResult:
     operands = RecordingOperands("0" * 64)
     request = OperationRequest[LedgerInvoiceDuplicateRequest](
         definition_id=LEDGER_INVOICE_DUPLICATE_OPERATION_DEFINITION_ID,
@@ -99,13 +99,29 @@ def _asked(invoice_number: str, *, operation: PinnedAuthorityOperation) -> Ledge
     return stored.result
 
 
-def test_a_different_number_of_the_same_party_day_and_total_names_the_stored_number_and_is_not_the_same_number(
+def test_a_different_number_of_the_same_party_day_and_total_is_another_invoice(
+    stored_profile: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    del stored_profile
+    _store("N1", operation=operation)
+
+    answer = _asked("N2", operation=operation)
+
+    assert (answer.invoice_id, answer.basis, answer.matched_invoice_number, answer.same_number) == (
+        None,
+        None,
+        None,
+        False,
+    )
+
+
+def test_an_unnumbered_document_of_the_same_party_day_and_total_names_the_stored_number(
     stored_profile: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     del stored_profile
     first = _store("N1", operation=operation)
 
-    answer = _asked("N2", operation=operation)
+    answer = _asked(None, operation=operation)
 
     assert (answer.invoice_id, answer.basis, answer.matched_invoice_number, answer.same_number) == (
         first,

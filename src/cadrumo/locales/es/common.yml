@@ -9573,11 +9573,7 @@ operation:
             factura. El documento sigue guardado y puedes adjuntarlo a otra factura.
           name: Quitar un documento de una factura
         duplicate:
-          description: 'Indica una factura guardada que el documento podría ser ya:
-            un posible duplicado, no una prueba. La base number es el mismo número;
-            la base party_day_total con same_number en false es otra factura de la
-            misma contraparte, día e importe total, y matched_invoice_number es su
-            número.'
+          description: 'Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base number es el mismo número; la base party_day_total es la misma contraparte, día e importe total cuando el documento o la factura guardada no indica número, y matched_invoice_number es el número guardado. Dos números distintos de un mismo emisor son dos facturas y no coinciden.'
           name: Buscar una factura duplicada
           request:
             model:

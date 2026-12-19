@@ -6194,7 +6194,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Adjuntar un document a una factura",
 "operation.definition.ledger.invoice.detach_document.description": "Deixa de registrar un document desat com a origen d'una factura. El document continua desat i el pots adjuntar a una altra factura.",
 "operation.definition.ledger.invoice.detach_document.name": "Treure un document d'una factura",
-"operation.definition.ledger.invoice.duplicate.description": "Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base number és el mateix número; la base party_day_total amb same_number en false és una altra factura de la mateixa contrapart, dia i total, i matched_invoice_number n'és el número.",
+"operation.definition.ledger.invoice.duplicate.description": "Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base number és el mateix número; la base party_day_total és la mateixa contrapart, dia i total quan el document o la factura desada no indica número, i matched_invoice_number és el número desat. Dos números diferents d'un mateix emissor són dues factures i no coincideixen.",
 "operation.definition.ledger.invoice.duplicate.name": "Cercar una factura duplicada",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Si l'autònom va emetre la factura (``ISSUED``, una venda) o la va rebre (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.import-stream.description": "Previsualitza un llibre XLSX protegit per al perfil autenticat o aplica’l amb el SHA-256 de la previsualització.",
@@ -10922,5 +10922,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "44a04c59bc43ba61a2f95e88ce6b5280402c9a2372db863e2475368c794fc9a8"
+"source_sha256": "e07d969b57e6c40d5d4c194f9a87c67e1498694976a51eecdc2b1db3a80f3e92"
 }

@@ -6194,7 +6194,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Dokumentum csatolása egy számlához",
 "operation.definition.ledger.invoice.detach_document.description": "Megszünteti, hogy egy tárolt dokumentum egy számla forrásaként legyen nyilvántartva. A dokumentum tárolva marad, és egy másik számlához csatolhatod.",
 "operation.definition.ledger.invoice.detach_document.name": "Dokumentum eltávolítása egy számláról",
-"operation.definition.ledger.invoice.duplicate.description": "Megmutatja azt a tárolt számlát, amely lehet, hogy már maga a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos számlaszámot jelent; a party_day_total alap false értékű same_number mellett ugyanazon fél, nap és végösszeg másik számláját jelenti, és a matched_invoice_number annak a számlaszáma.",
+"operation.definition.ledger.invoice.duplicate.description": "Megmutatja azt a tárolt számlát, amely lehet, hogy már maga a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos számlaszámot jelent; a party_day_total alap ugyanazt a felet, napot és végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs számlaszám, és a matched_invoice_number a tárolt számlaszám. Ugyanazon kibocsátó két eltérő számlaszáma két számla, és nem egyezik.",
 "operation.definition.ledger.invoice.duplicate.name": "Számlaismétlődés keresése",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``, értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).",
 "operation.definition.ledger.invoice.import-stream.description": "Védett XLSX-munkafüzet előnézete a hitelesített profilhoz vagy alkalmazása az előnézet SHA-256 értékével.",
@@ -10922,5 +10922,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9b2168591196e580dd57b0591a38548411170dea6624c30795ca26677dcd2fda"
+"source_sha256": "babe860e76555917c801d689f2ed14070412812574a14e1305e87cba65c85478"
 }

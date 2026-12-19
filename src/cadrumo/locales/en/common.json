@@ -6194,7 +6194,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Attach a document to an invoice",
 "operation.definition.ledger.invoice.detach_document.description": "Stop recording a kept document as an invoice's source. The document stays stored and can be attached to another invoice.",
 "operation.definition.ledger.invoice.detach_document.name": "Remove a document from an invoice",
-"operation.definition.ledger.invoice.duplicate.description": "Report a stored invoice the document may already be: a possible duplicate, not proof. Basis number is the same number; basis party_day_total with same_number false is a different invoice of the same party, day and total, and matched_invoice_number is its number.",
+"operation.definition.ledger.invoice.duplicate.description": "Report a stored invoice the document may already be: a possible duplicate, not proof. Basis number is the same number; basis party_day_total is the same party, day and total where the document or the stored invoice states no number, and matched_invoice_number is the stored number. Two different numbers of one issuer are two invoices and match nothing.",
 "operation.definition.ledger.invoice.duplicate.name": "Look for a duplicate invoice",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Whether the autónomo issued the invoice (``ISSUED``, a sale) or received it (``RECEIVED``, a purchase).",
 "operation.definition.ledger.invoice.import-stream.description": "Preview a protected XLSX workbook for the authenticated profile or apply it using the preview SHA-256.",
@@ -10922,5 +10922,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8da4931531eaefd5c3bfbba0f58c1990018799990c0c02f97815c702d731794e"
+"source_sha256": "9ff8d277808e12aa58c17b4d988b7a6a2c509746968f1e0300af51e3200f960e"
 }

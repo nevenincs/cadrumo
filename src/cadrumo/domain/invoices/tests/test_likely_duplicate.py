@@ -58,7 +58,7 @@ def test_every_committed_question_is_answered_as_the_rules_say(entry: dict[str, 
     assert recorded_duplicate_answer(_ASKED["invoices"], question) == {"invoice_id": invoice_id, "basis": basis}
 
 
-def test_the_same_total_written_differently_is_the_same_total() -> None:
+def _party_day_total_check(invoice_number: str | None) -> LikelyDuplicate | None:
     stored = stored_invoice(
         {
             "invoice_id": "a",
@@ -69,17 +69,26 @@ def test_the_same_total_written_differently_is_the_same_total() -> None:
             "grand_total": "121.00",
         }
     )
-    found = likely_duplicate_invoice(
+    return likely_duplicate_invoice(
         (stored,),
         kind=InvoiceKind.RECEIVED,
-        invoice_number="OTHER",
+        invoice_number=invoice_number,
         counterparty_tax_id="b-00015016",
         invoice_date=date(2026, 2, 1),
         grand_total=Decimal("121"),
     )
-    assert found == LikelyDuplicate(
-        invoice_id=stored.invoice_id, basis="party_day_total", matched_invoice_number="X-1", same_number=False
-    )
+
+
+def test_an_unnumbered_document_with_the_same_total_written_differently_names_the_stored_number() -> None:
+    found = _party_day_total_check(None)
+
+    assert found is not None
+    assert (found.basis, found.matched_invoice_number, found.same_number) == ("party_day_total", "X-1", False)
+
+
+def test_another_stated_number_of_the_same_party_day_and_total_is_another_invoice() -> None:
+    # RD 1619/2012 art. 6.1.a: an issuer numbers each invoice uniquely within its series.
+    assert _party_day_total_check("X-2") is None
 
 
 def _issuer_check(

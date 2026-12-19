@@ -6194,7 +6194,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Adjuntar un documento a una factura",
 "operation.definition.ledger.invoice.detach_document.description": "Deja de registrar un documento guardado como origen de una factura. El documento sigue guardado y puedes adjuntarlo a otra factura.",
 "operation.definition.ledger.invoice.detach_document.name": "Quitar un documento de una factura",
-"operation.definition.ledger.invoice.duplicate.description": "Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base number es el mismo número; la base party_day_total con same_number en false es otra factura de la misma contraparte, día e importe total, y matched_invoice_number es su número.",
+"operation.definition.ledger.invoice.duplicate.description": "Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base number es el mismo número; la base party_day_total es la misma contraparte, día e importe total cuando el documento o la factura guardada no indica número, y matched_invoice_number es el número guardado. Dos números distintos de un mismo emisor son dos facturas y no coinciden.",
 "operation.definition.ledger.invoice.duplicate.name": "Buscar una factura duplicada",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Si el autónomo emitió la factura (``ISSUED``, una venta) o la recibió (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.import-stream.description": "Previsualiza un libro XLSX protegido para el perfil autenticado o aplícalo con el SHA-256 de la vista previa.",
@@ -10922,5 +10922,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "54e7d5a3a2cad725095f9643710845a83b6cfde7c87a91f39e6231217c9e7f79"
+"source_sha256": "2c7e12e98c9d38f53ea135768082f90f9fd98aecf482ea5a48293ee533e37dc8"
 }

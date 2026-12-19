@@ -26,8 +26,8 @@ type DuplicateBasis = Literal["number", "party_day_total"]
 class LikelyDuplicate:
     """The stored invoice found, and what it shares with the document.
 
-    ``same_number`` is false when only the party, day and total match: that is another invoice
-    of the same party, day and total, whose own number is ``matched_invoice_number``.
+    ``same_number`` is false when only the party, day and total match: one side states no number,
+    and ``matched_invoice_number`` is the stored invoice's own, possibly blank.
     """
 
     invoice_id: str
@@ -52,9 +52,11 @@ def likely_duplicate_invoice(
     """Return the first of ``invoices`` this document may already be.
 
     The same kind and number with no disagreeing tax id comes first. Only where none has
-    it, the same kind, tax id, date and total. Numbers and tax ids compare without case,
-    spaces or punctuation. A fact the document does not state matches nothing. Each answer
-    carries the stored invoice's own number and whether it is the document's number.
+    it, the same kind, tax id, date and total, where the document or the stored invoice states
+    no number: a number is unique within its series for its issuer (RD 1619/2012 art. 6.1.a),
+    so two stated numbers that differ are two invoices. Numbers and tax ids compare without
+    case, spaces or punctuation. A fact the document does not state matches nothing. Each
+    answer carries the stored invoice's own number and whether it is the document's number.
     """
     same_kind = tuple(invoice for invoice in invoices if invoice.kind == kind)
     tax_id = _folded(counterparty_tax_id)
@@ -116,6 +118,8 @@ def _same_party_day_total(
     if not tax_id or invoice_date is None or grand_total is None:
         return None
     for invoice in invoices:
+        if number and _folded(invoice.invoice_number):
+            continue
         if (
             _folded(invoice.counterparty_tax_id) == tax_id
             and invoice.issued_at == invoice_date
@@ -125,7 +129,7 @@ def _same_party_day_total(
                 invoice_id=invoice.invoice_id,
                 basis="party_day_total",
                 matched_invoice_number=invoice.invoice_number,
-                same_number=bool(number) and _folded(invoice.invoice_number) == number,
+                same_number=False,
             )
     return None
 

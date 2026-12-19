@@ -147,10 +147,11 @@ export type LedgerInvoiceDuplicateRequest = {
 /**
  * The stored invoice found, if any, and what it shares with the document.
  *
- * A possible duplicate, not proof the document is recorded: where `basis` is
- * `party_day_total` and `same_number` is false, the stored invoice is a
- * different invoice of the same party, day and total, with the number
- * `matched_invoice_number`. `same_number` is false when none is found.
+ * A possible duplicate, not proof the document is recorded: `basis`
+ * `party_day_total` is the same party, day and total where the document or the
+ * stored invoice states no number, and `matched_invoice_number` is the stored
+ * invoice's own. Two different stated numbers of one issuer are two invoices
+ * and match nothing. `same_number` is false when none is found.
  */
 export type LedgerInvoiceDuplicateResult = {
   profile_id: string;

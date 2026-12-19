@@ -9536,11 +9536,7 @@ operation:
             El document continua desat i el pots adjuntar a una altra factura.
           name: Treure un document d'una factura
         duplicate:
-          description: 'Indica una factura desada que el document podria ser ja: un
-            possible duplicat, no una prova. La base number és el mateix número; la
-            base party_day_total amb same_number en false és una altra factura de
-            la mateixa contrapart, dia i total, i matched_invoice_number n''és el
-            número.'
+          description: 'Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base number és el mateix número; la base party_day_total és la mateixa contrapart, dia i total quan el document o la factura desada no indica número, i matched_invoice_number és el número desat. Dos números diferents d''un mateix emissor són dues factures i no coincideixen.'
           name: Cercar una factura duplicada
           request:
             model:

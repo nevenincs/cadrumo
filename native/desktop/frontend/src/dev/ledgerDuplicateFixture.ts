@@ -46,6 +46,7 @@ export function answerInvoiceDuplicate(
   const total = request.grand_total;
   const byDay = same.find(
     (invoice) =>
+      !(number && folded(invoice.invoice_number)) &&
       !!taxId &&
       taxId === folded(invoice.counterparty_tax_id) &&
       request.invoice_date === invoice.issued_at &&
@@ -58,7 +59,7 @@ export function answerInvoiceDuplicate(
         invoice_id: byDay.invoice_id,
         basis: "party_day_total",
         matched_invoice_number: byDay.invoice_number,
-        same_number: !!number && folded(byDay.invoice_number) === number,
+        same_number: false,
       }
     : {
         profile_id: profileId,

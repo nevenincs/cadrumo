@@ -41,6 +41,7 @@ from .errors import InvoiceRetentionFigureError, InvoiceValidationError
 if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
+INVOICE_FIGURE_FINDING_WORDS_ROOT: Final = "application.invoices.figures_preview.finding"
 _COMPARISON_SCALE: Final = Decimal("0.0001")
 _HALF_CENT: Final = Decimal("0.005")
 
@@ -115,12 +116,26 @@ class FigureFinding:
     values: Mapping[str, Decimal | str] = field(default_factory=dict[str, Decimal | str])
 
 
+def figure_finding_words_key(code: FigureFindingCode) -> str:
+    """The catalogue key of the sentence that words the finding ``code``."""
+    return f"{INVOICE_FIGURE_FINDING_WORDS_ROOT}.{code.value}"
+
+
 def figure_refusal(finding: FigureFinding) -> InvoiceValidationError:
-    """Return the refusal a validator raises for ``finding``, carrying its stable code."""
+    """Return the refusal a validator raises for ``finding``, carrying its stable code and the key of its words.
+
+    A figure finding's values are compared amounts, rate slots and dates, never a document's own
+    text, so each enters the refusal to fill its words.
+    """
     refusal_type = InvoiceRetentionFigureError if finding.code in _RETENTION_FINDING_CODES else InvoiceValidationError
     return refusal_type(
         finding.message,
-        context={"finding_code": finding.code.value, "fields": finding.fields},
+        context={
+            "finding_code": finding.code.value,
+            "fields": finding.fields,
+            **{name: str(value) for name, value in finding.values.items()},
+        },
+        translated_message=figure_finding_words_key(finding.code),
     )
 
 
@@ -857,6 +872,7 @@ def _implied_retention(rate: Decimal | None, base: Decimal | None) -> Decimal | 
 
 
 __all__ = [
+    "INVOICE_FIGURE_FINDING_WORDS_ROOT",
     "DatedRateSlot",
     "FigureFinding",
     "FigureFindingCode",
@@ -873,6 +889,7 @@ __all__ = [
     "dated_rate_slots",
     "expected_line_iva",
     "expected_line_subtotal",
+    "figure_finding_words_key",
     "figure_out_of_range_finding",
     "figure_refusal",
     "invoice_total_findings",
