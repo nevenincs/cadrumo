@@ -142,7 +142,7 @@ def test_review_request_hides_malformed_private_filter_text() -> None:
     with pytest.raises(ValidationError) as error:
         LedgerReviewRequest(profile_id=_PROFILE, filters=(private_filter,))
 
-    assert "invalid ledger review filters" in str(error.value)
+    assert "invalid ledger selection filter" in str(error.value)
     assert private_filter not in str(error.value)
 
 

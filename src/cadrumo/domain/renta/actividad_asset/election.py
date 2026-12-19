@@ -26,7 +26,7 @@ from ....core.filing_year import FilingYear
 from ....core.hashing import content_hash_hex
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.money.rounding import round_to_cents
-from .errors import ActividadAssetValidationError
+from .errors import ActividadAssetValidationError, raise_combined
 from .fact_leaves import Amount, ClassKey, Share
 from .identity_cache import CachedIdentityModel
 
@@ -526,14 +526,18 @@ class ActivityAssetAmortizationElection(CachedIdentityModel):
         """Refuse a new or changed election that leaves out a fact the taxpayer must choose.
 
         Raises:
-            ActividadAssetValidationError: The election omits one of its method's chosen facts.
+            ActividadAssetError: One refusal that names every chosen fact the election omits.
         """
-        for field_name in ELECTION_CHOSEN_FACTS.get(self.method, ()):
-            if getattr(self, field_name) is None:
-                raise ActividadAssetValidationError(
+        raise_combined(
+            [
+                ActividadAssetValidationError(
                     context={"method": self.method.value, "field": field_name},
                     translated_message="ledger.actividad_asset.errors.election_requires_fact",
                 )
+                for field_name in ELECTION_CHOSEN_FACTS.get(self.method, ())
+                if getattr(self, field_name) is None
+            ]
+        )
 
     def _admit(self, field_name: str, value: object, methods: frozenset[AmortizationMethod]) -> None:
         if value is not None and self.method not in methods:

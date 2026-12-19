@@ -123,9 +123,15 @@ export type LedgerListProjection = {
 export type LedgerListRequest = {
   profile_id: string;
   /**
-   * Selection clauses, each KEY=VALUE, each key at most once. The keys are
-   * status, period, year, issue, import, classification, text, direction and
-   * account.
+   * Selection clauses, each KEY=VALUE, each key at most once. status: pending,
+   * reviewed, skipped, excluded; period: 1T-4T, 0A or 01-12, together with
+   * year; year: a four-digit filing year, together with period; issue:
+   * original-file, gap, duplicate, parser; import: an import batch id;
+   * classification: business, personal, mixed, not_yet_processed,
+   * processed_unclassified, skipped_by_rule, failed_validation,
+   * reviewed_excluded (case-insensitive); text: free text matched in the
+   * description; direction: incoming, outgoing, internal_transfer (case-
+   * insensitive); account: an own-account id such as acc-01.
    */
   filters?: string[];
   group?: string | null;

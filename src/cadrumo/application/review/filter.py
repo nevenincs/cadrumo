@@ -28,7 +28,7 @@ adapters.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Final
@@ -54,6 +54,8 @@ __all__ = (
     "LedgerReviewFilterKey",
     "LedgerReviewFilterSpec",
     "LedgerReviewStatus",
+    "ledger_filter_grammar",
+    "ledger_filter_refusal",
     "parse_filter_clause",
     "parse_filter_clauses",
 )
@@ -591,6 +593,88 @@ class LedgerReviewFilterSpec(BaseModel):
         return self
 
 
+def _ledger_key_grammar() -> dict[LedgerReviewFilterKey, str]:
+    """Describe what each ledger selection key takes, from the enums that own the values."""
+    return {
+        LedgerReviewFilterKey.STATUS: ", ".join(member.value for member in LedgerReviewStatus),
+        LedgerReviewFilterKey.PERIOD: "1T-4T, 0A or 01-12, together with year",
+        LedgerReviewFilterKey.YEAR: "a four-digit filing year, together with period",
+        LedgerReviewFilterKey.ISSUE: ", ".join(member.value for member in LedgerImportDiagnosticKind),
+        LedgerReviewFilterKey.IMPORT: "an import batch id",
+        LedgerReviewFilterKey.CLASSIFICATION: (
+            ", ".join(member.value.lower() for member in BusinessClassification) + " (case-insensitive)"
+        ),
+        LedgerReviewFilterKey.TEXT: "free text matched in the description",
+        LedgerReviewFilterKey.DIRECTION: (
+            ", ".join(member.value.lower() for member in TransactionDirection) + " (case-insensitive)"
+        ),
+        LedgerReviewFilterKey.ACCOUNT: "an own-account id such as acc-01",
+    }
+
+
+def ledger_filter_grammar() -> str:
+    """State the ledger selection grammar: the keys and what each one takes."""
+    parts = "; ".join(f"{key.value}: {takes}" for key, takes in _ledger_key_grammar().items())
+    return f"Selection clauses, each KEY=VALUE, each key at most once. {parts}."
+
+
+def _ledger_filter_key(error: FilterParseError) -> LedgerReviewFilterKey | None:
+    """Return the failing clause's key when it is a ledger selection key."""
+    key = (error.context or {}).get("key")
+    try:
+        return LedgerReviewFilterKey(key)
+    except ValueError:
+        return None
+
+
+def _ledger_clause_position(filters: Sequence[str], error: FilterParseError) -> int | None:
+    """Return the 1-based position of the clause a refusal is about, when it can be found."""
+    for position, raw in enumerate(filters, start=1):
+        try:
+            parse_filter_clause(raw)
+        except FilterParseError:
+            return position
+    key = (error.context or {}).get("key")
+    if key is None:
+        return None
+    positions = [position for position, raw in enumerate(filters, start=1) if parse_filter_clause(raw).key == key]
+    if not positions:
+        return None
+    if error.reason.startswith("duplicate-key") and len(positions) > 1:
+        return positions[1]
+    return positions[0]
+
+
+def ledger_filter_refusal(filters: Sequence[str], error: FilterParseError) -> str:
+    """Name the clause that failed and the grammar, never a value the caller typed."""
+    position = _ledger_clause_position(filters, error)
+    key = _ledger_filter_key(error)
+    reason = error.reason
+    names_key = False
+    if reason == "missing-equals":
+        problem = "is not KEY=VALUE"
+    elif reason == "empty-key":
+        problem = "has no key"
+    elif reason in {"empty-value", "invalid-value"}:
+        problem = "has no value"
+    elif reason == "unknown-key-ledger":
+        problem = "has a key that is not one of: " + ", ".join(member.value for member in LedgerReviewFilterKey)
+    elif reason == "duplicate-key-ledger":
+        problem = f"repeats key {key.value}" if key is not None else "repeats a key"
+        names_key = True
+    elif reason == "ledger-period-year-pairing":
+        problem = "period and year must be given together"
+    elif reason.startswith("invalid-value-ledger") and key is not None:
+        problem = f"key {key.value} takes {_ledger_key_grammar()[key]}"
+        names_key = True
+    else:
+        problem = "is not valid"
+    subject = "a clause" if position is None else f"clause {position}"
+    if key is not None and not names_key:
+        subject = f"{subject} ({key.value})"
+    return f"invalid ledger selection filter: {subject} {problem}. {ledger_filter_grammar()}"
+
+
 class InvoiceReviewFilterSpec(BaseModel):
     """Typed invoice-evidence review filter spec.
 
@@ -698,6 +782,8 @@ __all__ = [
     "LedgerReviewFilterKey",
     "LedgerReviewFilterSpec",
     "LedgerReviewStatus",
+    "ledger_filter_grammar",
+    "ledger_filter_refusal",
     "parse_filter_clause",
     "parse_filter_clauses",
 ]
