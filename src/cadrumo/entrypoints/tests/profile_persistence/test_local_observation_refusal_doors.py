@@ -116,7 +116,7 @@ def test_a_modelo_303_figure_is_recorded_by_hand_as_a_local_non_official_observa
     )
 
     assert recorded.modelo == modelo
-    assert recorded.casilla_values == {"01": Decimal("1.00"), "iva.resultado": Decimal("25.00")}
+    assert {"01": Decimal("1.00"), "iva.resultado": Decimal("25.00")}.items() <= recorded.casilla_values.items()
     assert recorded.source_kind is ObservationSourceKind.OPERATOR_MANUAL
     assert not recorded.source_kind.is_official_aeat
     assert (recorded.official_evidence, recorded.filing_record_created, recorded.aeat_accepted) == (False, False, False)
@@ -124,3 +124,4 @@ def test_a_modelo_303_figure_is_recorded_by_hand_as_a_local_non_official_observa
     assert layers.official is None
     assert layers.pending_local is not None
     assert layers.pending_local.source_kind is ObservationSourceKind.OPERATOR_MANUAL
+    assert recorded.casilla_values == layers.pending_local.observation.casilla_values

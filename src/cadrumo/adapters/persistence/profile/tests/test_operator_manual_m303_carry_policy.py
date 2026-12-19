@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -21,11 +22,13 @@ from cadrumo.application.calculations.cross_period_clean_state import evaluate_c
 from cadrumo.application.calculations.m303_carry_ingress import validate_normalized_m303_carry_observation_envelope
 from cadrumo.application.calculations.observations_repository import ObservationSourceKind
 from cadrumo.application.modelo.action_errors import ModeloLocalObservationError
+from cadrumo.application.modelo.filing_record_view_operation import ModeloFilingObservationLayersProjection
 from cadrumo.application.modelo.iva_wallet_prior_period import prior_period_carry_evidence
 from cadrumo.application.modelo.local_observation_actions import (
     LocalObservationPorts,
     record_operator_local_observation,
 )
+from cadrumo.application.modelo.local_observation_projection import project_recorded_observation
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
@@ -277,3 +280,40 @@ def test_a_hand_303_whose_figures_cannot_decide_its_disposition_names_the_casill
         assert context["decides_disposition_casillas"] == missing
         assert context["refused_casilla_count"] == 1
         assert repository.load_observation(Modelo("303").value, period) is None
+
+
+@pytest.mark.parametrize("resultado", ["-10.00", "0.00", "10.00"])
+def test_a_hand_303_result_projects_the_record_that_now_stands(tmp_path: Path, resultado: str) -> None:
+    """The recorded result names every persisted row, the derived carry rows included, so it projects."""
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path) as profile,
+    ):
+        repository = CalculationObservationRepository()
+        result = record_operator_local_observation(
+            modelo=Modelo("303").value,
+            filing_year=_FILING_YEAR,
+            period=_FIRST_QUARTER,
+            casilla_values={M303_COMPENSATION_RESULTADO_CASILLA: resultado},
+            reason="paper return figures",
+            actor="operator-A",
+            ports=_ports(repository, profile.bucket_id),
+            clock=_CAPTURED_AT,
+            operation=operation,
+        )
+
+        layers = repository.load_observation_layers(Modelo("303").value, _FIRST_QUARTER)
+        projection = project_recorded_observation(
+            profile_id=uuid4(),
+            result=result,
+            layers=ModeloFilingObservationLayersProjection.from_layers(layers),
+        )
+
+        stored = layers.effective
+        assert stored is not None
+        assert result.casilla_values == stored.observation.casilla_values
+        assert len(result.casilla_values) > 1
+        assert {row.casilla_id for row in projection.casilla_values} == set(stored.observation.casilla_values)
+        assert dict((row.casilla_id, row.value) for row in projection.casilla_values)[
+            M303_COMPENSATION_RESULTADO_CASILLA
+        ] == str(Decimal(resultado))

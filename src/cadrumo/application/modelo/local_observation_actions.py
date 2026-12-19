@@ -117,7 +117,12 @@ this mapping is what a projection of either consults rather than restating it.
 
 
 class ModeloLocalObservationResult(BaseModel):
-    """Result of recording one operator-supplied local observation."""
+    """Result of recording one operator-supplied local observation.
+
+    ``casilla_values`` is the record that now stands, as persisted: for a
+    Modelo 303 that includes the kept rows of the record it restates and the
+    carry rows derived from the stated figures, not only the stated casillas.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -287,7 +292,7 @@ def record_operator_local_observation[CasillaKey](
         revision_id=revision.id,
         observation_key=key,
         source_kind=ObservationSourceKind.OPERATOR_MANUAL,
-        casilla_values=dict(canonical_values),
+        casilla_values={row.casilla_id: row.value for row in payload.observation.observations},
         captured_at=captured_at,
         captured_by=captured_by,
         override=override,
