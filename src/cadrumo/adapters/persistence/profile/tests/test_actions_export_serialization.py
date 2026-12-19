@@ -103,7 +103,6 @@ def test_export_ledger_transactions_serializes_active_bucket_rows_and_emits_even
     assert len(result.sha256) == 64
     assert [row["Descripción"] for row in parsed] == ["client payment", "material oficina"]
     assert parsed[1]["Base imponible"] == "100,00"
-    assert [row.transaction_id for row in result.rows] == [second.ref.transaction_id, first.ref.transaction_id]
     assert (
         every_transaction(transaction_repository, operation=pinned_operation_for_tests()).get(first.ref.transaction_id)
         is not None

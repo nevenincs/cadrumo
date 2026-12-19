@@ -925,7 +925,7 @@
 "errors.refused.refused_ledger_evidence_page_unsupported_media": "Only PDF, JPEG and PNG documents can be shown as a page.",
 "errors.refused.refused_ledger_evidence_reader_unavailable": "The automatic reader could not run, so nothing was read.",
 "errors.refused.refused_ledger_evidence_reader_unreadable_answer": "The document reader answered in a form this command could not read, so nothing was taken from the document. Nothing was saved; run the command again, and if it keeps happening the reader model is the thing to change.",
-"errors.refused.refused_ledger_import_files_refused": "Nothing was imported: every file was refused. Each file says why.",
+"errors.refused.refused_ledger_import_files_refused": "Nothing was imported: every file was refused, or every row in it was set aside because a zero amount is not a movement. Each file says why.",
 "errors.refused.refused_ledger_import_own_account_required": "You have own accounts registered, so name the one this statement belongs to (own_account_id). The registered accounts are listed in the result.",
 "errors.refused.refused_ledger_import_rows_invalid": "The statement has rows that are not valid movements, so it was not imported.",
 "errors.refused.refused_ledger_own_account_register_validation": "An own bank account or its designation failed validation.",
@@ -1100,6 +1100,9 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "Cold-bootstrap storage cannot bypass an explicit database route.",
 "errors.storage.runtime.not_ready": "Storage runtime is not ready for profile-bound storage: %{details}",
 "errors.storage.stored_data_validation_boundary": "A stored profile or workflow record no longer matches the expected schema - the data on disk has drifted from the current format. Run `aeat config repair` to diagnose and recover.",
+"errors.transaction.attachment_linked_elsewhere": "The document {attachment_id} is already attached to another movement. Detach it there first with `aeat app ledger detach`, then attach it to this one.",
+"errors.transaction.attachment_not_found": "The document {attachment_id} was not found among your stored documents, or its stored file could not be verified.",
+"errors.transaction.attachment_other_profile": "The document {attachment_id} belongs to another profile, so it cannot be attached to a movement in this one.",
 "errors.transaction.eur_figures.derived_without_rate": "Derived euro figures must name the exchange rate they were worked out at, its date and its source.",
 "errors.transaction.eur_figures.more_than_cents": "Euro figures take at most two decimals.",
 "errors.transaction.eur_figures.pair_incomplete": "The euro base and the euro cuota go together: state both, or neither.",
@@ -1128,5 +1131,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c8c41aa2b27bd45208c27a02cc2a84501705970958855e7a3476f2c37e2ab347"
+"source_sha256": "6ab7c677667b28ccc6c1f7b4d5ef9d00cb1a1d1430216dd73ac932a50d27b9bb"
 }

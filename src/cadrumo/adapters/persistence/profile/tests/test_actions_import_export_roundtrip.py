@@ -74,5 +74,3 @@ def test_import_ledger_source_honors_explicit_direction_column_on_positive_amoun
     (row,) = rows
     assert row["Importe"] == "48,40"
     assert row["Sentido"] == "Salida"
-    (reported,) = exported.rows
-    assert reported.source_jurisdiction == "FR"

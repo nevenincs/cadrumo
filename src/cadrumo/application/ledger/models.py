@@ -40,10 +40,8 @@ from ...core.parsing.codes import (
     normalise_iso_3166_alpha2_jurisdiction,
     normalise_iso_4217_currency,
 )
-from ...core.parsing.dates import parse_iso8601_date
 from ...core.period import Period
 from ...core.prorrata_exclusions import Art104TresExclusion
-from ...core.text_bounds import NonEmptyStr
 from ...domain.buckets.event import BUCKET_ACTOR_LABEL_MAX_LENGTH
 from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -1187,93 +1185,6 @@ class ApplyRulesResult(BaseModel):
     bucket_event_ids: tuple[str, ...] = ()
 
 
-class LedgerExportRow(BaseModel):
-    """One serialized ledger transaction row exported from the canonical catalogue."""
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    bucket_id: BucketId
-    transaction_id: TransactionId
-    lifecycle_state: NonEmptyStr
-    invoice_id: str = ""
-    booked_date: IsoDateText
-    value_date: str = ""
-    operation_date: str = ""
-    accrual_date: str = ""
-    effective_date: IsoDateText
-    amount: NonEmptyStr
-    currency: IsoCurrencyCode
-    direction: NonEmptyStr
-    counterparty: str = ""
-    description: str
-    business_classification: NonEmptyStr
-    business_pct: str = ""
-    category_id: str = ""
-    taxable_base: str = ""
-    iva_rate: str = ""
-    iva_amount: str = ""
-    iva_category: str = ""
-    counterparty_country: str = ""
-    counterparty_identification_state: str = ""
-    irpf_category: str = ""
-    usage_ratio_id: str = ""
-    prorrata_reference: str = ""
-    purchase_invoice_evidence_id: str = ""
-    attachment_ids: str = ""
-    notes: str = ""
-    created_by: str = ""
-    created_source_command: str = ""
-    source_jurisdiction: str = ""
-    # The own account's label, never its identity; "" for a row bound to no registered account.
-    own_account_label: str = ""
-    # FX provenance on the export hand-off: EUR
-    # magnitude + applied CCY->EUR rate for foreign rows; "" for EUR-native rows.
-    value_in_eur: str = ""
-    fx_rate: str = ""
-
-    @field_validator("booked_date", "effective_date")
-    @classmethod
-    @pydantic_validation_boundary
-    def _require_iso_date(cls, value: str) -> str:
-        """Keep a mandatory exported date parseable without changing its form.
-
-        The row stores dates as the strings the serializer emits, so the type
-        cannot carry this and the model has to ask. Declared HERE rather than on
-        the CLI projection that used to hold it: this row is what
-        ``export_ledger_snapshot`` writes, and a rule enforced only on the way
-        out through JSON leaves the CSV and the persisted snapshot ungoverned.
-        """
-        if parse_iso8601_date(value) is None:
-            raise ValueError("must be an ISO-8601 date")
-        return value
-
-    @field_validator("value_date", "operation_date", "accrual_date")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_optional_iso_date(cls, value: str) -> str:
-        """The same rule where the serializer spells an absent column as ``""``."""
-        if value:
-            cls._require_iso_date(value)
-        return value
-
-    @field_validator("amount", "taxable_base", "iva_amount", "value_in_eur")
-    @classmethod
-    @pydantic_validation_boundary
-    def _require_non_negative_decimal(cls, value: str) -> str:
-        """Refuse an export amount the ledger could never have stored.
-
-        The sign rule is the parser's own ``signed`` axis rather than a
-        comparison written here: a ledger amount is a magnitude and direction
-        lives on its own enum, so "non-negative" is a property of the grammar,
-        not a threshold this row gets to pick.
-        """
-        if not value:
-            return value
-        if not is_non_negative_canonical_decimal(value):
-            raise ValueError("must be a non-negative canonical decimal")
-        return value
-
-
 class LedgerExportResult(BaseModel):
     """Backend result for an exported canonical ledger transaction snapshot."""
 
@@ -1288,7 +1199,6 @@ class LedgerExportResult(BaseModel):
     byte_size: NonNegativeInt
     sha256: ContentDigest
     fieldnames: tuple[str, ...]
-    rows: tuple[LedgerExportRow, ...]
     payload: bytes
     bucket_event_ids: tuple[str, ...] = ()
 
@@ -1334,7 +1244,6 @@ __all__ = [
     "LedgerCatalogueResetReport",
     "LedgerExportCommand",
     "LedgerExportResult",
-    "LedgerExportRow",
     "LedgerImportDiagnosticReport",
     "LedgerImportOperationResult",
     "LedgerRemovalBlocker",

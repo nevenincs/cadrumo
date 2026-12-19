@@ -15,8 +15,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from ....application.export.tabular import ExportSerializationFormat, serialize_tabular_rows
-from ....application.ledger.models import LedgerExportResult, LedgerExportRow, LedgerTransactionPayload
+from ....application.ledger.models import LedgerTransactionPayload
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification
@@ -35,7 +34,6 @@ from ..ledger_catalogue_invoice_results import (
 from ..ledger_diagnostic_results import LedgerPeriodPayload, LedgerPreflightIssuePayload, LedgerPreflightResult
 from ..ledger_interchange_results import (
     LedgerExportPayload,
-    LedgerExportRowPayload,
     LedgerImportTransactionRefPayload,
 )
 from ..ledger_llm_payloads import (
@@ -294,19 +292,7 @@ def test_import_transaction_refs_are_typed() -> None:
 
 
 def test_export_and_preflight_payloads_use_typed_nested_rows() -> None:
-    """Export rows and preflight period/issues are typed nested models."""
-    export_row = {
-        "bucket_id": "default",
-        "transaction_id": "a" * 64,
-        "lifecycle_state": "ACTIVE",
-        "booked_date": "2026-04-05",
-        "effective_date": "2026-04-05",
-        "amount": "42.00",
-        "currency": "EUR",
-        "direction": "OUTGOING",
-        "description": "Material",
-        "business_classification": "BUSINESS",
-    }
+    """The export envelope reports the file, never its rows; preflight period/issues are typed nested models."""
     export = LedgerExportPayload.model_validate(
         {
             "bucket_id": "default",
@@ -318,26 +304,16 @@ def test_export_and_preflight_payloads_use_typed_nested_rows() -> None:
             "byte_size": 128,
             "sha256": "f" * 64,
             "fieldnames": ["transaction_id"],
-            "rows": [export_row],
             "output_path": "ledger.csv",
         },
     )
-    assert isinstance(export.rows[0], LedgerExportRowPayload)
+    assert "rows" not in export.model_dump()
 
     for field, value in (
         ("export_id", "not-a-digest"),
         ("sha256", "not-a-digest"),
         ("byte_size", -1),
-        ("rows", [{**export_row, "booked_date": "not-a-date"}]),
-        ("rows", [{**export_row, "amount": "not-a-decimal"}]),
-        # "EURO" rather than "eur". A lowercase code is NORMALISED by the
-        # canonical currency annotation, on the payload and on the
-        # application row alike, so it is no longer a wall on either side --
-        # asserting a refusal here would pin the payload as stricter than the
-        # record it mirrors, which is the divergence this test exists to
-        # forbid. The word "euros" is a real operator mistake the LLM
-        # extraction fixtures carry, and both sides refuse it.
-        ("rows", [{**export_row, "currency": "EURO"}]),
+        ("rows", []),
     ):
         with pytest.raises(ValidationError):
             LedgerExportPayload.model_validate({**export.model_dump(), field: value})
@@ -354,48 +330,6 @@ def test_export_and_preflight_payloads_use_typed_nested_rows() -> None:
     assert isinstance(preflight.period, LedgerPeriodPayload)
     assert isinstance(preflight.issues[0], LedgerPreflightIssuePayload)
     assert LedgerPreflightResult.model_validate_json(preflight.model_dump_json()) == preflight
-
-
-def test_export_payload_accepts_application_intracommunity_rows() -> None:
-    """CLI export envelope accepts every field emitted by the application export row."""
-    serialized = serialize_tabular_rows(
-        ({"Descripción": "EU B2B supply", "País de la contraparte": "DE"},),
-        fieldnames=("Descripción", "País de la contraparte"),
-        export_format=ExportSerializationFormat.CSV,
-    )
-    app_result = LedgerExportResult(
-        bucket_id="default",
-        export_id="e" * 64,
-        export_format=serialized.format,
-        media_type=serialized.media_type,
-        filename_extension=serialized.filename_extension,
-        row_count=serialized.row_count,
-        byte_size=serialized.byte_size,
-        sha256=serialized.sha256,
-        fieldnames=serialized.fieldnames,
-        rows=(
-            LedgerExportRow(
-                bucket_id="default",
-                transaction_id="a" * 64,
-                lifecycle_state="ACTIVE",
-                booked_date="2026-04-05",
-                effective_date="2026-04-05",
-                amount="2000.00",
-                currency="EUR",
-                direction="INCOMING",
-                description="EU B2B supply",
-                business_classification="BUSINESS",
-                iva_category="intra_community_supply",
-                counterparty_country="DE",
-            ),
-        ),
-        payload=serialized.payload,
-    )
-
-    export = LedgerExportPayload.from_result(app_result, output_path="ledger.csv")
-
-    assert export.rows[0].iva_category == "intra_community_supply"
-    assert export.rows[0].counterparty_country == "DE"
 
 
 def test_ratios_payloads_use_typed_rows_and_findings() -> None:

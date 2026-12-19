@@ -2038,7 +2038,8 @@ errors:
       del documento. No se ha guardado nada; vuelve a ejecutar el comando y, si sigue
       ocurriendo, lo que hay que cambiar es el modelo lector.
     refused_ledger_import_files_refused: 'No se ha importado nada: se han rechazado
-      todos los archivos. Cada archivo indica por qué.'
+      todos los archivos, o todas sus filas se han dejado aparte porque un importe
+      cero no es un movimiento. Cada archivo indica por qué.'
     refused_ledger_import_own_account_required: Tienes cuentas propias registradas,
       así que indica a cuál pertenece este extracto (own_account_id). Las cuentas
       registradas se listan en el resultado.
@@ -2485,6 +2486,13 @@ errors:
       ya no coincide con el esquema esperado - los datos en disco han divergido del
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
+    attachment_linked_elsewhere: El documento {attachment_id} ya está adjunto a otro
+      movimiento. Sepáralo allí primero con `aeat app ledger detach` y luego adjúntalo
+      a este.
+    attachment_not_found: No se ha encontrado el documento {attachment_id} entre tus
+      documentos guardados, o no se ha podido verificar su archivo guardado.
+    attachment_other_profile: El documento {attachment_id} pertenece a otro perfil,
+      así que no se puede adjuntar a un movimiento de este.
     eur_figures:
       derived_without_rate: Unas cifras en euros calculadas deben indicar el tipo
         de cambio con que se calcularon, su fecha y su origen.

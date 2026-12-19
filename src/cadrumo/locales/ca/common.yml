@@ -9120,7 +9120,10 @@ operation:
                 cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                 de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       export:
-        description: Desa els teus registres en un fitxer on triïs.
+        description: Desa els teus registres en un fitxer on triïs. Una cel·la de
+          text que comença per =, +, - o @ s'escriu amb un apòstrof al davant perquè
+          els fulls de càlcul no l'executin com a fórmula; els números s'escriuen
+          sense canvis.
         name: Exportar els teus registres
         request:
           model:
@@ -13407,6 +13410,9 @@ transactions:
       closed_before_opened: Un compte no es pot tancar abans d'obrir-se.
       currency_required: 'Per afegir un compte propi indica''n la moneda: el país
         de l''IBAN no diu en quina moneda és el compte.'
+      duplicate_iban: Un altre compte propi ja té aquest número de compte.
+      duplicate_label: 'Un altre compte propi sense IBAN ja té aquest nom: indica
+        el número de compte o posa un altre nom.'
       field:
         bank_address: 'L''adreça del banc estranger: fins a 64 caràcters.'
         bank_city: 'La ciutat del banc estranger: fins a 32 caràcters.'

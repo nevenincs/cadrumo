@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import cast
 from uuid import UUID
@@ -15,6 +16,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ....application.ledger import attachment_mutation_operation as operation_module
 from ....application.ledger.action_ports import LedgerActionPorts
+from ....application.ledger.actions_common import verify_evidence_references
 from ....application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
     LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
@@ -26,15 +28,19 @@ from ....application.ledger.attachment_mutation_operation import (
     LedgerDetachExecutor,
     LedgerDetachRequest,
 )
+from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.operations import profile_guard
 from ....application.operations.models import OperationRequest
 from ....application.operations.owner import OperationExecutorContext
 from ....application.operations.refusal_evidence import OperationRefusalEvidence
 from ....application.review.filter import LedgerReviewStatus
 from ....application.user_profile.access_errors import ProfileAccessRefusedError
+from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.attachments.errors import AttachmentNotFoundError
+from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.errors import TransactionValidationError
 from .transaction_projection_support import ledger_transaction_projection
 
@@ -81,6 +87,7 @@ def _context(
     operation_id: operation_module.LedgerAttachmentOperationId = LEDGER_ATTACH_OPERATION_DEFINITION_ID,
     identity_definition_id: operation_module.LedgerAttachmentOperationId | None = None,
     phase_calls: list[str] | None = None,
+    published: list[LedgerAttachmentExecutionResult] | None = None,
 ):
     active = False
 
@@ -113,6 +120,8 @@ def _context(
             assert not active
             assert written_at.tzinfo is not None
             assert isinstance(operand, LedgerAttachmentExecutionResult)
+            if published is not None:
+                published.append(operand)
             return "d" * 64
 
     subject = profile_operation_subject(str(profile_id))
@@ -231,6 +240,81 @@ async def test_attach_canonical_validation_refusal_restores_none_effect(
     assert isinstance(completed, OperationRefusalEvidence)
     assert completed.refusal_code == LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE
     assert completed.detail_ref == "d" * 64
+
+
+def _store_holding(manifest: SimpleNamespace | None):
+    """An attachment store whose one manifest is ``manifest``, or that holds none."""
+
+    def load_manifest(attachment_id: str) -> SimpleNamespace:
+        if manifest is None:
+            raise AttachmentNotFoundError("no such manifest")
+        return manifest
+
+    return SimpleNamespace(load_manifest=load_manifest, verify_blob=lambda attachment_id: None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("manifest", "key"),
+    [
+        pytest.param(
+            SimpleNamespace(bucket_id=str(_PROFILE), linked_transaction_ids=("c" * 64,)),
+            "errors.transaction.attachment_linked_elsewhere",
+            id="linked_to_another_movement",
+        ),
+        pytest.param(
+            SimpleNamespace(bucket_id="another-profile", linked_transaction_ids=()),
+            "errors.transaction.attachment_other_profile",
+            id="belongs_to_another_profile",
+        ),
+        pytest.param(None, "errors.transaction.attachment_not_found", id="not_stored"),
+    ],
+)
+async def test_attach_of_a_document_the_ledger_cannot_take_is_refused_in_the_words_of_its_reason(
+    monkeypatch: pytest.MonkeyPatch, manifest: SimpleNamespace | None, key: str
+) -> None:
+    effects: list[OperationEffect] = []
+    published: list[LedgerAttachmentExecutionResult] = []
+    context = _context(effects, published=published)
+
+    def attach(**kwargs: object) -> object:
+        # The real admission of an attachment reference, against the store this case holds.
+        verify_evidence_references(
+            ManualLedgerTransactionCommand(
+                bucket_id=str(_PROFILE),
+                booked_date=date(2026, 5, 8),
+                amount=Decimal("1.00"),
+                direction=TransactionDirection.OUTGOING,
+                description="Invoice payment",
+                attachment_ids=(_ATTACHMENT_ID,),
+            ),
+            transaction_id=_TRANSACTION_ID,
+            invoice_repository=None,
+            attachment_store=cast(AttachmentStoreProtocol, _store_holding(manifest)),
+            operation=cast(PinnedAuthorityOperation, kwargs["operation"]),
+        )
+        raise AssertionError("the attachment reference was admitted")
+
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(
+        operation_module,
+        "open_stored_transaction",
+        lambda _prefix, repository, *, operation: (_TRANSACTION_ID, repository.load(operation=operation)),
+    )
+    monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
+
+    completed = await LedgerAttachExecutor(_ports_factory_for(context)).execute(_request(), context)
+
+    assert isinstance(completed, OperationRefusalEvidence)
+    assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
+    language = LedgerAttachRequest(
+        profile_id=_PROFILE, transaction_id=_TRANSACTION_ID[:12], attachment_ids=(_ATTACHMENT_ID,)
+    ).output_language.value
+    (outcome,) = (item.result for item in published)
+    (message,) = outcome.validation_messages
+    assert message == tr(key, locale=language, attachment_id=_ATTACHMENT_ID).strip()
+    assert message != tr("errors.refused.refused_cli_validation_boundary", locale=language)
+    assert _ATTACHMENT_ID in message
 
 
 @pytest.mark.asyncio

@@ -9084,6 +9084,9 @@ operation:
                 a betöltő oldali ellenőrzések szinkronban maradjanak.'
       export:
         description: Fájlba menti a nyilvántartásodat az általad választott helyre.
+          Az =, +, - vagy @ jellel kezdődő szöveges cellát a program kezdő aposztróffal
+          írja ki, hogy a táblázatkezelők ne futtassák képletként; a számokat változtatás
+          nélkül írja.
         name: Nyilvántartás exportálása
         request:
           model:
@@ -13326,6 +13329,9 @@ transactions:
       closed_before_opened: A számla nem zárható le a megnyitása előtt.
       currency_required: 'Saját számla hozzáadásához add meg a pénznemét: az IBAN
         országa nem mondja meg, milyen pénznemben vezetik a számlát.'
+      duplicate_iban: Egy másik saját számlának már ez a számlaszáma.
+      duplicate_label: 'Egy másik, IBAN nélküli saját számlának már ez a neve: add
+        meg a számlaszámot, vagy adj másik nevet.'
       field:
         bank_address: 'A külföldi bank címe: legfeljebb 64 karakter.'
         bank_city: 'A külföldi bank városa: legfeljebb 32 karakter.'

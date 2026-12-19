@@ -2059,7 +2059,8 @@ errors:
       del document. No s'ha desat res; torna a executar l'ordre i, si continua passant,
       el que cal canviar és el model lector.
     refused_ledger_import_files_refused: 'No s''ha importat res: s''han rebutjat tots
-      els fitxers. Cada fitxer indica per què.'
+      els fitxers, o totes les seves files s''han deixat apart perquè un import zero
+      no és cap moviment. Cada fitxer indica per què.'
     refused_ledger_import_own_account_required: Tens comptes propis registrats, així
       que indica a quin pertany aquest extracte (own_account_id). Els comptes registrats
       es llisten al resultat.
@@ -2504,6 +2505,13 @@ errors:
       ja no coincideix amb l'esquema esperat - les dades al disc han divergit del
       format actual. Executa `aeat config repair` per diagnosticar i recuperar.
   transaction:
+    attachment_linked_elsewhere: El document {attachment_id} ja està adjunt a un altre
+      moviment. Separa'l allà primer amb `aeat app ledger detach` i després adjunta'l
+      a aquest.
+    attachment_not_found: No s'ha trobat el document {attachment_id} entre els teus
+      documents desats, o no s'ha pogut verificar el seu fitxer desat.
+    attachment_other_profile: El document {attachment_id} pertany a un altre perfil,
+      així que no es pot adjuntar a un moviment d'aquest.
     eur_figures:
       derived_without_rate: Unes xifres en euros calculades han d'indicar el tipus
         de canvi amb què es van calcular, la seva data i el seu origen.

@@ -8854,7 +8854,9 @@ operation:
                 first and then extending this enum so the loader-side gates remain
                 in sync.'
       export:
-        description: Save your records to a file where you choose.
+        description: Save your records to a file where you choose. A text cell that
+          starts with =, +, - or @ is written with a leading apostrophe so spreadsheets
+          do not run it as a formula; numbers are written unchanged.
         name: Export your records
         request:
           model:
@@ -12945,6 +12947,9 @@ transactions:
       closed_before_opened: An account cannot close before it opened.
       currency_required: 'Adding an own account needs its currency: the IBAN''s country
         does not say which currency the account is held in.'
+      duplicate_iban: Another own account already has this account number.
+      duplicate_label: 'Another own account without an IBAN already has this name:
+        give the account number or another name.'
       field:
         bank_address: 'The foreign bank''s address: up to 64 characters.'
         bank_city: 'The foreign bank''s city: up to 32 characters.'

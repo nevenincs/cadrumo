@@ -1200,14 +1200,18 @@ def _persist_staged_imports(
     )
 
 
-def _every_file_refused(payload: _ImportRequest, execution: LedgerImportExecutionResult) -> bool:
-    """Whether a named-file import read nothing: every file was refused and no account was registered."""
-    return (
-        isinstance(payload, LedgerImportRequest)
-        and not execution.files
-        and bool(execution.refused_files)
-        and execution.registered_own_account_id is None
-    )
+def _nothing_importable(payload: _ImportRequest, execution: LedgerImportExecutionResult) -> bool:
+    """Whether a named-file import read no row it could import and registered no account.
+
+    Either every file was refused, or the files that were read held only rows set
+    aside for moving no money. A file whose rows are all stored already still read
+    rows, so re-importing it is not refused.
+    """
+    if not isinstance(payload, LedgerImportRequest) or execution.registered_own_account_id is not None:
+        return False
+    if not execution.files:
+        return bool(execution.refused_files)
+    return all(item.result.rows == 0 for item in execution.files) and any(item.skipped_rows for item in execution.files)
 
 
 async def _refuse_import(
@@ -1238,7 +1242,7 @@ async def _publish_staged_imports(
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
 ) -> str | OperationRefusalEvidence:
-    """Publish a dry-run result, or refuse an import whose every file was refused, without entering COMMIT."""
+    """Publish a dry-run result, or refuse an import with nothing to import, without entering COMMIT."""
     execution = await asyncio.to_thread(
         _persist_staged_imports,
         bucket_id=bucket_id,
@@ -1248,7 +1252,7 @@ async def _publish_staged_imports(
         refusals=refusals,
         operation=context.authority_operation,
     )
-    if _every_file_refused(payload, execution):
+    if _nothing_importable(payload, execution):
         return await _refuse_import(context, execution, LedgerImportFilesRefusedError)
     reference = await context.operands.put(execution, written_at=now())
     await context.events.effect(OperationEffect.NONE)
@@ -1276,8 +1280,8 @@ async def _commit_staged_imports(
             refusals=refusals,
             operation=context.authority_operation,
         )
-        if _every_file_refused(payload, execution):
-            # Nothing was written: no file persisted and no account was registered.
+        if _nothing_importable(payload, execution):
+            # Nothing was written: no file imported a row and no account was registered.
             return await _refuse_import(context, execution, LedgerImportFilesRefusedError)
         effect = (
             OperationEffect.UPDATED

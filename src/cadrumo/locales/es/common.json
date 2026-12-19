@@ -6073,7 +6073,7 @@
 "operation.definition.ledger.exclude.description": "Marca un movimiento revisado como excluido a propósito de las declaraciones.",
 "operation.definition.ledger.exclude.name": "Excluir un movimiento de las declaraciones",
 "operation.definition.ledger.exclude.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
-"operation.definition.ledger.export.description": "Guarda tus registros en un archivo donde elijas.",
+"operation.definition.ledger.export.description": "Guarda tus registros en un archivo donde elijas. Una celda de texto que empieza por =, +, - o @ se escribe con un apóstrofo delante para que las hojas de cálculo no la ejecuten como fórmula; los números se escriben sin cambios.",
 "operation.definition.ledger.export.name": "Exportar tus registros",
 "operation.definition.ledger.export.request.model.ExportSerializationFormat.summary": "Los formatos de tabla que puede escribir una exportación de movimientos.",
 "operation.definition.ledger.export.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
@@ -7539,6 +7539,8 @@
 "transactions.own_account.fault.bank_country_not_iban_country": "El país del banco extranjero debe ser el país del IBAN.",
 "transactions.own_account.fault.closed_before_opened": "Una cuenta no puede cerrarse antes de abrirse.",
 "transactions.own_account.fault.currency_required": "Para añadir una cuenta propia indica su moneda: el país del IBAN no dice en qué moneda está la cuenta.",
+"transactions.own_account.fault.duplicate_iban": "Otra cuenta propia ya tiene este número de cuenta.",
+"transactions.own_account.fault.duplicate_label": "Otra cuenta propia sin IBAN ya tiene este nombre: indica el número de cuenta o pon otro nombre.",
 "transactions.own_account.fault.field.bank_address": "La dirección del banco extranjero: hasta 64 caracteres.",
 "transactions.own_account.fault.field.bank_city": "La ciudad del banco extranjero: hasta 32 caracteres.",
 "transactions.own_account.fault.field.bank_country_code": "El país del banco extranjero con su código ISO 3166-1 de dos letras.",
@@ -10922,5 +10924,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2c7e12e98c9d38f53ea135768082f90f9fd98aecf482ea5a48293ee533e37dc8"
+"source_sha256": "4b037edbf1805abf3fcd3fa589f3c9cfa017f008a43fb8e57e939a21dcbc9a94"
 }

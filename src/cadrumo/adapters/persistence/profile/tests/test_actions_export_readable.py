@@ -332,7 +332,7 @@ def test_the_export_names_a_movements_own_account_by_its_label_never_its_identit
     secure_objects: SecureObjectRepository,
 ) -> None:
     account_id = own_account_id_for(1)
-    result, purchase, sale = _export(
+    result, _, _ = _export(
         secure_objects,
         sale_own_account_id=account_id,
         own_account_labels={account_id: "Cuenta N26"},
@@ -342,9 +342,6 @@ def test_the_export_names_a_movements_own_account_by_its_label_never_its_identit
     purchase_row, sale_row, fee_row = _csv_rows(result)
     assert (purchase_row["Cuenta"], sale_row["Cuenta"], fee_row["Cuenta"]) == ("", "Cuenta N26", "")
     assert account_id not in result.payload.decode("utf-8-sig")
-    reported = {row.transaction_id: row.own_account_label for row in result.rows}
-    assert reported[sale] == "Cuenta N26"
-    assert reported[purchase] == ""
 
 
 def test_a_movement_whose_own_account_the_register_no_longer_holds_has_a_blank_account_cell(
@@ -445,15 +442,14 @@ def test_the_exported_workbook_keeps_formula_text_as_written_behind_a_quote_pref
     assert not amount.quotePrefix
 
 
-def test_the_report_on_the_machine_keeps_the_same_movements_the_file_writes(
+def test_the_report_counts_the_movements_the_file_writes_in_date_order(
     secure_objects: SecureObjectRepository,
 ) -> None:
     readable, _, _ = _export(secure_objects, operation=pinned_operation_for_tests())
 
-    assert readable.row_count == len(readable.rows) == 3
-    assert [row.description for row in readable.rows] == [
-        "=SUM(A1:A9) material",
+    assert readable.row_count == 3
+    assert [row["Descripción"] for row in _csv_rows(readable)] == [
+        "'=SUM(A1:A9) material",
         "cobro cliente",
         "comisión mantenimiento",
     ]
-    assert date.fromisoformat(readable.rows[0].effective_date) < date.fromisoformat(readable.rows[1].effective_date)

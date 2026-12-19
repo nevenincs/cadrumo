@@ -34,7 +34,8 @@ export type BucketTransactionRef = {
 export type ExportSerializationFormat = "csv" | "xlsx";
 
 /**
- * The complete export report, excluding artifact bytes.
+ * The export report of the published file: its identity, size and digest,
+ * never its rows or bytes.
  */
 export type LedgerExportProjection = {
   profile_id: string;
@@ -47,7 +48,6 @@ export type LedgerExportProjection = {
   byte_size: number;
   sha256: ContentDigest;
   fieldnames: string[];
-  rows: LedgerExportRowProjection[];
   bucket_event_ids: string[];
   output_path: string;
 };
@@ -70,47 +70,6 @@ export type LedgerExportRequest = {
   every_period?: boolean;
   actor?: string | null;
   output_language?: OutputLanguage;
-};
-
-/**
- * Lossless string cells already produced by the canonical export row builder.
- */
-export type LedgerExportRowProjection = {
-  bucket_id: string;
-  transaction_id: string;
-  lifecycle_state: string;
-  invoice_id: string;
-  booked_date: string;
-  value_date: string;
-  operation_date: string;
-  accrual_date: string;
-  effective_date: string;
-  amount: string;
-  currency: string;
-  direction: string;
-  counterparty: string;
-  description: string;
-  source_jurisdiction: string;
-  own_account_label: string;
-  business_classification: string;
-  business_pct: string;
-  category_id: string;
-  taxable_base: string;
-  iva_rate: string;
-  iva_amount: string;
-  iva_category: string;
-  counterparty_country: string;
-  counterparty_identification_state: string;
-  irpf_category: string;
-  usage_ratio_id: string;
-  prorrata_reference: string;
-  purchase_invoice_evidence_id: string;
-  attachment_ids: string;
-  notes: string;
-  created_by: string;
-  created_source_command: string;
-  value_in_eur: string;
-  fx_rate: string;
 };
 
 /**

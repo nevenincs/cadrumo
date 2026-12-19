@@ -574,7 +574,6 @@ class MemoryEntriesLedger:
             byte_size=128,
             sha256="8" * 64,
             fieldnames=("transaction_id",),
-            rows=(),
             bucket_event_ids=("7" * 64,),
             output_path=request.output_path,
         )

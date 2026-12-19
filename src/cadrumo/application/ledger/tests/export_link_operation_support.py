@@ -161,11 +161,21 @@ class Repository(InMemoryTransactionRepository):
 class Subject:
     """Exact-profile authority and inward ports; no native storage acceptance claim."""
 
-    def __init__(self, operation: PinnedAuthorityOperation) -> None:
+    def __init__(self, operation: PinnedAuthorityOperation, *, extra_rows: int = 0) -> None:
+        """Hold one export/link row, and ``extra_rows`` more active ones for an export of a large ledger."""
         self.operation = operation
         self.fence, self.effects, self.operands = CommitFence(), EffectEvents(), PrivateOperands()
         self.transaction = transaction(provider_id="export-link", description="Synthetic export/link row")
-        catalogue = TransactionCatalogue.from_transactions((self.transaction,), authority=operation)
+        catalogue = TransactionCatalogue.from_transactions(
+            (
+                self.transaction,
+                *(
+                    transaction(provider_id=f"export-link-{index}", description=f"Synthetic bulk row {index}")
+                    for index in range(extra_rows)
+                ),
+            ),
+            authority=operation,
+        )
         self.invoice: Invoice = build_catalogue_invoice(
             bucket_id=str(PROFILE_ID),
             kind=InvoiceKind.RECEIVED,

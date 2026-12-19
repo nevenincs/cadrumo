@@ -6,7 +6,6 @@ import csv
 import hashlib
 import json
 from collections.abc import Callable
-from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
@@ -134,7 +133,7 @@ def test_the_retired_bank_named_pdf_token_is_refused(invoke_cli: Callable[..., R
 
 
 def test_csv_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke_cli: Callable[..., Result]) -> None:
-    """The exported file says every movement in words, and the local report keeps their identity."""
+    """The exported file says every movement in words, and the report counts them without carrying them."""
     import_bbva_corpus_account(invoke_cli=invoke_cli)
     readback = {str(row["transaction_id"]): row for row in list_ledger_rows_via_cli()}
     assert len(readback) > 40
@@ -161,22 +160,28 @@ def test_csv_export_rows_match_ledger_readback_and_digest(tmp_path: Path, invoke
     payload = out.read_bytes()
     text = payload.decode("utf-8-sig")
     exported_rows = list(csv.DictReader(StringIO(text), delimiter=";"))
-    reported = metadata["rows"]
     language = output_language()
 
     def heading(key: str) -> str:
         return tr(key, locale=language)
 
-    assert metadata["row_count"] == len(exported_rows) == len(reported) == len(readback)
+    assert "rows" not in metadata
+    assert metadata["row_count"] == len(exported_rows) == len(readback)
     assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
     assert list(exported_rows[0]) == metadata["fieldnames"]
-    assert {row["transaction_id"] for row in reported} == set(readback)
-    for report, exported in zip(reported, exported_rows, strict=True):
-        source = readback[report["transaction_id"]]
-        assert report["transaction_id"] not in text
-        assert Decimal(report["amount"]) == Decimal(source["amount"])
-        assert exported[heading("desktop.ledger.column.description")] == source["description"]
-        assert exported[heading("desktop.ledger.export.tsv.currency")] == source["currency"]
-        assert exported[heading("desktop.ledger.column.direction")] == tr(
-            f"desktop.ledger.direction.{str(source['direction']).lower()}", locale=language
+    assert not any(transaction_id in text for transaction_id in readback)
+    assert sorted(
+        (
+            exported[heading("desktop.ledger.column.description")],
+            exported[heading("desktop.ledger.export.tsv.currency")],
+            exported[heading("desktop.ledger.column.direction")],
         )
+        for exported in exported_rows
+    ) == sorted(
+        (
+            source["description"],
+            source["currency"],
+            tr(f"desktop.ledger.direction.{str(source['direction']).lower()}", locale=language),
+        )
+        for source in readback.values()
+    )

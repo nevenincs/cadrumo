@@ -88,49 +88,8 @@ class LedgerExportRequest(BaseModel):
         return self
 
 
-class LedgerExportRowProjection(BaseModel):
-    """Lossless string cells already produced by the canonical export row builder."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    bucket_id: str
-    transaction_id: str
-    lifecycle_state: str
-    invoice_id: str
-    booked_date: str
-    value_date: str
-    operation_date: str = ""
-    accrual_date: str = ""
-    effective_date: str
-    amount: str
-    currency: str
-    direction: str
-    counterparty: str
-    description: str
-    source_jurisdiction: str
-    own_account_label: str = ""
-    business_classification: str
-    business_pct: str
-    category_id: str
-    taxable_base: str
-    iva_rate: str
-    iva_amount: str
-    iva_category: str
-    counterparty_country: str
-    counterparty_identification_state: str
-    irpf_category: str
-    usage_ratio_id: str
-    prorrata_reference: str
-    purchase_invoice_evidence_id: str
-    attachment_ids: str
-    notes: str
-    created_by: str
-    created_source_command: str
-    value_in_eur: str
-    fx_rate: str
-
-
 class LedgerExportProjection(BaseModel):
-    """The complete export report, excluding artifact bytes."""
+    """The export report of the published file: its identity, size and digest, never its rows or bytes."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -143,18 +102,13 @@ class LedgerExportProjection(BaseModel):
     byte_size: Annotated[int, Field(ge=0)]
     sha256: ContentDigest
     fieldnames: tuple[str, ...]
-    rows: tuple[LedgerExportRowProjection, ...]
     bucket_event_ids: Annotated[tuple[str, ...], Field(min_length=1, max_length=1)]
     output_path: _PathText
 
     @model_validator(mode="after")
     def _exact_profile(self) -> Self:
-        if (
-            self.bucket_id != str(self.profile_id)
-            or any(row.bucket_id != self.bucket_id for row in self.rows)
-            or self.row_count != len(self.rows)
-        ):
-            raise ValueError("ledger export report differs from its profile or complete rows")
+        if self.bucket_id != str(self.profile_id):
+            raise ValueError("ledger export report differs from its profile")
         return self
 
 
