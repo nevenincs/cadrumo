@@ -7634,6 +7634,13 @@ mcp:
       amelyet ez az ügynökmunkamenet kiszolgált, ezért ez a munkamenet véget ért,
       és rajta keresztül egyik profilból sem érhető el semmi. Kérd meg a felhasználót,
       hogy indítson új ügynökmunkamenetet a Cadrumóban
+    result_given_once: 'ennek a lekérdezésnek az eredményét csak egyszer adjuk át,
+      és nem tároljuk: olvasd ki ebből a válaszból; ha újra látni szeretnéd, futtasd
+      újra a lekérdezést, ami semmit sem változtat'
+    result_not_held: 'Ezt a műveletet nem őrizzük: vagy itt ismeretlen, vagy olyan
+      lekérdezés volt, amelynek eredményét csak egyszer adjuk át és nem tároljuk,
+      és az execute completion része volt ez az eredmény; futtasd újra a lekérdezést,
+      ha újra látni szeretnéd, ami semmit sem változtat'
     settling: 'A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra:
       figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.'
     sign_in_remedy: Senki sem jelentkezett be a Cadrumóba ehhez a profilhoz, és a

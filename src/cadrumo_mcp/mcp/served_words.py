@@ -37,6 +37,8 @@ class McpNotice(StrEnum):
     EFFECT_UNKNOWN = "effect_unknown"
     KEY_PROFILE_NOTE = "key_profile_note"
     FAULTS_COVER = "faults_cover"
+    RESULT_GIVEN_ONCE = "result_given_once"
+    RESULT_NOT_HELD = "result_not_held"
     FIELD_REQUIRED = "field_required"
     FIELD_UNKNOWN = "field_unknown"
     SUBJECT_PAYLOAD_MISSING = "subject_payload_missing"

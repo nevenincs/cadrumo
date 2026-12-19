@@ -5633,6 +5633,8 @@
 "mcp.notice.person_act_remedy": "Només la persona que ha iniciat la sessió ho pot fer, a l'aplicació d'escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar qui pot accedir a aquest perfil, actuar a la Sede de l'AEAT en directe, triar fitxers a l'escriptori, escriure l'arxiu del perfil i acabar el perfil. Demana a la persona que ho faci allà, i no demanis mai una contrasenya, una clau ni cap altre secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no ha pogut autoritzar aquesta connexió d'eina dins de la seva sessió principal. Això no vol dir que la persona hagi tancat la sessió. Demana-li que reiniciï l'agent; si persisteix, revisa els registres de Cadrumo. No demanis credencials.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciat ara la sessió en un altre perfil diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana a la persona que iniciï una sessió nova de l'agent a Cadrumo",
+"mcp.notice.result_given_once": "el resultat d'aquesta lectura es lliura una sola vegada i no es desa: llegeix-lo en aquesta resposta; per tornar-lo a veure, torna a executar la lectura, que no canvia res",
+"mcp.notice.result_not_held": "Aquesta operació no es conserva: o no es coneix aquí, o era una lectura el resultat de la qual es lliura una sola vegada i no es desa, i la seva completion a execute va ser aquest resultat; torna a executar la lectura per tornar-lo a veure, que no canvia res",
 "mcp.notice.settling": "L'operació s'està assentant i encara no se'n coneix el resultat. No l'enviïs de nou: torna a usar observe fins que sigui terminal i després llegeix-la amb result.",
 "mcp.notice.sign_in_remedy": "Ningú ha iniciat la sessió a Cadrumo per a aquest perfil, i cap clau que la persona ha configurat admet aquest servidor. Demana a la persona que iniciï la sessió a Cadrumo i torna a cridar. No pots iniciar la sessió, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.subject_fixed": "el subjecte fix %{literal}",
@@ -10924,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "647f23c9f984e633d40471704f3d366d7a3533e19580a7d06b5c9e81c42183cd"
+"source_sha256": "6be0188315ebfd6003c40ea6aa581956391a07160656cba7a59a64eec4cf8122"
 }

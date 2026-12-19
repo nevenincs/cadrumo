@@ -138,6 +138,7 @@ _STORED_IDENTITY_REFUSAL_KEYS: Final = frozenset(
     }
 )
 _STORED_IDENTITY_REFUSAL_CODE: Final = "REFUSED_AUTH_PROFILE_IDENTITY_MISMATCH"
+_RESULT_READ_TOOLS: Final = frozenset({"result", "result_page", "observe"})
 
 
 def stopped_for_stored_aeat_access(name: str, reply: dict[str, Any]) -> bool:
@@ -614,6 +615,8 @@ class RuntimeMcpAdapter:
                 # The runtime has ended the held session, whether or not its notice has arrived yet: let it
                 # go, so this answer sends the agent to the person and the next call asks the runtime again.
                 await self._release_lease(task_name="mcp-ended-session-close")
+        if name in _RESULT_READ_TOOLS and code == AccessDenialCode.OPERATION_UNAVAILABLE.value:
+            reply["remedy"] = notice(McpNotice.RESULT_NOT_HELD, await self._reply_language())
         await self._add_refusal_remedy(code, reply)
         return reply
 
