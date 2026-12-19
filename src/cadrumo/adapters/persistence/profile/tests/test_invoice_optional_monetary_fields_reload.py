@@ -257,8 +257,9 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(
 
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)
 
-        with pytest.raises(InvoiceValidationError, match="fx_rate could not be parsed as a decimal"):
+        with pytest.raises(InvoiceValidationError, match="fx_rate could not be parsed as a decimal") as refused:
             repo.load(operation=operation)
+        assert (refused.value.context or {}).get("invoice_id") == invoice.invoice_id
 
 
 def test_a_saved_catalogue_with_optional_fields_never_reaches_plaintext_storage(
