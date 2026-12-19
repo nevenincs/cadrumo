@@ -66,6 +66,19 @@ _lock = Lock()
 # ``SQLITE_BUSY`` ("database is locked"). Five seconds comfortably covers the
 # brief windows a single-row secure-object write holds the write lock.
 _SQLITE_BUSY_TIMEOUT_MS = 5000
+# Page cache per connection, in KiB (SQLite reads a negative ``cache_size`` as
+# KiB). One ledger import of a thousand rows dirties thousands of index pages:
+# the keyed lookup, facet and tally indexes are ordered by random digests, so
+# each row lands on its own leaf. The default 2 MiB cache spills those pages to
+# the WAL before commit and reads them back; 32 MiB holds a large import's
+# working set. The cache holds the same bytes the file does, rows still sealed.
+_SQLITE_PAGE_CACHE_KIB = 32768
+# WAL pages a commit may leave before that commit checkpoints them into the
+# database file. At the default thousand pages (4 MiB) every bulk write pays
+# a checkpoint of everything it wrote, so index pages consecutive imports both
+# touch are copied once per import; at this bound they are copied once per
+# several imports, and the WAL sidecar stays under 64 MiB between checkpoints.
+_SQLITE_WAL_AUTOCHECKPOINT_PAGES = 16384
 
 
 def _wal_bytes(engine: Engine) -> int | None:
@@ -191,7 +204,7 @@ def _refuse_former_product_database_target(url: str) -> None:
 def _attach_sqlite_pragmas(engine: Engine) -> None:
     """Attach a ``connect`` listener that configures the SQLite bucket database.
 
-    Every new connection issues two pragmas (no-ops for non-SQLite dialects,
+    Every new connection issues these pragmas (no-ops for non-SQLite dialects,
     harmless for ``:memory:`` databases):
 
     - ``foreign_keys=ON`` so ``ON DELETE CASCADE`` / ``SET NULL`` declared in the
@@ -210,6 +223,9 @@ def _attach_sqlite_pragmas(engine: Engine) -> None:
       corrupt the database, and at most loses the last transaction on an OS/power
       crash (acceptable for a build-and-export local store; never used for live
       AEAT submission).
+    - ``cache_size`` and ``wal_autocheckpoint``, sized for bulk ledger writes
+      (see ``_SQLITE_PAGE_CACHE_KIB`` and ``_SQLITE_WAL_AUTOCHECKPOINT_PAGES``);
+      neither changes what a commit guarantees.
 
     Args:
         engine: :class:`~sqlalchemy.engine.Engine` to attach the listener to.
@@ -224,6 +240,8 @@ def _attach_sqlite_pragmas(engine: Engine) -> None:
             cursor.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS}")  # nosem
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute(f"PRAGMA cache_size=-{_SQLITE_PAGE_CACHE_KIB}")  # nosem
+            cursor.execute(f"PRAGMA wal_autocheckpoint={_SQLITE_WAL_AUTOCHECKPOINT_PAGES}")  # nosem
         finally:
             cursor.close()
 
