@@ -22,6 +22,7 @@ import {
   rulePrefill,
   wordsPattern,
 } from "../src/components/ledger/setup/setupModel";
+import { fixtureYear } from "../src/dev/fixtureDates";
 import { ibanMalformed } from "../src/shared/iban";
 import { hexId, movement } from "./support/ledger";
 import { planRecorded, recordedCheck } from "./support/stagedCheck";
@@ -202,6 +203,8 @@ test("a staged rule run names no row, follows a new id, and is held while a list
     id: "run",
     kind: "rule_apply",
     reaffirm: true,
+    // Re-checking classified movements covers one period's rows.
+    period: { year: fixtureYear, code: "3T" },
     transactionIds: ["a", "b"],
   };
   expect(actionRows(run)).toEqual([]);
@@ -223,7 +226,11 @@ test("a staged rule run names no row, follows a new id, and is held while a list
       kind: "action",
       action: rekeyed,
       definition: "ledger.rule.apply",
-      request: { reaffirm: true, dry_run: false },
+      request: {
+        reaffirm: true,
+        period: { filing_year: fixtureYear, code: "3T" },
+        dry_run: false,
+      },
     },
   ]);
   expect(

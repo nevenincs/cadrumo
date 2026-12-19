@@ -137,7 +137,8 @@ const M303 = "modelo-303-1T";
 const M100 = "modelo-100-0A";
 
 const meta: Meta = {
-  title: "Modelo/Details",
+  title: "Pages/Declarations/Details",
+  id: "modelo-details",
   parameters: { surface: "card" },
   excludeStories: ["StorySession", "storyLanguage", "typedAmount"],
 };

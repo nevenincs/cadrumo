@@ -35,7 +35,6 @@ import type {
 import type { RefusalIntent, WindowPlace } from "../../../shell/refusal";
 import { useStrings, type Translate } from "../../../shell/strings";
 import { FormNotes } from "./FormNotes";
-import { FormStatus } from "./FormStatus";
 import { boxNotes } from "./boxNotes";
 import {
   FormContext,
@@ -440,7 +439,7 @@ export function FormView({
           >
             {t("workspace.modelo.filter.only_mine")}
           </Button>
-          <FormStatus />
+          <span className="flex-1" />
           {/* What is said about the whole form opens over the pages on
               demand, so the boxes keep the view's whole height. */}
           {notesCount > 0 && (

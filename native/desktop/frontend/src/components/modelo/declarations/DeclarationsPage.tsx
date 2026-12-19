@@ -31,7 +31,14 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/components/ui/cn";
+import { AeatSyncButton } from "../../aeatSync/AeatSyncButton";
 import { PaneHeader, type PaneControl } from "../../PaneHeader";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../../panes/PageSidePanes";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { isProfileStep, type LedgerProfileStep } from "../../../shell/ledger";
 import type { ModeloPort } from "../../../shell/modelo";
 import { modeloWritesFor } from "../../../shell/modeloWriteHolds";
@@ -49,6 +56,7 @@ import {
 } from "./NewDeclarationDialog";
 import { DEADLINE_TONE } from "../workspace/Marks";
 import { AeatFilingDialog } from "./AeatFilingDialog";
+import { ModeloMark } from "./ModeloMark";
 import { RelatedFilingsDialog } from "./RelatedFilingsDialog";
 import { useDeclarationsList, type ListMemory } from "./useDeclarationsList";
 import type { KeptWorkspaceRead } from "../workspace/keptRead";
@@ -92,6 +100,12 @@ function useKept<K extends "view" | "sort" | "query" | "collapsed">(
     });
   return [value, set] as const;
 }
+
+// The status pane's default, least and most in rem, and the most of the page's
+// width it takes; the list keeps at least `TAB_LEAST` rem beside it. It starts
+// shown from a page 64 rem wide, until the person chooses.
+const STATUS_PANE = { size: 20, min: 14, max: 30, share: 0.35, opens: 64 };
+const TAB_LEAST = 24;
 
 type View = "todo" | "recorded" | "all";
 /** Work order is the read model's own, in its groups; the others are flat
@@ -168,16 +182,12 @@ function columns(t: Translate): GridColumn<Row>[] {
       header: t("workspace.declarations.list.column.modelo"),
       width: 5.5,
       sortable: true,
-      cell: (row) => (
-        <span className="flex h-8 w-12 items-center justify-center rounded-md border border-border-strong font-mono text-base font-semibold">
-          {row.modelo}
-        </span>
-      ),
+      cell: (row) => <ModeloMark modelo={row.modelo} />,
     },
     {
       id: "declaration",
       header: t("workspace.declarations.list.column.declaration"),
-      width: 18,
+      width: 14,
       grow: 1,
       sortable: true,
       cell: (row) => (
@@ -202,7 +212,7 @@ function columns(t: Translate): GridColumn<Row>[] {
     {
       id: "deadline",
       header: t("workspace.declarations.list.column.deadline"),
-      width: 18,
+      width: 16,
       sortable: true,
       cell: (row) => (
         // The read model's deadline sentence already names the date; a row
@@ -228,7 +238,7 @@ function columns(t: Translate): GridColumn<Row>[] {
     {
       id: "state",
       header: t("workspace.declarations.list.column.state"),
-      width: 16,
+      width: 12,
       grow: 1,
       sortable: true,
       cell: (row) => <StateCell row={row} t={t} />,
@@ -237,6 +247,7 @@ function columns(t: Translate): GridColumn<Row>[] {
       id: "result",
       header: t("workspace.declarations.list.column.result"),
       width: 10,
+      sticky: "end",
       align: "end",
       sortable: true,
       cell: (row) =>
@@ -335,7 +346,6 @@ export function DeclarationsPage({
   pane,
   memory,
   onOpen,
-  onCensus,
   onAeatSync,
   onProfileStep,
 }: {
@@ -358,9 +368,6 @@ export function DeclarationsPage({
   memory: RefObject<DeclarationsMemory>;
   /** Opens one declaration's workspace. */
   onOpen(workUnitId: string): void;
-  /** Asks for the window's one census flow; absent where the window has
-   * none to offer. */
-  onCensus?: () => void;
   /** Asks the window's AEAT sync page to update what the AEAT has as filed;
    * absent where the window has no such page. */
   onAeatSync?: () => void;
@@ -370,6 +377,16 @@ export function DeclarationsPage({
   onProfileStep?: (step: LedgerProfileStep, back?: DeclarationReturn) => void;
 }) {
   const t = useStrings();
+  const panes = usePageSidePanes({
+    start: null,
+    end: {
+      ...STATUS_PANE,
+      preference: "declarations.status",
+      label: t("desktop.declarations.panes.status"),
+      resizeLabel: t("desktop.declarations.panes.status_resize"),
+    },
+    contentLeast: TAB_LEAST,
+  });
   const { read, reread } = useDeclarationsList(
     port,
     reader,
@@ -516,8 +533,11 @@ export function DeclarationsPage({
       ownedMemory.returnTo = key;
       onOpen(row.work_unit_id);
     } else if (action === "aeat") setAeatRow(row);
-    else if (action === "help") setHelp(row);
-    else if (action === "start")
+    else if (action === "help") {
+      setHelp(row);
+      if (panes.end && !panes.end.open)
+        panes.end.control.setOpen(!panes.end.open);
+    } else if (action === "start")
       setCreating({
         modelo: row.modelo,
         period:
@@ -597,24 +617,10 @@ export function DeclarationsPage({
             />
           </div>
           {onAeatSync && (
-            <Button
-              variant="outline"
+            <AeatSyncButton
               className="declarations-aeat-sync"
-              onClick={onAeatSync}
-            >
-              <Icon name="sync" size="xs" />
-              {t("desktop.declarations.aeat_sync")}
-            </Button>
-          )}
-          {onCensus && (
-            <Button
-              variant="outline"
-              className="declarations-census"
-              onClick={onCensus}
-            >
-              <Icon name="user" size="xs" />
-              {t("desktop.profile.censo.pull")}
-            </Button>
+              onAsk={onAeatSync}
+            />
           )}
           <Button
             className="declarations-new"
@@ -666,7 +672,7 @@ export function DeclarationsPage({
           </label>
         </div>
         {(list.notices.length > 0 || help) && (
-          <div className="flex flex-col gap-2 px-5 pt-3">
+          <SidePaneNotices>
             {list.notices.map((notice) => (
               <Alert
                 key={notice}
@@ -706,7 +712,7 @@ export function DeclarationsPage({
                 )}
               </Alert>
             )}
-          </div>
+          </SidePaneNotices>
         )}
         <div className="flex min-h-0 flex-1 flex-col p-3">
           <DataGrid
@@ -773,7 +779,17 @@ export function DeclarationsPage({
         title={pane.title}
         controls={pane.controls}
         onToggleMaximize={pane.onToggleMaximize}
-      />
+      >
+        <span className="flex-1" />
+        {reader !== null && (
+          <SidePaneToggles
+            panes={panes}
+            label={t("desktop.declarations.panes.label")}
+            attention={(list?.notices.length ?? 0) > 0}
+            attentionHint={t("desktop.home.panes.attention")}
+          />
+        )}
+      </PaneHeader>
       <section
         ref={page}
         tabIndex={-1}
@@ -781,7 +797,13 @@ export function DeclarationsPage({
         aria-busy={read.phase === "reading" || undefined}
         className="declarations-page flex min-h-0 flex-1 flex-col overflow-hidden bg-background focus-visible:-outline-offset-2"
       >
-        {body}
+        {reader === null ? (
+          body
+        ) : (
+          <PageSidePaneFrame panes={panes}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">{body}</div>
+          </PageSidePaneFrame>
+        )}
       </section>
       {reader !== null && list !== null && (
         <NewDeclarationDialog

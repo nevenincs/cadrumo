@@ -92,6 +92,11 @@
   /* The panel beside the ledger's grid, and the least it is dragged to. */
   --spacing-inspector: 20rem;
   --spacing-inspector-min: 17.5rem;
+  /* The most a row-driven page's column takes, whatever the window gives it:
+     lines stay readable and every page reads at the same measure. Pages laid
+     out in columns, the ledger, the invoices and a declaration's workspace,
+     take the whole width. */
+  --spacing-page: 56rem;
 
   /* ── The height of a row in a data grid: the density of a toolbar
      control when compact, of a tab row when comfortable, so rows grow with
@@ -139,8 +144,8 @@
   /* How close to its end the log still counts as following the newest record. */
   --log-follow-slack: 1.5rem;
   /* The calendar page at this width shows its months and its list side by
-     side; narrower, one of them at a time. */
-  --calendar-split: 56rem;
+     side, one month column beside the least list; narrower, one at a time. */
+  --calendar-split: 36rem;
   /* The calendar page at this height keeps its whole head in view while it
      scrolls; shorter, only its controls. */
   --calendar-tall: 22rem;
@@ -163,7 +168,19 @@
   --log-logger-max: 16em;
   --calendar-month-min: 16rem;
   --calendar-list-min: 20rem;
-  --calendar-list-max: 26rem;
+  --calendar-list-size: 26rem;
+  /* The AEAT download panel keeps one height whatever it holds; a year
+     select fits a four-digit year, the modelos button its longest words, and
+     the modelos menu scrolls past this height. */
+  --aeat-sync-panel-h: 28rem;
+  --aeat-sync-areas-h: calc(3 * var(--spacing-control-xs) + 0.75rem);
+  --aeat-sync-year-w: 6rem;
+  --aeat-sync-forms-w: 10rem;
+  --aeat-sync-forms-h: 16rem;
+  /* The least a withholding certificate's figure takes beside the others,
+     and the least its figures take together: three side by side. */
+  --withholding-figure-min: 9rem;
+  --withholding-figures-min: 29rem;
   /* The Modelo form's least height: the short one on a window this tall, the
      tall one from this much taller, growing with the window between. */
   --form-least-short: 10rem;

@@ -217,7 +217,8 @@ const WIDTHS: Record<Width, string> = {
 };
 
 const meta = {
-  title: "Shell/Agent/Transcript",
+  title: "Components/Agent/Transcript",
+  id: "shell-agent-transcript",
   excludeStories: /^[A-Z][A-Z_]*$/,
   parameters: {
     fill: true,

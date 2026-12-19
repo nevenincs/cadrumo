@@ -14,6 +14,21 @@ import type {
 
 import "virtual:desktop-palette.css";
 
+// The catalogue is also opened over plain HTTP on a network address, which is
+// not a secure context, and browsers leave `crypto.randomUUID` out there. The
+// application's own webview always has it.
+if (!window.isSecureContext && typeof crypto.randomUUID !== "function") {
+  crypto.randomUUID = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+    bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  };
+}
+
 holdLedgerLimits(servedEntryOptions.limits as LedgerEntryLimitsProjection);
 holdLedgerClassifications(
   servedEntryOptions.classifications as LedgerEntryClassificationProjection[],
@@ -91,7 +106,31 @@ const preview: Preview = {
     a11y: { test: "error" },
     options: {
       storySort: {
-        order: ["Foundations", "Primitives", "Shell", ["Settings"]],
+        // The application's pages first, Home first among them and each
+        // page before its parts; then the reusable components.
+        order: [
+          "App",
+          ["Window"],
+          "Pages",
+          [
+            "Home",
+            ["Page", "Calendar", "Past filings", "AEAT sync"],
+            "Profile",
+            ["Page"],
+            "Declarations",
+            ["List", "Workspace", ["Page"]],
+            "Ledger",
+            ["Page"],
+            "Withholding",
+            "Operations",
+            "Reference",
+            "Settings",
+            ["Window"],
+          ],
+          "Components",
+          ["Primitives", "Editors", "Shell", "Agent", "Setup", "Shared"],
+          "Foundations",
+        ],
       },
     },
   },

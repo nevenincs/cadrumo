@@ -31,6 +31,7 @@ import type {
   LedgerResult,
 } from "../../../shell/ledger";
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
+import { scopeState, scopeText } from "../../../shell/ledgerScope";
 import { useStrings } from "../../../shell/strings";
 import {
   landingSettle,
@@ -280,20 +281,52 @@ export function CallLine<R>({
   call,
   refusal,
   onReread,
+  onReadAgain,
 }: {
   call: SetupCall<R> | null;
   refusal?: (reason: string | null) => string | null;
   onReread?: () => void;
+  /** Given, a read that failed or was refused is read again on asking. */
+  onReadAgain?: () => void;
 }) {
   const t = useStrings();
   const pause = useWritePause();
+  // A refusal about scope is a state with a way forward, said plainly.
+  const reason =
+    call?.kind === "refused" || call?.kind === "failed" ? call.reason : null;
+  const scope = scopeState(reason);
+  if (scope !== null)
+    return (
+      <p
+        className="setup-call-scope text-sm text-muted-foreground"
+        data-scope-state={scope}
+      >
+        {scopeText(t, reason)}
+        {scope === "store_needs_upgrade" && onReadAgain && (
+          <>
+            {" "}
+            <Button
+              variant="link"
+              size="xs"
+              className="setup-call-reread"
+              onClick={onReadAgain}
+            >
+              {t("desktop.ledger.form.reread")}
+            </Button>
+          </>
+        )}
+      </p>
+    );
   const said = callText(t, call, refusal);
   if (said === null) return null;
   const undetermined =
     call?.kind === "unknown" || call?.kind === "saved_unread";
   // While the page holds this write, its re-read is the page's.
-  const reread =
-    undetermined && pause.writes.length > 0 ? pause.reread : onReread;
+  const reread = undetermined
+    ? pause.writes.length > 0
+      ? pause.reread
+      : onReread
+    : onReadAgain;
   return (
     <Alert
       tone={undetermined ? "warning" : "danger"}
@@ -303,7 +336,7 @@ export function CallLine<R>({
     >
       <span>
         {said}
-        {undetermined && reread && (
+        {reread && (
           <>
             {" "}
             <Button

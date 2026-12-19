@@ -274,7 +274,7 @@ export function CalendarMonth({
                   // at once and the week put back where it was pressed, so
                   // what was asked for opens under the pointer.
                   const row = event.currentTarget.parentElement;
-                  const page = row?.closest<HTMLElement>(".calendar-page");
+                  const page = row?.closest<HTMLElement>(".calendar-scroll");
                   const was = row?.getBoundingClientRect().top ?? 0;
                   flushSync(() => onWhole(true));
                   if (row && page)

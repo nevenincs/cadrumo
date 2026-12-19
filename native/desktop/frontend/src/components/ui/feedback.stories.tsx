@@ -13,7 +13,10 @@ import { Progress } from "./progress";
 import { Separator } from "./separator";
 import { Spinner } from "./spinner";
 
-const meta = { title: "Primitives/Feedback" } satisfies Meta;
+const meta = {
+  title: "Components/Primitives/Feedback",
+  id: "primitives-feedback",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

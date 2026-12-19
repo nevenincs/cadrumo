@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
@@ -8,10 +9,11 @@ import {
 } from "../../shell/aeatSyncPrepare";
 import { failureCode } from "../../errors";
 import { useProvisioning } from "../../shell/provisioning";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings } from "../../shell/strings";
 import { AccessCheck, BrowserCheck, PreflightCard } from "./Preflight";
 
-// What stands between "Update from AEAT" and the first read. The person is
+// What stands between getting data from the AEAT and the first read. The person is
 // signed in already, so nothing is asked unless something blocks: AEAT access
 // is not set up, the secure browser is missing, AEAT waits for approval on
 // the phone, or the session ran out part-way through an update.
@@ -153,11 +155,13 @@ export function AeatSyncFlow({
           }
         >
           {cancelFailure !== null && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("desktop.aeat_sync.before.cancel_failed", {
-                code: cancelFailure,
-              })}
-            </p>
+            <SidePaneNotices>
+              <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+                {t("desktop.aeat_sync.before.cancel_failed", {
+                  code: cancelFailure,
+                })}
+              </Alert>
+            </SidePaneNotices>
           )}
           <p
             role="status"

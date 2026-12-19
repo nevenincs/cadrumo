@@ -8,8 +8,7 @@ import {
   submit,
   calls,
 } from "../support/scenarioShell";
-import { errorsHeld } from "../support/scenarioLogView";
-import { calendarButton } from "../support/scenarioRail";
+import { openWithheldHome } from "../support/scenarioRail";
 
 // Where the keyboard goes around the sign-in dialog: refusals, origins, admission and terminals-unavailable.
 
@@ -46,9 +45,9 @@ for (const origin of ["start", "calendar", "palette", "header"] as const)
       await expect(dialog).toHaveCount(0);
     }
     if (origin === "calendar") {
-      await calendarButton(target).click();
-      await target
-        .getByRole("region", { name: label("desktop.calendar.title") })
+      await (
+        await openWithheldHome(target)
+      )
         .getByRole("button", signIn)
         .click();
     } else if (origin === "palette") {
@@ -85,10 +84,7 @@ test("terminals-unavailable: signed out, sign-in is the only way on", async ({
   const dialog = target.locator(".sign-in");
   await expect(dialog).toBeVisible();
   await target.keyboard.press("Escape");
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
+  const page = await openWithheldHome(target);
   await expect(page).toContainText(label("desktop.account.signed_out"));
   await expect(
     page.getByRole("button", {
@@ -115,27 +111,17 @@ test("terminals-unavailable: the dialog keeps the keyboard while the account is 
   await expect(password(target)).toBeFocused();
 });
 
-test("signing in from the calendar keeps the keyboard in the calendar", async ({
-  page: target,
-}) => {
+test("signing in from Home shows its calendar", async ({ page: target }) => {
   await open(target, "signed-out", "&feed=200");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
-  await page
+  const home = await openWithheldHome(target);
+  await home
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   await password(target).fill("demo");
   await submit(target).click();
-  await expect(page.locator(".calendar-bar").first()).toBeVisible();
-  // Nothing else takes the keyboard through several draws of the shell.
-  const held = await errorsHeld(target)();
-  await target.waitForTimeout(1300);
-  expect(await errorsHeld(target)()).toBeGreaterThan(held);
-  await expect(page).toBeFocused();
+  await expect(target.locator(".calendar-bar").first()).toBeVisible();
 });
 
 test("a view asked for while the sign-in dialog is leaving gets the keyboard", async ({
@@ -161,9 +147,9 @@ test("a view asked for as a sign-in is admitted gets the keyboard, not the page 
   await open(target, "signed-out");
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  await calendarButton(target).click();
-  await target
-    .getByRole("region", { name: label("desktop.calendar.title") })
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", { name: label("desktop.signin.submit"), exact: true })
     .click();
   // The dialog is a moment in leaving; the chord is pressed in that moment,

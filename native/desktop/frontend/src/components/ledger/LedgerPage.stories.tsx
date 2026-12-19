@@ -33,7 +33,9 @@ async function saved({
   await userEvent.click(cell);
   await userEvent.keyboard("{Enter}");
   const input = await found<HTMLInputElement>(body, ".ledger-cell-editor");
-  await typeAsAPerson(input, "Checked against the statement");
+  // The fixture answers the staged check only for recorded questions, and
+  // this description is the recorded one for the first movement.
+  await typeAsAPerson(input, "PAPELERIA TRAZO SL");
   await userEvent.click(await found(canvasElement, ".ledger-tray-review"));
   const save = await waitFor(() => {
     const button = body.querySelector<HTMLElement>(
@@ -46,7 +48,8 @@ async function saved({
 }
 
 const meta: Meta<typeof LedgerStage> = {
-  title: "Ledger/Page",
+  title: "Pages/Ledger/Page",
+  id: "ledger-page",
   component: LedgerStage,
   render: (args, { globals }) => (
     <LedgerStage {...args} locale={String(globals.locale ?? "en")} />
@@ -71,6 +74,11 @@ export const Refused: Story = {
   play: async (context) => saved(context),
 };
 export const Unavailable: Story = { args: { shape: "unavailable" } };
+/** A profile whose stored records are still to be brought up to date. */
+export const StoreNeedsUpgrade: Story = {
+  name: "Store to be updated",
+  args: { shape: "store_needs_upgrade" },
+};
 export const WritesNotSettled: Story = {
   name: "Writes not settled",
   args: { shape: "unknown" },
@@ -80,6 +88,15 @@ export const SignedOut: Story = { args: { signedOut: true } };
 export const AllPeriods: Story = {
   name: "Every period",
   args: { period: null },
+};
+/** "All periods" sorted by amount: an order no index keeps, so the ledger
+ * answers it a period at a time and the page asks for one. */
+export const AllPeriodsNeedsPeriod: Story = {
+  name: "Every period, sorted by amount",
+  args: {
+    period: null,
+    movements: { sort: { key: "amount", direction: "desc" } },
+  },
 };
 export const Comfortable: Story = {
   args: { view: { density: "comfortable" } },

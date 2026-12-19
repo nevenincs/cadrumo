@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHomeTab } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 // The packaged window's audit of the rail pages, measured the same way in the
@@ -637,7 +638,12 @@ for (const size of SIZES) {
     page: target,
   }) => {
     await open(target, size, "aeat-sync");
-    await openRailPage(target, "aeat-sync", "section.aeat-sync-page");
+    await openHomeTab(target, "aeat_sync");
+    await expect(
+      target.locator("section.aeat-sync-page").first(),
+    ).toBeVisible();
+    // The page settles (its read, its first layout) before it is measured.
+    await target.waitForTimeout(700);
     await measureAndJudge(target, {
       page: "aeat-sync",
       size,
@@ -665,7 +671,16 @@ for (const size of SIZES) {
     page: target,
   }) => {
     await open(target, size, "ledger");
-    for (const [id, root] of PAGES) await openRailPage(target, id, root);
+    for (const [id, root] of PAGES) {
+      if (id !== "aeat-sync") {
+        await openRailPage(target, id, root);
+        continue;
+      }
+      // AEAT sync is a tab of Home, so Home, on its calendar, is visited first.
+      await openHomeTab(target, "aeat_sync");
+      await expect(target.locator(root).first()).toBeVisible();
+      await target.waitForTimeout(700);
+    }
     const at = sizeName(size);
     const now = async () => shownPage(await target.evaluate(pageNow));
     expect
@@ -702,8 +717,12 @@ for (const size of SIZES) {
         .soft(after, `${at}: after ${how}, the page shown`)
         .toEqual(expected);
     };
-    await step("Alt+ArrowLeft", () => chord("ArrowLeft"), ["profile"]);
-    await step("Alt+ArrowLeft again", () => chord("ArrowLeft"), ["ledger"]);
+    // The Home visit, on its calendar, is none of the three measured pages.
+    await step("Alt+ArrowLeft", () => chord("ArrowLeft"), []);
+    await step("Alt+ArrowLeft again", () => chord("ArrowLeft"), ["profile"]);
+    await step("Alt+ArrowLeft a third time", () => chord("ArrowLeft"), [
+      "ledger",
+    ]);
     await step("Alt+ArrowRight", () => chord("ArrowRight"), ["profile"]);
     await step("pointer back button", () => side(3), ["ledger"]);
     await step("pointer forward button", () => side(4), ["profile"]);

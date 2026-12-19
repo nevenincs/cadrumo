@@ -103,7 +103,8 @@ const ALL_PANES = (preference: PanePreference) =>
   );
 
 const meta: Meta = {
-  title: "Modelo/Workspace",
+  title: "Pages/Declarations/Workspace/Page",
+  id: "modelo-workspace",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

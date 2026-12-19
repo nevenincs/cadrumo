@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { scenarioOnly, send, settled, toolRow } from "../support/agent";
 import { servedLocalLanes } from "../support/servedLocalLanes";
 import { label } from "../support/strings";
+import { getCensus } from "../support/userProfilePage";
 
 // Component setup through the one provisioning panel: one row per element
 // the host reports -- the browser, and the local AI as a dropdown holding
@@ -1087,12 +1088,13 @@ test("a Censo pull that stops for the missing browser opens the panel, each pull
     name: label("desktop.profile.censo.band"),
     exact: true,
   });
-  const pull = band.getByRole("button", {
-    name: label("desktop.profile.censo.pull"),
-    exact: true,
+  // The run has not reached its census item, so each pull is the one the
+  // page's own start begins.
+  await target.evaluate(() => {
+    window.__scenarioCenso!.begin = () => undefined;
   });
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    await pull.click();
+    await getCensus(target);
     await expect(browserRow(target)).toBeVisible();
     await closePanel(target);
     // The band still says the pull failed, beside the panel it raised.

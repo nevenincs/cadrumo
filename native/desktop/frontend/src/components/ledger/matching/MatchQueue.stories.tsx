@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
+  STORY_PERIOD,
   STORY_READER,
   useLedgerPort,
   useLedgerRead,
@@ -26,6 +27,7 @@ function Queue({ shape, locale }: { shape?: LedgerShape; locale: string }) {
         shown
         rows={read.rows}
         generation={read.generation}
+        period={STORY_PERIOD}
         stage={stage}
         onStage={onStage}
         onChoose={noop}
@@ -36,7 +38,8 @@ function Queue({ shape, locale }: { shape?: LedgerShape; locale: string }) {
 }
 
 const meta: Meta<typeof Queue> = {
-  title: "Ledger/Matching",
+  title: "Pages/Ledger/Matching",
+  id: "ledger-matching",
   component: Queue,
   render: (args, { globals }) => (
     <Queue {...args} locale={String(globals.locale ?? "en")} />

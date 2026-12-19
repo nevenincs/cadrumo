@@ -12,7 +12,11 @@ import type {
 import type { FileToken, LedgerDecision } from "./ledger";
 import type { LedgerClassifyM210Options } from "./ledgerMovementContract";
 import { fieldsDroppedBy } from "./ledgerClassifications";
-import { isTransactionPrefix, sameDecimal } from "./ledgerGrammar";
+import {
+  isTransactionPrefix,
+  sameDecimal,
+  type LedgerPeriod,
+} from "./ledgerGrammar";
 import type { LedgerTransactionReviewProjection } from "./ledgerReadContract";
 
 /** Every movement field the page can stage a change to. */
@@ -197,10 +201,13 @@ export type StagedAction =
        * on every movement still to classify, and with `reaffirm` on those
        * a rule classified too. The rules decide at the apply; the
        * movements its dry run named are kept for showing it and for
-       * checking it against staged classifications only. */
+       * checking it against staged classifications only. `period` is the
+       * period the dry run covered, which the apply covers too; null tries
+       * every movement still to classify, and never goes with `reaffirm`. */
       id: string;
       kind: "rule_apply";
       reaffirm: boolean;
+      period: LedgerPeriod | null;
       transactionIds: string[];
     };
 export type StagedActionKind = StagedAction["kind"];

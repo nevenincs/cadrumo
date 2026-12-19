@@ -9,6 +9,7 @@ import type { LedgerPort } from "../../../shell/ledger";
 import { inLanguage } from "../../../shell/ledgerLanguage";
 import type { ActivityAssetListProjection } from "../../../shell/ledgerActivityAssetReadContract";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { RightPanel } from "../inspector/RightPanel";
 import { setupCall, type SetupCall } from "../setup/setupModel";
 import { CallLine, Reading } from "../setup/SetupParts";
@@ -256,13 +257,15 @@ export function FixedAssetsPane({
           </span>
         </div>
         {added && (
-          <Alert
-            tone="success"
-            icon={<Icon name="check" />}
-            className="ledger-asset-added"
-          >
-            {t("desktop.ledger.assets.write.element_added")}
-          </Alert>
+          <SidePaneNotices>
+            <Alert
+              tone="success"
+              icon={<Icon name="check" />}
+              className="ledger-asset-added"
+            >
+              {t("desktop.ledger.assets.write.element_added")}
+            </Alert>
+          </SidePaneNotices>
         )}
         {!onElement && <div key={asked}>{form()}</div>}
         {body()}

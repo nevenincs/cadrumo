@@ -2,9 +2,11 @@ import { openPanelTab, panelToggle } from "../support/panel";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { openCalendar, openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { list, rulesIncomplete } from "../support/scenarioModelo";
+import { pullToReview } from "../support/userProfilePage";
 
 // An automated accessibility audit of each major surface, in both schemes.
 // It finds what a rule engine can find: names, roles, relationships and
@@ -84,16 +86,7 @@ const SURFACES: {
           exact: true,
         })
         .click();
-      await target
-        .getByRole("region", {
-          name: label("desktop.profile.censo.band"),
-          exact: true,
-        })
-        .getByRole("button", {
-          name: label("desktop.profile.censo.pull"),
-          exact: true,
-        })
-        .click();
+      await pullToReview(target);
       await expect(target.locator(".user-profile-page")).toContainText(
         "Calle Nueva 1",
       );
@@ -324,10 +317,7 @@ const SURFACES: {
     name: "the filing calendar",
     scenario: "signed-in",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       await expect(
         target
           .getByRole("region", { name: label("desktop.calendar.title") })
@@ -341,10 +331,7 @@ const SURFACES: {
     scenario: "signed-in",
     extra: "&calendar=busy",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       const page = target.getByRole("region", {
         name: label("desktop.calendar.title"),
       });
@@ -362,10 +349,7 @@ const SURFACES: {
     scenario: "signed-in",
     reach: async (target) => {
       await target.setViewportSize({ width: 720, height: 900 });
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       const page = target.getByRole("region", {
         name: label("desktop.calendar.title"),
       });
@@ -379,10 +363,7 @@ const SURFACES: {
     name: "the filing calendar maximized, months and list, one chosen",
     scenario: "signed-in",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       // Maximized from its pane's own header.
       await target
         .locator('[data-dock-header="docs"]')
@@ -404,30 +385,23 @@ const SURFACES: {
     },
   },
   {
-    name: "the filing calendar, signed out",
+    name: "Home, signed out",
     scenario: "signed-out",
     reach: async (target) => {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
-      await expect(
-        target.getByRole("region", { name: label("desktop.calendar.title") }),
-      ).toContainText(label("desktop.calendar.signed_out"));
+      await expect(await openWithheldHome(target)).toContainText(
+        label("desktop.home.signed_out"),
+      );
     },
   },
   {
-    name: "the account menu and the calendar with a locked profile",
+    name: "the account menu and Home with a locked profile",
     scenario: "profile-locked",
     reach: async (target) => {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openWithheldHome(target);
       await target
         .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
         .click();
@@ -440,10 +414,7 @@ const SURFACES: {
     name: "a calendar that could not be read, and messages not known",
     scenario: "views-refused",
     reach: async (target) => {
-      await target
-        .getByRole("navigation", { name: label("desktop.rail.label") })
-        .getByRole("button", { name: label("desktop.calendar.title") })
-        .click();
+      await openCalendar(target);
       await expect(
         target
           .getByRole("region", { name: label("desktop.calendar.title") })
@@ -466,6 +437,7 @@ const SURFACES: {
       await expect(target.locator(".sign-in")).toBeVisible();
       await target.keyboard.press("Escape");
       await openPanelTab(target, "logs");
+      await target.locator(".log-source-chip").click();
       await expect(target.locator(".source-banner")).toBeVisible();
     },
   },

@@ -6,7 +6,8 @@ import { currencyName } from "@/shared/codeNames";
 const CODES = ["EUR", "GBP", "USD", "CHF", "HUF"];
 
 const meta = {
-  title: "Editors/Currency",
+  title: "Components/Editors/Currency",
+  id: "editors-currency",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

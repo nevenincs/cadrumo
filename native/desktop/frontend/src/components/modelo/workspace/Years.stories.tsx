@@ -132,7 +132,8 @@ function ByYear({ locale, view }: { locale: OutputLanguage; view: View }) {
 }
 
 const meta: Meta = {
-  title: "Modelo/Supported years",
+  title: "Pages/Declarations/Supported years",
+  id: "modelo-supported-years",
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;

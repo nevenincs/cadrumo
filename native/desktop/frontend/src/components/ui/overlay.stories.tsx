@@ -25,7 +25,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
-const meta = { title: "Primitives/Overlays and navigation" } satisfies Meta;
+const meta = {
+  title: "Components/Primitives/Overlays and navigation",
+  id: "primitives-overlays-and-navigation",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

@@ -79,7 +79,8 @@ function Tiles({ removable, locale }: { removable: boolean; locale: string }) {
 }
 
 const meta = {
-  title: "Shell/Agent/Attachment tile",
+  title: "Components/Agent/Attachment tile",
+  id: "shell-agent-attachment-tile",
   parameters: {
     surface: "card",
     docs: { description: { component: APPEARANCE_NOTE } },

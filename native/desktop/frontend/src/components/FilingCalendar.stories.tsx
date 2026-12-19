@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef } from "react";
+import { HomeFrame } from "@/dev/catalogue/HomeFrame";
 import { accountFixture, refused, SIGNED_OUT } from "@/dev/fixtures/account";
 import {
   AHEAD_CALENDAR,
@@ -23,7 +24,6 @@ import type { CalendarState } from "../shell/calendar";
 import type { UserProfile } from "../shell/userProfile";
 import { useStrings } from "../shell/strings";
 import { FilingCalendarView, type CalendarMemory } from "./FilingCalendar";
-import { PaneHeader } from "./PaneHeader";
 import { SignedOut } from "./SignIn";
 import { fixtureDay, fixtureMonth } from "@/dev/fixtureDates";
 
@@ -31,12 +31,16 @@ import { fixtureDay, fixtureMonth } from "@/dev/fixtureDates";
 // product's own shape. The toolbar's language also sets how dates are
 // written and the day a week begins on. A page as wide as the window shows
 // the months and the list together; one as wide as a pane shows one of them.
+// The list is an agenda: from today, what is ahead, then what is past, the
+// most recent first. The calendar is Home's tab and is drawn there, so its
+// warnings and notes go to Home's status pane, never above the months.
 const noop = () => undefined;
 
 type Args = {
   state: CalendarState;
   refreshing?: boolean;
-  /** As wide as a pane beside another, where one face is shown at a time. */
+  /** Home as narrow as a pane beside another, where one face is shown at a
+   * time. */
   pane?: boolean;
   /** The face such a pane shows first. */
   view?: "months" | "list";
@@ -74,51 +78,46 @@ function Page({
   const t = useStrings();
   const memory = useRef<CalendarMemory>(left ?? {});
   return (
-    <div
-      className={
-        pane
-          ? "flex h-dvh w-full max-w-2xl flex-col border-r bg-background"
-          : "flex h-dvh flex-col bg-background"
+    <HomeFrame
+      tab="calendar"
+      language={locale}
+      narrow={pane}
+      content={
+        <FilingCalendarView
+          state={state}
+          profile={
+            (profiles[locale as keyof typeof profiles] ??
+              profiles.en) as UserProfile
+          }
+          onNavigate={noop}
+          locale={locale}
+          refreshing={refreshing}
+          defaultView={view}
+          memory={memory}
+          // The fixture's day, so the catalogue reads the same on any day.
+          today={today ?? FIXTURE_TODAY}
+          withheld={
+            phase && (
+              <SignedOut
+                account={ACCOUNTS[phase]}
+                lead={t("desktop.calendar.signed_out")}
+                quiet
+                onSignIn={noop}
+              />
+            )
+          }
+          onRefresh={noop}
+          onOpen={noop}
+        />
       }
-    >
-      <PaneHeader
-        title={t("desktop.calendar.title")}
-        controls={[]}
-        onToggleMaximize={noop}
-      />
-      <FilingCalendarView
-        state={state}
-        profile={
-          (profiles[locale as keyof typeof profiles] ??
-            profiles.en) as UserProfile
-        }
-        onNavigate={noop}
-        locale={locale}
-        refreshing={refreshing}
-        defaultView={view}
-        memory={memory}
-        // The fixture's day, so the catalogue reads the same on any day.
-        today={today ?? FIXTURE_TODAY}
-        withheld={
-          phase && (
-            <SignedOut
-              account={ACCOUNTS[phase]}
-              lead={t("desktop.calendar.signed_out")}
-              quiet
-              onSignIn={noop}
-            />
-          )
-        }
-        onRefresh={noop}
-        onOpen={noop}
-      />
-    </div>
+    />
   );
 }
 
 const meta = {
-  title: "Shell/Filing calendar",
-  parameters: { fill: true },
+  title: "Pages/Home/Calendar",
+  id: "shell-filing-calendar",
+  parameters: { fill: true, layout: "fullscreen" },
   args: { state: { kind: "ready", calendar: FIXTURE_CALENDAR } },
   // The catalogue's language is the calendar's: its dates, its week's first
   // day and its words for distance, as well as its strings.

@@ -13,6 +13,7 @@ import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import type { Readiness } from "../../../shell/ledgerWindow";
 import { usePagePause, WritePauseContext } from "../WritePause";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { AccountsPane } from "./AccountsPane";
 import { CapitalGoodsPane } from "./CapitalGoodsPane";
 import { CounterpartiesPane } from "./CounterpartiesPane";
@@ -34,7 +35,8 @@ const noop = () => undefined;
 
 type Args = {
   shape?: LedgerShape;
-  period?: LedgerPeriod;
+  /** The page's period; null is its "All periods" choice. */
+  period?: LedgerPeriod | null;
   locale: string;
 };
 
@@ -80,7 +82,8 @@ function Setup({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Setup",
+  title: "Pages/Ledger/Setup",
+  id: "ledger-setup",
   render: (args, { globals }) => (
     <Setup {...args} locale={String(globals.locale ?? "en")}>
       {(props) => (
@@ -90,6 +93,13 @@ const meta: Meta<Args> = {
   ),
   args: { locale: "en" },
   argTypes: { locale: { table: { disable: true } } },
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
   parameters: { fill: true, layout: "fullscreen" },
 };
 export default meta;
@@ -128,6 +138,12 @@ const rules = (area: RulesArea, extra: Partial<Story> = {}): Story =>
   );
 
 export const Rules: Story = rules("rules");
+/** On "All periods": a run classifies what is open, and re-checking what
+ * rules already classified waits for a period. */
+export const RulesAllPeriods: Story = rules("rules", {
+  name: "Rules, on all periods",
+  args: { period: null },
+});
 export const RulesEmpty: Story = rules("rules", {
   name: "Rules, none yet",
   args: { shape: "empty" },
@@ -240,6 +256,35 @@ export const Health: Story = pane((props, read) => (
   <HealthWith {...props} readiness={read.readiness} />
 ));
 
+/** A check of the page's period, run. */
+export const HealthChecked: Story = pane(
+  (props, read) => <HealthWith {...props} readiness={read.readiness} />,
+  {
+    name: "Health, checked for the period",
+    play: ({ canvasElement }) => press(".ledger-health-check")(canvasElement),
+  },
+);
+/** The check asked for every period, as an explicit choice. */
+export const HealthEveryPeriod: Story = pane(
+  (props, read) => <HealthWith {...props} readiness={read.readiness} />,
+  {
+    name: "Health, checked for every period",
+    play: async ({ canvasElement }) => {
+      await press("#ledger-health-every-period")(canvasElement);
+      await press(".ledger-health-check")(canvasElement);
+    },
+  },
+);
+/** A profile whose stored records still need bringing up to date. */
+export const HealthStoreNeedsUpgrade: Story = pane(
+  (props, read) => <HealthWith {...props} readiness={read.readiness} />,
+  {
+    name: "Health, store to be updated",
+    args: { shape: "store_needs_upgrade" },
+    play: ({ canvasElement }) => press(".ledger-health-check")(canvasElement),
+  },
+);
+
 function HealthWith(props: SetupProps & { readiness: Readiness }) {
   return (
     <HealthSection
@@ -279,6 +324,7 @@ function Rule({ target, locale }: RuleArgs & { locale: string }) {
       reader={STORY_READER}
       target={chosen}
       rows={read.rows}
+      period={STORY_PERIOD}
       onStage={onStage}
       onSaved={noop}
       onClose={noop}

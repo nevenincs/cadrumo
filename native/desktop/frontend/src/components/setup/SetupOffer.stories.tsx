@@ -42,7 +42,8 @@ function OfferedContent() {
 type Args = { shape: SetupShape; action: string };
 
 const meta = {
-  title: "Shell/Setup offer",
+  title: "Components/Setup/Setup offer",
+  id: "shell-setup-offer",
   args: { shape: "ready", action: "operator.provision.local_ai" },
   render: (args: Args) => <Screen {...args} />,
 } satisfies Meta<Args>;

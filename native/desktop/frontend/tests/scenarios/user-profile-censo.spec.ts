@@ -1,7 +1,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { profileStated } from "../support/profileFixture";
-import { open, band, row, save, aeatEditor } from "../support/userProfilePage";
+import {
+  open,
+  band,
+  row,
+  save,
+  aeatEditor,
+  expectCensusAsked,
+  getCensus,
+  pullToReview,
+} from "../support/userProfilePage";
 
 // The profile page's Censo review: prerequisites, approval before save, uncertain starts and late readiness.
 
@@ -15,7 +25,9 @@ test("Censo checks saved prerequisites and sets up the missing identity in the o
   );
   await expect(
     region.getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
       exact: true,
     }),
   ).toHaveCount(0);
@@ -46,18 +58,28 @@ test("Censo checks saved prerequisites and sets up the missing identity in the o
   expect(await page.evaluate(() => window.__scenarioCenso!.starts())).toBe(0);
 });
 
+test("the band's button opens the one AEAT sync panel with the census chosen", async ({
+  page,
+}) => {
+  await open(page, "censo-ready");
+  await band(page)
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
+      exact: true,
+    })
+    .click();
+  await expectCensusAsked(page);
+});
+
 test("a Censo review is shown on the details it changes and saves only after approval", async ({
   page,
 }) => {
   const profile = await open(page, "censo-ready");
   const started = Date.now();
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   await expect(
     region.getByRole("button", {
       name: label("desktop.profile.censo.review_count", { count: 10 }),
@@ -102,7 +124,9 @@ test("a Censo review is shown on the details it changes and saves only after app
     .click();
   await expect(
     region.getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
       exact: true,
     }),
   ).toBeEnabled();
@@ -112,10 +136,12 @@ test("an uncertain Censo start is not silently retried", async ({ page }) => {
   await open(page, "censo-uncertain");
   const region = band(page);
   const pull = region.getByRole("button", {
-    name: label("desktop.profile.censo.pull"),
+    name: label("desktop.aeat_sync.get_area", {
+      area: label("desktop.aeat_sync.area.census.name"),
+    }),
     exact: true,
   });
-  await pull.click();
+  await getCensus(page);
   await expect(region).toContainText(
     label("desktop.profile.censo.unknown_start"),
   );
@@ -137,12 +163,12 @@ test("an initially unknown status recovers the admitted operation", async ({
 }) => {
   await open(page, "censo-initial-unknown");
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  // The run has not reached its census item, so the pull is the one the
+  // page's own start begins.
+  await page.evaluate(() => {
+    window.__scenarioCenso!.begin = () => undefined;
+  });
+  await getCensus(page);
   await expect(region).toContainText(label("desktop.profile.censo.unknown"));
   await page.evaluate(() => window.__scenarioCenso!.releaseStatus());
   await expect(region).toContainText(
@@ -156,11 +182,12 @@ test("a late readiness check does not erase a profile refusal", async ({
 }) => {
   await open(page, "censo-refused");
   const region = band(page);
-  const pull = region.getByRole("button", {
-    name: label("desktop.profile.censo.pull"),
-    exact: true,
+  // The run has not reached its census item, so the pull is the one the
+  // page's own start begins.
+  await page.evaluate(() => {
+    window.__scenarioCenso!.begin = () => undefined;
   });
-  await pull.click();
+  await getCensus(page);
   await expect(region).toContainText(
     label("desktop.profile.censo.profile_mismatch"),
   );
@@ -171,14 +198,28 @@ test("a late readiness check does not erase a profile refusal", async ({
       exact: true,
     })
     .click();
-  await pull.click();
+  // Asked again from the run's results, which still offer the review: the
+  // AEAT sync panel would wait on the held check before getting the census.
+  await page.locator('[data-rail="messages"]').click();
+  await page
+    .getByTestId("aeat-sync-results")
+    .locator('[data-area="census"]')
+    .getByRole("button", {
+      name: label("desktop.aeat_sync.results.census_review"),
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".user-profile-page")).toBeVisible();
   await expect(region).toContainText(
     label("desktop.profile.censo.profile_mismatch"),
+  );
+  const checks = await page.evaluate(() =>
+    window.__scenarioCenso!.readinessChecks(),
   );
   await page.evaluate(() => window.__scenarioCenso!.releaseReadiness());
   await expect
     .poll(() => page.evaluate(() => window.__scenarioCenso!.readinessChecks()))
-    .toBe(2);
+    .toBeGreaterThan(checks);
   await expect(region).toContainText(
     label("desktop.profile.censo.profile_mismatch"),
   );
@@ -191,18 +232,18 @@ test("the profile page reads a pull it was left from before it offers another", 
   await open(page, "censo-ready");
   const region = band(page);
   const pull = region.getByRole("button", {
-    name: label("desktop.profile.censo.pull"),
+    name: label("desktop.aeat_sync.get_area", {
+      area: label("desktop.aeat_sync.area.census.name"),
+    }),
     exact: true,
   });
   const review = region.getByRole("button", {
     name: label("desktop.profile.censo.review_count", { count: 10 }),
   });
-  await pull.click();
+  await pullToReview(page);
   await expect(review).toBeVisible();
   const rail = page.locator(".rail");
-  await rail
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .click();
+  await openCalendar(page);
   await page
     .getByRole("button", { name: label("desktop.navigation.leave.discard") })
     .click();
@@ -227,12 +268,7 @@ test("discarding Censo changes does not write profile data", async ({
 }) => {
   await open(page, "censo-ready");
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   await region
     .getByRole("button", {
       name: label("desktop.profile.censo.reject"),
@@ -251,12 +287,7 @@ test("Censo progress notifications coalesce without starting another pull", asyn
 }) => {
   await open(page, "censo-ready");
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   await expect(page.locator(".user-profile-page")).toContainText(
     "Calle Nueva 1",
   );
@@ -282,12 +313,7 @@ test("the Censo review lists every proposed value beside the profile's and saves
 }) => {
   await open(page, "censo-ready");
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   await region
     .getByRole("button", {
       name: label("desktop.profile.censo.review_count", { count: 10 }),
@@ -358,12 +384,7 @@ test("the Censo review lists every proposed value beside the profile's and saves
 async function openReview(page: Page) {
   const profile = await open(page, "censo-ready");
   const region = band(page);
-  await region
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   await region
     .getByRole("button", {
       name: label("desktop.profile.censo.review_count", { count: 10 }),

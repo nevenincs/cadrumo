@@ -19,6 +19,7 @@ import type {
   ProfileCompanionPort,
 } from "../../shell/profileHousehold";
 import { useStrings } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import type { ProfileChange, UserProfilePort } from "../../shell/userProfile";
 import {
   addition,
@@ -661,14 +662,18 @@ export function Household({
           {t("desktop.profile.household.lead")}
         </p>
         {notice?.kind === "saved" && (
-          <Alert tone="success" icon={<Icon name="check" />}>
-            {t("desktop.profile.household.saved")}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="success" icon={<Icon name="check" />}>
+              {t("desktop.profile.household.saved")}
+            </Alert>
+          </SidePaneNotices>
         )}
         {failure && !open && (
-          <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
-            <span data-household-failure="">{wordsOf(failure, t)}</span>
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
+              <span data-household-failure="">{wordsOf(failure, t)}</span>
+            </Alert>
+          </SidePaneNotices>
         )}
         {unsettled && (
           <div>

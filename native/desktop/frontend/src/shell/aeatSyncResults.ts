@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { AeatSyncAreaId } from "./aeatSync";
 import type { NotificationDocumentViewPublicResultV1 } from "./notificationDocumentContract";
 import type {
@@ -168,49 +168,92 @@ type State = {
 };
 const EMPTY: State = { data: null, loading: true, failed: false };
 
-/** The results for one profile and language. A new profile, language or port
- * drops what was read. */
+/** One profile's results in one language, as every reader of them sees it:
+ * the AEAT sync tab and Past filings read the same results, so a read one
+ * of them asks for is what both show. */
+type Shared = {
+  state: State;
+  /** The read whose answer stands; an older one settling is dropped. */
+  latest: number;
+  reading: boolean;
+  listeners: Set<() => void>;
+};
+
+const shared = new WeakMap<AeatSyncResultsPort, Map<string, Shared>>();
+
+function sharedResults(
+  port: AeatSyncResultsPort,
+  profile: string,
+  language: string,
+): Shared {
+  let ofPort = shared.get(port);
+  if (!ofPort) shared.set(port, (ofPort = new Map()));
+  const key = JSON.stringify([profile, language]);
+  let held = ofPort.get(key);
+  if (!held) {
+    held = { state: EMPTY, latest: 0, reading: false, listeners: new Set() };
+    ofPort.set(key, held);
+  }
+  return held;
+}
+
+function readShared(
+  held: Shared,
+  port: AeatSyncResultsPort,
+  profile: string,
+  language: string,
+) {
+  const mine = ++held.latest;
+  const update = (patch: Partial<State>) => {
+    held.state = { ...held.state, ...patch };
+    for (const listener of held.listeners) listener();
+  };
+  held.reading = true;
+  update({ loading: true });
+  port.results(profile, language).then(
+    (data) => {
+      if (mine !== held.latest) return;
+      held.reading = false;
+      update({ data, failed: false, loading: false });
+    },
+    () => {
+      if (mine !== held.latest) return;
+      held.reading = false;
+      update({ failed: true, loading: false });
+    },
+  );
+}
+
+/** The results for one profile and language, shared by every reader of
+ * them. Each reader that mounts reads them again unless a read is already
+ * going; what was read stays shown meanwhile. Another profile, language or
+ * port has results of its own. */
 export function useAeatSyncResults(
   port: AeatSyncResultsPort | undefined,
   profile: string | null,
   language: string,
 ) {
-  const identity = useMemo(
-    () => ({ port, profile, language }),
+  const held = useMemo(
+    () =>
+      port && profile !== null ? sharedResults(port, profile, language) : null,
     [port, profile, language],
   );
-  const [stored, setStored] = useState({ identity, state: EMPTY });
-  const control = useRef<(() => void) | null>(null);
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      if (!held) return () => undefined;
+      held.listeners.add(changed);
+      return () => void held.listeners.delete(changed);
+    },
+    [held],
+  );
+  const state = useSyncExternalStore(subscribe, () => held?.state ?? EMPTY);
   useEffect(() => {
-    control.current = null;
-    if (!port || profile === null) return;
-    let alive = true;
-    let latest = 0;
-    let state = EMPTY;
-    const update = (patch: Partial<State>) => {
-      if (!alive) return;
-      state = { ...state, ...patch };
-      setStored({ identity, state });
-    };
-    const read = async () => {
-      const mine = ++latest;
-      update({ loading: true });
-      try {
-        const data = await port.results(profile, language);
-        if (mine === latest) update({ data, failed: false, loading: false });
-      } catch {
-        if (mine === latest) update({ failed: true, loading: false });
-      }
-    };
-    control.current = () => void read();
-    void read();
-    return () => {
-      alive = false;
-      control.current = null;
-    };
-  }, [identity, port, profile, language]);
-  const refresh = useCallback(() => control.current?.(), []);
-  const state =
-    stored.identity === identity && profile !== null ? stored.state : EMPTY;
+    if (held && port && profile !== null && !held.reading)
+      readShared(held, port, profile, language);
+  }, [held, port, profile, language]);
+  const refresh = useCallback(() => {
+    if (held && port && profile !== null)
+      readShared(held, port, profile, language);
+  }, [held, port, profile, language]);
   return { ...state, refresh };
 }

@@ -32,7 +32,8 @@ function Screen({ account, create = false }: ScreenArgs) {
 }
 
 const meta = {
-  title: "Shell/Sign-in",
+  title: "Components/Shell/Sign-in",
+  id: "shell-sign-in",
   parameters: { fill: true },
   args: { account: controller() },
   render: (args: ScreenArgs) => <Screen {...args} />,

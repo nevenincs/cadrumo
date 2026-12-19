@@ -120,6 +120,9 @@ const OTHER_PROFILES = ["Ana Soler Vidal", "Taller Ribera, S.L."];
 const ODD_PROFILE = "Rebajas 50%";
 
 export type ScenarioHostOptions = {
+  /** Why the host reloaded the window, where the page's address does not
+   * say (`?webview_recovery=`). */
+  webviewRecovery?: "reloaded" | "failed" | null;
   /** The documentation fixture the environment reports, or null for none. */
   docs: { origin: string; languages: DocsLanguage[] } | null;
   /** The output language the environment reports. */
@@ -1090,9 +1093,15 @@ export function scenarioHost(
           aeatSync: aeatSyncFixture(
             scenario.aeatSync ?? "mixed",
             say,
-            () => aeatSyncRun.begin(aeatUpdate.run ?? "done"),
+            (areas) => {
+              // The run's census item begins the same pull the profile page
+              // follows, at the host and without this window asking.
+              if (areas.includes("census")) window.__scenarioCenso?.begin();
+              aeatSyncRun.begin(aeatUpdate.run ?? "done");
+            },
             () =>
               aeatSyncRun.begin(aeatUpdate.wholeRun ?? "whole_history_partial"),
+            userProfile.profileId,
           ),
           aeatSyncRun,
           aeatSyncResults: aeatSyncResultsFixture(
@@ -1202,7 +1211,9 @@ export function scenarioHost(
         "webview_recovery",
       );
       return Promise.resolve(
-        recovery === "reloaded" || recovery === "failed" ? recovery : null,
+        recovery === "reloaded" || recovery === "failed"
+          ? recovery
+          : (options.webviewRecovery ?? null),
       );
     },
 

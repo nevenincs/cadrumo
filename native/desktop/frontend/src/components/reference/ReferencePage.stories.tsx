@@ -31,7 +31,8 @@ function Page({ state }: { state: ReferenceState }) {
 }
 
 const meta: Meta<typeof Page> = {
-  title: "Reference/Page",
+  title: "Pages/Reference/Page",
+  id: "reference-page",
   component: Page,
   parameters: { fill: true, layout: "fullscreen" },
 };

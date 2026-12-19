@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { ModeloFormAddressV1 } from "../../../shell/modeloContract/modeloEditWork";
 
 import type { PublicModeloFormField } from "../../../shell/modeloContract/modeloWorkForm";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useStrings } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
 import { BoxLabel } from "./BoxLabel";
@@ -265,9 +266,11 @@ export function TaxationComparison({
           data-comparison-refusal={read.refusal ?? ""}
           className="flex flex-col gap-3"
         >
-          <Alert tone="warning" icon={<Icon name="alert" />}>
-            {read.words ?? t("desktop.modelo.compare.taxation.refused")}
-          </Alert>
+          <SidePaneNotices>
+            <Alert tone="warning" icon={<Icon name="alert" />}>
+              {read.words ?? t("desktop.modelo.compare.taxation.refused")}
+            </Alert>
+          </SidePaneNotices>
           {read.boxes.length > 0 && (
             <NamedBoxes boxes={read.boxes} fieldAt={fieldAt} onGo={onGo} />
           )}
@@ -287,9 +290,11 @@ export function TaxationComparison({
         </div>
       )}
       {read.phase === "failed" && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.modelo.compare.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.modelo.compare.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {read.phase === "ready" && (
         <Result projection={read.projection} locale={locale} />

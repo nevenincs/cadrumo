@@ -24,6 +24,7 @@ import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { useFocusTarget } from "../../../shell/navigation/hooks";
 import { useStrings, type Translate } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { formatDay } from "../../../shared/dateFormats";
 import { formatAmount } from "../../../shared/numbers";
 import { RowRevealNotice, useRowReveal, type LinkedRow } from "../RowReveal";
@@ -695,35 +696,37 @@ export function InvoicesSection({
         missing={t("desktop.ledger.reveal.invoice_missing")}
       />
       {outside && (
-        <div className="ledger-reveal-notice flex flex-wrap items-center gap-2">
-          <Alert
-            tone="warning"
-            icon={<Icon name="alert" />}
-            className="flex-1 ledger-invoice-outside-period"
-          >
-            {t("desktop.ledger.invoices.outside_period", {
-              number: outside.number,
-              period: periodText(t, locale, outside.to),
-            })}
-          </Alert>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ledger-invoice-outside-go"
-            onClick={() => {
-              onPeriod?.(outside.to);
-              setLanding(outside.id);
-              setOutside(null);
-            }}
-          >
-            {t("desktop.ledger.invoices.outside_period_go", {
-              period: periodText(t, locale, outside.to),
-            })}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setOutside(null)}>
-            {t("desktop.ledger.reveal.dismiss")}
-          </Button>
-        </div>
+        <SidePaneNotices>
+          <div className="ledger-reveal-notice flex flex-wrap items-center gap-2">
+            <Alert
+              tone="warning"
+              icon={<Icon name="alert" />}
+              className="flex-1 ledger-invoice-outside-period"
+            >
+              {t("desktop.ledger.invoices.outside_period", {
+                number: outside.number,
+                period: periodText(t, locale, outside.to),
+              })}
+            </Alert>
+            <Button
+              variant="outline"
+              size="sm"
+              className="ledger-invoice-outside-go"
+              onClick={() => {
+                onPeriod?.(outside.to);
+                setLanding(outside.id);
+                setOutside(null);
+              }}
+            >
+              {t("desktop.ledger.invoices.outside_period_go", {
+                period: periodText(t, locale, outside.to),
+              })}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setOutside(null)}>
+              {t("desktop.ledger.reveal.dismiss")}
+            </Button>
+          </div>
+        </SidePaneNotices>
       )}
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       {editor && invoices !== null && (

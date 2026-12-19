@@ -135,7 +135,8 @@ function Column({
 }
 
 const meta = {
-  title: "Shell/Agent/Agent column",
+  title: "Components/Agent/Agent column",
+  id: "shell-agent-agent-column",
   parameters: {
     fill: true,
     docs: { description: { component: APPEARANCE_NOTE } },

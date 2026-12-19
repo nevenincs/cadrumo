@@ -218,7 +218,6 @@ const PAGE_ROOT: Record<WindowPage, string> = {
   home: ".home-page",
   calendar: ".calendar-page",
   ledger: ".ledger-page",
-  withholding: ".withholding-page",
   reference: ".reference-page",
   operations: ".operations-page",
   declarations: ".declarations-page",

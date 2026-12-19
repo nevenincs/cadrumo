@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatDay } from "../../shared/dateFormats";
@@ -47,81 +46,81 @@ function Row({
   return (
     <li
       data-read={row.read}
-      className="flex items-start gap-2 border-t py-2 first:border-t-0"
+      className="flex flex-col gap-1 border-t py-2 first:border-t-0"
     >
-      <Icon
-        name={row.read ? "eye" : "mail"}
-        size="sm"
-        className="mt-0.5 shrink-0 text-muted-foreground"
-      />
-      <span className="min-w-0 flex-1">
-        <span
-          className={
-            row.read
-              ? "block text-base text-foreground"
-              : "block text-base font-semibold text-foreground"
-          }
-        >
-          {row.subject}
-        </span>
-        <span className="block text-sm text-muted-foreground">{received}</span>
-        {readOn && (
-          <span className="block text-sm text-muted-foreground">
-            {t("desktop.aeat_sync.results.notifications.read_on", {
-              date: readOn,
-            })}
+      <div className="flex items-start gap-2">
+        <Icon
+          name={row.read ? "eye" : "mail"}
+          size="sm"
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 flex-1">
+          <span
+            className={
+              row.read
+                ? "block text-base text-foreground"
+                : "block text-base font-semibold text-foreground"
+            }
+          >
+            {row.subject}
           </span>
-        )}
-        {door && documents && (
-          <>
-            <Button
-              size="xs"
-              variant="ghost"
-              className="notification-document-open mt-1"
-              aria-expanded={open}
-              aria-controls={open ? panel : undefined}
-              onClick={() => setOpen((was) => !was)}
-            >
-              <Icon name="page" size="xs" />
-              {t(
-                open
-                  ? "desktop.aeat_sync.results.notifications.document.close"
-                  : "desktop.aeat_sync.results.notifications.document.open",
-              )}
-            </Button>
-            {open && (
-              <div id={panel}>
-                <NotificationDocument
-                  port={door}
-                  profile={documents.profile}
-                  document={door.document}
-                  language={language}
-                  blocked={documents.blocked}
-                />
-              </div>
+          <span className="block text-sm text-muted-foreground">
+            {received}
+            {readOn && (
+              <>
+                {" · "}
+                {t("desktop.aeat_sync.results.notifications.read_on", {
+                  date: readOn,
+                })}
+              </>
             )}
-          </>
+          </span>
+        </span>
+        {door && documents && (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="notification-document-open shrink-0"
+            aria-expanded={open}
+            aria-controls={open ? panel : undefined}
+            onClick={() => setOpen((was) => !was)}
+          >
+            <Icon name="page" size="xs" />
+            {t(
+              open
+                ? "desktop.aeat_sync.results.notifications.document.close"
+                : "desktop.aeat_sync.results.notifications.document.open",
+            )}
+          </Button>
         )}
-      </span>
+      </div>
+      {door && documents && open && (
+        <div id={panel} className="pl-6">
+          <NotificationDocument
+            port={door}
+            profile={documents.profile}
+            document={door.document}
+            language={language}
+            blocked={documents.blocked}
+          />
+        </div>
+      )}
     </li>
   );
 }
 
 /**
  * The notifications AEAT lists, unread first. An unread one is only listed:
- * its document can be opened once it has been read at AEAT, and opening it
- * there can count as receiving it, so the person goes to AEAT to decide. A
- * read one opens its document here.
+ * its document can be opened here once it has been read at AEAT. A read one
+ * opens its document here.
  */
 export function NotificationResults({
   rows,
   language,
-  onOpenAeat,
   documents = null,
 }: {
   rows: readonly NotificationRow[];
   language: string;
-  onOpenAeat(): void;
   documents?: Documents | null;
 }) {
   const t = useStrings();
@@ -135,17 +134,6 @@ export function NotificationResults({
     );
   return (
     <div className="flex flex-col gap-3">
-      {unread.length > 0 && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.aeat_sync.results.notifications.warning")}
-          <span>
-            <Button size="xs" variant="outline" onClick={onOpenAeat}>
-              <Icon name="external" size="xs" />
-              {t("desktop.aeat_sync.results.notifications.open")}
-            </Button>
-          </span>
-        </Alert>
-      )}
       {[
         { id: "unread", list: unread },
         { id: "read", list: read },

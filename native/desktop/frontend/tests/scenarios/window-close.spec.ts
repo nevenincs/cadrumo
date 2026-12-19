@@ -4,6 +4,7 @@ import { showLedgerColumn } from "../support/ledgerPage";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { label } from "../support/strings";
 import { windowToast } from "../support/toast";
+import { pullToReview } from "../support/userProfilePage";
 
 // The window's close raised by the system (its own close, Alt+F4), played on
 // the scenario host's window port, which holds a close as the native host
@@ -196,12 +197,7 @@ test("a close while a Censo answer is in flight asks rather than refuses", async
     name: label("desktop.profile.censo.band"),
     exact: true,
   });
-  await band
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   const apply = band.getByRole("button", {
     name: label("desktop.profile.censo.apply"),
     exact: true,

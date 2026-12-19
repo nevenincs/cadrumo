@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar } from "../support/scenarioRail";
 
 // The documentation pane: its origin and bridge, navigation controls, search, language and the palette's section.
 
@@ -75,7 +75,7 @@ test("the documentation pane offers visible Back and Forward controls", async ({
   await expect(back).toBeEnabled();
   await expect(forward).toBeDisabled();
 
-  await calendarButton(target).click();
+  await openCalendar(target);
   await expect(back).toHaveCount(0);
   await expect(forward).toHaveCount(0);
 });

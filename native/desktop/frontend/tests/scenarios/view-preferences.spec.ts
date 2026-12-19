@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { seedLayout } from "../support/layout";
 import { openLogFilters, openPanelTab, panelToggle } from "../support/panel";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import type { LogLevel } from "../../src/ipc/contract";
 
@@ -9,8 +10,6 @@ const open = (page: Page, logLevel: LogLevel = "INFO") =>
   page.goto(
     `/scenarios.html?scenario=user-profile&latency=0&bar=off&logLevel=${logLevel}`,
   );
-const rail = (page: Page, key: string) =>
-  page.locator(".rail").getByRole("button", { name: label(key), exact: true });
 const profileHeader = (page: Page) => page.locator('[data-dock-header="docs"]');
 const saved = (page: Page) =>
   page.evaluate(
@@ -239,7 +238,7 @@ test("text and logger filters keep following the host default until a level is s
 test("calendar page and list view survive reload", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 900 });
   await open(page);
-  await rail(page, "desktop.calendar.title").click();
+  await openCalendar(page);
   const list = page.getByRole("radio", {
     name: label("desktop.calendar.view_list"),
     exact: true,

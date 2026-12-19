@@ -74,13 +74,13 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
       {unknown ? (
         // No day is drawn where a deadline's day would stand: the earliest
         // close is said in the notes, as the earliest and nothing more.
-        <span className="calendar-close-unknown grid w-10 justify-items-center text-muted-foreground">
+        <span className="calendar-close-unknown grid w-10 justify-items-center text-muted-foreground @max-sm:row-span-2">
           <Icon name={STATE_MARK.unknown ?? "info"} size="sm" />
         </span>
       ) : (
         <time
           dateTime={entry.adjusted_closes_on}
-          className="grid w-10 justify-items-center"
+          className="grid w-10 justify-items-center @max-sm:row-span-2"
         >
           {/* The eye has the month in the heading above; read aloud, a day
               and a weekday alone are not a date, so the whole date is said. */}
@@ -117,12 +117,14 @@ export const CalendarEntryRow = memo(function CalendarEntryRow({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <span className="grid justify-items-end gap-0.5">
+      {/* In a list drawn narrow the status goes under the name, so neither
+          is squeezed under the other. */}
+      <div className="flex items-center gap-2 @max-sm:col-start-2 @max-sm:justify-between">
+        <span className="grid justify-items-end gap-0.5 @max-sm:justify-items-start">
           <Badge
             variant={STATE_TONE[entry.user_state]}
             lang={entry.filing_status_words_language}
-            className="calendar-status max-w-48 text-right whitespace-normal"
+            className="calendar-status max-w-48 text-right whitespace-normal @max-sm:text-left"
           >
             {entry.filing_status_words}
           </Badge>

@@ -54,6 +54,7 @@ import {
 } from "./setupModel";
 import { ruleName } from "./setupWords";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
+import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 
 /** Where the dialog opens from: a selection or a group, a stored rule, or
  * nothing. */
@@ -109,6 +110,7 @@ export function RuleDialog({
   reader,
   target,
   rows,
+  period,
   onStage,
   onSaved,
   onClose,
@@ -117,6 +119,9 @@ export function RuleDialog({
   port: LedgerPort;
   reader: string | null;
   target: RuleDialogTarget;
+  /** The period `rows` are of, which a staged run of the rules covers;
+   * null where the page shows every period. */
+  period: LedgerPeriod | null;
   /** The movements loaded on the page, or null where none are. */
   rows: readonly LedgerTransactionReviewProjection[] | null;
   onStage(event: StageEvent): void;
@@ -284,6 +289,7 @@ export function RuleDialog({
           id: `rule-apply-${stagedRuleApplies}`,
           kind: "rule_apply",
           reaffirm: false,
+          period,
           transactionIds: matches,
         },
       });

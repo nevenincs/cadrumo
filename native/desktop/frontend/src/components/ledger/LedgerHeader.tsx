@@ -89,6 +89,7 @@ export function LedgerHeader({
   exportAction,
   addAction,
   addName,
+  paneToggles,
 }: {
   title: string;
   controls: PaneControl[];
@@ -107,6 +108,8 @@ export function LedgerHeader({
   addAction?: LedgerHeaderAction;
   /** What Add adds, in full; a movement unless said. */
   addName?: string;
+  /** The page's side-pane toggles, at the end of the header. */
+  paneToggles?: ReactNode;
 }) {
   const t = useStrings();
   const inSetup =
@@ -240,6 +243,7 @@ export function LedgerHeader({
           )}
         </div>
       )}
+      {paneToggles}
     </PaneHeader>
   );
 }

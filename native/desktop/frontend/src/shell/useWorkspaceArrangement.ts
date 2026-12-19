@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { activateDockPane, type DockPane } from "./docking";
 import type { Host } from "./host";
 import {
+  pageChange,
   resetWorkspaceLayout,
   type Layout,
   type LedgerView,
@@ -96,7 +97,7 @@ export function useWorkspaceArrangement({
       revealPane("docs");
       setLayout((current) => ({
         ...current,
-        page,
+        ...pageChange(page),
         docking: current.docking
           ? activateDockPane(current.docking, "docs")
           : null,

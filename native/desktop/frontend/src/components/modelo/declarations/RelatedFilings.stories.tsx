@@ -75,7 +75,8 @@ function SavedRead({
 }
 
 const meta: Meta<typeof SavedRead> = {
-  title: "Modelo/Related filings",
+  title: "Pages/Declarations/Related filings",
+  id: "modelo-related-filings",
   component: SavedRead,
   args: { state: "ready" },
   render: (args, { globals }) => (

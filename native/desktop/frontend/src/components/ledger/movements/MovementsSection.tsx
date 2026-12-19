@@ -47,7 +47,6 @@ import {
   servedDraftCurrency,
   useLedgerMembership,
   useOwnAccountsRead,
-  useSearchElsewhere,
 } from "../../../shell/ledgerMovementReads";
 import {
   stagedMovements,
@@ -63,6 +62,7 @@ import {
   type Readiness,
 } from "../../../shell/ledgerWindow";
 import { useStrings } from "../../../shell/strings";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { monthNames } from "../../../shared/dateFormats";
 import { formatCount } from "../../../shared/numbers";
@@ -176,7 +176,6 @@ export function MovementsSection({
   view,
   onViewChange,
   locale,
-  onPeriod,
   onOpenInspector,
   onInspector,
   register,
@@ -204,8 +203,6 @@ export function MovementsSection({
   view: LedgerView;
   onViewChange: (update: (current: LedgerView) => LedgerView) => void;
   locale: string;
-  /** Shows another period, as a search's other-period hint does. */
-  onPeriod: (period: LedgerPeriod | null) => void;
   /** Opens the movement inspector on one of its sections, where the page
    * has one. */
   onOpenInspector?: (section: InspectorSection | null) => void;
@@ -335,7 +332,6 @@ export function MovementsSection({
         });
   }, [draftCurrency, stage.content.drafts, onStage]);
 
-  const elsewhere = useSearchElsewhere(port, reader, period, search);
   // What an import flagged as a likely duplicate: the product keeps it as an
   // import diagnostic, which the list reads by its issue filter. A movement
   // archived since is no longer marked.
@@ -1065,19 +1061,22 @@ export function MovementsSection({
   const hiddenByFilters = rows.length - filtered.length;
   const shownPeriod = periodText(t, locale, period);
   const selectionActions =
-    selected.size > 1 ? (
-      <SelectionActions
-        availabilityOf={availabilityOf}
-        classify={(kind) => classifySelection(kind)}
-        count={selected.size}
-        onCategory={() => askCategory([...selected])}
-        onClearCategory={() => classify.clearCategory([...selected])}
-        hidden={hiddenSelected.length > 0}
-        onMakeRule={
-          onMakeRule ? () => onMakeRule({ ids: [...selected] }) : undefined
-        }
-      />
-    ) : null;
+    selected.size > 1
+      ? (submenu: boolean) => (
+          <SelectionActions
+            submenu={submenu}
+            availabilityOf={availabilityOf}
+            classify={(kind) => classifySelection(kind)}
+            count={selected.size}
+            onCategory={() => askCategory([...selected])}
+            onClearCategory={() => classify.clearCategory([...selected])}
+            hidden={hiddenSelected.length > 0}
+            onMakeRule={
+              onMakeRule ? () => onMakeRule({ ids: [...selected] }) : undefined
+            }
+          />
+        )
+      : null;
 
   return (
     <div
@@ -1144,25 +1143,31 @@ export function MovementsSection({
         />
       </div>
       {filtering && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("desktop.ledger.filters.reading")}
-        </p>
+        <SidePaneNotices>
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("desktop.ledger.filters.reading")}
+          </p>
+        </SidePaneNotices>
       )}
       {membership.kind === "failed" && (
-        <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
-          {t("desktop.ledger.filters.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" role="alert" icon={<Icon name="alert" />}>
+            {t("desktop.ledger.filters.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {flagged.kind === "failed" && (
         // Unread is not "none": without this the marks would just vanish.
-        <Alert
-          tone="warning"
-          role="alert"
-          icon={<Icon name="alert" />}
-          className="ledger-duplicates-failed"
-        >
-          {t("desktop.ledger.duplicate.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert
+            tone="warning"
+            role="alert"
+            icon={<Icon name="alert" />}
+            className="ledger-duplicates-failed"
+          >
+            {t("desktop.ledger.duplicate.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       <RowRevealNotice
         {...reveal}
@@ -1180,7 +1185,6 @@ export function MovementsSection({
         found={filtered.length}
         searching={terms.length > 0}
         partial={partial}
-        elsewhere={elsewhere}
         period={shownPeriod}
         onShowHidden={() => {
           setFilters(NO_FILTERS);
@@ -1195,7 +1199,6 @@ export function MovementsSection({
         onSelectAll={() => setSelection(new Set(rows.map(idOf)))}
         readMore={readMore}
         readAll={readAll}
-        onElsewhere={() => onPeriod(null)}
       />
       <MovementsGrid
         gridRef={grid}
@@ -1304,9 +1307,11 @@ export function MovementsSection({
         }
       />
       {!filtering && periodWindow.phase === "reading" && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("desktop.ledger.loading")}
-        </p>
+        <SidePaneNotices>
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("desktop.ledger.loading")}
+          </p>
+        </SidePaneNotices>
       )}
       <div aria-live="polite" className="sr-only">
         {spoken}

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useViewParams } from "../../shell/navigation/hooks";
 import { useStrings } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 
 /** What a grid tells the reveal of a row a link selects. */
 export type RevealGrid = {
@@ -118,27 +119,29 @@ export function RowRevealNotice({
   const t = useStrings();
   if (!notice) return null;
   return (
-    <div className="ledger-reveal-notice flex flex-wrap items-center gap-2">
-      <Alert
-        tone={notice.kind === "hidden" ? "warning" : "neutral"}
-        icon={<Icon name={notice.kind === "hidden" ? "alert" : "info"} />}
-        className="flex-1"
-      >
-        {notice.kind === "hidden" ? hidden : missing}
-      </Alert>
-      {notice.kind === "hidden" && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="ledger-reveal-show"
-          onClick={notice.show}
+    <SidePaneNotices>
+      <div className="ledger-reveal-notice flex flex-wrap items-center gap-2">
+        <Alert
+          tone={notice.kind === "hidden" ? "warning" : "neutral"}
+          icon={<Icon name={notice.kind === "hidden" ? "alert" : "info"} />}
+          className="flex-1"
         >
-          {t("desktop.ledger.reveal.show")}
+          {notice.kind === "hidden" ? hidden : missing}
+        </Alert>
+        {notice.kind === "hidden" && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ledger-reveal-show"
+            onClick={notice.show}
+          >
+            {t("desktop.ledger.reveal.show")}
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={dismiss}>
+          {t("desktop.ledger.reveal.dismiss")}
         </Button>
-      )}
-      <Button variant="ghost" size="sm" onClick={dismiss}>
-        {t("desktop.ledger.reveal.dismiss")}
-      </Button>
-    </div>
+      </div>
+    </SidePaneNotices>
   );
 }

@@ -15,7 +15,8 @@ const NOOP = () => undefined;
 const NEWEST = DIAGNOSTICS[0]?.diagnostic_id ?? "";
 
 const meta = {
-  title: "Profile/AEAT access/Diagnostics",
+  title: "Pages/Profile/AEAT access/Diagnostics",
+  id: "profile-aeat-access-diagnostics",
   args: {
     diagnostics: { kind: "known", value: DIAGNOSTICS },
     onReport: NOOP,

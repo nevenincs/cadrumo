@@ -101,7 +101,6 @@ export function ShellDock({
   pageOn,
   profileOn,
   homeOn,
-  withholdingOn,
   referenceOn,
   operationsOn,
   calendarOn,
@@ -179,7 +178,6 @@ export function ShellDock({
   pageOn: boolean;
   profileOn: boolean;
   homeOn: boolean;
-  withholdingOn: boolean;
   referenceOn: boolean;
   operationsOn: boolean;
   calendarOn: boolean;
@@ -333,19 +331,17 @@ export function ShellDock({
                   ? "desktop.calendar.title"
                   : ledgerOn
                     ? "desktop.ledger.title"
-                    : withholdingOn
-                      ? "desktop.withholding.title"
-                      : referenceOn
-                        ? "desktop.reference.title"
-                        : operationsOn
-                          ? "desktop.operations.title"
-                          : declarationsOn
-                            ? "workspace.declarations.destination.overview"
-                            : browserOn
-                              ? "desktop.browser.title"
-                              : aeatSyncOn
-                                ? "desktop.aeat_sync.title"
-                                : "desktop.pane.docs",
+                    : referenceOn
+                      ? "desktop.reference.title"
+                      : operationsOn
+                        ? "desktop.operations.title"
+                        : declarationsOn
+                          ? "workspace.declarations.destination.overview"
+                          : browserOn
+                            ? "desktop.browser.title"
+                            : aeatSyncOn
+                              ? "desktop.aeat_sync.title"
+                              : "desktop.pane.docs",
           ),
           content: docsPane,
           pageActions:

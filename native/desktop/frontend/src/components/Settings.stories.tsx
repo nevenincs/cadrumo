@@ -26,7 +26,8 @@ const modelDownload = localLane
   : undefined;
 
 const meta = {
-  title: "Shell/Settings",
+  title: "Pages/Settings/Window",
+  id: "shell-settings",
   parameters: { fill: true },
   args: {
     initial: DEFAULT_PREFS,

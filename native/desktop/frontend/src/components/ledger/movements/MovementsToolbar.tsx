@@ -1,7 +1,14 @@
-import { useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -9,6 +16,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FilterChip } from "@/components/ui/filter-chip";
@@ -22,6 +32,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/components/ui/cn";
 import type { OwnAccountChoice } from "../../../shell/ledgerMovementReads";
 import {
   CLASSIFICATIONS,
@@ -73,6 +84,36 @@ const toggled = <T,>(list: readonly T[], value: T): T[] =>
   list.includes(value)
     ? list.filter((entry) => entry !== value)
     : [...list, value];
+
+/**
+ * How many of a row's `max` collapsible controls must give up their place
+ * for the row to fit on one line. It is measured again from none whenever
+ * the row's width or `content` changes, before the row is painted.
+ */
+function useCollapsed(
+  row: RefObject<HTMLElement | null>,
+  max: number,
+  content: string,
+): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [row]);
+  const key = `${width}|${max}|${content}`;
+  const [fit, setFit] = useState({ key, level: 0 });
+  if (fit.key !== key) setFit({ key, level: 0 });
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element || fit.key !== key || fit.level >= max) return;
+    if (element.scrollWidth > element.clientWidth)
+      setFit({ key, level: fit.level + 1 });
+  }, [row, fit, key, max]);
+  return fit.key === key ? fit.level : 0;
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -184,7 +225,9 @@ function filterChips(
  * The movements' toolbar: the search, the filters and the chips in force,
  * the saved views, grouping, sorting, the columns and the density. Icon
  * buttons carry their name and state in a tooltip; nothing here takes a
- * key the grid or the shell needs.
+ * key the grid or the shell needs. It is always one row of one height:
+ * controls that do not fit move into the "more" menu at the row's end, and
+ * the filters in force keep their own row whether or not there are any.
  */
 export function MovementsToolbar({
   search,
@@ -246,12 +289,13 @@ export function MovementsToolbar({
   /** How many movements are shown and selected, as one line. */
   status: string;
   /** What acts on a selection of several, beside the line that counts
-   * it. */
-  selectionActions?: ReactNode;
+   * it: on its own button, or as a submenu of the "more" menu. */
+  selectionActions?: ((submenu: boolean) => ReactNode) | null;
 }) {
   const t = useStrings();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const count = activeFilters(filters);
   const chips = filterChips(t, filters, accounts, onFilters);
   const pills = <T extends string>(
@@ -280,14 +324,132 @@ export function MovementsToolbar({
   const viewName = shownView
     ? t(`desktop.ledger.view.${shownView}`)
     : t("desktop.ledger.view.custom");
+  const row = useRef<HTMLDivElement>(null);
+  // The order in which controls give up their place: from the row's end.
+  const collapsible = [
+    ...(selectionActions ? (["selection"] as const) : []),
+    "density",
+    "sort",
+    "group",
+  ] as const;
+  const level = useCollapsed(
+    row,
+    collapsible.length,
+    `${status}|${viewName}|${t("desktop.ledger.toolbar")}`,
+  );
+  const inMore = new Set<string>(collapsible.slice(0, level));
+  // With every one of them away, the search, the view and the count give
+  // up width too.
+  const tight = level === collapsible.length;
+  const comfortable = density === "comfortable";
+  const toggleDensity = () =>
+    onDensity(comfortable ? "compact" : "comfortable");
+  const closeMenus = () => {
+    setGroupOpen(false);
+    setMoreOpen(false);
+  };
+  const groupItems = (
+    <>
+      <DropdownMenuGroup label={t("desktop.ledger.group.by")}>
+        <DropdownMenuRadioGroup value={groupBy ?? "none"}>
+          <DropdownMenuRadioItem
+            value="none"
+            onSelect={() => {
+              onGroupBy(null);
+              closeMenus();
+            }}
+          >
+            {t("desktop.ledger.group.none")}
+          </DropdownMenuRadioItem>
+          {GROUPING_IDS.map((grouping) => {
+            const allowed = groupAllowed(grouping);
+            return (
+              <DropdownMenuRadioItem
+                key={grouping}
+                value={grouping}
+                disabled={!allowed}
+                onSelect={() => {
+                  onGroupBy(grouping);
+                  closeMenus();
+                }}
+              >
+                {t(`desktop.ledger.group.${grouping}`)}
+                {!allowed && (
+                  <DropdownMenuShortcut>
+                    {t("desktop.ledger.group.waits")}
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      {groupBy && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem icon="expandAll" onSelect={() => onFoldAll(false)}>
+            {t("desktop.ledger.group.expand_all")}
+          </DropdownMenuItem>
+          <DropdownMenuItem icon="collapseAll" onSelect={() => onFoldAll(true)}>
+            {t("desktop.ledger.group.collapse_all")}
+          </DropdownMenuItem>
+        </>
+      )}
+    </>
+  );
+  const sortItems = (
+    <>
+      <DropdownMenuGroup label={t("desktop.ledger.sort.by")}>
+        <DropdownMenuRadioGroup value={sort.key}>
+          {SORT_KEYS.map((key) => {
+            const allowed = sortAllowed(key);
+            return (
+              <DropdownMenuRadioItem
+                key={key}
+                value={key}
+                disabled={!allowed}
+                onSelect={() => onSort({ ...sort, key })}
+              >
+                {sortKeyLabel(t, key)}
+                {!allowed && (
+                  <DropdownMenuShortcut>
+                    {t("desktop.ledger.sort.waits")}
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuRadioGroup value={sort.direction}>
+        {(["asc", "desc"] as const).map((direction) => (
+          <DropdownMenuRadioItem
+            key={direction}
+            value={direction}
+            onSelect={() => onSort({ ...sort, direction })}
+          >
+            {t(`desktop.ledger.sort.${direction}`)}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
+  );
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <div
+        ref={row}
         role="toolbar"
         aria-label={t("desktop.ledger.toolbar")}
-        className="ledger-toolbar flex flex-wrap items-center gap-1"
+        className="ledger-toolbar flex h-control-sm min-w-0 items-center gap-1 whitespace-nowrap"
       >
-        <div role="search" className="relative w-field">
+        <div
+          role="search"
+          className={cn(
+            "relative w-field",
+            tight ? "min-w-control-sm shrink" : "shrink-0",
+          )}
+        >
           <Icon
             name="search"
             size="sm"
@@ -507,11 +669,11 @@ export function MovementsToolbar({
             <Button
               variant="ghost"
               size="sm"
-              className="ledger-views"
+              className={cn("ledger-views", tight && "min-w-0 shrink")}
               aria-label={t("desktop.ledger.view.named", { view: viewName })}
             >
               <Icon name="bookmark" size="sm" />
-              {viewName}
+              <span className="min-w-0 truncate">{viewName}</span>
               <Icon name="chevronDown" size="xs" />
             </Button>
           </DropdownMenuTrigger>
@@ -531,172 +693,142 @@ export function MovementsToolbar({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <DropdownMenu open={groupOpen} onOpenChange={setGroupOpen}>
-          <DropdownMenuTrigger asChild>
-            <IconButton
-              label={t("desktop.ledger.group.title")}
-              hint={
-                groupBy
-                  ? t(`desktop.ledger.group.${groupBy}`)
-                  : t("desktop.ledger.group.none")
-              }
-              size="sm"
-              variant={groupBy ? "outline" : "ghost"}
-            >
-              <Icon name="group" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuGroup label={t("desktop.ledger.group.by")}>
-              <DropdownMenuRadioGroup value={groupBy ?? "none"}>
-                <DropdownMenuRadioItem
-                  value="none"
-                  onSelect={() => {
-                    onGroupBy(null);
-                    setGroupOpen(false);
-                  }}
-                >
-                  {t("desktop.ledger.group.none")}
-                </DropdownMenuRadioItem>
-                {GROUPING_IDS.map((grouping) => {
-                  const allowed = groupAllowed(grouping);
-                  return (
-                    <DropdownMenuRadioItem
-                      key={grouping}
-                      value={grouping}
-                      disabled={!allowed}
-                      onSelect={() => {
-                        onGroupBy(grouping);
-                        setGroupOpen(false);
-                      }}
-                    >
-                      {t(`desktop.ledger.group.${grouping}`)}
-                      {!allowed && (
-                        <DropdownMenuShortcut>
-                          {t("desktop.ledger.group.waits")}
-                        </DropdownMenuShortcut>
-                      )}
-                    </DropdownMenuRadioItem>
-                  );
+        {!inMore.has("group") && (
+          <DropdownMenu open={groupOpen} onOpenChange={setGroupOpen}>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={t("desktop.ledger.group.title")}
+                hint={
+                  groupBy
+                    ? t(`desktop.ledger.group.${groupBy}`)
+                    : t("desktop.ledger.group.none")
+                }
+                size="sm"
+                variant={groupBy ? "outline" : "ghost"}
+              >
+                <Icon name="group" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {groupItems}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {!inMore.has("sort") && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={t("desktop.ledger.sort.title")}
+                hint={t("desktop.ledger.sort.current", {
+                  key: sortKeyLabel(t, sort.key),
+                  direction: t(`desktop.ledger.sort.${sort.direction}`),
                 })}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            {groupBy && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  icon="expandAll"
-                  onSelect={() => onFoldAll(false)}
-                >
-                  {t("desktop.ledger.group.expand_all")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  icon="collapseAll"
-                  onSelect={() => onFoldAll(true)}
-                >
-                  {t("desktop.ledger.group.collapse_all")}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton
-              label={t("desktop.ledger.sort.title")}
-              hint={t("desktop.ledger.sort.current", {
-                key: sortKeyLabel(t, sort.key),
-                direction: t(`desktop.ledger.sort.${sort.direction}`),
-              })}
-              size="sm"
-            >
-              <Icon name={sort.direction === "asc" ? "sortAsc" : "sortDesc"} />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuGroup label={t("desktop.ledger.sort.by")}>
-              <DropdownMenuRadioGroup value={sort.key}>
-                {SORT_KEYS.map((key) => {
-                  const allowed = sortAllowed(key);
-                  return (
-                    <DropdownMenuRadioItem
-                      key={key}
-                      value={key}
-                      disabled={!allowed}
-                      onSelect={() => onSort({ ...sort, key })}
-                    >
-                      {sortKeyLabel(t, key)}
-                      {!allowed && (
-                        <DropdownMenuShortcut>
-                          {t("desktop.ledger.sort.waits")}
-                        </DropdownMenuShortcut>
-                      )}
-                    </DropdownMenuRadioItem>
-                  );
-                })}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup value={sort.direction}>
-              {(["asc", "desc"] as const).map((direction) => (
-                <DropdownMenuRadioItem
-                  key={direction}
-                  value={direction}
-                  onSelect={() => onSort({ ...sort, direction })}
-                >
-                  {t(`desktop.ledger.sort.${direction}`)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                size="sm"
+              >
+                <Icon
+                  name={sort.direction === "asc" ? "sortAsc" : "sortDesc"}
+                />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">{sortItems}</DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <ColumnChooser layout={layout} onLayout={onLayout} />
-        <IconButton
-          label={t("desktop.ledger.density.comfortable")}
-          size="sm"
-          aria-pressed={density === "comfortable"}
-          onClick={() =>
-            onDensity(density === "comfortable" ? "compact" : "comfortable")
-          }
-        >
-          <Icon name="density" />
-        </IconButton>
+        {!inMore.has("density") && (
+          <IconButton
+            label={t("desktop.ledger.density.comfortable")}
+            size="sm"
+            aria-pressed={comfortable}
+            onClick={toggleDensity}
+          >
+            <Icon name="density" />
+          </IconButton>
+        )}
         <span
           role="status"
-          className="ledger-count ml-auto text-sm text-muted-foreground tabular-nums"
+          className={cn(
+            "ledger-count ml-auto text-sm text-muted-foreground tabular-nums",
+            tight ? "min-w-0 truncate" : "shrink-0",
+          )}
         >
           {status}
         </span>
-        {selectionActions}
-      </div>
-      {chips.length > 0 && (
-        <ul
-          aria-label={t("desktop.ledger.filters.in_force")}
-          className="ledger-chips flex flex-wrap items-center gap-1.5"
-        >
-          {chips.map((chip) => (
-            <li key={chip.key}>
-              <FilterChip
-                removeLabel={t("desktop.ledger.filters.remove", {
-                  filter: chip.label,
-                })}
-                onRemove={chip.remove}
+        {!inMore.has("selection") && selectionActions?.(false)}
+        {level > 0 && (
+          <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={t("desktop.ledger.inspector.more")}
+                size="sm"
+                variant="outline"
+                className="ledger-toolbar-more"
               >
-                {chip.label}
-              </FilterChip>
+                <Icon name="more" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {inMore.has("selection") && selectionActions?.(true)}
+              {inMore.has("group") && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger icon="group">
+                    {t("desktop.ledger.group.title")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>{groupItems}</DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {inMore.has("sort") && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger
+                    icon={sort.direction === "asc" ? "sortAsc" : "sortDesc"}
+                  >
+                    {t("desktop.ledger.sort.title")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>{sortItems}</DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {inMore.has("density") && (
+                <DropdownMenuCheckboxItem
+                  checked={comfortable}
+                  onCheckedChange={toggleDensity}
+                >
+                  {t("desktop.ledger.density.comfortable")}
+                </DropdownMenuCheckboxItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      {/* The filters' row is kept with none in force, and never wraps. */}
+      <div className="h-control-xs min-w-0">
+        {chips.length > 0 && (
+          <ul
+            aria-label={t("desktop.ledger.filters.in_force")}
+            className="ledger-chips -m-1 flex items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] *:shrink-0"
+          >
+            {chips.map((chip) => (
+              <li key={chip.key}>
+                <FilterChip
+                  removeLabel={t("desktop.ledger.filters.remove", {
+                    filter: chip.label,
+                  })}
+                  onRemove={chip.remove}
+                >
+                  {chip.label}
+                </FilterChip>
+              </li>
+            ))}
+            <li>
+              <Button
+                variant="link"
+                size="xs"
+                onClick={() => onFilters(NO_FILTERS)}
+              >
+                {t("desktop.ledger.filters.clear_all")}
+              </Button>
             </li>
-          ))}
-          <li>
-            <Button
-              variant="link"
-              size="xs"
-              onClick={() => onFilters(NO_FILTERS)}
-            >
-              {t("desktop.ledger.filters.clear_all")}
-            </Button>
-          </li>
-        </ul>
-      )}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

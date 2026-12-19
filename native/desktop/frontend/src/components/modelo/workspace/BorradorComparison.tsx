@@ -11,6 +11,7 @@ import type {
 } from "../../../shell/borradorContract";
 import { useStrings, type Translate } from "../../../shell/strings";
 import { BoxNumber } from "../form/BoxNumber";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { BoxLabel } from "./BoxLabel";
 import type { BorradorComparisonRead } from "./borradorComparisonRead";
 
@@ -362,9 +363,11 @@ export function BorradorComparison({
         </Button>
       )}
       {read.phase === "failed" && (
-        <Alert tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.modelo.compare.failed")}
-        </Alert>
+        <SidePaneNotices>
+          <Alert tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.modelo.compare.failed")}
+          </Alert>
+        </SidePaneNotices>
       )}
       {read.phase === "ready" && (
         <Ready comparison={read.comparison} locale={locale} />

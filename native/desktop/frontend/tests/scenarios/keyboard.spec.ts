@@ -1,6 +1,7 @@
 import { openLogFilters, openPanelTab } from "../support/panel";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { paneWidth, seedLayout } from "../support/layout";
+import { calendarTab, openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 
 // The shell by keyboard alone: tab stops, arrow-key patterns, shortcuts, and
@@ -332,17 +333,23 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await open(target);
   await paneWidth(target);
   await openPanelTab(target, "console");
-  await rail(target)
-    .getByRole("button", { name: label("desktop.calendar.title") })
-    .click();
+  await openCalendar(target);
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
-  await expect(page).toBeFocused();
-  // The focused page is what scrolls: the keyboard moves through it. It
-  // opens on the current month, with the months before it above.
-  const scrolled = () => page.evaluate((element) => element.scrollTop);
+  await expect(calendarTab(target)).toBeFocused();
+  // The months' column is what scrolls: Tab reaches it, and the keyboard
+  // moves through it. It opens on the current month, with the months before
+  // it above.
+  const scroller = page.locator(".calendar-scroll");
+  const scrolled = () => scroller.evaluate((element) => element.scrollTop);
   await expect(page.locator(".calendar-months")).toBeVisible();
+  for (let step = 0; step < 30; step++) {
+    if (await scroller.evaluate((node) => node === document.activeElement))
+      break;
+    await target.keyboard.press("Tab");
+  }
+  await expect(scroller).toBeFocused();
   const opened = await scrolled();
   expect(opened).toBeGreaterThan(0);
   await target.keyboard.press("PageDown");
@@ -362,7 +369,7 @@ test("F6 reaches the calendar where the documentation would be", async ({
     target.locator('[data-terminal="console"] textarea'),
   ).toBeFocused();
   await target.keyboard.press("Shift+F6");
-  await expect(page).toBeFocused();
+  await expect(scroller).toBeFocused();
   // Inside the page the keyboard reaches its controls in order: the choice
   // of face, which is one stop, then the two arrows that step the filing
   // year (one stop each, the way back to the rolling view appearing only
@@ -436,13 +443,6 @@ test("the calendar's chord shows it from a terminal and puts it away again", asy
     name: label("desktop.calendar.title"),
   });
   await expect(page).toBeFocused();
-  // The chord is on the button that does the same.
-  const button = rail(target).getByRole("button", {
-    name: label("desktop.calendar.title"),
-  });
-  await expect(button).toHaveAttribute("aria-pressed", "true");
-  await button.hover();
-  await expect(target.getByRole("tooltip")).toContainText("D");
   await target.keyboard.press("ControlOrMeta+Shift+D");
   await expect(page).toHaveCount(0);
   await expect(target.locator(".docs-frame")).toBeVisible();

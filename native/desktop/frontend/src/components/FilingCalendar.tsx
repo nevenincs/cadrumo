@@ -1,9 +1,8 @@
-import { dateFormats, formatTime } from "../shared/dateFormats";
+import { dateFormats } from "../shared/dateFormats";
 import { isoDay as day, localDay } from "../shared/dates";
 import { CalendarEntryRow } from "./calendar/CalendarEntryRow";
 import { CalendarTodayMarker } from "./calendar/CalendarTodayMarker";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -15,13 +14,14 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { ResizablePane } from "@/components/ui/resizable-pane";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -35,6 +35,7 @@ import { entryKey, listedMonths } from "../shell/calendarEntries";
 import { factsGap, listed } from "../shell/compose";
 import { useScrolls } from "@/components/ui/useScrolls";
 import { useMetric } from "../shell/metrics";
+import { usePanePreference } from "../shell/panePreference";
 import { useStrings } from "../shell/strings";
 import type {
   CoverageAdviceReason,
@@ -42,12 +43,14 @@ import type {
 } from "../shell/calendarContract";
 import type { FilingCalendarServed } from "../shell/calendarContract";
 import type { UserProfile } from "../shell/userProfile";
+import { agendaOf, type AgendaMonth } from "./calendar/calendarAgenda";
 import { CalendarMonths } from "./calendar/CalendarMonths";
 import { CalendarSupportNote } from "./calendar/CalendarSupport";
 import { CalendarSuppressed } from "./calendar/CalendarSuppressed";
 import type { CalendarStanding } from "./calendar/DeclarationsStanding";
 import { CalendarYear } from "./calendar/CalendarYear";
 import { EVENT_MARK, STATE_MARK, STATE_TONE } from "./calendar/calendarMarks";
+import { SidePaneNotices } from "./panes/SidePaneNotices";
 import { ProfileCompletionNotice } from "./profile/ProfileCompletionNotice";
 
 /** A reader's place in a face: what is at the top of their view, by its
@@ -74,6 +77,13 @@ export type CalendarMemory = {
  * deadline windows; the year follows it. */
 const UNKNOWN_WINDOWS_CODE = "deadline.windows_unavailable";
 
+/** The room above the current month where the months open on it: its name
+ * then stands where the list's mark for today does, so switching faces
+ * keeps the first line in place. */
+const TODAY_AIR = 6;
+/** Where the size the person draws the list beside the months is kept. */
+const LIST_PANE_ID = "calendar.list";
+
 /** Where a face shows the chosen obligation: its row in the list, and among
  * the months the part that names it, where its window closes. */
 const chosenPart = (face: "months" | "list", key: string) =>
@@ -90,10 +100,12 @@ const markKey = (mark: HTMLElement) =>
  * product keeps apart: the local filing work, what has been seen of the tax
  * agency, and what could not be determined at all.
  *
- * The page is one region that scrolls and can hold focus, so the keyboard
- * scrolls it from wherever focus is inside. A control that held focus and
- * has gone, because the read it asked for answered or the sign-in ended,
- * leaves focus on the page rather than on nothing.
+ * Each face scrolls in its own region and neither is inside the other: the
+ * months in their column, the list beside them in its own. A region that
+ * scrolls can hold focus, so the keyboard scrolls it. A control that held
+ * focus and has gone, because the read it asked for answered or the sign-in
+ * ended, leaves focus on the shown face's region, or on the page where no
+ * face is shown, rather than on nothing.
  */
 export function FilingCalendarView({
   state,
@@ -195,8 +207,14 @@ export function FilingCalendarView({
   );
   const evaluatedOn = calendar ? evaluatedDay(calendar) : null;
   const here = localToday ?? localDay();
-  const splitAt = useMetric("--calendar-split", 896);
+  const splitAt = useMetric("--calendar-split", 576);
   const tallAt = useMetric("--calendar-tall", 352);
+  // The list beside the months is as wide as the person draws it, from its
+  // least to as much as leaves the months one column.
+  const listLeast = useMetric("--calendar-list-min", 320);
+  const listOpens = useMetric("--calendar-list-size", 416);
+  const monthLeast = useMetric("--calendar-month-min", 256);
+  const listPane = usePanePreference(LIST_PANE_ID);
   // Only what changes the drawing is state: whether there is room for both
   // faces, and whether the page is tall enough for its whole head to stay.
   // The sizes themselves go to the page's styles as they are measured, and
@@ -209,12 +227,15 @@ export function FilingCalendarView({
   const head = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const aside = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   // Each scroller is a Tab stop while it scrolls, so the Page and End keys
   // reach it without the pointer.
   const [pageEl, setPageEl] = useState<HTMLElement | null>(null);
   const [asideEl, setAsideEl] = useState<HTMLDivElement | null>(null);
+  const [columnEl, setColumnEl] = useState<HTMLDivElement | null>(null);
   const pageScrolls = useScrolls(pageEl);
   const asideScrolls = useScrolls(asideEl);
+  const columnScrolls = useScrolls(columnEl);
   const takePage = useCallback(
     (el: HTMLElement | null) => {
       root.current = el;
@@ -225,6 +246,10 @@ export function FilingCalendarView({
   const takeAside = useCallback((el: HTMLDivElement | null) => {
     aside.current = el;
     setAsideEl(el);
+  }, []);
+  const takeColumn = useCallback((el: HTMLDivElement | null) => {
+    column.current = el;
+    setColumnEl(el);
   }, []);
   // How much of the page's top the head keeps: all of it, or its controls.
   const kept = useCallback(
@@ -255,7 +280,7 @@ export function FilingCalendarView({
       const el = root.current;
       if (!el) return null;
       const inAside = face === "list" && wideNow.current;
-      const scroller = inAside ? aside.current : el;
+      const scroller = inAside ? aside.current : column.current;
       if (!scroller || !el.querySelector(`.calendar-${face}`)) return null;
       // The list keeps a month's name above its rows as well.
       const name =
@@ -524,13 +549,14 @@ export function FilingCalendarView({
         bring(
           "months",
           el.querySelector(`[data-month="${evaluatedOn.slice(0, 7)}"]`),
-          12,
+          TODAY_AIR,
         );
       if (had("months")) {
         if (!restore("months")) stands();
         if (window && chosenSeen.current) {
           window.scrollIntoView({ block: "nearest" });
-          ours.current.set(el, el.scrollTop);
+          const scroller = column.current;
+          if (scroller) ours.current.set(scroller, scroller.scrollTop);
         }
       } else if (!(window && bring("months", window, 48)) && !restore("months"))
         stands();
@@ -591,7 +617,7 @@ export function FilingCalendarView({
         el.querySelector(
           `.calendar-months [data-month="${evaluatedOn.slice(0, 7)}"]`,
         ),
-        12,
+        TODAY_AIR,
       ],
       ["list", el.querySelector(".calendar-list .calendar-today"), 0],
     ] as const) {
@@ -663,7 +689,7 @@ export function FilingCalendarView({
   }, [root]);
   useEffect(() => {
     if (within.current && document.activeElement === document.body)
-      root.current?.focus();
+      (column.current ?? root.current)?.focus();
   });
 
   const months = useMemo(() => {
@@ -699,27 +725,33 @@ export function FilingCalendarView({
     );
   } else if (state.kind === "failed") {
     body = (
-      <EmptyState
-        icon="alert"
-        description={
-          <span key={attempt} className="grid gap-1">
-            <span role="alert">{t("desktop.calendar.failed")}</span>
-            {/* Why, in the words the product served for its refusal; where
-                it served none, the stable code the host reported. */}
+      <>
+        {/* Why, in the words the product served for its refusal; where it
+            served none, the stable code the host reported. */}
+        <SidePaneNotices>
+          <Alert
+            key={attempt}
+            tone="danger"
+            role="alert"
+            icon={<Icon name="alert" />}
+            className="mx-4 mt-3 w-auto"
+          >
+            <AlertTitle>{t("desktop.calendar.failed")}</AlertTitle>
             <span data-calendar-failure="" className="text-muted-foreground">
               {state.words ??
                 t("desktop.operations.error_code", { code: state.code })}
             </span>
-          </span>
-        }
-      >
-        <Button variant="outline" pending={refreshing} onClick={onRefresh}>
-          {t("desktop.calendar.refresh")}
-        </Button>
-      </EmptyState>
+          </Alert>
+        </SidePaneNotices>
+        <EmptyState icon="alert" description={t("desktop.calendar.failed")}>
+          <Button variant="outline" pending={refreshing} onClick={onRefresh}>
+            {t("desktop.calendar.refresh")}
+          </Button>
+        </EmptyState>
+      </>
     );
   } else {
-    const { warnings, coverage, generated_at } = state.calendar;
+    const { warnings, coverage } = state.calendar;
     // The served sentence of a warning is its `text`; its `message` is a
     // locale key and never shown. A warning served without a sentence says
     // nothing here rather than its key.
@@ -754,7 +786,6 @@ export function FilingCalendarView({
       ),
     ];
     const unknownWords = [...new Set(sentences(unknown))];
-    const asOf = formatTime(locale, generated_at);
     // How the profile's returns stand, as the declarations list counts and
     // says it, so the page and the list never tell two stories: the calendar
     // shows a range of months, and a count of that range would leave out
@@ -773,99 +804,97 @@ export function FilingCalendarView({
     const observedKinds = (["filing", "message"] as const).filter((kind) =>
       state.calendar.events.some((event) => event.event_type === kind),
     );
-    // What the page is made from, and what it is not.
-    const provenance = (
-      <p className="text-sm text-muted-foreground">
-        {t("desktop.calendar.as_of", { date: asOf })}
-      </p>
+    // The list is an agenda: from the mark for today, what is ahead in the
+    // order it falls due, and then the rest, the most recent first.
+    const agenda = today
+      ? agendaOf(months, turning, today)
+      : {
+          ahead: months.map(([key, month]): AgendaMonth => ({ key, ...month })),
+          past: [],
+        };
+    const pastWord = t("desktop.calendar.past");
+    const monthOf = (month: AgendaMonth, part: "ahead" | "past") => (
+      <section
+        key={`${part}-${month.key}`}
+        aria-labelledby={`${heading}-${part}-${month.key}`}
+      >
+        <h2
+          id={`${heading}-${part}-${month.key}`}
+          className={cn(
+            "sticky top-(--calendar-head) z-(--layer-separator) border-b bg-background px-4 pt-3 pb-1.5",
+            "text-xs font-semibold tracking-wider text-muted-foreground uppercase",
+          )}
+        >
+          {month.title}
+        </h2>
+        {month.entries.length > 0 && (
+          <ul>
+            {month.entries.map((entry) => (
+              <CalendarEntryRow
+                key={entryKey(entry)}
+                entry={entry}
+                locale={locale}
+                selected={selected === entryKey(entry)}
+                onSelect={selectInList}
+                onOpen={onOpen}
+              />
+            ))}
+          </ul>
+        )}
+        {/* What was observed that month: the profile's own filing history
+            and the agency's messages, each on its day. */}
+        {month.events.length > 0 && (
+          <ul
+            className="calendar-observed"
+            aria-label={t("desktop.calendar.observed")}
+          >
+            {month.events.map((event) => (
+              <li
+                key={event.reference_id}
+                data-event={event.event_type}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 border-b px-4 py-1.5 pl-[calc(--spacing(4)+var(--selection-edge))] text-sm text-muted-foreground"
+              >
+                <span className="grid w-10 justify-items-center">
+                  <Icon
+                    name={event.event_type === "filing" ? "check" : "mail"}
+                    size="sm"
+                  />
+                </span>
+                <span className="min-w-0">
+                  <time dateTime={event.event_date}>
+                    {short.format(day(event.event_date))}
+                  </time>
+                  {factsGap(t)}
+                  {t(`desktop.calendar.event.${event.event_type}`)}
+                  {factsGap(t)}
+                  <span className="text-foreground">{event.summary}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     );
     const list = (
       <div className="calendar-list @container">
-        {months.map(([key, month]) => (
-          <section key={key} aria-labelledby={`${heading}-${key}`}>
-            {/* Before the month's heading where nothing of it is behind. */}
-            {today && key === turning && month.behind === 0 && (
-              <CalendarTodayMarker on={today} today={here} locale={locale} />
-            )}
-            <h2
-              id={`${heading}-${key}`}
-              className={cn(
-                "sticky top-(--calendar-head) z-(--layer-separator) border-b bg-background px-4 pt-3 pb-1.5",
-                "text-xs font-semibold tracking-wider text-muted-foreground uppercase",
-              )}
-            >
-              {month.title}
-            </h2>
-            {/* Within the month where today falls between its dates: the
-                month is then two lists with the mark between them. */}
-            {(today && key === turning && month.behind > 0
-              ? [
-                  month.entries.slice(0, month.behind),
-                  month.entries.slice(month.behind),
-                ]
-              : [month.entries]
-            ).map((entries, part) => (
-              <Fragment key={part}>
-                {part === 1 && today && (
-                  <CalendarTodayMarker
-                    on={today}
-                    today={here}
-                    locale={locale}
-                  />
-                )}
-                {entries.length > 0 && (
-                  <ul>
-                    {entries.map((entry) => (
-                      <CalendarEntryRow
-                        key={entryKey(entry)}
-                        entry={entry}
-                        locale={locale}
-                        selected={selected === entryKey(entry)}
-                        onSelect={selectInList}
-                        onOpen={onOpen}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </Fragment>
-            ))}
-            {/* What was observed that month: the profile's own filing
-                history and the agency's messages, each on its day. */}
-            {month.events.length > 0 && (
-              <ul
-                className="calendar-observed"
-                aria-label={t("desktop.calendar.observed")}
-              >
-                {month.events.map((event) => (
-                  <li
-                    key={event.reference_id}
-                    data-event={event.event_type}
-                    className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 border-b px-4 py-1.5 pl-[calc(--spacing(4)+var(--selection-edge))] text-sm text-muted-foreground"
-                  >
-                    <span className="grid w-10 justify-items-center">
-                      <Icon
-                        name={event.event_type === "filing" ? "check" : "mail"}
-                        size="sm"
-                      />
-                    </span>
-                    <span className="min-w-0">
-                      <time dateTime={event.event_date}>
-                        {short.format(day(event.event_date))}
-                      </time>
-                      {factsGap(t)}
-                      {t(`desktop.calendar.event.${event.event_type}`)}
-                      {factsGap(t)}
-                      <span className="text-foreground">{event.summary}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-        {today && turning === null && (
+        {today && (
           <CalendarTodayMarker on={today} today={here} locale={locale} />
         )}
+        {agenda.ahead.map((month) => monthOf(month, "ahead"))}
+        {agenda.past.length > 0 && (
+          <div
+            role="separator"
+            aria-label={pastWord}
+            className="calendar-past flex items-center gap-2 px-4 pt-4 pb-1.5 text-xs font-semibold text-muted-foreground"
+          >
+            <span aria-hidden="true">{pastWord}</span>
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-current opacity-40"
+            />
+          </div>
+        )}
+        {agenda.past.map((month) => monthOf(month, "past"))}
       </div>
     );
     const advice: Record<CoverageAdviceReason, string[]> = {
@@ -891,14 +920,55 @@ export function FilingCalendarView({
         )}
       </ul>
     );
+    // Whether the page has anything to say beside what it shows: a mounted
+    // notice counts as one in the page's status pane, so it is mounted only
+    // then. The profile's part is said where ProfileCompletionNotice says it.
+    const profileSays =
+      profile?.setup_state === "incomplete" ||
+      (profile !== null &&
+        (!profile.valid ||
+          profile.missing_required.length > 0 ||
+          state.calendar.undeclared_profile_facts.length > 0)) ||
+      (profile?.notices.length ?? 0) > 0 ||
+      profileEvidence.length > 0;
+    const notices =
+      support?.state === "projected" ||
+      unknownWords.length > 0 ||
+      profileSays ||
+      coverage.advised.length > 0 ||
+      state.calendar.suppressed_entries.length > 0;
     body = (
       <div
         className={cn(
-          "calendar-layout",
-          wide && !nothing && "grid calendar-split-grid items-start",
+          "calendar-layout flex min-h-0 flex-1",
+          wide && !nothing && "items-start",
         )}
       >
-        <div className="min-w-0">
+        <div
+          ref={takeColumn}
+          tabIndex={columnScrolls ? 0 : -1}
+          aria-label={
+            columnScrolls
+              ? t(
+                  !wide && view === "list"
+                    ? "desktop.calendar.view_list"
+                    : "desktop.calendar.view_months",
+                )
+              : undefined
+          }
+          onScroll={(event) =>
+            scrolled(event.currentTarget, wide ? ["months"] : [view])
+          }
+          className={cn(
+            "calendar-scroll relative max-h-full min-h-0 min-w-0 flex-1 self-stretch overflow-y-auto",
+            "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            // With months to show, the scrollbar's room is kept whether or
+            // not there is one: a month drawn whole must not change the
+            // column's width by making it scroll.
+            state.calendar.entries.length + state.calendar.events.length > 0 &&
+              "[scrollbar-gutter:stable]",
+          )}
+        >
           {/* The head stays while the page scrolls under it: the calendar
               opens on the current month, which is seldom the first. Where
               the page is narrow or short only the controls stay, and the
@@ -909,7 +979,7 @@ export function FilingCalendarView({
           >
             <div className="contents @md:group-data-[head=whole]/calendar:grid @md:group-data-[head=whole]/calendar:grid-cols-[minmax(0,1fr)_auto] @md:group-data-[head=whole]/calendar:items-center @md:group-data-[head=whole]/calendar:gap-x-3 @md:group-data-[head=whole]/calendar:px-4 @md:group-data-[head=whole]/calendar:py-1.5">
               {/* The counts are also the key to the months' colours. With
-                  nothing to count, the sentence takes their place. */}
+                  nothing to count, the controls stand alone at the end. */}
               {standing.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 pt-2.5 @md:group-data-[head=whole]/calendar:p-0">
                   <ul
@@ -940,11 +1010,15 @@ export function FilingCalendarView({
                       );
                     })}
                   </ul>
-                  {/* What the marks on the months' days are, where the months
-                    are shown and have any. */}
-                  {(wide || view === "months") && observedKinds.length > 0 && (
+                  {/* What the marks on the months' days are. Its room is kept
+                    while the list is the face shown, so switching faces moves
+                    nothing. */}
+                  {observedKinds.length > 0 && (
                     <ul
-                      className="calendar-key flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                      className={cn(
+                        "calendar-key flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground",
+                        !wide && view === "list" && "invisible",
+                      )}
                       aria-label={t("desktop.calendar.observed")}
                     >
                       {observedKinds.map((kind) => (
@@ -963,9 +1037,7 @@ export function FilingCalendarView({
                   )}
                 </div>
               ) : (
-                <div className="px-4 pt-2.5 @md:group-data-[head=whole]/calendar:p-0">
-                  {provenance}
-                </div>
+                <span />
               )}
               <div
                 ref={bar}
@@ -1032,32 +1104,36 @@ export function FilingCalendarView({
                 </IconButton>
               </div>
             </div>
-            {standing.length > 0 && (
-              <div className="border-b px-4 py-1.5 @md:group-data-[head=whole]/calendar:border-b-0 @md:group-data-[head=whole]/calendar:pt-0 @md:group-data-[head=whole]/calendar:pb-2">
-                {provenance}
-              </div>
-            )}
           </div>
-          <CalendarSupportNote support={support} />
-          {unknownWords.length > 0 && (
-            <Alert
-              tone="warning"
-              icon={<Icon name="alert" />}
-              className="mx-4 mt-3 w-auto"
-            >
-              {unknownWords.map((words) => (
-                <p key={words}>{words}</p>
-              ))}
-            </Alert>
+          {notices && (
+            <SidePaneNotices>
+              <CalendarSupportNote support={support} />
+              {unknownWords.length > 0 && (
+                <Alert
+                  tone="warning"
+                  icon={<Icon name="alert" />}
+                  className="mx-4 mt-3 w-auto"
+                >
+                  {unknownWords.map((words) => (
+                    <p key={words}>{words}</p>
+                  ))}
+                </Alert>
+              )}
+              <ProfileCompletionNotice
+                key={profile?.profile_id ?? "unknown"}
+                profile={profile}
+                evidence={profileEvidence}
+                missingPaths={state.calendar.undeclared_profile_facts}
+                onNavigate={onNavigate}
+                className="mx-4 mt-3 w-auto"
+              />
+              {note}
+              <CalendarSuppressed
+                entries={state.calendar.suppressed_entries}
+                onNavigate={onNavigate}
+              />
+            </SidePaneNotices>
           )}
-          <ProfileCompletionNotice
-            key={profile?.profile_id ?? "unknown"}
-            profile={profile}
-            evidence={profileEvidence}
-            missingPaths={state.calendar.undeclared_profile_facts}
-            onNavigate={onNavigate}
-            className="mx-4 mt-3 w-auto"
-          />
           {nothing ? (
             <EmptyState
               role="status"
@@ -1085,30 +1161,40 @@ export function FilingCalendarView({
           ) : (
             list
           )}
-          {note}
-          <CalendarSuppressed
-            entries={state.calendar.suppressed_entries}
-            onNavigate={onNavigate}
-          />
         </div>
         {/* Beside the months where the page is wide: the list keeps its own
             place and scrolls by itself, as tall as the page. */}
         {wide && !nothing && (
-          <div
-            ref={takeAside}
-            tabIndex={asideScrolls ? 0 : undefined}
-            aria-label={
-              asideScrolls ? t("desktop.calendar.view_list") : undefined
-            }
-            onScroll={(event) => scrolled(event.currentTarget, ["list"])}
-            className={cn(
-              "calendar-aside sticky top-0 h-(--calendar-height) overflow-y-auto border-l bg-background [--calendar-head:calc(var(--spacing)*0)]",
-              asideScrolls &&
-                "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-            )}
+          <ResizablePane
+            edge="end"
+            aria-label={t("desktop.calendar.view_list")}
+            handleLabel={t("desktop.split.resize")}
+            size={listPane.preference.side}
+            onSize={(size) => listPane.setSize("side", size)}
+            defaultSize={listOpens}
+            min={listLeast}
+            max={Number.POSITIVE_INFINITY}
+            maxShare={1}
+            keep={monthLeast}
+            boxClassName="sticky top-0 h-(--calendar-height) self-start"
+            className="border-l bg-background"
           >
-            {list}
-          </div>
+            <div
+              ref={takeAside}
+              tabIndex={asideScrolls ? 0 : undefined}
+              aria-label={
+                asideScrolls ? t("desktop.calendar.view_list") : undefined
+              }
+              onScroll={(event) => scrolled(event.currentTarget, ["list"])}
+              className={cn(
+                "calendar-aside relative min-h-0 flex-1 overflow-y-auto [--calendar-head:calc(var(--spacing)*0)]",
+                asideScrolls &&
+                  "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              )}
+            >
+              {list}
+            </div>
+          </ResizablePane>
         )}
       </div>
     );
@@ -1121,19 +1207,11 @@ export function FilingCalendarView({
       aria-label={t("desktop.calendar.title")}
       aria-busy={refreshing || undefined}
       data-head={room.tall ? "whole" : "controls"}
-      // Where the reader is, in the face or faces this page itself scrolls.
-      onScroll={(event) =>
-        scrolled(event.currentTarget, wide ? ["months"] : [view])
-      }
       className={cn(
-        "group/calendar calendar-page @container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background focus-visible:-outline-offset-2",
-        // With months to show, the scrollbar's room is kept whether or
-        // not there is one: a month drawn whole must not change the page's
-        // width by making it scroll. A page that only says something, that
-        // it is loading, withheld or empty, keeps its words in the middle.
-        calendar !== null &&
-          calendar.entries.length + calendar.events.length > 0 &&
-          "[scrollbar-gutter:stable]",
+        "group/calendar calendar-page @container flex min-h-0 flex-1 flex-col bg-background focus-visible:-outline-offset-2",
+        // A calendar scrolls inside its faces. A page that only says
+        // something, that it is loading, withheld or failed, scrolls itself.
+        calendar !== null ? "overflow-hidden" : "overflow-y-auto",
       )}
     >
       {body}

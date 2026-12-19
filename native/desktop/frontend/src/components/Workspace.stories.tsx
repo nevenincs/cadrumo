@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+
 import { Specimen } from "@/dev/catalogue/Frame";
 import { sessionFailedText } from "../shell/sessionWords";
 import { useStrings } from "../shell/strings";
@@ -10,13 +10,14 @@ import {
   type SessionPhase,
 } from "./PaneHeader";
 import { Rail, type RailItem } from "./Rail";
-import { Split } from "./Split";
 
-// The pieces the window is laid out from: the rail, a pane's header and the
-// split between two panes.
+// The pieces the window is laid out from: the rail and a pane's header.
 const noop = () => undefined;
 
-const meta = { title: "Shell/Workspace" } satisfies Meta;
+const meta = {
+  title: "Components/Shell/Window layout",
+  id: "shell-workspace",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -51,11 +52,8 @@ function useRailItems(chosen: string, errors = 0, messages?: Messages) {
       ? []
       : [
           {
-            ...item("calendar", "calendar", "desktop.calendar.title"),
-            divided: true,
-          },
-          {
             ...item("messages", "mail", "desktop.rail.messages"),
+            divided: true,
             ...(typeof messages === "number"
               ? messages > 0
                 ? {
@@ -145,10 +143,10 @@ export const RailViews: Story = {
   render: () => (
     <Specimen
       title="Rail with profile views"
-      note="Where the host offers the profile's views, the calendar and Messages lead the shortcuts. Messages shows what was unread at the last sync; none unread shows nothing more, while never synced and a failed read carry a hollow pin, not a zero, and say which in the tooltip and the name. Withheld by the account, it carries the same pin and the account's own reason."
+      note="Where the host offers the profile's views, Messages leads the shortcuts. Messages shows what was unread at the last sync; none unread shows nothing more, while never synced and a failed read carry a hollow pin, not a zero, and say which in the tooltip and the name. Withheld by the account, it carries the same pin and the account's own reason."
       className="items-start gap-8"
     >
-      <RailSpecimen nth={1} chosen="calendar" messages={3} />
+      <RailSpecimen nth={1} chosen="messages" messages={3} />
       <RailSpecimen nth={2} chosen="agent" messages={128} errors={3} />
       <RailSpecimen nth={3} chosen="agent" messages={0} />
       <RailSpecimen nth={4} chosen="agent" messages="never" />
@@ -252,59 +250,4 @@ function Headers() {
 export const PaneHeaders: Story = {
   name: "Pane header",
   render: () => <Headers />,
-};
-
-function Panes({
-  orientation,
-  reversed = false,
-}: {
-  orientation: "row" | "column";
-  reversed?: boolean;
-}) {
-  const t = useStrings();
-  const [ratio, setRatio] = useState(0.56);
-  const controls = usePaneControls();
-  const pane = (title: string, phase?: SessionPhase) => (
-    <div className="flex min-w-0 flex-1 flex-col bg-background">
-      <PaneHeader
-        title={title}
-        status={phase && { phase }}
-        controls={controls}
-        onToggleMaximize={noop}
-      />
-      <div className="flex-1" />
-    </div>
-  );
-  return (
-    <div className="flex h-dvh bg-chrome">
-      <Split
-        orientation={orientation}
-        reversed={reversed}
-        ratio={ratio}
-        onRatio={setRatio}
-        minA={240}
-        minB={240}
-        a={pane(t("desktop.pane.docs"))}
-        b={pane(t("desktop.rail.console"), "running")}
-        aShown
-        bShown
-        label={t("desktop.split.resize")}
-      />
-    </div>
-  );
-}
-
-export const SideBySide: Story = {
-  parameters: { fill: true },
-  render: () => <Panes orientation="row" />,
-};
-
-export const Stacked: Story = {
-  parameters: { fill: true },
-  render: () => <Panes orientation="column" />,
-};
-
-export const Swapped: Story = {
-  parameters: { fill: true },
-  render: () => <Panes orientation="row" reversed />,
 };

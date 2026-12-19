@@ -61,7 +61,8 @@ function Selector({
 }
 
 const meta: Meta<typeof Selector> = {
-  title: "Ledger/Period selector",
+  title: "Pages/Ledger/Period selector",
+  id: "ledger-period-selector",
   component: Selector,
   render: (args, { globals }) => (
     <Selector {...args} locale={String(globals.locale ?? "en")} />

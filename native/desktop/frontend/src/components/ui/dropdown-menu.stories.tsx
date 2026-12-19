@@ -49,7 +49,8 @@ const PANEL: Chord = {
 };
 
 const meta = {
-  title: "Primitives/Menu",
+  title: "Components/Primitives/Menu",
+  id: "primitives-menu",
   parameters: { surface: "chrome" },
 } satisfies Meta;
 export default meta;

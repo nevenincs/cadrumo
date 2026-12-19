@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { formatInstantDay } from "../../shared/dateFormats";
 import { aeatSyncFailure } from "../../shell/aeatSync";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import type {
   BorradorFile,
@@ -107,56 +108,68 @@ function Outcome({
 }) {
   if (phase.kind === "unknown")
     return (
-      <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-        <p>
-          {t("desktop.aeat_sync.results.borrador.unknown", {
-            name: phase.name,
-          })}
-        </p>
-      </Alert>
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          <p>
+            {t("desktop.aeat_sync.results.borrador.unknown", {
+              name: phase.name,
+            })}
+          </p>
+        </Alert>
+      </SidePaneNotices>
     );
   const { result, name } = phase;
   if (result.outcome === "refused")
     return (
-      <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-        <div className="flex flex-col gap-1">
-          <p>{t("desktop.aeat_sync.results.borrador.failed", { name })}</p>
-          {result.reason && (
-            <p data-borrador-refusal="" className="text-foreground">
-              {result.reason}
-            </p>
-          )}
-        </div>
-      </Alert>
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          <div className="flex flex-col gap-1">
+            <p>{t("desktop.aeat_sync.results.borrador.failed", { name })}</p>
+            {result.reason && (
+              <p data-borrador-refusal="" className="text-foreground">
+                {result.reason}
+              </p>
+            )}
+          </div>
+        </Alert>
+      </SidePaneNotices>
     );
   if (result.outcome === "nothing_found")
     return (
-      <Alert tone="neutral" icon={<Icon name="info" />}>
-        <p>{t("desktop.aeat_sync.results.borrador.nothing_found", { name })}</p>
-      </Alert>
+      <SidePaneNotices>
+        <Alert tone="neutral" icon={<Icon name="info" />}>
+          <p>
+            {t("desktop.aeat_sync.results.borrador.nothing_found", { name })}
+          </p>
+        </Alert>
+      </SidePaneNotices>
     );
   return (
     <div className="flex flex-col gap-2">
-      <Alert
-        tone={result.outcome === "captured" ? "success" : "neutral"}
-        icon={<Icon name={result.outcome === "captured" ? "check" : "info"} />}
-      >
-        <div className="flex flex-col gap-1">
-          <p>
-            {t(`desktop.aeat_sync.results.borrador.${result.outcome}`, {
-              name,
-            })}
-          </p>
-          {result.unowned > 0 && (
+      <SidePaneNotices>
+        <Alert
+          tone={result.outcome === "captured" ? "success" : "neutral"}
+          icon={
+            <Icon name={result.outcome === "captured" ? "check" : "info"} />
+          }
+        >
+          <div className="flex flex-col gap-1">
             <p>
-              {t(
-                `desktop.aeat_sync.results.borrador.unowned.${result.unowned === 1 ? "one" : "other"}`,
-                { count: result.unowned },
-              )}
+              {t(`desktop.aeat_sync.results.borrador.${result.outcome}`, {
+                name,
+              })}
             </p>
-          )}
-        </div>
-      </Alert>
+            {result.unowned > 0 && (
+              <p>
+                {t(
+                  `desktop.aeat_sync.results.borrador.unowned.${result.unowned === 1 ? "one" : "other"}`,
+                  { count: result.unowned },
+                )}
+              </p>
+            )}
+          </div>
+        </Alert>
+      </SidePaneNotices>
       <Snapshot snapshot={result.snapshot} locale={locale} t={t} />
     </div>
   );
@@ -279,17 +292,19 @@ export function BorradorGuide({
               </p>
             )}
             {opened && (
-              <p
-                role="status"
-                className="flex items-start gap-2 text-sm text-muted-foreground"
-              >
-                <Icon
-                  name="check"
-                  size="xs"
-                  className="mt-0.5 shrink-0 text-success"
-                />
-                {t("desktop.aeat_sync.borrador_guide.open.opened")}
-              </p>
+              <SidePaneNotices>
+                <p
+                  role="status"
+                  className="flex items-start gap-2 text-sm text-muted-foreground"
+                >
+                  <Icon
+                    name="check"
+                    size="xs"
+                    className="mt-0.5 shrink-0 text-success"
+                  />
+                  {t("desktop.aeat_sync.borrador_guide.open.opened")}
+                </p>
+              </SidePaneNotices>
             )}
           </div>
         </li>
@@ -332,16 +347,20 @@ export function BorradorGuide({
               </p>
             )}
             {importing && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {t("desktop.aeat_sync.borrador_guide.import.importing", {
-                  name: phase.name,
-                })}
-              </p>
+              <SidePaneNotices>
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("desktop.aeat_sync.borrador_guide.import.importing", {
+                    name: phase.name,
+                  })}
+                </p>
+              </SidePaneNotices>
             )}
             {phase.kind === "pick_failed" && (
-              <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-                {t("desktop.aeat_sync.borrador_guide.import.pick_failed")}
-              </Alert>
+              <SidePaneNotices>
+                <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+                  {t("desktop.aeat_sync.borrador_guide.import.pick_failed")}
+                </Alert>
+              </SidePaneNotices>
             )}
             {(phase.kind === "settled" || phase.kind === "unknown") && (
               <Outcome phase={phase} locale={locale} t={t} />

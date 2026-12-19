@@ -228,170 +228,177 @@ export function ReadinessStrip({
   const reasons = current ? sets.reasons : [];
   const shown = more ? reasons : reasons.slice(0, REASONS_SHOWN);
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <ul
-        aria-label={t("desktop.ledger.readiness.title")}
-        className="ledger-readiness flex flex-wrap items-center gap-1.5"
-      >
-        {pills.map((pill) => {
-          const icon = (
-            <Icon
-              name={pill.icon}
-              size="xs"
-              className={
-                pill.tone === "warning" && pill.filter
-                  ? "text-warning"
-                  : undefined
-              }
-            />
-          );
-          const body = (
-            <>
-              {icon}
-              {pill.count !== undefined && (
-                <span aria-hidden="true">
-                  {pill.atLeast ? `≥ ${pill.count}` : pill.count}
-                </span>
-              )}
-              <span className="sr-only">{pill.label}</span>
-              {pill.staged !== undefined && pill.staged > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-(--mark-edge) origin-left bg-foreground"
-                  style={{ transform: `scaleX(${Math.min(1, pill.staged)})` }}
-                />
-              )}
-            </>
-          );
-          const filter = onPill ? pill.filter : undefined;
-          return (
-            <li key={pill.key} data-readiness={pill.key}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {filter ? (
-                    <Button
-                      variant="pill"
-                      size="xs"
-                      className="relative overflow-hidden tabular-nums"
-                      aria-pressed={filters.readiness === filter}
-                      onClick={() =>
-                        onPill?.(filters.readiness === filter ? null : filter)
-                      }
-                    >
-                      {body}
-                    </Button>
-                  ) : pill.check && onCheck ? (
-                    <Button
-                      variant="pill"
-                      size="xs"
-                      className="ledger-readiness-check"
-                      onClick={onCheck}
-                    >
-                      {body}
-                    </Button>
-                  ) : (
-                    // The size of a counted pill, so a pill without a count
-                    // reads as the same control.
-                    <Badge
-                      variant={pill.tone}
-                      className="h-control-xs min-w-control-xs px-2 text-sm tabular-nums"
-                      tabIndex={0}
-                    >
-                      {body}
-                    </Badge>
-                  )}
-                </TooltipTrigger>
-                <TooltipContent>{pill.label}</TooltipContent>
-              </Tooltip>
-            </li>
-          );
-        })}
-      </ul>
-      {duplicates > 0 && onDuplicates && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="pill"
-              size="xs"
-              className="ledger-duplicates"
-              aria-pressed={duplicatesShown}
-              onClick={() => onDuplicates(!duplicatesShown)}
-            >
-              <Icon name="copy" size="xs" className="text-warning" />
-              <span aria-hidden="true">
-                {t("desktop.ledger.duplicate.chip")}
-              </span>
-              <span aria-hidden="true" className="tabular-nums">
-                {duplicates}
-              </span>
-              <span className="sr-only">
-                {t("desktop.ledger.duplicate.chip_name", { count: duplicates })}
-              </span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {t("desktop.ledger.duplicate.chip_name", { count: duplicates })}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      {reasons.length > 0 && onReason && (
+    // One row of one height at any width: what does not fit scrolls sideways,
+    // so a narrower page or one more chip moves nothing below it. The padding
+    // is room for the chips' focus rings inside the scroller.
+    <div className="h-control-xs min-w-0 shrink-0">
+      <div className="-m-1 flex items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] *:shrink-0">
         <ul
-          aria-label={t("desktop.ledger.readiness.reasons")}
-          className="ledger-reasons flex flex-wrap items-center gap-1.5"
+          aria-label={t("desktop.ledger.readiness.title")}
+          className="ledger-readiness flex items-center gap-1.5 empty:hidden"
         >
-          {shown.map(({ reason, ids }) => (
-            <li key={reason} data-reason={reason}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="pill"
-                    size="xs"
-                    aria-pressed={filters.reason === reason}
-                    // Named by what it shows, so the name holds the visible
-                    // label; the sentence and what pressing does describe it.
-                    aria-description={facts(t, [
-                      reasonDetail(t, reason),
-                      t("desktop.ledger.readiness.reason_action"),
-                    ])}
-                    onClick={() =>
-                      onReason(filters.reason === reason ? null : reason)
-                    }
-                  >
-                    {reasonShort(t, reason)}
-                    <span className="tabular-nums">{ids.size}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {facts(t, [reasonDetail(t, reason), ids.size])}
-                </TooltipContent>
-              </Tooltip>
-            </li>
-          ))}
-          {reasons.length > REASONS_SHOWN && (
-            <li>
+          {pills.map((pill) => {
+            const icon = (
+              <Icon
+                name={pill.icon}
+                size="xs"
+                className={
+                  pill.tone === "warning" && pill.filter
+                    ? "text-warning"
+                    : undefined
+                }
+              />
+            );
+            const body = (
+              <>
+                {icon}
+                {pill.count !== undefined && (
+                  <span aria-hidden="true">
+                    {pill.atLeast ? `≥ ${pill.count}` : pill.count}
+                  </span>
+                )}
+                <span className="sr-only">{pill.label}</span>
+                {pill.staged !== undefined && pill.staged > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-(--mark-edge) origin-left bg-foreground"
+                    style={{ transform: `scaleX(${Math.min(1, pill.staged)})` }}
+                  />
+                )}
+              </>
+            );
+            const filter = onPill ? pill.filter : undefined;
+            return (
+              <li key={pill.key} data-readiness={pill.key}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {filter ? (
+                      <Button
+                        variant="pill"
+                        size="xs"
+                        className="relative overflow-hidden tabular-nums"
+                        aria-pressed={filters.readiness === filter}
+                        onClick={() =>
+                          onPill?.(filters.readiness === filter ? null : filter)
+                        }
+                      >
+                        {body}
+                      </Button>
+                    ) : pill.check && onCheck ? (
+                      <Button
+                        variant="pill"
+                        size="xs"
+                        className="ledger-readiness-check"
+                        onClick={onCheck}
+                      >
+                        {body}
+                      </Button>
+                    ) : (
+                      // The size of a counted pill, so a pill without a count
+                      // reads as the same control.
+                      <Badge
+                        variant={pill.tone}
+                        className="h-control-xs min-w-control-xs px-2 text-sm tabular-nums"
+                        tabIndex={0}
+                      >
+                        {body}
+                      </Badge>
+                    )}
+                  </TooltipTrigger>
+                  <TooltipContent>{pill.label}</TooltipContent>
+                </Tooltip>
+              </li>
+            );
+          })}
+        </ul>
+        {duplicates > 0 && onDuplicates && (
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 variant="pill"
                 size="xs"
-                aria-expanded={more}
-                aria-label={
-                  more
-                    ? t("desktop.ledger.readiness.fewer")
-                    : t("desktop.ledger.readiness.more_name", {
-                        count: reasons.length - REASONS_SHOWN,
-                      })
-                }
-                onClick={() => setMore(!more)}
+                className="ledger-duplicates"
+                aria-pressed={duplicatesShown}
+                onClick={() => onDuplicates(!duplicatesShown)}
               >
-                {more
-                  ? t("desktop.ledger.readiness.fewer")
-                  : t("desktop.ledger.readiness.more", {
-                      count: reasons.length - REASONS_SHOWN,
-                    })}
+                <Icon name="copy" size="xs" className="text-warning" />
+                <span aria-hidden="true">
+                  {t("desktop.ledger.duplicate.chip")}
+                </span>
+                <span aria-hidden="true" className="tabular-nums">
+                  {duplicates}
+                </span>
+                <span className="sr-only">
+                  {t("desktop.ledger.duplicate.chip_name", {
+                    count: duplicates,
+                  })}
+                </span>
               </Button>
-            </li>
-          )}
-        </ul>
-      )}
+            </TooltipTrigger>
+            <TooltipContent>
+              {t("desktop.ledger.duplicate.chip_name", { count: duplicates })}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {reasons.length > 0 && onReason && (
+          <ul
+            aria-label={t("desktop.ledger.readiness.reasons")}
+            className="ledger-reasons flex items-center gap-1.5"
+          >
+            {shown.map(({ reason, ids }) => (
+              <li key={reason} data-reason={reason}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="pill"
+                      size="xs"
+                      aria-pressed={filters.reason === reason}
+                      // Named by what it shows, so the name holds the visible
+                      // label; the sentence and what pressing does describe it.
+                      aria-description={facts(t, [
+                        reasonDetail(t, reason),
+                        t("desktop.ledger.readiness.reason_action"),
+                      ])}
+                      onClick={() =>
+                        onReason(filters.reason === reason ? null : reason)
+                      }
+                    >
+                      {reasonShort(t, reason)}
+                      <span className="tabular-nums">{ids.size}</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {facts(t, [reasonDetail(t, reason), ids.size])}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            ))}
+            {reasons.length > REASONS_SHOWN && (
+              <li>
+                <Button
+                  variant="pill"
+                  size="xs"
+                  aria-expanded={more}
+                  aria-label={
+                    more
+                      ? t("desktop.ledger.readiness.fewer")
+                      : t("desktop.ledger.readiness.more_name", {
+                          count: reasons.length - REASONS_SHOWN,
+                        })
+                  }
+                  onClick={() => setMore(!more)}
+                >
+                  {more
+                    ? t("desktop.ledger.readiness.fewer")
+                    : t("desktop.ledger.readiness.more", {
+                        count: reasons.length - REASONS_SHOWN,
+                      })}
+                </Button>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

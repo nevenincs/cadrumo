@@ -36,7 +36,8 @@ export const QUESTIONS: ClarificationQuestion[] = [
 ];
 
 const meta = {
-  title: "Shell/Agent/Questions prompt",
+  title: "Components/Agent/Questions prompt",
+  id: "shell-agent-questions-prompt",
   parameters: {
     surface: "chrome",
     docs: { description: { component: APPEARANCE_NOTE } },

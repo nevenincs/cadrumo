@@ -4,8 +4,10 @@ import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
 import { formatDay } from "../../shared/dateFormats";
 import { formatCount } from "../../shared/numbers";
+import { scopeState, scopeText } from "../../shell/ledgerScope";
 import { shownRows, windowProgress } from "../../shell/ledgerWindow";
 import { useStrings } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { HeldButton } from "./LedgerHeader";
 import type { LedgerPageProps } from "./LedgerPage";
 import { AssetsSection } from "./assets/AssetsSection";
@@ -45,6 +47,7 @@ export function LedgerPageBody({
   const {
     period,
     setPeriod,
+    setPeriodOpen,
     section,
     setSection,
     rulesArea,
@@ -119,6 +122,9 @@ export function LedgerPageBody({
       <RegistersSection
         {...setupProps}
         initialArea={memory.current.registersArea}
+        onAreaChosen={() => {
+          memory.current.registersArea = undefined;
+        }}
       />
     );
   else if (section === "assets")
@@ -176,7 +182,37 @@ export function LedgerPageBody({
         heading={sectionName(t, section)}
       />
     );
-  else if (periodWindow.phase === "failed" && periodWindow.failure)
+  else if (
+    periodWindow.phase === "failed" &&
+    periodWindow.failure?.kind === "refused" &&
+    scopeState(periodWindow.failure.reason) !== null
+  ) {
+    // A selection the ledger can answer only within a period, or a store
+    // still to be brought up to date: a state with a way forward.
+    const reason = periodWindow.failure.reason;
+    const needsPeriod = scopeState(reason) === "needs_period";
+    body = (
+      <EmptyState
+        className="ledger-scope"
+        icon={needsPeriod ? "calendar" : "sync"}
+        description={
+          <span key={periodWindow.generation} role="status">
+            {scopeText(t, reason)}
+          </span>
+        }
+      >
+        {needsPeriod ? (
+          <Button variant="outline" onClick={() => setPeriodOpen(true)}>
+            {t("desktop.ledger.period.choose")}
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={reread}>
+            {t("desktop.ledger.retry")}
+          </Button>
+        )}
+      </EmptyState>
+    );
+  } else if (periodWindow.phase === "failed" && periodWindow.failure)
     body = (
       <EmptyState
         className="ledger-failed"
@@ -244,19 +280,21 @@ export function LedgerPageBody({
       body = (
         <>
           {shownImport && (
-            <p className="ledger-shown-import flex flex-wrap items-center gap-2 px-3 pt-3 text-sm">
-              {t("desktop.ledger.import.shown", {
-                from: formatDay(locale, shownImport.span.from),
-                to: formatDay(locale, shownImport.span.to),
-              })}
-              <Button
-                variant="link"
-                size="xs"
-                onClick={() => setShownImport(null)}
-              >
-                {t("desktop.ledger.import.shown_clear")}
-              </Button>
-            </p>
+            <SidePaneNotices>
+              <p className="ledger-shown-import flex flex-wrap items-center gap-2 text-sm">
+                {t("desktop.ledger.import.shown", {
+                  from: formatDay(locale, shownImport.span.from),
+                  to: formatDay(locale, shownImport.span.to),
+                })}
+                <Button
+                  variant="link"
+                  size="xs"
+                  onClick={() => setShownImport(null)}
+                >
+                  {t("desktop.ledger.import.shown_clear")}
+                </Button>
+              </p>
+            </SidePaneNotices>
           )}
           <MovementsSection
             port={port}
@@ -281,7 +319,6 @@ export function LedgerPageBody({
             view={view}
             onViewChange={onViewChange}
             locale={locale}
-            onPeriod={setPeriod}
             register={registerMovements}
             onMakeRule={openRuleFromSelection}
             onOpenRatios={openRatios}

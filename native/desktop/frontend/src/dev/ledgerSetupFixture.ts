@@ -47,7 +47,9 @@ const ENTRY_OPTION_FAMILIES = {
     entryWord("m210_income_concept", "24", "general"),
   ],
 };
+import { NEEDS_PERIOD } from "../shell/ledgerScope";
 import { assetOperations } from "./assetsFixture";
+import { inPeriod } from "./ledgerQueryFixture";
 import { inventoryOperations } from "./ledgerInventoryFixture";
 import { prorrataOperations } from "./ledgerProrrataFixture";
 import {
@@ -185,7 +187,7 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     };
   }
   /** What the rules would classify, first match deciding. */
-  function rulePlan(reaffirm: boolean) {
+  function rulePlan(reaffirm: boolean, period: JsonValue) {
     const rules = ordered();
     const matched: { movement: FixtureMovement; rule: FixtureRule }[] = [];
     let skipped = 0;
@@ -193,6 +195,7 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     for (const movement of ledger.movements) {
       const t = movement.transaction;
       if (t.lifecycle_state !== "ACTIVE" || movement.sealed) continue;
+      if (period !== null && !inPeriod(movement, period)) continue;
       const open =
         t.business_classification === "NOT_YET_PROCESSED" ||
         (reaffirm && t.classified_by.startsWith("rule:"));
@@ -209,9 +212,12 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     return { rules, matched, skipped, noMatch };
   }
   function applyRules(request: JsonObject): JsonObject {
-    fromKeys(request, ["reaffirm", "dry_run", "actor"]);
+    fromKeys(request, ["reaffirm", "period", "dry_run", "actor"]);
     const reaffirm = request.reaffirm === true;
-    const plan = rulePlan(reaffirm);
+    const period = request.period ?? null;
+    // Re-checking classified rows reads a period's rows, as the product does.
+    if (reaffirm && period === null) throw new SetupStopped(NEEDS_PERIOD);
+    const plan = rulePlan(reaffirm, period);
     const base = {
       profile_id: profileId,
       rules_evaluated: plan.rules.length,

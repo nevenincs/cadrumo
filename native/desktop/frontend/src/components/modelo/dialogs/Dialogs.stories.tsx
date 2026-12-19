@@ -26,7 +26,8 @@ const M303 = "modelo-303-1T";
 const M100 = "modelo-100-0A";
 
 const meta: Meta = {
-  title: "Modelo/Review and filing",
+  title: "Pages/Declarations/Review and filing",
+  id: "modelo-review-and-filing",
   parameters: { layout: "fullscreen", fill: true },
 };
 export default meta;

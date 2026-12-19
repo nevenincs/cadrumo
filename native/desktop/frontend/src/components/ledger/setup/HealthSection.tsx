@@ -3,6 +3,8 @@ import { TextEditor } from "@/components/editors/TextEditor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -11,6 +13,7 @@ import {
 import type { LedgerCheckProjection } from "../../../shell/ledgerInvoiceContract";
 import { publicPeriod } from "../../../shell/ledgerGrammar";
 import { useTextLimit } from "../../../shell/ledgerLimits";
+import { periodScope } from "../../../shell/ledgerScope";
 import type {
   LedgerParticipationRebuildProjection,
   LedgerResetOperationResult,
@@ -71,7 +74,8 @@ function byReason(issues: readonly { reason: string }[]): [string, number][] {
  * Setup › Health for the page's period: its counts and totals; what is
  * still missing before it can be calculated, said as the readiness strip
  * says it and opening on the page's last check, each pill and reason
- * opening the movements it counts; a check of the whole ledger; the
+ * opening the movements it counts; a check of the page's period, or of
+ * every period when that is asked for; the
  * declarations calculated before their movements changed; rebuilding the
  * declaration links; and, set apart, resetting the ledger after a dry run.
  */
@@ -113,9 +117,15 @@ export function HealthSection({
   const [own, setOwn] = useState<{ key: string; readiness: Readiness } | null>(
     null,
   );
-  const [check, setCheck] = useState<SetupCall<LedgerCheckProjection> | null>(
-    null,
-  );
+  // The check reads the rows of the periods it covers: the page's period,
+  // or every period, one year at a time, only when that is asked for.
+  const [everyPeriod, setEveryPeriod] = useState(false);
+  const checkPeriod = everyPeriod ? null : period;
+  const checkKey = `${reader}:${checkPeriod ? `${checkPeriod.year}:${checkPeriod.code}` : "all"}`;
+  const [check, setCheck] = useState<{
+    key: string;
+    call: SetupCall<LedgerCheckProjection>;
+  } | null>(null);
   const [checking, setChecking] = useState(false);
   const rebuild = useSetupWrite(
     t("desktop.ledger.health.links"),
@@ -166,8 +176,17 @@ export function HealthSection({
     );
   };
   const runCheck = async () => {
+    const asked = checkKey;
     setChecking(true);
-    setCheck(await setupCall(port, "ledger.check", {}, false));
+    setCheck({
+      key: asked,
+      call: await setupCall(
+        port,
+        "ledger.check",
+        periodScope(checkPeriod),
+        false,
+      ),
+    });
     setChecking(false);
   };
   const runRebuild = async () => {
@@ -220,7 +239,8 @@ export function HealthSection({
       read.reviewed_count -
       read.skipped_count
     : 0;
-  const whole = check?.kind === "done" ? check.result : null;
+  const checked = check?.key === checkKey ? check.call : null;
+  const whole = checked?.kind === "done" ? checked.result : null;
   const report =
     dryRun?.call.kind === "done" ? dryRun.call.result.report : null;
   const blocked = report ? report.blocking_modelo_references.length > 0 : false;
@@ -370,17 +390,34 @@ export function HealthSection({
           )}
         </Panel>
         <Panel
-          title={t("desktop.ledger.health.whole")}
+          title={t("desktop.ledger.health.check_scope", {
+            period: periodText(t, locale, checkPeriod),
+          })}
           actions={
-            <Button
-              size="xs"
-              variant="outline"
-              className="ledger-health-check"
-              aria-disabled={checking || undefined}
-              onClick={() => !checking && void runCheck()}
-            >
-              {t("desktop.ledger.health.run_check")}
-            </Button>
+            <span className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5">
+                <Switch
+                  id="ledger-health-every-period"
+                  className="ledger-health-every-period"
+                  // Where the page shows every period, that is the scope.
+                  checked={period === null || everyPeriod}
+                  disabled={period === null || checking}
+                  onCheckedChange={setEveryPeriod}
+                />
+                <Label htmlFor="ledger-health-every-period" className="text-xs">
+                  {t("desktop.ledger.health.every_period")}
+                </Label>
+              </span>
+              <Button
+                size="xs"
+                variant="outline"
+                className="ledger-health-check"
+                aria-disabled={checking || undefined}
+                onClick={() => !checking && void runCheck()}
+              >
+                {t("desktop.ledger.health.run_check")}
+              </Button>
+            </span>
           }
         >
           {checking ? (
@@ -410,12 +447,12 @@ export function HealthSection({
                 )}
               </li>
             </ul>
-          ) : (
+          ) : checked === null ? (
             <p className="text-sm text-muted-foreground">
               {t("desktop.ledger.health.not_run")}
             </p>
-          )}
-          <CallLine call={check} />
+          ) : null}
+          <CallLine call={checked} />
         </Panel>
       </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">

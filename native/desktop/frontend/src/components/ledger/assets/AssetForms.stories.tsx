@@ -10,6 +10,7 @@ import { SCENARIO_TODAY } from "@/dev/assetsRegister";
 import type { LedgerShape } from "@/dev/ledgerFixture";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { ActivityAssetDisposalSnapshot } from "../../../shell/ledgerActivityAssetContract";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import { PausedBanner, usePagePause, WritePauseContext } from "../WritePause";
 import { AssetForm, type ActProps } from "./AssetForm";
 import { BajaForm } from "./BajaForm";
@@ -77,7 +78,9 @@ function Stage({
   return (
     <WritePauseContext.Provider value={pause}>
       <div className="flex h-full min-h-0 flex-col">
-        <PausedBanner pause={pause} />
+        <InlineNotices>
+          <PausedBanner pause={pause} />
+        </InlineNotices>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {draw({ port, reader: STORY_READER, locale, onClose: noop })}
         </div>
@@ -87,7 +90,8 @@ function Stage({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Assets/Forms",
+  title: "Pages/Ledger/Assets/Forms",
+  id: "ledger-assets-forms",
   render: (args, { globals }) => (
     <Stage
       {...args}
@@ -203,20 +207,44 @@ const CHOSEN_FIELDS = [
   "asset_kind",
   "method",
   "amortization.authority_class_key",
+  "acquisition_shape",
   "acquisition",
   "acquired_condition",
   "basis_stage",
   "opening_status",
+];
+/** The fields the draft states as a fraction and the form asks as a percent. */
+const PERCENT_FIELDS = [
+  "business_use_share",
+  "amortization.linear_coefficient",
 ];
 const fillElement = async (root: Root) => {
   for (const key of CHOSEN_FIELDS) {
     const stated = ADD_ELEMENT[key];
     if (stated !== undefined && stated !== "")
       await chosenValue(root, key, stated);
+    // The later choices are served only once the form holds both the kind and
+    // the in-service date.
+    if (key === "asset_kind")
+      await typed(root, "in_service_date", ADD_ELEMENT.in_service_date!);
   }
   for (const [key, stated] of Object.entries(ADD_ELEMENT)) {
-    if (CHOSEN_FIELDS.includes(key) || stated === "") continue;
-    await typed(root, key, stated);
+    if (CHOSEN_FIELDS.includes(key) || key === "in_service_date") continue;
+    if (stated === "") continue;
+    // The draft carries this from the corpus's shared base; it is asked only
+    // of a basis already allocated to the activity.
+    if (
+      key === "prior_allocation_provenance" &&
+      ADD_ELEMENT.basis_stage !== "business_allocated"
+    )
+      continue;
+    await typed(
+      root,
+      key,
+      PERCENT_FIELDS.includes(key)
+        ? String(Math.round(Number(stated) * 10000) / 100)
+        : stated,
+    );
   }
 };
 const sendElement = steps(fillElement, submit);
@@ -313,6 +341,8 @@ export const AddElementEditors: Story = adding({
       (found) => typed(found, "in_service_date", `${scenarioYear}-06-15`),
       (found) => chosenValue(found, "basis_stage", "taxpayer_owned"),
       (found) => chosenValue(found, "opening_status", "known"),
+      // The year the earlier amortisation reaches is asked once an amount is.
+      (found) => typed(found, "opening_amount", "300.00"),
     )(context);
     await expect(await drawnOn(root, "in_service_date")).toMatchObject({
       date: true,
@@ -355,6 +385,9 @@ export const AddElementUsedOriginalPrice: Story = adding({
     (root) => typed(root, "in_service_date", `${scenarioYear}-06-15`),
     (root) => chosenValue(root, "method", "linear"),
     (root) => chosenValue(root, "acquired_condition", "used"),
+    // The originating price is among the method's optional facts.
+    (root) =>
+      pressed(root, '.ledger-asset-form-optional[aria-expanded="false"]'),
     (root) =>
       drawn(
         root,

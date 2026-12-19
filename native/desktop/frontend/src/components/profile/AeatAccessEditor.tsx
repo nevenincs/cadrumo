@@ -1,14 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Field,
   FieldDescription,
@@ -32,6 +23,7 @@ import {
   isEmpty,
 } from "../../shell/profileRows";
 import { useStrings } from "../../shell/strings";
+import { ProfileFloater, SaveLabel } from "./ProfileEditor";
 import { ProfileValueEditor } from "./ProfileValueEditor";
 import {
   credentialFailure,
@@ -107,6 +99,7 @@ export function AeatAccessEditor({
   onSettled,
   onSaved,
   onClose,
+  onDraftedChange,
 }: {
   /** The profile as the editor opened on it. */
   base: UserProfile;
@@ -131,10 +124,12 @@ export function AeatAccessEditor({
    * closes the editor and tells the person outside it. */
   onSaved: () => void;
   onClose: () => void;
+  /** Told whether the editor holds unsaved work, so the page does not
+   * replace it. */
+  onDraftedChange?: (drafted: boolean) => void;
 }) {
   const t = useStrings(),
     id = useId();
-  const [returnFocus] = useState(() => document.activeElement);
   // What the editor knows of the profile: its own saves advance it.
   const [known, setKnown] = useState(base);
   const stored = (path: string) => fieldAt(known, path);
@@ -251,6 +246,8 @@ export function AeatAccessEditor({
       discard: close,
     },
   );
+  const holding = working || drafted;
+  useEffect(() => onDraftedChange?.(holding), [holding, onDraftedChange]);
 
   const choose = async () => {
     try {
@@ -381,274 +378,249 @@ export function AeatAccessEditor({
       : [];
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && idle) close();
+    <ProfileFloater
+      title={t("desktop.profile.action.aeat_access")}
+      description={t("desktop.profile.aeat.description")}
+      width="w-dialog-md"
+      busy={!idle}
+      message={
+        said
+          ? { tone: "danger", text: said }
+          : error
+            ? { tone: "danger", text: error }
+            : changed
+              ? { tone: "warning", text: t("desktop.profile.conflict") }
+              : null
+      }
+      onClose={() => {
+        if (idle) close();
       }}
-    >
-      <DialogContent
-        windowName="aeat-access"
-        modalLayer={false}
-        onCloseAutoFocus={(event) => {
-          if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
-            event.preventDefault();
-            returnFocus.focus();
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{t("desktop.profile.action.aeat_access")}</DialogTitle>
-          <DialogDescription>
-            {t("desktop.profile.aeat.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid min-w-0 gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor={`${id}-method`}>
-              {providerField?.label}
-            </FieldLabel>
-            <NativeSelect
-              id={`${id}-method`}
-              value={method}
-              disabled={!idle}
-              onChange={(event) => setMethod(event.target.value)}
-            >
-              <option value="">{t("desktop.profile.not_set")}</option>
-              {providerField?.choices.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          {movil && (
-            <Field>
-              <FieldLabel htmlFor={`${id}-route`}>
-                {routeField?.label}
-              </FieldLabel>
-              <NativeSelect
-                id={`${id}-route`}
-                value={routeNow}
-                disabled={!idle}
-                onChange={(event) => setRoute(event.target.value)}
-              >
-                {routeField?.choices.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-          {shownFacts.map((field, index) => {
-            const text = unreadDate(field, facts[field.path] ?? "");
-            // What a document detail takes, as the product words it; the
-            // NIF/NIE keeps the setup wizard's question to itself.
-            const help =
-              field.path === TAX_ID ? "" : (field.help ?? []).join(" ");
-            const refusal = text !== null && told.has(field.path) ? text : null;
-            return (
-              <Field key={field.path} data-invalid={refusal !== null}>
-                <FieldLabel htmlFor={`${id}-fact-${index}`}>
-                  {field.label}
-                </FieldLabel>
-                {help && (
-                  <FieldDescription id={`${id}-fact-${index}-help`}>
-                    {help}
-                  </FieldDescription>
-                )}
-                <ProfileValueEditor
-                  field={field}
-                  id={`${id}-fact-${index}`}
-                  value={facts[field.path] ?? ""}
-                  disabled={!idle}
-                  invalid={refusal !== null || undefined}
-                  describedBy={
-                    [
-                      help ? `${id}-fact-${index}-help` : null,
-                      refusal !== null ? `${id}-fact-${index}-refused` : null,
-                      field.masked && !isEmpty(field)
-                        ? `${id}-fact-${index}-saved`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                  onBlur={() => setTold(new Set(told).add(field.path))}
-                  onChange={(value) => {
-                    setTold(new Set([...told].filter((p) => p !== field.path)));
-                    setFacts({ ...facts, [field.path]: value });
-                  }}
-                />
-                <FieldError id={`${id}-fact-${index}-refused`}>
-                  {refusal !== null &&
-                    t("desktop.editor.date.refused", { raw: refusal })}
-                </FieldError>
-                {field.masked && !isEmpty(field) && (
-                  <FieldDescription id={`${id}-fact-${index}-saved`}>
-                    {t("desktop.profile.aeat.saved_value")}
-                  </FieldDescription>
-                )}
-              </Field>
-            );
-          })}
-          {movil && routeNow === "app_request" && (
-            <p className="text-sm text-muted-foreground">
-              {t("desktop.profile.aeat.document_hint")}
-            </p>
-          )}
-          {certified && (
-            <Field>
-              <FieldLabel id={`${id}-file-label`}>
-                {t("desktop.profile.aeat.certificate")}
-              </FieldLabel>
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  id={`${id}-file`}
-                  className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
-                >
-                  {certificate?.name ??
-                    t(
-                      fileSaved
-                        ? "desktop.profile.aeat.certificate_saved"
-                        : "desktop.profile.aeat.certificate_none",
-                    )}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!idle}
-                  aria-describedby={`${id}-file-label ${id}-file`}
-                  onClick={() => void choose()}
-                >
-                  {t(
-                    certificate || fileSaved
-                      ? "desktop.profile.aeat.certificate_replace"
-                      : "desktop.profile.aeat.certificate_choose",
-                  )}
-                </Button>
-              </div>
-            </Field>
-          )}
-          {secretShown && (
-            <Field>
-              <FieldLabel htmlFor={`${id}-secret`}>{secretLabel}</FieldLabel>
-              <PasswordInput
-                ref={secret}
-                id={`${id}-secret`}
-                name="secret"
-                autoComplete="new-password"
-                disabled={!idle}
-                revealed={revealed}
-                onRevealedChange={setRevealed}
-                showLabel={t("desktop.signin.show_password")}
-                hideLabel={t("desktop.signin.hide_password")}
-                aria-describedby={`${id}-secret-help`}
-                onChange={(event) =>
-                  setTypedSecret(event.currentTarget.value !== "")
-                }
-              />
-              <FieldDescription id={`${id}-secret-help`}>
-                {t("desktop.profile.aeat.secret_help")}
-              </FieldDescription>
-            </Field>
-          )}
-          <section
-            aria-labelledby={`${id}-readiness`}
-            className="grid gap-1.5 rounded-md border bg-chrome px-3 py-2 text-sm"
-          >
-            <h3 id={`${id}-readiness`} className="font-medium text-foreground">
-              {t("desktop.profile.aeat.readiness")}
-            </h3>
-            <div role="status" className="text-foreground">
-              {readiness.state === "loading" ? (
-                <span className="flex items-center gap-1.5">
-                  <Spinner className="size-icon-xs" />
-                  {t("desktop.profile.censo.checking")}
-                </span>
-              ) : readiness.state === "failed" ? (
-                <span className="flex flex-wrap items-center gap-2">
-                  {t("desktop.profile.censo.unavailable")} ({readiness.code})
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    disabled={!idle}
-                    onClick={() => {
-                      setReadiness({ state: "loading" });
-                      setRecheck((count) => count + 1);
-                    }}
-                  >
-                    {t("desktop.profile.refresh")}
-                  </Button>
-                </span>
-              ) : readiness.value.ready ? (
-                t("desktop.profile.censo.ready")
-              ) : missing.length === 0 ? null : (
-                <>
-                  {t("desktop.profile.censo.blocked")}
-                  <ul className="mt-0.5 list-disc pl-5">
-                    {missing.map((item) => (
-                      <li key={`${item.field}:${item.reason}`}>
-                        {t(
-                          censoRequirementKeys[
-                            item.reason as keyof typeof censoRequirementKeys
-                          ] ?? "auth.sync.requirement.unavailable",
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </section>
-          {changed && (
-            <Alert tone="warning">{t("desktop.profile.conflict")}</Alert>
-          )}
-          {said && (
-            <Alert role="alert" tone="danger">
-              {said}
-            </Alert>
-          )}
-          {error && (
-            <Alert role="alert" tone="danger">
-              {error}
-            </Alert>
-          )}
-          <DialogFooter>
-            {blocked && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onRefresh}
-                disabled={!idle}
-              >
-                {t("desktop.profile.refresh")}
-              </Button>
-            )}
+      onSubmit={() => void submit()}
+      actions={
+        <>
+          {blocked && (
             <Button
               type="button"
               variant="outline"
+              onClick={onRefresh}
               disabled={!idle}
-              onClick={close}
             >
-              {t("desktop.profile.cancel")}
+              {t("desktop.profile.refresh")}
             </Button>
-            <Button type="submit" disabled={!canSave}>
-              {!idle && <Spinner />}
-              {t(idle ? "desktop.profile.save" : "desktop.profile.saving")}
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!idle}
+            onClick={close}
+          >
+            {t("desktop.profile.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            aria-busy={!idle || undefined}
+            disabled={!canSave}
+          >
+            <SaveLabel pending={!idle} label={t("desktop.profile.save")} />
+          </Button>
+        </>
+      }
+    >
+      <Field>
+        <FieldLabel htmlFor={`${id}-method`}>{providerField?.label}</FieldLabel>
+        <NativeSelect
+          id={`${id}-method`}
+          value={method}
+          disabled={!idle}
+          onChange={(event) => setMethod(event.target.value)}
+        >
+          <option value="">{t("desktop.profile.not_set")}</option>
+          {providerField?.choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      {movil && (
+        <Field>
+          <FieldLabel htmlFor={`${id}-route`}>{routeField?.label}</FieldLabel>
+          <NativeSelect
+            id={`${id}-route`}
+            value={routeNow}
+            disabled={!idle}
+            onChange={(event) => setRoute(event.target.value)}
+          >
+            {routeField?.choices.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
+      {shownFacts.map((field, index) => {
+        const text = unreadDate(field, facts[field.path] ?? "");
+        // What a document detail takes, as the product words it; the
+        // NIF/NIE keeps the setup wizard's question to itself.
+        const help = field.path === TAX_ID ? "" : (field.help ?? []).join(" ");
+        const refusal = text !== null && told.has(field.path) ? text : null;
+        return (
+          <Field key={field.path} data-invalid={refusal !== null}>
+            <FieldLabel htmlFor={`${id}-fact-${index}`}>
+              {field.label}
+            </FieldLabel>
+            {help && (
+              <FieldDescription id={`${id}-fact-${index}-help`}>
+                {help}
+              </FieldDescription>
+            )}
+            <ProfileValueEditor
+              field={field}
+              id={`${id}-fact-${index}`}
+              value={facts[field.path] ?? ""}
+              disabled={!idle}
+              invalid={refusal !== null || undefined}
+              describedBy={
+                [
+                  help ? `${id}-fact-${index}-help` : null,
+                  refusal !== null ? `${id}-fact-${index}-refused` : null,
+                  field.masked && !isEmpty(field)
+                    ? `${id}-fact-${index}-saved`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              onBlur={() => setTold(new Set(told).add(field.path))}
+              onChange={(value) => {
+                setTold(new Set([...told].filter((p) => p !== field.path)));
+                setFacts({ ...facts, [field.path]: value });
+              }}
+            />
+            <FieldError id={`${id}-fact-${index}-refused`}>
+              {refusal !== null &&
+                t("desktop.editor.date.refused", { raw: refusal })}
+            </FieldError>
+            {field.masked && !isEmpty(field) && (
+              <FieldDescription id={`${id}-fact-${index}-saved`}>
+                {t("desktop.profile.aeat.saved_value")}
+              </FieldDescription>
+            )}
+          </Field>
+        );
+      })}
+      {movil && routeNow === "app_request" && (
+        <p className="text-sm text-muted-foreground">
+          {t("desktop.profile.aeat.document_hint")}
+        </p>
+      )}
+      {certified && (
+        <Field>
+          <FieldLabel id={`${id}-file-label`}>
+            {t("desktop.profile.aeat.certificate")}
+          </FieldLabel>
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              id={`${id}-file`}
+              className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
+            >
+              {certificate?.name ??
+                t(
+                  fileSaved
+                    ? "desktop.profile.aeat.certificate_saved"
+                    : "desktop.profile.aeat.certificate_none",
+                )}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!idle}
+              aria-describedby={`${id}-file-label ${id}-file`}
+              onClick={() => void choose()}
+            >
+              {t(
+                certificate || fileSaved
+                  ? "desktop.profile.aeat.certificate_replace"
+                  : "desktop.profile.aeat.certificate_choose",
+              )}
             </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </div>
+        </Field>
+      )}
+      {secretShown && (
+        <Field>
+          <FieldLabel htmlFor={`${id}-secret`}>{secretLabel}</FieldLabel>
+          <PasswordInput
+            ref={secret}
+            id={`${id}-secret`}
+            name="secret"
+            autoComplete="new-password"
+            disabled={!idle}
+            revealed={revealed}
+            onRevealedChange={setRevealed}
+            showLabel={t("desktop.signin.show_password")}
+            hideLabel={t("desktop.signin.hide_password")}
+            aria-describedby={`${id}-secret-help`}
+            onChange={(event) =>
+              setTypedSecret(event.currentTarget.value !== "")
+            }
+          />
+          <FieldDescription id={`${id}-secret-help`}>
+            {t("desktop.profile.aeat.secret_help")}
+          </FieldDescription>
+        </Field>
+      )}
+      <section
+        aria-labelledby={`${id}-readiness`}
+        className="grid gap-1.5 rounded-md border bg-chrome px-3 py-2 text-sm"
+      >
+        <h3 id={`${id}-readiness`} className="font-medium text-foreground">
+          {t("desktop.profile.aeat.readiness")}
+        </h3>
+        <div role="status" className="text-foreground">
+          {readiness.state === "loading" ? (
+            <span className="flex items-center gap-1.5">
+              <Spinner className="size-icon-xs" />
+              {t("desktop.profile.censo.checking")}
+            </span>
+          ) : readiness.state === "failed" ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {t("desktop.profile.censo.unavailable")} ({readiness.code})
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!idle}
+                onClick={() => {
+                  setReadiness({ state: "loading" });
+                  setRecheck((count) => count + 1);
+                }}
+              >
+                {t("desktop.profile.refresh")}
+              </Button>
+            </span>
+          ) : readiness.value.ready ? (
+            t("desktop.profile.censo.ready")
+          ) : missing.length === 0 ? null : (
+            <>
+              {t("desktop.profile.censo.blocked")}
+              <ul className="mt-0.5 list-disc pl-5">
+                {missing.map((item) => (
+                  <li key={`${item.field}:${item.reason}`}>
+                    {t(
+                      censoRequirementKeys[
+                        item.reason as keyof typeof censoRequirementKeys
+                      ] ?? "auth.sync.requirement.unavailable",
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
+    </ProfileFloater>
   );
 }

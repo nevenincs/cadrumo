@@ -113,7 +113,8 @@ const expand =
   };
 
 const meta = {
-  title: "Shell/Settings/AI providers",
+  title: "Pages/Settings/AI providers",
+  id: "shell-settings-ai-providers",
   excludeStories: /^[A-Z][A-Z_]*$/,
   parameters: {
     surface: "chrome",

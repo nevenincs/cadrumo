@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { userEvent, waitFor } from "storybook/test";
 import {
   AVAILABLE,
   FIXTURE_RECORDS,
@@ -50,7 +51,8 @@ function View({ records, sourceStates, dropped, filters: initial }: Args) {
 }
 
 const meta = {
-  title: "Shell/Log view",
+  title: "Components/Shell/Log view",
+  id: "shell-log-view",
   parameters: { fill: true },
   args: {
     records: [...FIXTURE_RECORDS],
@@ -96,8 +98,18 @@ export const FileMissing: Story = {
   args: { records: [], sourceStates: MISSING },
 };
 
+/** The toolbar's status chip opened: what each source's state is. */
 export const FileUnreadable: Story = {
   args: { records: [], sourceStates: UNREADABLE },
+  play: async ({ canvasElement }) => {
+    const chip = await waitFor(() => {
+      const found =
+        canvasElement.querySelector<HTMLElement>(".log-source-chip");
+      if (!found) throw new Error("no status chip yet");
+      return found;
+    });
+    await userEvent.click(chip);
+  },
 };
 
 export const HostUnavailable: Story = {

@@ -66,7 +66,6 @@ from .desktop_modelo_choice_keys import MODELO_CHOICE_FAMILIES, MODELO_CHOICE_KE
 from .desktop_modelo_lifecycle_keys import DESKTOP_MODELO_LIFECYCLE_KEYS
 from .desktop_operations_keys import DESKTOP_OPERATIONS_FAMILIES, DESKTOP_OPERATIONS_KEYS
 from .desktop_reference_keys import DESKTOP_REFERENCE_KEYS
-from .desktop_withholding_keys import DESKTOP_WITHHOLDING_KEYS
 from .desktop_workspace_keys import workspace_families, workspace_keys
 from .errors import LocaleError
 from .invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS
@@ -100,7 +99,6 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "expedientes.about",
             "expedientes.name",
         ),
-        "desktop.aeat_sync.attempt.": ("failed", "nothing_found", "unknown"),
         "desktop.aeat_sync.borrador_guide.snapshot.printed.": ("one", "other"),
         "desktop.aeat_sync.borrador_guide.snapshot.state.": ("active", "superseded", "discarded"),
         "desktop.aeat_sync.borrador_guide.snapshot.values.": ("one", "other"),
@@ -220,6 +218,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
         ),
         "desktop.calendar.event.": ("filing", "message"),
         "desktop.calendar.state.": ("due", "filed", "late", "unknown"),
+        "desktop.past_filings.match.": ("aeat_only", "differing", "local_only", "matched"),
         "desktop.ledger.section.": ("movements", "invoices", "documents", "assets", "rules", "registers", "health"),
         "desktop.ledger.classification.": (
             "business",
@@ -369,6 +368,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "invoice_cash_accounting_regime_unmodelled",
         ),
         "desktop.ledger.review.": ("pending", "reviewed", "skipped", "excluded"),
+        "desktop.ledger.scope.": ("needs_period", "store_needs_upgrade"),
         "desktop.ledger.sort.": ("asc", "desc"),
         "desktop.ledger.sort.key.": (
             "date",
@@ -938,7 +938,6 @@ _STATIC_DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | DESKTOP_MODELO_LIFECYCLE_KEYS
     | DESKTOP_OPERATIONS_KEYS
     | DESKTOP_REFERENCE_KEYS
-    | DESKTOP_WITHHOLDING_KEYS
     | ASSET_KEYS
     | INVENTORY_KEYS
     | INVENTORY_EFFECT_KEYS

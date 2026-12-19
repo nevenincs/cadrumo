@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar } from "../support/scenarioRail";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
 import { fixtureYear } from "../../src/dev/fixtureDates";
 import {
@@ -22,7 +22,7 @@ test.beforeEach(async ({ page: target }) => {
 
 const shown = async (target: Page, shape: string | null) => {
   await open(target, "signed-in", shape === null ? "" : `&calendar=${shape}`);
-  await calendarButton(target).click();
+  await openCalendar(target);
   return target.getByRole("region", { name: label("desktop.calendar.title") });
 };
 

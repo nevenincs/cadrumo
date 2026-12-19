@@ -5,7 +5,10 @@ import { useStrings } from "../../shell/strings";
 import { Button } from "./button";
 import { FilterChip } from "./filter-chip";
 
-const meta = { title: "Primitives/Filter chip" } satisfies Meta;
+const meta = {
+  title: "Components/Primitives/Filter chip",
+  id: "primitives-filter-chip",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

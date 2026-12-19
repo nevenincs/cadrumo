@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { listOf } from "../../src/shared/lists";
 import { label } from "../support/strings";
 
 // The declarations' sync leads to the one AEAT data page and its own update
@@ -20,24 +19,26 @@ const starts = (page: Page) =>
     ),
   );
 
-const filedAreas = () =>
-  label("desktop.aeat_sync.update_area", {
-    area: listOf("en", [
-      label("desktop.aeat_sync.area.filed.name"),
-      label("desktop.aeat_sync.area.expedientes.name"),
-    ]),
+const panel = (page: Page) =>
+  page.getByRole("dialog", {
+    name: label("desktop.aeat_sync.get_from"),
+    exact: true,
   });
 
-async function confirmFiled(page: Page) {
-  const dialog = page.getByRole("dialog", { name: filedAreas(), exact: true });
+async function accept(page: Page) {
+  const dialog = panel(page);
   await expect(dialog).toContainText(label("desktop.aeat_sync.confirm"));
   await dialog
     .getByRole("button", {
-      name: label("desktop.aeat_sync.update"),
+      name: label("desktop.aeat_sync.get"),
       exact: true,
     })
     .click();
-  await expect(dialog).toHaveCount(0);
+}
+
+async function confirmFiled(page: Page) {
+  await accept(page);
+  await expect(panel(page)).toHaveCount(0);
 }
 
 test("the declarations' sync updates what the AEAT has as filed from the AEAT data page", async ({
@@ -45,14 +46,14 @@ test("the declarations' sync updates what the AEAT has as filed from the AEAT da
 }) => {
   await openDeclarations(page, "aeat-sync");
   await expect(page.locator(".declarations-aeat-sync")).toHaveText(
-    label("desktop.declarations.aeat_sync"),
+    label("desktop.aeat_sync.get_from"),
   );
   await page.locator(".declarations-aeat-sync").click();
   await expect(page.locator(".aeat-sync-page")).toBeVisible();
   await confirmFiled(page);
   await expect
     .poll(() => starts(page))
-    .toEqual(["aeatSync.start filed,expedientes"]);
+    .toEqual(["aeatSync.start census,filed,expedientes"]);
 });
 
 test("cancelling the asked update starts nothing and stays on the AEAT data page", async ({
@@ -60,7 +61,7 @@ test("cancelling the asked update starts nothing and stays on the AEAT data page
 }) => {
   await openDeclarations(page, "aeat-sync");
   await page.locator(".declarations-aeat-sync").click();
-  const dialog = page.getByRole("dialog", { name: filedAreas(), exact: true });
+  const dialog = panel(page);
   await dialog
     .getByRole("button", {
       name: label("desktop.aeat_sync.before.cancel"),
@@ -76,7 +77,7 @@ test("AEAT access not set up is said first, with the way to the access editor, b
 }) => {
   await openDeclarations(page, "aeat-sync-unset");
   await page.locator(".declarations-aeat-sync").click();
-  await confirmFiled(page);
+  await accept(page);
   const card = page.getByTestId("aeat-sync-access");
   await expect(card).toContainText(
     label("desktop.aeat_sync.before.access_title"),

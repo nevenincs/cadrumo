@@ -200,6 +200,9 @@ function DialogContent({
       data-task-window={windowed ? "" : undefined}
       className={cn(
         "fixed left-1/2 z-(--layer-modal) grid w-dialog max-w-[calc(100%-var(--overlay-gutter))] grid-cols-1 -translate-x-1/2 gap-4 rounded-xl bg-card p-5 text-card-foreground shadow-overlay outline-none",
+        // With a body (see `DialogBody`) the surface is a column whose
+        // header and footer stay in view and only the body scrolls.
+        "has-[[data-slot=dialog-body]]:flex has-[[data-slot=dialog-body]]:flex-col has-[[data-slot=dialog-body]]:overflow-hidden",
         // Where colours are forced the shadow is dropped: an edge stands in.
         "forced-colors:border forced-colors:border-[CanvasText]",
         placement === "center"
@@ -280,6 +283,26 @@ function DialogContent({
   );
 }
 
+/**
+ * The part of a dialog that scrolls, between a header and footer that stay in
+ * view: a dialog that holds one never scrolls its actions away. Its content
+ * starts at the top, so what grows below never moves what is above it.
+ */
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        // The surface's padding is taken back so the scrollbar meets its edge
+        // and focus rings are not clipped.
+        "-mx-5 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-1",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -345,6 +368,7 @@ function DialogDescription({
 export {
   modalLayerOpen,
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

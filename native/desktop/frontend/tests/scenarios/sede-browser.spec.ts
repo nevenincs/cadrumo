@@ -8,6 +8,7 @@ import {
   SEDE_VIEW_ORIGIN,
   SEDE_VIEW_TITLE,
 } from "../../src/dev/sedeViewFixture";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import { windowToast } from "../support/toast";
 
@@ -207,7 +208,7 @@ test("the AEAT click brings an open view forward and sends it back to the Sede",
     .toHaveLength(1);
 
   // Put aside behind another page, the click brings the same view forward.
-  await railButton(target, "desktop.calendar.title").click();
+  await openCalendar(target);
   await expect(browserPage(target)).toHaveCount(0);
   at = await mark(target);
   await aeat.click();
@@ -607,8 +608,7 @@ test("every image is credited once it is drawn, so the stream keeps flowing past
 
 const PUTTING_ASIDE = {
   "another page of the rail": {
-    away: (target: Page) =>
-      railButton(target, "desktop.calendar.title").click(),
+    away: (target: Page) => openCalendar(target),
     back: (target: Page) => browserButton(target).click(),
   },
   "the agent pane maximized": {
@@ -670,7 +670,7 @@ test("a download offered while the page is put aside is kept, and answerable onc
   page: target,
 }) => {
   await showBrowser(target);
-  await railButton(target, "desktop.calendar.title").click();
+  await openCalendar(target);
   await expect(surface(target)).toBeHidden();
 
   const at = await mark(target);
@@ -1057,7 +1057,7 @@ test("a view that is saving its session shows it, holds every navigation and tak
   expect(await received(target)).toEqual(heard);
 
   // Leaving is refused, and the page stays where it is.
-  await railButton(target, "desktop.calendar.title").click();
+  await openCalendar(target);
   await expect(windowToast(target)).toHaveText(
     label("desktop.navigation.busy"),
   );
@@ -1085,7 +1085,7 @@ test("a view that is saving its session shows it, holds every navigation and tak
     .click();
   await live(target);
   expect(await since(target, at, "sedeViewOpen")).toHaveLength(1);
-  await railButton(target, "desktop.calendar.title").click();
+  await openCalendar(target);
   await expect(target.locator(".calendar-page")).toBeVisible();
 });
 
@@ -1095,8 +1095,7 @@ test("a view that is saving its session shows it, holds every navigation and tak
 
 const LEAVING = {
   "the Browser rail button": (target: Page) => browserButton(target).click(),
-  "another page of the rail": (target: Page) =>
-    railButton(target, "desktop.calendar.title").click(),
+  "another page of the rail": (target: Page) => openCalendar(target),
 } as const;
 
 for (const [way, leave] of Object.entries(LEAVING))

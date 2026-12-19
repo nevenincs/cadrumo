@@ -1,5 +1,6 @@
 import { RecordRow } from "./records/RecordRow";
 import { RecordToolbar } from "./records/RecordToolbar";
+import { RecordSourceStatus } from "./records/RecordSourceStatus";
 import {
   useCallback,
   memo,
@@ -11,9 +12,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
@@ -657,149 +656,79 @@ export const RecordList = memo(function RecordList({
         onCopy={onCopy}
         onExport={onExport}
         onReveal={onReveal}
+        status={
+          <RecordSourceStatus
+            sourceStates={sourceStates}
+            loading={sourceStates === null && records !== null}
+            interrupted={interrupted}
+            sourceLabel={sourceLabel}
+            onRetry={onRetry}
+          />
+        }
       />
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 px-3 py-1 text-xs text-muted-foreground panel-short:hidden">
-        <span>
-          {t("desktop.logs.visible_count", {
-            visible: visible.length,
-            total: all.length,
-          })}
-        </span>
-        {states.length > 0 &&
-          states.every(([, state]) => state.kind === "available") && (
-            <span>{t("desktop.logs.state_available")}</span>
-          )}
-        {filters.origin && <span>{filters.origin}</span>}
-        {filters.logger && (
-          <>
-            <span className="max-w-field truncate" title={filters.logger}>
-              {filters.logger}
-            </span>
-            <IconButton
-              label={labelled(
-                t,
-                t("desktop.logs.clear_logger"),
-                filters.logger,
-              )}
-              onClick={() => {
-                setFilters({ ...filters, logger: null });
-                filterInput.current?.focus();
-              }}
-            >
-              <Icon name="close" />
-            </IconButton>
-          </>
-        )}
-        <span>
-          {["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"][filters.minLevel]}+
-        </span>
-        {counts.errors > 0 && (
-          <Badge variant="danger">
-            {t("desktop.logs.errors", { count: counts.errors })}
-          </Badge>
-        )}
-        {counts.warnings > 0 && (
-          <Badge variant="warning">
-            {t("desktop.logs.warnings", { count: counts.warnings })}
-          </Badge>
-        )}
-        {selected.length > 0 && (
-          <span role="status">
-            {t("desktop.logs.selected", { count: selected.length })}
+      {/* One row of a fixed height whatever it says: what does not fit is
+          clipped at the end of the filter words, never wrapped onto a line
+          that would push the records down. */}
+      <div className="log-summary flex h-control-xs shrink-0 items-center gap-x-3 overflow-hidden px-3 text-xs whitespace-nowrap text-muted-foreground panel-short:hidden">
+        <span className="flex min-w-0 flex-1 items-center gap-x-3 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-var(--spacing)*6),transparent)]">
+          <span>
+            {t("desktop.logs.visible_count", {
+              visible: visible.length,
+              total: all.length,
+            })}
           </span>
-        )}
-      </div>
-      {sourceStates === "unavailable" && (
-        <Alert
-          className="source-banner state-unavailable mx-2.5 mt-2 w-auto"
-          icon={<Icon name="unplug" />}
-        >
-          <AlertTitle className="font-normal">
-            {t("desktop.host.unavailable")}
-          </AlertTitle>
-          {onRetry && (
-            <Button size="xs" variant="outline" onClick={onRetry}>
-              {t("desktop.logs.reconnect")}
-            </Button>
+          {states.length > 0 &&
+            states.every(([, state]) => state.kind === "available") && (
+              <span>{t("desktop.logs.state_available")}</span>
+            )}
+          {filters.origin && <span>{filters.origin}</span>}
+          {filters.logger && (
+            <>
+              <span className="max-w-field truncate" title={filters.logger}>
+                {filters.logger}
+              </span>
+              <IconButton
+                label={labelled(
+                  t,
+                  t("desktop.logs.clear_logger"),
+                  filters.logger,
+                )}
+                onClick={() => {
+                  setFilters({ ...filters, logger: null });
+                  filterInput.current?.focus();
+                }}
+              >
+                <Icon name="close" />
+              </IconButton>
+            </>
           )}
-        </Alert>
-      )}
-      {interrupted && (
-        <Alert
-          className="mx-2.5 mt-2 w-auto"
-          tone="warning"
-          icon={<Icon name="alert" />}
-        >
-          <AlertTitle className="font-normal">
-            {t("desktop.logs.interrupted")}
-          </AlertTitle>
-        </Alert>
-      )}
-      {sourceStates === null && records !== null && (
-        <p role="status" className="mx-2.5 mt-2 text-sm text-muted-foreground">
-          {t("desktop.logs.loading")}
-        </p>
-      )}
-      {states.map(([source, state]) =>
-        state.kind === "missing" ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="warning"
-            className="source-banner state-missing mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                t("desktop.logs.state_missing_detail"),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : state.kind === "unreadable" ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="danger"
-            className="source-banner state-unreadable mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                state.detail
-                  ? labelled(
-                      t,
-                      t("desktop.logs.state_unreadable"),
-                      state.detail,
-                    )
-                  : t("desktop.logs.state_unreadable"),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : null,
-      )}
-      {states.map(([source, state]) =>
-        state.rejected > 0 ? (
-          <Alert
-            key={source}
-            data-source={source}
-            tone="warning"
-            className="source-banner state-rejected mx-2.5 mt-2 w-auto"
-            icon={<Icon name="alert" />}
-          >
-            <AlertTitle className="font-normal">
-              {labelled(
-                t,
-                sourceLabel(source),
-                t("desktop.logs.rejected", { count: state.rejected }),
-              )}
-            </AlertTitle>
-          </Alert>
-        ) : null,
-      )}
+          <span>
+            {
+              ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"][
+                filters.minLevel
+              ]
+            }
+            +
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-x-3">
+          {counts.errors > 0 && (
+            <Badge variant="danger">
+              {t("desktop.logs.errors", { count: counts.errors })}
+            </Badge>
+          )}
+          {counts.warnings > 0 && (
+            <Badge variant="warning">
+              {t("desktop.logs.warnings", { count: counts.warnings })}
+            </Badge>
+          )}
+          {selected.length > 0 && (
+            <span role="status">
+              {t("desktop.logs.selected", { count: selected.length })}
+            </span>
+          )}
+        </span>
+      </div>
       <div
         className="logview-list min-h-0 flex-1 overflow-auto pt-1 pb-2 font-mono text-sm leading-relaxed select-text focus-visible:-outline-offset-2"
         ref={list}

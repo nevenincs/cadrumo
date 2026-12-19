@@ -12,11 +12,7 @@ test.beforeEach(async ({ page: target }) => {
   await startFromDocs(target);
 });
 
-const VIEWS = [
-  "desktop.withholding.title",
-  "desktop.reference.title",
-  "desktop.operations.title",
-];
+const VIEWS = ["desktop.reference.title", "desktop.operations.title"];
 
 test("the rail's more views button names each view and says when its menu is open", async ({
   page: target,

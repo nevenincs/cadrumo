@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { calendarButton } from "../support/scenarioRail";
+import { openCalendar, openWithheldHome } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import {
   startFromDocs,
@@ -80,27 +80,27 @@ for (const state of ACCOUNT_STATES)
       await expect(target.locator(".sign-in")).toHaveCount(0);
     }
 
-    // The calendar page says it, or shows the calendar.
-    const calendarToggle = target
-      .getByRole("navigation", { name: label("desktop.rail.label") })
-      .getByRole("button", { name: label("desktop.calendar.title") });
-    await calendarToggle.click();
-    const calendarRegion = target.getByRole("region", {
-      name: label("desktop.calendar.title"),
-    });
-    if (state.saying)
-      await expect(calendarRegion).toContainText(label(state.saying));
-    else
-      await expect(calendarRegion.getByRole("listitem").first()).toBeVisible();
+    // Home says it in place of its tabs, or shows the calendar.
+    let shown;
+    if (state.saying) {
+      shown = await openWithheldHome(target);
+      await expect(shown).toContainText(label(state.saying));
+    } else {
+      await openCalendar(target);
+      shown = target.getByRole("region", {
+        name: label("desktop.calendar.title"),
+      });
+      await expect(shown.getByRole("listitem").first()).toBeVisible();
+    }
     for (const key of state.offers.filter(
       (offer) => offer !== "desktop.account.sign_out",
     ))
       await expect(
-        calendarRegion.getByRole("button", { name: label(key), exact: true }),
+        shown.getByRole("button", { name: label(key), exact: true }),
       ).toBeVisible();
     for (const key of state.withholds)
       await expect(
-        calendarRegion.getByRole("button", { name: label(key), exact: true }),
+        shown.getByRole("button", { name: label(key), exact: true }),
       ).toHaveCount(0);
     // Messages has a count only for a signed-in profile; otherwise it says
     // the same thing the panes say.
@@ -115,9 +115,6 @@ for (const state of ACCOUNT_STATES)
     } else {
       await expect(messages.locator("[data-slot=badge]")).toHaveText("3");
     }
-    await calendarToggle.click();
-    await expect(calendarRegion).toHaveCount(0);
-
     // The header is the account surface; Settings has no account controls.
     await target
       .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
@@ -178,13 +175,12 @@ test("no-profile: the page, the header and the palette offer nothing to set up",
   await expect(target.locator(".sign-in")).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
-  await calendarButton(target).click();
-  const gate = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
+  const gate = await openWithheldHome(target);
   await expect(gate).toContainText(label("desktop.account.no_profile"));
   await expect(gate).toContainText(label("desktop.account.no_profile_lead"));
-  await expect(gate.getByRole("button")).toHaveCount(0);
+  await expect(
+    gate.locator('[data-slot="empty"]').getByRole("button"),
+  ).toHaveCount(0);
   await target
     .getByRole("button", { name: label("desktop.titlebar.profile_menu") })
     .click();
@@ -224,10 +220,7 @@ test("profile-locked: a page says why and still offers sign-in", async ({
   await expect(password(target)).toBeVisible();
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await calendarButton(target).click();
-  const page = target.getByRole("region", {
-    name: label("desktop.calendar.title"),
-  });
+  const page = await openWithheldHome(target);
   await expect(page).toContainText(
     label("desktop.signin.refused.profile_locked"),
   );
@@ -275,9 +268,9 @@ test("wrong-password: a refusal that was seen is not shown again", async ({
   await expect(dialog).toContainText(label("desktop.signin.refused.invalid"));
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await calendarButton(target).click();
-  await target
-    .getByRole("region", { name: label("desktop.calendar.title") })
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", {
       name: label("desktop.signin.submit"),
       exact: true,
@@ -309,9 +302,9 @@ test("throttled: a wait that is still running outlasts the dialog", async ({
   const before = await left();
   await target.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await calendarButton(target).click();
-  await target
-    .getByRole("region", { name: label("desktop.calendar.title") })
+  await (
+    await openWithheldHome(target)
+  )
     .getByRole("button", {
       name: label("desktop.signin.submit"),
       exact: true,

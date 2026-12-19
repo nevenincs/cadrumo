@@ -14,7 +14,10 @@ import {
   SheetTrigger,
 } from "./sheet";
 
-const meta = { title: "Primitives/Sheet" } satisfies Meta;
+const meta = {
+  title: "Components/Primitives/Sheet",
+  id: "primitives-sheet",
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

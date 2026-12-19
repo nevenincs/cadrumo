@@ -84,20 +84,54 @@ export type LedgerView = {
   exportFormat: string;
 };
 
+/** Home's tabs, in the order the page offers them. */
+export const HOME_TABS = ["calendar", "past-filings", "aeat-sync"] as const;
+export type HomeTab = (typeof HOME_TABS)[number];
+
+const isHomeTab = (page: string): page is HomeTab =>
+  (HOME_TABS as readonly string[]).includes(page);
+
+/** The change of layout that shows `page`. A Home tab's name is a way to
+ * Home on that tab: the calendar and the AEAT sync are no longer pages of
+ * their own, and every door to them opens Home there. */
+export function pageChange(
+  page: Layout["page"],
+): Pick<Layout, "page"> & Partial<Pick<Layout, "homeTab">> {
+  return isHomeTab(page) ? { page: "home", homeTab: page } : { page };
+}
+
+/** The tab Home shows, of those `offered`, or null where Home is not the
+ * page: the one kept, else the first offered. */
+export function homeTabShown(
+  layout: Pick<Layout, "page" | "homeTab">,
+  offered: readonly HomeTab[],
+): HomeTab | null {
+  const asked = isHomeTab(layout.page)
+    ? layout.page
+    : layout.page === "home"
+      ? layout.homeTab
+      : null;
+  if (asked === null) return null;
+  return offered.includes(asked) ? asked : (offered[0] ?? null);
+}
+
 export type Layout = {
   docking: DockLayout | null;
+  /** The page shown. A Home tab's name (`HomeTab`) is only asked for: the
+   * layout keeps it as Home on that tab. */
   page:
     | "docs"
     | "home"
     | "calendar"
     | "profile"
     | "ledger"
-    | "withholding"
     | "reference"
     | "operations"
     | "declarations"
     | "browser"
     | "aeat-sync";
+  /** The tab Home shows. */
+  homeTab: HomeTab;
   maximized: Maximized;
   /** Null follows the host default until the person chooses a level. */
   logLevel: number | null;
@@ -135,7 +169,9 @@ export function resetTypography(prefs: Prefs): Prefs {
 
 export const DEFAULT_LAYOUT: Layout = {
   docking: null,
-  page: "profile",
+  // Home is the overview a profile opens on.
+  page: "home",
+  homeTab: "calendar",
   maximized: null,
   logLevel: null,
   calendarView: "months",
@@ -329,24 +365,31 @@ export function loadState(): { prefs: Prefs; layout: Layout } {
       // The Browser page is saved with the rest but never restored: opening it
       // starts a browser on the profile's session, which a launch must not do
       // by itself.
-      page: pick(
-        l.page,
-        [
-          "docs",
-          "home",
-          "calendar",
-          "profile",
-          "ledger",
-          "withholding",
-          "reference",
-          "operations",
-          "declarations",
-          "aeat-sync",
-        ] as const,
-        l.page === undefined &&
-          (typeof l.tuiShown === "boolean" || typeof l.docsShown === "boolean")
-          ? "docs"
-          : DEFAULT_LAYOUT.page,
+      ...pageChange(
+        pick(
+          l.page,
+          [
+            "docs",
+            "home",
+            "calendar",
+            "profile",
+            "ledger",
+            "reference",
+            "operations",
+            "declarations",
+            "aeat-sync",
+          ] as const,
+          l.page === undefined &&
+            (typeof l.tuiShown === "boolean" ||
+              typeof l.docsShown === "boolean")
+            ? "docs"
+            : DEFAULT_LAYOUT.page,
+        ),
+      ),
+      homeTab: pick(
+        isHomeTab(String(l.page)) ? l.page : l.homeTab,
+        HOME_TABS,
+        DEFAULT_LAYOUT.homeTab,
       ),
       maximized: pick(
         l.maximized,

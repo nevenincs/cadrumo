@@ -4,14 +4,16 @@ import {
   aeatSyncRunFixture,
   type AeatSyncRunMode,
 } from "@/dev/aeatSyncRunFixture";
-import type { AeatSyncRunPort } from "../../shell/aeatSyncRun";
-import { AeatSyncProgress } from "./AeatSyncProgress";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
+import { useAeatSyncRun, type AeatSyncRunPort } from "../../shell/aeatSyncRun";
+import { AeatSyncRunView } from "./AeatSyncProgress";
 
 // The update from AEAT as it goes, over the scenario port's demo run: under
 // way, partly failed, an outcome that could not be confirmed, nothing new,
 // stopping, stopped, the AEAT session timing out, all done, and the whole
 // history in one step, which has no stop, under way and ended partly. Stop, a
 // retry and the sign-in resume move the demo along so each can be followed.
+// Drawn in Home's AEAT sync tab, as the tab draws it while an update runs.
 
 const noop = () => undefined;
 
@@ -19,15 +21,15 @@ function Progress({ mode }: { mode: AeatSyncRunMode }) {
   const port = useRef<AeatSyncRunPort | null>(null);
   port.current ??= aeatSyncRunFixture(mode, noop);
   return (
-    <div className="mx-auto w-full max-w-3xl p-4">
-      <AeatSyncProgress port={port.current} reader="synthetic" />
-    </div>
+    <AeatSyncRunView run={useAeatSyncRun(port.current, "synthetic", true)} />
   );
 }
 
 const meta: Meta<typeof Progress> = {
-  title: "AEAT data/Bringing",
+  title: "Pages/Home/AEAT sync/Update under way",
+  id: "aeat-data-bringing",
   component: Progress,
+  decorators: [inHomeTab("aeat-sync")],
   render: (args) => <Progress key={args.mode} {...args} />,
   parameters: { fill: true, layout: "fullscreen" },
 };

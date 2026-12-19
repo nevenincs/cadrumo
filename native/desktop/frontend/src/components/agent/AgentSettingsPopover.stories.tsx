@@ -93,7 +93,8 @@ const opened: NonNullable<Story["play"]> = async ({ canvasElement }) => {
 type Args = { start?: Partial<AgentSelection> };
 
 const meta = {
-  title: "Shell/Agent/Agent settings popover",
+  title: "Components/Agent/Agent settings popover",
+  id: "shell-agent-agent-settings-popover",
   parameters: {
     fill: true,
     docs: { description: { component: APPEARANCE_NOTE } },

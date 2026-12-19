@@ -33,6 +33,7 @@ import {
   noRepairText,
   settlesText,
 } from "./matchingWords";
+import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { useMatchingFacts, type Facts } from "./useMatchingFacts";
 import type {
   LedgerStatusProjection,
@@ -403,6 +404,7 @@ export function MatchQueue({
   shown,
   rows,
   generation,
+  period,
   stage,
   onStage,
   onChoose,
@@ -416,6 +418,8 @@ export function MatchQueue({
   /** Which read of the movements `rows` is: a new one reads the rest
    * again. */
   generation: number | null;
+  /** The page's period, or null where it shows every period. */
+  period: LedgerPeriod | null;
   stage: StageState;
   onStage(event: StageEvent): void;
   /** Opens this movement's Invoice section in the same panel. */
@@ -424,7 +428,13 @@ export function MatchQueue({
 }) {
   const t = useStrings();
   const heading = useId();
-  const { facts, reread } = useMatchingFacts(port, reader, shown, generation);
+  const { facts, reread } = useMatchingFacts(
+    port,
+    reader,
+    shown,
+    generation,
+    period,
+  );
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;

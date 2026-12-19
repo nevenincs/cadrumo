@@ -59,7 +59,8 @@ function Matrix({ mode, scene, start = null, narrow = false }: Args) {
 }
 
 const meta = {
-  title: "Shell/Agent/Model matrix",
+  title: "Components/Agent/Model matrix",
+  id: "shell-agent-model-matrix",
   args: { mode: "task" },
   render: (args: Args) => <Matrix {...args} />,
 } satisfies Meta<Args>;

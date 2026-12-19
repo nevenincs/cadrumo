@@ -13,7 +13,8 @@ import { useMemo } from "react";
 import { AccountDialogs } from "./components/AccountDialogs";
 import { AttendanceRequests } from "./components/AttendanceRequests";
 import { MainPane } from "./components/MainPane";
-import { Rail } from "./components/Rail";
+import { Rail, RailToolbarItem } from "./components/Rail";
+import { WindowStatus } from "./components/shell/WindowStatus";
 import { railItems } from "./components/railItems";
 import { ShellDock } from "./components/ShellDock";
 import { WindowOverlays } from "./components/WindowOverlays";
@@ -68,7 +69,12 @@ import { useWindowSetup } from "./shell/useWindowSetup";
 import { useWorkspaceArrangement } from "./shell/useWorkspaceArrangement";
 import { useWorkspaceFocus } from "./shell/useWorkspaceFocus";
 import { useWorkspaceMetrics } from "./shell/useWorkspaceMetrics";
-import { useWorkspaceVisibility } from "./shell/useWorkspaceVisibility";
+import { useAeatSyncAsk } from "./shell/useAeatSyncAsk";
+import {
+  homeTabsOffered,
+  useWorkspaceVisibility,
+} from "./shell/useWorkspaceVisibility";
+import { homeTabShown } from "./shell/layout";
 import { windowViewApplication } from "./shell/windowViewApplication";
 import { SettingsProvider } from "./shell/SettingsContext";
 
@@ -160,6 +166,16 @@ export function App({ host }: { host: Host }) {
     panelMin: metrics.panelMin,
     ledgerFloor: arrangement.ledgerFloor,
   });
+  // The AEAT sync is Home's tab: data asked of it from any page or the
+  // palette holds while it shows.
+  const aeatSyncAsk = useAeatSyncAsk({
+    page:
+      visibility.homeOn &&
+      homeTabShown(layout, homeTabsOffered(host)) === "aeat-sync"
+        ? "aeat-sync"
+        : layout.page,
+    openView,
+  });
   const {
     pageOn,
     firstPaneShown,
@@ -168,7 +184,6 @@ export function App({ host }: { host: Host }) {
     homeVisible,
     calendarVisible,
     ledgerVisible,
-    withholdingVisible,
     referenceVisible,
     operationsVisible,
     declarationsVisible,
@@ -359,7 +374,6 @@ export function App({ host }: { host: Host }) {
     ledgerPage: navigation.ledgerPage,
     declarationsPage: navigation.declarationsPage,
     homePage: navigation.homePage,
-    withholdingPage: navigation.withholdingPage,
     referencePage: navigation.referencePage,
     operationsPage: navigation.operationsPage,
     calendarPage: navigation.calendarPage,
@@ -463,7 +477,7 @@ export function App({ host }: { host: Host }) {
     setSignInDismissed: signIn.setSignInDismissed,
     setManagingProfiles: signIn.setManagingProfiles,
     switchProfile: signIn.switchProfile,
-    askCenso: pageAsks.askCenso,
+    askAeatSync: aeatSyncAsk.ask,
     cycleFocus,
     terminals,
     paste,
@@ -479,6 +493,9 @@ export function App({ host }: { host: Host }) {
       patch,
       showPage,
       changeLedgerView,
+      askRegistersArea: (area) => {
+        memories.ledgerMemory.current.registersArea = area;
+      },
       setAeatAsked: pageAsks.setAeatAsked,
       openTab,
       openInstallation: () => overlays.setInstallationOpen(true),
@@ -517,7 +534,6 @@ export function App({ host }: { host: Host }) {
     ledgerPage: navigation.ledgerPage,
     declarationsPage: navigation.declarationsPage,
     homePage: navigation.homePage,
-    withholdingPage: navigation.withholdingPage,
     referencePage: navigation.referencePage,
     operationsPage: navigation.operationsPage,
     calendarPage: navigation.calendarPage,
@@ -552,14 +568,11 @@ export function App({ host }: { host: Host }) {
     docsVisible,
     firstPaneShown,
     profileOn: visibility.profileOn,
-    aeatSyncOn: visibility.aeatSyncOn,
     homeVisible,
     ledgerVisible,
-    withholdingVisible,
     referenceVisible,
     operationsVisible,
     declarationsVisible,
-    calendarVisible,
     browserVisible,
     panelVisible,
     showSede,
@@ -593,7 +606,6 @@ export function App({ host }: { host: Host }) {
       profileOn={visibility.profileOn}
       aeatSyncOn={visibility.aeatSyncOn}
       homeOn={visibility.homeOn}
-      withholdingOn={visibility.withholdingOn}
       referenceOn={visibility.referenceOn}
       operationsOn={visibility.operationsOn}
       calendarOn={visibility.calendarOn}
@@ -602,6 +614,7 @@ export function App({ host }: { host: Host }) {
       showDeclarationView={memories.showDeclarationView}
       guarded={guarded}
       askCenso={pageAsks.askCenso}
+      aeatSyncAsk={aeatSyncAsk}
       askProfileStep={pageAsks.askProfileStep}
       askSignIn={signIn.askSignIn}
       runAction={runAction}
@@ -617,9 +630,7 @@ export function App({ host }: { host: Host }) {
       ledgerPage={navigation.ledgerPage}
       browserPage={navigation.browserPage}
       profilePage={navigation.profilePage}
-      aeatSyncPage={navigation.aeatSyncPage}
       homePage={navigation.homePage}
-      withholdingPage={navigation.withholdingPage}
       referencePage={navigation.referencePage}
       operationsPage={navigation.operationsPage}
       calendarPage={navigation.calendarPage}
@@ -745,6 +756,8 @@ export function App({ host }: { host: Host }) {
             setAboutOpen={overlays.setAboutOpen}
             setPage={setPage}
             setLayout={setLayout}
+            recovery={webviewRecovery.recovery}
+            dismissRecovery={webviewRecovery.dismiss}
           />
           <div
             ref={arrangement.workspace}
@@ -754,6 +767,18 @@ export function App({ host }: { host: Host }) {
               label={t("desktop.rail.label")}
               top={railTop}
               bottom={railBottom}
+              status={
+                fullscreen.fullscreen ? (
+                  <WindowStatus
+                    reconnecting={account.reconnecting}
+                    onSignIn={signIn.askSignIn}
+                    recovery={webviewRecovery.recovery}
+                    onDismissRecovery={webviewRecovery.dismiss}
+                    placement="rail"
+                    Item={RailToolbarItem}
+                  />
+                ) : undefined
+              }
             />
             <ShellDock
               settingsNavigation={overlays.settings}
@@ -812,7 +837,6 @@ export function App({ host }: { host: Host }) {
               pageOn={pageOn}
               profileOn={visibility.profileOn}
               homeOn={visibility.homeOn}
-              withholdingOn={visibility.withholdingOn}
               referenceOn={visibility.referenceOn}
               operationsOn={visibility.operationsOn}
               calendarOn={visibility.calendarOn}
@@ -837,7 +861,6 @@ export function App({ host }: { host: Host }) {
               host={host}
               t={t}
               locale={locale}
-              account={account}
               signedIn={signedIn}
               reader={reader}
               overlays={overlays}
@@ -858,9 +881,6 @@ export function App({ host }: { host: Host }) {
               focusRail={focusRail}
               copy={copy}
               toast={toast}
-              recovery={webviewRecovery.recovery}
-              dismissRecovery={webviewRecovery.dismiss}
-              askSignIn={signIn.askSignIn}
               prompt={nav.prompt}
               setupOffered={setup.setupOffered}
             />

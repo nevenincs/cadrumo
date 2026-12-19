@@ -48,7 +48,9 @@ test("saved Cl@ve setup asks specifically for the NIE support number", async ({
   );
   await expect(
     region.getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
       exact: true,
     }),
   ).toBeEnabled();
@@ -364,7 +366,9 @@ test("a saved access setup closes the dialog and the band reads what it saved", 
   );
   await expect(
     region.getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
+      name: label("desktop.aeat_sync.get_area", {
+        area: label("desktop.aeat_sync.area.census.name"),
+      }),
       exact: true,
     }),
   ).toBeEnabled();

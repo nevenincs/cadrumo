@@ -1154,13 +1154,11 @@ desktop:
         about: Messages AEAT sent you.
         name: Notifications
     areas: Data from AEAT
-    attempt:
-      failed: Couldn't update on {date}.
-      nothing_found: Nothing new on {date}.
-      unknown: Couldn't confirm the update on {date}.
+    attempt_unfinished: The last download of {area} didn't finish ({date}). Download
+      again to retry.
     before:
       access_again: Check again
-      access_body: Add your certificate or Cl@ve to your profile, then update again.
+      access_body: Add your certificate or Cl@ve to your profile, then download again.
       access_open: Set up AEAT access
       access_title: AEAT access not set up
       browser_install: Install and continue
@@ -1168,7 +1166,7 @@ desktop:
       browser_size: 'Download: {size}'
       browser_size_unknown: Download size unknown
       browser_title: Browser not installed
-      browser_why: Needed to update from AEAT.
+      browser_why: Needed to download from AEAT.
       cancel: Cancel
       cancel_failed: Couldn't cancel the sign-in ({code}). Try again, or close this
         window.
@@ -1213,23 +1211,30 @@ desktop:
           one: '{count} value kept for your declaration'
           other: '{count} values kept for your declaration'
       steps: Steps to import your Renta draft
-      title: Get your Renta draft
-    bring_all: Update from AEAT
+      title: Download your Renta draft
     choose:
-      areas: What to update
+      all: Select all
+      areas: Data
+      clear: Select none
       form: Modelo {form}
-      forms: Modelos of filed declarations
+      forms: Modelos
+      forms_all: All modelos
+      forms_some: '{count} of {total} modelos'
       none: Choose at least one of each.
-      unavailable: Couldn't load what you can choose, so everything is updated.
-      years: Years of filed declarations
-    confirm: Cadrumo will check your AEAT access, sign in and read this data. Nothing
-      is filed or changed at the AEAT.
+      unavailable: Couldn't load the choices, so all the data asked for is read.
+      year_from: From
+      year_to: to
+      years: Years
+    confirm: Nothing is filed or changed at AEAT.
     count:
       borrador_refused: '{count} can''t be used'
       expediente_declarations: '{count} in the register'
       filed_aeat_only: '{count} only at AEAT'
       filed_differing: '{count} differ'
       unread_notifications: '{count} unread'
+    get: Download
+    get_area: Download {area}
+    get_from: Download from AEAT
     loading: Loading…
     part:
       document: Document
@@ -1247,16 +1252,16 @@ desktop:
       done_all: Done
       done_problems: Done, with problems
       last_known: Last known progress
-      no_stop_hint: This update can't be stopped once started
+      no_stop_hint: This download can't be stopped once started
       not_started: Not started
       outcome:
         brought: Done
-        failed: Couldn't update
+        failed: Not downloaded
         not_available: Not available
         nothing_found: Nothing new
-        partial: Partly updated
+        partial: Partly downloaded
         unknown: Couldn't confirm
-      paused: Your AEAT sign-in timed out. Sign in again to continue.
+      paused: Download paused. Sign in to continue.
       paused_status: Paused
       reason:
         no_access: AEAT didn't accept your sign-in
@@ -1268,21 +1273,21 @@ desktop:
         unavailable: AEAT isn't available right now
       reload: Reload progress
       resume: Sign in again
-      running: Updating…
+      running: Downloading…
       stop: Stop
       stop_hint: Stops after this step
       stopped: Stopped
       stopping: Stopping…
-      title: Updating from AEAT
+      title: Downloading from AEAT
       try_again: Try again
       try_again_for: 'Try again: {name}'
       unavailable: Couldn't load progress
-      uncertain: An update may still be running. Reload progress before starting another
-        update.
+      uncertain: A download may still be running. Reload progress before starting
+        another.
       waiting: Waiting
       warn_cancel: Cancel
       warn_confirm: Check anyway
-      warn_unknown: May already be updated. Check anyway?
+      warn_unknown: May already be downloaded. Check anyway?
     results:
       borrador:
         already_active: '{name} was already imported. Nothing changed.'
@@ -1310,19 +1315,19 @@ desktop:
         other:
           one: '{count} entry changed'
           other: '{count} entries changed'
-      failed: Couldn't update.
+      failed: Not downloaded.
       filed:
         action:
-          brought: Brought from AEAT.
-          busy: Wait for the update to finish.
-          failed: Couldn't bring it.
+          brought: Downloaded from AEAT.
+          busy: Wait for the download to finish.
+          failed: Not downloaded.
           label: '{action}: {name}'
           nothing_found: Nothing found at AEAT.
-          recapture: Read again from AEAT
-          receipt: Bring receipt
-          running: Reading from AEAT…
-          sources: Bring earlier declarations
-          unknown: Can't tell if it was brought. Check first.
+          recapture: Download again
+          receipt: Download receipt
+          running: Downloading…
+          sources: Download earlier declarations
+          unknown: Can't tell if it was downloaded. Check first.
         aeat:
           none: Not found
           shown: Found {date}
@@ -1364,16 +1369,16 @@ desktop:
       notifications:
         document:
           base_sancion: Penalty base
-          busy: An update from AEAT is in progress. Wait for it to finish.
-          capture: Get the document from AEAT
-          capture_failed: The document could not be brought.
+          busy: A download from AEAT is in progress. Wait for it to finish.
+          capture: Download the document
+          capture_failed: The document wasn't downloaded.
           capture_unknown: It is not known whether the document arrived. What Cadrumo
             holds now is shown below.
           capturing: Getting the document…
           clave_liquidacion: Assessment key
           close: Hide the document
           diferencia: Difference
-          fetched_on: Brought on {date}
+          fetched_on: Downloaded {date}
           importe_a_ingresar: Amount to pay
           kind: Type
           kind_liquidacion: Assessment (liquidación)
@@ -1392,7 +1397,7 @@ desktop:
             figures_malformed: A printed figure is not shaped like an amount or a
               percentage.
             figures_missing: One of the figures needed is not printed in the document.
-            not_recorded: The reason was not kept when the document was brought in.
+            not_recorded: The reason wasn't kept when the document was downloaded.
             reduction_rules_unavailable: The sanction reductions for this date could
               not be looked up.
           sancion_resultante: Resulting penalty
@@ -1403,12 +1408,10 @@ desktop:
         group:
           read: Read ({count})
           unread: Unread ({count})
-        open: Open AEAT
         read_on: Read {date}
-        warning: Opening a notification at AEAT can count as receiving it.
       part:
         year: Declarations for {year}
-      partly: Some couldn't be updated.
+      partly: Some parts weren't downloaded.
       problems: '{name}: some failed'
       reason:
         no_access: AEAT didn't accept your sign-in.
@@ -1431,29 +1434,22 @@ desktop:
       title: Results
       unavailable: Couldn't load.
       unknown: Can't tell if this finished.
-      updated: Updated {date}
+      updated: Downloaded {date}
     retry: Try again
-    signed_out: Sign in to update your data from AEAT.
+    signed_out: Sign in to download your data from AEAT.
     start_failed: Couldn't start. Try again.
     start_unknown: Can't tell if it started. Check this page first.
     state:
       capture_refused: The saved Borrador can't be used. Import it again.
-      current: Updated {date}
+      current: Downloaded {date}
       current_undated: Up to date
-      never_brought: Not updated yet
-      possibly_stale: Updated {date}, may be out of date
-      possibly_stale_undated: May be out of date
-      unavailable: Couldn't check
+      never_brought: Not downloaded yet
+      unavailable: Not available right now
     title: AEAT data
     unavailable: Can't show AEAT data right now.
-    update: Update
-    update_area: Update {area}
     whole:
-      action: Whole history in one step
-      confirm: Cadrumo will sign in to the AEAT and read your filed declarations,
-        VAT balance and notifications in one step. Once started it can't be stopped.
-        If part of it fails, what was read is kept. Nothing is filed or changed at
-        the AEAT.
+      action: Download everything
+      confirm: All years, in one step. Can't be stopped.
   background_tasks:
     active: '{count} in progress'
     active_one: '{count} in progress'
@@ -1618,7 +1614,6 @@ desktop:
       prompt_many: The page asks for one or more files.
     waiting: Finishing the previous browser session…
   calendar:
-    as_of: From local records as of {date}. Nothing here was asked of the tax agency.
     coverage:
       applicability_undetermined: 'Whether you need to file is undetermined: {modelos}.
         Check your obligations.'
@@ -1643,6 +1638,7 @@ desktop:
       attention: Calendar information needs attention
     observed: Filing history and messages
     open_tui: Open in workspace
+    past: Past
     payment_cutoff: Direct debit until {date}
     refresh: Refresh
     show_all: Show all
@@ -1680,12 +1676,15 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Sync with the AEAT
     close: Close declarations
     loading: Reading your declarations…
     maximize: Maximize declarations
     notes:
       label: What the latest calculation noted
+    panes:
+      label: Declarations panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     position: Declaration {row} of {count}
     read_failed: Cadrumo could not read your declarations.
     retry: Try again
@@ -1864,7 +1863,6 @@ desktop:
     unknown: The Google sign-in couldn't be read right now.
     waiting: Finish signing in to Google in your browser.
   home:
-    aeat_evidence: 'AEAT data: {state}'
     availability_being_prepared: Being prepared; this updates by itself in a moment.
     availability_locked: Locked - unlock this profile to see this
     availability_never_captured: Not read yet
@@ -1874,16 +1872,26 @@ desktop:
     empty: Nothing to show here.
     failed: Home couldn't be read ({code}). Try refreshing it.
     heading_actions: Next actions
-    heading_agenda: Filing dates
     heading_declarations: Declarations
     heading_ledger: Records readiness
     heading_messages: Messages
     loading: Loading Home…
     messages_attention: '{count} requiring attention'
-    modelo: Modelo {modelo}
     observed: (last observed {date})
+    panes:
+      attention: Something here needs your attention
+      filters: Filters
+      filters_resize: Resize the filters
+      label: Home panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     refresh: Refresh
     signed_out: Sign in to see Home.
+    tabs:
+      aeat_sync: AEAT data
+      calendar: Calendar
+      label: Home views
+      past_filings: Past filings
     title: Home
     unworded: No description in your language yet.
   host:
@@ -3322,6 +3330,7 @@ desktop:
     health:
       check: Check
       check_again: Check again
+      check_scope: Ledger check · {period}
       checked_at: Last checked {time}
       count:
         active: Active
@@ -3332,6 +3341,7 @@ desktop:
         split: Split
         stashed: Set aside
       dry_run: Run the preview
+      every_period: Every period
       expense: Business out, EUR
       income: Business in, EUR
       links: Declaration links
@@ -3360,7 +3370,6 @@ desktop:
         {changed}, removed: {removed}'
       status: Status · {period}
       unconverted: Foreign without a rate
-      whole: Check the whole ledger
       whole_counts: Movements · whole ledger
     import:
       accepts:
@@ -4465,6 +4474,10 @@ desktop:
       state: State
       used_in: Used in
       used_nowhere: Not used in any declaration
+    panes:
+      label: Ledger panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     paste:
       apply: Paste {count}
       blanks: Blank cells
@@ -4864,6 +4877,8 @@ desktop:
       pattern_match: Advanced pattern
       preview: Preview
       reaffirm: Re-check rule-classified
+      reaffirm_needs_period: 'Re-checking classified movements works one period at
+        a time: choose a period to use it.'
       refusal:
         category: Not a spending category.
         empty_pattern: Write the words to match.
@@ -4874,8 +4889,8 @@ desktop:
         pattern_too_long: The expression is too long.
       run_note: A preview changes nothing. Running them is added to your changes,
         like any other change.
+      run_scope: Run the rules · {period}
       run_staged: 'Rules added to your changes · Movements: {count} · not saved yet'
-      run_title: Run the rules
       save: Save rule
       saved_toast: Rule saved · order {place}
       stage_run: Add the run to your changes
@@ -4887,13 +4902,17 @@ desktop:
       words: Description contains
       words_hint: Words in this order; capitals don't matter.
       would_classify: 'Would be classified: {count}'
+    scope:
+      needs_period: 'This needs a period: the ledger is read one period at a time.
+        Choose a period to continue.'
+      store_needs_upgrade: This profile's stored records still need updating to the
+        current layout. Close the profile, open it again and try again. Nothing has
+        been changed.
     search:
-      elsewhere: 'More in other periods: {count}'
       label: Search movements
       load_all: Load all {total}
       loaded: '{found} found in the {loaded} loaded'
       placeholder: Search
-      show: Show
     section:
       assets: Assets
       documents: Documents
@@ -5179,7 +5198,6 @@ desktop:
       absence:
         history: Withdrawn statements
         title: No withholding
-        what: State that no payer withheld on an income class this year.
       action:
         attest: State no withholding
         record: Record certificate
@@ -5187,6 +5205,7 @@ desktop:
       column:
         class: Income class
         document: Document
+        figures: Amounts
         note: Note
         origin: Source
         payer: Payer
@@ -5226,8 +5245,6 @@ desktop:
       remove_of: Remove the certificate of {payer}
       remove_what: Remove the certificate of {payer} under {class}?
       title: Withholding certificates
-      what: Record the withholding each payer took from your income, as their certificate
-        states it, or state that an income class has none.
       withdraw: Withdraw
       withdraw_of: Withdraw the statement for {class}
   logs:
@@ -5283,8 +5300,8 @@ desktop:
     select_all: Select all
   messages:
     failed: Notifications couldn't be loaded. Try again later.
-    never: Not synced with AEAT yet
-    none_unread: None unread at the last sync
+    never: Not downloaded from AEAT yet
+    none_unread: None unread at the last download
     unread: '{count} unread'
   modelo:
     band:
@@ -5399,6 +5416,9 @@ desktop:
       needs_you: 'Needs you: {count}'
     panes:
       label: Panels around the form
+      page: Declaration panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     prior_values:
       intro: Where no earlier return a box carries from is held here, you can state
         its figure yourself. Figures stated for the same earlier returns are withdrawn
@@ -5430,9 +5450,6 @@ desktop:
       withdraw_kept: Box {box} of this statement cannot be taken out here, so nothing
         was withdrawn.
       withdrawn: Statement withdrawn
-    status:
-      less: Fold the message
-      more: Show the whole message
     view:
       compare: Compare
       credits: Withholdings
@@ -5523,6 +5540,10 @@ desktop:
       succeeded: Succeeded
       timed_out: Timed out
     page_retired: a page that no longer exists
+    panes:
+      label: Operations panels
+      status: Status and messages
+      status_resize: Resize the status and messages
     read_again: Read again
     reference_copied: Reference copied
     refresh: Refresh
@@ -5587,6 +5608,20 @@ desktop:
     restore: Restore the layout
   panel:
     label: Bottom panel
+  past_filings:
+    all_modelos: All modelos
+    all_years: All years
+    empty: Nothing filed yet. Declarations you record as filed, or that AEAT shows
+      as filed, appear here.
+    empty_filtered: No filed declarations for these filters.
+    filters: Filter past filings
+    label: Past filings
+    match:
+      aeat_only: Only at AEAT
+      differing: Differs from your record
+      local_only: Not found at AEAT
+      matched: Matches your record
+    no_year: No year
   profile:
     action:
       about: About {field}
@@ -5786,29 +5821,25 @@ desktop:
       adopt: Use the AEAT value when you save.
       apply: Save reviewed changes
       band: AEAT Censo
-      blocked: 'Needed before you can sync:'
-      cancel: Stop synchronization
-      checking: Checking what synchronization needs…
+      blocked: 'Needed before you can download:'
+      cancel: Stop download
+      checking: Checking what the download needs…
       choice_accept: Accept
       choice_reject: Reject
-      confirm: Cadrumo will sign in to the AEAT with the configured access and retrieve
-        your Censo data. Nothing is saved to your profile until you review the retrieved
-        information.
-      conflict: The review has changed. Refresh the sync and review it again.
+      conflict: The review has changed. Download again and review it again.
       device: Approve the sign-in request in your Cl@ve app.
-      done: Synchronization complete. Review any remaining gaps in your profile.
-      failed: The sync failed without changing your profile. Check AEAT access and
-        try again.
+      done: Download complete. Review any remaining gaps in your profile.
+      failed: The download stopped without changing your profile. Check AEAT access
+        and try again.
       incoming: AEAT
       preserve: Keep your saved answer.
       profile_mismatch: This Censo data doesn't match the signed-in profile. Refresh
         your profile.
-      pull: Retrieve Censo data
       reading: Retrieving Censo data…
       ready: AEAT sign-in is set up. You can review the retrieved information before
         saving.
-      refused: The sync couldn't start. Check your profile and AEAT access settings,
-        then try again.
+      refused: The download didn't start. Check your profile and AEAT access, then
+        try again.
       reject: Discard changes
       review_count: 'AEAT values to review: {count}'
       review_current: Your profile
@@ -5818,22 +5849,17 @@ desktop:
       review_hint: Changes are shown in place below. Nothing is saved until you confirm.
       review_outcome: On save
       review_title: Review AEAT data
-      scope: Import from Censo your fiscal address with its postcode, cadastral reference
-        and province and municipality codes, your AEAT office and your activity start
-        and end dates. Your name, your email and the other profile details need your
-        answers.
       session: Your session has ended. Sign in again to continue.
       setup: Set up AEAT sign-in
       source: Saved from AEAT Censo
-      stopped: Synchronization stopped. No profile changes were saved.
-      subject_busy: Another sync for this profile is still active. Wait for it to
-        finish; if it remains blocked, report the code shown.
-      title: Sync from AEAT
-      unavailable: Could not check synchronization. Try refreshing.
-      unknown: We couldn't confirm the sync finished. Refresh to check. Another sync
-        can't start until this one is settled.
-      unknown_start: We could not confirm whether the sync started. Do not start another
-        sync; contact support.
+      stopped: Download stopped. No profile changes were saved.
+      subject_busy: Another download for this profile is still running. Wait for it
+        to finish; if it stays blocked, report the code shown.
+      unavailable: Couldn't check the download. Try reloading.
+      unknown: Can't tell if the download finished. Reload to check. Another can't
+        start until this one is settled.
+      unknown_start: Can't tell if the download started. Don't start another; contact
+        support.
     close_dialog: Close
     compact: Compact view
     complete: Finish profile setup
@@ -5915,6 +5941,12 @@ desktop:
       open_profile: Open profile
       show_details: Show details
     open_from_form: Open your profile, where these are kept
+    panes:
+      attention: Something here needs your attention
+      label: Profile panels
+      sections_resize: Resize the sections
+      status: Profile status
+      status_resize: Resize the profile status
     password:
       again: Repeat the new password
       changed: Password changed
@@ -5928,19 +5960,6 @@ desktop:
       unknown: We could not confirm whether the password changed. Next time, sign
         in with the new password and, if that fails, with the old one.
     progress: '{filled} of {total} details filled'
-    record_groups:
-      empty: Your profile has no related records yet.
-      linked_rows: Linked ledger entries
-      linked_rows_none: No ledger entry is linked.
-      linked_rows_shown: '{shown} of {total} shown'
-      more: Show more
-      read_again: Read again
-      read_failed: The related records could not be read.
-      reading: Reading the related records…
-      reduction:
-        fact_not_stated: Not stated
-        fact_stated: Stated
-      title: Related records
     refresh: Refresh
     refused: These changes could not be saved. Check the field guidance and refresh
       your profile before trying again.
@@ -6359,35 +6378,6 @@ desktop:
     window_failed: The window stopped again soon after it was reloaded. Restart Cadrumo.
     window_recovered: The window stopped working and was reloaded. Check your last
       change before you repeat it.
-  withholding:
-    absences:
-      empty: No statements of no withholding in force for {ejercicio}.
-      history: Withdrawn statements
-      title: No withholding
-    change: Change in the Ledger
-    column:
-      class: Income class
-      note: Note
-      origin: Source
-      payer: Payer
-      state: State
-      stated_on: Stated on
-      withdrawn_on: Withdrawn on
-    ejercicio: Year
-    empty: 'Nothing is recorded for {ejercicio}: no certificates and no statements
-      of no withholding.'
-    failed: This couldn't be read ({code}).
-    loading: Reading withholding…
-    read_again: Read again
-    records:
-      empty: No certificates recorded for {ejercicio}.
-      title: Certificates
-    refresh: Refresh
-    signed_out: Sign in to see your withholding.
-    title: Withholding
-    what: The withholding your payers took from your income in the year you choose,
-      as each certificate states it, and the statements that an income class had none.
-      Record or change them in the Ledger.
 entries:
   portal_calendario_contribuyente:
     label: Taxpayer Calendar

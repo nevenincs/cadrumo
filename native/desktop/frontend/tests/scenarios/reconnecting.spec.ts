@@ -12,6 +12,7 @@ test("a session waiting for the saved sign-in says it reconnects and signs nobod
   page,
 }) => {
   await page.goto("/scenarios.html?scenario=reconnecting&latency=0&bar=off");
+  await page.locator(".window-status-chip").click();
   const reconnecting = page.locator(notice);
   await expect(reconnecting).toBeVisible();
   await expect(reconnecting).toContainText(
@@ -87,7 +88,16 @@ test("a refused password leaves the session waiting for another", async ({
     dialog.getByText(label("desktop.signin.refused.invalid"), { exact: true }),
   ).toBeVisible();
   await expect(password).toHaveValue("");
-  await expect(page.locator(notice)).toBeVisible();
+  // The password form is over the window: the status chip is shown, and says
+  // it once the form is put aside and the chip opened.
+  const chip = page.locator(".window-status-chip");
+  await expect(chip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await chip.click();
+  await expect(page.locator(notice)).toContainText(
+    label("desktop.account.reconnecting"),
+  );
   const calls = await page.evaluate(() => window.__scenarioHostCalls ?? []);
   expect(calls).not.toContain("signOut");
 });
@@ -102,6 +112,7 @@ test("a password form put aside is opened again from the notice", async ({
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await page.locator(".window-status-chip").click();
   const reconnecting = page.locator(notice);
   await expect(reconnecting).toBeVisible();
   await reconnecting

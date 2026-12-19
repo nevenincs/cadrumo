@@ -70,7 +70,8 @@ function Section({ configured }: { configured: boolean }) {
 }
 
 const meta = {
-  title: "Profile/AEAT access/Whole section",
+  title: "Pages/Profile/AEAT access/Whole section",
+  id: "profile-aeat-access-whole-section",
   component: Section,
 } satisfies Meta<typeof Section>;
 export default meta;

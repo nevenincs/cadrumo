@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ledgerToolbarControl } from "../support/ledgerPage";
 import { label } from "../support/strings";
 
 // The Ledger page swept in whole: every area of the sections the other
@@ -180,12 +181,23 @@ test("the Movements toolbar and its dialogs are reached and opened by keys alone
   ])
     await tabTo(target, label(key));
   await tabTo(target, label("desktop.ledger.search.label"));
+  // Grouping is on the row, or behind "more" at the row's end.
+  const groupOnRow = await page(target)
+    .locator(".ledger-toolbar")
+    .getByRole("button", { name: label("desktop.ledger.group.title") })
+    .isVisible();
   for (const key of [
     "desktop.ledger.filters.title",
-    "desktop.ledger.group.title",
+    ...(groupOnRow ? ["desktop.ledger.group.title"] : []),
     "desktop.ledger.columns.title",
   ])
     await tabTo(target, new RegExp(`^${label(key)}`));
+  if (!groupOnRow) {
+    await tabTo(target, label("desktop.ledger.inspector.more"));
+    await ledgerToolbarControl(target, "group", (more) => more.press("Enter"));
+    await target.keyboard.press("Escape");
+    await expect(target.getByRole("menu")).toHaveCount(0);
+  }
   // A grid cell takes the focus, and Escape leaves nothing open.
   await tabTo(target, "");
   expect(

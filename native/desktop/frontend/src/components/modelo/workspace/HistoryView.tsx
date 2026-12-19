@@ -16,6 +16,7 @@ import type { ModeloAmendmentCorrectionContextV1 } from "../../../shell/modeloCo
 
 import type { LedgerProfileStep } from "../../../shell/ledger";
 import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
+import { SidePaneNotices } from "../../panes/SidePaneNotices";
 import { useStrings } from "../../../shell/strings";
 import { Heading } from "./CheckView";
 import { ScopedWriteHoldNotice } from "../WriteScope";
@@ -264,12 +265,14 @@ export function HistoryView({
         lead={t("workspace.modelo.history.lead")}
       />
       {notice && (
-        <Alert
-          tone={notice.tone}
-          icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
-        >
-          {notice.words}
-        </Alert>
+        <SidePaneNotices>
+          <Alert
+            tone={notice.tone}
+            icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
+          >
+            {notice.words}
+          </Alert>
+        </SidePaneNotices>
       )}
       {entries && (
         <ol className="flex flex-col">

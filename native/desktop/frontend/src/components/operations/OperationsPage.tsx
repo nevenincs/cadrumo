@@ -18,6 +18,12 @@ import {
 import type { OperationTerminalCondition } from "../../shell/operationsContract";
 import { tokensOf, useStrings } from "../../shell/strings";
 import { PaneHeader, type PaneControl } from "../PaneHeader";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../panes/PageSidePanes";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { OperationRun, pageLabel } from "./OperationRun";
 
 /** The calendar day an instant falls on in the window's own time, as a date
@@ -162,13 +168,20 @@ function FilterBar({
   );
 }
 
+// The status pane's default, least and most in rem, and the most of the page's
+// width it takes; the runs keep at least `RUNS_LEAST` rem beside it. It starts
+// shown from a page 64 rem wide, until the person chooses.
+const STATUS_PANE = { size: 20, min: 14, max: 30, share: 0.35, opens: 64 };
+const RUNS_LEAST = 24;
+
 /** What the journal could not account for, told whenever it is not zero and
  * never folded into the list: a damaged journal does not read as a shorter
  * history. */
 function Unaccounted({ listing }: { listing: OperationsListing }) {
   const t = useStrings();
+  if (listing.unreadable <= 0 && listing.unverifiable <= 0) return null;
   return (
-    <>
+    <SidePaneNotices>
       {listing.unreadable > 0 && (
         <Alert
           role="status"
@@ -191,7 +204,7 @@ function Unaccounted({ listing }: { listing: OperationsListing }) {
           })}
         </Alert>
       )}
-    </>
+    </SidePaneNotices>
   );
 }
 
@@ -211,11 +224,13 @@ function More({
   return (
     <div className="flex flex-col items-start gap-2">
       {more.kind === "failed" && (
-        <Alert role="alert" tone="danger" icon={<Icon name="refused" />}>
-          <span key={attempt} data-operations-more-failed={more.code}>
-            {t("desktop.operations.more_failed", { code: more.code })}
-          </span>
-        </Alert>
+        <SidePaneNotices>
+          <Alert role="alert" tone="danger" icon={<Icon name="refused" />}>
+            <span key={attempt} data-operations-more-failed={more.code}>
+              {t("desktop.operations.more_failed", { code: more.code })}
+            </span>
+          </Alert>
+        </SidePaneNotices>
       )}
       <Button
         variant="outline"
@@ -258,7 +273,7 @@ function Listed({
 }) {
   const t = useStrings();
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-page flex-col gap-3 p-4">
       <p
         data-operations-orientation=""
         className="text-sm text-muted-foreground"
@@ -463,6 +478,17 @@ export function OperationsPage({
   const root = page ?? own;
   const [bodyEl, setBodyEl] = useState<HTMLElement | null>(null);
   const scrolls = useScrolls(bodyEl);
+  const panes = usePageSidePanes({
+    start: null,
+    end: {
+      ...STATUS_PANE,
+      preference: "operations.status",
+      label: t("desktop.operations.panes.status"),
+      resizeLabel: t("desktop.operations.panes.status_resize"),
+      offered: state.kind !== "withheld",
+    },
+    contentLeast: RUNS_LEAST,
+  });
   return (
     <section
       ref={root}
@@ -487,32 +513,41 @@ export function OperationsPage({
           {refreshing ? <Spinner /> : <Icon name="sync" size="sm" />}
           {t("desktop.operations.refresh")}
         </Button>
-      </PaneHeader>
-      <div
-        ref={setBodyEl}
-        tabIndex={scrolls ? 0 : undefined}
-        role={scrolls ? "group" : undefined}
-        aria-label={scrolls ? t("desktop.operations.title") : undefined}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto",
-          scrolls &&
-            "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        {state.kind !== "withheld" && (
+          <SidePaneToggles
+            panes={panes}
+            label={t("desktop.operations.panes.label")}
+            attentionHint={t("desktop.home.panes.attention")}
+          />
         )}
-      >
-        <Body
-          state={state}
-          attempt={attempt}
-          locale={locale}
-          refreshing={refreshing}
-          withheld={withheld}
-          filter={filter}
-          onFilter={onFilter}
-          onRefresh={onRefresh}
-          onMore={onMore}
-          onOpen={onOpen}
-          onCopy={onCopy}
-        />
-      </div>
+      </PaneHeader>
+      <PageSidePaneFrame panes={panes}>
+        <div
+          ref={setBodyEl}
+          tabIndex={scrolls ? 0 : undefined}
+          role={scrolls ? "group" : undefined}
+          aria-label={scrolls ? t("desktop.operations.title") : undefined}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto",
+            scrolls &&
+              "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          )}
+        >
+          <Body
+            state={state}
+            attempt={attempt}
+            locale={locale}
+            refreshing={refreshing}
+            withheld={withheld}
+            filter={filter}
+            onFilter={onFilter}
+            onRefresh={onRefresh}
+            onMore={onMore}
+            onOpen={onOpen}
+            onCopy={onCopy}
+          />
+        </div>
+      </PageSidePaneFrame>
     </section>
   );
 }

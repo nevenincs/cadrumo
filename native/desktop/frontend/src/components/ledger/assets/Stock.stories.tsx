@@ -274,7 +274,8 @@ function Stage({
 }
 
 const meta: Meta<Args> = {
-  title: "Ledger/Assets/Stock",
+  title: "Pages/Ledger/Assets/Stock",
+  id: "ledger-assets-stock",
   render: (args, { globals }) => (
     <Stage {...args} locale={String(globals.locale ?? "en")} />
   ),

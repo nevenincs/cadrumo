@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { inHomeTab } from "@/dev/catalogue/HomeFrame";
 import { useRef } from "react";
 import { userEvent } from "storybook/test";
 import {
@@ -40,12 +41,11 @@ function Page({
         }
       : aeatSyncResultsFixture(mode, noop, picked, imported, unowned, language);
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col p-4">
+    <div className="flex h-full min-h-0 w-full flex-col p-4">
       <Results
         port={port.current}
         profile="synthetic"
         language={language}
-        onOpenAeat={noop}
         onOpenExternal={noop}
         onReviewCensus={noop}
       />
@@ -54,7 +54,9 @@ function Page({
 }
 
 const meta: Meta<Args> = {
-  title: "AEAT data/Results",
+  title: "Pages/Home/AEAT sync/Results",
+  id: "aeat-data-results",
+  decorators: [inHomeTab("aeat-sync")],
   component: Page as never,
   render: (args, { globals }) => (
     <Page {...args} language={String(globals.locale ?? "en")} />

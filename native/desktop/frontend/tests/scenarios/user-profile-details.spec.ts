@@ -45,7 +45,13 @@ for (const language of ["en", "es", "ca", "hu"]) {
     });
     await expect(
       region.getByRole("button", {
-        name: label("desktop.profile.censo.pull", {}, language),
+        name: label(
+          "desktop.aeat_sync.get_area",
+          {
+            area: label("desktop.aeat_sync.area.census.name", {}, language),
+          },
+          language,
+        ),
         exact: true,
       }),
     ).toBeEnabled();

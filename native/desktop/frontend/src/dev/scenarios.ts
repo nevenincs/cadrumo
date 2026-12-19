@@ -538,7 +538,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "aeat-sync-past-horizon",
     title: "AEAT data: brought a day past each horizon",
     summary:
-      "Each area was last brought one day after it counts as possibly out of date, so each says it may be out of date.",
+      "Each area was last downloaded one day after it counts as possibly out of date; each still says only the day it was downloaded.",
     aeatSync: "past_horizon",
     signIn: {
       status: { ...signedOut, state: "present" },

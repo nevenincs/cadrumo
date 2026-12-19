@@ -26,6 +26,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useStrings, type Translate } from "../../shell/strings";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 
 /** How a write that was not seen to settle ended as far as the page knows:
  * sent and not observed, or saved with its answer not read. */
@@ -270,97 +271,99 @@ export function PausedBanner({
   const own =
     pause.writes.length === 1 ? (pause.writes[0]!.checked ?? null) : null;
   return (
-    <div className="ledger-paused px-3 pt-3">
-      {pause.writes.length > 0 ? (
-        <Alert tone="warning" role="alert" icon={<Icon name="unknown" />}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="min-w-0 flex-1" title={facts(t, names)}>
-              {facts(t, [
-                own
-                  ? own.title
-                  : t(
-                      unknown
-                        ? "desktop.ledger.paused.title"
-                        : "desktop.ledger.paused.saved_unread",
-                    ),
-                ...named,
-              ])}
-            </span>
-            {own?.look && (
+    <SidePaneNotices>
+      <div className="ledger-paused">
+        {pause.writes.length > 0 ? (
+          <Alert tone="warning" role="alert" icon={<Icon name="unknown" />}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1" title={facts(t, names)}>
+                {facts(t, [
+                  own
+                    ? own.title
+                    : t(
+                        unknown
+                          ? "desktop.ledger.paused.title"
+                          : "desktop.ledger.paused.saved_unread",
+                      ),
+                  ...named,
+                ])}
+              </span>
+              {own?.look && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ledger-paused-look shrink-0"
+                  onClick={() => {
+                    const write = pause.writes[0]!;
+                    setLooked(null);
+                    void own.look!.run().then((said) => {
+                      if (said) setLooked({ write, said });
+                    });
+                  }}
+                >
+                  <Icon name="folder" />
+                  {own.look.label}
+                </Button>
+              )}
+              {own && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ledger-paused-checked shrink-0"
+                  onClick={() => pause.release(pause.writes[0]!)}
+                >
+                  <Icon name="check" />
+                  {own.release}
+                </Button>
+              )}
               <Button
                 size="xs"
                 variant="outline"
-                className="ledger-paused-look shrink-0"
+                className="ledger-paused-reread shrink-0"
+                aria-disabled={pause.rereading || undefined}
                 onClick={() => {
-                  const write = pause.writes[0]!;
-                  setLooked(null);
-                  void own.look!.run().then((said) => {
-                    if (said) setLooked({ write, said });
-                  });
+                  if (!pause.rereading) pause.reread();
                 }}
               >
-                <Icon name="folder" />
-                {own.look.label}
+                <Icon name="sync" />
+                {t("desktop.ledger.paused.reread")}
               </Button>
+            </div>
+            {looked && looked.write === pause.writes[0] && (
+              <p role="status" className="ledger-paused-looked mt-1 text-sm">
+                {looked.said}
+              </p>
             )}
-            {own && (
-              <Button
-                size="xs"
-                variant="outline"
-                className="ledger-paused-checked shrink-0"
-                onClick={() => pause.release(pause.writes[0]!)}
-              >
-                <Icon name="check" />
-                {own.release}
-              </Button>
+            {pause.findings && (
+              <p className="ledger-findings-held mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+                {said}
+                {show}
+              </p>
             )}
-            <Button
-              size="xs"
-              variant="outline"
-              className="ledger-paused-reread shrink-0"
-              aria-disabled={pause.rereading || undefined}
-              onClick={() => {
-                if (!pause.rereading) pause.reread();
-              }}
-            >
-              <Icon name="sync" />
-              {t("desktop.ledger.paused.reread")}
-            </Button>
-          </div>
-          {looked && looked.write === pause.writes[0] && (
-            <p role="status" className="ledger-paused-looked mt-1 text-sm">
-              {looked.said}
-            </p>
-          )}
-          {pause.findings && (
-            <p className="ledger-findings-held mt-1 flex flex-wrap items-center gap-x-2 text-sm">
-              {said}
+          </Alert>
+        ) : (
+          <Alert
+            tone="neutral"
+            role="status"
+            icon={<Icon name="info" />}
+            className="ledger-findings"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1">{said}</span>
               {show}
-            </p>
-          )}
-        </Alert>
-      ) : (
-        <Alert
-          tone="neutral"
-          role="status"
-          icon={<Icon name="info" />}
-          className="ledger-findings"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="min-w-0 flex-1">{said}</span>
-            {show}
-            <Button
-              variant="ghost"
-              size="xs"
-              className="shrink-0"
-              onClick={pause.dismissFindings}
-            >
-              {t("desktop.ledger.paused.dismiss")}
-            </Button>
-          </div>
-        </Alert>
-      )}
-    </div>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="shrink-0"
+                onClick={pause.dismissFindings}
+              >
+                {t("desktop.ledger.paused.dismiss")}
+              </Button>
+            </div>
+          </Alert>
+        )}
+      </div>
+    </SidePaneNotices>
   );
 }
 

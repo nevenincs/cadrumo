@@ -8,7 +8,8 @@ import { PasswordInput } from "./password-input";
 import { SegmentedControl, SegmentedControlItem } from "./segmented-control";
 
 const meta = {
-  title: "Primitives/Field",
+  title: "Components/Primitives/Field",
+  id: "primitives-field",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

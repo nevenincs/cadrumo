@@ -5,7 +5,8 @@ import { Icon } from "./icon";
 import { IconButton } from "./icon-button";
 
 const meta = {
-  title: "Primitives/Button",
+  title: "Components/Primitives/Button",
+  id: "primitives-button",
   component: Button,
   args: { children: "Sign in", variant: "primary", size: "md" },
   argTypes: {

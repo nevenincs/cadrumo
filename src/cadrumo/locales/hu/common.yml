@@ -1182,14 +1182,12 @@ desktop:
         about: Az AEAT által küldött üzenetek.
         name: Értesítések
     areas: AEAT-adatok
-    attempt:
-      failed: 'Nem sikerült frissíteni: {date}.'
-      nothing_found: 'Nincs újdonság: {date}.'
-      unknown: A(z) {date} frissítést nem sikerült megerősíteni.
+    attempt_unfinished: '{area}: az utolsó letöltés nem fejeződött be ({date}). Töltsd
+      le újra a megismétléshez.'
     before:
       access_again: Ellenőrzés újra
-      access_body: Add hozzá a tanúsítványodat vagy a Cl@ve-et a profilodhoz, aztán
-        frissíts újra.
+      access_body: Add hozzá a tanúsítványodat vagy a Cl@ve-t a profilodhoz, majd
+        töltsd le újra.
       access_open: AEAT-hozzáférés beállítása
       access_title: Az AEAT-hozzáférés nincs beállítva
       browser_install: Telepítés és folytatás
@@ -1197,7 +1195,7 @@ desktop:
       browser_size: 'Letöltés: {size}'
       browser_size_unknown: A letöltés mérete ismeretlen
       browser_title: A böngésző nincs telepítve
-      browser_why: Az AEAT-ból való frissítéshez kell.
+      browser_why: Az AEAT-ból való letöltéshez szükséges.
       cancel: Mégse
       cancel_failed: Nem sikerült megszakítani a bejelentkezést ({code}). Próbáld
         újra, vagy zárd be ezt az ablakot.
@@ -1241,23 +1239,31 @@ desktop:
           one: '{count} érték megőrizve a bevallásodhoz'
           other: '{count} érték megőrizve a bevallásodhoz'
       steps: A Renta-tervezet importálásának lépései
-      title: Szerezd be a Renta-tervezetedet
-    bring_all: Frissítés az AEAT-ból
+      title: Töltsd le a Renta-tervezetedet
     choose:
-      areas: Mit frissítesz
+      all: Mind kijelölése
+      areas: Adatok
+      clear: Kijelölés törlése
       form: Modelo {form}
-      forms: A benyújtott nyilatkozatok modelljei
+      forms: Modelos
+      forms_all: Minden modelo
+      forms_some: '{count} / {total} modelo'
       none: Mindegyikből válassz legalább egyet.
-      unavailable: Nem sikerült betölteni, mit választhatsz, ezért minden frissül.
-      years: A benyújtott nyilatkozatok évei
-    confirm: A Cadrumo ellenőrzi az AEAT-hozzáférésedet, bejelentkezik, és beolvassa
-      ezeket az adatokat. Az AEAT-nál semmit nem nyújt be és nem módosít.
+      unavailable: A választási lehetőségeket nem sikerült betölteni, ezért a rendszer
+        az összes kért adatot beolvassa.
+      year_from: Ettől
+      year_to: eddig
+      years: Évek
+    confirm: Az AEAT-nál semmit sem nyújtasz be, és semmi sem változik.
     count:
       borrador_refused: '{count} nem használható'
       expediente_declarations: '{count} a nyilvántartásban'
       filed_aeat_only: '{count} csak az AEAT-nál van'
       filed_differing: '{count} eltér'
       unread_notifications: '{count} olvasatlan'
+    get: Letöltés
+    get_area: 'Letöltés: {area}'
+    get_from: Letöltés az AEAT-ból
     loading: Betöltés…
     part:
       document: Dokumentum
@@ -1275,16 +1281,16 @@ desktop:
       done_all: Kész
       done_problems: Kész, hibákkal
       last_known: Utolsó ismert folyamatállapot
-      no_stop_hint: Ez a frissítés indítás után nem állítható le
+      no_stop_hint: Ez a letöltés indítás után nem állítható le
       not_started: Nem indult el
       outcome:
         brought: Kész
-        failed: Nem sikerült frissíteni
+        failed: Nincs letöltve
         not_available: Nem érhető el
         nothing_found: Nincs újdonság
-        partial: Részben frissítve
+        partial: Részben letöltve
         unknown: Nem sikerült megerősíteni
-      paused: Lejárt az AEAT-bejelentkezésed. Jelentkezz be újra a folytatáshoz.
+      paused: A letöltés szünetel. Jelentkezz be a folytatáshoz.
       paused_status: Szüneteltetve
       reason:
         no_access: Az AEAT nem fogadta el a belépésed
@@ -1296,21 +1302,21 @@ desktop:
         unavailable: Az AEAT jelenleg nem érhető el
       reload: Folyamatállapot újratöltése
       resume: Bejelentkezés újra
-      running: Frissítés…
+      running: Letöltés…
       stop: Leállítás
       stop_hint: Ennek a lépésnek a végén áll le
       stopped: Leállítva
       stopping: Leállítás…
-      title: Frissítés az AEAT-ból
+      title: Letöltés az AEAT-ból
       try_again: Próbáld újra
       try_again_for: 'Próbáld újra: {name}'
       unavailable: Nem sikerült betölteni az előrehaladást
-      uncertain: Lehet, hogy egy frissítés még folyamatban van. Új frissítés indítása
-        előtt töltsd újra a folyamat állapotát.
+      uncertain: Lehet, hogy még fut egy letöltés. Töltsd be újra az előrehaladást,
+        mielőtt újat indítasz.
       waiting: Várakozik
       warn_cancel: Mégse
       warn_confirm: Ellenőrzés mégis
-      warn_unknown: Lehet, hogy már frissült. Ellenőrzöd mégis?
+      warn_unknown: Lehet, hogy már le van töltve. Mégis ellenőrzöd?
     results:
       borrador:
         already_active: A(z) {name} már importálva volt. Nem változott semmi.
@@ -1339,19 +1345,19 @@ desktop:
         other:
           one: '{count} bejegyzés változott'
           other: '{count} bejegyzés változott'
-      failed: Nem sikerült frissíteni.
+      failed: Nincs letöltve.
       filed:
         action:
-          brought: Lekérve az AEAT-tól.
-          busy: Várd meg, amíg a frissítés befejeződik.
-          failed: Nem sikerült lekérni.
+          brought: Letöltve az AEAT-ból.
+          busy: Várd meg, amíg a letöltés befejeződik.
+          failed: Nincs letöltve.
           label: '{action}: {name}'
           nothing_found: Az AEAT-nál nem található semmi.
-          recapture: Újraolvasás az AEAT-tól
-          receipt: Igazolás lekérése
-          running: Olvasás az AEAT-tól…
-          sources: Korábbi bevallások lekérése
-          unknown: Nem tudni, sikerült-e lekérni. Előbb ellenőrizd.
+          recapture: Letöltés újra
+          receipt: Igazolás letöltése
+          running: Letöltés…
+          sources: Korábbi bevallások letöltése
+          unknown: Nem tudni, hogy le lett-e töltve. Előbb ellenőrizd.
         aeat:
           none: Nem található
           shown: 'Megtalálva: {date}'
@@ -1393,16 +1399,16 @@ desktop:
       notifications:
         document:
           base_sancion: A bírság alapja
-          busy: Folyamatban van egy frissítés az AEAT-től. Várd meg, amíg befejeződik.
-          capture: Dokumentum lekérése az AEAT-től
-          capture_failed: A dokumentumot nem sikerült lekérni.
+          busy: Folyamatban van egy letöltés az AEAT-ból. Várd meg, amíg befejeződik.
+          capture: A dokumentum letöltése
+          capture_failed: A dokumentum nem lett letöltve.
           capture_unknown: Nem tudni, megérkezett-e a dokumentum. Lent látod, mi van
             most a Cadrumóban.
           capturing: A dokumentum lekérése…
           clave_liquidacion: Adómegállapítási kulcs
           close: Dokumentum elrejtése
           diferencia: Különbözet
-          fetched_on: 'Lekérve: {date}'
+          fetched_on: 'Letöltve: {date}'
           importe_a_ingresar: Fizetendő összeg
           kind: Típus
           kind_liquidacion: Adómegállapítás (liquidación)
@@ -1421,7 +1427,7 @@ desktop:
             figures_inconsistent: A nyomtatott összegek nem egyeznek egymással.
             figures_malformed: Egy nyomtatott szám nem összeg vagy százalék alakú.
             figures_missing: A dokumentumból hiányzik egy szükséges összeg.
-            not_recorded: Az ok nem lett megőrizve, amikor a dokumentum letöltődött.
+            not_recorded: Az ok nem lett elmentve a dokumentum letöltésekor.
             reduction_rules_unavailable: A bírság erre a dátumra vonatkozó csökkentéseit
               nem sikerült lekérdezni.
           sancion_resultante: Kiszabott bírság
@@ -1432,12 +1438,10 @@ desktop:
         group:
           read: Olvasott ({count})
           unread: Olvasatlan ({count})
-        open: AEAT megnyitása
         read_on: 'Elolvasva: {date}'
-        warning: Az értesítés megnyitása az AEAT-nál átvételnek számíthat.
       part:
         year: '{year} évi nyilatkozatok'
-      partly: Néhányat nem sikerült frissíteni.
+      partly: Néhány rész nem lett letöltve.
       problems: '{name}: néhány nem sikerült'
       reason:
         no_access: Az AEAT nem fogadta el a belépésed.
@@ -1461,29 +1465,22 @@ desktop:
       title: Eredmények
       unavailable: Nem sikerült betölteni.
       unknown: Nem tudni, hogy ez befejeződött-e.
-      updated: 'Frissítve: {date}'
+      updated: 'Letöltve: {date}'
     retry: Próbáld újra
-    signed_out: Jelentkezz be, hogy frissítsd az AEAT-adataidat.
+    signed_out: Jelentkezz be, hogy letölthesd az adataidat az AEAT-ból.
     start_failed: Nem sikerült elindítani. Próbáld újra.
     start_unknown: Nem tudni, hogy elindult-e. Előbb nézd meg ezt az oldalt.
     state:
       capture_refused: A mentett Borrador nem használható. Importáld újra.
-      current: 'Frissítve: {date}'
+      current: 'Letöltve: {date}'
       current_undated: Naprakész
-      never_brought: Még nincs frissítve
-      possibly_stale: 'Frissítve: {date}, lehet, hogy elavult'
-      possibly_stale_undated: Lehet, hogy elavult
-      unavailable: Nem sikerült ellenőrizni
+      never_brought: Még nincs letöltve
+      unavailable: Most nem érhető el
     title: AEAT-adatok
     unavailable: Az AEAT-adatok most nem jeleníthetők meg.
-    update: Frissítés
-    update_area: '{area} frissítése'
     whole:
-      action: Teljes előzmények egy lépésben
-      confirm: A Cadrumo bejelentkezik az AEAT-hoz, és egy lépésben beolvassa a benyújtott
-        nyilatkozataidat, az áfa-egyenlegedet és az értesítéseidet. Indítás után nem
-        állítható le. Ha egy része nem sikerül, a beolvasott adatok megmaradnak. Az
-        AEAT-nál semmi nem kerül benyújtásra és semmi nem változik.
+      action: Minden letöltése
+      confirm: Minden év, egy lépésben. Nem állítható le.
   background_tasks:
     active: '{count} folyamatban'
     active_one: '{count} folyamatban'
@@ -1649,8 +1646,6 @@ desktop:
       prompt_many: Az oldal egy vagy több fájlt kér.
     waiting: Az előző böngészőmunkamenet lezárása…
   calendar:
-    as_of: A helyi adatok alapján, {date} állapot szerint. Itt semmit nem kérdeztünk
-      le az AEAT-től.
     coverage:
       applicability_undetermined: 'Nem állapítható meg, hogy kell-e bevallást benyújtanod:
         {modelos}. Ellenőrizd az adókötelezettségeidet.'
@@ -1676,6 +1671,7 @@ desktop:
       attention: A naptár adatai figyelmet igényelnek
     observed: Bevallási előzmények és üzenetek
     open_tui: Megnyitás a munkaterületen
+    past: Múltbeli
     payment_cutoff: 'Beszedési megbízás eddig: {date}'
     refresh: Frissítés
     show_all: Összes megjelenítése
@@ -1713,12 +1709,15 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Szinkronizálás az AEAT-tal
     close: Bevallások bezárása
     loading: A bevallásaid beolvasása…
     maximize: Bevallások teljes méretben
     notes:
       label: Amit a legutóbbi számítás feljegyzett
+    panes:
+      label: A bevallások panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     position: '{row}/{count}. bevallás'
     read_failed: A Cadrumo nem tudta beolvasni a bevallásaidat.
     retry: Próbáld újra
@@ -1903,7 +1902,6 @@ desktop:
     unknown: A Google-bejelentkezést most nem sikerült beolvasni.
     waiting: Fejezd be a bejelentkezést a Google-be a böngésződben.
   home:
-    aeat_evidence: 'AEAT-adatok: {state}'
     availability_being_prepared: Előkészítés alatt; egy pillanat múlva magától frissül.
     availability_locked: Zárolva - oldd fel ezt a profilt, hogy lásd
     availability_never_captured: Még nincs beolvasva
@@ -1913,16 +1911,26 @@ desktop:
     empty: Itt nincs mit mutatni.
     failed: A Kezdőlapot nem sikerült beolvasni ({code}). Próbáld meg frissíteni.
     heading_actions: Következő teendők
-    heading_agenda: Benyújtási határidők
     heading_declarations: Bevallások
     heading_ledger: Nyilvántartás állapota
     heading_messages: Üzenetek
     loading: Kezdőlap betöltése…
     messages_attention: '{count} igényel figyelmet'
-    modelo: Modelo {modelo}
     observed: '(utolsó beolvasás: {date})'
+    panes:
+      attention: Itt valami a figyelmedet igényli
+      filters: Szűrők
+      filters_resize: Szűrők átméretezése
+      label: A kezdőlap panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     refresh: Frissítés
     signed_out: Jelentkezz be a Kezdőlap megtekintéséhez.
+    tabs:
+      aeat_sync: AEAT-adatok
+      calendar: Naptár
+      label: A kezdőlap nézetei
+      past_filings: Korábbi bevallások
     title: Kezdőlap
     unworded: Még nincs leírás a te nyelveden.
   host:
@@ -3373,6 +3381,7 @@ desktop:
     health:
       check: Ellenőrzés
       check_again: Újraellenőrzés
+      check_scope: Napló ellenőrzése · {period}
       checked_at: 'Utolsó ellenőrzés: {time}'
       count:
         active: Aktív
@@ -3383,6 +3392,7 @@ desktop:
         split: Felosztott
         stashed: Félretett
       dry_run: Előnézet készítése
+      every_period: Minden időszak
       expense: Üzleti kiadás, EUR
       income: Üzleti bevétel, EUR
       links: Bevallási kapcsolatok
@@ -3412,7 +3422,6 @@ desktop:
         {changed}, törlődött: {removed}'
       status: Állapot · {period}
       unconverted: Árfolyam nélküli devizás
-      whole: A teljes napló ellenőrzése
       whole_counts: Tételek · teljes napló
     import:
       accepts:
@@ -4525,6 +4534,10 @@ desktop:
       state: Állapot
       used_in: Felhasználva
       used_nowhere: Egyik bevallásban sincs felhasználva
+    panes:
+      label: A napló panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     paste:
       apply: Beillesztés · {count}
       blanks: Üres cellák
@@ -4928,6 +4941,8 @@ desktop:
       pattern_match: Haladó minta
       preview: Előnézet
       reaffirm: Szabállyal besoroltak újraellenőrzése
+      reaffirm_needs_period: 'A besoroltak újraellenőrzése időszakonként működik:
+        a használatához válassz időszakot.'
       refusal:
         category: Nem kiadási kategória.
         empty_pattern: Írd be a keresendő szavakat.
@@ -4938,9 +4953,9 @@ desktop:
         pattern_too_long: A kifejezés túl hosszú.
       run_note: Az előnézet nem változtat semmit. A futtatás a többi változtatáshoz
         hasonlóan a változtatásaid közé kerül.
+      run_scope: Szabályok futtatása · {period}
       run_staged: 'Szabályok hozzáadva a változtatásaidhoz · Tételek: {count} · még
         nincs mentve'
-      run_title: Szabályok futtatása
       save: Szabály mentése
       saved_toast: 'Szabály mentve · sorrend: {place}'
       stage_run: Futtatás hozzáadása a változtatásaidhoz
@@ -4951,13 +4966,16 @@ desktop:
       words: A leírás tartalmazza
       words_hint: Szavak ebben a sorrendben; a kis- és nagybetű mindegy.
       would_classify: 'Besorolásra kerülne: {count}'
+    scope:
+      needs_period: 'Ehhez időszak kell: a napló időszakonként olvasható be. A folytatáshoz
+        válassz időszakot.'
+      store_needs_upgrade: A profil tárolt adatait még frissíteni kell a jelenlegi
+        formára. Zárd be a profilt, nyisd meg újra, majd próbáld újra. Semmi sem változott.
     search:
-      elsewhere: 'Más időszakokban még: {count}'
       label: Tételek keresése
       load_all: Mind a {total} betöltése
       loaded: '{found} találat a {loaded} betöltöttből'
       placeholder: Keresés
-      show: Mutasd
     section:
       assets: Eszközök
       documents: Dokumentumok
@@ -5248,8 +5266,6 @@ desktop:
       absence:
         history: Visszavont jelzések
         title: Nincs levonás
-        what: Jelezd, hogy ebben az évben egy jövedelemosztályban egyetlen kifizető
-          sem vont le.
       action:
         attest: Nincs levonás jelzése
         record: Igazolás rögzítése
@@ -5257,6 +5273,7 @@ desktop:
       column:
         class: Jövedelemosztály
         document: Dokumentum
+        figures: Összegek
         note: Megjegyzés
         origin: Forrás
         payer: Kifizető
@@ -5298,8 +5315,6 @@ desktop:
       remove_of: '{payer} igazolásának eltávolítása'
       remove_what: Eltávolítod {payer} igazolását ({class})?
       title: Levonási igazolások
-      what: Rögzítsd, mennyit vont le az egyes kifizető a jövedelmedből, ahogyan az
-        igazolása mutatja, vagy jelezd, hogy egy jövedelemosztályban nem volt levonás.
       withdraw: Visszavonás
       withdraw_of: A(z) {class} jelzésének visszavonása
   logs:
@@ -5356,8 +5371,8 @@ desktop:
     select_all: Az összes kijelölése
   messages:
     failed: Az értesítéseket nem sikerült betölteni. Próbáld újra később.
-    never: Még nincs szinkronizálva az AEAT-tal
-    none_unread: A legutóbbi szinkronizáláskor nem volt olvasatlan
+    never: Még nincs letöltve az AEAT-ból
+    none_unread: Az utolsó letöltéskor nem volt olvasatlan
     unread: '{count} olvasatlan'
   modelo:
     band:
@@ -5475,6 +5490,9 @@ desktop:
       needs_you: 'Rád vár: {count}'
     panes:
       label: A nyomtatvány körüli panelek
+      page: A bevallás panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     prior_values:
       intro: Ha itt nincs meg az a korábbi bevallás, amelyből egy mező összeget hoz
         át, az összeget magad is megadhatod. Az ugyanazokhoz a korábbi bevallásokhoz
@@ -5508,9 +5526,6 @@ desktop:
       withdraw_kept: A nyilatkozat {box} mezője itt nem üríthető, ezért semmit sem
         vontál vissza.
       withdrawn: Nyilatkozat visszavonva
-    status:
-      less: Az üzenet összecsukása
-      more: A teljes üzenet megjelenítése
     view:
       compare: Összevetés
       credits: Levonások
@@ -5606,6 +5621,10 @@ desktop:
       succeeded: Sikeres
       timed_out: Időtúllépés
     page_retired: egy már nem létező oldal
+    panes:
+      label: A műveletek panelei
+      status: Állapot és üzenetek
+      status_resize: Az állapot és az üzenetek átméretezése
     read_again: Olvasd be újra
     reference_copied: Hivatkozás másolva
     refresh: Frissítés
@@ -5673,6 +5692,20 @@ desktop:
     restore: Elrendezés visszaállítása
   panel:
     label: Alsó panel
+  past_filings:
+    all_modelos: Minden modelo
+    all_years: Minden év
+    empty: Még nincs benyújtott nyilatkozat. Itt jelennek meg azok a nyilatkozatok,
+      amelyeket benyújtottként rögzítesz, vagy amelyeket az AEAT benyújtottként mutat.
+    empty_filtered: Ezekhez a szűrőkhöz nincs benyújtott nyilatkozat.
+    filters: Korábbi benyújtások szűrése
+    label: Korábbi benyújtások
+    match:
+      aeat_only: Csak az AEAT-nál
+      differing: Eltér a nyilvántartásodtól
+      local_only: Nem található az AEAT-nál
+      matched: Egyezik a nyilvántartásoddal
+    no_year: Nincs év
   profile:
     action:
       about: 'Tudnivalók: {field}'
@@ -5873,30 +5906,25 @@ desktop:
       adopt: Mentéskor az AEAT értékének használata.
       apply: Ellenőrzött módosítások mentése
       band: AEAT Censo
-      blocked: 'A szinkronizáláshoz szükséges:'
-      cancel: Szinkronizálás leállítása
-      checking: A szinkronizálás feltételeinek ellenőrzése…
+      blocked: 'Letöltés előtt szükséges:'
+      cancel: Letöltés leállítása
+      checking: 'Ellenőrzés: mire van szüksége a letöltésnek…'
       choice_accept: Elfogadás
       choice_reject: Elutasítás
-      confirm: A Cadrumo a beállított hozzáféréssel bejelentkezik az AEAT-hoz, és
-        lekéri a Censo-adataidat. A profilodba semmi sem kerül mentésre, amíg át nem
-        tekinted a lekért adatokat.
-      conflict: Az ellenőrzés megváltozott. Frissítsd a szinkronizálást, és ellenőrizd
-        újra.
+      conflict: Az átnézés megváltozott. Töltsd le újra, és nézd át újra.
       device: Hagyd jóvá a bejelentkezést a Cl@ve alkalmazásban.
-      done: A szinkronizálás befejeződött. Ellenőrizd a profil még hiányzó adatait.
-      failed: A szinkronizálás sikertelen volt, a profilod nem változott. Ellenőrizd
-        az AEAT-hozzáférést, és próbáld újra.
+      done: A letöltés kész. Nézd át a profilod hiányzó adatait.
+      failed: A letöltés leállt, a profilod nem változott. Ellenőrizd az AEAT-hozzáférést,
+        és próbáld újra.
       incoming: AEAT
       preserve: A mentett válasz megőrzése.
       profile_mismatch: Ezek a Censo-adatok nem egyeznek a bejelentkezett profillal.
         Frissítsd a profilodat.
-      pull: Censo-adatok lekérése
       reading: Censo-adatok lekérése…
       ready: Az AEAT-bejelentkezés be van állítva. Mentés előtt áttekintheted a lekért
         adatokat.
-      refused: A szinkronizálást nem sikerült elindítani. Ellenőrizd a profilodat
-        és az AEAT-hozzáférés beállításait, majd próbáld újra.
+      refused: A letöltés nem indult el. Ellenőrizd a profilodat és az AEAT-hozzáférést,
+        majd próbáld újra.
       reject: Módosítások elvetése
       review_count: 'Ellenőrzendő AEAT-értékek: {count}'
       review_current: A profilod
@@ -5907,23 +5935,17 @@ desktop:
         meg nem erősíted.
       review_outcome: Mentéskor
       review_title: AEAT-adatok áttekintése
-      scope: Importáld a Censo nyilvántartásából az adóügyi lakcímedet az irányítószámmal,
-        a kataszteri hivatkozással, a tartomány- és településkóddal, az AEAT-irodádat,
-        valamint a tevékenységed kezdő és záró dátumát. A neved, az e-mail-címed és
-        a profil többi adata a te válaszaidat igényli.
       session: A munkameneted véget ért. A folytatáshoz jelentkezz be újra.
       setup: AEAT-bejelentkezés beállítása
       source: Az AEAT adózói nyilvántartásából mentve
-      stopped: A szinkronizálás leállt. A profil nem módosult.
-      subject_busy: Ehhez a profilhoz még egy másik szinkronizálás folyamatban van.
-        Várd meg, amíg befejeződik; ha továbbra is elakad, jelezd a megjelenő kódot.
-      title: Szinkronizálás az AEAT-tól
-      unavailable: A szinkronizálás nem ellenőrizhető. Próbálj frissíteni.
-      unknown: Nem tudtuk megerősíteni, hogy a szinkronizálás befejeződött. Frissíts
-        az ellenőrzéshez. Másik szinkronizálás addig nem indítható, amíg ez le nem
-        zárul.
-      unknown_start: Nem sikerült megerősíteni, hogy elindult-e a szinkronizálás.
-        Ne indíts másikat; fordulj az ügyfélszolgálathoz.
+      stopped: A letöltés leállt. A profilban nem lett mentve változás.
+      subject_busy: Ehhez a profilhoz már fut egy másik letöltés. Várd meg, amíg befejeződik;
+        ha továbbra is blokkolva van, jelezd a megjelenített kódot.
+      unavailable: Nem sikerült ellenőrizni a letöltést. Próbáld újratölteni.
+      unknown: Nem tudni, hogy a letöltés befejeződött-e. Töltsd újra az ellenőrzéshez.
+        Másik nem indítható, amíg ez nem dől el.
+      unknown_start: Nem tudni, hogy a letöltés elindult-e. Ne indíts másikat; fordulj
+        az ügyfélszolgálathoz.
     close_dialog: Bezárás
     compact: Tömör nézet
     complete: Profil beállításának befejezése
@@ -6005,6 +6027,12 @@ desktop:
       open_profile: Profil megnyitása
       show_details: Részletek megjelenítése
     open_from_form: Nyisd meg a profilodat, ahol ezek vannak
+    panes:
+      attention: Itt valami a figyelmedet igényli
+      label: A profil panelei
+      sections_resize: Szakaszok átméretezése
+      status: A profil állapota
+      status_resize: A profil állapotának átméretezése
     password:
       again: Új jelszó még egyszer
       changed: Jelszó módosítva
@@ -6018,19 +6046,6 @@ desktop:
       unknown: Nem sikerült megerősíteni, hogy a jelszó megváltozott-e. Legközelebb
         az új jelszóval jelentkezz be, és ha az nem működik, a régivel.
     progress: '{total} adatból {filled} kitöltve'
-    record_groups:
-      empty: A profilodban még nincsenek kapcsolódó rekordok.
-      linked_rows: Kapcsolt főkönyvi tételek
-      linked_rows_none: Nincs kapcsolt főkönyvi tétel.
-      linked_rows_shown: '{total} közül {shown} látható'
-      more: Továbbiak
-      read_again: Újraolvasás
-      read_failed: A kapcsolódó rekordokat nem sikerült beolvasni.
-      reading: A kapcsolódó rekordok beolvasása…
-      reduction:
-        fact_not_stated: Nincs megadva
-        fact_stated: Megadva
-      title: Kapcsolódó rekordok
     refresh: Frissítés
     refused: Nem sikerült menteni a módosításokat. Ellenőrizd a mezők útmutatóját,
       és frissítsd a profilt az újabb próbálkozás előtt.
@@ -6460,35 +6475,6 @@ desktop:
       a Cadrumót.
     window_recovered: Az ablak leállt, és újra betöltődött. Ellenőrizd az utolsó módosításodat,
       mielőtt megismétled.
-  withholding:
-    absences:
-      empty: Nincs érvényes jelzés arról, hogy a(z) {ejercicio} évben nem volt levonás.
-      history: Visszavont jelzések
-      title: Nincs levonás
-    change: Módosítás a Naplóban
-    column:
-      class: Jövedelemosztály
-      note: Megjegyzés
-      origin: Forrás
-      payer: Kifizető
-      state: Állapot
-      stated_on: Nyilatkozat dátuma
-      withdrawn_on: Visszavonás dátuma
-    ejercicio: Év
-    empty: 'A(z) {ejercicio} évre nincs rögzítve semmi: sem igazolás, sem a levonás
-      hiányára vonatkozó jelzés.'
-    failed: Nem sikerült beolvasni ({code}).
-    loading: Levonások beolvasása…
-    read_again: Beolvasás újra
-    records:
-      empty: Nincs rögzített igazolás a(z) {ejercicio} évre.
-      title: Igazolások
-    refresh: Frissítés
-    signed_out: Jelentkezz be a levonásaid megtekintéséhez.
-    title: Levonások
-    what: A kifizetőid által a választott évben levont összegek, ahogyan az egyes
-      igazolások mutatják, és azok a jelzések, hogy egy jövedelemosztályban nem volt
-      levonás. Rögzítsd vagy módosítsd őket a Naplóban.
 entries:
   portal_calendario_contribuyente:
     label: Adófizetői naptár

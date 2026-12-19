@@ -11,7 +11,8 @@ import { UnresolvedFindings } from "./UnresolvedFindings";
 const served = calculation as unknown as ModeloWorkCalculatePublicResultV3;
 
 const meta: Meta<typeof UnresolvedFindings> = {
-  title: "Modelo/Calculation without a value",
+  title: "Pages/Declarations/Calculation without a value",
+  id: "modelo-calculation-without-a-value",
   component: UnresolvedFindings,
   args: {
     bindings: served.unresolved_bindings,

@@ -1374,10 +1374,15 @@ export function WorkspaceScreen({
     void reread();
   }, [reread, kept, workUnitId, language]);
 
+  // Before the declaration is read, a write still held is said under what
+  // stands in its place, so its coming or going moves nothing above it.
   const content =
     read.phase === "reading" ? (
-      <div className="flex h-full items-center justify-center">
+      <div className="relative flex h-full items-center justify-center">
         <Spinner />
+        <div className="absolute inset-x-0 top-1/2 mx-auto mt-8 flex max-w-xl flex-col px-6">
+          <ScopedWriteHoldNotice />
+        </div>
       </div>
     ) : read.phase === "failed" ? (
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-6">
@@ -1391,6 +1396,7 @@ export function WorkspaceScreen({
         >
           {t("workspace.modelo.read_again")}
         </Button>
+        <ScopedWriteHoldNotice />
       </div>
     ) : (
       <Ready
@@ -1432,7 +1438,6 @@ export function WorkspaceScreen({
         onOpenWork ? (heldOwner) => onOpenWork(heldOwner.workUnitId) : undefined
       }
     >
-      {read.phase !== "ready" && <ScopedWriteHoldNotice />}
       {content}
     </ModeloWriteScope>
   );

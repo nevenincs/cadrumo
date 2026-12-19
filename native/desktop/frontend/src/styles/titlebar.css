@@ -42,6 +42,15 @@
     min-width: 0;
     padding-right: calc(var(--spacing) * 3);
   }
+  /* The window's status keeps its place while it has nothing to say, so the
+     tasks, the account and the window's controls never move for it. */
+  .titlebar-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    flex: 0 0 var(--spacing-control-sm);
+  }
   .profile-name {
     max-width: var(--spacing-field);
     overflow: hidden;

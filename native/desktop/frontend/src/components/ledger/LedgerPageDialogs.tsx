@@ -91,6 +91,7 @@ export function LedgerPageDialogs({
           reader={reader}
           target={ruleTarget}
           rows={setupProps.rows}
+          period={setupProps.period}
           onStage={editing.onStage}
           onSaved={(_rule, place) => {
             setRulesVersion((value) => value + 1);

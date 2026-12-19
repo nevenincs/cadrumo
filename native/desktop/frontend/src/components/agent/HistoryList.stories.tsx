@@ -74,7 +74,8 @@ type Args = Omit<ComponentProps<typeof HistoryList>, "groups"> & {
 };
 
 const meta = {
-  title: "Shell/Agent/History list",
+  title: "Components/Agent/History list",
+  id: "shell-agent-history-list",
   excludeStories: /^(?:[A-Z][A-Z_]*|historyGroups)$/,
   parameters: {
     fill: true,

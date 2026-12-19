@@ -66,6 +66,16 @@ test("the pointer is coarse and every control is finger sized", async ({
   }
 });
 
+async function tapCalendar(target: Page, language = "en") {
+  await target.locator('[data-rail="home"]').tap();
+  await target
+    .getByRole("tab", {
+      name: label("desktop.home.tabs.calendar", {}, language),
+      exact: true,
+    })
+    .tap();
+}
+
 // In the source language and in the one with the longest words.
 for (const language of ["en", "hu"])
   test(`the log keeps room for its records on a small screen (${language})`, async ({
@@ -105,13 +115,8 @@ for (const language of ["en", "hu"])
     await target.goto(
       `/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=${language}`,
     );
-    // By its own name in the language shown.
-    await target
-      .getByRole("button", {
-        name: label("desktop.calendar.title", {}, language),
-        exact: true,
-      })
-      .tap();
+    // By its own name in the language shown: Home's tab for it.
+    await tapCalendar(target, language);
     const page = target.locator(".calendar-page");
     // Each face in turn: the months, where every window is a control, a
     // window of one day among them; then the list.
@@ -170,7 +175,8 @@ for (const language of ["en", "hu"])
     // within a fingertip of the line between the panes is given to that
     // line by the browser, and moves it.
     const from = box.y + box.height - 80;
-    const before = await page.evaluate((element) => element.scrollTop);
+    const scroller = page.locator(".calendar-scroll");
+    const before = await scroller.evaluate((element) => element.scrollTop);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) =>
       client.send("Input.dispatchTouchEvent", {
         type,
@@ -181,7 +187,7 @@ for (const language of ["en", "hu"])
       await touch("touchMove", from - step * 12);
     await touch("touchEnd", from - 120);
     await expect
-      .poll(() => page.evaluate((element) => element.scrollTop), {
+      .poll(() => scroller.evaluate((element) => element.scrollTop), {
         message: language,
       })
       .toBeGreaterThan(before + 60);
@@ -194,9 +200,7 @@ test("a crowded month's controls fit a finger, and its count opens it", async ({
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&calendar=busy",
   );
-  await target
-    .getByRole("button", { name: label("desktop.calendar.title"), exact: true })
-    .tap();
+  await tapCalendar(target);
   const page = target.locator(".calendar-page");
   const january = page.locator(
     `.calendar-month[data-month="${fixtureMonth(1, 1)}"]`,
@@ -267,14 +271,9 @@ test("a narrow header keeps its controls inside it and its whole title in the ta
   await target.goto(
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=es",
   );
-  await target
-    .getByRole("button", {
-      name: label("desktop.calendar.title", {}, "es"),
-      exact: true,
-    })
-    .tap();
+  await tapCalendar(target, "es");
   await expect(target.locator(".calendar-page")).toBeVisible();
-  const whole = label("desktop.calendar.title", {}, "es");
+  const whole = label("desktop.home.title", {}, "es");
   const tab = target.getByRole("tab", { name: whole, exact: true });
   await expect(tab).toHaveAttribute("id", "tab-docs");
   await expect(tab).toHaveAttribute("title", new RegExp(`^${whole}`));
@@ -317,8 +316,8 @@ test("a header that shares its row with other tabs still shows the active title 
   );
   const group = target.locator("[data-dock-header]:has(#tab-docs)");
   await expect(group.getByRole("tab")).toHaveCount(2);
-  await destination(target, "desktop.calendar.title");
-  const whole = label("desktop.calendar.title", {}, "es");
+  await destination(target, "desktop.home.title");
+  const whole = label("desktop.home.title", {}, "es");
   await group.getByRole("tab", { name: whole, exact: true }).tap();
   const pane = await group.getAttribute("data-dock-header");
   await expectWholeTitle(target, pane!, whole);
@@ -341,6 +340,9 @@ test("a header measures a new title afresh instead of keeping the last title's r
     await destination(target, key);
     await expectWholeTitle(target, "docs", label(key, {}, "es"));
   };
+  // Narrow enough that the longest page title does not fit beside the
+  // header's own controls, and the profile's still does.
+  await target.setViewportSize({ width: 300, height: 844 });
   await seedLayout(target, {
     layout: { agentShown: true, docsShown: true, page: "docs" },
   });
@@ -350,8 +352,9 @@ test("a header measures a new title afresh instead of keeping the last title's r
   // The profile's title leaves room for the header's own controls.
   await visit("desktop.profile.title");
   await expect(expand).toBeVisible();
-  // The calendar's longer one does not: the header gives them up.
-  await visit("desktop.calendar.title");
+  // The documentation's longer one does not: the header gives them up.
+  await target.locator('[data-rail="docs"]').tap();
+  await expectWholeTitle(target, "docs", label("desktop.pane.docs", {}, "es"));
   await expect(expand).toBeHidden();
   // Back on the profile, the header measures that title again and has room.
   await visit("desktop.profile.title");

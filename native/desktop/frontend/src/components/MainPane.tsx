@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useRef,
   type ComponentProps,
   type RefObject,
   type SetStateAction,
@@ -23,12 +24,14 @@ import type { Host } from "../shell/host";
 import type { LedgerProfileStep } from "../shell/ledger";
 import type { ProfileReturn } from "../shell/useProfilePageAsks";
 import { useAeatSyncAsk } from "../shell/useAeatSyncAsk";
-import type {
-  Layout,
-  LedgerView,
-  Maximized,
-  Prefs,
-  ProfileView,
+import { homeTabsOffered } from "../shell/useWorkspaceVisibility";
+import {
+  homeTabShown,
+  type Layout,
+  type LedgerView,
+  type Maximized,
+  type Prefs,
+  type ProfileView,
 } from "../shell/layout";
 import type { OutputLanguage } from "../shell/modeloContract/modelo";
 import type { useNavigator } from "../shell/navigation/useNavigator";
@@ -40,15 +43,16 @@ import type { useShellMenus } from "../shell/useShellMenus";
 import type { useShellShortcuts } from "../shell/useShellShortcuts";
 import type { useUserProfile } from "../shell/userProfile";
 import type { useWindowSetup } from "../shell/useWindowSetup";
-import { AeatSyncPage } from "./aeatSync/AeatSyncPage";
+import { AeatSyncTab } from "./aeatSync/AeatSyncTab";
 import { BrowserPage } from "./browser/BrowserPage";
 import type { OpenMenu } from "./ContextMenu";
 import { DocsFrame, type DocsFrameApi } from "./DocsFrame";
 import { FilingCalendarView, type CalendarMemory } from "./FilingCalendar";
-import { HomePage } from "./home/HomePage";
+import { HomePage, type HomeTabView } from "./home/HomePage";
+import type { PastFilingsMemory } from "./home/PastFilings";
+import { PastFilingsTab } from "./PastFilingsTab";
 import { OperationsPage } from "./operations/OperationsPage";
 import { ReferencePage } from "./reference/ReferencePage";
-import { WithholdingPage } from "./withholding/WithholdingPage";
 import type { LeaveGuard } from "./ledger/editing/LedgerEditing";
 import { LedgerPage, type LedgerMemory } from "./ledger/LedgerPage";
 import { DeclarationsPane } from "./modelo/declarations/DeclarationsPane";
@@ -88,7 +92,6 @@ export function MainPane({
   profileOn,
   aeatSyncOn,
   homeOn,
-  withholdingOn,
   referenceOn,
   operationsOn,
   calendarOn,
@@ -97,6 +100,7 @@ export function MainPane({
   showDeclarationView,
   guarded,
   askCenso,
+  aeatSyncAsk,
   askProfileStep,
   askSignIn,
   googleSignIn,
@@ -113,9 +117,7 @@ export function MainPane({
   ledgerPage,
   browserPage,
   profilePage,
-  aeatSyncPage,
   homePage,
-  withholdingPage,
   referencePage,
   operationsPage,
   calendarPage,
@@ -185,7 +187,6 @@ export function MainPane({
   profileOn: boolean;
   aeatSyncOn: boolean;
   homeOn: boolean;
-  withholdingOn: boolean;
   referenceOn: boolean;
   operationsOn: boolean;
   calendarOn: boolean;
@@ -199,6 +200,7 @@ export function MainPane({
   showDeclarationView: (view: WorkspaceView) => void;
   guarded: (proceed: () => void) => void;
   askCenso: () => void;
+  aeatSyncAsk: ReturnType<typeof useAeatSyncAsk>;
   askProfileStep: (step: LedgerProfileStep, back?: ProfileReturn) => void;
   askSignIn: () => void;
   runAction: (id: string) => void;
@@ -214,9 +216,7 @@ export function MainPane({
   ledgerPage: PageRef;
   browserPage: PageRef;
   profilePage: PageRef;
-  aeatSyncPage: PageRef;
   homePage: PageRef;
-  withholdingPage: PageRef;
   referencePage: PageRef;
   operationsPage: PageRef;
   calendarPage: PageRef;
@@ -275,7 +275,8 @@ export function MainPane({
     () => toggleMaximize("docs"),
     [toggleMaximize],
   );
-  const aeatSyncAsk = useAeatSyncAsk({ page: layout.page, openView });
+  const homeTab = homeTabShown(layout, homeTabsOffered(host));
+  const pastFilingsMemory = useRef<PastFilingsMemory>({});
   // The calendar page, with where the profile's returns stand as the
   // declarations list says it, or null where that is not read.
   const calendarView = (standing: CalendarStanding | null) => (
@@ -313,6 +314,114 @@ export function MainPane({
       onYearCurrent={calendar.current}
     />
   );
+  // Home's tabs, as the host offers them: the calendar with where the
+  // profile's returns stand, the returns already filed, and the AEAT sync.
+  const homeTabs: HomeTabView[] = [
+    ...(host.views
+      ? [
+          {
+            id: "calendar" as const,
+            width: "full" as const,
+            render: () =>
+              host.modelo ? (
+                // Where things stand is the declarations list's to say: read
+                // from the list's own memory, as the declarations page reads
+                // it.
+                <DeclarationsStanding
+                  port={host.modelo}
+                  reader={reader}
+                  language={locale as OutputLanguage}
+                  shown={firstPaneShown && calendarOn}
+                  memory={openDeclaration.memory}
+                >
+                  {(standing) => calendarView(standing)}
+                </DeclarationsStanding>
+              ) : (
+                calendarView(null)
+              ),
+          },
+        ]
+      : []),
+    ...(host.modelo
+      ? [
+          {
+            id: "past-filings" as const,
+            width: "page" as const,
+            filters: true,
+            render: ({ filters }: { filters: HTMLElement | null }) =>
+              host.modelo && (
+                // Each return set against the AEAT sync's own results read.
+                <PastFilingsTab
+                  aeat={host.aeatSync}
+                  results={host.aeatSyncResults}
+                  onUpdate={
+                    signedIn && host.aeatSync
+                      ? () =>
+                          aeatSyncAsk.ask({ areas: ["filed", "expedientes"] })
+                      : undefined
+                  }
+                  port={host.modelo}
+                  reader={reader}
+                  language={locale as OutputLanguage}
+                  shown={firstPaneShown && homeTab === "past-filings"}
+                  memory={pastFilingsMemory}
+                  filtersPlace={filters}
+                  withheld={
+                    <SignedOut
+                      account={account}
+                      lead={t("desktop.home.signed_out")}
+                      quiet
+                      onSignIn={askSignIn}
+                    />
+                  }
+                  // A filed return opens its declaration, past the guards.
+                  onOpen={(workUnitId) =>
+                    guarded(() => {
+                      openWorkUnit(workUnitId);
+                      setPage("declarations");
+                    })
+                  }
+                />
+              ),
+          },
+        ]
+      : []),
+    ...(host.aeatSync
+      ? [
+          {
+            id: "aeat-sync" as const,
+            width: "page" as const,
+            render: () =>
+              host.aeatSync &&
+              (reader !== null ? (
+                <AeatSyncTab
+                  key={reader}
+                  port={host.aeatSync}
+                  reader={reader}
+                  language={locale}
+                  shown={firstPaneShown && aeatSyncOn}
+                  results={host.aeatSyncResults}
+                  run={host.aeatSyncRun}
+                  prepare={host.aeatSyncPrepare}
+                  censo={host.censo}
+                  onOpenAccess={() => openView("profile/aeat-access")}
+                  onOpenExternal={openLink}
+                  onReviewCensus={askCenso}
+                  asked={aeatSyncAsk.asked}
+                  onAskedHandled={aeatSyncAsk.handled}
+                />
+              ) : (
+                <SignedOut
+                  account={account}
+                  lead={t("desktop.aeat_sync.signed_out")}
+                  quiet
+                  onSignIn={askSignIn}
+                />
+              )),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       {declarationsOn && host.modelo ? (
@@ -335,17 +444,13 @@ export function MainPane({
               onViewChange={showDeclarationView}
               onOpen={openWorkUnit}
               onOpenWork={(id) => guarded(() => openWorkUnit(id))}
-              // The one census flow, as the palette offers it.
-              onCensus={
-                signedIn && host.censo && host.userProfile
-                  ? askCenso
-                  : undefined
-              }
-              // The AEAT sync page's own update of the AEAT's record of what
-              // was filed, asked there first, with its checks and its run.
+              // The AEAT sync panel, with what the declarations come from chosen.
               onAeatSync={
                 signedIn && host.aeatSync
-                  ? () => aeatSyncAsk.ask(["filed", "expedientes"])
+                  ? () =>
+                      aeatSyncAsk.ask({
+                        areas: ["filed", "expedientes", "census"],
+                      })
                   : undefined
               }
               // The door a readiness refusal here names; only the window that has
@@ -435,13 +540,7 @@ export function MainPane({
                 if (surface === "declarations")
                   guarded(() => openWorkUnit(null));
                 else if (surface === "ledger") runAction("view.ledger");
-                else if (surface === "withholding")
-                  // The Ledger page opens on the area asked for, once shown.
-                  openView("ledger/registers", {}, null, {
-                    opened: () => {
-                      ledgerMemory.current.registersArea = "withholding";
-                    },
-                  });
+                else if (surface === "withholding") openView("withholding");
                 else if (surface === "profile") setPage("profile");
               }}
               // Only an area this window has a page for is linked.
@@ -606,6 +705,7 @@ export function MainPane({
             onAeatHandled={aeatHandled}
             censoAsked={censoAsked}
             onCensoHandled={censoHandled}
+            onGetAeat={signedIn && host.aeatSync ? aeatSyncAsk.ask : undefined}
             profileStep={profileStep}
             onProfileStepHandled={profileStepHandled}
             profileReturn={profileReturn}
@@ -618,41 +718,14 @@ export function MainPane({
             onSignIn={askSignIn}
           />
         ))}
-      {aeatSyncOn &&
-        host.aeatSync &&
-        (reader !== null ? (
-          <AeatSyncPage
-            key={reader}
-            port={host.aeatSync}
-            reader={reader}
-            language={locale}
-            shown={firstPaneShown}
-            page={aeatSyncPage}
-            pane={{
-              onToggleMaximize: () => toggleMaximize("docs"),
-              controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
-            }}
-            results={host.aeatSyncResults}
-            run={host.aeatSyncRun}
-            prepare={host.aeatSyncPrepare}
-            onOpenAccess={() => openView("profile/aeat-access")}
-            onOpenAeat={() => openView("browser")}
-            onOpenExternal={openLink}
-            onReviewCensus={askCenso}
-            asked={aeatSyncAsk.asked}
-            onAskedHandled={aeatSyncAsk.handled}
-          />
-        ) : (
-          <SignedOut
-            account={account}
-            lead={t("desktop.aeat_sync.signed_out")}
-            quiet
-            onSignIn={askSignIn}
-          />
-        ))}
-      {homeOn && (
+      {homeOn && homeTab && (
         <HomePage
           page={homePage}
+          tab={homeTab}
+          tabs={homeTabs}
+          // Every tab stays drawn once shown, so choosing one takes nothing
+          // down: it only changes the tab the layout keeps.
+          onTab={(homeTab) => patch({ homeTab })}
           state={home.state}
           attempt={home.attempt}
           locale={locale}
@@ -679,36 +752,6 @@ export function MainPane({
             guarded(() => {
               openWorkUnit(workUnitId);
               setPage("declarations");
-            })
-          }
-        />
-      )}
-      {withholdingOn && routedLedger && (
-        <WithholdingPage
-          key={reader ?? ""}
-          port={routedLedger}
-          reader={reader}
-          locale={locale}
-          page={withholdingPage}
-          pane={{
-            onToggleMaximize: () => toggleMaximize("docs"),
-            controls: [maximizeControl("docs", "desktop.pane.maximize_docs")],
-          }}
-          withheld={
-            <SignedOut
-              account={account}
-              lead={t("desktop.withholding.signed_out")}
-              quiet
-              onSignIn={askSignIn}
-            />
-          }
-          // The certificates are recorded and changed in the Ledger's own
-          // register, which opens on the withholding area once shown.
-          onOpenLedger={() =>
-            openView("ledger/registers", {}, null, {
-              opened: () => {
-                ledgerMemory.current.registersArea = "withholding";
-              },
             })
           }
         />
@@ -763,22 +806,6 @@ export function MainPane({
           onCopy={(text) => host.writeClipboard(text)}
         />
       )}
-      {calendarOn &&
-        (host.modelo ? (
-          // Where things stand is the declarations list's to say: read
-          // from the list's own memory, as the declarations page reads it.
-          <DeclarationsStanding
-            port={host.modelo}
-            reader={reader}
-            language={locale as OutputLanguage}
-            shown={firstPaneShown}
-            memory={openDeclaration.memory}
-          >
-            {(standing) => calendarView(standing)}
-          </DeclarationsStanding>
-        ) : (
-          calendarView(null)
-        ))}
       {/* Put aside, not unloaded: the page it was on is there on return. */}
       <div className={pageOn ? "hidden" : "contents"}>
         {environment.state === "ready" &&

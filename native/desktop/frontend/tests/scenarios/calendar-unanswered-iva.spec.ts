@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import {
   UNANSWERED_IVA_REASON,
@@ -10,19 +11,16 @@ import { fixtureYear } from "../../src/dev/fixtureDates";
 // unanswered: the calendar loads, says which 303 window it could not decide
 // and why, and offers the way to the profile where the questions are answered.
 
-async function openCalendar(page: Page, extra: string) {
+async function openShownCalendar(page: Page, extra: string) {
   await page.goto(`/scenarios.html?scenario=signed-in&latency=0${extra}`);
-  await page
-    .getByRole("navigation", { name: label("desktop.rail.label") })
-    .getByRole("button", { name: label("desktop.calendar.title") })
-    .click();
+  await openCalendar(page);
   return page.getByRole("region", { name: label("desktop.calendar.title") });
 }
 
 test("an unanswered IVA question leaves its 303 window undecided, with its reason and the way to the profile", async ({
   page,
 }) => {
-  const calendar = await openCalendar(page, "&calendar=unanswered_iva");
+  const calendar = await openShownCalendar(page, "&calendar=unanswered_iva");
   // The calendar loads: its rows are drawn and no failure is said.
   await expect(calendar.locator("[data-entry]").first()).toBeVisible();
   await expect(calendar).not.toContainText(label("desktop.calendar.failed"));
@@ -77,7 +75,7 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
 test("an unanswered question in the calendar opens its own field in the profile", async ({
   page,
 }) => {
-  const calendar = await openCalendar(page, "&calendar=unanswered_iva");
+  const calendar = await openShownCalendar(page, "&calendar=unanswered_iva");
   const notice = calendar.getByRole("status").filter({
     has: page.getByRole("link", {
       name: label("desktop.profile.notice.open_profile"),
@@ -103,7 +101,7 @@ test("an unanswered question in the calendar opens its own field in the profile"
 test("a held row the product decided keeps its verdict words alone", async ({
   page,
 }) => {
-  const calendar = await openCalendar(page, "&calendar=unanswered_iva");
+  const calendar = await openShownCalendar(page, "&calendar=unanswered_iva");
   const decided = calendar.locator(
     `[data-suppressed="115:${fixtureYear}-3T"][data-verdict="not_applicable"]`,
   );
@@ -121,7 +119,7 @@ test("a refused calendar read says the product's words for why", async ({
   await page.addInitScript((served) => {
     window.__scenarioCalendarRefusalWords = served;
   }, words);
-  const calendar = await openCalendar(page, "");
+  const calendar = await openShownCalendar(page, "");
   await expect(calendar.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );
@@ -134,7 +132,7 @@ test("a failed calendar read without served words names its code", async ({
   await page.addInitScript(() => {
     window.__scenarioCalendarRefused = true;
   });
-  const calendar = await openCalendar(page, "");
+  const calendar = await openShownCalendar(page, "");
   await expect(calendar.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );

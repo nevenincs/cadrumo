@@ -22,7 +22,6 @@ export function useWorkspaceFocus({
   ledgerPage,
   declarationsPage,
   homePage,
-  withholdingPage,
   referencePage,
   operationsPage,
   calendarPage,
@@ -41,7 +40,6 @@ export function useWorkspaceFocus({
   ledgerPage: FocusTarget;
   declarationsPage: FocusTarget;
   homePage: FocusTarget;
-  withholdingPage: FocusTarget;
   referencePage: FocusTarget;
   operationsPage: FocusTarget;
   calendarPage: FocusTarget;
@@ -81,7 +79,6 @@ export function useWorkspaceFocus({
         ledgerPage.current ??
         declarationsPage.current ??
         homePage.current ??
-        withholdingPage.current ??
         referencePage.current ??
         operationsPage.current ??
         calendarPage.current ??
@@ -93,7 +90,6 @@ export function useWorkspaceFocus({
         ledgerPage.current ??
         declarationsPage.current ??
         homePage.current ??
-        withholdingPage.current ??
         referencePage.current ??
         operationsPage.current ??
         calendarPage.current ??
@@ -112,7 +108,6 @@ export function useWorkspaceFocus({
     ledgerPage,
     declarationsPage,
     homePage,
-    withholdingPage,
     referencePage,
     operationsPage,
     calendarPage,

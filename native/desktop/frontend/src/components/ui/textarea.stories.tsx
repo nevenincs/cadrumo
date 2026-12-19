@@ -4,7 +4,8 @@ import { Field, FieldError, FieldLabel } from "./field";
 import { Textarea } from "./textarea";
 
 const meta = {
-  title: "Primitives/Textarea",
+  title: "Components/Primitives/Textarea",
+  id: "primitives-textarea",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

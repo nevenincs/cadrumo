@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { label } from "./strings";
 
 // The Ledger page as a person works it in the scenario window.
@@ -22,6 +22,44 @@ export async function showLedgerColumn(target: Page, column: string) {
       .getByRole("grid")
       .locator(`[role=columnheader][data-header-column=${column}]`),
   ).toHaveCount(1);
+}
+
+/** A control of the Movements toolbar, on its row or, where the row is too
+ * narrow for it, in the row's "more" menu, which is opened first. */
+export async function ledgerToolbarControl(
+  target: Page,
+  control: "selection" | "group" | "density",
+  openMore: (more: Locator) => Promise<void> = (more) => more.click(),
+): Promise<Locator> {
+  const toolbar = target.locator(".ledger-page .ledger-toolbar");
+  const more = toolbar.locator(".ledger-toolbar-more");
+  const [onRow, inMenu] = {
+    selection: [
+      toolbar.locator("button.ledger-selection-actions"),
+      target.locator("[role=menuitem].ledger-selection-actions"),
+    ],
+    group: [
+      toolbar.getByRole("button", {
+        name: label("desktop.ledger.group.title"),
+      }),
+      target.getByRole("menuitem", {
+        name: label("desktop.ledger.group.title"),
+      }),
+    ],
+    density: [
+      toolbar.getByRole("button", {
+        name: label("desktop.ledger.density.comfortable"),
+      }),
+      target.getByRole("menuitemcheckbox", {
+        name: label("desktop.ledger.density.comfortable"),
+      }),
+    ],
+  }[control] as [Locator, Locator];
+  await expect(onRow.or(more).first()).toBeVisible();
+  if (await onRow.isVisible()) return onRow;
+  await openMore(more);
+  await expect(inMenu).toBeVisible();
+  return inMenu;
 }
 
 /** Opens the Ledger's Assets tab in the scenario window, on its Stock area

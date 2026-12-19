@@ -654,6 +654,7 @@ test("a model approval and a rules apply that names its movement hold each other
     id,
     kind: "rule_apply",
     reaffirm: false,
+    period: null,
     transactionIds: ids,
   });
   const plan = planRecorded(

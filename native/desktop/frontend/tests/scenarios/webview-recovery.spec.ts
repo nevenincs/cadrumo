@@ -10,12 +10,13 @@ test("a window the host reloaded after its page process ended says it recovered 
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=reloaded`);
+  await page.locator(".window-status-chip").click();
   const notice = page.locator('[data-slot="window-recovery"]');
   // Literal English, so a missing catalogue key (shown as the key) fails.
-  await expect(notice).toHaveText(
+  await expect(notice).toContainText(
     "The window stopped working and was reloaded. Check your last change before you repeat it.",
   );
-  await expect(notice).toHaveText(label("desktop.toast.window_recovered"));
+  await expect(notice).toContainText(label("desktop.toast.window_recovered"));
   // It outlasts the transient toast, which another notice would replace.
   await page.waitForTimeout(3000);
   await expect(notice).toBeVisible();
@@ -34,12 +35,17 @@ test("a window that failed again soon after a reload tells the person to restart
   page,
 }) => {
   await page.goto(`${open}&webview_recovery=failed`);
+  await page.locator(".window-status-chip").click();
   const notice = page.locator('[data-slot="window-recovery"]');
-  await expect(notice).toHaveText(
+  await expect(notice).toContainText(
     "The window stopped again soon after it was reloaded. Restart Cadrumo.",
   );
-  await expect(notice).toHaveText(label("desktop.toast.window_failed"));
-  await expect(notice.getByRole("alert")).toBeVisible();
+  await expect(notice).toContainText(label("desktop.toast.window_failed"));
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: label("desktop.toast.window_failed") }),
+  ).toHaveCount(1);
 });
 
 test("a window the host did not reload says nothing about recovery", async ({

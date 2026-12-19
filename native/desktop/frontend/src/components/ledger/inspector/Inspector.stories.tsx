@@ -120,6 +120,7 @@ function Inspector({
                 shown={panelMode === "match"}
                 rows={read.rows}
                 generation={read.generation}
+                period={period}
                 stage={stage}
                 onStage={onStage}
                 onChoose={(id) => {
@@ -147,7 +148,8 @@ function Inspector({
 }
 
 const meta: Meta<typeof Inspector> = {
-  title: "Ledger/Inspector",
+  title: "Pages/Ledger/Inspector",
+  id: "ledger-inspector",
   component: Inspector,
   render: (args, { globals }) => (
     <Inspector {...args} locale={String(globals.locale ?? "en")} />

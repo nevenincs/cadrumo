@@ -17,7 +17,7 @@ test("loading: nothing is invented while the host has not answered", async ({
   await expect(target.locator(".docs-frame")).toHaveCount(0);
   await openLogs(target);
   await expect(target.locator(".record")).toHaveCount(0);
-  await expect(target.locator(".source-banner")).toHaveCount(0);
+  await expect(target.locator(".log-source-chip")).toHaveCount(0);
 });
 
 test("empty: an available log with no records says so", async ({
@@ -45,12 +45,14 @@ test("error: refusals are shown, not swallowed", async ({ page: target }) => {
   await target.keyboard.press("Escape");
   await expect(target.locator(".sign-in")).toHaveCount(0);
   await openLogs(target);
+  await target.locator(".log-source-chip").click();
   await expect(target.locator(".source-banner.state-unreadable")).toBeVisible();
 });
 
 test("a missing log file is not an empty log", async ({ page: target }) => {
   await open(target, "logs-missing");
   await openLogs(target);
+  await target.locator(".log-source-chip").click();
   await expect(
     target.locator('.source-banner.state-missing[data-source="python"]'),
   ).toHaveText(

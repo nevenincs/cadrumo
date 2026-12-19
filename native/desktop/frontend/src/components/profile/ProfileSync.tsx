@@ -4,23 +4,31 @@ import { cn } from "@/components/ui/cn";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
+import { AeatSyncButton } from "../aeatSync/AeatSyncButton";
 import {
   censoRequirementKeys,
   type useCensoSync,
 } from "../../shell/profileCenso";
 import { useStrings } from "../../shell/strings";
+import type { AeatSyncPreselect } from "../../shell/useAeatSyncAsk";
+
+// The census is got from the AEAT like any other data: through the one AEAT
+// sync panel, with the census chosen.
+const CENSUS: AeatSyncPreselect = { areas: ["census"] };
 
 /**
- * Censo synchronization as a band of the profile page: what it still needs,
- * the pull in progress, and its review, whose values are shown on the
+ * The census from the AEAT as a block of the profile: what getting it still
+ * needs, the read in progress, and its review, whose values are shown on the
  * details they would change and listed together in the review dialog. The
- * review is answered as a whole.
+ * review is answered as a whole. Getting the census is the one AEAT sync
+ * button, which opens the one AEAT sync panel with the census chosen.
  */
 export function ProfileSync({
   sync,
   compact,
   onSetup,
   onReview,
+  onGet,
 }: {
   sync: ReturnType<typeof useCensoSync>;
   compact: boolean;
@@ -28,6 +36,9 @@ export function ProfileSync({
    * requirements say is missing, the NIF/NIE included. */
   onSetup(): void;
   onReview(): void;
+  /** Opens the AEAT sync panel with what the button chose; absent where the
+   * window offers no AEAT sync, which leaves the census without a button. */
+  onGet?: (preselect: AeatSyncPreselect | undefined) => void;
 }) {
   const t = useStrings();
   const { readiness, snapshot, busy, error, uncertain } = sync;
@@ -41,16 +52,13 @@ export function ProfileSync({
       {t("desktop.profile.censo.cancel")}
     </Button>
   );
-  const pull = (
-    <Button
-      size="xs"
-      variant="outline"
+  const pull = onGet && (
+    <AeatSyncButton
+      preselect={CENSUS}
+      name={t("desktop.aeat_sync.area.census.name")}
       disabled={busy || uncertain || sync.recovering}
-      onClick={() => void sync.start()}
-    >
-      {busy ? <Spinner /> : <Icon name="sync" size="xs" />}
-      {t("desktop.profile.censo.pull")}
-    </Button>
+      onAsk={onGet}
+    />
   );
   let glyph: ReactNode = <Icon name="sync" />;
   let status: ReactNode;
@@ -129,16 +137,7 @@ export function ProfileSync({
         </Button>
       );
     } else {
-      status = (
-        <span>
-          {t("desktop.profile.censo.ready")}
-          {!compact && (
-            <span className="ml-2 text-muted-foreground">
-              {t("desktop.profile.censo.scope")}
-            </span>
-          )}
-        </span>
-      );
+      status = t("desktop.profile.censo.ready");
       actions = pull;
     }
   } else
@@ -230,19 +229,19 @@ export function ProfileSync({
       role="region"
       aria-label={t("desktop.profile.censo.band")}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b bg-chrome px-4 py-2 text-sm",
-        snapshot?.state === "review" && "border-b-2 border-b-foreground",
+        "grid gap-1.5 rounded-md border bg-card p-3 text-sm",
+        snapshot?.state === "review" && "border-foreground",
       )}
     >
       <span className="flex items-center gap-2 font-semibold text-foreground">
         {glyph}
         {t("desktop.profile.censo.band")}
       </span>
-      <span role="status" className="min-w-0 flex-1 basis-48 text-foreground">
+      <span role="status" className="min-w-0 text-foreground">
         {status}
       </span>
       {actions && (
-        <span className="flex shrink-0 items-center gap-1.5">{actions}</span>
+        <span className="flex flex-wrap items-center gap-1.5">{actions}</span>
       )}
     </div>
   );

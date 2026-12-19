@@ -6,7 +6,8 @@ import { countryName } from "@/shared/codeNames";
 const CODES = ["DE", "ES", "FR", "IT", "PT"];
 
 const meta = {
-  title: "Editors/Country",
+  title: "Components/Editors/Country",
+  id: "editors-country",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

@@ -124,7 +124,6 @@ export function useWindowNavigation({
     [guardNavigation, showPage, activatePane, layoutNow],
   );
   const homePage = useRef<HTMLElement>(null);
-  const withholdingPage = useRef<HTMLElement>(null);
   const referencePage = useRef<HTMLElement>(null);
   const operationsPage = useRef<HTMLElement>(null);
   const calendarPage = useRef<HTMLElement>(null);
@@ -151,7 +150,7 @@ export function useWindowNavigation({
     const targets: [string, { current: HTMLElement | null }][] = [
       ["profile", profilePage],
       ["home", homePage],
-      ["withholding", withholdingPage],
+      ["withholding", ledgerPage],
       ["reference", referencePage],
       ["operations", operationsPage],
       ["calendar", calendarPage],
@@ -221,7 +220,6 @@ export function useWindowNavigation({
     showDocs,
     closePage,
     homePage,
-    withholdingPage,
     referencePage,
     operationsPage,
     calendarPage,

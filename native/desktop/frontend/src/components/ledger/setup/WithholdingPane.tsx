@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLedgerPages } from "../useLedgerPages";
 import { MoneyEditor } from "@/components/editors/MoneyEditor";
 import { TaxIdEditor } from "@/components/editors/TaxIdEditor";
@@ -45,7 +45,6 @@ import {
   Panel,
   Reading,
   readLanding,
-  rankDecimal,
   SetupTable,
   useSetupDraft,
   useSetupRead,
@@ -202,6 +201,12 @@ export function WithholdingPane({
     setRemoving(null);
     clean();
   };
+  // The form opens under the lists, so the button that opened it in the
+  // header brings it into view.
+  const formEl = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (action) formEl.current?.scrollIntoView({ block: "nearest" });
+  }, [action]);
   const ready =
     incomeClass !== "" &&
     (action === "record"
@@ -405,12 +410,14 @@ export function WithholdingPane({
     {
       key: "class",
       label: t("desktop.ledger.withholding.column.class"),
+      keepWords: true,
       sort: (found) => found.income_class_label,
       cell: (found) => found.income_class_label,
     },
     {
       key: "payer",
       label: t("desktop.ledger.withholding.column.payer"),
+      keepWords: true,
       sort: (found) => found.payer_display_name,
       cell: (found) => found.payer_display_name,
     },
@@ -421,20 +428,30 @@ export function WithholdingPane({
       sort: (found) => found.origin_label,
       cell: (found) => found.origin_label,
     },
-    ...amountColumns.map((column): Column<RetencionSoportadaRowProjection> => ({
-      key: column.field,
-      label: column.label,
-      numeric: true,
-      sort: (found) => rankDecimal(servedAmount(found, column)?.decimal),
-      cell: (found) => amountOf(found, column),
-    })),
+    // The certificate's figures, each under its served words, flow to the
+    // width there is: a row holds every one without the list scrolling
+    // sideways, and the same figure stands in the same place on every row.
+    {
+      key: "figures",
+      label: t("desktop.ledger.withholding.column.figures"),
+      cell: (found) => (
+        <dl className="grid min-w-(--withholding-figures-min) grid-cols-[repeat(auto-fill,minmax(var(--withholding-figure-min),1fr))] gap-x-4 gap-y-1.5">
+          {amountColumns.map((column) => (
+            <div key={column.field} className="flex min-w-0 flex-col">
+              <dt className="text-xs text-muted-foreground">{column.label}</dt>
+              <dd className="tabular-nums">{amountOf(found, column) || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      ),
+    },
     {
       key: "document",
       label: t("desktop.ledger.withholding.column.document"),
       sort: (found) => found.evidence_fingerprint,
       cell: (found) =>
         found.evidence_fingerprint ? (
-          <span className="font-mono text-xs">
+          <span className="font-mono text-xs whitespace-nowrap">
             {found.evidence_fingerprint.slice(0, SHOWN_HEX)}
           </span>
         ) : (
@@ -472,6 +489,7 @@ export function WithholdingPane({
     {
       key: "class",
       label: t("desktop.ledger.withholding.column.class"),
+      keepWords: true,
       sort: (found) => classWords(found.income_class),
       cell: (found) => classWords(found.income_class),
     },
@@ -544,27 +562,44 @@ export function WithholdingPane({
     <Panel
       title={t("desktop.ledger.withholding.title")}
       actions={
-        <PeriodSelector
-          mode="year"
-          year={ejercicio}
-          onYear={setEjercicio}
-          label={t("desktop.ledger.withholding.ejercicio")}
-          years={ejercicios ?? years}
-          yearsKey={
-            ejercicios ? "desktop.ledger.period.years_supported" : undefined
-          }
-          locale={locale}
-          fallbackYear={fallbackYear}
-        />
+        <>
+          <div
+            role="group"
+            aria-label={t("desktop.ledger.withholding.changes", { ejercicio })}
+            className="flex flex-wrap gap-1"
+          >
+            {ACTIONS.map((value) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={action === value ? "secondary" : "outline"}
+                aria-pressed={action === value}
+                className={`ledger-withholding-${value}`}
+                onClick={() => choose(value)}
+              >
+                {t(`desktop.ledger.withholding.action.${value}`)}
+              </Button>
+            ))}
+          </div>
+          <PeriodSelector
+            mode="year"
+            year={ejercicio}
+            onYear={setEjercicio}
+            label={t("desktop.ledger.withholding.ejercicio")}
+            years={ejercicios ?? years}
+            yearsKey={
+              ejercicios ? "desktop.ledger.period.years_supported" : undefined
+            }
+            locale={locale}
+            fallbackYear={fallbackYear}
+          />
+        </>
       }
     >
-      <p className="text-sm text-muted-foreground">
-        {t("desktop.ledger.withholding.what")}
-      </p>
       {read === null ? (
         <Reading label={t("desktop.ledger.form.reading")} />
       ) : read.kind !== "done" ? (
-        <CallLine call={read} />
+        <CallLine call={read} onReadAgain={reload} />
       ) : rows.length === 0 ? (
         <p className="ledger-withholding-empty text-sm text-muted-foreground">
           {t("desktop.ledger.withholding.empty", { ejercicio })}
@@ -613,65 +648,52 @@ export function WithholdingPane({
           </span>
         </Alert>
       )}
-      <div className="ledger-withholding-absence flex flex-col gap-2">
-        <h4 className="font-medium">
-          {t("desktop.ledger.withholding.absence.title")}
-        </h4>
-        <p className="text-sm text-muted-foreground">
-          {t("desktop.ledger.withholding.absence.what")}
-        </p>
-        {absences === null ? (
-          <Reading label={t("desktop.ledger.form.reading")} />
-        ) : absences.kind !== "done" ? (
-          <CallLine call={absences} />
-        ) : (
-          <>
-            {active.length > 0 && (
-              <SetupTable
-                label={t("desktop.ledger.withholding.absence.title")}
-                rows={active}
-                rowKey={(found) => `${found.ejercicio}:${found.income_class}`}
-                columns={activeColumns}
-                className="ledger-withholding-attested"
-              />
-            )}
-            {withdrawn.length > 0 && (
-              <section className="ledger-withholding-history flex flex-col gap-2">
-                <h5 className="text-sm font-medium text-muted-foreground">
-                  {t("desktop.ledger.withholding.absence.history")}
-                </h5>
+      {(absences?.kind !== "done" || listed.length > 0) && (
+        <section
+          aria-label={t("desktop.ledger.withholding.absence.title")}
+          className="ledger-withholding-absence flex flex-col gap-2 border-t border-border pt-3"
+        >
+          <h4 className="font-medium">
+            {t("desktop.ledger.withholding.absence.title")}
+          </h4>
+          {absences === null ? (
+            <Reading label={t("desktop.ledger.form.reading")} />
+          ) : absences.kind !== "done" ? (
+            <CallLine call={absences} onReadAgain={reloadAbsences} />
+          ) : (
+            <>
+              {active.length > 0 && (
                 <SetupTable
-                  label={t("desktop.ledger.withholding.absence.history")}
-                  rows={withdrawn}
+                  label={t("desktop.ledger.withholding.absence.title")}
+                  rows={active}
                   rowKey={(found) => `${found.ejercicio}:${found.income_class}`}
-                  columns={historyColumns}
-                  className="ledger-withholding-withdrawn"
+                  columns={activeColumns}
+                  className="ledger-withholding-attested"
                 />
-              </section>
-            )}
-          </>
-        )}
-      </div>
-      <div
-        role="group"
-        aria-label={t("desktop.ledger.withholding.changes", { ejercicio })}
-        className="flex flex-wrap gap-1"
-      >
-        {ACTIONS.map((value) => (
-          <Button
-            key={value}
-            size="xs"
-            variant={action === value ? "secondary" : "outline"}
-            aria-pressed={action === value}
-            className={`ledger-withholding-${value}`}
-            onClick={() => choose(value)}
-          >
-            {t(`desktop.ledger.withholding.action.${value}`)}
-          </Button>
-        ))}
-      </div>
+              )}
+              {withdrawn.length > 0 && (
+                <section className="ledger-withholding-history flex flex-col gap-2">
+                  <h5 className="text-sm font-medium text-muted-foreground">
+                    {t("desktop.ledger.withholding.absence.history")}
+                  </h5>
+                  <SetupTable
+                    label={t("desktop.ledger.withholding.absence.history")}
+                    rows={withdrawn}
+                    rowKey={(found) =>
+                      `${found.ejercicio}:${found.income_class}`
+                    }
+                    columns={historyColumns}
+                    className="ledger-withholding-withdrawn"
+                  />
+                </section>
+              )}
+            </>
+          )}
+        </section>
+      )}
       {action && (
         <form
+          ref={formEl}
           className="ledger-withholding-form flex flex-col gap-3 rounded-md bg-accent p-3"
           autoComplete="off"
           onSubmit={(event) => {

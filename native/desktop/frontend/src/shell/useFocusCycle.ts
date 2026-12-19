@@ -19,7 +19,6 @@ export function useFocusCycle({
   ledgerPage,
   declarationsPage,
   homePage,
-  withholdingPage,
   referencePage,
   operationsPage,
   calendarPage,
@@ -38,7 +37,6 @@ export function useFocusCycle({
   ledgerPage: PageRef;
   declarationsPage: PageRef;
   homePage: PageRef;
-  withholdingPage: PageRef;
   referencePage: PageRef;
   operationsPage: PageRef;
   calendarPage: PageRef;
@@ -59,7 +57,6 @@ export function useFocusCycle({
             ledgerPage.current !== null ||
             declarationsPage.current !== null ||
             homePage.current !== null ||
-            withholdingPage.current !== null ||
             referencePage.current !== null ||
             operationsPage.current !== null ||
             calendarPage.current !== null ||
@@ -71,7 +68,6 @@ export function useFocusCycle({
             ledgerPage.current ??
             declarationsPage.current ??
             homePage.current ??
-            withholdingPage.current ??
             referencePage.current ??
             operationsPage.current ??
             calendarPage.current ??
@@ -125,7 +121,6 @@ export function useFocusCycle({
       ledgerPage,
       declarationsPage,
       homePage,
-      withholdingPage,
       referencePage,
       operationsPage,
       calendarPage,

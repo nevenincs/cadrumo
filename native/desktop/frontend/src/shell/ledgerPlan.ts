@@ -33,7 +33,7 @@ import {
 } from "./ledgerContract";
 import { takesBusinessShare } from "./ledgerClassifications";
 import { RELAY_PAYLOAD_LIMIT } from "./relayBounds";
-import { canonicalDecimal } from "./ledgerGrammar";
+import { canonicalDecimal, publicPeriod } from "./ledgerGrammar";
 import type { StagedCheck } from "./ledgerStagedCheck";
 import {
   actionRows,
@@ -690,7 +690,11 @@ function actionStep(action: StagedAction): PlanStep | null {
         kind: "action",
         action,
         definition: "ledger.rule.apply",
-        request: { reaffirm: action.reaffirm, dry_run: false },
+        request: {
+          reaffirm: action.reaffirm,
+          period: action.period ? publicPeriod(action.period) : null,
+          dry_run: false,
+        },
       };
   }
 }

@@ -5,7 +5,8 @@ import { Specimen } from "@/dev/catalogue/Frame";
 import { NotesEditor } from "./NotesEditor";
 
 const meta = {
-  title: "Editors/Notes",
+  title: "Components/Editors/Notes",
+  id: "editors-notes",
   parameters: { surface: "card" },
 } satisfies Meta;
 export default meta;

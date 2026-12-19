@@ -11,7 +11,8 @@ type Args = { armed: boolean; fileCount?: number };
 const ACCEPTED = ["PDF", "JPG", "PNG", "HEIC", "XLSX", "CSV", "XML"];
 
 const meta = {
-  title: "Shell/Agent/Drop overlay",
+  title: "Components/Agent/Drop overlay",
+  id: "shell-agent-drop-overlay",
   parameters: {
     fill: true,
     docs: { description: { component: APPEARANCE_NOTE } },

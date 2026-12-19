@@ -1,4 +1,4 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, type ReactNode, type RefObject } from "react";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,7 @@ export function RecordToolbar({
   onCopy,
   onExport,
   onReveal,
+  status,
 }: {
   all: LogRecord[];
   visible: LogRecord[];
@@ -51,6 +52,8 @@ export function RecordToolbar({
   onCopy?: (text: string) => void;
   onExport?: (text: string) => void;
   onReveal?: () => void;
+  /** How the log's sources stand, in a place the toolbar keeps. */
+  status?: ReactNode;
 }) {
   const t = useStrings();
   const { sources, origins, loggers } = useMemo(() => {
@@ -186,6 +189,7 @@ export function RecordToolbar({
         </Popover>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {status}
         <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
         <div data-log-group="selection" className="flex items-center gap-1">
           <IconButton

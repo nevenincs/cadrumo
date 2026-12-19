@@ -1,5 +1,6 @@
 import { seededUnit } from "@/dev/seededUnits";
 import { RENTA_UNIT } from "@/dev/rentaUnit";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
@@ -145,8 +146,17 @@ function Screen({
 }
 
 const meta: Meta = {
-  title: "Modelo/Taxation comparison",
+  title: "Pages/Declarations/Taxation comparison",
+  id: "modelo-taxation-comparison",
   parameters: { fill: true, layout: "fullscreen" },
+  // A section drawn with no page frame says its notices where they stand.
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
 };
 export default meta;
 type Story = StoryObj;

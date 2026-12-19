@@ -4,7 +4,8 @@ import { Specimen } from "@/dev/catalogue/Frame";
 import { ResizablePane, type PaneEdge } from "./resizable-pane";
 
 const meta = {
-  title: "Primitives/Resizable pane",
+  title: "Components/Primitives/Resizable pane",
+  id: "primitives-resizable-pane",
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

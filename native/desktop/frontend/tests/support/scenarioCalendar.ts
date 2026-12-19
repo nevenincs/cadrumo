@@ -1,14 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_TODAY } from "../../src/dev/fixtures/calendar";
 import { BUSY_TODAY } from "../../src/dev/fixtures/calendarBusy";
-import { calendarButton } from "./scenarioRail";
+import { label } from "./strings";
+import { openCalendar } from "./scenarioRail";
 
 /** Navigating to another fixture restores the selected page. */
 export const showCalendar = async (target: Page, locale = "en") => {
-  const toggle = calendarButton(target, locale);
-  if ((await toggle.getAttribute("aria-pressed")) !== "true")
-    await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await openCalendar(target, locale);
+  await expect(
+    target.getByRole("tab", {
+      name: label("desktop.home.tabs.calendar", {}, locale),
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-selected", "true");
 };
 
 /** How many times the shell has asked the host for the filing calendar. */

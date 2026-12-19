@@ -63,7 +63,7 @@ export function CensoReview({
       <DialogContent
         windowName="censo-review"
         data-censo-review
-        className="grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl"
+        className="w-dialog-xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
         closeLabel={t("desktop.profile.close_dialog")}
       >
         <DialogHeader>
@@ -73,7 +73,16 @@ export function CensoReview({
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-y-auto">
-          <table className="w-full border-collapse text-sm">
+          {/* Fixed columns: a choice changes the outcome's words, and must not
+              move the other columns. */}
+          <table className="w-full table-fixed border-collapse text-sm">
+            <colgroup>
+              <col className="w-[16%]" />
+              <col className="w-[29%]" />
+              <col className="w-[19%]" />
+              <col className="w-[19.5%]" />
+              <col className="w-[16.5%]" />
+            </colgroup>
             <thead className="sticky top-0 bg-background text-left text-muted-foreground">
               <tr>
                 <th scope="col" className="py-1 pr-3 font-medium">
@@ -109,7 +118,7 @@ export function CensoReview({
                     <td
                       data-part="current"
                       className={cn(
-                        "py-1.5 pr-3 break-words",
+                        "py-1.5 pr-3 whitespace-nowrap",
                         adopting &&
                           field.current !== null &&
                           "line-through decoration-1",
@@ -121,7 +130,7 @@ export function CensoReview({
                     <td
                       data-part="incoming"
                       className={cn(
-                        "py-1.5 pr-3 break-words",
+                        "py-1.5 pr-3 whitespace-nowrap",
                         field.incoming === null
                           ? "text-muted-foreground"
                           : "font-medium text-foreground",
@@ -133,7 +142,11 @@ export function CensoReview({
                       data-part="outcome"
                       className="py-1.5 pr-3 text-muted-foreground italic"
                     >
-                      {t(outcomeKey(field, adopting))}
+                      {/* Two lines are held, so a choice whose words wrap does
+                          not change the row's height. */}
+                      <span className="block min-h-[2lh]">
+                        {t(outcomeKey(field, adopting))}
+                      </span>
                     </td>
                     <td data-part="choice" className="py-1">
                       {field.incoming !== null && (

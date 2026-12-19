@@ -1,4 +1,5 @@
 import { RENTA_UNIT } from "@/dev/rentaUnit";
+import { InlineNotices } from "../../panes/SidePaneNotices";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -57,8 +58,17 @@ function Element({
 }
 
 const meta: Meta = {
-  title: "Modelo/Workspace/Imputation election",
+  title: "Pages/Declarations/Workspace/Imputation election",
+  id: "modelo-workspace-imputation-election",
   parameters: { layout: "padded" },
+  // A section drawn with no page frame says its notices where they stand.
+  decorators: [
+    (Story) => (
+      <InlineNotices>
+        <Story />
+      </InlineNotices>
+    ),
+  ],
 };
 export default meta;
 type Story = StoryObj;

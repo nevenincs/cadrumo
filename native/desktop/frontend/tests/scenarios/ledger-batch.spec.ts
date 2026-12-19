@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
+import { ledgerToolbarControl } from "../support/ledgerPage";
 import { label } from "../support/strings";
 
 // Batch editing on the Ledger page over the scenario's ledger: several
@@ -43,7 +44,7 @@ async function selectMovements(target: Page, names: readonly string[]) {
 }
 
 async function openSelectionActions(target: Page, count: number) {
-  const actions = page(target).locator(".ledger-selection-actions");
+  const actions = await ledgerToolbarControl(target, "selection");
   // A visible label that names how many are selected, not an icon alone.
   await expect(actions).toHaveText(
     label("desktop.ledger.selection.actions_count", { count }),

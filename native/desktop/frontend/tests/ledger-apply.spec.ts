@@ -1136,6 +1136,7 @@ test("a rule apply is one call, and the movements a rule classified are what sav
     id: "rules",
     kind: "rule_apply",
     reaffirm: false,
+    period: null,
     transactionIds: [A, B],
   };
   const content: StagedContent = { rows: {}, drafts: [], actions: [rules] };
@@ -1170,6 +1171,7 @@ test("a rule apply whose outcome is unknown is reported by its action, never as 
     id: "rules",
     kind: "rule_apply",
     reaffirm: false,
+    period: null,
     transactionIds: [A, B],
   };
   const content: StagedContent = { rows: {}, drafts: [], actions: [rules] };

@@ -1205,13 +1205,11 @@ desktop:
         about: Mensajes que te envió la AEAT.
         name: Notificaciones
     areas: Datos de la AEAT
-    attempt:
-      failed: No se pudo actualizar el {date}.
-      nothing_found: Nada nuevo el {date}.
-      unknown: No se pudo confirmar la actualización del {date}.
+    attempt_unfinished: La última descarga de {area} no terminó ({date}). Vuelve a
+      descargar para reintentarlo.
     before:
       access_again: Comprobar de nuevo
-      access_body: Añade tu certificado o Cl@ve a tu perfil y vuelve a actualizar.
+      access_body: Añade tu certificado o Cl@ve a tu perfil y vuelve a descargar.
       access_open: Configurar acceso a la AEAT
       access_title: Acceso a la AEAT sin configurar
       browser_install: Instalar y continuar
@@ -1219,7 +1217,7 @@ desktop:
       browser_size: 'Descarga: {size}'
       browser_size_unknown: Tamaño de descarga desconocido
       browser_title: Navegador no instalado
-      browser_why: Hace falta para actualizar desde la AEAT.
+      browser_why: Hace falta para descargar de la AEAT.
       cancel: Cancelar
       cancel_failed: No se pudo cancelar el inicio de sesión ({code}). Inténtalo de
         nuevo o cierra esta ventana.
@@ -1264,23 +1262,31 @@ desktop:
           one: '{count} valor guardado para tu declaración'
           other: '{count} valores guardados para tu declaración'
       steps: Pasos para importar tu borrador de la Renta
-      title: Consigue tu borrador de la Renta
-    bring_all: Actualizar desde la AEAT
+      title: Descarga tu borrador de la Renta
     choose:
-      areas: Qué quieres actualizar
+      all: Marcar todo
+      areas: Datos
+      clear: Desmarcar todo
       form: Modelo {form}
-      forms: Modelos de las declaraciones presentadas
+      forms: Modelos
+      forms_all: Todos los modelos
+      forms_some: '{count} de {total} modelos'
       none: Elige al menos uno de cada.
-      unavailable: No se pudo cargar qué puedes elegir, así que se actualiza todo.
-      years: Años de las declaraciones presentadas
-    confirm: Cadrumo comprobará tu acceso a la AEAT, iniciará sesión y leerá estos
-      datos. No se presenta ni se cambia nada en la AEAT.
+      unavailable: No se pudieron cargar las opciones, así que se leen todos los datos
+        pedidos.
+      year_from: Desde
+      year_to: hasta
+      years: Años
+    confirm: No se presenta ni cambia nada en la AEAT.
     count:
       borrador_refused: '{count} no se pueden usar'
       expediente_declarations: '{count} en el registro'
       filed_aeat_only: '{count} solo en la AEAT'
       filed_differing: '{count} difieren'
       unread_notifications: '{count} sin leer'
+    get: Descargar
+    get_area: Descargar {area}
+    get_from: Descargar de la AEAT
     loading: Cargando…
     part:
       document: Documento
@@ -1298,17 +1304,16 @@ desktop:
       done_all: Hecho
       done_problems: Hecho, con problemas
       last_known: Último progreso conocido
-      no_stop_hint: Esta actualización no se puede detener una vez iniciada
+      no_stop_hint: Esta descarga no se puede detener una vez iniciada
       not_started: Sin empezar
       outcome:
         brought: Hecho
-        failed: No se pudo actualizar
+        failed: Sin descargar
         not_available: No disponible
         nothing_found: Nada nuevo
-        partial: Actualizado en parte
+        partial: Descargado en parte
         unknown: No se pudo confirmar
-      paused: Se agotó el tiempo de tu acceso a la AEAT. Inicia sesión de nuevo para
-        continuar.
+      paused: Descarga en pausa. Inicia sesión para continuar.
       paused_status: En pausa
       reason:
         no_access: La AEAT no aceptó tu acceso
@@ -1320,21 +1325,21 @@ desktop:
         unavailable: La AEAT no está disponible ahora mismo
       reload: Volver a cargar el progreso
       resume: Iniciar sesión de nuevo
-      running: Actualizando…
+      running: Descargando…
       stop: Detener
       stop_hint: Se detiene tras este paso
       stopped: Detenido
       stopping: Deteniendo…
-      title: Actualizando desde la AEAT
+      title: Descargando de la AEAT
       try_again: Inténtalo de nuevo
       try_again_for: 'Inténtalo de nuevo: {name}'
       unavailable: No se pudo cargar el progreso
-      uncertain: Puede que una actualización siga en curso. Vuelve a cargar el progreso
-        antes de iniciar otra actualización.
+      uncertain: Puede que una descarga siga en curso. Vuelve a cargar el progreso
+        antes de iniciar otra.
       waiting: En espera
       warn_cancel: Cancelar
       warn_confirm: Comprobar igualmente
-      warn_unknown: Puede que ya esté actualizado. ¿Comprobar igualmente?
+      warn_unknown: Puede que ya esté descargado. ¿Comprobar igualmente?
     results:
       borrador:
         already_active: '{name} ya estaba importado. No ha cambiado nada.'
@@ -1363,19 +1368,19 @@ desktop:
         other:
           one: '{count} entrada cambió'
           other: '{count} entradas cambiaron'
-      failed: No se pudo actualizar.
+      failed: Sin descargar.
       filed:
         action:
-          brought: Traído de la AEAT.
-          busy: Espera a que termine la actualización.
-          failed: No se ha podido traer.
+          brought: Descargado de la AEAT.
+          busy: Espera a que termine la descarga.
+          failed: Sin descargar.
           label: '{action}: {name}'
           nothing_found: No se ha encontrado nada en la AEAT.
-          recapture: Volver a leer de la AEAT
-          receipt: Traer justificante
-          running: Leyendo de la AEAT…
-          sources: Traer declaraciones anteriores
-          unknown: No se sabe si se ha traído. Compruébalo antes.
+          recapture: Volver a descargar
+          receipt: Descargar justificante
+          running: Descargando…
+          sources: Descargar declaraciones anteriores
+          unknown: No se sabe si se ha descargado. Compruébalo antes.
         aeat:
           none: No encontrada
           shown: Encontrada {date}
@@ -1417,16 +1422,16 @@ desktop:
       notifications:
         document:
           base_sancion: Base de la sanción
-          busy: Hay una actualización desde la AEAT en curso. Espera a que termine.
-          capture: Traer el documento de la AEAT
-          capture_failed: No se ha podido traer el documento.
+          busy: Hay una descarga de la AEAT en curso. Espera a que termine.
+          capture: Descargar el documento
+          capture_failed: El documento no se ha descargado.
           capture_unknown: No se sabe si el documento llegó. Abajo se muestra lo que
             Cadrumo tiene ahora.
           capturing: Trayendo el documento…
           clave_liquidacion: Clave de liquidación
           close: Ocultar el documento
           diferencia: Diferencia
-          fetched_on: Traído el {date}
+          fetched_on: Descargado el {date}
           importe_a_ingresar: Importe a ingresar
           kind: Tipo
           kind_liquidacion: Liquidación
@@ -1445,7 +1450,7 @@ desktop:
             figures_inconsistent: Las cifras impresas no cuadran entre sí.
             figures_malformed: Una cifra impresa no tiene forma de importe ni de porcentaje.
             figures_missing: Falta en el documento una de las cifras necesarias.
-            not_recorded: El motivo no se guardó cuando se trajo el documento.
+            not_recorded: El motivo no se guardó al descargar el documento.
             reduction_rules_unavailable: No se han podido consultar las reducciones
               de la sanción para esta fecha.
           sancion_resultante: Sanción resultante
@@ -1456,12 +1461,10 @@ desktop:
         group:
           read: Leídas ({count})
           unread: Sin leer ({count})
-        open: Abrir la AEAT
         read_on: Leída el {date}
-        warning: Abrir una notificación en la AEAT puede contar como recibirla.
       part:
         year: Declaraciones de {year}
-      partly: Algunos no se pudieron actualizar.
+      partly: Algunas partes no se descargaron.
       problems: '{name}: algunas fallaron'
       reason:
         no_access: La AEAT no aceptó tu acceso.
@@ -1485,29 +1488,22 @@ desktop:
       title: Resultados
       unavailable: No se pudo cargar.
       unknown: No se sabe si esto terminó.
-      updated: Actualizado el {date}
+      updated: Descargado el {date}
     retry: Inténtalo de nuevo
-    signed_out: Inicia sesión para actualizar tus datos de la AEAT.
+    signed_out: Inicia sesión para descargar tus datos de la AEAT.
     start_failed: No se pudo iniciar. Inténtalo de nuevo.
     start_unknown: No se sabe si se inició. Mira antes esta página.
     state:
       capture_refused: El Borrador guardado no se puede usar. Impórtalo de nuevo.
-      current: Actualizado el {date}
+      current: Descargado el {date}
       current_undated: Al día
-      never_brought: Sin actualizar
-      possibly_stale: Actualizado el {date}, puede estar desfasado
-      possibly_stale_undated: Puede estar desfasado
-      unavailable: No se pudo comprobar
+      never_brought: Aún no descargado
+      unavailable: No disponible ahora
     title: Datos de la AEAT
     unavailable: Ahora no se pueden mostrar los datos de la AEAT.
-    update: Actualizar
-    update_area: Actualizar {area}
     whole:
-      action: Todo el historial de una vez
-      confirm: Cadrumo iniciará sesión en la AEAT y leerá tus declaraciones presentadas,
-        tu saldo de IVA y tus notificaciones de una vez. Una vez iniciada no se puede
-        detener. Si una parte falla, se guarda lo que se haya leído. No se presenta
-        ni se cambia nada en la AEAT.
+      action: Descargar todo
+      confirm: Todos los años, de una vez. No se puede detener.
   background_tasks:
     active: '{count} en curso'
     active_one: '{count} en curso'
@@ -1675,8 +1671,6 @@ desktop:
       prompt_many: La página pide uno o varios archivos.
     waiting: Terminando la sesión anterior del navegador…
   calendar:
-    as_of: Según los registros locales a {date}. Aquí no se ha consultado nada a la
-      AEAT.
     coverage:
       applicability_undetermined: 'No se ha podido determinar si debes presentar:
         {modelos}. Comprueba tus obligaciones.'
@@ -1703,6 +1697,7 @@ desktop:
       attention: La información del calendario necesita atención
     observed: Historial de presentaciones y mensajes
     open_tui: Abrir en el espacio de trabajo
+    past: Pasadas
     payment_cutoff: Domiciliación hasta el {date}
     refresh: Actualizar
     show_all: Mostrar todo
@@ -1740,12 +1735,15 @@ desktop:
     labelled: '{label}: {value}'
     noted: '{text} ({note})'
   declarations:
-    aeat_sync: Sincronizar con la AEAT
     close: Cerrar declaraciones
     loading: Leyendo tus declaraciones…
     maximize: Maximizar declaraciones
     notes:
       label: Lo que ha anotado el último cálculo
+    panes:
+      label: Paneles de las declaraciones
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     position: Declaración {row} de {count}
     read_failed: Cadrumo no ha podido leer tus declaraciones.
     retry: Volver a intentarlo
@@ -1932,7 +1930,6 @@ desktop:
     unknown: Ahora no se ha podido leer el acceso a Google.
     waiting: Termina de iniciar sesión en Google en tu navegador.
   home:
-    aeat_evidence: 'Datos de la AEAT: {state}'
     availability_being_prepared: En preparación; se actualizará solo en un momento.
     availability_locked: 'Bloqueado: desbloquea este perfil para verlo'
     availability_never_captured: Aún sin leer
@@ -1942,16 +1939,26 @@ desktop:
     empty: No hay nada que mostrar aquí.
     failed: No se pudo leer el Inicio ({code}). Prueba a actualizarlo.
     heading_actions: Próximas acciones
-    heading_agenda: Fechas de presentación
     heading_declarations: Declaraciones
     heading_ledger: Estado de los registros
     heading_messages: Mensajes
     loading: Cargando el Inicio…
     messages_attention: '{count} requieren atención'
-    modelo: Modelo {modelo}
     observed: (última lectura el {date})
+    panes:
+      attention: Algo aquí necesita tu atención
+      filters: Filtros
+      filters_resize: Cambiar el tamaño de los filtros
+      label: Paneles del inicio
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     refresh: Actualizar
     signed_out: Inicia sesión para ver el Inicio.
+    tabs:
+      aeat_sync: Datos AEAT
+      calendar: Calendario
+      label: Vistas del inicio
+      past_filings: Presentaciones anteriores
     title: Inicio
     unworded: Aún no hay descripción en tu idioma.
   host:
@@ -3394,6 +3401,7 @@ desktop:
     health:
       check: Comprobar
       check_again: Volver a comprobar
+      check_scope: Comprobación del libro · {period}
       checked_at: 'Última comprobación: {time}'
       count:
         active: Activos
@@ -3404,6 +3412,7 @@ desktop:
         split: Divididos
         stashed: Apartados
       dry_run: Hacer la vista previa
+      every_period: Todos los periodos
       expense: Gastos de la actividad, EUR
       income: Ingresos de la actividad, EUR
       links: Enlaces con declaraciones
@@ -3432,7 +3441,6 @@ desktop:
         {changed}, quitados: {removed}'
       status: Estado · {period}
       unconverted: Extranjeros sin cambio
-      whole: Comprobar todo el libro
       whole_counts: Movimientos · todo el libro
     import:
       accepts:
@@ -4550,6 +4558,10 @@ desktop:
       state: Estado
       used_in: Usado en
       used_nowhere: No se usa en ninguna declaración
+    panes:
+      label: Paneles del libro
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     paste:
       apply: Pegar {count}
       blanks: Celdas en blanco
@@ -4958,6 +4970,8 @@ desktop:
       pattern_match: Patrón avanzado
       preview: Vista previa
       reaffirm: Revisar lo clasificado por regla
+      reaffirm_needs_period: 'Revisar lo ya clasificado se hace periodo a periodo:
+        elige un periodo para usarlo.'
       refusal:
         category: No es una categoría de gasto.
         empty_pattern: Escribe las palabras que buscar.
@@ -4968,9 +4982,9 @@ desktop:
         pattern_too_long: La expresión es demasiado larga.
       run_note: La vista previa no cambia nada. Aplicarlas se añade a tus cambios,
         como cualquier otro.
+      run_scope: Aplicar las reglas · {period}
       run_staged: 'Reglas añadidas a tus cambios · Movimientos: {count} · aún sin
         guardar'
-      run_title: Aplicar las reglas
       save: Guardar regla
       saved_toast: Regla guardada · orden {place}
       stage_run: Añadir la aplicación a tus cambios
@@ -4981,13 +4995,17 @@ desktop:
       words: La descripción contiene
       words_hint: Palabras en este orden; da igual mayúsculas o minúsculas.
       would_classify: 'Se clasificarían: {count}'
+    scope:
+      needs_period: 'Esto necesita un periodo: el libro se lee periodo a periodo.
+        Elige un periodo para seguir.'
+      store_needs_upgrade: Los registros guardados de este perfil aún tienen que actualizarse
+        al formato actual. Cierra el perfil, vuelve a abrirlo e inténtalo de nuevo.
+        No se ha cambiado nada.
     search:
-      elsewhere: 'Más en otros periodos: {count}'
       label: Buscar movimientos
       load_all: Carga los {total}
       loaded: '{found} encontrados en los {loaded} cargados'
       placeholder: Buscar
-      show: Ver
     section:
       assets: Activos
       documents: Documentos
@@ -5278,7 +5296,6 @@ desktop:
       absence:
         history: Indicaciones retiradas
         title: Sin retenciones
-        what: Indica que ningún pagador retuvo en una clase de renta este año.
       action:
         attest: Indicar sin retenciones
         record: Anotar certificado
@@ -5286,6 +5303,7 @@ desktop:
       column:
         class: Clase de renta
         document: Documento
+        figures: Importes
         note: Nota
         origin: Origen
         payer: Pagador
@@ -5326,8 +5344,6 @@ desktop:
       remove_of: Quitar el certificado de {payer}
       remove_what: ¿Quitar el certificado de {payer} en {class}?
       title: Certificados de retenciones
-      what: Anota las retenciones que cada pagador te practicó, tal como las indica
-        su certificado, o indica que una clase de renta no tiene ninguna.
       withdraw: Retirar
       withdraw_of: Retirar la indicación de {class}
   logs:
@@ -5384,8 +5400,8 @@ desktop:
     select_all: Seleccionar todo
   messages:
     failed: No se han podido cargar las notificaciones. Inténtalo más tarde.
-    never: Aún sin sincronizar con la AEAT
-    none_unread: Ninguno sin leer en la última sincronización
+    never: Aún no descargado de la AEAT
+    none_unread: Ninguno sin leer en la última descarga
     unread: '{count} sin leer'
   modelo:
     band:
@@ -5507,6 +5523,9 @@ desktop:
       needs_you: 'Te necesita: {count}'
     panes:
       label: Paneles alrededor del formulario
+      page: Paneles de la declaración
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     prior_values:
       intro: Si aquí no consta la declaración anterior de la que una casilla arrastra
         un importe, puedes indicar tú ese importe. Los importes indicados para las
@@ -5539,9 +5558,6 @@ desktop:
       withdraw_kept: La casilla {box} de esta manifestación no se puede vaciar aquí,
         así que no se ha retirado nada.
       withdrawn: Manifestación retirada
-    status:
-      less: Plegar el mensaje
-      more: Ver el mensaje entero
     view:
       compare: Comparar
       credits: Retenciones
@@ -5633,6 +5649,10 @@ desktop:
       succeeded: Correcta
       timed_out: Tiempo agotado
     page_retired: una página que ya no existe
+    panes:
+      label: Paneles de las operaciones
+      status: Estado y mensajes
+      status_resize: Cambiar el tamaño del estado y los mensajes
     read_again: Leer de nuevo
     reference_copied: Referencia copiada
     refresh: Actualizar
@@ -5699,6 +5719,20 @@ desktop:
     restore: Restaurar la disposición
   panel:
     label: Panel inferior
+  past_filings:
+    all_modelos: Todos los modelos
+    all_years: Todos los años
+    empty: Aún no hay nada presentado. Aquí aparecen las declaraciones que registres
+      como presentadas o que la AEAT muestre como presentadas.
+    empty_filtered: No hay declaraciones presentadas para estos filtros.
+    filters: Filtrar presentaciones anteriores
+    label: Presentaciones anteriores
+    match:
+      aeat_only: Solo en la AEAT
+      differing: Difiere de tu registro
+      local_only: No encontrada en la AEAT
+      matched: Coincide con tu registro
+    no_year: Sin año
   profile:
     action:
       about: Información sobre {field}
@@ -5899,29 +5933,25 @@ desktop:
       adopt: Usar el dato de la AEAT al guardar.
       apply: Guardar cambios revisados
       band: Censo de la AEAT
-      blocked: 'Necesario antes de sincronizar:'
-      cancel: Detener sincronización
-      checking: Comprobando qué necesita la sincronización…
+      blocked: 'Necesario antes de descargar:'
+      cancel: Detener descarga
+      checking: Comprobando qué necesita la descarga…
       choice_accept: Aceptar
       choice_reject: Rechazar
-      confirm: Cadrumo iniciará sesión en la AEAT con el acceso configurado y consultará
-        tus datos censales. No se guarda nada en tu perfil hasta que revises los datos
-        obtenidos.
-      conflict: La revisión ha cambiado. Actualiza la sincronización y vuelve a revisarla.
+      conflict: La revisión ha cambiado. Vuelve a descargar y revísala de nuevo.
       device: Aprueba la solicitud de acceso en tu aplicación Cl@ve.
-      done: Sincronización completada. Revisa los datos que aún faltan en tu perfil.
-      failed: La sincronización ha fallado sin cambiar tu perfil. Comprueba el acceso
-        a la AEAT e inténtalo de nuevo.
+      done: Descarga completada. Revisa los datos que aún faltan en tu perfil.
+      failed: La descarga se detuvo sin cambiar tu perfil. Comprueba el acceso a la
+        AEAT e inténtalo de nuevo.
       incoming: AEAT
       preserve: Conservar tu respuesta guardada.
       profile_mismatch: Estos datos del Censo no coinciden con el perfil con el que
         has iniciado sesión. Actualiza tu perfil.
-      pull: Consultar datos censales
       reading: Consultando datos censales…
       ready: El acceso a la AEAT está configurado. Podrás revisar los datos obtenidos
         antes de guardarlos.
-      refused: No se pudo iniciar la sincronización. Comprueba tu perfil y los ajustes
-        de acceso a la AEAT y vuelve a intentarlo.
+      refused: La descarga no se inició. Comprueba tu perfil y el acceso a la AEAT
+        y vuelve a intentarlo.
       reject: Descartar cambios
       review_count: 'Valores de la AEAT por revisar: {count}'
       review_current: Tu perfil
@@ -5932,22 +5962,17 @@ desktop:
         que confirmes.
       review_outcome: Al guardar
       review_title: Revisar los datos de la AEAT
-      scope: Importa del Censo tu domicilio fiscal con su código postal, referencia
-        catastral y códigos de provincia y municipio, tu Administración de la AEAT
-        y las fechas de alta y baja de tu actividad. Tu nombre, tu correo y los demás
-        datos del perfil requieren tus respuestas.
       session: Tu sesión ha terminado. Inicia sesión de nuevo para continuar.
       setup: Configurar acceso a la AEAT
       source: Guardado desde el censo de la AEAT
-      stopped: Sincronización detenida. No se han guardado cambios en el perfil.
-      subject_busy: Hay otra sincronización activa para este perfil. Espera a que
-        termine y, si sigue bloqueada, comunica el código mostrado.
-      title: Sincronizar con la AEAT
-      unavailable: No se ha podido comprobar la sincronización. Prueba a actualizar.
-      unknown: No hemos podido confirmar que la sincronización haya terminado. Actualiza
-        para comprobarlo. No se puede iniciar otra hasta que esta se resuelva.
-      unknown_start: No se ha podido confirmar si se inició la sincronización. No
-        inicies otra; contacta con soporte.
+      stopped: Descarga detenida. No se han guardado cambios en el perfil.
+      subject_busy: Hay otra descarga en curso para este perfil. Espera a que termine;
+        si sigue bloqueada, comunica el código mostrado.
+      unavailable: No se ha podido comprobar la descarga. Prueba a recargar.
+      unknown: No se sabe si la descarga terminó. Recarga para comprobarlo. No se
+        puede iniciar otra hasta que se resuelva.
+      unknown_start: No se sabe si la descarga se inició. No inicies otra; contacta
+        con soporte.
     close_dialog: Cerrar
     compact: Vista compacta
     complete: Finalizar la configuración del perfil
@@ -6029,6 +6054,12 @@ desktop:
       open_profile: Abrir perfil
       show_details: Mostrar detalles
     open_from_form: Abre tu perfil, donde se guardan
+    panes:
+      attention: Algo aquí necesita tu atención
+      label: Paneles del perfil
+      sections_resize: Cambiar el tamaño de las secciones
+      status: Estado del perfil
+      status_resize: Cambiar el tamaño del estado del perfil
     password:
       again: Repite la nueva contraseña
       changed: Contraseña cambiada
@@ -6042,19 +6073,6 @@ desktop:
       unknown: No hemos podido confirmar si la contraseña ha cambiado. La próxima
         vez entra con la nueva contraseña y, si no funciona, con la anterior.
     progress: '{filled} de {total} datos rellenados'
-    record_groups:
-      empty: Tu perfil aún no tiene registros relacionados.
-      linked_rows: Movimientos del libro vinculados
-      linked_rows_none: No hay ningún movimiento del libro vinculado.
-      linked_rows_shown: Se muestran {shown} de {total}
-      more: Mostrar más
-      read_again: Volver a leer
-      read_failed: No se han podido leer los registros relacionados.
-      reading: Leyendo los registros relacionados…
-      reduction:
-        fact_not_stated: Sin indicar
-        fact_stated: Indicado
-      title: Registros relacionados
     refresh: Actualizar
     refused: No se han podido guardar estos cambios. Revisa las indicaciones de los
       campos y actualiza el perfil antes de volver a intentarlo.
@@ -6492,35 +6510,6 @@ desktop:
       Cadrumo.
     window_recovered: La ventana dejó de funcionar y se ha vuelto a cargar. Comprueba
       tu último cambio antes de repetirlo.
-  withholding:
-    absences:
-      empty: No hay indicaciones vigentes de que no hubo retenciones en {ejercicio}.
-      history: Indicaciones retiradas
-      title: Sin retenciones
-    change: Cambiar en el Libro
-    column:
-      class: Clase de renta
-      note: Nota
-      origin: Origen
-      payer: Pagador
-      state: Estado
-      stated_on: Declarado el
-      withdrawn_on: Retirado el
-    ejercicio: Año
-    empty: 'No hay nada anotado para {ejercicio}: ni certificados ni indicaciones
-      de que no hubo retenciones.'
-    failed: No se pudo leer ({code}).
-    loading: Leyendo las retenciones…
-    read_again: Leer de nuevo
-    records:
-      empty: No hay certificados anotados para {ejercicio}.
-      title: Certificados
-    refresh: Actualizar
-    signed_out: Inicia sesión para ver tus retenciones.
-    title: Retenciones
-    what: Las retenciones que tus pagadores te practicaron en el año que elijas, tal
-      como indica cada certificado, y las indicaciones de que una clase de renta no
-      tuvo ninguna. Anótalas o cámbialas en el Libro.
 entries:
   portal_calendario_contribuyente:
     label: Calendario del contribuyente

@@ -8,9 +8,9 @@ import type {
 } from "../../shell/homeContract";
 import { useStrings, type Translate } from "../../shell/strings";
 
-/** The views a Home row can take the person to: both are pages the window
- * already draws, so a row grants nothing a link does not. */
-export type HomeDestination = "declarations" | "calendar";
+/** The view a Home row can take the person to: a page the window already
+ * draws, so a row grants nothing a link does not. */
+export type HomeDestination = "declarations";
 
 /** Where a Home row about one declaration leads: that declaration, which
  * offers the step the row names, when it has local work; else the page. */
@@ -52,7 +52,7 @@ function Zone({
   children,
 }: {
   /** Which zone of Home this is, for whoever looks for it. */
-  zone: "actions" | "declarations" | "agenda" | "ledger" | "messages";
+  zone: "actions" | "declarations" | "ledger" | "messages";
   heading: string;
   /** Why the zone shows no data; given, the zone shows none unless `partial`. */
   note: string | null;
@@ -124,8 +124,9 @@ function said(t: Translate, parts: (string | null)[]): string {
 }
 
 /**
- * The zones of Home as the product served them: next actions, declarations to
- * resume, the filing dates ahead, the ledger's readiness and the messages. A
+ * The zones of Home as the product served them, in its status pane: next
+ * actions, declarations to resume, the ledger's readiness and the messages.
+ * The filing dates ahead are the calendar tab's to show. A
  * zone that is not showing its data says why and shows no row and no count,
  * so an unread zone is never drawn as an empty one.
  */
@@ -155,12 +156,10 @@ export function HomeZones({
   );
   const actions = zoneNote(t, locale, projection.actions_state);
   const declarations = zoneNote(t, locale, projection.declarations_state);
-  const agenda = zoneNote(t, locale, projection.agenda_state);
   const ledger = zoneNote(t, locale, projection.ledger_state);
   const messages = zoneNote(t, locale, projection.messages_state);
-  const evidence = zoneNote(t, locale, projection.agenda_evidence_state);
   return (
-    <div className="grid gap-3 @2xl/home:grid-cols-2">
+    <div className="grid content-start gap-3">
       <Zone
         zone="actions"
         heading={t("desktop.home.heading_actions")}
@@ -216,41 +215,6 @@ export function HomeZones({
                   item.modelo_words,
                   item.period_words,
                   item.state_words,
-                ])}
-              </Row>
-            ))}
-          </ul>
-        )}
-      </Zone>
-      <Zone
-        zone="agenda"
-        heading={t("desktop.home.heading_agenda")}
-        note={agenda}
-      >
-        {evidence !== null && (
-          <p data-unavailable className="px-2.5 text-sm text-muted-foreground">
-            {t("desktop.home.aeat_evidence", { state: evidence })}
-          </p>
-        )}
-        {projection.agenda.length === 0 ? (
-          empty
-        ) : (
-          <ul className="flex flex-col">
-            {projection.agenda.map((item) => (
-              <Row
-                key={`${item.modelo}/${item.period.filing_year}/${item.period.code}`}
-                icon="calendar"
-                onOpen={open({
-                  workUnitId: item.work_unit_id,
-                  page: "calendar",
-                })}
-              >
-                {said(t, [
-                  item.due_words ?? item.due_on_text,
-                  item.modelo_words ??
-                    t("desktop.home.modelo", { modelo: item.modelo }),
-                  item.period_words,
-                  item.state_words ?? item.filing_status_words,
                 ])}
               </Row>
             ))}

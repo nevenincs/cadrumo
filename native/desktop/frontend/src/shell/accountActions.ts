@@ -4,6 +4,7 @@ import type { Action } from "./actions";
 import type { Host } from "./host";
 import type { SetupControl } from "./setup";
 import type { Translate } from "./strings";
+import type { AeatSyncPreselect } from "./useAeatSyncAsk";
 
 type Flag = Dispatch<SetStateAction<boolean>>;
 
@@ -24,7 +25,7 @@ export function useAccountActions({
   setSignInDismissed,
   setManagingProfiles,
   switchProfile,
-  askCenso,
+  askAeatSync,
 }: {
   t: Translate;
   mayEnterPassword: boolean;
@@ -41,7 +42,7 @@ export function useAccountActions({
   setSignInDismissed: Flag;
   setManagingProfiles: Flag;
   switchProfile: () => void;
-  askCenso: () => void;
+  askAeatSync: (preselect: AeatSyncPreselect) => void;
 }): Action[] {
   return useMemo<Action[]>(
     () => [
@@ -107,14 +108,17 @@ export function useAccountActions({
         run: switchProfile,
       },
       {
-        // The one census flow, from any page: the profile page runs it.
+        // The census from the AEAT, from any page: the one AEAT sync panel
+        // with the census chosen.
         id: "census.sync",
-        label: t("desktop.profile.censo.title"),
+        label: t("desktop.aeat_sync.get_area", {
+          area: t("desktop.aeat_sync.area.census.name"),
+        }),
         group: "profile",
         icon: "sync",
         keywords: t("desktop.palette.keywords.census_sync"),
-        enabled: () => signedIn && !!host.censo && !!host.userProfile,
-        run: askCenso,
+        enabled: () => signedIn && !!host.aeatSync,
+        run: () => askAeatSync({ areas: ["census"] }),
       },
     ],
     [
@@ -133,7 +137,7 @@ export function useAccountActions({
       setSignInDismissed,
       setManagingProfiles,
       switchProfile,
-      askCenso,
+      askAeatSync,
     ],
   );
 }

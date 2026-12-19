@@ -5,6 +5,11 @@ import type { LedgerPort } from "../../shell/ledger";
 import type { LedgerPeriod } from "../../shell/ledgerGrammar";
 import { useStrings } from "../../shell/strings";
 import type { PaneControl } from "../PaneHeader";
+import {
+  PageSidePaneFrame,
+  SidePaneToggles,
+  usePageSidePanes,
+} from "../panes/PageSidePanes";
 import { LedgerHeader } from "./LedgerHeader";
 import { LedgerPageBody } from "./LedgerPageBody";
 import { LedgerPageDialogs } from "./LedgerPageDialogs";
@@ -76,6 +81,12 @@ export type LedgerPageProps = {
   onFloor?(width: number | null): void;
 };
 
+// The status pane's default, least and most in rem, and the most of the page's
+// width it takes. It starts hidden, so the spreadsheet keeps its full width
+// until the person opens it; its toggle's dot says when it holds a notice.
+const STATUS_PANE = { size: 20, min: 14, max: 30, share: 0.35, opens: false };
+const GRID_LEAST = 40;
+
 export function LedgerPage(props: LedgerPageProps) {
   const t = useStrings();
   const model = useLedgerPage(props);
@@ -110,6 +121,17 @@ export function LedgerPage(props: LedgerPageProps) {
     setMovementMissing,
   } = model;
   const isTab = (TAB_SECTIONS as readonly string[]).includes(section);
+  const panes = usePageSidePanes({
+    start: null,
+    end: {
+      ...STATUS_PANE,
+      preference: "ledger.status",
+      label: t("desktop.ledger.panes.status"),
+      resizeLabel: t("desktop.ledger.panes.status_resize"),
+      offered: readable,
+    },
+    contentLeast: GRID_LEAST,
+  });
   return (
     <WritePauseContext.Provider value={pause}>
       <LedgerSuggestions
@@ -160,6 +182,13 @@ export function LedgerPage(props: LedgerPageProps) {
                 ? t("desktop.ledger.invoices.action.add")
                 : undefined
             }
+            paneToggles={
+              <SidePaneToggles
+                panes={panes}
+                label={t("desktop.ledger.panes.label")}
+                attentionHint={t("desktop.home.panes.attention")}
+              />
+            }
           />
           <section
             ref={page}
@@ -183,39 +212,39 @@ export function LedgerPage(props: LedgerPageProps) {
               }
               className="flex min-h-0 flex-1 flex-col"
             >
-              {readable && (
-                <PausedBanner
-                  pause={pause}
-                  onShow={(ids) => {
-                    setSection("movements");
-                    movements.setSelection(new Set(ids));
-                  }}
-                />
-              )}
-              <GridRoomContext.Provider value={gridRoom}>
-                <div
-                  ref={row}
-                  className="flex min-h-0 flex-1"
-                  onKeyDown={onInspectorKey}
-                >
-                  {/* The grid scrolls within what the panel leaves it; resizing
+              <PageSidePaneFrame panes={panes}>
+                {readable && (
+                  <PausedBanner
+                    pause={pause}
+                    onShow={(ids) => {
+                      setSection("movements");
+                      movements.setSelection(new Set(ids));
+                    }}
+                  />
+                )}
+                <GridRoomContext.Provider value={gridRoom}>
+                  <div
+                    ref={row}
+                    className="flex min-h-0 min-w-0 flex-1"
+                    onKeyDown={onInspectorKey}
+                  >
+                    {/* The grid scrolls within what the panel leaves it; resizing
                 the panel keeps it its own width. */}
-                  <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    {movementMissing && (
-                      <div className="px-3 pt-3">
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                      {movementMissing && (
                         <RowRevealNotice
                           notice={{ kind: "missing" }}
                           dismiss={() => setMovementMissing(false)}
                           hidden={t("desktop.ledger.reveal.movement_hidden")}
                           missing={t("desktop.ledger.reveal.movement_missing")}
                         />
-                      </div>
-                    )}
-                    <LedgerPageBody props={props} model={model} />
+                      )}
+                      <LedgerPageBody props={props} model={model} />
+                    </div>
+                    <LedgerPageInspector props={props} model={model} />
                   </div>
-                  <LedgerPageInspector props={props} model={model} />
-                </div>
-              </GridRoomContext.Provider>
+                </GridRoomContext.Provider>
+              </PageSidePaneFrame>
             </div>
           </section>
           <LedgerPageDialogs props={props} model={model} />

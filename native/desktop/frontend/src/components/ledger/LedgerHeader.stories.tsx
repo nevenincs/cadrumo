@@ -69,7 +69,8 @@ function Header({ section = "movements", count, held, period, locale }: Args) {
 }
 
 const meta: Meta<typeof Header> = {
-  title: "Ledger/Header",
+  title: "Pages/Ledger/Header",
+  id: "ledger-header",
   component: Header,
   render: (args, { globals }) => (
     <Header {...args} locale={String(globals.locale ?? "en")} />

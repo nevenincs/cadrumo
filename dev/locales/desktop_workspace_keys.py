@@ -201,11 +201,13 @@ def workspace_families() -> Mapping[str, tuple[str, ...]]:
 
 _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
     {
-        "desktop.declarations.aeat_sync",
         "desktop.declarations.close",
         "desktop.declarations.loading",
         "desktop.declarations.maximize",
         "desktop.declarations.notes.label",
+        "desktop.declarations.panes.label",
+        "desktop.declarations.panes.status",
+        "desktop.declarations.panes.status_resize",
         "desktop.declarations.position",
         "desktop.declarations.read_failed",
         "desktop.declarations.retry",
@@ -299,6 +301,9 @@ _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.modelo.outline.may_apply",
         "desktop.modelo.outline.needs_you",
         "desktop.modelo.panes.label",
+        "desktop.modelo.panes.page",
+        "desktop.modelo.panes.status",
+        "desktop.modelo.panes.status_resize",
         "desktop.modelo.prior_values.intro",
         "desktop.modelo.prior_values.no_entry",
         "desktop.modelo.prior_values.title",
@@ -320,8 +325,6 @@ _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.modelo.statements.withdraw",
         "desktop.modelo.statements.withdraw_kept",
         "desktop.modelo.statements.withdrawn",
-        "desktop.modelo.status.less",
-        "desktop.modelo.status.more",
         "desktop.modelo.view.compare",
         "desktop.modelo.view.credits",
         "desktop.modelo.view.iva_wallet",
@@ -342,6 +345,7 @@ _LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "google_review.publish",
         # The export warning the command line and the terminal workbench state.
         "tui.modelo.export.result.warning.cutoff_unverified",
+        "workspace.declarations.calendar.action.open",
         "workspace.declarations.calendar.aeat.justificante_verified",
         "workspace.declarations.calendar.evidence.disagrees",
         "workspace.declarations.calendar.legal.due_today",

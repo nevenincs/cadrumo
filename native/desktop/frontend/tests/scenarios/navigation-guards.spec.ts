@@ -3,6 +3,7 @@ import { agentTurns, ask, settled } from "../support/agent";
 import { label } from "../support/strings";
 import { PROFILE_SURNAMES, profileStated } from "../support/profileFixture";
 import { windowToast } from "../support/toast";
+import { pullToReview } from "../support/userProfilePage";
 
 // The pages' own guards and focus targets under the window's navigator: a
 // profile draft and an unanswered Censo review asked about, a Censo answer
@@ -136,12 +137,7 @@ test("an unanswered Censo review is asked about, and an answer in flight is refu
     name: label("desktop.profile.censo.band"),
     exact: true,
   });
-  await band
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
+  await pullToReview(page);
   const apply = band.getByRole("button", {
     name: label("desktop.profile.censo.apply"),
     exact: true,

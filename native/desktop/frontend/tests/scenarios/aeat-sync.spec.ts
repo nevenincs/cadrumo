@@ -37,27 +37,35 @@ async function reach(target: Page, language = "en") {
 const area = (page: Locator, id: string) => page.locator(`[data-area="${id}"]`);
 const update = (page: Locator) =>
   page.getByRole("button", {
-    name: label("desktop.aeat_sync.bring_all"),
+    name: label("desktop.aeat_sync.get"),
     exact: true,
   });
 // Starting an update signs in to the AEAT, so the press asks first; the
 // person's word is what starts it.
 const confirmation = (page: Locator) => page.page().getByRole("dialog");
-async function confirm(page: Locator, language = "en") {
+async function accept(page: Locator, language = "en") {
   await expect(confirmation(page)).toContainText(
     label("desktop.aeat_sync.confirm", {}, language),
   );
   await confirmation(page)
     .getByRole("button", {
-      name: label("desktop.aeat_sync.update", {}, language),
+      name: label("desktop.aeat_sync.get", {}, language),
       exact: true,
     })
     .click();
+}
+async function confirm(page: Locator, language = "en") {
+  await accept(page, language);
   await expect(confirmation(page)).toHaveCount(0);
 }
 async function bring(page: Locator) {
   await update(page).click();
   await confirm(page);
+}
+// Where a check needs the person, the panel stays open and shows it there.
+async function bringToChecks(page: Locator) {
+  await update(page).click();
+  await accept(page);
 }
 const done = (page: Locator) =>
   page.getByRole("button", {
@@ -209,9 +217,9 @@ test("the page names its seven areas and their states from what is served", asyn
   await expect(area(page, "borrador")).toContainText(
     label("desktop.aeat_sync.state.unavailable"),
   );
-  await expect(area(page, "notifications")).toContainText(
-    label("desktop.aeat_sync.count.unread_notifications", { count: 3 }),
-  );
+  await expect(
+    area(page, "notifications").locator('li[data-read="false"]'),
+  ).toHaveCount(3);
   await expect(area(page, "filed")).toContainText(
     label("desktop.aeat_sync.count.filed_differing", { count: 1 }),
   );
@@ -263,7 +271,7 @@ test("a card carries its name, and only the actions that apply", async ({
   const borrador = area(page, "borrador");
   await expect(
     borrador.getByRole("button", {
-      name: label("desktop.aeat_sync.update_area", {
+      name: label("desktop.aeat_sync.get_area", {
         area: label("desktop.aeat_sync.area.borrador.name"),
       }),
     }),
@@ -286,14 +294,12 @@ test("one action brings everything and each area can be updated on its own", asy
       "aeatSync.start census,filed,expedientes,notifications,iva,identity",
     ]);
   await done(page).click();
-  await button(area(page, "notifications"), "desktop.aeat_sync.update_area", {
+  await button(area(page, "notifications"), "desktop.aeat_sync.get_area", {
     area: label("desktop.aeat_sync.area.notifications.name"),
   }).click();
   await expect(
     confirmation(page).getByRole("heading", {
-      name: label("desktop.aeat_sync.update_area", {
-        area: label("desktop.aeat_sync.area.notifications.name"),
-      }),
+      name: label("desktop.aeat_sync.get_from"),
     }),
   ).toBeVisible();
   await confirm(page);
@@ -406,8 +412,8 @@ test("a missing secure browser is installed in the page and the update then goes
   // Setup not complete opens nothing on its own.
   await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   const page = await reach(target);
-  await bring(page);
-  const card = page.getByTestId("aeat-sync-browser");
+  await bringToChecks(page);
+  const card = target.getByTestId("aeat-sync-browser");
   await expect(card).toContainText(
     label("desktop.aeat_sync.before.browser_title"),
   );
@@ -436,8 +442,8 @@ test("AEAT access that is not set up leads to the access editor", async ({
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-access");
-  await bring(page);
-  const card = page.getByTestId("aeat-sync-access");
+  await bringToChecks(page);
+  const card = target.getByTestId("aeat-sync-access");
   await expect(card).toBeVisible();
   await expectNoCalls(target, "aeatSync.start");
   await button(card, "desktop.aeat_sync.before.access_open").click();
@@ -453,9 +459,9 @@ test("leaving the checks asks nothing of the host", async ({
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-access");
-  await bring(page);
+  await bringToChecks(page);
   await button(
-    page.getByTestId("aeat-sync-access"),
+    target.getByTestId("aeat-sync-access"),
     "desktop.aeat_sync.before.not_now",
   ).click();
   await expect(area(page, "census")).toBeVisible();
@@ -469,7 +475,7 @@ test("signed out, the page says so and offers no update; signing in shows the ov
   await target.goto("/scenarios.html?scenario=signed-out&latency=0&bar=off");
   const page = target.locator(".aeat-sync-page");
   await expect(target.locator(".pane-docs")).toContainText(
-    label("desktop.aeat_sync.signed_out"),
+    label("desktop.home.signed_out"),
   );
   await expect(page).toHaveCount(0);
   await expect(update(target.locator("body"))).toHaveCount(0);
@@ -488,8 +494,8 @@ test("waiting for the phone shows the approval and carries the update on once ap
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-phone");
-  await bring(page);
-  const phone = page.getByTestId("aeat-sync-phone");
+  await bringToChecks(page);
+  const phone = target.getByTestId("aeat-sync-phone");
   await expect(phone).toContainText(
     label("desktop.aeat_sync.before.phone_title"),
   );
@@ -512,8 +518,8 @@ test("cancelling the wait for the phone returns to the overview and starts nothi
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-phone");
-  await bring(page);
-  const phone = page.getByTestId("aeat-sync-phone");
+  await bringToChecks(page);
+  const phone = target.getByTestId("aeat-sync-phone");
   await button(phone, "desktop.aeat_sync.before.cancel").click();
   await expect(phone).toHaveCount(0);
   await expect(update(page)).toBeEnabled();
@@ -531,8 +537,8 @@ test("a browser that cannot be downloaded says why, offers another try and a way
   // Setup not complete opens nothing on its own.
   await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   const page = await reach(target);
-  await bring(page);
-  const card = page.getByTestId("aeat-sync-browser");
+  await bringToChecks(page);
+  const card = target.getByTestId("aeat-sync-browser");
   await button(card, "desktop.aeat_sync.before.browser_install").click();
   await expect(card.getByRole("alert")).toHaveText(
     label("desktop.setup.failure.host_unreachable"),
@@ -555,14 +561,22 @@ test("a session that times out pauses the update until the person signs in again
 }) => {
   const page = await open(target, "aeat-sync-timeout");
   await bring(page);
-  const ended = page.getByTestId("aeat-sync-ended");
-  await expect(ended).toBeVisible();
+  // The pause is a notice in the status pane; signing in again is in the
+  // panel, which then goes on with the update.
+  const paused = target.locator(".aeat-sync-paused");
+  await expect(paused).toContainText(
+    label("desktop.aeat_sync.progress.paused"),
+  );
   await expect(page.locator("[data-run=paused]")).toBeVisible();
+  await button(paused, "desktop.aeat_sync.before.ended_sign_in").click();
+  const ended = confirmation(page).getByTestId("aeat-sync-ended");
+  await expect(ended).toBeVisible();
   await expectNoCalls(target, "aeatSyncRun.resume");
   await button(ended, "desktop.aeat_sync.before.ended_sign_in").click();
   await expect.poll(() => calls(target, "aeatSyncRun.resume")).toHaveLength(1);
   await expect(done(page)).toBeVisible();
-  await expect(ended).toHaveCount(0);
+  await expect(confirmation(page)).toHaveCount(0);
+  await expect(paused).toHaveCount(0);
 });
 
 test("parts that failed are shown and read again only when asked", async ({
@@ -681,45 +695,19 @@ test("the census review takes over the pull that is going on and starts no secon
     exact: true,
   });
   await expect(target.locator(".user-profile-page")).toBeVisible();
-  // The window learns of the run's pull only by asking the host to start
-  // one, which reaches the AEAT, so the person is asked first.
-  await target
-    .getByRole("dialog", {
-      name: label("desktop.profile.censo.title"),
-      exact: true,
-    })
-    .getByRole("button", {
-      name: label("desktop.profile.censo.pull"),
-      exact: true,
-    })
-    .click();
   await expect(
     band.getByText(label("desktop.profile.censo.reading")),
   ).toBeVisible();
   expect(await target.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
+  const review = target.getByRole("dialog", {
+    name: label("desktop.profile.censo.review_title"),
+  });
+  await expect(review).toHaveCount(0);
+  // The person asked to review it: the review opens by itself once the pull
+  // reaches it.
   await target.evaluate(() => window.__scenarioCenso!.reachReview());
-  await expect(
-    band.getByRole("button", {
-      name: label("desktop.profile.censo.review_count", { count: 10 }),
-    }),
-  ).toBeVisible();
+  await expect(review).toBeVisible();
   expect(await target.evaluate(() => window.__scenarioCenso!.pulls())).toBe(1);
-});
-
-test("the results lead on to the AEAT browser", async ({ page: target }) => {
-  const page = await open(target, "aeat-sync");
-  await bring(page);
-  await expect(results(page)).toBeVisible();
-  await button(
-    area(page, "notifications"),
-    "desktop.aeat_sync.results.notifications.open",
-  ).click();
-  await expect(
-    target.getByRole("region", {
-      name: label("desktop.browser.title"),
-      exact: true,
-    }),
-  ).toBeVisible();
 });
 
 test("filed declarations are grouped with their record, what AEAT showed and the receipt apart", async ({
@@ -858,7 +846,7 @@ for (const language of ["en", "es", "ca", "hu"])
         name: label(key, {}, language),
         exact: true,
       });
-    await localButton(page, "desktop.aeat_sync.bring_all").click();
+    await localButton(page, "desktop.aeat_sync.get").click();
     await confirm(page, language);
     const saved = results(page);
     const rows = area(saved, "filed").locator('[data-match="matched"]');
@@ -1104,23 +1092,13 @@ const dayOf = (days: number) =>
     new Date(NOON.getTime() - days * DAY),
   );
 
-for (const [scenario, days, state, key, icon] of [
-  [
-    "aeat-sync-inside-horizon",
-    -1,
-    "current",
-    "desktop.aeat_sync.state.current",
-    "check",
-  ],
-  [
-    "aeat-sync-past-horizon",
-    1,
-    "possibly_stale",
-    "desktop.aeat_sync.state.possibly_stale",
-    "alert",
-  ],
+// Either side of its horizon a card says only the day it was downloaded,
+// with no warning: the served state is kept, never drawn as an alarm.
+for (const [scenario, days, state] of [
+  ["aeat-sync-inside-horizon", -1, "current"],
+  ["aeat-sync-past-horizon", 1, "possibly_stale"],
 ] as const)
-  test(`${scenario}: each area is ${state === "current" ? "up to date" : "possibly out of date"} a day ${days < 0 ? "inside" : "past"} its horizon`, async ({
+  test(`${scenario}: each area says the day it was downloaded a day ${days < 0 ? "inside" : "past"} its horizon`, async ({
     page: target,
   }) => {
     await target.clock.setFixedTime(NOON);
@@ -1129,12 +1107,11 @@ for (const [scenario, days, state, key, icon] of [
       const card = area(page, id);
       await expect(card, id).toHaveAttribute("data-state", state);
       await expect(card, id).toContainText(
-        label(key, { date: dayOf(horizon + days) }),
+        label("desktop.aeat_sync.state.current", {
+          date: dayOf(horizon + days),
+        }),
       );
-      await expect(card.locator("[data-icon]").first(), id).toHaveAttribute(
-        "data-icon",
-        icon,
-      );
+      await expect(card.locator('[data-icon="alert"]'), id).toHaveCount(0);
     }
   });
 
@@ -1142,8 +1119,8 @@ test("a cancel of the wait for the phone that fails says why and keeps the wait"
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-phone");
-  await bring(page);
-  const phone = page.getByTestId("aeat-sync-phone");
+  await bringToChecks(page);
+  const phone = target.getByTestId("aeat-sync-phone");
   await target.evaluate(() =>
     window.__scenarioAeatPhone!.failNextCancel("host_unavailable"),
   );
@@ -1156,34 +1133,59 @@ test("a cancel of the wait for the phone that fails says why and keeps the wait"
   await expect(phone).toBeVisible();
 });
 
-// Before "Update from AEAT" the person chooses what to bring from what the
-// host serves, everything chosen to begin with; the whole history in one step
-// is offered beside it and says first that it cannot be stopped.
+// Before "Download" the person chooses what to download from what the host
+// serves, everything chosen to begin with: the kinds of data as chips, the
+// years as one From–to range, the modelos in one menu; Download everything
+// is offered beside them and says first that it cannot be stopped.
 
-const box = (scope: Locator, name: string) =>
-  scope.getByRole("checkbox", { name, exact: true });
+const chip = (scope: Locator, name: string) =>
+  scope.getByRole("button", { name, exact: true });
 const areaName = (id: string) => label(`desktop.aeat_sync.area.${id}.name`);
 const formName = (form: string) =>
   label("desktop.aeat_sync.choose.form", { form });
+const yearFrom = (dialog: Locator) =>
+  dialog.locator("select.aeat-sync-year-from");
+const yearTo = (dialog: Locator) => dialog.locator("select.aeat-sync-year-to");
+const formsMenu = (dialog: Locator) => dialog.locator(".aeat-sync-forms");
+const formItem = (dialog: Locator, form: string) =>
+  dialog
+    .page()
+    .getByRole("menuitemcheckbox", { name: formName(form), exact: true });
+const oldestFirst = (years: readonly { key: string; year: number }[]) =>
+  [...years].sort((a, b) => a.year - b.year);
 
 test("the update offers every served area, year and modelo, all chosen to begin with", async ({
   page: target,
 }) => {
   const page = await open(target, "aeat-sync");
   const scope = demoAeatSyncScope();
+  const years = oldestFirst(scope.filed.years);
   await update(page).click();
   const dialog = confirmation(page);
   for (const id of scope.areas)
-    await expect(box(dialog, areaName(id))).toBeChecked();
-  for (const year of scope.filed.years)
-    await expect(box(dialog, String(year.year))).toBeChecked();
+    await expect(chip(dialog, areaName(id))).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  await expect(yearFrom(dialog)).toHaveValue(String(years[0]!.year));
+  await expect(yearTo(dialog)).toHaveValue(String(years.at(-1)!.year));
+  await expect(formsMenu(dialog)).toHaveText(
+    label("desktop.aeat_sync.choose.forms_all"),
+  );
+  await formsMenu(dialog).click();
   for (const form of scope.filed.forms)
-    await expect(box(dialog, formName(form.form))).toBeChecked();
-  // Filed declarations left out take their years and modelos with them.
-  await box(dialog, areaName("filed")).uncheck();
-  await expect(dialog.getByRole("checkbox")).toHaveCount(scope.areas.length);
-  await box(dialog, areaName("filed")).check();
-  await expect(box(dialog, String(scope.filed.years[0]!.year))).toBeChecked();
+    await expect(formItem(dialog, form.form)).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  await target.keyboard.press("Escape");
+  // Filed declarations left out leave their years and modelos in place, held.
+  await chip(dialog, areaName("filed")).click();
+  await expect(yearFrom(dialog)).toBeDisabled();
+  await expect(formsMenu(dialog)).toBeDisabled();
+  await chip(dialog, areaName("filed")).click();
+  await expect(yearFrom(dialog)).toBeEnabled();
+  await expect(yearFrom(dialog)).toHaveValue(String(years[0]!.year));
 });
 
 test("a choice of years and modelos is sent as the keys the host served", async ({
@@ -1191,15 +1193,18 @@ test("a choice of years and modelos is sent as the keys the host served", async 
 }) => {
   const page = await open(target, "aeat-sync");
   const scope = demoAeatSyncScope();
+  const from = oldestFirst(scope.filed.years)[1]!.year;
   await update(page).click();
   const dialog = confirmation(page);
-  const [firstYear, ...years] = scope.filed.years;
   const [firstForm, ...forms] = scope.filed.forms;
-  await box(dialog, String(firstYear!.year)).uncheck();
-  await box(dialog, formName(firstForm!.form)).uncheck();
-  await box(dialog, areaName("census")).uncheck();
+  await yearFrom(dialog).selectOption(String(from));
+  await formsMenu(dialog).click();
+  await formItem(dialog, firstForm!.form).click();
+  await target.keyboard.press("Escape");
+  await chip(dialog, areaName("census")).click();
   await confirm(page);
   const asked = scope.areas.filter((id) => id !== "census").join(",");
+  const years = scope.filed.years.filter((year) => year.year >= from);
   await expect
     .poll(() => calls(target, "aeatSync.start"))
     .toEqual([
@@ -1213,17 +1218,23 @@ test("an update with nothing chosen cannot start", async ({ page: target }) => {
   await update(page).click();
   const dialog = confirmation(page);
   const start = dialog.getByRole("button", {
-    name: label("desktop.aeat_sync.update"),
+    name: label("desktop.aeat_sync.get"),
     exact: true,
   });
-  for (const year of scope.filed.years)
-    await box(dialog, String(year.year)).uncheck();
+  await formsMenu(dialog).click();
+  await target
+    .getByRole("menuitem", {
+      name: label("desktop.aeat_sync.choose.clear"),
+      exact: true,
+    })
+    .click();
+  await target.keyboard.press("Escape");
   await expect(start).toBeDisabled();
   await expect(dialog).toContainText(label("desktop.aeat_sync.choose.none"));
-  await box(dialog, areaName("filed")).uncheck();
+  await chip(dialog, areaName("filed")).click();
   await expect(start).toBeEnabled();
   for (const id of scope.areas.filter((id) => id !== "filed"))
-    await box(dialog, areaName(id)).uncheck();
+    await chip(dialog, areaName(id)).click();
   await expect(start).toBeDisabled();
   await target.keyboard.press("Escape");
   await expectNoCalls(target, "aeatSync.start");
@@ -1235,10 +1246,10 @@ test("the whole history in one step says it cannot be stopped, runs without a st
   const page = await open(target, "aeat-sync");
   await update(page).click();
   const dialog = confirmation(page);
-  await button(dialog, "desktop.aeat_sync.whole.action").click();
+  await dialog.locator(".aeat-sync-whole").getByRole("switch").click();
   await expect(dialog).toContainText(label("desktop.aeat_sync.whole.confirm"));
   await expectNoCalls(target, "aeatSync.startWholeHistory");
-  await button(dialog, "desktop.aeat_sync.update").click();
+  await button(dialog, "desktop.aeat_sync.get").click();
   await expect(dialog).toHaveCount(0);
   const running = page.locator("[data-run=running]");
   await expect(running).toContainText(

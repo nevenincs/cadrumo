@@ -1,5 +1,5 @@
 import { memo, useCallback, useRef, useState } from "react";
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
@@ -15,6 +15,7 @@ import {
   type AeatSyncResultsPort,
 } from "../../shell/aeatSyncResults";
 import { formatInstantDay } from "../../shared/dateFormats";
+import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import { BorradorGuide } from "./BorradorGuide";
 import { FiledResults } from "./FiledResults";
@@ -97,7 +98,6 @@ export const Results = memo(function Results({
   port,
   profile,
   language,
-  onOpenAeat,
   onOpenExternal,
   onReviewCensus,
   retryBlocked = false,
@@ -106,8 +106,6 @@ export const Results = memo(function Results({
   profile: string;
   language: string;
   retryBlocked?: boolean;
-  /** Opens the in-app AEAT browser at its start page. */
-  onOpenAeat(): void;
   /** Opens an address the host served in the person's own browser. */
   onOpenExternal(url: string): void;
   /** Goes to the profile's comparison of its details with AEAT's. */
@@ -195,19 +193,21 @@ export const Results = memo(function Results({
 
   if (results.failed && !results.data)
     return (
-      <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-        {t("desktop.aeat_sync.results.unavailable")}
-        <span>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={refresh}
-            pending={results.loading}
-          >
-            {t("desktop.aeat_sync.results.reload")}
-          </Button>
-        </span>
-      </Alert>
+      <SidePaneNotices>
+        <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
+          {t("desktop.aeat_sync.results.unavailable")}
+          <span>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={refresh}
+              pending={results.loading}
+            >
+              {t("desktop.aeat_sync.results.reload")}
+            </Button>
+          </span>
+        </Alert>
+      </SidePaneNotices>
     );
   if (!results.data)
     return (
@@ -228,19 +228,21 @@ export const Results = memo(function Results({
       data-testid="aeat-sync-results"
     >
       {results.failed && (
-        <Alert role="alert" tone="warning" icon={<Icon name="alert" />}>
-          {t("desktop.aeat_sync.results.refresh_failed")}
-          <span>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={refresh}
-              pending={results.loading}
-            >
-              {t("desktop.aeat_sync.results.reload")}
-            </Button>
-          </span>
-        </Alert>
+        <SidePaneNotices>
+          <Alert role="alert" tone="warning" icon={<Icon name="alert" />}>
+            {t("desktop.aeat_sync.results.refresh_failed")}
+            <span>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={refresh}
+                pending={results.loading}
+              >
+                {t("desktop.aeat_sync.results.reload")}
+              </Button>
+            </span>
+          </Alert>
+        </SidePaneNotices>
       )}
       <ul
         aria-label={t("desktop.aeat_sync.results.title")}
@@ -343,33 +345,39 @@ export const Results = memo(function Results({
                             )}
                           </span>
                         </span>
-                        {confirming === `${result.area}:${part.part}` ? (
+                        {/* Its warning goes to the notices; the button
+                            stays where it is meanwhile. */}
+                        {confirming === `${result.area}:${part.part}` && (
                           <UnknownWarning
+                            subject={label ?? name}
                             busy={retryBlocked || trying !== null}
                             onProceed={() =>
                               void retry(result.area, part.part, true)
                             }
                             onCancel={() => setConfirming(null)}
                           />
-                        ) : (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            pending={trying === `${result.area}:${part.part}`}
-                            disabled={retryBlocked || trying !== null}
-                            aria-label={t(
-                              "desktop.aeat_sync.results.retry_named",
-                              {
-                                name: label ?? name,
-                              },
-                            )}
-                            onClick={() =>
-                              void retry(result.area, part.part, false)
-                            }
-                          >
-                            {t("desktop.aeat_sync.results.retry")}
-                          </Button>
                         )}
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          pending={trying === `${result.area}:${part.part}`}
+                          disabled={
+                            retryBlocked ||
+                            trying !== null ||
+                            confirming === `${result.area}:${part.part}`
+                          }
+                          aria-label={t(
+                            "desktop.aeat_sync.results.retry_named",
+                            {
+                              name: label ?? name,
+                            },
+                          )}
+                          onClick={() =>
+                            void retry(result.area, part.part, false)
+                          }
+                        >
+                          {t("desktop.aeat_sync.results.retry")}
+                        </Button>
                       </li>
                     );
                   })}
@@ -400,35 +408,47 @@ export const Results = memo(function Results({
                   })}
                 </ul>
               )}
+              {confirming === `${result.area}:all` && (
+                <UnknownWarning
+                  subject={name}
+                  busy={retryBlocked || trying !== null}
+                  onProceed={() => void retry(result.area, null, true)}
+                  onCancel={() => setConfirming(null)}
+                />
+              )}
               {(result.outcome === "unknown" ||
-                confirming === `${result.area}:all`) &&
-                (confirming === `${result.area}:all` ? (
-                  <UnknownWarning
-                    busy={retryBlocked || trying !== null}
-                    onProceed={() => void retry(result.area, null, true)}
-                    onCancel={() => setConfirming(null)}
-                  />
-                ) : (
-                  <div>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      pending={busy}
-                      disabled={retryBlocked || trying !== null}
-                      onClick={() => setConfirming(`${result.area}:all`)}
-                    >
-                      {t("desktop.aeat_sync.results.retry")}
-                    </Button>
-                  </div>
-                ))}
+                confirming === `${result.area}:all`) && (
+                <div>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    pending={busy}
+                    disabled={
+                      retryBlocked ||
+                      trying !== null ||
+                      confirming === `${result.area}:all`
+                    }
+                    onClick={() => setConfirming(`${result.area}:all`)}
+                  >
+                    {t("desktop.aeat_sync.results.retry")}
+                  </Button>
+                </div>
+              )}
               {problem && (
-                <Alert role="alert" tone="danger" icon={<Icon name="alert" />}>
-                  {t(
-                    problem === "unknown"
-                      ? "desktop.aeat_sync.results.retry_unknown"
-                      : "desktop.aeat_sync.results.retry_failed",
-                  )}
-                </Alert>
+                <SidePaneNotices>
+                  <Alert
+                    role="alert"
+                    tone="danger"
+                    icon={<Icon name="alert" />}
+                  >
+                    <AlertTitle>{name}</AlertTitle>
+                    {t(
+                      problem === "unknown"
+                        ? "desktop.aeat_sync.results.retry_unknown"
+                        : "desktop.aeat_sync.results.retry_failed",
+                    )}
+                  </Alert>
+                </SidePaneNotices>
               )}
               {result.area === "filed" &&
                 (confirmed || data.filed.length > 0) && (
@@ -444,7 +464,6 @@ export const Results = memo(function Results({
                   <NotificationResults
                     rows={data.notifications}
                     language={language}
-                    onOpenAeat={onOpenAeat}
                     documents={{ port, profile, blocked: retryBlocked }}
                   />
                 )}

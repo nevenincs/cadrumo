@@ -269,7 +269,8 @@ function Palette({ mode }: { mode: Mode }) {
 }
 
 const meta = {
-  title: "Shell/Command palette",
+  title: "Components/Shell/Command palette",
+  id: "shell-command-palette",
   parameters: { fill: true },
   args: { mode: "answers" },
   render: (args: { mode: Mode }) => <Palette {...args} />,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -8,9 +8,11 @@ import { Switch } from "@/components/ui/switch";
 import { facts, factsGap } from "@/shell/compose";
 import type { LedgerRuleRowProjection } from "../../../shell/ledgerClassificationContract";
 import type { LedgerRuleApplyProjection } from "../../../shell/ledgerClassificationContract";
+import { publicPeriod } from "../../../shell/ledgerGrammar";
 import { useStrings } from "../../../shell/strings";
 import { WriteHold } from "../WritePause";
 import { categoryLabel, classificationLabel } from "../movements/movementWords";
+import { periodText } from "../ledgerWords";
 import { formatTime } from "../../../shared/dateFormats";
 import type { CounterpartyAsk } from "../../../shell/counterpartyAsk";
 import { CounterpartiesPane } from "./CounterpartiesPane";
@@ -97,6 +99,7 @@ function RulesPane({
   onStage,
   onOpenRule,
   rulesVersion,
+  period,
 }: SetupProps & {
   onOpenRule(target: RuleDialogTarget): void;
   rulesVersion: number;
@@ -120,6 +123,12 @@ function RulesPane({
   const [previewing, setPreviewing] = useState(false);
   const [stagedNote, setStagedNote] = useState<string | null>(null);
   const staged = stage.actions.filter((action) => action.kind === "rule_apply");
+  // The run covers the page's period. Re-checking classified movements reads
+  // a period's rows, so it is offered only where the page shows one.
+  const periodKey = period ? `${period.year}:${period.code}` : "all";
+  const canReaffirm = period !== null;
+  const reaffirming = reaffirm && canReaffirm;
+  useEffect(() => setPreview(null), [periodKey]);
 
   const move = async (from: number, to: number) => {
     if (!rules) return;
@@ -169,7 +178,11 @@ function RulesPane({
       await setupCall(
         port,
         "ledger.rule.apply",
-        { reaffirm, dry_run: true },
+        {
+          reaffirm: reaffirming,
+          period: period ? publicPeriod(period) : null,
+          dry_run: true,
+        },
         false,
       ),
     );
@@ -184,7 +197,8 @@ function RulesPane({
       action: {
         id: `rules-run-${stagedApplies}`,
         kind: "rule_apply",
-        reaffirm,
+        reaffirm: reaffirming,
+        period,
         transactionIds: matched.map((match) => match.transaction_id),
       },
     });
@@ -333,13 +347,16 @@ function RulesPane({
         <CallLine call={moving.last} onReread={reload} />
       </Panel>
       <Panel
-        title={t("desktop.ledger.rules.run_title")}
+        title={t("desktop.ledger.rules.run_scope", {
+          period: periodText(t, locale, period),
+        })}
         actions={
           <>
             <span className="flex items-center gap-2">
               <Switch
                 id="ledger-rules-reaffirm"
-                checked={reaffirm}
+                checked={reaffirming}
+                disabled={!canReaffirm}
                 onCheckedChange={(next) => {
                   setReaffirm(next);
                   setPreview(null);
@@ -414,6 +431,14 @@ function RulesPane({
         ) : (
           <p className="text-sm text-muted-foreground">
             {t("desktop.ledger.rules.run_note")}
+            {!canReaffirm && (
+              <>
+                {" "}
+                <span className="ledger-rules-reaffirm-period">
+                  {t("desktop.ledger.rules.reaffirm_needs_period")}
+                </span>
+              </>
+            )}
           </p>
         )}
         <CallLine
