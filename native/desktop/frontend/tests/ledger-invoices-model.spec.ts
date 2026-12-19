@@ -831,6 +831,9 @@ test("a correction sends the displayed baseline alongside only the edited fields
       offer: null,
       movements: [],
       missing: [],
+      in_eur: true,
+      exchange_difference_eur: null,
+      shared_with: [],
     },
     payment_reference: {
       transaction_id: "b".repeat(64),

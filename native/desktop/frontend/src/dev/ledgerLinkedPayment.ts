@@ -114,6 +114,9 @@ export function linkedPaymentOf(
     offer: offerOf(coverage, invoice.payment_status),
     movements: shown,
     missing: [...linked].filter((id) => !byId.has(id)),
+    in_eur: shown.every((each) => each.currency === "EUR"),
+    exchange_difference_eur: null,
+    shared_with: [],
   };
 }
 
