@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.period import Period
+from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.work_unit import WorkUnitState
 from .query_read_contracts import (
     ModeloBindingCalculatedValueV1,
@@ -97,7 +98,7 @@ def stored_binding_values(
         return None
     unit = select_modelo_work_resolution(
         ModeloWorkSelectorRequest(
-            bucket_id=bucket_id, modelo=snapshot.modelo.id, filing_year=period.filing_year, period=period
+            bucket_id=bucket_id, modelo=ModeloCode(snapshot.modelo.id), filing_year=period.filing_year, period=period
         ),
         catalogue=ports.work_unit_repository.load(),
         bucket_id=bucket_id,
