@@ -9,7 +9,8 @@ or resume a modelo work unit - showing each step's current state against the
 active profile bucket and, where the continuation is fully determined, the
 catalogue action that advances it.
 
-The builder is READ-ONLY: it inspects the transaction catalogue, the invoice
+The builder is READ-ONLY: it inspects the transaction catalogue (the
+period's rows as a :class:`TransactionCatalogue`), the invoice
 catalogue, the purchase-invoice evidence store, the ledger preflight report,
 and the modelo work-unit catalogue for the requested ``(modelo, filing_year,
 period)`` scope. It persists nothing and never contacts AEAT. Every counter it

@@ -4,7 +4,8 @@ This module prepares calculation input channels against the registry
 :class:`ModeloRevision` for a :class:`WorkUnit`, resolves the law-determined
 :class:`RegistrySnapshot`, applies the Modelo 303 IVA wallet gate, and runs
 ledger preflight through the application-facing transaction port before
-calculation proceeds.
+calculation proceeds. The rows the preflight reads for the period are held as
+a :class:`TransactionCatalogue`.
 
 See Also:
     :func:`~application.modelo.calculation_actions.calculate_modelo_revision_with_trusted_mesh_sources`:

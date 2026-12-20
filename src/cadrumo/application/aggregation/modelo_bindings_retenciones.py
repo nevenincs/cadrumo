@@ -1,4 +1,8 @@
-"""Per-perceptor retenciones source resolver for modelo calculation bindings."""
+"""Per-perceptor retenciones source resolver for modelo calculation bindings.
+
+The ledger movements a window's invoice and prize readings share are read once
+as a :class:`TransactionCatalogue`.
+"""
 
 from __future__ import annotations
 

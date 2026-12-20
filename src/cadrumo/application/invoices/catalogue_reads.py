@@ -3,7 +3,8 @@
 :func:`verify_invoice_repository_links` compares the invoice catalogue with
 the movements the caller read for the question, because a one-sided link is
 only meaningful across the pair. A caller that already holds the invoice
-catalogue passes it instead of having it read again.
+catalogue passes it instead of having it read again; that catalogue is the
+:class:`InvoiceCatalogue`.
 """
 
 from __future__ import annotations
@@ -35,7 +36,8 @@ def verify_invoice_repository_links(
     catalogue as :meth:`InvoiceCatalogueReader.load` returns it; omitted, it
     is read here.
 
-    Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
+    Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and
+    :class:`InvoiceCatalogue`.
     """
     return verify_link_consistency(
         invoices if invoices is not None else ports.invoice_reader.load(operation=operation),

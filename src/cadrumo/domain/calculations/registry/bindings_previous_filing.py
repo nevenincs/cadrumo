@@ -412,8 +412,9 @@ def settled_previous_filing_casillas(
 ) -> tuple[SettledPreviousFilingCasilla, ...]:
     """Settle the required boxes the observed earlier returns do not show, where their own design settles them.
 
-    ``source_revision`` gives the edition an earlier return was filed under,
-    and is asked only for a return that leaves a required box unshown.
+    ``revision`` is the :class:`ModeloRevision` of the declaration being
+    calculated. ``source_revision`` gives the edition an earlier return was
+    filed under, and is asked only for a return that leaves a required box unshown.
     """
     available = tuple(observations)
     found: list[SettledPreviousFilingCasilla] = []

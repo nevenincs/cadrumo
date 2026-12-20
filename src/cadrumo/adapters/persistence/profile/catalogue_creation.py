@@ -6,7 +6,8 @@ provider to that contract, translating storage/upstream failures before they
 reach an application caller;
 :class:`CalculationRevision`, the saved calculation revision. The wrappers
 read through a :class:`SecureObjectRepository` and the
-:class:`TransactionCatalogueRepository`.
+:class:`TransactionCatalogueRepository`, from which the movements an invoice
+names are read by key as a :class:`TransactionCatalogue`.
 """
 
 from __future__ import annotations

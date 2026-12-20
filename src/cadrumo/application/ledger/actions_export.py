@@ -8,6 +8,7 @@ chosen movements as a file a person reads (see
 ``LEDGER_TRANSACTION_EXPORTED`` bucket event, and returns
 :class:`~cadrumo.application.ledger.models.LedgerExportResult`, which names the
 file and carries its bytes but not its rows. No importer reads the file back.
+The rows of each read are held as a :class:`TransactionCatalogue`.
 """
 
 from __future__ import annotations

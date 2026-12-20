@@ -130,7 +130,8 @@ def own_ejercicio_quarter_requirements(
     These are the quarters a calculation may read from their own latest
     calculation while they are not filed: each instalment is worked out from
     the ones before it, and the taxpayer works them out in order. A carry the
-    caller answers reads none.
+    caller answers reads none. ``snapshot`` is the :class:`RegistrySnapshot` of
+    the declaration being calculated.
     """
     span_binding_ids = {
         binding.id

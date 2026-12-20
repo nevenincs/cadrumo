@@ -24,6 +24,7 @@ producing the shared :class:`~.source_mesh.CalculationSourceResolution`.
 Declarable observations that no registry binding consumes are reported as
 source diagnostics rather than silently blanking the filed calculation;
 :class:`InvoiceCatalogue`, the profile's invoice catalogue.
+:class:`TransactionCatalogue` holds the ledger movements a resolver reads for its window.
 """
 
 from __future__ import annotations

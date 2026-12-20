@@ -94,7 +94,10 @@ def local_calculation_reader(bucket_id: str, *, ports: CalculationActionPorts) -
 def periods_read_from_own_calculation(
     work_unit: WorkUnit, snapshot: RegistrySnapshot, *, ports: CalculationActionPorts
 ) -> frozenset[tuple[str, Period]]:
-    """The unfiled earlier periods whose own calculation supplies this declaration's instalment carries."""
+    """The unfiled earlier periods whose own calculation supplies this declaration's instalment carries.
+
+    ``snapshot`` is the :class:`RegistrySnapshot` of the declaration being calculated.
+    """
     found = unfiled_quarter_calculations(
         own_ejercicio_quarter_requirements(snapshot),
         repository=ports.observation_repository,
@@ -114,7 +117,8 @@ def unanswered_quarter_carry(
     Only a box bound to the carry alone is named, because nothing but the
     earlier quarters or the filer can fill it, so the refusal does not depend
     on any other source. Whether the earlier quarters answer it is the caller's
-    question.
+    question. ``snapshot`` is the :class:`RegistrySnapshot` of the declaration
+    being calculated.
     """
     carries = {
         binding_id

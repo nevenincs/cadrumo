@@ -12,7 +12,8 @@ not verified, or it is verified and not filed. The calculation's refusal names
 the periods it needs from this answer, and the workbench's to-do list serves the
 same answer before any calculation is tried, so both say the same thing. Each
 need serves the step that puts it right: create the declaration when none exists,
-or open it, where its own form says what it still lacks.
+or open it, where its own form says what it still lacks. A source period that
+is calculated and not filed is read from its latest :class:`CalculationRevision`.
 """
 
 from __future__ import annotations

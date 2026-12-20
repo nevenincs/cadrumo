@@ -3,6 +3,7 @@
 The bindings preview shows them as they were stored: nothing is calculated
 again, no source is read and no record is written. A value keeps the grade it
 reaches, so a capped or projected figure is never shown as ready to file.
+The stored values are those of the current :class:`CalculationRevision`.
 """
 
 from __future__ import annotations

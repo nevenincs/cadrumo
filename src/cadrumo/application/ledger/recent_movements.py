@@ -4,7 +4,7 @@ A question that names no period and no row (what was typed lately, does this
 text match anything, which purchases could be an asset) is answered from the
 newest rows the ledger files. The window is a fixed size, so the answer costs
 the same however long the ledger has grown; an older row is reached by naming
-its period.
+its period. The window is returned as a :class:`TransactionCatalogue`.
 """
 
 from __future__ import annotations

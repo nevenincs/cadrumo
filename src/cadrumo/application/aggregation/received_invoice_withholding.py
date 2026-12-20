@@ -201,6 +201,7 @@ def holds_received_retencion(invoices: InvoiceCatalogue, *, bucket_id: str) -> b
     """Whether any of the bucket's received invoices states a retención, so the movements paying it need reading.
 
     Without one, :func:`received_invoice_withholding` reads nothing from the movements it is given.
+    ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
     return any(_received_stating_retencion(invoice, bucket_id=bucket_id) for invoice in invoices.values())
 
@@ -209,7 +210,8 @@ def received_retencion_invoices(invoices: InvoiceCatalogue, *, bucket_id: str) -
     """The bucket's received invoices that state a retención: the only ones whose payments the reading uses.
 
     :func:`received_invoice_withholding` reads, from the movements it is given, only the
-    ones these invoices name and the ones that name these invoices.
+    ones these invoices name and the ones that name these invoices. ``invoices`` is the
+    :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
     return tuple(invoice for invoice in invoices.values() if _received_stating_retencion(invoice, bucket_id=bucket_id))
 

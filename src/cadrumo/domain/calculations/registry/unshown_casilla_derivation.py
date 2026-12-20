@@ -72,7 +72,7 @@ def settled_unshown_casilla(
 ) -> SettledCasilla | None:
     """Return the figure ``shown`` settles for the unshown ``casilla_id``, or ``None`` when it stays unknown.
 
-    ``revision`` is the edition the return was filed under. The box is settled
+    ``revision`` is the :class:`ModeloRevision`, the edition the return was filed under. The box is settled
     when its formula leaves it a single figure. Where the reader takes only
     what the box holds above zero (``positive_part_only``), a box that cannot
     be positive is settled too, at the zero that reader takes from it.

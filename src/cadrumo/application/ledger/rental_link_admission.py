@@ -5,7 +5,8 @@ and the profile are separate stores, so nothing but this check stops a row from
 naming a lease or a property that was never stored, and the profile's removal
 guard (which counts the rows naming the row it removes through
 :func:`rental_ledger_references`, by keyed lookup) is what stops a stored one
-from being removed while a row names it.
+from being removed while a row names it. The rows naming a rental row are read
+by key as a :class:`TransactionCatalogue`.
 """
 
 from __future__ import annotations

@@ -16,6 +16,10 @@ Choosing the periods to check is the other decision here. A check names one
 period, or asks for every period; then the sweep covers every year the
 ledger's plain tally files a row in, each checked over its annual period and
 read one year at a time.
+
+The one-sided links are found between the :class:`InvoiceCatalogue` and the
+movements, held as a :class:`TransactionCatalogue`, that the checked invoices
+name or that cite them.
 """
 
 from __future__ import annotations
