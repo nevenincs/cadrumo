@@ -1616,7 +1616,7 @@ class TransactionCatalogueRepository:
         self, transaction_ids: Iterable[str], *, read_context: str, operation: PinnedAuthorityOperation
     ) -> list[Transaction]:
         """Load selected transaction rows through one targeted secure-object batch."""
-        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.crypto.encrypted_columns import HashedLookup
 
         selected_ids = tuple(sorted(transaction_ids))
         if not selected_ids:
@@ -1626,8 +1626,10 @@ class TransactionCatalogueRepository:
         }
         transactions_by_id, missing_ids = self._cached_targeted_transactions(selected_ids, object_key_by_id)
         cache = self._transaction_revision_cache
+        # One session check and sub-key for the batch, as the store's own batch read resolves them.
+        digests = HashedLookup.compute_many(object_key_by_id[transaction_id] for transaction_id in missing_ids)
         transaction_id_by_digest = {
-            secure_object_key_digest(object_key_by_id[transaction_id]): transaction_id for transaction_id in missing_ids
+            digests[object_key_by_id[transaction_id]]: transaction_id for transaction_id in missing_ids
         }
         records = self._objects.load_many_current(
             TRANSACTION_CATALOGUE_NAMESPACE.namespace,
