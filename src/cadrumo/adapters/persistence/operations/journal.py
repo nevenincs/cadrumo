@@ -348,6 +348,51 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 ),
             )
 
+    def operation_ids(self) -> tuple[OperationId, ...]:
+        """Name every record present, in identifier order, reading none of them."""
+        if not self._validate_existing_root():
+            return ()
+        with exclusive_file_lock(self.lock_target):
+            try:
+                paths = scan_directory(self.root, pattern="*.json", require_root=True)
+            except OSError as exc:
+                raise RepositoryError("cannot scan operation journal inventory") from exc
+            return tuple(sorted(self._inventory_operation_ids(paths)))
+
+    def read_many(
+        self, operation_ids: Sequence[OperationId]
+    ) -> tuple[OperationJournalRecord | RepositoryError | None, ...]:
+        """Read each named record as :meth:`read_existing` does, in one journal exclusion.
+
+        A record is ``None`` when absent and the refusal itself when it is
+        present and cannot be read, so one damaged record costs its caller
+        nothing of the others.
+        """
+        if not operation_ids or not self._validate_existing_root():
+            return (None,) * len(operation_ids)
+        with exclusive_file_lock(self.lock_target):
+            captured = self._capture_payloads(operation_ids)
+            absent = [
+                isinstance(payload, RepositoryError) and self.is_absent(operation_id)
+                for operation_id, payload in zip(operation_ids, captured, strict=True)
+            ]
+        records: list[OperationJournalRecord | RepositoryError | None] = []
+        for operation_id, payload, gone in zip(operation_ids, captured, absent, strict=True):
+            if gone:
+                records.append(None)
+                continue
+            try:
+                if isinstance(payload, RepositoryError):
+                    raise payload
+                if purge_legacy_financial_edit_journal(payload, operation_id=operation_id) is not None:
+                    # The purge is a write: it goes through the one path that takes the exclusion for it.
+                    records.append(self.read_existing(operation_id))
+                else:
+                    records.append(self._decode_payload(operation_id, payload))
+            except RepositoryError as error:
+                records.append(error)
+        return tuple(records)
+
     def _inventory_operation_ids(self, paths: Iterable[Path]) -> list[OperationId]:
         """Validate inventory names while excluding canonical lease and handover rows."""
         operation_ids: list[OperationId] = []
@@ -676,6 +721,17 @@ class OperationJournalRepository(
         """Load the latest credential-free snapshot for one operation."""
         record = await asyncio.to_thread(self._repository.load, operation_id)
         return record.snapshot
+
+    async def operation_ids(self) -> tuple[OperationId, ...]:
+        """Name every record present without reading one."""
+        return await asyncio.to_thread(self._repository.operation_ids)
+
+    async def load_many(
+        self, operation_ids: Sequence[OperationId]
+    ) -> tuple[OperationPersistedSnapshot | RepositoryError | None, ...]:
+        """Load each named record's latest snapshot: ``None`` when absent, its refusal when unreadable."""
+        records = await asyncio.to_thread(self._repository.read_many, tuple(operation_ids))
+        return tuple(record.snapshot if isinstance(record, OperationJournalRecord) else record for record in records)
 
     @override
     async def inventory_page(

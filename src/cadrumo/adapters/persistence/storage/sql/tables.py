@@ -10,6 +10,7 @@ objects; every read and write is an explicit statement over a connection.
 from __future__ import annotations
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Column,
     Date,
@@ -451,6 +452,54 @@ Columns:
 
 - ``namespace``: The secure-object namespace.
 - ``generation``: Number of committed transactions that changed the namespace.
+"""
+
+operation_run_index_table = Table(
+    "operation_run_index",
+    metadata,
+    Column("bucket_id", String(64), primary_key=True),
+    Column("operation_id", String(64), primary_key=True),
+    Column("standing", String(16), nullable=False),
+    Column("started_at_us", BigInteger, nullable=False),
+    Column("definition_id", String(128), nullable=False),
+    Column("outcome", String(32), nullable=True),
+    Index(
+        "ix_operation_run_index_bucket_started",
+        "bucket_id",
+        "standing",
+        "started_at_us",
+        "operation_id",
+    ),
+)
+"""One row per operation run the shared journal holds for a bucket, so its history is paged without a journal scan.
+
+The journal is one file per run and belongs to the whole installation. A row
+here names a run this bucket's custody admitted, when it started, the
+operation it ran and how it settled: the same public facts the journal file
+states in the clear. A row routes a history read to the journal record; the
+record and the bucket's encrypted admission record still prove the run.
+
+Columns:
+
+- ``bucket_id``: Owning profile bucket.
+- ``operation_id``: The run's journal identity.
+- ``standing``: ``own`` for a run of this bucket, or ``unverifiable`` or ``unreadable`` for a record a
+  journal scan could not account for.
+- ``started_at_us``: When the run started, in microseconds since the Unix epoch; zero when unreadable.
+- ``definition_id``: The operation the run executed; empty when unreadable.
+- ``outcome``: The terminal condition the run settled with, or ``NULL`` while it has not settled.
+"""
+
+operation_run_index_state_table = Table(
+    "operation_run_index_state",
+    metadata,
+    Column("bucket_id", String(64), primary_key=True),
+    Column("journal_indexed", Integer, nullable=False),
+)
+"""Whether a bucket's run index accounts for every journal record that predates it.
+
+A bucket whose row is absent has runs the index never saw; its first history
+read indexes the journal once and writes the row.
 """
 
 secure_namespace_row_count_table = Table(

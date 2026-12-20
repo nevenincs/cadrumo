@@ -41,6 +41,8 @@ _TABLES = (
     "ledger_readiness_period",
     "ledger_readiness_issue",
     "ledger_change",
+    "operation_run_index",
+    "operation_run_index_state",
 )
 
 

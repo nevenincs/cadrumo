@@ -735,6 +735,7 @@ def compose_operation_dependencies(
     from ..adapters.persistence.operations.durability_router import DurabilityRoutedOperationPersistence
     from ..adapters.persistence.operations.journal import OperationJournalRepository
     from ..adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
+    from ..adapters.persistence.operations.run_index import active_profile_run_indexer
     from ..adapters.persistence.operations.secure_references import operation_secure_reference_repository
     from ..adapters.persistence.operations.typed_financial_operand_custody import (
         OperationTypedFinancialOperandCustodyFilesystemRepository,
@@ -799,6 +800,7 @@ def compose_operation_dependencies(
         leases=OperationLeaseFilesystemRepository(storage_root=storage_root),
         operands=operation_secure_reference_repository(),
         committed=_refreshing_after_settled_writes(journal_committed, capture_memory),
+        run_index=active_profile_run_indexer(),
     )
     return compose_operation_services(
         registry=registry,

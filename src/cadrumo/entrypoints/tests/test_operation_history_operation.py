@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,8 +13,10 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.adapters.persistence.operations.durability_router import DurabilityRoutedOperationPersistence
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
+from cadrumo.adapters.persistence.operations.run_index import ActiveProfileRunIndexer, OperationRunIndexStore
 from cadrumo.adapters.persistence.operations.secure_references import (
     OperationSecureReferenceRepository,
     operation_secure_reference_repository,
@@ -22,6 +25,7 @@ from cadrumo.adapters.persistence.operations.tests.profile_operation_supervisor 
     SupervisedProfile,
     supervised_profile,
 )
+from cadrumo.adapters.persistence.storage.errors import RepositoryError
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from cadrumo.application.operation_history.list_operation import (
     OPERATIONS_HISTORY_LIST_DEFINITION_ID,
@@ -29,6 +33,7 @@ from cadrumo.application.operation_history.list_operation import (
     OperationHistoryCursorV1,
     OperationHistoryFilterV1,
     OperationHistoryListRequest,
+    OperationHistoryRecordGap,
     OperationHistoryResultV1,
     OperationHistoryRowV1,
     build_operation_history_list_definition,
@@ -146,11 +151,30 @@ class _Journal:
         )
 
     def write(
-        self, identity: OperationIdentity, *, started_at: datetime, reference: str | None, state: str = "running"
+        self,
+        identity: OperationIdentity,
+        *,
+        started_at: datetime,
+        reference: str | None,
+        state: str = "running",
+        indexed: bool = True,
     ) -> None:
-        """Create one real journal record at its initial revision, as a profile worker would have."""
+        """Create one real journal record at its initial revision, as a profile worker would have.
+
+        The worker indexes each run it admits for its profile; ``indexed`` false
+        leaves the record as one written before the profile had a run index.
+        """
         snapshot = _snapshot(identity, started_at=started_at, reference=reference, state=state)
-        lease = OperationOwnerLease(
+        lease = self.lease(identity, started_at=started_at)
+        root = effective_storage_root()
+        asyncio.run(OperationLeaseFilesystemRepository(storage_root=root).acquire(lease, observed_at=started_at))
+        asyncio.run(OperationJournalRepository(storage_root=root).create(snapshot, lease=lease))
+        if indexed:
+            asyncio.run(self.indexer().admitted(snapshot))
+
+    def lease(self, identity: OperationIdentity, *, started_at: datetime) -> OperationOwnerLease:
+        """The owner lease a worker holds for ``identity`` from ``started_at``."""
+        return OperationOwnerLease(
             operation_id=identity.operation_id,
             scope_ref=operation_conflict_scope_reference(
                 definition_id=identity.definition_id, subject_ref=identity.subject_ref
@@ -160,9 +184,15 @@ class _Journal:
             acquired_at=started_at,
             expires_at=started_at + timedelta(hours=1),
         )
-        root = effective_storage_root()
-        asyncio.run(OperationLeaseFilesystemRepository(storage_root=root).acquire(lease, observed_at=started_at))
-        asyncio.run(OperationJournalRepository(storage_root=root).create(snapshot, lease=lease))
+
+    def indexer(self) -> ActiveProfileRunIndexer:
+        """The run indexer a worker of this profile journals through."""
+        bucket_id = str(self.profile_id)
+        return ActiveProfileRunIndexer(
+            lambda: OperationRunIndexStore(
+                objects=lambda: secure_object_repository_for_bucket(bucket_id), bucket_id=bucket_id
+            )
+        )
 
     def admitted(
         self, number: int, *, started_at: datetime, state: str = "running", definition_id: str | None = None
@@ -375,6 +405,7 @@ def test_another_profiles_runs_are_neither_listed_nor_counted(tmp_path: Path) ->
             foreign,
             started_at=_T0 + timedelta(hours=1),
             reference=content_hash_hex(journal.provenance(foreign, profile_id=other).model_dump(mode="json")),
+            indexed=False,
         )
         # A run keyed by something other than a profile, admitted by a profile this custody does not know.
         elsewhere = journal.identity(3, definition_id="workflow.run.read", subject_ref="0123456789abcdef")
@@ -382,6 +413,7 @@ def test_another_profiles_runs_are_neither_listed_nor_counted(tmp_path: Path) ->
             elsewhere,
             started_at=_T0 + timedelta(hours=2),
             reference=content_hash_hex(journal.provenance(elsewhere, profile_id=other).model_dump(mode="json")),
+            indexed=False,
         )
         listed = _read(profile)
 
@@ -436,6 +468,172 @@ def test_pages_continue_from_the_cursor_without_repeating_or_skipping_a_run(tmp_
     listed = [row.operation_id[-1] for page in pages for row in page.runs]
     assert listed == ["6", "5", "4", "3", "2", "1"]
     assert first.next_cursor == first.runs[-1].cursor
+
+
+@dataclass(slots=True)
+class _JournalReads:
+    """How often a read scanned the journal and how many records each of its journal reads named."""
+
+    scans: int = 0
+    loaded: int = 0
+
+
+def _read_counting(profile: SupervisedProfile, *, limit: int) -> tuple[OperationHistoryResultV1, _JournalReads]:
+    ports = compose_operation_history_ports(str(profile.profile_id))
+    reads = _JournalReads()
+
+    async def journal_ids() -> tuple[str, ...]:
+        reads.scans += 1
+        return await ports.journal_ids()
+
+    async def load_many(
+        operation_ids: Sequence[str],
+    ) -> tuple[OperationPersistedSnapshot | OperationHistoryRecordGap, ...]:
+        reads.loaded += len(operation_ids)
+        return await ports.load_many(operation_ids)
+
+    result = asyncio.run(
+        read_operation_history(
+            replace(ports, journal_ids=journal_ids, load_many=load_many),
+            profile_id=profile.profile_id,
+            language=OutputLanguage.ES,
+            limit=limit,
+            after=None,
+            observed_at=_NOW,
+        )
+    )
+    return result, reads
+
+
+def test_a_page_reads_only_the_records_it_lists_whatever_the_journal_holds(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        _read(profile)
+        for number in range(1, 9):
+            journal.admitted(number, started_at=_T0 + timedelta(hours=number), state="succeeded")
+        page, reads = _read_counting(profile, limit=3)
+
+    assert _numbers(page) == [8, 7, 6]
+    assert page.run_count == 8
+    assert page.next_cursor == page.runs[-1].cursor
+    assert (reads.scans, reads.loaded) == (0, 3)
+
+
+def test_runs_recorded_before_the_profile_had_an_index_are_indexed_by_its_first_read_alone(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        for number in range(1, 6):
+            identity = journal.identity(number)
+            journal.write(
+                identity,
+                started_at=_T0 + timedelta(hours=number),
+                reference=journal.admit(identity),
+                state="refused" if number == 2 else "succeeded",
+                indexed=False,
+            )
+        first, first_reads = _read_counting(profile, limit=2)
+        second, second_reads = _read_counting(profile, limit=2)
+        refused = _read(profile, narrowed=OperationHistoryFilterV1(outcome=OperationTerminalCondition.REFUSED))
+
+    assert _numbers(first) == _numbers(second) == [5, 4]
+    assert first.run_count == second.run_count == 5
+    assert first_reads.scans == 1
+    assert (second_reads.scans, second_reads.loaded) == (0, 2)
+    assert _numbers(refused) == [2]
+
+
+def test_a_run_that_settled_where_its_worker_could_not_index_it_is_listed_with_its_outcome(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        _read(profile)
+        identity = journal.identity(1)
+        reference = journal.admit(identity)
+        # Indexed while it ran; its settlement then reached the journal alone.
+        asyncio.run(
+            journal.indexer().admitted(_snapshot(identity, started_at=_T0, reference=reference, state="running"))
+        )
+        journal.write(identity, started_at=_T0, reference=reference, state="succeeded", indexed=False)
+        succeeded = OperationHistoryFilterV1(outcome=OperationTerminalCondition.SUCCEEDED)
+        listed = _read(profile, narrowed=succeeded)
+        again, reads = _read_counting(profile, limit=5)
+
+    assert _numbers(listed) == [1]
+    assert listed.run_count == 1
+    assert listed.runs[0].receipt is not None
+    # The outcome was recorded by the first read, so the next one reads only its page.
+    assert (reads.scans, reads.loaded) == (0, 1)
+    assert _numbers(again) == [1]
+
+
+def test_a_settled_run_is_indexed_with_its_outcome_by_the_worker_that_settles_it(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        _read(profile)
+        identity = journal.identity(1)
+        reference = journal.admit(identity)
+        journal.write(identity, started_at=_T0, reference=reference, state="succeeded", indexed=False)
+        asyncio.run(
+            journal.indexer().admitted(_snapshot(identity, started_at=_T0, reference=reference, state="running"))
+        )
+        asyncio.run(
+            journal.indexer().settled(_snapshot(identity, started_at=_T0, reference=reference, state="succeeded"))
+        )
+        listed, reads = _read_counting(profile, limit=5)
+        refused = _read(profile, narrowed=OperationHistoryFilterV1(outcome=OperationTerminalCondition.REFUSED))
+
+    assert _numbers(listed) == [1]
+    assert (reads.scans, reads.loaded) == (0, 1)
+    assert (refused.runs, refused.run_count) == ((), 0)
+
+
+def test_an_indexed_run_whose_record_is_gone_is_passed_over_and_a_damaged_one_is_counted(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        _read(profile)
+        for number in range(1, 5):
+            journal.admitted(number, started_at=_T0 + timedelta(hours=number), state="succeeded")
+        (journal.directory / f"{journal.identity(4).operation_id}.json").unlink()
+        (journal.directory / f"{journal.identity(2).operation_id}.json").write_text("{damaged", encoding="utf-8")
+        first = _read(profile, limit=2)
+
+    assert _numbers(first) == [3, 1]
+    assert first.unreadable_records == 1
+    assert first.next_cursor is None
+
+
+def test_a_run_is_indexed_before_its_record_and_withdrawn_when_the_record_is_not_created(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        _read(profile)
+        root = effective_storage_root()
+        durable = OperationJournalRepository(storage_root=root)
+        leases = OperationLeaseFilesystemRepository(storage_root=root)
+        persistence = DurabilityRoutedOperationPersistence(
+            journal=durable,
+            event_stream=durable,
+            reader=durable,
+            leases=leases,
+            operands=journal.operands,
+            run_index=journal.indexer(),
+        )
+        kept = journal.identity(1)
+        created = _snapshot(kept, started_at=_T0, reference=journal.admit(kept), state="succeeded")
+        asyncio.run(leases.acquire(journal.lease(kept, started_at=_T0), observed_at=_T0))
+        asyncio.run(persistence.create(created, lease=journal.lease(kept, started_at=_T0)))
+        refused = journal.identity(2)
+        # No lease is held for this run, so the journal refuses its record.
+        with pytest.raises(RepositoryError):
+            asyncio.run(
+                persistence.create(
+                    _snapshot(refused, started_at=_T0, reference=journal.admit(refused), state="succeeded"),
+                    lease=journal.lease(refused, started_at=_T0),
+                )
+            )
+        listed, reads = _read_counting(profile, limit=5)
+
+    assert _numbers(listed) == [1]
+    assert listed.run_count == 1
+    assert (reads.scans, reads.loaded) == (0, 1)
 
 
 def _filtered_journal(profile: SupervisedProfile) -> None:

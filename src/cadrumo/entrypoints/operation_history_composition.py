@@ -9,18 +9,23 @@ Core types: :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.Sec
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from functools import cache
 
 from ..adapters.persistence.operations.journal import OperationJournalRepository
+from ..adapters.persistence.operations.run_index import OperationRunIndexRepository, OperationRunIndexStore
 from ..adapters.persistence.operations.secure_references import OperationSecureReferenceRepository
 from ..adapters.persistence.storage.errors import BlobNotFoundError, KeyringUnavailableError, RepositoryError
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
 from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
-from ..application.operation_history.list_operation import OperationHistoryPorts
+from ..application.operation_history.list_operation import (
+    OperationHistoryAdmissions,
+    OperationHistoryPorts,
+    OperationHistoryRecordGap,
+)
 from ..application.operations.models import OperationId
-from ..application.operations.persistence.journal import OperationPersistedSnapshot, OperationRecoveryInventoryDelta
+from ..application.operations.persistence.journal import OperationPersistedSnapshot
 from ..application.operations.provenance import OperationAdmissionProvenance
 from ..application.persistence_errors import PersistenceDegradationError
 from ..core.identity.digest import ContentDigest
@@ -38,7 +43,7 @@ async def _degraded[T](operation: str, read: Awaitable[T]) -> T:
 
 
 def compose_operation_history_ports(bucket_id: str) -> OperationHistoryPorts:
-    """Bind the journal and this exact profile's operand custody, opening the custody only when read."""
+    """Bind the journal and this exact profile's operand custody and run index, opening the custody only when read."""
     journal = OperationJournalRepository(storage_root=effective_storage_root())
 
     @cache
@@ -49,18 +54,35 @@ def compose_operation_history_ports(bucket_id: str) -> OperationHistoryPorts:
         objects_factory=objects, namespace=OPERATION_SECURE_REFERENCE_NAMESPACE
     )
 
-    async def inventory() -> OperationRecoveryInventoryDelta:
-        return await _degraded("operations.history.inventory", journal.inventory_delta(known=frozenset()))
+    async def journal_ids() -> tuple[OperationId, ...]:
+        return await _degraded("operations.history.inventory", journal.operation_ids())
 
-    async def load(operation_id: OperationId) -> OperationPersistedSnapshot:
-        return await _degraded("operations.history.load", journal.load(operation_id))
-
-    async def admission(reference: ContentDigest) -> OperationAdmissionProvenance | None:
-        return await _degraded(
-            "operations.history.admission", operands.resolve_if_held(reference, OperationAdmissionProvenance)
+    async def load_many(
+        operation_ids: Sequence[OperationId],
+    ) -> tuple[OperationPersistedSnapshot | OperationHistoryRecordGap, ...]:
+        return tuple(
+            OperationHistoryRecordGap.ABSENT
+            if loaded is None
+            else OperationHistoryRecordGap.UNREADABLE
+            if isinstance(loaded, RepositoryError)
+            else loaded
+            for loaded in await _degraded("operations.history.load", journal.load_many(operation_ids))
         )
 
-    return OperationHistoryPorts(bucket_id=bucket_id, inventory=inventory, load=load, admission=admission)
+    async def admissions(references: Sequence[ContentDigest]) -> OperationHistoryAdmissions:
+        held, unreadable = await _degraded(
+            "operations.history.admission",
+            operands.resolve_many_if_held(references, OperationAdmissionProvenance),
+        )
+        return OperationHistoryAdmissions(held=held, unreadable=unreadable)
+
+    return OperationHistoryPorts(
+        bucket_id=bucket_id,
+        index=OperationRunIndexRepository(OperationRunIndexStore(objects=objects, bucket_id=bucket_id)),
+        journal_ids=journal_ids,
+        load_many=load_many,
+        admissions=admissions,
+    )
 
 
 __all__ = ["compose_operation_history_ports"]
