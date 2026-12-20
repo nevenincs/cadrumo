@@ -731,7 +731,8 @@ PRIOR_YEAR_ROW_NOTE = "ledger_rows_outside_period"
 def prior_year_purchase() -> Transaction:
     """The purchase behind a default ``register_asset`` element, booked before the year under calculation.
 
-    Its only trace on a return is the ``PRIOR_YEAR_ROW_NOTE`` saying the row falls outside the period.
+    Its only trace on a quarterly return is the ``PRIOR_YEAR_ROW_NOTE`` saying the row falls outside
+    the period; the annual return does not read it, since no invoice links it to the year.
     """
     return machine_acquisition_transaction(
         "hardware_amortizable",

@@ -715,8 +715,15 @@ def test_a_register_owned_row_is_withheld_not_blocked_even_with_no_claim(operati
     assert "register_owned_capital_acquisition" in reasons(resolution)
 
 
-@pytest.mark.parametrize("resolve", [resolve_m100, lambda history, **kwargs: resolve_m130(history, "1T", **kwargs)])
-def test_a_foral_period_leaves_registered_assets_out_with_a_finding_and_refuses_nothing(resolve, operation) -> None:
+# The annual return reads only its year and the rows an invoice links to it, so the
+# prior-year purchase is not read there; the quarter reports it from the dated index.
+@pytest.mark.parametrize(
+    ("resolve", "period_notes"),
+    [(resolve_m100, []), (lambda history, **kwargs: resolve_m130(history, "1T", **kwargs), [PRIOR_YEAR_ROW_NOTE])],
+)
+def test_a_foral_period_leaves_registered_assets_out_with_a_finding_and_refuses_nothing(
+    resolve, period_notes, operation
+) -> None:
     row = prior_year_purchase()
     asset = register_asset("furniture", transaction_id=row.transaction_id)
     claim = register_claim(asset, amount=Decimal("1200.00"))
@@ -739,16 +746,21 @@ def test_a_foral_period_leaves_registered_assets_out_with_a_finding_and_refuses_
     )
     no_register = resolve(ActivityAssetHistory(), profile=profile, operation=operation)
 
-    assert reasons(resolution) == [PRIOR_YEAR_ROW_NOTE, "activity_asset_foral_territory"]
+    assert reasons(resolution) == [*period_notes, "activity_asset_foral_territory"]
     assert "activity_asset_foral_territory" not in GATE_REFUSED_REASONS
-    assert "foral rules" in resolution.diagnostics[1].remedy
+    assert "foral rules" in resolution.diagnostics[-1].remedy
     assert sum(resolution.binding_values.values(), Decimal("0")) == Decimal("0")
     assert resolution.provenance == ()
     assert reasons(no_register) == []
 
 
-@pytest.mark.parametrize("resolve", [resolve_m100, lambda history, **kwargs: resolve_m130(history, "1T", **kwargs)])
-def test_an_unreadable_residence_leaves_registered_assets_out_with_a_finding(resolve, operation) -> None:
+# The annual return reads only its year and the rows an invoice links to it, so the
+# prior-year purchase is not read there; the quarter reports it from the dated index.
+@pytest.mark.parametrize(
+    ("resolve", "period_notes"),
+    [(resolve_m100, []), (lambda history, **kwargs: resolve_m130(history, "1T", **kwargs), [PRIOR_YEAR_ROW_NOTE])],
+)
+def test_an_unreadable_residence_leaves_registered_assets_out_with_a_finding(resolve, period_notes, operation) -> None:
     row = prior_year_purchase()
     asset = register_asset("furniture", transaction_id=row.transaction_id)
     claim = register_claim(asset, amount=Decimal("1200.00"))
@@ -771,7 +783,7 @@ def test_an_unreadable_residence_leaves_registered_assets_out_with_a_finding(res
     )
     no_register = resolve(ActivityAssetHistory(), profile=profile, operation=operation)
 
-    assert reasons(resolution) == [PRIOR_YEAR_ROW_NOTE, "activity_asset_residence_unresolved"]
+    assert reasons(resolution) == [*period_notes, "activity_asset_residence_unresolved"]
     assert "activity_asset_residence_unresolved" not in GATE_REFUSED_REASONS
     assert sum(resolution.binding_values.values(), Decimal("0")) == Decimal("0")
     assert resolution.provenance == ()
