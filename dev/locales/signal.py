@@ -51,8 +51,18 @@ def _optional_catalogue_values(locale_leaves: Mapping[str, Mapping[str, object]]
     return parallel_values
 
 
-def locale_signal(manager: LocaleManager, repository: Path = REPO_ROOT) -> LocaleSignal:
-    """Build the known translation backlog and inventory-integrity findings."""
+def locale_signal(
+    manager: LocaleManager,
+    repository: Path = REPO_ROOT,
+    *,
+    generated_docs_root: Path | None = None,
+) -> LocaleSignal:
+    """Build the known translation backlog and inventory-integrity findings.
+
+    ``generated_docs_root`` holds a private render of the generated documentation
+    pages (:func:`dev.docs.generated_pages.generated_documentation_pages`); without
+    it they are read from ``repository/docs``.
+    """
     (
         required_keys,
         discovery_findings,
@@ -64,7 +74,9 @@ def locale_signal(manager: LocaleManager, repository: Path = REPO_ROOT) -> Local
     ) = discover_signal_catalogues(manager)
     include_signal_namespace_keys(required_keys, namespace_markers, finite_families, locale_leaves)
     parallel_values = _optional_catalogue_values(locale_leaves)
-    parallel_inventory, parallel_findings = parallel_localization_inventory(repository, spelling_values=parallel_values)
+    parallel_inventory, parallel_findings = parallel_localization_inventory(
+        repository, spelling_values=parallel_values, generated_docs_root=generated_docs_root
+    )
     spelling, spelling_inventory, spelling_findings = spellcheck_catalogues(
         required_keys, locale_leaves, repository, additional_values=parallel_values
     )

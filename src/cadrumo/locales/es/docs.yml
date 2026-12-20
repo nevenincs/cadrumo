@@ -266,10 +266,6 @@ docs:
       consolidated_as_of: Consolidado a fecha de
       evidence_tier: Nivel de evidencia
       instrument_kind: Tipo de norma
-      note: Nota del catalogador
-      review_status: Estado de revisión
-      reviewed_at: Fecha de revisión
-      reviewed_by: Revisado por
       title: Ficha del catálogo
   site:
     aria:

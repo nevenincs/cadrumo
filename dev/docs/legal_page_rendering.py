@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from html import escape
 from pathlib import Path
 from typing import Final
@@ -12,8 +11,7 @@ from cadrumo.core.errors.hierarchy import CorpusAnchorResolutionError
 from cadrumo.core.external_constants import OutputLanguage
 from dev.corpus.text import corpus_redaction_marks, resolve_anchored_extracted_unit
 
-from .compile_slots import Rendering, compile_slots_educated, language_text
-from .legal_note_languages import legal_note_language_ranges
+from .compile_slots import Rendering, language_text
 from .legal_reference_models import LegalPage, LegalProvisionRecord, LegalReferenceError
 from .legal_reference_routing import (
     legal_document_slug,
@@ -23,7 +21,7 @@ from .legal_reference_routing import (
     legal_provision_designation,
     legal_reference_target,
 )
-from .locale_chrome import chrome_anchor, docs_chrome, docs_fragment, markup_page, same_wording
+from .locale_chrome import chrome_anchor, docs_chrome
 
 _DATE_FIELDS: Final[tuple[str, ...]] = (
     "published_at",
@@ -50,25 +48,6 @@ def _rst_literal(text: str) -> str:
     if "`" in text:
         raise LegalReferenceError(f"catalogue value {text!r} cannot be rendered as an inline literal")
     return f"``{text}``"
-
-
-def rst_provenance_text(text: str, record: LegalProvisionRecord) -> str:
-    """Style only this record's exact source identifiers within reviewer prose."""
-    reference, separator, fragment = record.corpus_ref.partition("#")
-    identifiers = {record.legal_id, record.document_id, record.corpus_ref, reference, Path(reference).name}
-    if separator and fragment:
-        identifiers.update((fragment, "#" + fragment))
-    alternatives = "|".join(
-        re.escape(value) for value in sorted(identifiers, key=lambda value: (-len(value), value)) if value
-    )
-    pattern = re.compile(r"(?<![\w/#.:-])(?:" + alternatives + r")(?![\w/#:-]|\.[\w])")
-    parts: list[str] = []
-    previous = 0
-    for match in pattern.finditer(text):
-        parts.extend((rst_escape(text[previous : match.start()]), _rst_literal(match.group())))
-        previous = match.end()
-    parts.append(rst_escape(text[previous:]))
-    return "".join(parts)
 
 
 def _rst_heading(text: str, underline: str) -> str:
@@ -157,21 +136,17 @@ def _official_wording_block(record: LegalProvisionRecord, language: OutputLangua
     ]
 
 
-def _catalogue_record_block(
-    record: LegalProvisionRecord,
-    language: OutputLanguage,
-    repo_root: Path,
-    source_cache: dict[Path, str | None],
-) -> list[str]:
-    """The demoted provenance panel: the identifiers and the review trail.
+def _catalogue_record_block(record: LegalProvisionRecord, language: OutputLanguage) -> list[str]:
+    """The demoted provenance panel: the catalogue identifiers of the provision.
 
-    Keep the identifiers, review trail, and mixed-language note after the
-    provision text so they remain provenance rather than its summary.
+    Keep them after the provision text so they remain provenance rather than its
+    summary. The catalogue's notes and review state are authoring commentary and
+    workflow, not something the reader is told, so they stay in the registry and
+    never render.
     """
     fields = _catalogue_record_fields(record, language)
-    note = catalogue_note_projection(record, language, repo_root, source_cache)
     title = docs_chrome("docs.legal.record.title", language)
-    return [".. container:: cadrumo-legal-record", "", f"   {title}", "", *(f"   {line}" for line in fields), *note]
+    return [".. container:: cadrumo-legal-record", "", f"   {title}", "", *(f"   {line}" for line in fields)]
 
 
 def _catalogue_record_fields(record: LegalProvisionRecord, language: OutputLanguage) -> list[str]:
@@ -193,117 +168,7 @@ def _catalogue_record_fields(record: LegalProvisionRecord, language: OutputLangu
             f":{docs_chrome('docs.legal.record.consolidated_as_of', language)}: "
             f"{record.consolidated_as_of.isoformat()}",
         )
-    if record.review_status is not None:
-        fields.append(
-            f":{docs_chrome('docs.legal.record.review_status', language)}: {_rst_literal(record.review_status)}",
-        )
-    if record.reviewed_at is not None:
-        fields.append(f":{docs_chrome('docs.legal.record.reviewed_at', language)}: {record.reviewed_at.isoformat()}")
-    if record.reviewed_by is not None:
-        label = docs_chrome("docs.legal.record.reviewed_by", language)
-        # The reviewer's note carries inline literals the provenance styling
-        # adds, so the one compile renders it as markup on its own page.
-        with markup_page(legal_page_relpath(record.document_id).with_suffix("").as_posix()):
-            reviewer = same_wording(
-                record.reviewed_by, language, as_source=lambda text: rst_provenance_text(text, record)
-            )
-        fields.append(f":{label}: {reviewer}")
     return fields
-
-
-def catalogue_note_projection(
-    record: LegalProvisionRecord,
-    language: OutputLanguage,
-    repo_root: Path,
-    source_cache: dict[Path, str | None],
-) -> list[str]:
-    """Render the note with verified language ranges or the established RST path."""
-    if record.notes is None:
-        return []
-    explicit = legal_note_language_ranges(record.notes, record.notes_language_spans)
-    verified = _verified_note_spans(record, repo_root, source_cache)
-    # Explicit reviewed language wins, including an English annotation over
-    # wording that happens to occur in a Spanish source. Untagged prose keeps
-    # the page language; source verification alone never expands a quote.
-    note_spans = tuple(
-        sorted(
-            (
-                *explicit,
-                *(
-                    (start, end, "es")
-                    for start, end in verified
-                    if all(end <= left or start >= right for left, right, _language in explicit)
-                ),
-            )
-        )
-    )
-    if explicit and not _supports_inline_note_markup(record.notes):
-        raise LegalReferenceError(f"legal entry {record.legal_id!r}: annotated note requires plain inline text")
-    if note_spans and _supports_inline_note_markup(record.notes):
-        return _catalogue_note_html(record.notes, note_spans, language)
-    else:
-        note = [
-            "   "
-            + f":{docs_chrome('docs.legal.record.note', language)}: "
-            + same_wording(record.notes, language, as_source=rst_escape),
-        ]
-    return note
-
-
-def _catalogue_note_html(note: str, spans: tuple[tuple[int, int, str], ...], language: OutputLanguage) -> list[str]:
-    """Render verified quote ranges as language-marked HTML text runs."""
-    label = escape(docs_chrome("docs.legal.record.note", language))
-    if "'" in note or '"' in note:
-        body = docs_fragment(lambda page_language: _catalogue_note_body(note, spans, page_language), language)
-    else:
-        body = _catalogue_note_body(note, spans, language)
-    return [
-        "",
-        "   .. raw:: html",
-        "",
-        '      <dl class="field-list simple">',
-        f"        <dt>{label}:</dt>",
-        f"        <dd><p><!--cadrumo-legal-note-->{body}</p></dd>",
-        "      </dl>",
-    ]
-
-
-def _catalogue_note_body(note: str, spans: tuple[tuple[int, int, str], ...], language: OutputLanguage) -> str:
-    """Keep page-language typography while applying exact source ranges."""
-    if "'" in note or '"' in note:
-        note = compile_slots_educated(note, language.value)
-    pieces: list[str] = []
-    cursor = 0
-    for start, end, span_language in spans:
-        pieces.append(escape(note[cursor:start]))
-        pieces.append(f'<span lang="{span_language}">{escape(note[start:end])}</span>')
-        cursor = end
-    pieces.append(escape(note[cursor:]))
-    return "".join(pieces)
-
-
-def _supports_inline_note_markup(note: str | None) -> bool:
-    """Admit plain text only when typography preserves every annotated offset."""
-    if note is None or any(char in note for char in "\r\n<>"):
-        return False
-    folded = note.casefold()
-    if any(token in folded for token in ("http://", "https://", "www.", "mailto:", "ftp://")):
-        return False
-    return not any(token in note for token in ("--", "...")) and _all_quote_offsets_preserved(note)
-
-
-def _all_quote_offsets_preserved(note: str) -> bool:
-    if "'" not in note and '"' not in note:
-        return True
-    return all(_quote_offsets_preserved(note, language) for language in OutputLanguage)
-
-
-def _quote_offsets_preserved(note: str, language: OutputLanguage) -> bool:
-    """Allow typography only when it changes one quote to one character in place."""
-    educated = compile_slots_educated(note, language.value)
-    return len(educated) == len(note) and all(
-        original == rendered or original in "'\"" for original, rendered in zip(note, educated, strict=True)
-    )
 
 
 _DATA_ROOT = Path("src") / "cadrumo" / "_data"
@@ -379,95 +244,6 @@ def _anchored_xml_wording_source(target: Path, anchor: str, repo_root: Path) -> 
     return f"{unit.title}\n\n{unit.text}" if unit.title is not None and unit.title != "" else unit.text
 
 
-def _verified_note_spans(
-    record: LegalProvisionRecord,
-    repo_root: Path,
-    source_cache: dict[Path, str | None],
-) -> tuple[tuple[int, int], ...]:
-    """Return unambiguous note ranges grounded by this row's exact source."""
-    if record.notes is None or not record.notes or not record.required_text:
-        return ()
-    source = _source_text_for_record(record, repo_root, source_cache)
-    if source is None:
-        return ()
-    candidates = _grounded_note_matches(record.notes, record.required_text, source)
-    return _non_overlapping_spans(candidates)
-
-
-def _source_text_for_record(
-    record: LegalProvisionRecord,
-    repo_root: Path,
-    source_cache: dict[Path, str | None],
-) -> str | None:
-    """Read one safe corpus source at most once per generation pass."""
-    reference = record.corpus_ref.split("#", 1)[0]
-    if reference.startswith(_CORPUS_PREFIX):
-        reference = reference[len(_CORPUS_PREFIX) :]
-    relative = Path(reference)
-    if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
-        return None
-    corpus_root = (repo_root / _DATA_ROOT).resolve()
-    target = (corpus_root / relative).resolve()
-    if not target.is_relative_to(corpus_root):
-        return None
-    extracted = target.with_name(target.name + ".extracted.md")
-    source_path = extracted if extracted.is_file() else target
-    if not source_path.resolve().is_relative_to(corpus_root):
-        return None
-    source_path = source_path.resolve()
-    if source_path in source_cache:
-        return source_cache[source_path]
-    try:
-        source = source_path.read_text(encoding="utf-8")
-    except OSError:
-        source_cache[source_path] = None
-        return None
-    source_cache[source_path] = source
-    return source
-
-
-def _grounded_note_matches(
-    note: str,
-    required_text: tuple[str, ...],
-    source: str,
-) -> list[tuple[int, int]]:
-    """Find exact, unique note occurrences that are present in the source."""
-    matches: list[tuple[int, int]] = []
-    for quote in dict.fromkeys(required_text):
-        if quote and quote in source:
-            span = _unique_note_match(note, quote)
-            if span is not None:
-                matches.append(span)
-    return matches
-
-
-def _unique_note_match(note: str, quote: str) -> tuple[int, int] | None:
-    """Return one exact note occurrence, refusing repeated and empty phrases."""
-    if not quote:
-        return None
-    start = note.find(quote)
-    if start < 0 or note.find(quote, start + 1) >= 0:
-        return None
-    return start, start + len(quote)
-
-
-def _non_overlapping_spans(spans: list[tuple[int, int]]) -> tuple[tuple[int, int], ...]:
-    """Return candidates with no overlap against any other quote candidate."""
-    ordered = sorted(set(spans))
-    conflicting: set[tuple[int, int]] = set()
-    furthest_end = -1
-    furthest_span: tuple[int, int] | None = None
-    for span in ordered:
-        start, end = span
-        if start < furthest_end and furthest_span is not None:
-            conflicting.add(span)
-            conflicting.add(furthest_span)
-        if end > furthest_end:
-            furthest_end = end
-            furthest_span = span
-    return tuple(span for span in ordered if span not in conflicting)
-
-
 def _headings_by_id(records: tuple[LegalProvisionRecord, ...], instrument: str) -> dict[str, str]:
     """Resolve one unique reader-facing heading per provision on a page.
 
@@ -510,7 +286,6 @@ def _render_entry(
     heading: str,
     language: OutputLanguage,
     repo_root: Path,
-    source_cache: dict[Path, str | None],
 ) -> tuple[str, str | None, str]:
     """Render one provision: what it says first, where it came from last."""
     anchor = legal_provision_anchor(
@@ -550,7 +325,7 @@ def _render_entry(
             "",
         ],
     )
-    lines.extend(_catalogue_record_block(record, language, repo_root, source_cache))
+    lines.extend(_catalogue_record_block(record, language))
     lines.append("")
     return "\n".join(lines), anchor, record.permalink
 
@@ -560,7 +335,6 @@ def render_document_page(
     records: tuple[LegalProvisionRecord, ...],
     language: OutputLanguage,
     repo_root: Path,
-    source_cache: dict[Path, str | None],
 ) -> LegalPage:
     header = (
         "..\n"
@@ -579,7 +353,7 @@ def render_document_page(
     seen_anchors: dict[str, str] = {}
     headings = _headings_by_id(records, instrument)
     for record in records:
-        entry, anchor, permalink = _render_entry(record, headings[record.legal_id], language, repo_root, source_cache)
+        entry, anchor, permalink = _render_entry(record, headings[record.legal_id], language, repo_root)
         if anchor is not None:
             previous = seen_anchors.get(anchor)
             if previous is not None:

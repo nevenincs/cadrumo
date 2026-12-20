@@ -193,10 +193,6 @@
 "docs.legal.record.consolidated_as_of": "Consolidated as of",
 "docs.legal.record.evidence_tier": "Evidence tier",
 "docs.legal.record.instrument_kind": "Kind of instrument",
-"docs.legal.record.note": "Cataloguer's note",
-"docs.legal.record.review_status": "Review status",
-"docs.legal.record.reviewed_at": "Date reviewed",
-"docs.legal.record.reviewed_by": "Reviewed by",
 "docs.legal.record.title": "Catalogue record",
 "docs.site.aria.breadcrumb": "Breadcrumb",
 "docs.site.aria.broadcast_links": "Broadcast links",
@@ -294,5 +290,5 @@
 "docs.terminology.cli.term_status": "Term status when the field is `term`."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3596ca0fd93aba3ed11d8c394c256a56a0cfb5fc39944ec161a979e5296561a5"
+"source_sha256": "5ae33db09a57be1f428c77c3ca432437513cd4beb72b55b59fdf90025561ec75"
 }

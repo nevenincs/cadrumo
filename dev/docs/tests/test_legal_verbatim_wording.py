@@ -81,7 +81,7 @@ def test_only_exact_anchored_wording_is_excluded_and_visible_output_is_unchanged
     assert findings == []
     assert any(_UNVERIFIED in text for text in values["es"].values())
     assert all(_OFFICIAL not in text for text in values["es"].values())
-    assert any("misspeling" in text for text in values["en"].values())
+    assert all("misspeling" not in text for locale in values.values() for text in locale.values())
 
     without_marker = "\n".join(line for line in rst.split("\n") if not line.startswith(".. cadrumo-legal-verbatim:"))
     rendered = BeautifulSoup(publish_parts(rst, writer_name="html5")["html_body"], "html.parser")

@@ -21,11 +21,15 @@ def verified_legal_wording_prose(
     path: Path,
     repository: Path,
     records_for_audit: Callable[[], Mapping[str, LegalProvisionRecord]] | None = None,
+    *,
+    docs_root: Path | None = None,
 ) -> dict[int, str]:
     """Retain unverified wording from authenticated generated quote blocks.
 
     A marker is not authority: its row, placement, rendered text and exact
     anchored corpus proof are independently checked against the catalogue.
+    ``docs_root`` is the tree holding ``path``, the repository's ``docs/`` by
+    default.
     """
     lines = path.read_text(encoding=UTF_8).splitlines()
     markers = [
@@ -45,7 +49,9 @@ def verified_legal_wording_prose(
     result: dict[int, str] = {}
     seen: set[str] = set()
     for index, marker in markers:
-        record, indices = _verified_wording_marker(marker, path, repository, records, seen)
+        record, indices = _verified_wording_marker(
+            marker, path, repository, docs_root if docs_root is not None else repository / "docs", records, seen
+        )
         _require_wording_anchor(lines, index, record)
         _require_wording_block(lines, index, record)
         result[index + 7] = _unchecked_wording(record, indices)
@@ -59,6 +65,7 @@ def _verified_wording_marker(
     marker: str,
     path: Path,
     repository: Path,
+    docs_root: Path,
     records: Mapping[str, LegalProvisionRecord],
     seen: set[str],
 ) -> tuple[LegalProvisionRecord, tuple[int, ...]]:
@@ -68,7 +75,7 @@ def _verified_wording_marker(
 
     legal_id = _wording_marker_id(marker, records, seen)
     record = records[legal_id]
-    if path.relative_to(repository / "docs") != legal_page_relpath(record.document_id):
+    if path.relative_to(docs_root) != legal_page_relpath(record.document_id):
         raise ValueError("legal verbatim marker names a different document")
     indices = verified_legal_wording_indices(record, repository)
     expected = _LEGAL_VERBATIM_PREFIX + json.dumps({"legal_id": legal_id, "verified": indices}, ensure_ascii=False)

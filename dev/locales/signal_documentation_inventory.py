@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import html
-import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from functools import cache
@@ -24,7 +22,6 @@ from .signal_documentation_counts import docs_extraction_finding, documentation_
 from .signal_documentation_templates import inventory_documentation_manifest
 from .signal_echo_classification import load_platform_identity_terms
 from .signal_legal_verbatim import verified_legal_wording_prose
-from .signal_tokens import filtered_translation_text
 
 
 def observed_documentation_catalogue_files(
@@ -62,8 +59,10 @@ def inventory_generated_document_sources(
     findings: list[dict[str, object]],
     spelling_values: dict[str, dict[str, str]] | None,
 ) -> None:
-    """Inventory generated document sources."""
-    generated_roots = (docs_root / "cli", docs_root / "_generated")
+    """Inventory the generated pages under ``docs_root``, which may be a private render."""
+    from dev.docs.generated_pages import GENERATED_PAGE_ROOTS
+
+    generated_roots = tuple(docs_root / root for root in GENERATED_PAGE_ROOTS)
     generated_pages = sorted(
         path
         for root in generated_roots
@@ -80,7 +79,13 @@ def inventory_generated_document_sources(
 
     for path in generated_pages:
         inventory_generated_document_file(
-            path, repository, counts, findings, spelling_values, records_for_audit=records_for_audit
+            path,
+            repository,
+            counts,
+            findings,
+            spelling_values,
+            records_for_audit=records_for_audit,
+            docs_root=docs_root,
         )
 
 
@@ -141,8 +146,14 @@ def documentation_source_inventory(
     catalogue_obsolete: Mapping[tuple[str, str], set[str]] | None = None,
     catalogue_translations: Mapping[tuple[str, str], Mapping[str, tuple[str, ...]]] | None = None,
     spelling_values: dict[str, dict[str, str]] | None = None,
+    generated_docs_root: Path | None = None,
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
     """Validate cached source extraction and compare it with every PO.
+
+    The generated pages are read from ``generated_docs_root``, a private render
+    (:func:`dev.docs.generated_pages.generated_documentation_pages`), because a
+    build never leaves them in the checkout; without it they are read from the
+    repository's own ``docs/``, which is how a fixture tree supplies them.
 
     The committed catalogues are not a source authority: a newly authored
     paragraph is absent from every PO until gettext extraction is rerun.  This
@@ -197,7 +208,13 @@ def documentation_source_inventory(
             }
         )
         return documentation_counts(counts), findings
-    inventory_generated_document_sources(docs_root, repository, counts, findings, spelling_values)
+    inventory_generated_document_sources(
+        generated_docs_root if generated_docs_root is not None else docs_root,
+        repository,
+        counts,
+        findings,
+        spelling_values,
+    )
     extracted = pot_root(docs_root)
     inventory_documentation_catalogue_files(pages, catalogue_files, counts, findings)
     try:
@@ -237,13 +254,21 @@ def inventory_generated_document_file(
     spelling_values: dict[str, dict[str, str]] | None,
     *,
     records_for_audit: Callable[[], Mapping[str, LegalProvisionRecord]] | None = None,
+    docs_root: Path | None = None,
 ) -> None:
-    """Inventory generated document file."""
+    """Inventory one generated page under the ``docs/`` path it is served from.
+
+    ``docs_root`` is the tree holding the page, the repository's ``docs/`` by
+    default; findings and spelling keys name the page as ``docs/<relative>``
+    either way.
+    """
+    docs_root = docs_root if docs_root is not None else repository / "docs"
+    relative = (Path("docs") / path.relative_to(docs_root)).as_posix()
     try:
         prose = visible_document_prose(path)
         links = legal_citation_link_language_prose(path, prose)
         citations = legal_citation_language_prose(path, prose) + links
-        wording = verified_legal_wording_prose(path, repository, records_for_audit)
+        wording = verified_legal_wording_prose(path, repository, records_for_audit, docs_root=docs_root)
     except Exception as exc:  # Parsing is part of the measured docs surface.
         counts["docs_generated_source_failures"] += 1
         findings.append(
@@ -251,7 +276,7 @@ def inventory_generated_document_file(
                 "classification": "blocking",
                 "kind": "docs_generated_source_unreadable",
                 "domain": "docs",
-                "path": path.relative_to(repository).as_posix(),
+                "path": relative,
                 "error_type": type(exc).__name__,
                 "detail": str(exc),
                 "next_action": "repair the generated user document, then rerun check-locales",
@@ -267,24 +292,21 @@ def inventory_generated_document_file(
             for line, language, text in embedded_document_language_prose(path)
             if line not in wording or wording[line]
         )
-        + _legal_note_untagged_prose(path)
         + citations
     )
     counts["docs_generated_prose_cells"] += len(prose) + len(embedded)
     if spelling_values is not None:
-        _enroll_generated_document_prose(path, repository, prose, embedded, links, spelling_values)
+        _enroll_generated_document_prose(relative, prose, embedded, links, spelling_values)
 
 
 def _enroll_generated_document_prose(
-    path: Path,
-    repository: Path,
+    relative: str,
     prose: tuple[tuple[int, str], ...],
     embedded: tuple[tuple[int, str, str], ...],
     links: tuple[tuple[int, str, str], ...],
     spelling_values: dict[str, dict[str, str]],
 ) -> None:
     """Enroll ordinary and language-owned generated prose under their source lines."""
-    relative = path.relative_to(repository).as_posix()
     link_chrome_lines = {line for line, language, _text in links if language == "en"}
     for line, text in prose:
         spelling_values.setdefault("en", {})[f"parallel:{relative}:line[{line}]"] = text
@@ -292,34 +314,3 @@ def _enroll_generated_document_prose(
         suffix = ":legal-link-chrome" if language == "en" and line in link_chrome_lines else ""
         key = f"parallel:{relative}:line[{line}]:lang[{language}]{suffix}"
         spelling_values.setdefault(language, {})[key] = text
-
-
-_LEGAL_NOTE_BODY = re.compile(
-    r"<!--cadrumo-legal-note-->(?P<body>.*?)</p></dd>",
-    re.DOTALL,
-)
-_LEGAL_NOTE_LANGUAGE_SPAN = re.compile(
-    r'<span\b[^>]*\blang\s*=\s*["\'][A-Za-z]{2}(?:-[^"\']*)?["\'][^>]*>.*?</span>',
-    re.DOTALL | re.IGNORECASE,
-)
-_HTML_TAG = re.compile(r"</?[^>]+>")
-
-
-def _legal_note_untagged_prose(path: Path) -> tuple[tuple[int, str, str], ...]:
-    """Keep untagged mixed-note text in the English spelling inventory.
-
-    The exact Spanish quote spans are separately read by
-    :func:`embedded_document_language_prose`. The generated legal-note raw
-    block is invisible to the RST prose parser, so inventory its remaining
-    text explicitly instead of exempting the whole note.
-    """
-    source = path.read_text(encoding="utf-8")
-    found: list[tuple[int, str, str]] = []
-    for match in _LEGAL_NOTE_BODY.finditer(source):
-        untagged = _LEGAL_NOTE_LANGUAGE_SPAN.sub(" ", match.group("body"))
-        visible = _HTML_TAG.sub(" ", untagged)
-        text = filtered_translation_text(html.unescape(visible))[0].strip()
-        if text:
-            line = source.count("\n", 0, match.start()) + 1
-            found.append((line, "en", text))
-    return tuple(found)

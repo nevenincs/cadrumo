@@ -256,10 +256,6 @@ docs:
       consolidated_as_of: Consolidated as of
       evidence_tier: Evidence tier
       instrument_kind: Kind of instrument
-      note: Cataloguer's note
-      review_status: Review status
-      reviewed_at: Date reviewed
-      reviewed_by: Reviewed by
       title: Catalogue record
   site:
     aria:

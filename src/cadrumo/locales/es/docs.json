@@ -193,10 +193,6 @@
 "docs.legal.record.consolidated_as_of": "Consolidado a fecha de",
 "docs.legal.record.evidence_tier": "Nivel de evidencia",
 "docs.legal.record.instrument_kind": "Tipo de norma",
-"docs.legal.record.note": "Nota del catalogador",
-"docs.legal.record.review_status": "Estado de revisión",
-"docs.legal.record.reviewed_at": "Fecha de revisión",
-"docs.legal.record.reviewed_by": "Revisado por",
 "docs.legal.record.title": "Ficha del catálogo",
 "docs.site.aria.breadcrumb": "Ruta de navegación",
 "docs.site.aria.broadcast_links": "Enlaces del aviso",
@@ -294,5 +290,5 @@
 "docs.terminology.cli.term_status": "Estado del término cuando el campo es `term`."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a76d21b5fdb7510c90135bea2ad4ba3d6867066346373b9ba6809595c92c2dc0"
+"source_sha256": "db7a9c0e7e4a03c9f4ab850a890fa756a8ce5fc8ab460e3190329f6a059f9187"
 }
