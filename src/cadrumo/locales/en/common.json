@@ -5633,7 +5633,7 @@
 "mcp.notice.person_act_remedy": "Only the signed-in person can do this, in the Cadrumo desktop app: entering or changing credentials and secrets, managing who can reach this profile, acting in the live AEAT Sede, picking files in the desktop, writing the profile archive and finishing the profile. Ask the person to do it there, and never ask for a password, a key or any other secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo could not authorize this tool connection within its parent session. This does not mean the person is signed out. Ask them to restart the agent; if it persists, check Cadrumo's logs. Do not ask for credentials.",
 "mcp.notice.profile_changed_remedy": "The person is now signed in to another profile than the one this agent session served, so this session is over and nothing of either profile is reachable through it. Ask the person to start a new agent session in Cadrumo",
-"mcp.notice.result_kept_briefly": "this read's result is kept only for a short while after it settles: read it from this reply, or again with result by its operation_id soon after; later, run the read again, which changes nothing",
+"mcp.notice.result_kept_briefly": "this read's result is kept only for a short while after it settles: read it from this reply, or again with `result` by its operation_id soon after; later, run the read again, which changes nothing",
 "mcp.notice.result_no_longer_held": "This operation is not held: either it is unknown here, or it was a read whose result is kept only for a short while after it settles and has since been forgotten; run the read again to see it, which changes nothing",
 "mcp.notice.settling": "The operation is settling and its outcome is not known yet. Do not submit it again: observe it again until it is terminal, then read it with result.",
 "mcp.notice.sign_in_remedy": "Nobody is signed in to Cadrumo for this profile, and no key the person configured admits this server. Ask the person to sign in to Cadrumo, then call again. You cannot sign in, and you never ask for a password, a key or any other secret",
@@ -6200,7 +6200,7 @@
 "operation.definition.ledger.invoice.add.description": "Add an invoice to your records by hand.",
 "operation.definition.ledger.invoice.add.name": "Add an invoice",
 "operation.definition.ledger.invoice.add.request.field.declared_fx_rate.description": "Euros per one unit of the invoice's currency, as you state it, for example the rate the invoice prints. Left out, the rate is the European Central Bank euro reference rate for the devengo date (the operation date, else the issue date), or the last one published before it: the official rate LIVA art. 79.Once applies. The reply's fx_rate, fx_rate_date and fx_rate_source (ecb_reference or operator_declared) state the rate used.",
-"operation.definition.ledger.invoice.add.request.field.iva_category.description": "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary member of this operation's describe reply.",
+"operation.definition.ledger.invoice.add.request.field.iva_category.description": "The IVA category of the invoice. The accepted values are listed in the `payload_vocabulary` member of this operation's `describe` reply.",
 "operation.definition.ledger.invoice.add.request.field.retention_rate.description": "The IRPF retención as a fraction of the base, not a percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount stated with it, and retention_amount equals the base times this fraction within one cent.",
 "operation.definition.ledger.invoice.add.request.model.IntracomOperationType.summary": "Modelo 349 operation-key letters carried by invoice records.",
 "operation.definition.ledger.invoice.add.request.model.InvoiceAddBusinessPremisesLease.summary": "Strict invoice-add transport; domain owns normalization and invariants.",
@@ -6212,7 +6212,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Attach a document to an invoice",
 "operation.definition.ledger.invoice.detach_document.description": "Stop recording a kept document as an invoice's source. The document stays stored and can be attached to another invoice.",
 "operation.definition.ledger.invoice.detach_document.name": "Remove a document from an invoice",
-"operation.definition.ledger.invoice.duplicate.description": "Report a stored invoice the document may already be: a possible duplicate, not proof. Basis number is the same number; basis party_day_total is the same party, day and total where the document or the stored invoice states no number, and matched_invoice_number is the stored number. Two different numbers of one issuer are two invoices and match nothing.",
+"operation.definition.ledger.invoice.duplicate.description": "Report a stored invoice the document may already be: a possible duplicate, not proof. Basis `number` is the same number; basis `party_day_total` is the same party, day and total where the document or the stored invoice states no number, and `matched_invoice_number` is the stored number. Two different numbers of one issuer are two invoices and match nothing.",
 "operation.definition.ledger.invoice.duplicate.name": "Look for a duplicate invoice",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Whether the autónomo issued the invoice (``ISSUED``, a sale) or received it (``RECEIVED``, a purchase).",
 "operation.definition.ledger.invoice.import-stream.description": "Preview a protected XLSX workbook for the authenticated profile or apply it using the preview SHA-256.",
@@ -6240,7 +6240,7 @@
 "operation.definition.ledger.invoice.preview.description": "Show the figures of a draft invoice before saving it.",
 "operation.definition.ledger.invoice.preview.name": "Preview an invoice",
 "operation.definition.ledger.invoice.preview.request.field.declared_fx_rate.description": "Euros per one unit of the invoice's currency, as you state it, for example the rate the invoice prints. Left out, the rate is the European Central Bank euro reference rate for the devengo date (the operation date, else the issue date), or the last one published before it: the official rate LIVA art. 79.Once applies. The reply's fx_conversion states the rate used, its date and its source (ecb_reference or operator_declared).",
-"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary member of this operation's describe reply.",
+"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "The IVA category of the invoice. The accepted values are listed in the `payload_vocabulary` member of this operation's `describe` reply.",
 "operation.definition.ledger.invoice.preview.request.field.retention_rate.description": "The IRPF retención as a fraction of the base, not a percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount stated with it, and retention_amount equals the base times this fraction within one cent.",
 "operation.definition.ledger.invoice.preview.request.model.IntracomOperationType.summary": "Modelo 349 operation-key letters carried by invoice records.",
 "operation.definition.ledger.invoice.preview.request.model.InvoiceFiguresPreviewLease.summary": "A draft's premises facts as typed; any length is asked about, and a served finding answers it.",
@@ -7582,7 +7582,7 @@
 "transactions.own_account.fault.field.bank_name": "The foreign bank's name: up to 128 characters.",
 "transactions.own_account.fault.field.closed_on": "The date the account was closed, as yyyy-mm-dd.",
 "transactions.own_account.fault.field.currency": "The currency the account is held in, as its three-letter ISO 4217 code.",
-"transactions.own_account.fault.field.holding": "How you hold the account: titular or cotitular.",
+"transactions.own_account.fault.field.holding": "How you hold the account: as holder or as joint holder.",
 "transactions.own_account.fault.field.iban": "A valid IBAN: the country's own length and a correct mod-97 check.",
 "transactions.own_account.fault.field.label": "The name of the account: up to 128 characters, and not empty.",
 "transactions.own_account.fault.field.opened_on": "The date the account was opened, as yyyy-mm-dd.",
@@ -10959,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "45ab01fd28476546cc93c6c70c7e8bb787647239b087cd9eb90b864056fa6af9"
+"source_sha256": "796d4525be5539e8d5ec51036b3659ddb6419c5fb8ae5ec1e6fe4306944030dd"
 }

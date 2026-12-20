@@ -994,8 +994,8 @@ application:
           de equivalencia.
         iva_total_not_line_sum: The IVA total is not the sum of the line IVA amounts.
         line_amount_negative: A price, a subtotal or an IVA amount cannot be negative.
-          Record a credit note as invoice_class RECTIFICATIVA with positive amounts
-          and rectification_direction minoracion.
+          Record a credit note as `invoice_class` `RECTIFICATIVA` with positive amounts
+          and `rectification_direction` `minoracion`.
         line_iva_mismatch: The stated IVA amount, %{stated}, differs from the subtotal
           times the rate, %{expected}, by more than the %{tolerance} its rounding
           allows.
@@ -1448,11 +1448,10 @@ application:
       evidence_attachment_requires_ids: Attaching a supporting document to your records
         requires purchase evidence or attachment ids.
       evidence_detachment_names_purchase_evidence: '%{evidence_id} is this movement''s
-        purchase invoice evidence, not an attachment, so `aeat app ledger detach`
-        does not separate it. Unlink it with `aeat app ledger evidence release <movement>
-        --disposition detach`, giving the evidence and the modified_at that `aeat
-        app ledger view` shows; then you can attach the right one with `aeat app ledger
-        attach <movement> --purchase-invoice-evidence-id <evidence>`.'
+        purchase invoice evidence, not an attachment, so detaching attachments does
+        not separate it. Release the purchase evidence with the detach disposition,
+        giving the evidence and the last-modified time the movement shows; then you
+        can attach the right purchase invoice evidence to the movement.'
       evidence_detachment_requires_ids: Detaching a supporting document from your
         records requires at least one attachment id.
       evidence_detachment_unknown_attachment: 'The transaction in your records does

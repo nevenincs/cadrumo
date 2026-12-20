@@ -1773,8 +1773,8 @@ errors:
       ugyanabból a verzióból származzon.
     refused_cli_operation_reply_unreadable: A(z) {operation_id} művelet válaszát nem
       sikerült beolvasni, ezért a parancs nem fogadja el.
-    refused_cli_validation_boundary: A parancs bemenete nem ment át az érvényesítésen.
-      Ellenőrizd az argumentumokat, vagy futtasd a `aeat --help` parancsot.
+    refused_cli_validation_boundary: A bemenet nem ment át az érvényesítésen. Ellenőrizd
+      a megadott értékeket, és próbáld újra.
     refused_config_reset_unconfirmed: A konfigurációs visszaállítást nem erősítette
       meg. Futtasd újra a parancsot, megerősítve a műveletet.
     refused_corpus_search_input: A korpuszkeresési kérés nem teljesíthető.

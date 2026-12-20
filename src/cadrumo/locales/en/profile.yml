@@ -203,8 +203,8 @@ profile:
       modelo_111_no_retenciones_periods: Modelo 111 periods with no withholding
       modelo_115_no_relevant_payment_periods: Modelo 115 periods with no relevant
         payment
-      modelo_296_numero_justificante: Receipt number (número de justificante) of the
-        Modelo 296 you are filing (13 digits, the first three 296)
+      modelo_296_numero_justificante: The justificante number of the Modelo 296 you
+        are filing (13 digits, the first three 296)
       pays_capital_income_with_retencion: Pays capital income with withholding
       pays_non_resident_income_with_retencion: Pays income subject to withholding
         to non-residents without a permanent establishment

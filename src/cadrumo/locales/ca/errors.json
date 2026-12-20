@@ -857,7 +857,7 @@
 "errors.refused.refused_cli_non_tty": "Aquesta ordre necessita una entrada interactiva, però l'entrada estàndard està redirigida. Executa-la en una terminal interactiva.",
 "errors.refused.refused_cli_operation_contract_stale": "El servei en segon pla ofereix per a aquesta operació un contracte diferent del que espera aquesta ordre, així que no s'ha enviat res. Actualitza o reinstal·la Cadrumo perquè l'ordre i el servei en segon pla siguin de la mateixa versió.",
 "errors.refused.refused_cli_operation_reply_unreadable": "No s'ha pogut llegir la resposta de l'operació {operation_id}, així que l'ordre no l'accepta.",
-"errors.refused.refused_cli_validation_boundary": "L'entrada de l'ordre no ha superat la validació. Comprova els arguments o executa `aeat --help`.",
+"errors.refused.refused_cli_validation_boundary": "L'entrada no ha superat la validació. Comprova els valors que has indicat i torna-ho a provar.",
 "errors.refused.refused_config_reset_unconfirmed": "El restabliment de la configuració no s'ha confirmat. Torna a executar l'ordre confirmant l'operació.",
 "errors.refused.refused_corpus_search_input": "No s'ha pogut satisfer la sol·licitud de cerca al corpus.",
 "errors.refused.refused_diagnostic_model_invariant": "Refusat: invariant del model de diagnòstic incomplit.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "360b3f04c62d8f3b9231a9541dc32b67a8b7b7125728954db69dbaab14f6506b"
+"source_sha256": "293d97a27db83f183ac0d5052500fd1974772f81719c0aa36712ca4e5ed4725a"
 }

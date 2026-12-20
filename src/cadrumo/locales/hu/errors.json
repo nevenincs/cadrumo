@@ -857,7 +857,7 @@
 "errors.refused.refused_cli_non_tty": "Ez a parancs interaktív bemenetet igényel, de a szabványos bemenet csőbe van irányítva. Futtasd interaktív terminálban.",
 "errors.refused.refused_cli_operation_contract_stale": "A háttérszolgáltatás más szerződést kínál ehhez a művelethez, mint amit ez a parancs vár, ezért semmi sem lett elküldve. Frissítsd vagy telepítsd újra a Cadrumót, hogy a parancs és a háttérszolgáltatás ugyanabból a verzióból származzon.",
 "errors.refused.refused_cli_operation_reply_unreadable": "A(z) {operation_id} művelet válaszát nem sikerült beolvasni, ezért a parancs nem fogadja el.",
-"errors.refused.refused_cli_validation_boundary": "A parancs bemenete nem ment át az érvényesítésen. Ellenőrizd az argumentumokat, vagy futtasd a `aeat --help` parancsot.",
+"errors.refused.refused_cli_validation_boundary": "A bemenet nem ment át az érvényesítésen. Ellenőrizd a megadott értékeket, és próbáld újra.",
 "errors.refused.refused_config_reset_unconfirmed": "A konfigurációs visszaállítást nem erősítette meg. Futtasd újra a parancsot, megerősítve a műveletet.",
 "errors.refused.refused_corpus_search_input": "A korpuszkeresési kérés nem teljesíthető.",
 "errors.refused.refused_diagnostic_model_invariant": "A DiagnosticCheck konstrukciós invariánsa sérült; ellenőrizd, hogy az elmaradás/figyelmeztetés sorokban pontosan az egyik next_action vagy dead_end van-e beállítva, az ok sorokban pedig egyik sem.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "23c821bd63568c01be81cb3c63fee81792dde8604ffdf8f90c85e598021a7981"
+"source_sha256": "6672f5f412bb14e05770365e3134b45604c9c3bd7d55143f145cb6d99eb6ba42"
 }

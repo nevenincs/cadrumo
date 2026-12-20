@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 
-from cadrumo.application.review.filter import LedgerReviewFilterKey
+from cadrumo.application.review.filter import LedgerReviewFilterKey, LedgerReviewStatus
+from cadrumo.application.transactions.diagnostics import LedgerImportDiagnosticKind
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import extract_placeholders
 from cadrumo.core.period import accepted_filing_period_codes
 from cadrumo.domain.calculations.registry.censo_modelos import CensoModeloEventKind
 from cadrumo.domain.modelos.calculation_revision_amendment import M303RectificativaMotive
+from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .signal_command_paths import command_path_pattern, filter_detail_row_examples, registered_operation_id_pattern
 from .signal_syntax import (
@@ -106,6 +108,38 @@ PRORRATA_INPUT_CHOICES_RE = re.compile(
     r"(?<![\w-])(?P<deductible>exclusively_deductible)[^;\r\n]*;[ \t]*"
     r"(?P<nondeductible>exclusively_non_deductible)[^;\r\n]*;[ \t]*(?P<common>common)(?![\w-])"
 )
+# The ledger list and review operations state their selection grammar from
+# these same enums (ledger_filter_grammar in cadrumo.application.review.filter),
+# and every locale keeps the keys and values as wire tokens. Only a cell that
+# states the KEY=VALUE header and every complete value list is that grammar;
+# there the keys and the exact lists are syntax, and the prose between stays
+# visible. A changed, partial or misspelled list leaves the cell untouched.
+LEDGER_FILTER_GRAMMAR_HEADER = "KEY=VALUE"
+LEDGER_FILTER_VALUE_LISTS: tuple[str, ...] = (
+    ", ".join(member.value for member in LedgerReviewStatus),
+    ", ".join(member.value for member in LedgerImportDiagnosticKind),
+    ", ".join(member.value.lower() for member in BusinessClassification),
+    ", ".join(member.value.lower() for member in TransactionDirection),
+)
+_LEDGER_FILTER_GRAMMAR_TOKEN_RE = re.compile(
+    r"(?<![\w-])(?:"
+    + "|".join(
+        re.escape(token)
+        for token in sorted(
+            (*LEDGER_FILTER_VALUE_LISTS, *(key.value for key in LedgerReviewFilterKey)), key=len, reverse=True
+        )
+    )
+    + r")(?![\w-])"
+)
+
+
+def filter_ledger_filter_grammar(value: str) -> tuple[str, int]:
+    """Remove the wire keys and value lists of a complete ledger selection grammar."""
+    if LEDGER_FILTER_GRAMMAR_HEADER not in value or not all(values in value for values in LEDGER_FILTER_VALUE_LISTS):
+        return value, 0
+    return _LEDGER_FILTER_GRAMMAR_TOKEN_RE.subn(" ", value)
+
+
 _RICH_STYLE_SPAN_RE = re.compile(r"\[(?P<style>[A-Za-z][A-Za-z0-9 _-]*)\](?P<body>[^\[\]\r\n]*)\[/\]")
 # A keyboard modifier is syntax; leave the key or the localized mouse action
 # visible. Escape is admitted only alongside its actual interpolated back label.
@@ -245,6 +279,8 @@ def filtered_translation_text(value: str) -> tuple[str, int]:
     text, excluded = filter_detail_row_examples(value)
     text, rich_excluded = filter_rich_styles(text)
     excluded += rich_excluded
+    text, grammar_excluded = filter_ledger_filter_grammar(text)
+    excluded += grammar_excluded
     for pattern, replacement in (
         (TRANSLATION_HTML_TAG_RE, " "),
         (TRANSLATION_MARKDOWN_LINK_RE, visible_link_label),

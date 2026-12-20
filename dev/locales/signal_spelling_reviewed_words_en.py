@@ -481,5 +481,8 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "encodings",
         "subkey",
         "serialiser",
+        # The exchange-difference note says what a collection gap is not:
+        # https://dictionary.cambridge.org/dictionary/english/overpayment
+        "overpayment",
     }
 )

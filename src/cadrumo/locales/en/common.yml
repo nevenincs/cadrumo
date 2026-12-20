@@ -7488,7 +7488,7 @@ mcp:
       profile is reachable through it. Ask the person to start a new agent session
       in Cadrumo
     result_kept_briefly: 'this read''s result is kept only for a short while after
-      it settles: read it from this reply, or again with result by its operation_id
+      it settles: read it from this reply, or again with `result` by its operation_id
       soon after; later, run the read again, which changes nothing'
     result_no_longer_held: 'This operation is not held: either it is unknown here,
       or it was a read whose result is kept only for a short while after it settles
@@ -9319,8 +9319,8 @@ operation:
                   or operator_declared) state the rate used.'
               iva_category:
                 description: The IVA category of the invoice. The accepted values
-                  are listed in the payload_vocabulary member of this operation's
-                  describe reply.
+                  are listed in the `payload_vocabulary` member of this operation's
+                  `describe` reply.
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -9356,9 +9356,9 @@ operation:
           name: Remove a document from an invoice
         duplicate:
           description: 'Report a stored invoice the document may already be: a possible
-            duplicate, not proof. Basis number is the same number; basis party_day_total
+            duplicate, not proof. Basis `number` is the same number; basis `party_day_total`
             is the same party, day and total where the document or the stored invoice
-            states no number, and matched_invoice_number is the stored number. Two
+            states no number, and `matched_invoice_number` is the stored number. Two
             different numbers of one issuer are two invoices and match nothing.'
           name: Look for a duplicate invoice
           request:
@@ -9462,8 +9462,8 @@ operation:
                   source (ecb_reference or operator_declared).'
               iva_category:
                 description: The IVA category of the invoice. The accepted values
-                  are listed in the payload_vocabulary member of this operation's
-                  describe reply.
+                  are listed in the `payload_vocabulary` member of this operation's
+                  `describe` reply.
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -13174,7 +13174,7 @@ transactions:
         closed_on: The date the account was closed, as yyyy-mm-dd.
         currency: The currency the account is held in, as its three-letter ISO 4217
           code.
-        holding: 'How you hold the account: titular or cotitular.'
+        holding: 'How you hold the account: as holder or as joint holder.'
         iban: 'A valid IBAN: the country''s own length and a correct mod-97 check.'
         label: 'The name of the account: up to 128 characters, and not empty.'
         opened_on: The date the account was opened, as yyyy-mm-dd.

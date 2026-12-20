@@ -5633,7 +5633,7 @@
 "mcp.notice.person_act_remedy": "Només la persona que ha iniciat la sessió ho pot fer, a l'aplicació d'escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar qui pot accedir a aquest perfil, actuar a la Sede de l'AEAT en directe, triar fitxers a l'escriptori, escriure l'arxiu del perfil i acabar el perfil. Demana a la persona que ho faci allà, i no demanis mai una contrasenya, una clau ni cap altre secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no ha pogut autoritzar aquesta connexió d'eina dins de la seva sessió principal. Això no vol dir que la persona hagi tancat la sessió. Demana-li que reiniciï l'agent; si persisteix, revisa els registres de Cadrumo. No demanis credencials.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciat ara la sessió en un altre perfil diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana a la persona que iniciï una sessió nova de l'agent a Cadrumo",
-"mcp.notice.result_kept_briefly": "el resultat d'aquesta lectura es desa només un temps breu després d'assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo amb result pel seu operation_id poc després; més tard, torna a executar la lectura, que no canvia res",
+"mcp.notice.result_kept_briefly": "el resultat d'aquesta lectura es desa només un temps breu després d'assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo amb `result` pel seu operation_id poc després; més tard, torna a executar la lectura, que no canvia res",
 "mcp.notice.result_no_longer_held": "Aquesta operació no es conserva: o no es coneix aquí, o era una lectura el resultat de la qual es desa només un temps breu després d'assentar-se i ja s'ha oblidat; torna a executar la lectura per veure'l, que no canvia res",
 "mcp.notice.settling": "L'operació s'està assentant i encara no se'n coneix el resultat. No l'enviïs de nou: torna a usar observe fins que sigui terminal i després llegeix-la amb result.",
 "mcp.notice.sign_in_remedy": "Ningú ha iniciat la sessió a Cadrumo per a aquest perfil, i cap clau que la persona ha configurat admet aquest servidor. Demana a la persona que iniciï la sessió a Cadrumo i torna a cridar. No pots iniciar la sessió, i mai demanes una contrasenya, una clau ni cap altre secret",
@@ -6200,7 +6200,7 @@
 "operation.definition.ledger.invoice.add.description": "Afegeix a mà una factura als teus registres.",
 "operation.definition.ledger.invoice.add.name": "Afegir una factura",
 "operation.definition.ledger.invoice.add.request.field.declared_fx_rate.description": "Euros per cada unitat de la moneda de la factura, tal com l'indiquis, per exemple el tipus que imprimeix la factura. Si l'omets, s'usa el tipus de referència de l'euro del Banc Central Europeu de la data de meritació (la data de l'operació o, si no, la d'expedició), o l'últim publicat abans: el tipus oficial que aplica l'art. 79.Once de la LIVA. Els camps fx_rate, fx_rate_date i fx_rate_source (ecb_reference o operator_declared) de la resposta indiquen el tipus usat.",
-"operation.definition.ledger.invoice.add.request.field.iva_category.description": "La categoria d'IVA de la factura. Els valors acceptats es llisten al membre payload_vocabulary de la resposta de describe d'aquesta operació.",
+"operation.definition.ledger.invoice.add.request.field.iva_category.description": "La categoria d'IVA de la factura. Els valors acceptats es llisten al membre `payload_vocabulary` de la resposta de `describe` d'aquesta operació.",
 "operation.definition.ledger.invoice.add.request.field.retention_rate.description": "La retenció de l'IRPF com a fracció de la base, no com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita que indiquis també retention_amount, i retention_amount és la base multiplicada per aquesta fracció amb una diferència màxima d'un cèntim.",
 "operation.definition.ledger.invoice.add.request.model.IntracomOperationType.summary": "Lletres de clau d'operació del Model 349 que porten els registres de factures.",
 "operation.definition.ledger.invoice.add.request.model.InvoiceAddBusinessPremisesLease.summary": "Transport estricte d'alta de factura; el domini s'encarrega de la normalització i de les invariants.",
@@ -6212,7 +6212,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Adjuntar un document a una factura",
 "operation.definition.ledger.invoice.detach_document.description": "Deixa de registrar un document desat com a origen d'una factura. El document continua desat i el pots adjuntar a una altra factura.",
 "operation.definition.ledger.invoice.detach_document.name": "Treure un document d'una factura",
-"operation.definition.ledger.invoice.duplicate.description": "Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base number és el mateix número; la base party_day_total és la mateixa contrapart, dia i total quan el document o la factura desada no indica número, i matched_invoice_number és el número desat. Dos números diferents d'un mateix emissor són dues factures i no coincideixen.",
+"operation.definition.ledger.invoice.duplicate.description": "Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base `number` és el mateix número; la base `party_day_total` és la mateixa contrapart, dia i total quan el document o la factura desada no indica número, i `matched_invoice_number` és el número desat. Dos números diferents d'un mateix emissor són dues factures i no coincideixen.",
 "operation.definition.ledger.invoice.duplicate.name": "Cercar una factura duplicada",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Si l'autònom va emetre la factura (``ISSUED``, una venda) o la va rebre (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.import-stream.description": "Previsualitza un llibre XLSX protegit per al perfil autenticat o aplica’l amb el SHA-256 de la previsualització.",
@@ -6240,7 +6240,7 @@
 "operation.definition.ledger.invoice.preview.description": "Mostra les xifres d'una factura en esborrany abans de desar-la.",
 "operation.definition.ledger.invoice.preview.name": "Previsualitzar una factura",
 "operation.definition.ledger.invoice.preview.request.field.declared_fx_rate.description": "Euros per cada unitat de la moneda de la factura, tal com l'indiquis, per exemple el tipus que imprimeix la factura. Si l'omets, s'usa el tipus de referència de l'euro del Banc Central Europeu de la data de meritació (la data de l'operació o, si no, la d'expedició), o l'últim publicat abans: el tipus oficial que aplica l'art. 79.Once de la LIVA. El camp fx_conversion de la resposta indica el tipus usat, la seva data i el seu origen (ecb_reference o operator_declared).",
-"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "La categoria d'IVA de la factura. Els valors acceptats es llisten al membre payload_vocabulary de la resposta de describe d'aquesta operació.",
+"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "La categoria d'IVA de la factura. Els valors acceptats es llisten al membre `payload_vocabulary` de la resposta de `describe` d'aquesta operació.",
 "operation.definition.ledger.invoice.preview.request.field.retention_rate.description": "La retenció de l'IRPF com a fracció de la base, no com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita que indiquis també retention_amount, i retention_amount és la base multiplicada per aquesta fracció amb una diferència màxima d'un cèntim.",
 "operation.definition.ledger.invoice.preview.request.model.IntracomOperationType.summary": "Lletres de clau d'operació del Model 349 que porten els registres de factures.",
 "operation.definition.ledger.invoice.preview.request.model.InvoiceFiguresPreviewLease.summary": "Les dades de local d'un esborrany tal com es van escriure; es pregunta per qualsevol durada i una troballa servida ho respon.",
@@ -10959,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2253f03a994585129b4591646d2eafd857dec069f3f712b6aa60fa4a0b2d202a"
+"source_sha256": "1985404f10ed923251d13186920db2c5794209b4a631b3e50c255197f5eee4ed"
 }

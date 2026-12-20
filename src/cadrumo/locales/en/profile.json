@@ -121,7 +121,7 @@
 "profile.keys.withholding.has_employees": "Has employees and pays salaries subject to withholding",
 "profile.keys.withholding.modelo_111_no_retenciones_periods": "Modelo 111 periods with no withholding",
 "profile.keys.withholding.modelo_115_no_relevant_payment_periods": "Modelo 115 periods with no relevant payment",
-"profile.keys.withholding.modelo_296_numero_justificante": "Receipt number (número de justificante) of the Modelo 296 you are filing (13 digits, the first three 296)",
+"profile.keys.withholding.modelo_296_numero_justificante": "The justificante number of the Modelo 296 you are filing (13 digits, the first three 296)",
 "profile.keys.withholding.pays_capital_income_with_retencion": "Pays capital income with withholding",
 "profile.keys.withholding.pays_non_resident_income_with_retencion": "Pays income subject to withholding to non-residents without a permanent establishment",
 "profile.keys.withholding.pays_professionals_with_retencion": "Pays professionals with withholding",
@@ -734,5 +734,5 @@
 "profile.validation.unknown_field": "Unknown field"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3dd17e6a09d02dffa1e10cbe38b921a2d8596bc4deca954531dc7058ac71964d"
+"source_sha256": "5df12dc11e2c82c1209f4ddb2ba4637949080d42f6125b49debd4b2afb9148b7"
 }

@@ -1729,8 +1729,8 @@ errors:
       the same version.
     refused_cli_operation_reply_unreadable: The reply of operation {operation_id}
       could not be read, so the command does not accept it.
-    refused_cli_validation_boundary: The command input failed validation. Check the
-      command's arguments or run `aeat --help`.
+    refused_cli_validation_boundary: The input failed validation. Check the values
+      you gave and try again.
     refused_config_reset_unconfirmed: The configuration reset was not confirmed. Re-run
       the command confirming the operation.
     refused_corpus_search_input: The corpus search request could not be satisfied.

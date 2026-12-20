@@ -857,7 +857,7 @@
 "errors.refused.refused_cli_non_tty": "This command needs interactive input, but standard input is piped. Run it in an interactive terminal.",
 "errors.refused.refused_cli_operation_contract_stale": "The background service offers a different contract for this operation than this command expects, so nothing was sent. Update or reinstall Cadrumo so the command and the background service come from the same version.",
 "errors.refused.refused_cli_operation_reply_unreadable": "The reply of operation {operation_id} could not be read, so the command does not accept it.",
-"errors.refused.refused_cli_validation_boundary": "The command input failed validation. Check the command's arguments or run `aeat --help`.",
+"errors.refused.refused_cli_validation_boundary": "The input failed validation. Check the values you gave and try again.",
 "errors.refused.refused_config_reset_unconfirmed": "The configuration reset was not confirmed. Re-run the command confirming the operation.",
 "errors.refused.refused_corpus_search_input": "The corpus search request could not be satisfied.",
 "errors.refused.refused_diagnostic_model_invariant": "A DiagnosticCheck construction invariant was violated; check that exactly one of next_action or dead_end is set for fail/warn rows, and neither is set for `ok` rows.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d0ea7de02de7e8133e9e8df5a284feebc9ece3d27743c82f0df3492ed134fe91"
+"source_sha256": "5f2c488c3a2e84eabdfa57a54f689beece61d4c9265783753d402f955605ecaf"
 }

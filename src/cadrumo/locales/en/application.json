@@ -432,7 +432,7 @@
 "application.invoices.figures_preview.finding.figure_out_of_range": "A figure is too large to be calculated to the cent.",
 "application.invoices.figures_preview.finding.grand_total_identity": "The total is not the base plus the IVA plus the recargo de equivalencia.",
 "application.invoices.figures_preview.finding.iva_total_not_line_sum": "The IVA total is not the sum of the line IVA amounts.",
-"application.invoices.figures_preview.finding.line_amount_negative": "A price, a subtotal or an IVA amount cannot be negative. Record a credit note as invoice_class RECTIFICATIVA with positive amounts and rectification_direction minoracion.",
+"application.invoices.figures_preview.finding.line_amount_negative": "A price, a subtotal or an IVA amount cannot be negative. Record a credit note as `invoice_class` `RECTIFICATIVA` with positive amounts and `rectification_direction` `minoracion`.",
 "application.invoices.figures_preview.finding.line_iva_mismatch": "The stated IVA amount, %{stated}, differs from the subtotal times the rate, %{expected}, by more than the %{tolerance} its rounding allows.",
 "application.invoices.figures_preview.finding.line_iva_not_zero_for_nonnumeric": "An exempt or not-subject line carries no IVA, but this one states %{stated}.",
 "application.invoices.figures_preview.finding.line_quantity_not_positive": "The quantity must be greater than zero.",
@@ -673,7 +673,7 @@
 "application.ledger.entry_options.withholding_certificate_figure.retencion": "Withholding",
 "application.ledger.entry_options.withholding_certificate_figure.valoracion_especie": "Value in kind",
 "application.ledger.errors.evidence_attachment_requires_ids": "Attaching a supporting document to your records requires purchase evidence or attachment ids.",
-"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} is this movement's purchase invoice evidence, not an attachment, so `aeat app ledger detach` does not separate it. Unlink it with `aeat app ledger evidence release <movement> --disposition detach`, giving the evidence and the modified_at that `aeat app ledger view` shows; then you can attach the right one with `aeat app ledger attach <movement> --purchase-invoice-evidence-id <evidence>`.",
+"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} is this movement's purchase invoice evidence, not an attachment, so detaching attachments does not separate it. Release the purchase evidence with the detach disposition, giving the evidence and the last-modified time the movement shows; then you can attach the right purchase invoice evidence to the movement.",
 "application.ledger.errors.evidence_detachment_requires_ids": "Detaching a supporting document from your records requires at least one attachment id.",
 "application.ledger.errors.evidence_detachment_unknown_attachment": "The transaction in your records does not carry these attachments: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "The euro value %{value_in_eur} does not match the %{currency} amount converted at rate %{fx_rate}, which gives %{expected_value_in_eur}. Correct the euro value or the rate and try again.",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cbcdb7409d296157f10905f89c38f67b584b168775909c0d9910dc294cf64462"
+"source_sha256": "5b283b65f0e6ea93d8bbfead367e78758b17bbda71dfa41b8f8af286f48f8eb8"
 }

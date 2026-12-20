@@ -1895,8 +1895,8 @@ errors:
       pla siguin de la mateixa versió.
     refused_cli_operation_reply_unreadable: No s'ha pogut llegir la resposta de l'operació
       {operation_id}, així que l'ordre no l'accepta.
-    refused_cli_validation_boundary: L'entrada de l'ordre no ha superat la validació.
-      Comprova els arguments o executa `aeat --help`.
+    refused_cli_validation_boundary: L'entrada no ha superat la validació. Comprova
+      els valors que has indicat i torna-ho a provar.
     refused_config_reset_unconfirmed: El restabliment de la configuració no s'ha confirmat.
       Torna a executar l'ordre confirmant l'operació.
     refused_corpus_search_input: No s'ha pogut satisfer la sol·licitud de cerca al

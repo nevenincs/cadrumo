@@ -432,7 +432,7 @@
 "application.invoices.figures_preview.finding.figure_out_of_range": "Una cifra es demasiado grande para calcularla al céntimo.",
 "application.invoices.figures_preview.finding.grand_total_identity": "El total no coincide con la base más el IVA más el recargo.",
 "application.invoices.figures_preview.finding.iva_total_not_line_sum": "El IVA total no coincide con la suma de las cuotas de las líneas.",
-"application.invoices.figures_preview.finding.line_amount_negative": "Un precio, un subtotal o una cuota de IVA no puede ser negativo. Registra un abono como invoice_class RECTIFICATIVA con importes positivos y rectification_direction minoracion.",
+"application.invoices.figures_preview.finding.line_amount_negative": "Un precio, un subtotal o una cuota de IVA no puede ser negativo. Registra un abono como `invoice_class` `RECTIFICATIVA` con importes positivos y `rectification_direction` `minoracion`.",
 "application.invoices.figures_preview.finding.line_iva_mismatch": "La cuota indicada, %{stated}, difiere del subtotal por el tipo, %{expected}, en más de los %{tolerance} que permite su redondeo.",
 "application.invoices.figures_preview.finding.line_iva_not_zero_for_nonnumeric": "Una línea exenta o no sujeta no lleva cuota de IVA, pero esta indica %{stated}.",
 "application.invoices.figures_preview.finding.line_quantity_not_positive": "La cantidad debe ser mayor que cero.",
@@ -673,7 +673,7 @@
 "application.ledger.entry_options.withholding_certificate_figure.retencion": "Retención",
 "application.ledger.entry_options.withholding_certificate_figure.valoracion_especie": "Valoración en especie",
 "application.ledger.errors.evidence_attachment_requires_ids": "Adjuntar un justificante a tus registros requiere evidencia de compra o identificadores de adjunto.",
-"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} es el justificante de factura de compra de este movimiento, no un adjunto, así que `aeat app ledger detach` no lo separa. Desvincúlalo con `aeat app ledger evidence release <movimiento> --disposition detach`, indicando el justificante y el modified_at que muestra `aeat app ledger view`; después puedes adjuntar el correcto con `aeat app ledger attach <movimiento> --purchase-invoice-evidence-id <justificante>`.",
+"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} es el justificante de factura de compra de este movimiento, no un adjunto, así que desvincular adjuntos no lo separa. Libera el justificante de compra con la disposición de desvinculación, indicando el justificante y la hora de última modificación que muestra el movimiento; después puedes adjuntar al movimiento el justificante de factura de compra correcto.",
 "application.ledger.errors.evidence_detachment_requires_ids": "Separar un justificante de tus registros requiere al menos un id de adjunto.",
 "application.ledger.errors.evidence_detachment_unknown_attachment": "La transacción de tus registros no lleva estos adjuntos: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "El valor en euros %{value_in_eur} no coincide con el importe en %{currency} convertido al tipo %{fx_rate}, que da %{expected_value_in_eur}. Corrige el valor en euros o el tipo e inténtalo de nuevo.",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a01f2528ed1b9af9f956972c5ecdcc85cdffe0923550ce9799ae8354309c9cf0"
+"source_sha256": "c383823a3d92c689ec578ce2b2364080dcae921941d2c1d871973c74439be582"
 }

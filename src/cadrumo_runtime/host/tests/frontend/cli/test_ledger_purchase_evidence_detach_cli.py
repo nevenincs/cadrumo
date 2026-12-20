@@ -71,7 +71,7 @@ def _release(transaction: str, disposition: str) -> None:
 
 
 @pytest.mark.parametrize("language", ["es", "en", "ca", "hu"])
-def test_detach_names_the_command_that_unlinks_purchase_evidence(tmp_path: Path, language: str) -> None:
+def test_detach_names_the_release_that_unlinks_purchase_evidence(tmp_path: Path, language: str) -> None:
     with runtime_cli_profile(tmp_path=tmp_path, label="evidence detach") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         receipt = _evidence(tmp_path, "recibo", ("Recibo de pago inventado", "Total 121,00"))
@@ -88,7 +88,7 @@ def test_detach_names_the_command_that_unlinks_purchase_evidence(tmp_path: Path,
         error = json.loads(refused.output)["error"]
         assert error["code"] == "REFUSED_LEDGER_ATTACHMENT_VALIDATION", error
         assert receipt in error["message"], error
-        assert "aeat app ledger evidence release" in error["message"], error
+        assert "aeat" not in error["message"], error
         assert error["message"] == tr(
             "application.ledger.errors.evidence_detachment_names_purchase_evidence",
             locale=language,

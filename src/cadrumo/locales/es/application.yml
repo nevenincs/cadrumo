@@ -1054,8 +1054,8 @@ application:
         iva_total_not_line_sum: El IVA total no coincide con la suma de las cuotas
           de las líneas.
         line_amount_negative: Un precio, un subtotal o una cuota de IVA no puede ser
-          negativo. Registra un abono como invoice_class RECTIFICATIVA con importes
-          positivos y rectification_direction minoracion.
+          negativo. Registra un abono como `invoice_class` `RECTIFICATIVA` con importes
+          positivos y `rectification_direction` `minoracion`.
         line_iva_mismatch: La cuota indicada, %{stated}, difiere del subtotal por
           el tipo, %{expected}, en más de los %{tolerance} que permite su redondeo.
         line_iva_not_zero_for_nonnumeric: Una línea exenta o no sujeta no lleva cuota
@@ -1523,11 +1523,11 @@ application:
       evidence_attachment_requires_ids: Adjuntar un justificante a tus registros requiere
         evidencia de compra o identificadores de adjunto.
       evidence_detachment_names_purchase_evidence: '%{evidence_id} es el justificante
-        de factura de compra de este movimiento, no un adjunto, así que `aeat app
-        ledger detach` no lo separa. Desvincúlalo con `aeat app ledger evidence release
-        <movimiento> --disposition detach`, indicando el justificante y el modified_at
-        que muestra `aeat app ledger view`; después puedes adjuntar el correcto con
-        `aeat app ledger attach <movimiento> --purchase-invoice-evidence-id <justificante>`.'
+        de factura de compra de este movimiento, no un adjunto, así que desvincular
+        adjuntos no lo separa. Libera el justificante de compra con la disposición
+        de desvinculación, indicando el justificante y la hora de última modificación
+        que muestra el movimiento; después puedes adjuntar al movimiento el justificante
+        de factura de compra correcto.'
       evidence_detachment_requires_ids: Separar un justificante de tus registros requiere
         al menos un id de adjunto.
       evidence_detachment_unknown_attachment: 'La transacción de tus registros no

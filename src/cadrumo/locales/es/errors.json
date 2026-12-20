@@ -857,7 +857,7 @@
 "errors.refused.refused_cli_non_tty": "Este comando necesita una entrada interactiva, pero la entrada estándar está redirigida. Ejecútalo en una terminal interactiva.",
 "errors.refused.refused_cli_operation_contract_stale": "El servicio en segundo plano ofrece para esta operación un contrato distinto del que espera este comando, así que no se ha enviado nada. Actualiza o reinstala Cadrumo para que el comando y el servicio en segundo plano sean de la misma versión.",
 "errors.refused.refused_cli_operation_reply_unreadable": "La respuesta de la operación {operation_id} no se ha podido leer, así que el comando no la acepta.",
-"errors.refused.refused_cli_validation_boundary": "La entrada del comando no superó la validación. Comprueba los argumentos o ejecuta `aeat --help`.",
+"errors.refused.refused_cli_validation_boundary": "La entrada no superó la validación. Comprueba los valores que has indicado e inténtalo de nuevo.",
 "errors.refused.refused_config_reset_unconfirmed": "El restablecimiento de la configuración no se confirmó. Vuelve a ejecutar el comando confirmando la operación.",
 "errors.refused.refused_corpus_search_input": "No se pudo satisfacer la solicitud de búsqueda en el corpus.",
 "errors.refused.refused_diagnostic_model_invariant": "Invariante del modelo de diagnóstico incumplida.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d1e38a48b8f7a61583d4c5be0db28cb79ded5c5042d47c82cb31a085d829c1ce"
+"source_sha256": "4327eed4798017ac3803aa0ce1bfb565bc933ade5d3c1a4d8f674d03eeceffe9"
 }

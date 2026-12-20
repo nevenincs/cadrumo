@@ -9562,8 +9562,8 @@ operation:
                   árfolyamot.'
               iva_category:
                 description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
-                  a műveletnek a describe-válaszában a payload_vocabulary tagja sorolja
-                  fel.
+                  a műveletnek a `describe`-válaszában a `payload_vocabulary` tagja
+                  sorolja fel.
               retention_rate:
                 description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
                   nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
@@ -9601,11 +9601,11 @@ operation:
           name: Dokumentum eltávolítása egy számláról
         duplicate:
           description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga
-            a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos
-            számlaszámot jelent; a party_day_total alap ugyanazt a felet, napot és
-            végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs számlaszám,
-            és a matched_invoice_number a tárolt számlaszám. Ugyanazon kibocsátó két
-            eltérő számlaszáma két számla, és nem egyezik.'
+            a dokumentum: lehetséges duplikátum, nem bizonyíték. A `number` alap azonos
+            számlaszámot jelent; a `party_day_total` alap ugyanazt a felet, napot
+            és végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs
+            számlaszám, és a `matched_invoice_number` a tárolt számlaszám. Ugyanazon
+            kibocsátó két eltérő számlaszáma két számla, és nem egyezik.'
           name: Számlaismétlődés keresése
           request:
             model:
@@ -9713,8 +9713,8 @@ operation:
                   vagy operator_declared).'
               iva_category:
                 description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
-                  a műveletnek a describe-válaszában a payload_vocabulary tagja sorolja
-                  fel.
+                  a műveletnek a `describe`-válaszában a `payload_vocabulary` tagja
+                  sorolja fel.
               retention_rate:
                 description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
                   nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
@@ -13557,12 +13557,12 @@ transactions:
         bank_city: 'A külföldi bank városa: legfeljebb 32 karakter.'
         bank_country_code: A külföldi bank országa az ISO 3166-1 kétbetűs kódjával.
         bank_name: 'A külföldi bank neve: legfeljebb 128 karakter.'
-        closed_on: A számla lezárásának dátuma, éééé-hh-nn alakban.
+        closed_on: A számla lezárásának dátuma, ÉÉÉÉ-HH-NN alakban.
         currency: A számla devizája az ISO 4217 hárombetűs kódjával.
-        holding: 'Hogyan birtoklod a számlát: titular vagy cotitular.'
+        holding: 'Hogyan birtoklod a számlát: tulajdonosként vagy társtulajdonosként.'
         iban: 'Érvényes IBAN: az adott ország hossza és helyes mod-97 ellenőrző jegy.'
         label: 'A számla neve: legfeljebb 128 karakter, és nem lehet üres.'
-        opened_on: A számla megnyitásának dátuma, éééé-hh-nn alakban.
+        opened_on: A számla megnyitásának dátuma, ÉÉÉÉ-HH-NN alakban.
         swift_bic: 'SWIFT-BIC az ISO 9362 szerint: 8 vagy 11 karakter.'
         unstated: Ez a mező nem fogadja el a megadott értéket.
       holding_required: 'Saját számla hozzáadásához add meg, hogyan birtoklod: tulajdonosként

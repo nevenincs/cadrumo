@@ -5633,7 +5633,7 @@
 "mcp.notice.person_act_remedy": "Solo la persona que ha iniciado sesión puede hacerlo, en la aplicación de escritorio de Cadrumo: introducir o cambiar credenciales y secretos, gestionar quién puede acceder a este perfil, actuar en la Sede de la AEAT en directo, elegir archivos en el escritorio, escribir el archivo del perfil y terminar el perfil. Pídele a la persona que lo haga allí, y nunca pidas una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no pudo autorizar esta conexión de herramienta dentro de su sesión principal. Esto no significa que la persona haya cerrado sesión. Pídele que reinicie el agente; si persiste, revisa los registros de Cadrumo. No pidas credenciales.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciado sesión ahora en otro perfil distinto del que atendía esta sesión del agente, así que esta sesión ha terminado y no se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele a la persona que inicie una nueva sesión del agente en Cadrumo",
-"mcp.notice.result_kept_briefly": "el resultado de esta lectura se guarda solo un tiempo breve después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con result por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que no cambia nada",
+"mcp.notice.result_kept_briefly": "el resultado de esta lectura se guarda solo un tiempo breve después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con `result` por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que no cambia nada",
 "mcp.notice.result_no_longer_held": "Esta operación no se conserva: o no se conoce aquí, o era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia nada",
 "mcp.notice.settling": "La operación se está asentando y todavía no se conoce su resultado. No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego léela con ``result``.",
 "mcp.notice.sign_in_remedy": "Nadie ha iniciado sesión en Cadrumo para este perfil, y ninguna clave que la persona configuró admite este servidor. Pídele a la persona que inicie sesión en Cadrumo y vuelve a llamar. No puedes iniciar sesión, y nunca pides una contraseña, una clave ni ningún otro secreto",
@@ -6200,7 +6200,7 @@
 "operation.definition.ledger.invoice.add.description": "Añade a mano una factura a tus registros.",
 "operation.definition.ledger.invoice.add.name": "Añadir una factura",
 "operation.definition.ledger.invoice.add.request.field.declared_fx_rate.description": "Euros por cada unidad de la moneda de la factura, según lo indiques, por ejemplo el tipo que imprime la factura. Si lo omites, se usa el tipo de referencia del euro del Banco Central Europeo de la fecha de devengo (la fecha de la operación o, si no, la de expedición), o el último publicado antes de ella: el tipo oficial que aplica el art. 79.Once de la LIVA. Los campos fx_rate, fx_rate_date y fx_rate_source (ecb_reference u operator_declared) de la respuesta indican el tipo usado.",
-"operation.definition.ledger.invoice.add.request.field.iva_category.description": "La categoría de IVA de la factura. Los valores aceptados se listan en el miembro payload_vocabulary de la respuesta de describe de esta operación.",
+"operation.definition.ledger.invoice.add.request.field.iva_category.description": "La categoría de IVA de la factura. Los valores aceptados se listan en el miembro `payload_vocabulary` de la respuesta de `describe` de esta operación.",
 "operation.definition.ledger.invoice.add.request.field.retention_rate.description": "La retención del IRPF como fracción de la base, no como porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques también retention_amount, y retention_amount es la base multiplicada por esta fracción con una diferencia máxima de un céntimo.",
 "operation.definition.ledger.invoice.add.request.model.IntracomOperationType.summary": "Letras de clave de operación del Modelo 349 que llevan los registros de facturas.",
 "operation.definition.ledger.invoice.add.request.model.InvoiceAddBusinessPremisesLease.summary": "Transporte estricto de alta de factura; el dominio se encarga de la normalización y de las invariantes.",
@@ -6212,7 +6212,7 @@
 "operation.definition.ledger.invoice.attach_document.name": "Adjuntar un documento a una factura",
 "operation.definition.ledger.invoice.detach_document.description": "Deja de registrar un documento guardado como origen de una factura. El documento sigue guardado y puedes adjuntarlo a otra factura.",
 "operation.definition.ledger.invoice.detach_document.name": "Quitar un documento de una factura",
-"operation.definition.ledger.invoice.duplicate.description": "Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base number es el mismo número; la base party_day_total es la misma contraparte, día e importe total cuando el documento o la factura guardada no indica número, y matched_invoice_number es el número guardado. Dos números distintos de un mismo emisor son dos facturas y no coinciden.",
+"operation.definition.ledger.invoice.duplicate.description": "Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base `number` es el mismo número; la base `party_day_total` es la misma contraparte, día e importe total cuando el documento o la factura guardada no indica número, y `matched_invoice_number` es el número guardado. Dos números distintos de un mismo emisor son dos facturas y no coinciden.",
 "operation.definition.ledger.invoice.duplicate.name": "Buscar una factura duplicada",
 "operation.definition.ledger.invoice.duplicate.request.model.InvoiceKind.summary": "Si el autónomo emitió la factura (``ISSUED``, una venta) o la recibió (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.import-stream.description": "Previsualiza un libro XLSX protegido para el perfil autenticado o aplícalo con el SHA-256 de la vista previa.",
@@ -6240,7 +6240,7 @@
 "operation.definition.ledger.invoice.preview.description": "Muestra las cifras de una factura en borrador antes de guardarla.",
 "operation.definition.ledger.invoice.preview.name": "Vista previa de una factura",
 "operation.definition.ledger.invoice.preview.request.field.declared_fx_rate.description": "Euros por cada unidad de la moneda de la factura, según lo indiques, por ejemplo el tipo que imprime la factura. Si lo omites, se usa el tipo de referencia del euro del Banco Central Europeo de la fecha de devengo (la fecha de la operación o, si no, la de expedición), o el último publicado antes de ella: el tipo oficial que aplica el art. 79.Once de la LIVA. El campo fx_conversion de la respuesta indica el tipo usado, su fecha y su origen (ecb_reference u operator_declared).",
-"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "La categoría de IVA de la factura. Los valores aceptados se listan en el miembro payload_vocabulary de la respuesta de describe de esta operación.",
+"operation.definition.ledger.invoice.preview.request.field.iva_category.description": "La categoría de IVA de la factura. Los valores aceptados se listan en el miembro `payload_vocabulary` de la respuesta de `describe` de esta operación.",
 "operation.definition.ledger.invoice.preview.request.field.retention_rate.description": "La retención del IRPF como fracción de la base, no como porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques también retention_amount, y retention_amount es la base multiplicada por esta fracción con una diferencia máxima de un céntimo.",
 "operation.definition.ledger.invoice.preview.request.model.IntracomOperationType.summary": "Letras de clave de operación del Modelo 349 que llevan los registros de facturas.",
 "operation.definition.ledger.invoice.preview.request.model.InvoiceFiguresPreviewLease.summary": "Los datos de local de un borrador tal como se escribieron; se pregunta por cualquier duración y un hallazgo servido lo responde.",
@@ -10959,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c8b2e5dc5e1072c8c7773bc4762e9d38c471998de1888bd8bba52679e75a84c5"
+"source_sha256": "a9c9eeb342e6dec2e3c299ce5cb05d9f5e9e1a22f191d6544e84f51bd7149cd5"
 }
