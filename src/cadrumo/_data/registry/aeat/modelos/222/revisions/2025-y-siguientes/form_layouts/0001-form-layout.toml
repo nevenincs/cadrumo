@@ -7,7 +7,7 @@ revision_id = "2025-y-siguientes"
 seed_source = "authored"
 review = { state = "generated", notes = "Part 1 financial structure authored against BOE-A-2025-5407 Annex II printed pages 36468–36469. All 76 registry placements retained. The auxiliary year is presented; the unnumbered result-type transport code is explicitly excluded from the human workbook, with dependency guards. Exact existing identity/group/filing context bindings only; missing facts remain unknown. Additional-data regime selectors, representative/parent and foral choices, modality election, negative declaration, payment marker/method and Part 2 disclosures remain incomplete. No full official-form acceptance or admitted populated group-profile claim." }
 generator_version = 1
-source_state_digest = "8f599c83cf8cc419cde8ff4ca527f5c16ffcfcc7d8280ac7f84166745d453f1a"
+source_state_digest = "f2e98e8fcfc65a8d8cb74195a3d662b789140991fe64eb69a3cac6b607819279"
 design_sources = [
     { source_ref = "aeat-dr-222-2025", sha256 = "ed3310d737880e6026c7503c9eb28cf21d51b421591e7f20d8aa30b31a51ec3f" },
     { source_ref = "boe-2025-5407-modelo-202-form-pdf", sha256 = "f14e0b40478d5c0a6ec66d05d74bbbe7191de5978b4ef24cf35366721b48e517" },
@@ -89,6 +89,10 @@ placements = [
     { casilla_id = "info.renta-exenta-cap-xiv-tit-vii", kind = "on_form" },
     { casilla_id = "info.reserva-inversiones-canarias", kind = "on_form" },
     { casilla_id = "info.reversion-deterioros", kind = "on_form" },
+    { casilla_id = "decl.comunicacion-datos-adicionales", kind = "on_form" },
+    { casilla_id = "decl.nrs-datos-adicionales", kind = "on_form" },
+    { casilla_id = "decl.comunicacion-variacion-grupo", kind = "on_form" },
+    { casilla_id = "decl.nrs-variacion-grupo", kind = "on_form" },
 ]
 
 [[revisions.2025-y-siguientes.form_layouts.pages]]
@@ -204,10 +208,10 @@ id = "informacion"
 heading_key = "modelo.schema.202.form.authored2025.section.informacion.heading"
 blocks = [
     { kind = "field", id = "field-35", casilla_id = "35" },
-    { kind = "context_field", id = "comunicacion-adicional", export_layout_id = "generated-modelo-222-2025-y-siguientes-fichero", export_record_id = "m222-page-02", export_field_id = "m222-2025.pagina02.f044", heading_key = "modelo.schema.202.form.authored2025.context.comunicacion-adicional.heading" },
-    { kind = "context_field", id = "nrs", export_layout_id = "generated-modelo-222-2025-y-siguientes-fichero", export_record_id = "m222-page-02", export_field_id = "m222-2025.pagina02.f045", heading_key = "modelo.schema.202.form.authored2025.context.nrs.heading" },
-    { kind = "context_field", id = "variacion", export_layout_id = "generated-modelo-222-2025-y-siguientes-fichero", export_record_id = "m222-page-02", export_field_id = "m222-2025.pagina02.f046", heading_key = "modelo.schema.222.form.authored2025.variacion.heading" },
-    { kind = "context_field", id = "nrs-variacion", export_layout_id = "generated-modelo-222-2025-y-siguientes-fichero", export_record_id = "m222-page-02", export_field_id = "m222-2025.pagina02.f047", heading_key = "modelo.schema.222.form.authored2025.nrs-variacion.heading" },
+    { kind = "field", id = "field-comunicacion-datos-adicionales", casilla_id = "decl.comunicacion-datos-adicionales" },
+    { kind = "field", id = "field-nrs-datos-adicionales", casilla_id = "decl.nrs-datos-adicionales" },
+    { kind = "field", id = "field-comunicacion-variacion-grupo", casilla_id = "decl.comunicacion-variacion-grupo" },
+    { kind = "field", id = "field-nrs-variacion-grupo", casilla_id = "decl.nrs-variacion-grupo" },
     { kind = "field", id = "field-info-quita-espera-importe-excluido", casilla_id = "info.quita-espera-importe-excluido" },
     { kind = "field", id = "field-info-quita-espera-integrado-base", casilla_id = "info.quita-espera-integrado-base" },
     { kind = "field", id = "field-info-quita-espera-integrado-cuota", casilla_id = "info.quita-espera-integrado-cuota" },

@@ -213,6 +213,7 @@
 "application.filing.export.errors.m303_definitive_prorrata_missing": "Semmi sem lett kiírva: a 303-as modell beruházási javak helyesbítéséhez a végleges pro rata százalék kell, de a nyilvántartásodban nincs meg erre az évre. Rendezd a nyilvántartásban, és exportálj újra.",
 "application.filing.export.errors.m303_filing_facts_unsupplied": "Semmi sem íródott ki: a 303-as modell exportjához a bevallás teljes benyújtási adatkészlete kell, de egy sem érhető el.",
 "application.filing.export.errors.m303_sector_apportionment_missing": "Semmi sem lett kiírva: a pro rata nyilvántartásodban megkülönböztetett ágazatok vannak, de a főkönyved ebben az időszakban nem ad rájuk arányosítást. Ellenőrizd a bemenő áfa ágazatát a főkönyvben és a nyilvántartásban, és exportálj újra.",
+"application.filing.export.errors.m353_sin_actividad_contradicts_result": "Semmi sem íródott ki: bejelölted a „Nem volt tevékenység” mezőt, de a csoporttagok összesített eredménye [01] nem nulla. Töröld a jelölést, vagy ellenőrizd a számítást, és exportálj újra.",
 "application.filing.export.errors.m360_solicitud_undeclared": "Semmi sem lett kiírva: a 360-as modellhez a(z) %{filing_year}. év %{period} időszakának kérelemadatai kellenek, de egy sincs megadva. Add meg őket a `aeat app modelo m360 declare` paranccsal, és exportálj újra.",
 "application.filing.export.errors.post_write_verification_refused": "Az írás utáni ellenőrzés elutasította az exportált bevallásfájlt.",
 "application.filing.export.errors.prior_domiciliation_election_differs": "Semmi sem íródott ki: az exporthoz megadott előzetes beszedési megbízási döntés (domiciliación previa) eltér a 303-as modell benyújtási adataiban rögzítettől.",
@@ -2802,5 +2803,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "50b8a2c659b0b69a60b9e7d62ec82f93f01c25f0cca9a447d46da2c115b8264e"
+"source_sha256": "8da6e26171b455931ee8e36b5b3991ee1e5b24b49198e92347ac1ab5fe0cf96b"
 }

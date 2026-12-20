@@ -571,6 +571,9 @@ application:
           has differentiated sectors, but your ledger yields no apportionment for
           them in this period. Check the sector of the input VAT in your ledger and
           in the register, and export again.'
+        m353_sin_actividad_contradicts_result: 'Nothing was written: you marked No
+          activity, but the total result of the group''s entities [01] is not zero.
+          Remove the mark or review the calculation and export again.'
         m360_solicitud_undeclared: 'Nothing was written: Modelo 360 needs the solicitud
           facts for period %{period} of %{filing_year}, and none are declared. Declare
           them with `aeat app modelo m360 declare` and export again.'

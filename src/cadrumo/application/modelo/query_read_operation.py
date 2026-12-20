@@ -540,6 +540,7 @@ def build_modelo_bindings_resolve_definition(factory: ModeloQueryReadPortsFactor
         ModeloBindingsResolveExecutor,
         lambda: ModeloBindingsResolveExecutor(factory),
         sensitive=True,
+        public_error_detail=True,
     )
 
 

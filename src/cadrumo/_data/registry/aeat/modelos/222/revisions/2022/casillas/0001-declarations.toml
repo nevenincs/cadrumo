@@ -606,3 +606,66 @@ number = "725-741"
 section = ["informacion_adicional"]
 semantic_role = "is_pf_grupo_info_bonificacion_art_34"
 legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+
+# Información adicional (6): the two comunicaciones ("X o blanco") and the Número
+# de Referencia de Sociedades of each (22 positions). They belong to one filing,
+# not to the group's profile, so the operator enters them on the work unit, as
+# Modelo 322 declares its sin actividad mark. Nothing derives them; the export
+# refuses until each is entered.
+[[revisions.2022.casillas]]
+id = "decl.comunicacion-datos-adicionales"
+number = "comunicacion-datos-adicionales"
+continuidad_id = "m222-comunicacion-datos-adicionales"
+section = ["comunicaciones"]
+semantic_role = "m222_comunicacion_datos_adicionales"
+data_type = "text"
+input_kind = "manual"
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+
+[revisions.2022.casillas.constraints]
+max_length = 1
+enum = ["X", ""]
+legal_refs = ["orden-hfp-227-2017:art-2"]
+
+[[revisions.2022.casillas]]
+id = "decl.nrs-datos-adicionales"
+number = "nrs-datos-adicionales"
+continuidad_id = "m222-nrs-datos-adicionales"
+section = ["comunicaciones"]
+semantic_role = "m222_nrs_datos_adicionales"
+data_type = "text"
+input_kind = "manual"
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+
+[revisions.2022.casillas.constraints]
+max_length = 22
+legal_refs = ["orden-hfp-227-2017:art-2"]
+
+[[revisions.2022.casillas]]
+id = "decl.comunicacion-variacion-grupo"
+number = "comunicacion-variacion-grupo"
+continuidad_id = "m222-comunicacion-variacion-composicion-grupo"
+section = ["comunicaciones"]
+semantic_role = "m222_comunicacion_variacion_composicion_grupo"
+data_type = "text"
+input_kind = "manual"
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+
+[revisions.2022.casillas.constraints]
+max_length = 1
+enum = ["X", ""]
+legal_refs = ["orden-hfp-227-2017:art-2"]
+
+[[revisions.2022.casillas]]
+id = "decl.nrs-variacion-grupo"
+number = "nrs-variacion-grupo"
+continuidad_id = "m222-nrs-variacion-composicion-grupo"
+section = ["comunicaciones"]
+semantic_role = "m222_nrs_variacion_composicion_grupo"
+data_type = "text"
+input_kind = "manual"
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+
+[revisions.2022.casillas.constraints]
+max_length = 22
+legal_refs = ["orden-hfp-227-2017:art-2"]

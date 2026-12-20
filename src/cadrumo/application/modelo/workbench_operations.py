@@ -1007,6 +1007,8 @@ def _definition(
     result_type: type[BaseModel],
     executor_type: type[object],
     build: Callable[[], object],
+    *,
+    public_error_detail: bool = False,
 ) -> OperationDefinition:
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
@@ -1024,6 +1026,7 @@ def _definition(
         transient_financial_operand=modelo_edit_financial_operand(None)
         if definition_id == MODELO_EDIT_PREFLIGHT_OPERATION_DEFINITION_ID
         else None,
+        public_error_detail=public_error_detail,
     )
 
 
@@ -1045,6 +1048,7 @@ def build_modelo_workbench_operation_definitions(
             lambda: ModeloWorkbenchFormExecutor(
                 ports_factory=ports_factory, contracts=contracts, capture_memory=capture_memory
             ),
+            public_error_detail=True,
         ),
         _definition(
             MODELO_WORK_FILING_STATE_OPERATION_DEFINITION_ID,

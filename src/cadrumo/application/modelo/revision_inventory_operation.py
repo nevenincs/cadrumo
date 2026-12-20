@@ -160,6 +160,7 @@ def build_modelo_work_revisions_definition(factory: VerificationRepositoryBundle
         executor_type=ModeloWorkRevisionsExecutor,
         build=lambda: ModeloWorkRevisionsExecutor(factory),
         capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

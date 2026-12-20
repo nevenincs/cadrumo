@@ -231,6 +231,9 @@ modelo:
               anteriores aplicadas en este periodo)
           m353-resultado-total-entidades:
             label: Resultado total (sumatorio del resultado de entidades)
+          m353-sin-actividad:
+            label: Sin actividad (marca X si el grupo no ha tenido actividad en el
+              período)
       construct:
         modelo-353-importes-papel:
           field:

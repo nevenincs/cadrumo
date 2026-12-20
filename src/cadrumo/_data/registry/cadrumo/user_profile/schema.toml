@@ -2591,6 +2591,16 @@ description = "Comma-separated YYYY:PERIOD Modelo 115 quarters explicitly attest
 model_selectors = ["withholding.modelo_115_no_relevant_payment_periods"]
 legal_refs = ["ley-35-2006:art-99", "rd-439-2007:art-100", "orden-2000-11-20:apartado-primero", "rd-439-2007:art-108", "ley-35-2006:art-101"]
 
+[[sections.fields]]
+key = "modelo_296_numero_justificante"
+type = "string"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Numero identificativo de la declaracion of the Modelo 296 being filed (design 2023 and 2024 positions 108-120): the numero de justificante of the declaration, thirteen digits whose first three are the code 296, stated by the operator and never derived. It identifies one declaration, so state it again for each ejercicio. Absent means unstated; a Modelo 296 export refuses until it is stated."
+legal_refs = ["trlirnr-rdleg-5-2004:art-24", "orden-eha-3290-2008:art-6"]
+source_refs = ["aeat-dr-296-2024", "aeat-dr-296-2023"]
+
 [[sections]]
 key = "grupo_fiscal"
 title = "Grupo fiscal (Modelo 222)"
@@ -2752,6 +2762,62 @@ effective_dated = true
 description = "Whether the grupo fiscal opted, in the declaracion censal, for the art. 40.3 LIS modality of the pago fraccionado (modalidad B). It is read only when that modality is not compulsory, that is when the group's twelve-month turnover does not exceed the art. 40.3 threshold and the group does not apply the regimen de entidades navieras en funcion del tonelaje. true is the option exercised, false a stated no or a renuncia. Absent means unstated; a Modelo 222 export refuses rather than choose a modality."
 legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40-3"]
 source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "cnae_actividad_principal"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Four-digit C.N.A.E. of the grupo fiscal's activity with the greatest volume of operations, as the Modelo 222 devengo block carries it (design 2025 position 224, designs 2019 and 2023 position 213), in the classification stated in cnae_actividad_principal_classification. It is the group's own stated fact, never the filer's principal activity and never derived. Absent means unstated; a Modelo 222 export refuses until it is stated."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "cnae_actividad_principal_classification"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Classification of economic activities cnae_actividad_principal is stated in, with the identifier the registry publishes (for example cnae-2009 or cnae-2025). The Modelo 222 export uses the code only when this is the classification the registry requires for the instalment's ejercicio (design 2025 Nota 16); otherwise it refuses and names the required classification."
+legal_refs = ["orden-hfp-227-2017:art-2"]
+source_refs = ["aeat-dr-222-2025"]
+
+[[sections.fields]]
+key = "tipo_gravamen_impuesto_sociedades"
+entity_types = ["legal_entity"]
+type = "string"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Tipo de gravamen del Impuesto sobre Sociedades del ejercicio en curso of the grupo fiscal, as the Modelo 222 datos adicionales carry it: a whole percentage of two digits, or several separated by a slash (for example 25 or 25/30; design Nota 14), stated by the operator and never derived. It must fit the slot the selected design declares (five positions in the 2019 and 2023 designs, fifteen in the 2025 design). Absent means unstated; a Modelo 222 export refuses until it is stated."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-29"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "multiples_tipos_impositivos"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal is one of the otros grupos fiscales con posibilidad de aplicar dos tipos impositivos (datos adicionales X o blanco, 2025 design position 235). Unset is unstated and a Modelo 222 export whose design carries the mark refuses; false is the stated blank."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-29"]
+source_refs = ["aeat-dr-222-2025"]
+
+[[sections.fields]]
+key = "cooperativa_o_multiples_tipos"
+entity_types = ["legal_entity"]
+type = "enum"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Grupo de cooperativas fiscalmente protegida u otros grupos fiscales con posibilidad de aplicar dos tipos impositivos, as the 2019 and 2023 designs code it at position 220: no_consta writes 0, grupo_cooperativas 1, otros_grupos_fiscales 2. Unset is unstated and a Modelo 222 export whose design carries the slot refuses."
+enum_values = ["no_consta", "grupo_cooperativas", "otros_grupos_fiscales"]
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-29"]
+source_refs = ["aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
 
 [[sections]]
 key = "iva"

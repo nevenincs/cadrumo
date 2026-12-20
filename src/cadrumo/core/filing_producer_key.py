@@ -186,7 +186,6 @@ class FilingProducerKey(StrEnum):
     M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED = "m353.regimen_especial.avanzado_elected"
     M353_REGIMEN_ESPECIAL_INSCRITO_REDEME = "m353.regimen_especial.inscrito_redeme"
     M353_GRUPO_NORMATIVA_FORAL = "m353.grupo_normativa_foral"
-    M353_SIN_ACTIVIDAD = "m353.sin_actividad"
     #: Modelo 202's identification block asks which Impuesto sobre Sociedades
     #: regime the entity files under, and the answer decides which of the form's
     #: two liquidation modalities applies and at what rate. None is a casilla:
@@ -254,10 +253,6 @@ class FilingProducerKey(StrEnum):
     M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES = "m222.tipo_gravamen_impuesto_sociedades"
     M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO = "m222.importe_neto_cifra_negocios_tramo"
     M222_MODALIDAD_LIQUIDACION = "m222.modalidad_liquidacion"
-    M222_COMUNICACION_DATOS_ADICIONALES = "m222.comunicacion_datos_adicionales"
-    M222_NUMERO_REFERENCIA_SOCIEDADES = "m222.numero_referencia_sociedades"
-    M222_COMUNICACION_VARIACION_COMPOSICION_GRUPO = "m222.comunicacion_variacion_composicion_grupo"
-    M222_NUMERO_REFERENCIA_SOCIEDADES_VARIACION = "m222.numero_referencia_sociedades_variacion"
     #: IRNR party identities. Modelo 210 separates the person who FILES from the
     #: person the income belongs to, and records in which of six capacities the
     #: filer acts, so neither `taxpayer.*` nor `presenter.*` can carry these:

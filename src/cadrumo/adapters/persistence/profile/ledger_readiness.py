@@ -24,13 +24,13 @@ The outcomes are read and written through the profile's
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import delete, func, insert, select
 
 from ....application.ledger.readiness_outcomes import IssueCode, LedgerChanges, StoredReadiness
 from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+from ....core.time.clock import now
 from ..storage.secure_object_namespaces import (
     INVOICE_CATALOGUE_NAMESPACE,
     LEDGER_READINESS_REPORT_NAMESPACE,
@@ -263,7 +263,7 @@ class LedgerReadinessStore:
                         object_key=report_object_key(self._bucket_id, period),
                         classification=LEDGER_READINESS_REPORT_NAMESPACE.sensitivity,
                         schema_version=LEDGER_READINESS_REPORT_NAMESPACE.schema_version,
-                        written_at=datetime.now(UTC),
+                        written_at=now(),
                         payload=report,
                     ),
                 ),

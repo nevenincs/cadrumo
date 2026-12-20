@@ -139,4 +139,7 @@ def test_a_catalogue_restored_without_its_rendering_rows_refuses(tmp_path: Path)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
             CalculationRevisionCatalogueRepository(objects=target.repository).load(operation=operation)
 
-    assert refused.value.context == {"reason": "rendering_snapshot_missing"}
+    context = refused.value.context
+    assert context is not None
+    assert context["reason"] == "rendering_snapshot_missing"
+    assert {"work_unit_id", "calculation_revision_id"} <= set(context)
