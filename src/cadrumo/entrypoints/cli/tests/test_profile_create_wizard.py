@@ -95,6 +95,9 @@ _EXPECTED_SETUP_QUESTION_IDS = frozenset(
         "activity-start-date",
         "address-postcode",
         "art109-activity-income-withholding-ge-70pct",
+        # RIRPF art. 109.2 measures the previous calendar year, so the coverage
+        # answer decides one ejercicio's pagos fraccionados and needs that year.
+        "art109-activity-income-withholding-year",
         "bienes-extranjero-above-threshold",
         # NOT "cloud-evidence-upload": that capability is not a setup question. The
         # operator sets it through --cloud-evidence-upload/--no-cloud-evidence-upload,
