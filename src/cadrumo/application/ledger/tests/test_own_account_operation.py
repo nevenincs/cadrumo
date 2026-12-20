@@ -45,6 +45,7 @@ from ...operations.access_resolution import (
     ResolvedOperationAccess,
     resolve_operation_access,
 )
+from ...operations.error_detail import build_operation_error_detail
 from ...operations.models import OperationRequest
 from ...operations.owner import OperationExecutorContext
 from ...operations.registry import OperationRegistry
@@ -486,6 +487,13 @@ async def test_a_duplicate_account_is_refused_before_any_write_naming_its_field_
     assert _ES_IBAN not in words
     assert fault.message == tr(rule)
     assert all(tr(rule, locale=locale) != rule for locale in ("en", "es", "ca", "hu"))
+    # The definition records the refusal's public detail, so a frontend in another process reads these words.
+    assert build_ledger_own_account_definition(_unused_repository).public_error_detail
+    detail = build_operation_error_detail(caught.value)
+    assert detail is not None
+    assert detail.refusal_words is not None
+    assert tr(rule) in detail.refusal_words
+    assert _ES_IBAN not in detail.refusal_words
 
 
 def test_list_and_show_read_without_changing_anything(operation: PinnedAuthorityOperation) -> None:

@@ -91,15 +91,17 @@ def _validate_acquired_outside_ledger(revision: ActivityAssetRevision) -> None:
             translated_message="ledger.actividad_asset.errors.outside_ledger_names_no_row",
         )
     declared = revision.declared_acquisition_date
-    if declared is None:
-        raise ActividadAssetValidationError(
-            translated_message="ledger.actividad_asset.errors.declared_acquisition_date_required",
-        )
-    if revision.declared_activity is None:
-        raise ActividadAssetValidationError(
-            translated_message="ledger.actividad_asset.errors.declared_activity_required",
-        )
-    if declared > revision.in_service_date:
+    raise_combined(
+        [
+            ActividadAssetValidationError(translated_message=key)
+            for present, key in (
+                (declared is not None, "ledger.actividad_asset.errors.declared_acquisition_date_required"),
+                (revision.declared_activity is not None, "ledger.actividad_asset.errors.declared_activity_required"),
+            )
+            if not present
+        ]
+    )
+    if declared is not None and declared > revision.in_service_date:
         raise ActividadAssetValidationError(
             translated_message="ledger.actividad_asset.errors.declared_acquisition_after_service",
             context={

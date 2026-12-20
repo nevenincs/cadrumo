@@ -480,6 +480,9 @@ def build_ledger_own_account_definition(repository_factory: OwnAccountRepository
         executor_type=LedgerOwnAccountExecutor,
         build=lambda: LedgerOwnAccountExecutor(repository_factory),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        # Every refusal here is worded from fixed catalogue keys and field names, never from the
+        # account number or label the operator typed, so the words can reach a frontend.
+        public_error_detail=True,
     )
 
 

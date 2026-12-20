@@ -17,12 +17,16 @@ from cadrumo.core.tipos_actividad import TipoActividad
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 from cadrumo.domain.renta.actividad_asset.disposal import ActivityAssetDisposal, ActivityAssetDisposalReason
-from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetValidationError
+from cadrumo.domain.renta.actividad_asset.errors import (
+    ActividadAssetCombinedRefusalError,
+    ActividadAssetValidationError,
+)
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
     AcquisitionLineageReference,
     AcquisitionShape,
     ActivityAssetRevision,
 )
+from cadrumo.domain.renta.actividad_asset.revision_validation import validate_revision
 
 from ...actividad_asset.acquisition_candidates import acquisition_candidates
 from ...actividad_asset.acquisition_ledger import require_acquisition_in_ledger
@@ -117,6 +121,17 @@ def test_it_is_refused_without_an_acquisition_date() -> None:
 def test_it_is_refused_without_a_declared_activity() -> None:
     with pytest.raises(ValueError, match="declared_activity_required"):
         _element(declared_activity=None)
+
+
+def test_a_missing_date_does_not_hide_a_missing_activity() -> None:
+    complete = _element()
+    broken = complete.model_copy(update={"declared_acquisition_date": None, "declared_activity": None})
+    with pytest.raises(ActividadAssetCombinedRefusalError) as refused:
+        validate_revision(broken)
+    assert [fault.translated_message for fault in refused.value.faults] == [
+        "ledger.actividad_asset.errors.declared_acquisition_date_required",
+        "ledger.actividad_asset.errors.declared_activity_required",
+    ]
 
 
 def test_another_shape_cannot_declare_an_activity() -> None:
