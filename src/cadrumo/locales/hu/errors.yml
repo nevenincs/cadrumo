@@ -1722,6 +1722,8 @@ errors:
       költség nem lett számítva.
     refused_actividad_asset_claim_conflict: Az értékcsökkenési elszámolás ütközik
       az eszköz már rögzített elszámolásaival.
+    refused_actividad_asset_combined: Több eszközadat vagy értékcsökkenési kérésadat
+      nem felelt meg az ellenőrzésnek; mindegyik meg van nevezve.
     refused_actividad_asset_incomplete: Az eszköz értékcsökkenési ütemtervéből hiányzik
       egy szükséges adat, például a nyitó halmozott értékcsökkenés.
     refused_actividad_asset_unsupported: A kért értékcsökkenéshez ebben az esetben

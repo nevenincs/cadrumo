@@ -1680,6 +1680,8 @@ errors:
       That regime is not computed, so no charge was calculated.
     refused_actividad_asset_claim_conflict: The amortisation claim conflicts with
       the asset's recorded claims.
+    refused_actividad_asset_combined: Several IRPF activity-asset facts or amortisation
+      request fields failed validation; each one is named.
     refused_actividad_asset_incomplete: The activity-asset schedule lacks a fact it
       needs, such as its opening amortisation history.
     refused_actividad_asset_unsupported: The requested activity-asset amortisation

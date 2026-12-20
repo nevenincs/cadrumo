@@ -698,6 +698,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.renta.actividad_asset.errors.ActividadAssetCombinedRefusalError",
+        ErrorCode(
+            code="REFUSED_ACTIVIDAD_ASSET_COMBINED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_actividad_asset_combined",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.renta.actividad_asset.errors.ActividadAssetUnsupportedError",
         ErrorCode(
             code="REFUSED_ACTIVIDAD_ASSET_UNSUPPORTED",

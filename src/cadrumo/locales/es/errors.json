@@ -832,6 +832,7 @@
 "errors.refused.refused_active_profile_pointer_manual_recovery": "El puntero de perfil activo {path} no se puede leer, así que no se puede borrar sin perder su revisión; requiere una recuperación manual.",
 "errors.refused.refused_actividad_asset_accelerated_da18_depreciation_not_computed": "Para este periodo impositivo, la LIS DA 18 concede a los vehículos eléctricos nuevos y a los puntos de recarga una amortización acelerada al doble del coeficiente lineal máximo, no libertad de amortización. Ese régimen no se calcula, por lo que no se calculó ningún cargo.",
 "errors.refused.refused_actividad_asset_claim_conflict": "La amortización registrada entra en conflicto con las ya registradas para el activo.",
+"errors.refused.refused_actividad_asset_combined": "Varios datos del activo o de la solicitud de amortización no superaron la validación; se indica cada uno.",
 "errors.refused.refused_actividad_asset_incomplete": "Al cuadro de amortización del activo le falta un dato necesario, como su amortización acumulada inicial.",
 "errors.refused.refused_actividad_asset_unsupported": "La amortización solicitada no tiene una autoridad inscrita para este caso.",
 "errors.refused.refused_actividad_asset_validation": "Un dato del activo o una solicitud de amortización no superó la validación.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "217cf9f9f8b806df48918e72a8c6495b6017d05c1b3cf803362f3cf6bf930469"
+"source_sha256": "bc991257a1fae87c9ea2ce0e21f8c19128bd01813d92b7cd3ba3a6feb247a8f1"
 }

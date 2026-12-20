@@ -1842,6 +1842,8 @@ errors:
       s'ha calculat cap càrrec.
     refused_actividad_asset_claim_conflict: L'amortització registrada entra en conflicte
       amb les ja registrades per a l'actiu.
+    refused_actividad_asset_combined: Diverses dades de l'actiu o de la sol·licitud
+      d'amortització no han superat la validació; s'indica cadascuna.
     refused_actividad_asset_incomplete: Al quadre d'amortització de l'actiu li falta
       una dada necessària, com la seva amortització acumulada inicial.
     refused_actividad_asset_unsupported: L'amortització sol·licitada no té una autoritat

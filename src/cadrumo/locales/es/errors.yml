@@ -1819,6 +1819,8 @@ errors:
       que no se calculó ningún cargo.
     refused_actividad_asset_claim_conflict: La amortización registrada entra en conflicto
       con las ya registradas para el activo.
+    refused_actividad_asset_combined: Varios datos del activo o de la solicitud de
+      amortización no superaron la validación; se indica cada uno.
     refused_actividad_asset_incomplete: Al cuadro de amortización del activo le falta
       un dato necesario, como su amortización acumulada inicial.
     refused_actividad_asset_unsupported: La amortización solicitada no tiene una autoridad

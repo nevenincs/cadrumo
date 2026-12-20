@@ -832,6 +832,7 @@
 "errors.refused.refused_active_profile_pointer_manual_recovery": "Az aktív profil mutatója ({path}) nem olvasható, ezért a revíziója elvesztése nélkül nem törölhető; kézi helyreállítást igényel.",
 "errors.refused.refused_actividad_asset_accelerated_da18_depreciation_not_computed": "Ebben az adóidőszakban a LIS DA 18 az új elektromos járművekre és töltőpontokra a maximális lineáris együttható kétszeresével számolt gyorsított értékcsökkenést biztosít, nem szabad értékcsökkenést. Ezt a szabályozást a program nem számítja ki, ezért értékcsökkenési költség nem lett számítva.",
 "errors.refused.refused_actividad_asset_claim_conflict": "Az értékcsökkenési elszámolás ütközik az eszköz már rögzített elszámolásaival.",
+"errors.refused.refused_actividad_asset_combined": "Több eszközadat vagy értékcsökkenési kérésadat nem felelt meg az ellenőrzésnek; mindegyik meg van nevezve.",
 "errors.refused.refused_actividad_asset_incomplete": "Az eszköz értékcsökkenési ütemtervéből hiányzik egy szükséges adat, például a nyitó halmozott értékcsökkenés.",
 "errors.refused.refused_actividad_asset_unsupported": "A kért értékcsökkenéshez ebben az esetben nincs nyilvántartott jogforrás.",
 "errors.refused.refused_actividad_asset_validation": "Egy eszközadat vagy értékcsökkenési kérés nem felelt meg az ellenőrzésnek.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "37c807fc22bcb13671d900a0a4f858fe320e5efa6261cc78f5160d2542d2a696"
+"source_sha256": "1ec80da973a1532eca93058bd2bb2763b503fc2dfd302ef127ae98144f8d07a0"
 }

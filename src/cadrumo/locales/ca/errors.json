@@ -832,6 +832,7 @@
 "errors.refused.refused_active_profile_pointer_manual_recovery": "El punter de perfil actiu {path} no es pot llegir, així que no es pot esborrar sense perdre'n la revisió; cal recuperar-lo manualment.",
 "errors.refused.refused_actividad_asset_accelerated_da18_depreciation_not_computed": "En aquest període impositiu, la LIS DA 18 concedeix als vehicles elèctrics nous i als punts de recàrrega amortització accelerada al doble del coeficient lineal màxim, no llibertat d'amortització. Aquest règim no es calcula, per la qual cosa no s'ha calculat cap càrrec.",
 "errors.refused.refused_actividad_asset_claim_conflict": "L'amortització registrada entra en conflicte amb les ja registrades per a l'actiu.",
+"errors.refused.refused_actividad_asset_combined": "Diverses dades de l'actiu o de la sol·licitud d'amortització no han superat la validació; s'indica cadascuna.",
 "errors.refused.refused_actividad_asset_incomplete": "Al quadre d'amortització de l'actiu li falta una dada necessària, com la seva amortització acumulada inicial.",
 "errors.refused.refused_actividad_asset_unsupported": "L'amortització sol·licitada no té una autoritat inscrita per a aquest cas.",
 "errors.refused.refused_actividad_asset_validation": "Una dada de l'actiu o una sol·licitud d'amortització no ha superat la validació.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5c8554cd1c58e5c7bd9bcd3f8ee78bd33c584947af1c4acfc0aa7349f6eacab1"
+"source_sha256": "c657fd5707cc49a16c709f1cf01b2c6e05f08cc419ad78a10fdc88d57619f00c"
 }
