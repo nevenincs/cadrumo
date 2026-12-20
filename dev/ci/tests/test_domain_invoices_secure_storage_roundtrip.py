@@ -36,7 +36,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository, invoice_object_key
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
@@ -61,6 +60,7 @@ from cadrumo.domain.invoices.enums import (
     operation_performed_role,
     resolve_iva_rate_token,
 )
+from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.classification import TransactionKind, require_transaction_kind
 from cadrumo.domain.iva.oss import OssIossRegime, require_oss_ioss_regime
@@ -319,7 +319,7 @@ def test_invoice_catalogue_dropped_oss_transaction_kind_surfaces_at_load(
             "fixture must persist oss_transaction_kind for this proof to be meaningful"
         )
 
-        with pytest.raises(ValidationError, match="supplied together"):
+        with pytest.raises(InvoiceValidationError, match="supplied together"):
             InvoiceCatalogueRepository().load(operation=operation)
 
 
@@ -481,7 +481,7 @@ def test_dropping_either_fx_provenance_field_surfaces_at_load(
         removed = _delete_stored_invoice_field(profile, invoice.invoice_id, dropped_field)
         assert removed is not None, f"fixture must persist {dropped_field} for this proof to be meaningful"
 
-        with pytest.raises(ValidationError, match="set together"):
+        with pytest.raises(InvoiceValidationError, match="set together"):
             InvoiceCatalogueRepository().load(operation=operation)
 
 

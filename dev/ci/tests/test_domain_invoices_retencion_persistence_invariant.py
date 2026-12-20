@@ -49,6 +49,7 @@ from cadrumo.domain.calculations.registry.iva_category_catalogue import require_
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import InvoiceClass, PaymentStatus, iva_rate_percentage, resolve_iva_rate_token
+from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 
@@ -125,7 +126,7 @@ def _persist_and_mutate(
     every condition except the edit under test.
 
     ``names`` is what makes the refusal discriminating rather than merely
-    present. Asserting only that some ``ValidationError`` fired would stay green
+    present. Asserting only that some ``InvoiceValidationError`` fired would stay green
     if the retencion contract were deleted and the mutated payload happened to
     trip an unrelated invoice validator -- the grand-total identity or a
     line-tolerance check -- while the invariant these tests exist for was gone.
@@ -166,12 +167,16 @@ def _persist_and_mutate(
             payload=json.dumps(envelope).encode("utf-8"),
         )
 
-        with pytest.raises(ValidationError) as exc_info:
+        with pytest.raises(InvoiceValidationError) as exc_info:
             InvoiceCatalogueRepository().load(operation=operation)
 
-    errors = exc_info.value.errors()
+    decode_failure = exc_info.value.__cause__
+    assert isinstance(decode_failure, ValidationError), "the refusal must carry the decode failure it names"
+    errors = decode_failure.errors()
     assert len(errors) == 1, f"expected one refusal, got {[error['type'] for error in errors]}"
-    raised = str(errors[0]["msg"])
+    assert exc_info.value.context is not None
+    assert exc_info.value.context.get("invoice_id"), "the load refusal must name the stored invoice"
+    raised = str(exc_info.value)
     for name in names:
         assert name in raised, f"the refusal must name {name!r}; a different invariant fired: {raised!r}"
 
