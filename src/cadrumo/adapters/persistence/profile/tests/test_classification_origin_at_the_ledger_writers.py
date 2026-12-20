@@ -358,9 +358,14 @@ def test_a_detachment_removes_the_named_attachment_whoever_linked_it(ledger: Led
 @pytest.mark.parametrize(
     "first_linked_by", [PERSON, AUTOMATION], ids=["linked-by-the-person", "linked-by-an-automation"]
 )
-def test_a_link_replaces_the_invoice_a_row_already_links_under_either_label(
+def test_a_second_link_joins_the_invoice_a_row_already_links_under_either_label(
     ledger: Ledger, actor: str, first_linked_by: str
 ) -> None:
+    """A movement may pay several invoices, whoever made the first link.
+
+    The row keeps naming the first invoice it was linked to, and both invoices
+    cite the row, whether the first link was the person's or an automation's.
+    """
     first, second = (
         synthetic_invoice("SYNTHETIC-1", operation=ledger.ports.operation),
         synthetic_invoice("SYNTHETIC-2", operation=ledger.ports.operation),
@@ -383,13 +388,10 @@ def test_a_link_replaces_the_invoice_a_row_already_links_under_either_label(
 
     link(second, linked_by=actor, operation=pinned_operation_for_tests())
 
-    assert ledger.row(row, operation=pinned_operation_for_tests()).invoice_id == second.invoice_id
-    assert (
-        row
-        in ledger.invoices.load(operation=pinned_operation_for_tests())
-        .invoices[second.invoice_id]
-        .linked_transaction_ids
-    )
+    assert ledger.row(row, operation=pinned_operation_for_tests()).invoice_id == first.invoice_id
+    stored = ledger.invoices.load(operation=pinned_operation_for_tests()).invoices
+    assert stored[first.invoice_id].linked_transaction_ids == (row,)
+    assert stored[second.invoice_id].linked_transaction_ids == (row,)
 
 
 def test_a_derivation_on_a_persons_classification_keeps_the_person_as_its_decider_and_marks_the_figures(
