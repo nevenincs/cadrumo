@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import content_hash_hex
 from ...core.operations import OperationLifecycle
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -17,7 +18,7 @@ from .lifecycle_timing import log_operation_timing
 from .models import OperationId, OperationIdentity, OperationRequest, new_operation_id
 from .operation_definition import OperationDefinition
 from .persistence.idempotency import OperationIdempotencyClaim
-from .persistence.journal import OperationPersistedSnapshot
+from .persistence.journal import OperationPersistedSnapshot, operation_operand_reference
 from .provenance import OperationAdmissionProvenance
 from .registry import OperationPublicDefinitionContractV1
 from .secret_submission import OperationSecretRequirement
@@ -35,7 +36,12 @@ class SupervisorSubmissionMixin(SupervisorHost):
         operation_id: OperationId | None = None,
         provenance: OperationAdmissionProvenance | None = None,
     ) -> OperationId:
-        """Persist one validated operation request without starting execution."""
+        """Persist one validated operation request without starting execution.
+
+        The subject is taken before anything confidential is written: a
+        submission refused because its subject is busy stores no request and no
+        provenance, and costs the profile no encrypted write.
+        """
         definition, definition_contract, identity, now = await self._authorize_submission(
             request, operation_id=operation_id, provenance=provenance
         )
@@ -43,8 +49,8 @@ class SupervisorSubmissionMixin(SupervisorHost):
         # request and provenance never reach the encrypted durable store.
         self._register_durability(identity.operation_id, definition_contract.durability)
         try:
-            request_storage, request_reference, credential_free_request_json = await self._store_submission_request(
-                request, definition, now, operation_id=identity.operation_id
+            request_storage, request_reference, credential_free_request_json = self._submission_request_reference(
+                request, definition, operation_id=identity.operation_id
             )
             secret_requirement = self._submission_secret_requirement(definition, identity, now)
             created_operation_id = await self._persist_submission(
@@ -102,27 +108,48 @@ class SupervisorSubmissionMixin(SupervisorHost):
         return definition, definition_contract, identity, now
 
     @override
-    async def _store_submission_request[RequestPayloadT: BaseModel](
+    def _submission_request_reference[RequestPayloadT: BaseModel](
         self: SupervisorHost,
         request: OperationRequest[RequestPayloadT],
         definition: OperationDefinition,
-        now: datetime,
         *,
         operation_id: OperationId,
     ) -> tuple[OperationRequestStoragePolicy, str, str | None]:
+        """Name the request as its journal record will, writing nothing."""
         request_storage = definition.capabilities.request_storage
         if request.omit_failure_detail and request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE:
             raise ValueError("protected operation requests require secure-reference storage")
         if request_storage is OperationRequestStoragePolicy.SECURE_REFERENCE:
-            operands = self._operands_for(operation_id)
-            if operands is None:
+            if self._operands_for(operation_id) is None:
                 raise ValueError("secure-reference request storage requires an operand store")
-            request_reference = await operands.put(request.payload, written_at=now)
+            request_reference = operation_operand_reference(request.payload)
             credential_free_request_json = None
         else:
             credential_free_request_json = request.payload.model_dump_json()
             request_reference = content_hash_hex(request.payload.model_dump(mode="json"))
         return request_storage, request_reference, credential_free_request_json
+
+    @override
+    async def _store_admitted_request[RequestPayloadT: BaseModel](
+        self: SupervisorHost,
+        request: OperationRequest[RequestPayloadT],
+        now: datetime,
+        *,
+        operation_id: OperationId,
+        request_storage: OperationRequestStoragePolicy,
+        request_reference: str,
+        provenance: OperationAdmissionProvenance | None,
+    ) -> str | None:
+        """Store the request and provenance of a submission that holds its subject; return the provenance reference."""
+        operands = self._operands_for(operation_id)
+        if request_storage is OperationRequestStoragePolicy.SECURE_REFERENCE:
+            if operands is None:
+                raise ValueError("secure-reference request storage requires an operand store")
+            if await operands.put(request.payload, written_at=now) != request_reference:
+                raise InternalInvariantError("an operand store filed a request under another reference")
+        if provenance is None or operands is None:
+            return None
+        return await operands.put(provenance, written_at=now)
 
     @override
     @staticmethod
@@ -173,36 +200,40 @@ class SupervisorSubmissionMixin(SupervisorHost):
         existing_operation_id = await self._resolve_idempotency(claim)
         if existing_operation_id is not None:
             return existing_operation_id
-        operands = self._operands_for(identity.operation_id)
-        provenance_reference = (
-            await operands.put(provenance, written_at=now) if provenance is not None and operands is not None else None
-        )
         lease = self._candidate(identity, now)
         replayed_operation_id = await self._acquire_submission_lease(lease, claim=claim)
         if replayed_operation_id is not None:
             return replayed_operation_id
         self._leases_by_operation[identity.operation_id] = lease
-        snapshot = OperationPersistedSnapshot(
-            identity=identity,
-            definition_contract_digest=definition_contract.definition_contract_digest,
-            request_storage=request_storage,
-            request_reference=request_reference,
-            omit_failure_detail=request.omit_failure_detail,
-            admission_provenance_reference=provenance_reference,
-            credential_free_request_json=credential_free_request_json,
-            secret_requirement=secret_requirement,
-            revision=0,
-            lifecycle=OperationLifecycle.CREATED,
-            started_at=now,
-            updated_at=now,
-            execution_deadline=None,
-            cleanup_deadline=None,
-            cancellation_requested_at=None,
-            cancellation_acknowledged_at=None,
-            cancellation_deferred=False,
-            idempotency_claim=claim,
-        )
         try:
+            provenance_reference = await self._store_admitted_request(
+                request,
+                now,
+                operation_id=identity.operation_id,
+                request_storage=request_storage,
+                request_reference=request_reference,
+                provenance=provenance,
+            )
+            snapshot = OperationPersistedSnapshot(
+                identity=identity,
+                definition_contract_digest=definition_contract.definition_contract_digest,
+                request_storage=request_storage,
+                request_reference=request_reference,
+                omit_failure_detail=request.omit_failure_detail,
+                admission_provenance_reference=provenance_reference,
+                credential_free_request_json=credential_free_request_json,
+                secret_requirement=secret_requirement,
+                revision=0,
+                lifecycle=OperationLifecycle.CREATED,
+                started_at=now,
+                updated_at=now,
+                execution_deadline=None,
+                cleanup_deadline=None,
+                cancellation_requested_at=None,
+                cancellation_acknowledged_at=None,
+                cancellation_deferred=False,
+                idempotency_claim=claim,
+            )
             created_operation_id = await self._journal.create(snapshot, lease=lease)
         except BaseException:
             await self._release_exact_lease(lease, observed_at=self._clock())

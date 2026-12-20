@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.storage.errors import RepositoryError
 from cadrumo.adapters.persistence.storage.namespace_registry import STORAGE_NAMESPACE_REGISTRY
@@ -31,6 +32,8 @@ from cadrumo.application.operations.persistence.events import (
 )
 from cadrumo.application.operations.persistence.journal import (
     OperationPersistedSnapshot,
+    OperationSecureReferenceStore,
+    operation_operand_reference,
 )
 from cadrumo.application.operations.persistence.leases import (
     OperationLeaseDisposition,
@@ -531,6 +534,49 @@ def test_a_live_unsettled_holder_refuses_resubmission_with_the_registered_busy_r
         assert asyncio.run(journal.load(held_operation)).lifecycle is OperationLifecycle.CREATED
         with pytest.raises(RepositoryError):
             asyncio.run(journal.load("6" * 64))
+
+
+class _RecordingOperands:
+    """An operand store that records each write it is asked for and passes it on."""
+
+    def __init__(self, operands: OperationSecureReferenceStore) -> None:
+        self._operands = operands
+        self.written: list[str] = []
+
+    async def put(self, operand: BaseModel, *, written_at: datetime) -> str:
+        reference = await self._operands.put(operand, written_at=written_at)
+        self.written.append(reference)
+        return reference
+
+    async def resolve[OperandT: BaseModel](self, reference: str, operand_type: type[OperandT]) -> OperandT:
+        return await self._operands.resolve(reference, operand_type)
+
+
+def test_a_submission_refused_for_a_busy_subject_writes_no_operand(tmp_path: Path) -> None:
+    """The subject is taken before the request is stored, so a refused submission costs no encrypted write."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        registry = supervisor_registry(executor_type=IdleExecutor, build=IdleExecutor)
+        recorded = _RecordingOperands(operands)
+        owner = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="1" * 64, token="2" * 64
+        )
+        contender = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=recorded, owner_id="3" * 64, token="4" * 64
+        )
+        asyncio.run(owner.submit(supervisor_request(subject_ref=SHARED_SUBJECT), operation_id="5" * 64))
+
+        with pytest.raises(OperationSubjectBusyError):
+            asyncio.run(contender.submit(supervisor_request(subject_ref=SHARED_SUBJECT), operation_id="6" * 64))
+
+        assert recorded.written == []
+        settle_failed(owner, "5" * 64)
+        admitted = asyncio.run(contender.submit(supervisor_request(subject_ref=SHARED_SUBJECT), operation_id="6" * 64))
+        stored = asyncio.run(journal.load(admitted))
+        assert recorded.written == [stored.request_reference]
+        assert stored.request_reference == operation_operand_reference(supervisor_request().payload)
 
 
 def test_a_submission_interrupts_an_unstarted_holder_whose_lease_lapsed(tmp_path: Path) -> None:

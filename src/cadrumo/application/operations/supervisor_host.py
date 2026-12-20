@@ -223,14 +223,24 @@ class SupervisorHost:
             provenance: OperationAdmissionProvenance | None,
         ) -> tuple[OperationDefinition, OperationPublicDefinitionContractV1, OperationIdentity, datetime]: ...
 
-        async def _store_submission_request[RequestPayloadT: BaseModel](
+        def _submission_request_reference[RequestPayloadT: BaseModel](
             self,
             request: OperationRequest[RequestPayloadT],
             definition: OperationDefinition,
-            now: datetime,
             *,
             operation_id: OperationId,
         ) -> tuple[OperationRequestStoragePolicy, str, str | None]: ...
+
+        async def _store_admitted_request[RequestPayloadT: BaseModel](
+            self,
+            request: OperationRequest[RequestPayloadT],
+            now: datetime,
+            *,
+            operation_id: OperationId,
+            request_storage: OperationRequestStoragePolicy,
+            request_reference: str,
+            provenance: OperationAdmissionProvenance | None,
+        ) -> str | None: ...
 
         @staticmethod
         def _submission_secret_requirement(

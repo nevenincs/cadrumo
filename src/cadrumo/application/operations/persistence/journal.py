@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from ....core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ....core.external_constants import UTF_8_ENCODING
+from ....core.hashing import sha256_hex
 from ....core.identity.digest import ContentDigest
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.operations import (
@@ -593,6 +594,11 @@ def serialize_operation_operand(operand: BaseModel) -> bytes:
         exclude_none=False,
         exclude_unset=False,
     ).encode(UTF_8_ENCODING)
+
+
+def operation_operand_reference(operand: BaseModel) -> ContentDigest:
+    """Return the reference every operand store files ``operand`` under, without storing it."""
+    return sha256_hex(serialize_operation_operand(operand))
 
 
 @runtime_checkable
