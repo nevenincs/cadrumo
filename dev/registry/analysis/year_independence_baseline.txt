@@ -57,7 +57,6 @@ edition-only|303|constructs|modelo-303-printed-disclosure-arithmetic-2026-y-sigu
 edition-only|322|constructs|modelo-322-printed-disclosure-arithmetic-2008-2022|2008-2022|uncited disappearing boundary
 edition-only|322|constructs|modelo-322-printed-disclosure-arithmetic-2023|2023|uncited appearing and disappearing boundary
 edition-only|322|constructs|modelo-322-printed-disclosure-arithmetic-2024-2025|2024-2025|uncited appearing and disappearing boundary
-edition-only|345|application_links|modelo-345-export|2025|uncited appearing boundary
 edition-only|390|constructs|modelo-390-printed-disclosure-arithmetic-2022|2022|uncited disappearing boundary
 edition-only|390|constructs|modelo-390-printed-disclosure-arithmetic-2023|2023|uncited appearing and disappearing boundary
 edition-only|390|constructs|modelo-390-printed-disclosure-arithmetic-2024|2024|uncited appearing and disappearing boundary

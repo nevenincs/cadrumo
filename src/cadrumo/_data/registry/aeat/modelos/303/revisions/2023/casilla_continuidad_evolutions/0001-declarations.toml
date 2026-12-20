@@ -9,3 +9,39 @@ to_revision = "2023"
 evolution_kind = "legal_refs_evolved"
 legal_refs = ["ley-37-1992:art-161", "real-decreto-ley-20-2022:art-72", "rd-1624-1992:art-71"]
 source_refs = ["aeat-dr-303-2022", "aeat-dr-303-2023"]
+
+# The 2022 design prints the regimen general Tipo % box [02] as a free figure ("3 enteros y
+# 2 decimales"); the 2023 design prints it as a constant the record writes itself
+# (Nota 7), so the box keeps its role and loses the 2022 rate formula.
+[[revisions.2023.casilla_continuidad_evolutions]]
+id = "dr303-02-2022-2023-representation-evolved"
+continuidad_id = "dr303-02"
+from_revision = "2022"
+to_revision = "2023"
+evolution_kind = "representation_evolved"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-dr-303-2023"]
+
+# The 2022 design prints the regimen general Tipo % box [05] as a free figure ("3 enteros y
+# 2 decimales"); the 2023 design prints it as a constant the record writes itself
+# (Nota 7), so the box keeps its role and loses the 2022 rate formula.
+[[revisions.2023.casilla_continuidad_evolutions]]
+id = "dr303-05-2022-2023-representation-evolved"
+continuidad_id = "dr303-05"
+from_revision = "2022"
+to_revision = "2023"
+evolution_kind = "representation_evolved"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-dr-303-2023"]
+
+# The 2022 design prints the regimen general Tipo % box [08] as a free figure ("3 enteros y
+# 2 decimales"); the 2023 design prints it as a constant the record writes itself
+# (Nota 7), so the box keeps its role and loses the 2022 rate formula.
+[[revisions.2023.casilla_continuidad_evolutions]]
+id = "dr303-08-2022-2023-representation-evolved"
+continuidad_id = "dr303-08"
+from_revision = "2022"
+to_revision = "2023"
+evolution_kind = "representation_evolved"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2022", "aeat-dr-303-2023"]
