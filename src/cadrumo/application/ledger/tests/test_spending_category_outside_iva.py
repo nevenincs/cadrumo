@@ -46,7 +46,7 @@ from ...aggregation.tests.ledger_source_mesh_support import (
     ledger_iva_resolver,
 )
 from ...modelo.action_errors import ModeloLedgerPreflightBlockedError
-from ..list_operation import ledger_list_row
+from ..list_operation import ledger_list_rows
 from ..preflight import LedgerPreflightIssueReason, issues_for_transaction
 from .preflight_test_support import preflight_transaction
 from .test_foreign_reverse_charge_euro_figures import _preflight, _scenario
@@ -144,7 +144,7 @@ def test_a_payment_outside_iva_by_its_category_lets_the_303_calculate(
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_the_listed_row_says_why_it_is_outside_iva(year: int, operation: PinnedAuthorityOperation) -> None:
-    row = ledger_list_row(_payment(year, _RETA), language=OutputLanguage.ES, operation=operation)
+    row = ledger_list_rows((_payment(year, _RETA),), language=OutputLanguage.ES, operation=operation)[0]
 
     assert row.iva_scope_words_language is OutputLanguage.ES
     assert row.iva_scope_words is not None
@@ -163,7 +163,7 @@ def test_a_stated_iva_category_prevails_over_the_spending_category(
     assert _issues(payment, operation, year) >= _MISSING_FIGURES
     with pytest.raises(ModeloLedgerPreflightBlockedError):
         _preflight(_scenario(payment, operation, year), operation, year)
-    assert ledger_list_row(payment, language=OutputLanguage.ES, operation=operation).iva_scope_words is None
+    assert ledger_list_rows((payment,), language=OutputLanguage.ES, operation=operation)[0].iva_scope_words is None
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -172,7 +172,7 @@ def test_a_stated_cuota_is_read_by_what_it_states(year: int, operation: PinnedAu
 
     issues = _issues(payment, operation, year)
     assert {LedgerPreflightIssueReason.MISSING_TAXABLE_BASE, LedgerPreflightIssueReason.MISSING_IVA_RATE} <= issues
-    assert ledger_list_row(payment, language=OutputLanguage.ES, operation=operation).iva_scope_words is None
+    assert ledger_list_rows((payment,), language=OutputLanguage.ES, operation=operation)[0].iva_scope_words is None
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -182,7 +182,7 @@ def test_an_exempt_spending_category_is_still_asked_for_its_iva_facts(
     payment = _payment(year, "seguros_salud_autonomo")
 
     assert _issues(payment, operation, year) >= _MISSING_FIGURES
-    assert ledger_list_row(payment, language=OutputLanguage.ES, operation=operation).iva_scope_words is None
+    assert ledger_list_rows((payment,), language=OutputLanguage.ES, operation=operation)[0].iva_scope_words is None
 
 
 @pytest.mark.parametrize("year", _YEARS)

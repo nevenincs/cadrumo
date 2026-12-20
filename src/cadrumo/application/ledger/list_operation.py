@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel, Field, NonNegativeInt, model_validator
+from pydantic import BaseModel, Field, NonNegativeInt, TypeAdapter, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -55,11 +55,12 @@ from ..review.errors import FilterParseError
 from ..review.filter import LedgerReviewFilterSpec, ledger_filter_grammar, ledger_filter_refusal
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
+from .entry_option_families import LEDGER_LINK_FIELDS, served_link_fields
 from .entry_options_operation import ENTRY_OPTION_LABEL_PREFIX
 from .linked_invoice_classification import linked_invoice_classification
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
-from .manual_read import ledger_transaction_payload
+from .manual_read import ledger_transaction_payload_fields
 from .protocols import InvoiceCitingMovementsReaderProtocol
 from .public_payee_classification import public_payee_classification
 from .read_access import resolve_ledger_read_access
@@ -69,7 +70,6 @@ from .transaction_projection import (
     LedgerLinkedInvoiceClassificationProjection,
     LedgerMovementWithholdingProjection,
     LedgerPublicPayeeClassificationProjection,
-    LedgerTransactionProjection,
     LedgerTransactionReviewProjection,
     classification_reason_source,
     classification_reason_words,
@@ -114,61 +114,102 @@ def _withholding_projection(withholding: MovementWithholding) -> LedgerMovementW
     )
 
 
-def ledger_list_row(
-    transaction: Transaction,
+_LISTED_ROWS: Final = TypeAdapter(tuple[LedgerTransactionReviewProjection, ...])
+
+
+def ledger_list_rows(
+    transactions: Sequence[Transaction],
     *,
-    withholding: tuple[MovementWithholding, ...] = (),
+    withholding: Mapping[str, tuple[MovementWithholding, ...]] | None = None,
     invoices: InvoiceLookup | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
     operation: PinnedAuthorityOperation,
-    public_payees: DatedPublicPayees | None = None,
-) -> LedgerTransactionReviewProjection:
-    """One listed row: the canonical payload plus the list's own facts, its reason's words said in ``language``.
+) -> tuple[LedgerTransactionReviewProjection, ...]:
+    """The listed rows of ``transactions``, in their order, validated as one page.
 
-    ``withholding`` is what the invoices this movement pays leave on it, as the
-    declarations read it; empty when it pays none that states a retención.
-    ``invoices`` finds the catalogue invoice the movement is linked to, whose
-    kind decides whether its document makes it a purchase; omitted, the
-    movement is read as linked to none. ``public_payees`` is the page's one
-    reader of the registry's public payees through ``operation``; omitted, this
-    row reads its own.
+    A row is the canonical payload plus the list's own facts, its reason's
+    words said in ``language``. ``withholding`` is, by movement, what the
+    invoices it pays leave on it, as the declarations read it; a movement it
+    does not name pays none that states a retención. ``invoices`` finds the
+    catalogue invoice a movement is linked to, whose kind decides whether its
+    document makes it a purchase; omitted, the movements are read as linked to
+    none.
+
+    Each row's facts are read from its transaction once and the page is checked
+    against the served contract in a single pass, so a page costs its rows and
+    not a model round trip for each of them.
     """
+    lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
+    held = withholding if withholding is not None else dict[str, tuple[MovementWithholding, ...]]()
+    # One reader of the registry's public payees for the page.
+    public_payees = DatedPublicPayees(operation)
+    link_fields = tuple(
+        (spec.field, served.model_dump())
+        for spec, served in zip(LEDGER_LINK_FIELDS, served_link_fields(language), strict=True)
+    )
+    return _LISTED_ROWS.validate_python(
+        tuple(
+            _listed_row_facts(
+                transaction,
+                withholding=held.get(transaction.transaction_id, ()),
+                invoices=lookup,
+                language=language,
+                operation=operation,
+                public_payees=public_payees,
+                link_fields=link_fields,
+            )
+            for transaction in transactions
+        )
+    )
+
+
+def _listed_row_facts(
+    transaction: Transaction,
+    *,
+    withholding: tuple[MovementWithholding, ...],
+    invoices: InvoiceLookup,
+    language: OutputLanguage,
+    operation: PinnedAuthorityOperation,
+    public_payees: DatedPublicPayees,
+    link_fields: Sequence[tuple[str, Mapping[str, object]]],
+) -> dict[str, object]:
+    """One listed row's facts under the served contract's names, before the page is validated."""
+    stored = ledger_transaction_payload_fields(transaction, authority=operation)
+    income = stored["m210_income_classification"]
+    if isinstance(income, BaseModel):
+        stored["m210_income_classification"] = income.model_dump(mode="json")
+    stored["link_fields"] = tuple({**served, "value": stored[field]} for field, served in link_fields)
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
     concept_words = rental_expense_concept_words(transaction.gasto_capital_inmobiliario, language)
     scope_words = iva_scope_words(transaction, language, operation=operation)
-    lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
-    classification = linked_invoice_classification(transaction, lookup)
-    payee_offer = public_payee_classification(
-        transaction, payees=public_payees if public_payees is not None else DatedPublicPayees(operation)
-    )
-    return LedgerTransactionReviewProjection(
-        transaction=LedgerTransactionProjection.from_payload(
-            ledger_transaction_payload(transaction, authority=operation), language=language
-        ),
-        review_status=ledger_transaction_review_status(transaction),
-        takes_expense_category=movement_takes_expense_category(transaction, lookup),
-        group_label=transaction.group_label,
-        own_account_id=transaction.own_account_id,
-        classification_reason_source=source,
-        classification_reason_words=words,
-        classification_reason_words_language=language if words else None,
-        withholding=tuple(_withholding_projection(item) for item in withholding),
-        gasto_capital_inmobiliario_words=concept_words,
-        gasto_capital_inmobiliario_words_language=None if concept_words is None else language,
-        iva_scope_words=scope_words,
-        iva_scope_words_language=None if scope_words is None else language,
-        public_payee_classification=(
+    classification = linked_invoice_classification(transaction, invoices)
+    payee_offer = public_payee_classification(transaction, payees=public_payees)
+    return {
+        "transaction": stored,
+        "review_status": ledger_transaction_review_status(transaction),
+        "takes_expense_category": movement_takes_expense_category(transaction, invoices),
+        "group_label": transaction.group_label,
+        "own_account_id": transaction.own_account_id,
+        "classification_reason_source": source,
+        "classification_reason_words": words,
+        "classification_reason_words_language": language if words else None,
+        "withholding": tuple(_withholding_projection(item) for item in withholding),
+        "gasto_capital_inmobiliario_words": concept_words,
+        "gasto_capital_inmobiliario_words_language": None if concept_words is None else language,
+        "iva_scope_words": scope_words,
+        "iva_scope_words_language": None if scope_words is None else language,
+        "public_payee_classification": (
             None
             if payee_offer is None
             else LedgerPublicPayeeClassificationProjection(
                 payee=payee_offer.payee, offered=payee_offer.offered, category_id=payee_offer.category.value
             )
         ),
-        linked_invoice_classification=(
+        "linked_invoice_classification": (
             None if classification is None else LedgerLinkedInvoiceClassificationProjection.from_reading(classification)
         ),
-    )
+    }
 
 
 def listed_movement_invoices(
@@ -331,19 +372,14 @@ class LedgerListExecutor:
             # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
             invoices = listed_movement_invoices(listed, ports=ports, operation=operation)
             withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
-            public_payees = DatedPublicPayees(operation)
             return LedgerListProjection(
                 profile_id=payload.profile_id,
-                items=tuple(
-                    ledger_list_row(
-                        item.transaction,
-                        withholding=withholding.get(item.transaction.transaction_id, ()),
-                        invoices=invoices,
-                        language=payload.output_language,
-                        operation=operation,
-                        public_payees=public_payees,
-                    )
-                    for item in page.results
+                items=ledger_list_rows(
+                    listed,
+                    withholding=withholding,
+                    invoices=invoices,
+                    language=payload.output_language,
+                    operation=operation,
                 ),
                 next_cursor=(
                     None

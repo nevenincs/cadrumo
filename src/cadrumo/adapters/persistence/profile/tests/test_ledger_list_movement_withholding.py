@@ -36,7 +36,7 @@ from .....application.aggregation.received_invoice_withholding import (
     received_invoice_withholding,
 )
 from .....application.ledger.list_operation import (
-    ledger_list_row,
+    ledger_list_rows,
     listed_movement_invoices,
     listed_movement_withholding,
 )
@@ -94,11 +94,11 @@ def _listed(
             invoices=listed_movement_invoices(listed, ports=ports, operation=authority_operation),
         )
     return {
-        transaction.transaction_id: ledger_list_row(
-            transaction,
-            withholding=withholding.get(transaction.transaction_id, ()),
+        transaction.transaction_id: ledger_list_rows(
+            (transaction,),
+            withholding={transaction.transaction_id: withholding.get(transaction.transaction_id, ())},
             operation=authority_operation,
-        )
+        )[0]
         for transaction in listed
     }
 

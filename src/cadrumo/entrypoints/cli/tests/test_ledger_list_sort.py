@@ -18,7 +18,7 @@ import pytest
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from ....application.ledger.list_operation import ledger_list_row
+from ....application.ledger.list_operation import ledger_list_rows
 from ....application.ledger.list_query import (
     LedgerTransactionListQuery,
     query_ledger_transaction_list,
@@ -286,7 +286,7 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
             operation=authority_operation,
         )
         projection = project_ledger_list(
-            tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),
+            ledger_list_rows(tuple(item.transaction for item in canonical_page.results), operation=authority_operation),
             bucket_id=profile.bucket_id,
             total=canonical_page.total,
             by_group=False,
@@ -340,7 +340,7 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
             operation=authority_operation,
         )
         projection = project_ledger_list(
-            tuple(ledger_list_row(item.transaction, operation=authority_operation) for item in canonical_page.results),
+            ledger_list_rows(tuple(item.transaction for item in canonical_page.results), operation=authority_operation),
             bucket_id=profile.bucket_id,
             total=canonical_page.total,
             by_group=False,

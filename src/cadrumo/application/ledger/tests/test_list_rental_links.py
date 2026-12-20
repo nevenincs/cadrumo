@@ -7,7 +7,7 @@ import pytest
 from ....core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.tests.rental_link_rows import rental_row
-from ..list_operation import ledger_list_row
+from ..list_operation import ledger_list_rows
 from ..manual_read import ledger_transaction_payload
 from ..transaction_projection import LedgerTransactionProjection, LedgerTransactionReviewProjection
 
@@ -17,9 +17,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 def test_a_row_linked_to_a_lease_serves_the_lease_key_and_no_concept(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    row = ledger_list_row(
-        rental_row(provider_id="income", arrendamiento_ref="lease-2025-a"), operation=authority_operation
-    )
+    row = ledger_list_rows(
+        (rental_row(provider_id="income", arrendamiento_ref="lease-2025-a"),), operation=authority_operation
+    )[0]
 
     assert row.transaction.arrendamiento_ref == "lease-2025-a"
     assert row.transaction.inmueble_ref is None
@@ -33,8 +33,8 @@ def test_a_row_linked_to_a_property_serves_its_key_and_the_concept_with_its_word
 ) -> None:
     transaction = rental_row(provider_id="expense", inmueble_ref="finca-1", gasto_capital_inmobiliario="comunidad")
 
-    spanish = ledger_list_row(transaction, language=OutputLanguage.ES, operation=authority_operation)
-    english = ledger_list_row(transaction, language=OutputLanguage.EN, operation=authority_operation)
+    spanish = ledger_list_rows((transaction,), language=OutputLanguage.ES, operation=authority_operation)[0]
+    english = ledger_list_rows((transaction,), language=OutputLanguage.EN, operation=authority_operation)[0]
 
     for row in (spanish, english):
         assert row.transaction.arrendamiento_ref is None
@@ -47,7 +47,9 @@ def test_a_row_linked_to_a_property_serves_its_key_and_the_concept_with_its_word
 
 
 def test_a_property_row_without_a_concept_serves_no_words(authority_operation: PinnedAuthorityOperation) -> None:
-    row = ledger_list_row(rental_row(provider_id="no-concept", inmueble_ref="finca-1"), operation=authority_operation)
+    row = ledger_list_rows(
+        (rental_row(provider_id="no-concept", inmueble_ref="finca-1"),), operation=authority_operation
+    )[0]
 
     assert row.transaction.inmueble_ref == "finca-1"
     assert row.transaction.gasto_capital_inmobiliario is None
@@ -56,7 +58,7 @@ def test_a_property_row_without_a_concept_serves_no_words(authority_operation: P
 
 
 def test_an_unlinked_row_serves_no_rental_fields(authority_operation: PinnedAuthorityOperation) -> None:
-    row = ledger_list_row(rental_row(provider_id="plain"), operation=authority_operation)
+    row = ledger_list_rows((rental_row(provider_id="plain"),), operation=authority_operation)[0]
 
     assert row.transaction.arrendamiento_ref is None
     assert row.transaction.inmueble_ref is None
@@ -99,10 +101,10 @@ def _served(row: LedgerTransactionReviewProjection) -> dict[str, tuple[str, str 
 def test_a_listed_row_serves_every_link_field_in_form_order_with_its_family(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    row = ledger_list_row(
-        rental_row(provider_id="expense", inmueble_ref="finca-1", gasto_capital_inmobiliario="comunidad"),
+    row = ledger_list_rows(
+        (rental_row(provider_id="expense", inmueble_ref="finca-1", gasto_capital_inmobiliario="comunidad"),),
         operation=authority_operation,
-    )
+    )[0]
 
     assert [item.field for item in row.transaction.link_fields] == _FORM_ORDER
     assert {item.field: item.family for item in row.transaction.link_fields} == _FAMILY_BY_FIELD
@@ -111,10 +113,10 @@ def test_a_listed_row_serves_every_link_field_in_form_order_with_its_family(
 def test_each_link_field_carries_the_value_the_row_stores_and_none_for_the_rest(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    row = ledger_list_row(
-        rental_row(provider_id="expense", inmueble_ref="finca-1", gasto_capital_inmobiliario="comunidad"),
+    row = ledger_list_rows(
+        (rental_row(provider_id="expense", inmueble_ref="finca-1", gasto_capital_inmobiliario="comunidad"),),
         operation=authority_operation,
-    )
+    )[0]
 
     assert {item.field: item.value for item in row.transaction.link_fields} == {
         "arrendamiento_ref": None,
@@ -125,9 +127,9 @@ def test_each_link_field_carries_the_value_the_row_stores_and_none_for_the_rest(
 
 
 def test_a_lease_row_serves_the_lease_key_on_its_own_item(authority_operation: PinnedAuthorityOperation) -> None:
-    row = ledger_list_row(
-        rental_row(provider_id="income", arrendamiento_ref="lease-2025-a"), operation=authority_operation
-    )
+    row = ledger_list_rows(
+        (rental_row(provider_id="income", arrendamiento_ref="lease-2025-a"),), operation=authority_operation
+    )[0]
 
     assert {item.field: item.value for item in row.transaction.link_fields} == {
         "arrendamiento_ref": "lease-2025-a",
@@ -137,7 +139,7 @@ def test_a_lease_row_serves_the_lease_key_on_its_own_item(authority_operation: P
 
 
 def test_an_unlinked_row_serves_all_three_items_without_a_value(authority_operation: PinnedAuthorityOperation) -> None:
-    row = ledger_list_row(rental_row(provider_id="plain"), operation=authority_operation)
+    row = ledger_list_rows((rental_row(provider_id="plain"),), operation=authority_operation)[0]
 
     assert [item.field for item in row.transaction.link_fields] == _FORM_ORDER
     assert [item.value for item in row.transaction.link_fields] == [None, None, None]
@@ -146,8 +148,8 @@ def test_an_unlinked_row_serves_all_three_items_without_a_value(authority_operat
 def test_the_field_words_are_said_in_the_asked_language(authority_operation: PinnedAuthorityOperation) -> None:
     transaction = rental_row(provider_id="expense", inmueble_ref="finca-1")
 
-    spanish = _served(ledger_list_row(transaction, language=OutputLanguage.ES, operation=authority_operation))
-    english = _served(ledger_list_row(transaction, language=OutputLanguage.EN, operation=authority_operation))
+    spanish = _served(ledger_list_rows((transaction,), language=OutputLanguage.ES, operation=authority_operation)[0])
+    english = _served(ledger_list_rows((transaction,), language=OutputLanguage.EN, operation=authority_operation)[0])
 
     assert {field: item[2] for field, item in spanish.items()} == {
         "arrendamiento_ref": "Arrendamiento vinculado",
@@ -177,11 +179,11 @@ def test_a_projection_built_without_a_language_names_the_fields_in_the_default_l
 def test_the_link_fields_survive_the_json_round_trip_the_operation_result_takes(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    row = ledger_list_row(
-        rental_row(provider_id="expense", inmueble_ref="finca-9"),
+    row = ledger_list_rows(
+        (rental_row(provider_id="expense", inmueble_ref="finca-9"),),
         language=OutputLanguage.EN,
         operation=authority_operation,
-    )
+    )[0]
 
     restored = LedgerTransactionReviewProjection.model_validate_json(row.model_dump_json())
 

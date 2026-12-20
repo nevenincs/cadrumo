@@ -187,65 +187,76 @@ def ledger_transaction_payload(transaction: Transaction, *, authority: GovernedF
     A personal row is served without the business figures its classification
     refuses, whichever path produced the row.
     """
+    return LedgerTransactionPayload.model_validate(ledger_transaction_payload_fields(transaction, authority=authority))
+
+
+def ledger_transaction_payload_fields(transaction: Transaction, *, authority: GovernedFactSource) -> dict[str, object]:
+    """Return the fields of one transaction's read projection, named as the payload names them.
+
+    The one mapping from a stored row to what a read serves of it. A listing
+    builds its rows from these fields and validates the page once; a single
+    read validates them as a
+    :class:`~cadrumo.application.ledger.models.LedgerTransactionPayload`.
+    """
     transaction = withhold_figures_without_business(transaction, authority=authority)
     raw = transaction.raw
-    return LedgerTransactionPayload(
-        transaction_id=transaction.transaction_id,
-        date=(raw.value_date or raw.booked_date).isoformat(),
-        booked_date=raw.booked_date.isoformat(),
-        value_date=_optional_iso_date(raw.value_date),
-        operation_date=_optional_iso_date(transaction.operation_date),
-        accrual_date=_optional_iso_date(transaction.accrual_date),
-        amount=display_decimal(raw.amount),
-        currency=raw.currency,
-        direction=transaction.direction.value,
-        counterparty=raw.display_counterparty,
-        description=raw.description,
-        statement_reference=raw.statement_reference,
-        business_classification=transaction.business_classification.value,
-        business_pct=_display_optional_decimal(transaction.business_pct),
-        category_id=transaction.category_id,
-        taxable_base=_display_optional_decimal(transaction.taxable_base),
-        iva_rate=_display_optional_decimal(transaction.iva_rate),
-        iva_amount=_display_optional_decimal(transaction.iva_amount),
-        recargo_amount=_display_optional_decimal(transaction.recargo_amount),
-        iva_category=_optional_ledger_enum_value(transaction.iva_category),
-        deduction_fact_kind=(
+    return {
+        "transaction_id": transaction.transaction_id,
+        "date": (raw.value_date or raw.booked_date).isoformat(),
+        "booked_date": raw.booked_date.isoformat(),
+        "value_date": _optional_iso_date(raw.value_date),
+        "operation_date": _optional_iso_date(transaction.operation_date),
+        "accrual_date": _optional_iso_date(transaction.accrual_date),
+        "amount": display_decimal(raw.amount),
+        "currency": raw.currency,
+        "direction": transaction.direction.value,
+        "counterparty": raw.display_counterparty,
+        "description": raw.description,
+        "statement_reference": raw.statement_reference,
+        "business_classification": transaction.business_classification.value,
+        "business_pct": _display_optional_decimal(transaction.business_pct),
+        "category_id": transaction.category_id,
+        "taxable_base": _display_optional_decimal(transaction.taxable_base),
+        "iva_rate": _display_optional_decimal(transaction.iva_rate),
+        "iva_amount": _display_optional_decimal(transaction.iva_amount),
+        "recargo_amount": _display_optional_decimal(transaction.recargo_amount),
+        "iva_category": _optional_ledger_enum_value(transaction.iva_category),
+        "deduction_fact_kind": (
             transaction.deduction_fact_kind.value if transaction.deduction_fact_kind is not None else None
         ),
-        investment_asset_id=transaction.investment_asset_id,
-        regularized_year=None if transaction.regularized_year is None else str(transaction.regularized_year),
-        counterparty_country=transaction.counterparty_country,
-        counterparty_identification_state=_optional_ledger_enum_value(
+        "investment_asset_id": transaction.investment_asset_id,
+        "regularized_year": None if transaction.regularized_year is None else str(transaction.regularized_year),
+        "counterparty_country": transaction.counterparty_country,
+        "counterparty_identification_state": _optional_ledger_enum_value(
             transaction.counterparty_identification_state,
         ),
-        irpf_category=transaction.irpf_category,
-        m210_income_classification=transaction.m210_income_classification,
-        usage_ratio_id=transaction.usage_ratio_id,
-        prorrata_reference=transaction.prorrata_reference,
-        arrendamiento_ref=transaction.arrendamiento_ref,
-        inmueble_ref=transaction.inmueble_ref,
-        gasto_capital_inmobiliario=(
+        "irpf_category": transaction.irpf_category,
+        "m210_income_classification": transaction.m210_income_classification,
+        "usage_ratio_id": transaction.usage_ratio_id,
+        "prorrata_reference": transaction.prorrata_reference,
+        "arrendamiento_ref": transaction.arrendamiento_ref,
+        "inmueble_ref": transaction.inmueble_ref,
+        "gasto_capital_inmobiliario": (
             None if transaction.gasto_capital_inmobiliario is None else str(transaction.gasto_capital_inmobiliario)
         ),
-        purchase_invoice_evidence_id=transaction.purchase_invoice_evidence_id,
-        invoice_id=transaction.invoice_id,
-        attachment_ids=transaction.attachment_ids,
-        notes=transaction.notes,
-        lifecycle_state=transaction.lifecycle_state.value,
-        classified_by=transaction.classified_by,
-        classification_decided_by=classification_decided_by(transaction),
-        figures_derived=figures_derived(transaction),
-        classified_at=_optional_iso_datetime(transaction.classified_at),
-        classification_reason=transaction.classification_reason,
-        classification_confidence=_display_optional_decimal(transaction.classification_confidence),
-        source_jurisdiction=transaction.source_jurisdiction,
-        value_in_eur=_display_optional_decimal(transaction.value_in_eur),
-        fx_rate=_display_optional_decimal(transaction.fx_rate),
+        "purchase_invoice_evidence_id": transaction.purchase_invoice_evidence_id,
+        "invoice_id": transaction.invoice_id,
+        "attachment_ids": transaction.attachment_ids,
+        "notes": transaction.notes,
+        "lifecycle_state": transaction.lifecycle_state.value,
+        "classified_by": transaction.classified_by,
+        "classification_decided_by": classification_decided_by(transaction),
+        "figures_derived": figures_derived(transaction),
+        "classified_at": _optional_iso_datetime(transaction.classified_at),
+        "classification_reason": transaction.classification_reason,
+        "classification_confidence": _display_optional_decimal(transaction.classification_confidence),
+        "source_jurisdiction": transaction.source_jurisdiction,
+        "value_in_eur": _display_optional_decimal(transaction.value_in_eur),
+        "fx_rate": _display_optional_decimal(transaction.fx_rate),
         **_eur_figures_payload(transaction),
-        created_at=transaction.created_at.isoformat(),
-        modified_at=transaction.modified_at.isoformat(),
-    )
+        "created_at": transaction.created_at.isoformat(),
+        "modified_at": transaction.modified_at.isoformat(),
+    }
 
 
 def _eur_figures_payload(transaction: Transaction) -> dict[str, str | None]:

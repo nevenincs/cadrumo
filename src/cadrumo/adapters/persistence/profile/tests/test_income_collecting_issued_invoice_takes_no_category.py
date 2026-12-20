@@ -31,7 +31,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.aggregation.renta_business_eligibility import is_supplier_refund
 from cadrumo.application.invoices.transaction_linking import link_invoice_transaction_repositories
 from cadrumo.application.ledger.evidence import MediaKind, PurchaseInvoiceEvidence
-from cadrumo.application.ledger.list_operation import ledger_list_row
+from cadrumo.application.ledger.list_operation import ledger_list_rows
 from cadrumo.application.ledger.manual_update import attach_manual_transaction_evidence
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.application.ledger.preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
@@ -242,7 +242,7 @@ def test_an_income_collecting_its_issued_invoice_stays_ready_after_the_invoice_p
     assert stored.purchase_invoice_evidence_id == "c3c3c3c3c3c3c3c3"
     assert stored.category_id is None
     assert sale not in _missing_category_rows(profile, operation)
-    assert ledger_list_row(stored, invoices=invoices, operation=operation).takes_expense_category is False
+    assert ledger_list_rows((stored,), invoices=invoices, operation=operation)[0].takes_expense_category is False
     assert check_stored_row(LedgerStagedRow(transaction_id=sale), stored, invoices=invoices).takes_expense_category is (
         False
     )
@@ -260,15 +260,15 @@ def test_a_supplier_refund_and_an_expense_still_ask_for_their_spending_category(
 
     assert _missing_category_rows(profile, operation) == {refund, expense}
     assert (
-        ledger_list_row(
-            profile.row(refund, operation=operation), invoices=invoices, operation=operation
-        ).takes_expense_category
+        ledger_list_rows((profile.row(refund, operation=operation),), invoices=invoices, operation=operation)[
+            0
+        ].takes_expense_category
         is True
     )
     assert (
-        ledger_list_row(
-            profile.row(expense, operation=operation), invoices=invoices, operation=operation
-        ).takes_expense_category
+        ledger_list_rows((profile.row(expense, operation=operation),), invoices=invoices, operation=operation)[
+            0
+        ].takes_expense_category
         is True
     )
     assert is_supplier_refund(profile.row(refund, operation=operation), invoices) is True

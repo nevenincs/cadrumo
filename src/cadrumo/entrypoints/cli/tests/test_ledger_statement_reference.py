@@ -14,7 +14,7 @@ import pytest
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from ....application.ledger.list_operation import ledger_list_row
+from ....application.ledger.list_operation import ledger_list_rows
 from ....application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from ....application.ledger.manual_read import ledger_transaction_payload
 from ....application.review.filter import LedgerReviewFilterSpec
@@ -85,7 +85,7 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
             operation=operation,
         )
         return project_ledger_list(
-            tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
+            ledger_list_rows(tuple(item.transaction for item in page.results), operation=operation),
             bucket_id=profile.bucket_id,
             total=page.total,
             by_group=False,

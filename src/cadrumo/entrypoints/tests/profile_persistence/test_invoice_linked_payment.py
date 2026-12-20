@@ -66,7 +66,7 @@ from ....application.invoices.catalogue_update_operation import (
 )
 from ....application.ledger.actions_manual import link_manual_transaction_invoice
 from ....application.ledger.invoice_unlink import unlink_manual_transaction_invoice
-from ....application.ledger.list_operation import ledger_list_row
+from ....application.ledger.list_operation import ledger_list_rows
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -421,7 +421,7 @@ def test_the_collection_of_an_issued_invoice_is_offered_the_business_classificat
     def reading(transaction_id: str) -> tuple[str, BusinessClassification | None] | None:
         stored = rows.get(transaction_id)
         assert stored is not None
-        found = ledger_list_row(stored, invoices=invoices, operation=operation).linked_invoice_classification
+        found = ledger_list_rows((stored,), invoices=invoices, operation=operation)[0].linked_invoice_classification
         return None if found is None else (found.cause, found.offered)
 
     assert reading(collection) == ("issued_invoice_collected", BusinessClassification.BUSINESS)

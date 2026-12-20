@@ -38,7 +38,7 @@ from cadrumo.application.ledger.list_operation import (
     LEDGER_LIST_OPERATION_DEFINITION_ID,
     LedgerListProjection,
     LedgerListRequest,
-    ledger_list_row,
+    ledger_list_rows,
 )
 from cadrumo.application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from cadrumo.application.ledger.read_ports import LedgerReadPorts
@@ -152,7 +152,7 @@ def _read_page(
     )
     return LedgerListProjection(
         profile_id=request.profile_id,
-        items=tuple(ledger_list_row(item.transaction, operation=operation) for item in page.results),
+        items=ledger_list_rows(tuple(item.transaction for item in page.results), operation=operation),
         next_cursor=(
             None
             if page.next_after is None

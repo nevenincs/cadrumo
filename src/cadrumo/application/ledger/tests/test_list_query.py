@@ -38,7 +38,7 @@ from ...operations.page_contract import PageCursorRefusedError, PageSortKey
 from ...review.filter import LedgerReviewFilterSpec
 from ...tests.ledger_partition_support import CatalogueTransactionRepository
 from ..action_ports import LedgerActionPorts
-from ..list_operation import ledger_list_row
+from ..list_operation import ledger_list_rows
 from ..list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..transaction_projection import LedgerTransactionReviewProjection
@@ -531,10 +531,10 @@ def test_a_text_selection_with_the_year_of_its_rows_returns_the_matching_row(
 def test_a_listed_row_names_the_own_account_it_is_bound_to_and_never_its_number(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    bound = ledger_list_row(
-        _transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"), operation=operation
-    )
-    unbound = ledger_list_row(_transaction(provider_id="b", amount=Decimal("20.00")), operation=operation)
+    bound = ledger_list_rows(
+        (_transaction(provider_id="a", amount=Decimal("10.00"), own_account_id="acc-01"),), operation=operation
+    )[0]
+    unbound = ledger_list_rows((_transaction(provider_id="b", amount=Decimal("20.00")),), operation=operation)[0]
 
     assert bound.own_account_id == "acc-01"
     assert unbound.own_account_id is None

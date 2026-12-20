@@ -48,7 +48,7 @@ from cadrumo.application.ledger.import_operation import (
     LedgerImportOperationPorts,
     LedgerImportRequest,
 )
-from cadrumo.application.ledger.list_operation import ledger_list_row
+from cadrumo.application.ledger.list_operation import ledger_list_rows
 from cadrumo.application.ledger.tests.bulk_classify_operation_support import PROFILE_ID, BulkClassifySubject
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.owner import OperationExecutorContext
@@ -190,20 +190,24 @@ def test_an_imported_tgss_debit_is_offered_its_classification_and_accepting_it_r
     # Offered, never applied: the import left the debit for the person.
     assert reta.business_classification is BusinessClassification.NOT_YET_PROCESSED
     assert reta.category_id is None
-    offer = ledger_list_row(reta, language=OutputLanguage.ES, operation=operation).public_payee_classification
+    offer = ledger_list_rows((reta,), language=OutputLanguage.ES, operation=operation)[0].public_payee_classification
     assert offer is not None
     assert (offer.payee, offer.offered, offer.category_id) == (
         "tesoreria_general_seguridad_social",
         BusinessClassification.BUSINESS,
         _RETA,
     )
-    assert ledger_list_row(shop, language=OutputLanguage.ES, operation=operation).public_payee_classification is None
+    assert (
+        ledger_list_rows((shop,), language=OutputLanguage.ES, operation=operation)[0].public_payee_classification
+        is None
+    )
 
     accepted = _accept(operation, reta, offered=offer.offered.value, category=offer.category_id)
     assert accepted.business_classification is BusinessClassification.BUSINESS
     assert accepted.category_id == _RETA
     assert (
-        ledger_list_row(accepted, language=OutputLanguage.ES, operation=operation).public_payee_classification is None
+        ledger_list_rows((accepted,), language=OutputLanguage.ES, operation=operation)[0].public_payee_classification
+        is None
     )
 
     catalogue = TransactionCatalogue.from_transactions((accepted,), authority=operation)
@@ -240,5 +244,11 @@ def test_a_stated_category_or_a_decided_classification_is_offered_nothing(
     # What a classification rule the person wrote leaves on the movement at import.
     ruled = reta.model_copy(update={"business_classification": BusinessClassification.PERSONAL})
 
-    assert ledger_list_row(stated, language=OutputLanguage.ES, operation=operation).public_payee_classification is None
-    assert ledger_list_row(ruled, language=OutputLanguage.ES, operation=operation).public_payee_classification is None
+    assert (
+        ledger_list_rows((stated,), language=OutputLanguage.ES, operation=operation)[0].public_payee_classification
+        is None
+    )
+    assert (
+        ledger_list_rows((ruled,), language=OutputLanguage.ES, operation=operation)[0].public_payee_classification
+        is None
+    )
