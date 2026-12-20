@@ -5633,8 +5633,8 @@
 "mcp.notice.person_act_remedy": "Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása, annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett műveletek, a fájlok kiválasztása az asztali alkalmazásban, a profilarchívum megírása és a profil véglegesítése. Kérd meg a felhasználót, hogy ott tegye meg, és soha ne kérj jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.privilege_expansion_remedy": "A Cadrumo nem tudta engedélyezni ezt az eszközkapcsolatot a szülő munkameneten belül. Ez nem jelenti azt, hogy a felhasználó ki van jelentkezve. Kérd meg, hogy indítsa újra az ügynököt; ha ez továbbra is fennáll, nézd meg a Cadrumo naplóit. Ne kérj hitelesítő adatokat.",
 "mcp.notice.profile_changed_remedy": "A felhasználó most másik profilba jelentkezett be, mint amelyet ez az ügynökmunkamenet kiszolgált, ezért ez a munkamenet véget ért, és rajta keresztül egyik profilból sem érhető el semmi. Kérd meg a felhasználót, hogy indítson új ügynökmunkamenetet a Cadrumóban",
-"mcp.notice.result_given_once": "ennek a lekérdezésnek az eredményét csak egyszer adjuk át, és nem tároljuk: olvasd ki ebből a válaszból; ha újra látni szeretnéd, futtasd újra a lekérdezést, ami semmit sem változtat",
-"mcp.notice.result_not_held": "Ezt a műveletet nem őrizzük: vagy itt ismeretlen, vagy olyan lekérdezés volt, amelynek eredményét csak egyszer adjuk át és nem tároljuk, és az execute completion része volt ez az eredmény; futtasd újra a lekérdezést, ha újra látni szeretnéd, ami semmit sem változtat",
+"mcp.notice.result_kept_briefly": "ennek a lekérdezésnek az eredményét csak rövid ideig őrizzük, miután rendeződött: olvasd ki ebből a válaszból, vagy kérd le újra a result-tal az operation_id alapján röviddel utána; később futtasd újra a lekérdezést, ami semmit sem változtat",
+"mcp.notice.result_no_longer_held": "Ezt a műveletet nem őrizzük: vagy itt ismeretlen, vagy olyan lekérdezés volt, amelynek eredményét csak rövid ideig őrizzük, miután rendeződött, és azóta elfelejtettük; futtasd újra a lekérdezést, hogy lásd az eredményét; ez semmit sem változtat",
 "mcp.notice.settling": "A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra: figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.",
 "mcp.notice.sign_in_remedy": "Senki sem jelentkezett be a Cadrumóba ehhez a profilhoz, és a felhasználó által beállított egyetlen kulcs sem engedi be ezt a kiszolgálót. Kérd meg a felhasználót, hogy jelentkezzen be a Cadrumóba, majd hívj újra. Te nem tudsz bejelentkezni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.subject_fixed": "a fix tárgy: %{literal}",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "aa75030506228dc0f3ba567de0de94ce268b950ad6d1437f9eee56160fefa9dc"
+"source_sha256": "4156e350beade0ba520cddeb5f3ac76840aafcb152f1b291f2fe83441831a181"
 }

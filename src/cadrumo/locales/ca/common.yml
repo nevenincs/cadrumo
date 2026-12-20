@@ -7655,13 +7655,14 @@ mcp:
       diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha
       acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana
       a la persona que iniciï una sessió nova de l'agent a Cadrumo
-    result_given_once: 'el resultat d''aquesta lectura es lliura una sola vegada i
-      no es desa: llegeix-lo en aquesta resposta; per tornar-lo a veure, torna a executar
-      la lectura, que no canvia res'
-    result_not_held: 'Aquesta operació no es conserva: o no es coneix aquí, o era
-      una lectura el resultat de la qual es lliura una sola vegada i no es desa, i
-      la seva completion a execute va ser aquest resultat; torna a executar la lectura
-      per tornar-lo a veure, que no canvia res'
+    result_kept_briefly: 'el resultat d''aquesta lectura es desa només un temps breu
+      després d''assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo
+      amb result pel seu operation_id poc després; més tard, torna a executar la lectura,
+      que no canvia res'
+    result_no_longer_held: 'Aquesta operació no es conserva: o no es coneix aquí,
+      o era una lectura el resultat de la qual es desa només un temps breu després
+      d''assentar-se i ja s''ha oblidat; torna a executar la lectura per veure''l,
+      que no canvia res'
     settling: 'L''operació s''està assentant i encara no se''n coneix el resultat.
       No l''enviïs de nou: torna a usar observe fins que sigui terminal i després
       llegeix-la amb result.'

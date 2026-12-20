@@ -7661,13 +7661,14 @@ mcp:
       del que atendía esta sesión del agente, así que esta sesión ha terminado y no
       se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele
       a la persona que inicie una nueva sesión del agente en Cadrumo
-    result_given_once: 'el resultado de esta lectura se entrega una sola vez y no
-      se guarda: léelo en esta respuesta; para verlo de nuevo, vuelve a ejecutar la
-      lectura, que no cambia nada'
-    result_not_held: 'Esta operación no se conserva: o no se conoce aquí, o era una
-      lectura cuyo resultado se entrega una sola vez y no se guarda, y su completion
-      en execute fue ese resultado; vuelve a ejecutar la lectura para verlo de nuevo,
-      que no cambia nada'
+    result_kept_briefly: 'el resultado de esta lectura se guarda solo un tiempo breve
+      después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con result
+      por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que
+      no cambia nada'
+    result_no_longer_held: 'Esta operación no se conserva: o no se conoce aquí, o
+      era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse
+      y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia
+      nada'
     settling: 'La operación se está asentando y todavía no se conoce su resultado.
       No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego
       léela con ``result``.'

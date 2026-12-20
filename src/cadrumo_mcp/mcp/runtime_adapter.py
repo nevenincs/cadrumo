@@ -616,7 +616,7 @@ class RuntimeMcpAdapter:
                 # go, so this answer sends the agent to the person and the next call asks the runtime again.
                 await self._release_lease(task_name="mcp-ended-session-close")
         if name in _RESULT_READ_TOOLS and code == AccessDenialCode.OPERATION_UNAVAILABLE.value:
-            reply["remedy"] = notice(McpNotice.RESULT_NOT_HELD, await self._reply_language())
+            reply["remedy"] = notice(McpNotice.RESULT_NO_LONGER_HELD, await self._reply_language())
         await self._add_refusal_remedy(code, reply)
         return reply
 

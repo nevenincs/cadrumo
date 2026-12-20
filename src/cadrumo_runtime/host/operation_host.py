@@ -766,10 +766,13 @@ class ProfileWorkerOperationHost:
             self.unsettled.add(operation_id)
 
     def release_delivered_result(self, operation_id: OperationId) -> None:
-        """Forget an ephemeral operation once its whole result has been written to its reader.
+        """Drop what one delivery held for its continuation pages once its whole result has been written.
 
-        Its result is decrypted profile data in plain memory; a reader that
-        needs it again reads the profile again, which has no effect.
+        The settled operation itself stays readable: a reader that lost or
+        dropped the reply reads its result again by operation id. An ephemeral
+        operation's record and result stay only within the ephemeral store's
+        own settled lifetime and retention, and until the profile's last
+        session ends.
         """
         delivery = self._paged_delivery
         if delivery is not None and delivery.operation_id == operation_id:
@@ -777,7 +780,7 @@ class ProfileWorkerOperationHost:
         self._invocations.pop(operation_id, None)
         services = self.services
         if services is not None:
-            services.release_ephemeral_result(operation_id)
+            services.forget_delivered_snapshot(operation_id)
             # A result is read only from a terminal settlement, which has no review left to answer; the
             # bearer reserved at submission is dead weight unless an operation ended without being reviewed.
             services.discard_review_actor(operation_id)
