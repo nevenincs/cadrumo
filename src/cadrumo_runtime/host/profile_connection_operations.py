@@ -34,6 +34,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationContractsReply,
     OperationContractWithheld,
     OperationControl,
+    OperationDocument,
     OperationFinancialInput,
     OperationManage,
     OperationObserve,
@@ -43,6 +44,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationReply,
     OperationRequest,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
     OperationReview,
     OperationRun,
@@ -65,7 +67,12 @@ from cadrumo_client.contracts.view_stream import (
     ViewAttachRequest,
     ViewConnect,
 )
-from cadrumo_client.transport.frame_io import write_document, write_operation_contracts, write_secret
+from cadrumo_client.transport.frame_io import (
+    write_document,
+    write_document_bytes,
+    write_operation_contracts,
+    write_secret,
+)
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_runtime.contracts.profile_worker import ProfileWorkerOperationReceipt
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
@@ -105,6 +112,7 @@ type _RuntimeOperationReplyRequest = (
     | OperationObserve
     | OperationResult
     | OperationResultPage
+    | OperationResultDocument
     | OperationReview
     | OperationManage
 )
@@ -197,6 +205,7 @@ def _carries_change(request: OperationRequest) -> bool:
         | OperationObserve
         | OperationResult
         | OperationResultPage
+        | OperationResultDocument
         | OperationReview,
     )
 
@@ -377,8 +386,11 @@ class ProfileConnectionOperationMixin:
         served_by: RuntimeProfileHost | None = None
         # The one-shot secret reply a settled result may hand over, wiped on every exit.
         secret_reply = bytearray()
+        # The bytes of a whole result its reply announces, wiped on every exit.
+        document = bytearray()
         with self._language_observed_after(context), ExitStack() as release_guard:
             release_guard.callback(_wipe, secret_reply)
+            release_guard.callback(_wipe, document)
             try:
                 release_guard.enter_context(self.operation_admission())
                 connection, host = self._operation_target(context, channel, request)
@@ -408,6 +420,7 @@ class ProfileConnectionOperationMixin:
                         request,
                         release_guard=release_guard,
                         secret_reply=secret_reply,
+                        document=document,
                     )
                 deadline = self._operation_deadline(expires_at)
             except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as error:
@@ -422,6 +435,8 @@ class ProfileConnectionOperationMixin:
                 write_document(channel, reply, deadline=deadline)
             if isinstance(reply, OperationProjected) and reply.secret_byte_count is not None:
                 write_secret(channel, secret_reply, deadline=deadline)
+            if isinstance(reply, OperationDocument):
+                write_document_bytes(channel, document, deadline=deadline)
         if served_by is None:
             return
         # Every fence of this request is released. A connection's requests are
@@ -683,6 +698,7 @@ class ProfileConnectionOperationMixin:
         *,
         release_guard: ExitStack,
         secret_reply: bytearray | None = None,
+        document: bytearray | None = None,
     ) -> tuple[OperationReply, datetime | None]:
         if isinstance(request, OperationContract):
             return self._contract_reply(connection, host, context, request, release_guard=release_guard)
@@ -693,7 +709,7 @@ class ProfileConnectionOperationMixin:
         # Worker callbacks need this same profile guard; never hold it while
         # waiting for the native execution channel.
         reply, release, fresh_admission = prepare_operation_projection(
-            host, connection, request, secret_reply=secret_reply
+            host, connection, request, secret_reply=secret_reply, document=document
         )
         expires_at = authorize_operation_release(host, connection, release, release_guard, fresh_admission)
         return reply, expires_at

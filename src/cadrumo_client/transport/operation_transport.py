@@ -9,6 +9,7 @@ from ..contracts.operation_access import (
     OperationAcknowledged,
     OperationContractReply,
     OperationContractsReply,
+    OperationDocument,
     OperationFinancialInput,
     OperationManaged,
     OperationObserved,
@@ -18,6 +19,7 @@ from ..contracts.operation_access import (
     OperationRan,
     OperationReply,
     OperationRequest,
+    OperationResultDocument,
     OperationRun,
     OperationSecret,
     OperationSubmit,
@@ -25,6 +27,7 @@ from ..contracts.operation_access import (
     OperationSubmitted,
 )
 from ..contracts.profile_access import AccessRefusal
+from ..contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BYTES
 from ..contracts.submission_payload import (
     SUBMISSION_PAYLOAD_CHUNK_BYTES,
     SUBMISSION_PAYLOAD_MAX_BYTES,
@@ -32,7 +35,7 @@ from ..contracts.submission_payload import (
     SubmissionPayloadDescriptor,
 )
 from .enrollment_transport import EnrollmentTransport
-from .frame_io import MAXIMUM_FRAME_BYTES, write_document, write_secret
+from .frame_io import MAXIMUM_FRAME_BYTES, read_document_bytes, write_document, write_secret
 
 
 def _fits_one_frame(request: OperationSubmit | OperationRun) -> bool:
@@ -69,7 +72,7 @@ class OperationTransport(EnrollmentTransport):
 
     def operation(self, request: OperationRequest, *, deadline: float) -> OperationReply | AccessRefusal:
         """Use only registered operation doors bound to this live profile connection."""
-        if isinstance(request, OperationSecret | OperationSubmitPayload):
+        if isinstance(request, OperationSecret | OperationSubmitPayload | OperationResultDocument):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         with self._exchange(deadline=deadline):
             try:
@@ -96,6 +99,32 @@ class OperationTransport(EnrollmentTransport):
                 ):
                     raise RefusalError(RefusalCode.INVALID_FRAME)
                 return result
+            except BaseException as error:
+                self._close_after_failure(error)
+                raise
+
+    def operation_document(
+        self, request: OperationResultDocument, *, deadline: float
+    ) -> tuple[OperationDocument, bytes] | AccessRefusal:
+        """Read one whole settled result in a single exchange: its announcement, then its verified bytes."""
+        with self._exchange(deadline=deadline):
+            try:
+                if self._closed:
+                    raise RefusalError(RefusalCode.CONNECTION_CLOSED)
+                write_document(self._channel, request, deadline=deadline)
+                header = self._reply(request.request_id, deadline=deadline).root
+                if isinstance(header, AccessRefusal):
+                    return header
+                if not isinstance(header, OperationDocument):
+                    raise RefusalError(RefusalCode.INVALID_FRAME)
+                with read_document_bytes(
+                    self._channel,
+                    byte_count=header.total_bytes,
+                    digest=header.document_digest,
+                    maximum=PROJECTION_DOCUMENT_MAX_BYTES,
+                    deadline=deadline,
+                ) as document:
+                    return header, bytes(document)
             except BaseException as error:
                 self._close_after_failure(error)
                 raise

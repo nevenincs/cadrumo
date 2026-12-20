@@ -55,16 +55,16 @@ from cadrumo_client.commands.errors import CliOperationStillRunningError
 from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
+    OperationDocument,
     OperationObserve,
     OperationObserved,
-    OperationPage,
     OperationReply,
     OperationRequest,
-    OperationResultPage,
+    OperationResultDocument,
     OperationSubmit,
     OperationSubmitted,
 )
-from cadrumo_client.contracts.projection_pages import encode_projection_document, project_encoded_page
+from cadrumo_client.contracts.projection_pages import encode_projection_document
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...tests.operation_contract_support import modelo_work_file_contract
@@ -124,33 +124,48 @@ class _FilingWire(FrontendClient):
         return self.public_contract
 
     @override
+    def operation_document(
+        self, request: OperationResultDocument, *, deadline: float
+    ) -> tuple[OperationDocument, bytes]:
+        assert request.profile_id == self.profile_id
+        assert request.session_id == self.session_id
+        assert deadline > self.monotonic()
+        self.requests.append(request)
+        self.exchanges.append((request.action, self.monotonic(), deadline))
+        assert request.result.operation_id == _OPERATION
+        assert request.result.terminal_revision == 3
+        assert request.result.definition_contract_digest == self.public_contract.definition_contract_digest
+        expected_schema = self.public_contract.result_schema
+        assert request.result.result_schema == expected_schema
+        self.result_reads.append(request.result)
+        assert expected_schema is not None
+        document = OperationResultProjectionSuccessV1[ModeloWorkFilePublicResultV2](
+            result_schema=expected_schema,
+            definition_contract_digest=self.public_contract.definition_contract_digest,
+            projection=_filing_result(),
+        )
+        encoded = encode_projection_document(
+            TypeAdapter(dict[str, JsonValue]).validate_json(document.model_dump_json())
+        )
+        return (
+            OperationDocument(
+                request_id=request.request_id,
+                runtime_boot_id=_PROFILE,
+                connection_id=_SESSION,
+                operation_id=_OPERATION,
+                total_bytes=len(encoded.encoded),
+                document_digest=encoded.digest,
+            ),
+            encoded.encoded,
+        )
+
+    @override
     def operation(self, request: OperationRequest, *, deadline: float) -> OperationReply:
         assert request.profile_id == self.profile_id
         assert request.session_id == self.session_id
         assert deadline > self.monotonic()
         self.requests.append(request)
         self.exchanges.append((request.action, self.monotonic(), deadline))
-        if isinstance(request, OperationResultPage):
-            assert request.result.operation_id == _OPERATION
-            assert request.result.terminal_revision == 3
-            assert request.result.definition_contract_digest == self.public_contract.definition_contract_digest
-            expected_schema = self.public_contract.result_schema
-            assert request.result.result_schema == expected_schema
-            self.result_reads.append(request.result)
-            assert expected_schema is not None
-            document = OperationResultProjectionSuccessV1[ModeloWorkFilePublicResultV2](
-                result_schema=expected_schema,
-                definition_contract_digest=self.public_contract.definition_contract_digest,
-                projection=_filing_result(),
-            )
-            encoded = TypeAdapter(dict[str, JsonValue]).validate_json(document.model_dump_json())
-            return OperationPage(
-                request_id=request.request_id,
-                runtime_boot_id=_PROFILE,
-                connection_id=_SESSION,
-                operation_id=_OPERATION,
-                page=project_encoded_page(encode_projection_document(encoded), request.page),
-            )
         if isinstance(request, OperationSubmit):
             return OperationSubmitted(
                 request_id=request.request_id,
@@ -236,7 +251,7 @@ def _filing_clock(monkeypatch: pytest.MonkeyPatch, wire: _FilingWire) -> None:
 
 
 def _assert_filing_admission(wire: _FilingWire, *, observations: int) -> None:
-    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_page"]
+    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_document"]
     assert [stage for stage, _entered, _deadline in bounded] == [
         "contract",
         "operation_submit",

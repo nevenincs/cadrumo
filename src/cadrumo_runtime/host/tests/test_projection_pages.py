@@ -35,10 +35,12 @@ from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.operations import OperationFrontendProjection, OperationTerminalCondition
 from cadrumo.core.period import Period
 from cadrumo_client.contracts.operation_access import (
+    OperationDocument,
     OperationPage,
     OperationProjected,
     OperationReply,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal
@@ -69,6 +71,16 @@ pytestmark = [
 ]
 
 
+type _ProjectionKind = Literal["result", "page", "document"]
+type _ProjectionRequest = OperationResult | OperationResultPage | OperationResultDocument
+type _ProjectionRead = OperationReply | AccessRefusal | tuple[OperationDocument, bytes]
+_REPLY_KINDS: dict[str, str] = {
+    "result": "operation_projected",
+    "page": "operation_page",
+    "document": "operation_document",
+}
+
+
 @dataclass
 class _NativeProjectionRace:
     """Real encrypted persistence and native IPC; login/store controls are synthetic."""
@@ -85,9 +97,13 @@ class _NativeProjectionRace:
     journal: OperationJournalRepository
     terminal: OperationPersistedSnapshot
 
-    def request(self, projection_kind: Literal["result", "page"]) -> OperationResult | OperationResultPage:
+    def request(self, projection_kind: _ProjectionKind) -> _ProjectionRequest:
         if projection_kind == "result":
             return OperationResult(
+                request_id=uuid4(), profile_id=self.profile_id, session_id=self.session_id, result=self.result
+            )
+        if projection_kind == "document":
+            return OperationResultDocument(
                 request_id=uuid4(), profile_id=self.profile_id, session_id=self.session_id, result=self.result
             )
         return OperationResultPage(
@@ -98,10 +114,26 @@ class _NativeProjectionRace:
             page=ProjectionPageRequest(),
         )
 
-    def assert_projection(self, reply: OperationReply | AccessRefusal) -> None:
-        assert isinstance(reply, OperationProjected | OperationPage), reply
+    def read(self, request: _ProjectionRequest, *, seconds: float) -> _ProjectionRead:
+        """Send one projection request the way its kind travels: a whole document carries bytes after its reply."""
+        deadline = time.monotonic() + seconds
+        if isinstance(request, OperationResultDocument):
+            return self.raw.operation_document(request, deadline=deadline)
+        return self.raw.operation(request, deadline=deadline)
+
+    def assert_projection(self, reply: _ProjectionRead) -> None:
+        """A whole document is checked from its bytes; its bare announcement only names them."""
+        encoded: bytes | None = None
+        if isinstance(reply, tuple):
+            reply, encoded = reply
+        assert isinstance(reply, OperationProjected | OperationPage | OperationDocument), reply
         assert reply.operation_id == self.result.operation_id
-        if isinstance(reply, OperationPage):
+        if isinstance(reply, OperationDocument):
+            assert reply.total_bytes == len(self.expected_document)
+            assert reply.document_digest == sha256_hex(self.expected_document)
+            if encoded is None:
+                return
+        elif isinstance(reply, OperationPage):
             assert reply.page.offset == 0
             assert reply.page.total_bytes == len(self.expected_document)
             assert reply.page.document_digest == sha256_hex(self.expected_document)
@@ -227,11 +259,11 @@ def native_projection_race(tmp_path: Path) -> Generator[_NativeProjectionRace]:
                     endpoint.close()
 
 
-@pytest.mark.parametrize("projection_kind", ["result", "page"])
+@pytest.mark.parametrize("projection_kind", ["result", "page", "document"])
 def test_native_projection_denies_revoke_after_worker_before_parent_guard(
     native_projection_race: _NativeProjectionRace,
     monkeypatch: pytest.MonkeyPatch,
-    projection_kind: Literal["result", "page"],
+    projection_kind: _ProjectionKind,
 ) -> None:
     subject = native_projection_race
     request = subject.request(projection_kind)
@@ -241,11 +273,12 @@ def test_native_projection_denies_revoke_after_worker_before_parent_guard(
     def pause_after_worker(
         host: RuntimeProfileHost,
         connection: ProfileConnection,
-        selected: OperationResult | OperationResultPage,
+        selected: _ProjectionRequest,
         *,
         secret_reply: bytearray | None = None,
+        document: bytearray | None = None,
     ) -> tuple[OperationReply, WorkerAuthorityRequest, OperationId | None]:
-        prepared = original_prepare(host, connection, selected, secret_reply=secret_reply)
+        prepared = original_prepare(host, connection, selected, secret_reply=secret_reply, document=document)
         if selected.request_id == request.request_id:
             subject.assert_projection(prepared[0])
             assert prepared[1].operation_id == subject.result.operation_id
@@ -253,13 +286,13 @@ def test_native_projection_denies_revoke_after_worker_before_parent_guard(
             assert release_parent.wait(5), "parent disclosure barrier exceeded its bounded wait"
         return prepared
 
-    subject.barrier.reply_kind = "operation_projected" if projection_kind == "result" else "operation_page"
+    subject.barrier.reply_kind = _REPLY_KINDS[projection_kind]
     subject.barrier.request_id = request.request_id
     subject.barrier.release.set()  # Observe actual writes without introducing a second pause.
     subject.barrier.enabled.set()
     # Patch only the timing boundary in this isolated fixture, calling its real worker owner.
     monkeypatch.setattr(profile_connection_operations, "prepare_operation_projection", pause_after_worker)
-    reading = subject.pool.submit(subject.raw.operation, request, deadline=time.monotonic() + 10)
+    reading = subject.pool.submit(subject.read, request, seconds=10)
     try:
         assert worker_returned.wait(3), "real worker projection did not reach the parent boundary"
         denied = subject.control.deny_automation(AutomationDenialKind.PROFILE_LOCK, timeout=5)
@@ -272,7 +305,7 @@ def test_native_projection_denies_revoke_after_worker_before_parent_guard(
         assert reply.request_id == request.request_id
         assert subject.barrier.events() == ("denial_received", "denial_written")
         assert isinstance(
-            subject.raw.operation(subject.request(projection_kind), deadline=time.monotonic() + 5),
+            subject.read(subject.request(projection_kind), seconds=5),
             AccessRefusal,
         )
         subject.assert_terminal_unchanged()
@@ -281,18 +314,18 @@ def test_native_projection_denies_revoke_after_worker_before_parent_guard(
         subject.barrier.release.set()
 
 
-@pytest.mark.parametrize("projection_kind", ["result", "page"])
+@pytest.mark.parametrize("projection_kind", ["result", "page", "document"])
 def test_native_projection_final_write_serializes_profile_revoke(
     native_projection_race: _NativeProjectionRace,
-    projection_kind: Literal["result", "page"],
+    projection_kind: _ProjectionKind,
 ) -> None:
     subject = native_projection_race
     request = subject.request(projection_kind)
     barrier = subject.barrier
-    barrier.reply_kind = "operation_projected" if projection_kind == "result" else "operation_page"
+    barrier.reply_kind = _REPLY_KINDS[projection_kind]
     barrier.request_id = request.request_id
     barrier.enabled.set()
-    reading = subject.pool.submit(subject.raw.operation, request, deadline=time.monotonic() + 10)
+    reading = subject.pool.submit(subject.read, request, seconds=10)
     try:
         assert barrier.entered.wait(3), "final native write did not reach its bounded barrier"
         host = subject.profiles._profiles[subject.profile_id]
@@ -311,7 +344,7 @@ def test_native_projection_final_write_serializes_profile_revoke(
         assert barrier.denial_written.wait(3)
         assert barrier.events() == ("private_entered", "denial_received", "private_written", "denial_written")
         assert isinstance(
-            subject.raw.operation(subject.request(projection_kind), deadline=time.monotonic() + 5),
+            subject.read(subject.request(projection_kind), seconds=5),
             AccessRefusal,
         )
         subject.assert_terminal_unchanged()

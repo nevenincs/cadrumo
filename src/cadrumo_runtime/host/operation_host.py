@@ -67,6 +67,8 @@ from cadrumo_client.contracts.operation_access import (
     OperationManagementRequest,
 )
 from cadrumo_client.contracts.projection_pages import (
+    PROJECTION_DOCUMENT_MAX_BYTES,
+    EncodedProjectionDocument,
     ProjectionPage,
     ProjectionPageRequest,
     encode_projection_document,
@@ -151,6 +153,7 @@ _RUNTIME_FIRST_READ_MODELS: tuple[DeferredModels, ...] = (
             "ProfileWorkerOperationReceipt",
             "ProfileWorkerObservation",
             "ProfileWorkerProjectionPage",
+            "ProfileWorkerProjectionDocument",
         ),
     ),
     DeferredModels(
@@ -171,6 +174,11 @@ _RUNTIME_FIRST_READ_MODELS: tuple[DeferredModels, ...] = (
 def _family_import_failed(error: Exception) -> None:
     """Record an idle import that failed; the act that uses its module imports it again and reports the failure."""
     diagnostic_event(_log, "worker_operation_family_import_failed", fields=diagnostic_error_fields(error))
+
+
+def _encoded_document(result: BaseModel) -> EncodedProjectionDocument:
+    """Serialize one resolved projection to the canonical bytes a whole-result read delivers."""
+    return encode_projection_document(projection_document(result, paged=True))
 
 
 class ProfileWorkerOperationHost:
@@ -1228,6 +1236,25 @@ class ProfileWorkerOperationHost:
                 document = encode_projection_document(projection_document(result, paged=True))
                 self._paged_delivery = PagedDelivery(operation_id, session_id, frontend, invocation, result, document)
             yield project_encoded_page(document, page), authorization
+
+    @asynccontextmanager
+    async def project_document(
+        self,
+        session_id: UUID,
+        request: OperationResultProjectionRequestV1,
+        *,
+        frontend: OperationFrontendProjection,
+    ) -> AsyncGenerator[tuple[EncodedProjectionDocument, WorkerAuthorityRequest]]:
+        """Release a settled result whole: the document its pages are sliced from, under one disclosure guard."""
+        async with self.release(
+            session_id, request.operation_id, frontend, AccessAction.RESULT, authorized_on_output=True
+        ) as authorization:
+            result = await self._resolve_projection(request, session_id, frontend, page=None)
+            # Encoding a large result takes long enough to hold every other request of the profile.
+            document = await asyncio.to_thread(_encoded_document, result)
+            if len(document.encoded) > PROJECTION_DOCUMENT_MAX_BYTES:
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+            yield document, authorization
 
     async def _resolve_projection(
         self,

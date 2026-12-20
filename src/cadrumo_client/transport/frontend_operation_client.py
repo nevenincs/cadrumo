@@ -5,17 +5,17 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable
-from typing import NoReturn
+from typing import NoReturn, cast
 from uuid import UUID, uuid4
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue, ValidationError
 
 from cadrumo.application.operations.frontend_requests import OperationResultProjectionRequestV1
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionDescriptionV1,
 )
-from cadrumo.core.hashing import canonical_json_bytes, reject_duplicate_json_members, reject_json_constant, sha256_hex
+from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.core.operations import OperationFrontendProjection
 
@@ -28,9 +28,11 @@ from ..contracts.operation_access import (
     OperationContractReply,
     OperationContracts,
     OperationContractsReply,
+    OperationDocument,
     OperationPage,
     OperationReply,
     OperationRequest,
+    OperationResultDocument,
     OperationResultPage,
 )
 from ..contracts.profile_access import AccessRefusal
@@ -81,6 +83,17 @@ class OperationFrontend:
         if request.profile_id != self.profile_id or request.session_id != self._session():
             raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)
         reply = self._connection.operation(request, deadline=deadline)
+        if isinstance(reply, AccessRefusal):
+            self._raise_wire_refusal(reply)
+        return reply
+
+    def operation_document(
+        self, request: OperationResultDocument, *, deadline: float
+    ) -> tuple[OperationDocument, bytes]:
+        """Read one whole settled result under this exact connection lease: its announcement and verified bytes."""
+        if request.profile_id != self.profile_id or request.session_id != self._session():
+            raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)
+        reply = self._connection.operation_document(request, deadline=deadline)
         if isinstance(reply, AccessRefusal):
             self._raise_wire_refusal(reply)
         return reply
@@ -223,38 +236,29 @@ class OperationFrontend:
         deadline: float | None = None,
         page_timeout: float | None = None,
     ) -> dict[str, JsonValue]:
-        """Collect one canonical settled result with fresh consent for every page.
+        """Read one canonical settled result whole, in a single exchange.
 
         The runtime applies the registered projector and current disclosure
-        guard on every request. No cache, reference or digest grants access.
-        A refusal, changed document or total deadline discards partial output.
-        When supplied, ``page_timeout`` also bounds each individual exchange.
+        guard to the request and holds that guard until the last byte is
+        written. No cache, reference or digest grants access. A refusal, a
+        document that does not reproduce its announced digest, or the deadline
+        discards the output. When supplied, ``page_timeout`` also bounds the
+        exchange.
         """
         deadline = _result_deadline(timeout, deadline, page_timeout)
-        collected = bytearray()
-        digest: ContentDigest | None = None
-        total: int | None = None
+        remaining_budget(deadline)
+        header, encoded = self.operation_document(
+            OperationResultDocument(
+                request_id=uuid4(), profile_id=self.profile_id, session_id=self._session(), result=result
+            ),
+            deadline=_result_page_deadline(deadline, page_timeout),
+        )
+        if header.operation_id != result.operation_id:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
         try:
-            while total is None or len(collected) < total:
-                remaining_budget(deadline)
-                page = self.read_result_page(
-                    result,
-                    ProjectionPageRequest(offset=len(collected), expected_digest=digest),
-                    deadline=_result_page_deadline(deadline, page_timeout),
-                )
-                if total is not None and page.total_bytes != total:
-                    raise RefusalError(RefusalCode.INVALID_FRAME)
-                digest, total = page.document_digest, page.total_bytes
-                collected.extend(page.decode())
-            encoded = bytes(collected)
-            return _validated_result_document(encoded, total, digest, deadline)
+            return _validated_result_document(encoded, header.total_bytes, header.document_digest, deadline)
         except (ValueError, TypeError, RecursionError):
             raise RefusalError(RefusalCode.INVALID_FRAME) from None
-        finally:
-            collected[:] = bytes(len(collected))
-
-
-_RESULT_DOCUMENT = TypeAdapter(dict[str, JsonValue])
 
 
 def _result_page_deadline(deadline: float, page_timeout: float | None) -> float:
@@ -276,13 +280,20 @@ def _result_deadline(timeout: float, deadline: float | None, page_timeout: float
 def _validated_result_document(
     encoded: bytes, total: int | None, digest: ContentDigest | None, deadline: float
 ) -> dict[str, JsonValue]:
-    """Require complete digest-verified canonical JSON within the remaining budget."""
+    """Require complete digest-verified canonical JSON within the remaining budget.
+
+    The bytes must be exactly the canonical encoding of the object they parse
+    to. That one comparison refuses a repeated member, a non-finite constant
+    and any other spelling, so the parse itself needs no member-by-member
+    checks: whatever it accepted more leniently cannot encode back to the
+    same bytes.
+    """
     if len(encoded) != total or sha256_hex(encoded) != digest:
         raise RefusalError(RefusalCode.INVALID_FRAME)
-    document = _RESULT_DOCUMENT.validate_python(
-        json.loads(encoded, object_pairs_hook=reject_duplicate_json_members, parse_constant=reject_json_constant),
-        strict=True,
-    )
+    parsed: object = json.loads(encoded)
+    if type(parsed) is not dict:
+        raise RefusalError(RefusalCode.INVALID_FRAME)
+    document = cast(dict[str, JsonValue], parsed)
     if canonical_json_bytes(document) != encoded:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     remaining_budget(deadline)

@@ -34,9 +34,14 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
 from cadrumo_client.contracts.contracts import RefusalCode
 from cadrumo_client.contracts.extension_records import ExtensionRecordReply, ProfileWorkerExtensionRecordRequest
 from cadrumo_client.contracts.operation_access import OperationManagementRequest
-from cadrumo_client.contracts.projection_pages import ProjectionPage, ProjectionPageRequest
+from cadrumo_client.contracts.projection_pages import (
+    PROJECTION_DOCUMENT_MAX_BYTES,
+    ProjectionPage,
+    ProjectionPageRequest,
+)
 from cadrumo_client.contracts.sign_in_outcomes import ProfileLoginOutcome, SignInRefusal
 from cadrumo_client.contracts.submission_payload import (
+    MINIMUM_JSON_DOCUMENT_BYTES,
     FinancialOperandInputDescriptor,
     SubmissionPayloadChunk,
     SubmissionPayloadDescriptor,
@@ -310,6 +315,17 @@ class ProfileWorkerProjectPageRequest(BaseModel):
     page: ProjectionPageRequest
 
 
+class ProfileWorkerProjectDocumentRequest(BaseModel):
+    """The same canonical result as its pages, whole and under one authorization."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    action: Literal["operation_project_document"] = "operation_project_document"
+    request_id: UUID
+    session_id: UUID
+    frontend: OperationFrontendProjection
+    projection: OperationResultProjectionRequestV1
+
+
 class ProfileWorkerManageRequest(BaseModel):
     """Canonical control coordinates, with frontend and actor resolved by the worker."""
 
@@ -342,6 +358,7 @@ class ProfileWorkerRequest(
             | ProfileWorkerResumeRequest
             | ProfileWorkerProjectRequest
             | ProfileWorkerProjectPageRequest
+            | ProfileWorkerProjectDocumentRequest
             | ProfileWorkerManageRequest
             | ProfileWorkerObserveRequest
             | ProfileWorkerExtensionRecordRequest,
@@ -557,6 +574,18 @@ class ProfileWorkerProjectionPage(BaseModel):
     release: WorkerAuthorityRequest
 
 
+class ProfileWorkerProjectionDocument(BaseModel):
+    """A whole result's count and digest with its exact output policy coordinates; its byte frames follow."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["operation_projection_document"] = "operation_projection_document"
+    identity: ProfileWorkerIdentity
+    request_id: UUID
+    total_bytes: Annotated[int, Field(ge=MINIMUM_JSON_DOCUMENT_BYTES, le=PROJECTION_DOCUMENT_MAX_BYTES)]
+    document_digest: ContentDigest
+    release: WorkerAuthorityRequest
+
+
 class ProfileWorkerExtensionRecordReply(BaseModel):
     """Return an extension-record operation result from the profile worker."""
 
@@ -585,6 +614,7 @@ class ProfileWorkerReply(
             | ProfileWorkerObservation
             | ProfileWorkerProjection
             | ProfileWorkerProjectionPage
+            | ProfileWorkerProjectionDocument
             | ProfileWorkerExtensionRecordReply,
             Field(discriminator="kind"),
         ]

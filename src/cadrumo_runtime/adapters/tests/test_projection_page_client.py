@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -61,9 +60,11 @@ from cadrumo_client.contracts.access_vocabulary import (
 )
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError, ServerHello
 from cadrumo_client.contracts.operation_access import (
+    OperationDocument,
     OperationPage,
     OperationProjected,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal, Request
@@ -75,7 +76,13 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_client.transport.frame_io import MAXIMUM_FRAME_BYTES, document_frame, read_document, write_document
+from cadrumo_client.transport.frame_io import (
+    MAXIMUM_FRAME_BYTES,
+    document_frame,
+    read_document,
+    write_document,
+    write_document_bytes,
+)
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
@@ -91,6 +98,7 @@ _PROFILE_ID = UUID("b1270000-0000-4000-8000-000000000001")
 _SESSION_ID = UUID("b1270000-0000-4000-8000-000000000002")
 _OPERATION_ID = "a" * 64
 _DOCUMENT: dict[str, JsonValue] = {"message": "ñ" * (PROJECTION_PAGE_BYTES * 3 // 4), "changed": False}
+_LARGE_DOCUMENT: dict[str, JsonValue] = {"message": "ñ" * (PROJECTION_PAGE_BYTES * 9 // 4), "changed": False}
 _NOW = datetime(2026, 9, 28, tzinfo=UTC)
 
 
@@ -165,6 +173,71 @@ def _page(request: OperationResultPage, *, boot_id: UUID, connection_id: UUID) -
     )
 
 
+type DocumentReply = tuple[OperationDocument | OperationPage | AccessRefusal, bytes | None]
+type DocumentReplyMaker = Callable[[OperationResultDocument, UUID, UUID], DocumentReply]
+
+
+def _document_reply(
+    request: OperationResultDocument,
+    *,
+    boot_id: UUID,
+    connection_id: UUID,
+    document: dict[str, JsonValue] = _DOCUMENT,
+) -> tuple[OperationDocument, bytes]:
+    encoded = encode_projection_document(document)
+    header = OperationDocument(
+        request_id=request.request_id,
+        runtime_boot_id=boot_id,
+        connection_id=connection_id,
+        operation_id=request.result.operation_id,
+        total_bytes=len(encoded.encoded),
+        document_digest=encoded.digest,
+    )
+    return header, encoded.encoded
+
+
+def _document_exchange(make_reply: DocumentReplyMaker) -> tuple[object, list[OperationResultDocument]]:
+    """Serve exactly one whole-result request: the announcement, then any bytes the reply carries."""
+    client_channel, server_channel = MemoryChannel(), MemoryChannel()
+    client_channel.pair(server_channel)
+    hello = ServerHello(product_version="page-test", storage_identity="e" * 64, boot_id=uuid4())
+    connection_id = uuid4()
+    requests: list[OperationResultDocument] = []
+
+    def serve() -> None:
+        try:
+            accept_connection_handshake(server_channel, identity=hello, deadline=time.monotonic() + 5)
+            request = read_document(server_channel, Request, deadline=time.monotonic() + 5).root
+            assert isinstance(request, OperationResultDocument)
+            assert request.profile_id == _PROFILE_ID and request.session_id == _SESSION_ID
+            requests.append(request)
+            header, payload = make_reply(request, hello.boot_id, connection_id)
+            write_document(server_channel, header, deadline=time.monotonic() + 5)
+            if payload is not None:
+                write_document_bytes(server_channel, payload, deadline=time.monotonic() + 5)
+        finally:
+            server_channel.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        serving = pool.submit(serve)
+        connection = VerifiedConnection(
+            client_channel,
+            expected=ClientHello(product_version=hello.product_version, storage_identity=hello.storage_identity),
+            deadline=time.monotonic() + 5,
+        )
+        client = FrontendClient(connection, profile_id=_PROFILE_ID, frontend=OperationFrontendProjection.CLI)
+        client._session_id = _SESSION_ID
+        try:
+            try:
+                outcome: object = client.read_result_document(_result(), timeout=5)
+            except (RefusalError, FrontendRefusedError) as error:
+                outcome = error
+            serving.result(timeout=5)
+            return outcome, requests
+        finally:
+            client.close()
+
+
 def test_frontend_reads_one_bound_result_page_without_collecting_full_document() -> None:
     def reply(request: OperationResultPage, _index: int, boot_id: UUID, connection_id: UUID) -> OperationPage:
         return _page(request, boot_id=boot_id, connection_id=connection_id)
@@ -219,60 +292,63 @@ def test_frontend_preserves_received_wire_refusal_provenance(
         FrontendClient._reply(reply(requests[0], 0, uuid4(), uuid4()), OperationPage)
 
 
-def test_frontend_reassembles_verified_multi_page_result() -> None:
-    def reply(request: OperationResultPage, _index: int, boot_id: UUID, connection_id: UUID) -> OperationPage:
-        return _page(request, boot_id=boot_id, connection_id=connection_id)
+def test_frontend_reads_verified_multi_frame_result_in_one_exchange() -> None:
+    def reply(request: OperationResultDocument, boot_id: UUID, connection_id: UUID) -> DocumentReply:
+        return _document_reply(request, boot_id=boot_id, connection_id=connection_id, document=_LARGE_DOCUMENT)
 
-    _, result, requests = _exchange(2, reply)
-    assert result == _DOCUMENT
-    assert requests[0].page == ProjectionPageRequest()
-    assert requests[1].page.offset == PROJECTION_PAGE_BYTES
-    assert (
-        requests[1].page.expected_digest
-        == project_encoded_page(encode_projection_document(_DOCUMENT), ProjectionPageRequest()).document_digest
-    )
-    assert len(canonical_json_bytes(result)) > PROJECTION_PAGE_BYTES
+    result, requests = _document_exchange(reply)
+    assert result == _LARGE_DOCUMENT
+    assert len(requests) == 1
+    assert requests[0].action == "operation_result_document"
+    assert requests[0].result == _result()
+    assert isinstance(result, dict)
+    assert len(canonical_json_bytes(result)) > MAXIMUM_FRAME_BYTES
 
 
-@pytest.mark.parametrize("fault", ["digest", "offset", "operation", "total"])
-def test_frontend_refuses_inconsistent_page_without_releasing_partial_result(fault: str) -> None:
-    def reply(request: OperationResultPage, index: int, boot_id: UUID, connection_id: UUID) -> OperationPage:
-        correct = _page(request, boot_id=boot_id, connection_id=connection_id)
-        if (fault == "digest" and index == 1) or (fault != "digest" and index == 0):
-            if fault == "digest":
-                return correct.model_copy(
-                    update={"page": correct.page.model_copy(update={"document_digest": "f" * 64})}
-                )
-            if fault == "total":
-                return correct.model_copy(
-                    update={"page": correct.page.model_copy(update={"total_bytes": correct.page.total_bytes + 1})}
-                )
-            if fault == "offset":
-                return correct.model_copy(update={"page": correct.page.model_copy(update={"offset": 1})})
-            return correct.model_copy(update={"operation_id": "b" * 64})
-        return correct
+@pytest.mark.parametrize("fault", ["digest", "operation", "total", "reply_type"])
+def test_frontend_refuses_inconsistent_document_without_releasing_partial_result(fault: str) -> None:
+    def reply(request: OperationResultDocument, boot_id: UUID, connection_id: UUID) -> DocumentReply:
+        header, payload = _document_reply(
+            request, boot_id=boot_id, connection_id=connection_id, document=_LARGE_DOCUMENT
+        )
+        if fault == "digest":
+            return header.model_copy(update={"document_digest": "f" * 64}), payload
+        if fault == "operation":
+            return header.model_copy(update={"operation_id": "b" * 64}), payload
+        if fault == "total":
+            return header.model_copy(update={"total_bytes": header.total_bytes - 1}), payload
+        return (
+            OperationPage(
+                request_id=request.request_id,
+                runtime_boot_id=boot_id,
+                connection_id=connection_id,
+                operation_id=request.result.operation_id,
+                page=project_encoded_page(encode_projection_document(_LARGE_DOCUMENT), ProjectionPageRequest()),
+            ),
+            None,
+        )
 
-    _, result, _ = _exchange(2 if fault in {"digest", "total"} else 1, reply)
+    result, requests = _document_exchange(reply)
+    assert len(requests) == 1
     assert isinstance(result, RefusalError)
     assert result.reason is RefusalCode.INVALID_FRAME
     assert "ñ" not in str(result)
 
 
-def test_frontend_discards_first_page_when_later_output_is_refused() -> None:
-    def reply(
-        request: OperationResultPage, index: int, boot_id: UUID, connection_id: UUID
-    ) -> OperationPage | AccessRefusal:
-        if index:
-            return AccessRefusal(
+def test_frontend_discards_document_when_output_is_refused() -> None:
+    def reply(request: OperationResultDocument, boot_id: UUID, connection_id: UUID) -> DocumentReply:
+        return (
+            AccessRefusal(
                 request_id=request.request_id,
                 runtime_boot_id=boot_id,
                 connection_id=connection_id,
                 code=AccessDenialCode.OPERATION_UNAVAILABLE,
-            )
-        return _page(request, boot_id=boot_id, connection_id=connection_id)
+            ),
+            None,
+        )
 
-    _, result, requests = _exchange(2, reply)
-    assert len(requests) == 2
+    result, requests = _document_exchange(reply)
+    assert len(requests) == 1
     assert isinstance(result, FrontendRefusedError)
     assert "ñ" not in str(result)
 
@@ -280,33 +356,32 @@ def test_frontend_discards_first_page_when_later_output_is_refused() -> None:
 def test_frontend_refuses_digest_correct_but_noncanonical_json() -> None:
     encoded = b'{ "value": 1 }'
 
-    def reply(request: OperationResultPage, _index: int, boot_id: UUID, connection_id: UUID) -> OperationPage:
-        return OperationPage(
-            request_id=request.request_id,
-            runtime_boot_id=boot_id,
-            connection_id=connection_id,
-            operation_id=request.result.operation_id,
-            page=ProjectionPage(
-                offset=0,
+    def reply(request: OperationResultDocument, boot_id: UUID, connection_id: UUID) -> DocumentReply:
+        return (
+            OperationDocument(
+                request_id=request.request_id,
+                runtime_boot_id=boot_id,
+                connection_id=connection_id,
+                operation_id=request.result.operation_id,
                 total_bytes=len(encoded),
                 document_digest=sha256_hex(encoded),
-                encoded=base64.b64encode(encoded).decode("ascii"),
             ),
+            encoded,
         )
 
-    _, result, _ = _exchange(1, reply)
+    result, _ = _document_exchange(reply)
     assert isinstance(result, RefusalError)
     assert result.reason is RefusalCode.INVALID_FRAME
 
 
-def test_frontend_does_not_request_first_result_page_after_absolute_deadline() -> None:
+def test_frontend_does_not_request_result_document_after_absolute_deadline() -> None:
     requests: list[object] = []
 
     def record_request(request: object, *, deadline: float) -> object:
         requests.append((request, deadline))
-        raise AssertionError("expired deadline must be checked before the first page request")
+        raise AssertionError("expired deadline must be checked before the document request")
 
-    client = cast(FrontendClient, SimpleNamespace(operation=record_request))
+    client = cast(FrontendClient, SimpleNamespace(operation_document=record_request))
 
     with pytest.raises(RefusalError) as raised:
         FrontendClient.read_result_document(client, _result(), deadline=time.monotonic() - 1)
@@ -315,14 +390,14 @@ def test_frontend_does_not_request_first_result_page_after_absolute_deadline() -
     assert requests == []
 
 
-def test_frontend_zero_timeout_keeps_deadline_refusal_without_requesting_a_page() -> None:
+def test_frontend_zero_timeout_keeps_deadline_refusal_without_requesting_a_document() -> None:
     requests: list[object] = []
 
     def record_request(request: object, *, deadline: float) -> object:
         requests.append((request, deadline))
-        raise AssertionError("zero timeout must be refused before the first page request")
+        raise AssertionError("zero timeout must be refused before the document request")
 
-    client = cast(FrontendClient, SimpleNamespace(operation=record_request))
+    client = cast(FrontendClient, SimpleNamespace(operation_document=record_request))
 
     with pytest.raises(RefusalError) as raised:
         FrontendClient.read_result_document(client, _result(), timeout=0)
@@ -332,14 +407,14 @@ def test_frontend_zero_timeout_keeps_deadline_refusal_without_requesting_a_page(
 
 
 @pytest.mark.parametrize("page_timeout", [0.0, -1.0, float("nan"), float("inf")])
-def test_frontend_rejects_invalid_page_budget_before_request(page_timeout: float) -> None:
+def test_frontend_rejects_invalid_document_budget_before_request(page_timeout: float) -> None:
     requests: list[object] = []
 
-    def read_page(*args: object, **kwargs: object) -> NoReturn:
+    def read_document_request(*args: object, **kwargs: object) -> NoReturn:
         requests.append((args, kwargs))
         raise AssertionError("invalid page budget must not reach the runtime")
 
-    client = cast(FrontendClient, SimpleNamespace(read_result_page=read_page))
+    client = cast(FrontendClient, SimpleNamespace(operation_document=read_document_request))
     with pytest.raises(RefusalError) as refused:
         FrontendClient.read_result_document(client, _result(), page_timeout=page_timeout)
     assert refused.value.reason is RefusalCode.TIMEOUT
@@ -347,36 +422,47 @@ def test_frontend_rejects_invalid_page_budget_before_request(page_timeout: float
 
 
 @pytest.mark.parametrize(
-    ("durations", "total_timeout", "expected_deadlines", "succeeds"),
+    ("duration", "total_timeout", "expected_deadline", "succeeds"),
     [
-        ((20.0, 20.0, 20.0), 120.0, (130.0, 150.0, 170.0), True),
-        ((31.0,), 120.0, (130.0,), False),
-        ((20.0, 20.0, 20.0), 50.0, (130.0, 150.0, 150.0), False),
+        (20.0, 120.0, 130.0, True),
+        (31.0, 120.0, 130.0, False),
+        (20.0, 25.0, 125.0, True),
+        (26.0, 25.0, 125.0, False),
     ],
-    ids=["total-exceeds-one-page-budget", "page-expires", "total-expires"],
+    ids=["within-exchange-budget", "exchange-expires", "total-bounds-the-exchange", "total-expires"],
 )
-def test_document_budget_is_distinct_from_each_page_budget(
+def test_document_exchange_is_bounded_by_its_own_and_the_total_budget(
     monkeypatch: pytest.MonkeyPatch,
-    durations: tuple[float, ...],
+    duration: float,
     total_timeout: float,
-    expected_deadlines: tuple[float, ...],
+    expected_deadline: float,
     succeeds: bool,
 ) -> None:
     now = [100.0]
     monkeypatch.setattr(deadline_budget, "time", SimpleNamespace(monotonic=lambda: now[0]))
     document: dict[str, JsonValue] = {"message": "x" * (PROJECTION_PAGE_BYTES * 2)}
+    encoded = encode_projection_document(document)
     deadlines: list[float] = []
 
-    def read_page(
-        _result: OperationResultProjectionRequestV1, request: ProjectionPageRequest, *, deadline: float
-    ) -> ProjectionPage:
+    def read_document_request(request: OperationResultDocument, *, deadline: float) -> tuple[OperationDocument, bytes]:
         deadlines.append(deadline)
-        now[0] += durations[len(deadlines) - 1]
+        now[0] += duration
         if now[0] >= deadline:
             raise RefusalError(RefusalCode.TIMEOUT)
-        return project_encoded_page(encode_projection_document(document), request)
+        header = OperationDocument(
+            request_id=request.request_id,
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            operation_id=request.result.operation_id,
+            total_bytes=len(encoded.encoded),
+            document_digest=encoded.digest,
+        )
+        return header, encoded.encoded
 
-    client = cast(FrontendClient, SimpleNamespace(read_result_page=read_page))
+    client = cast(
+        FrontendClient,
+        SimpleNamespace(operation_document=read_document_request, profile_id=uuid4(), _session=uuid4),
+    )
     if succeeds:
         assert (
             FrontendClient.read_result_document(client, _result(), timeout=total_timeout, page_timeout=30) == document
@@ -385,7 +471,7 @@ def test_document_budget_is_distinct_from_each_page_budget(
         with pytest.raises(RefusalError) as refused:
             FrontendClient.read_result_document(client, _result(), timeout=total_timeout, page_timeout=30)
         assert refused.value.reason is RefusalCode.TIMEOUT
-    assert tuple(deadlines) == expected_deadlines
+    assert deadlines == [expected_deadline]
 
 
 @lru_cache(maxsize=1)

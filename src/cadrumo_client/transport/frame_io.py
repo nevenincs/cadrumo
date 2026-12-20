@@ -52,6 +52,10 @@ SESSION_EVENT_FRAME_KIND = b"E"
 _SECRET = b"S"
 
 
+DOCUMENT_BYTES_FRAME_KIND = b"B"
+"""A run of an announced document's bytes: never a document, a secret or an event on its own."""
+
+
 _REPLY_OR_EVENT_KINDS = frozenset({DOCUMENT_FRAME_KIND, SESSION_EVENT_FRAME_KIND})
 
 
@@ -337,6 +341,55 @@ def _read_bounded_reply[Reply: ProfileStatus | SessionInventoryReply | Operation
         close_transport_after_failure(channel, error)
         raise error
     return reply
+
+
+def write_document_bytes(channel: ByteChannel, payload: bytes | bytearray, *, deadline: float) -> None:
+    """Write the bytes of one document its header already announced, as ordered full byte frames.
+
+    The reader knows the count and digest from the header, so the frames carry
+    nothing but the bytes. A failure closes the transport: a partly written
+    document is never followed by another frame.
+    """
+    try:
+        if not payload:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+        view = memoryview(payload)
+        for offset in range(0, len(view), MAXIMUM_FRAME_BYTES):
+            run = view[offset : offset + MAXIMUM_FRAME_BYTES]
+            channel.write_all(DOCUMENT_BYTES_FRAME_KIND + struct.pack("!I", len(run)) + bytes(run), deadline=deadline)
+    except BaseException as error:
+        close_transport_after_failure(channel, error)
+        raise
+
+
+@contextmanager
+def read_document_bytes(
+    channel: ByteChannel, *, byte_count: int, digest: str, maximum: int, deadline: float
+) -> Generator[bytearray]:
+    """Lend the announced document once its byte frames reproduce its count and digest, wiped on every exit.
+
+    Each frame but the last is full and the last holds the rest, so a short,
+    long, missing or foreign frame refuses as an invalid frame and closes the
+    transport, as a digest mismatch does.
+    """
+    collected = bytearray()
+    try:
+        try:
+            if not 0 < byte_count <= maximum:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+            while len(collected) < byte_count:
+                run = read_frame_payload(channel, kind=DOCUMENT_BYTES_FRAME_KIND, deadline=deadline)
+                if len(run) != min(MAXIMUM_FRAME_BYTES, byte_count - len(collected)):
+                    raise RefusalError(RefusalCode.INVALID_FRAME)
+                collected.extend(run)
+            if sha256_hex(collected) != digest:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+        except BaseException as error:
+            close_transport_after_failure(channel, error)
+            raise
+        yield collected
+    finally:
+        collected[:] = bytes(len(collected))
 
 
 def write_secret(channel: ByteChannel, secret: bytearray, *, deadline: float) -> None:

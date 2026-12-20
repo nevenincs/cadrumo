@@ -11,6 +11,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
+    OperationDocument,
     OperationManage,
     OperationManaged,
     OperationObserve,
@@ -19,6 +20,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationProjected,
     OperationReply,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
     OperationReview,
     OperationSubmit,
@@ -40,16 +42,19 @@ def prepare_operation_projection(
     | OperationObserve
     | OperationResult
     | OperationResultPage
+    | OperationResultDocument
     | OperationReview
     | OperationManage,
     *,
     secret_reply: bytearray | None = None,
+    document: bytearray | None = None,
 ) -> tuple[OperationReply, WorkerAuthorityRequest, OperationId | None]:
     """Use native worker policy without accepting client-supplied readiness or scopes.
 
     ``secret_reply`` takes the one-shot secret reply a settled result hands
     over; the reply names its size, and it is released only to the person's
-    verified desktop application.
+    verified desktop application. ``document`` takes the bytes of a whole
+    result, which its reply announces and the caller writes after it.
     """
     worker = host.owner.operation_worker()
     fresh_admission = None
@@ -92,6 +97,24 @@ def prepare_operation_projection(
             connection_id=connection.context.connection_id,
             operation_id=expected_operation,
             page=paged.page,
+        )
+    elif isinstance(request, OperationResultDocument):
+        if document is None:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        whole = worker.project_document(
+            request.session_id, request.result, frontend=connection.frontend, received=document
+        )
+        release, expected_action = whole.release, AccessAction.RESULT
+        expected_operation = request.result.operation_id
+        if len(document) != whole.total_bytes:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        reply = OperationDocument(
+            request_id=request.request_id,
+            runtime_boot_id=connection.context.runtime_boot_id,
+            connection_id=connection.context.connection_id,
+            operation_id=expected_operation,
+            total_bytes=whole.total_bytes,
+            document_digest=whole.document_digest,
         )
     elif isinstance(request, OperationResult | OperationReview):
         if isinstance(request, OperationResult):

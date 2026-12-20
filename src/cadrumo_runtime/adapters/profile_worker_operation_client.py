@@ -33,7 +33,9 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerOperationContract,
     ProfileWorkerOperationReceipt,
     ProfileWorkerOperationRequest,
+    ProfileWorkerProjectDocumentRequest,
     ProfileWorkerProjection,
+    ProfileWorkerProjectionDocument,
     ProfileWorkerProjectionPage,
     ProfileWorkerProjectPageRequest,
     ProfileWorkerProjectRequest,
@@ -339,6 +341,26 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
             ),
             ProfileWorkerProjectionPage,
             operation=True,
+        )
+
+    def project_document(
+        self,
+        session_id: UUID,
+        request: OperationResultProjectionRequestV1,
+        *,
+        frontend: OperationFrontendProjection,
+        received: bytearray,
+    ) -> ProfileWorkerProjectionDocument:
+        """Read the same canonical settled result whole; ``received`` takes its announced, digest-checked bytes."""
+        return self._exchange(
+            ProfileWorkerRequest(
+                ProfileWorkerProjectDocumentRequest(
+                    request_id=uuid4(), session_id=session_id, frontend=frontend, projection=request
+                )
+            ),
+            ProfileWorkerProjectionDocument,
+            operation=True,
+            received=received,
         )
 
     def manage(

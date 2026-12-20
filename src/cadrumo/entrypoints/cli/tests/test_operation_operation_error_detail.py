@@ -98,16 +98,16 @@ from cadrumo_client.commands.registered_operation_observations import wait_regis
 from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
+    OperationDocument,
     OperationObserve,
     OperationObserved,
-    OperationPage,
     OperationReply,
     OperationRequest,
-    OperationResultPage,
+    OperationResultDocument,
     OperationSubmit,
     OperationSubmitted,
 )
-from cadrumo_client.contracts.projection_pages import encode_projection_document, project_encoded_page
+from cadrumo_client.contracts.projection_pages import encode_projection_document
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...tests.operation_contract_support import modelo_work_file_contract, unavailable, unavailable_operator_scope_ports
@@ -518,31 +518,46 @@ class _VerificationWire(FrontendClient):
         return self.wire.contract(definition_id, deadline=deadline)
 
     @override
+    def operation_document(
+        self, request: OperationResultDocument, *, deadline: float
+    ) -> tuple[OperationDocument, bytes]:
+        assert request.profile_id == self.profile_id
+        assert request.session_id == self.session_id
+        assert deadline > self.monotonic()
+        self.requests.append(request)
+        self.exchanges.append((request.action, self.monotonic(), deadline))
+        assert request.result.operation_id == _OPERATION
+        assert request.result.terminal_revision == 3
+        assert request.result.definition_contract_digest == self.wire.public_contract.definition_contract_digest
+        assert request.result.result_schema == operation_error_detail_schema()
+        self.wire.detail_reads.append(request.result)
+        document = OperationResultProjectionSuccessV1[OperationErrorDetailV1](
+            result_schema=operation_error_detail_schema(),
+            definition_contract_digest=self.wire.public_contract.definition_contract_digest,
+            projection=_registered_detail(),
+        )
+        encoded = encode_projection_document(
+            TypeAdapter(dict[str, JsonValue]).validate_json(document.model_dump_json())
+        )
+        return (
+            OperationDocument(
+                request_id=request.request_id,
+                runtime_boot_id=_PROFILE,
+                connection_id=_SESSION,
+                operation_id=_OPERATION,
+                total_bytes=len(encoded.encoded),
+                document_digest=encoded.digest,
+            ),
+            encoded.encoded,
+        )
+
+    @override
     def operation(self, request: OperationRequest, *, deadline: float) -> OperationReply:
         assert request.profile_id == self.profile_id
         assert request.session_id == self.session_id
         assert deadline > self.monotonic()
         self.requests.append(request)
         self.exchanges.append((request.action, self.monotonic(), deadline))
-        if isinstance(request, OperationResultPage):
-            assert request.result.operation_id == _OPERATION
-            assert request.result.terminal_revision == 3
-            assert request.result.definition_contract_digest == self.wire.public_contract.definition_contract_digest
-            assert request.result.result_schema == operation_error_detail_schema()
-            self.wire.detail_reads.append(request.result)
-            document = OperationResultProjectionSuccessV1[OperationErrorDetailV1](
-                result_schema=operation_error_detail_schema(),
-                definition_contract_digest=self.wire.public_contract.definition_contract_digest,
-                projection=_registered_detail(),
-            )
-            encoded = TypeAdapter(dict[str, JsonValue]).validate_json(document.model_dump_json())
-            return OperationPage(
-                request_id=request.request_id,
-                runtime_boot_id=_PROFILE,
-                connection_id=_SESSION,
-                operation_id=_OPERATION,
-                page=project_encoded_page(encode_projection_document(encoded), request.page),
-            )
         reply = self.wire.operation(request, deadline=deadline)
         if isinstance(request, OperationObserve) and self.observers and self.cues == 0:
             # The operation advances once an observer waits for it, and that observer is cued.
@@ -559,7 +574,7 @@ def _verification_clock(monkeypatch: pytest.MonkeyPatch, wire: _VerificationWire
 
 
 def _assert_verification_admission(wire: _VerificationWire, *, observations: int) -> None:
-    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_page"]
+    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_document"]
     assert [stage for stage, _entered, _deadline in bounded] == [
         "contract",
         "operation_submit",
@@ -622,7 +637,7 @@ def test_verification_settlement_and_recorded_detail_keep_distinct_read_budgets(
     # Running, running once subscribed, then the cued terminal state.
     _assert_verification_admission(wire, observations=3)
     assert len(wire.wire.detail_reads) == 1
-    assert wire.exchanges[-1] == ("operation_result_page", elapsed, result_deadline)
+    assert wire.exchanges[-1] == ("operation_result_document", elapsed, result_deadline)
     assert result_deadline > 60
     assert result_deadline - elapsed >= 60
 
@@ -669,7 +684,7 @@ def _assert_filing_exchanges(wire: _VerificationWire, request: ModeloWorkFileReq
     assert [request.observation.operation_id for request in observed] == [_OPERATION] * observations
     # The one event is read first; every later observation resumes after it.
     assert [request.observation.after_cursor for request in observed] == [0] + [1] * (observations - 1)
-    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_page"]
+    bounded = [exchange for exchange in wire.exchanges if exchange[0] != "operation_result_document"]
     assert [stage for stage, _, _ in bounded] == [
         "contract",
         "operation_submit",
@@ -700,7 +715,7 @@ def _assert_filing_refusal_recorded(
         CliExceptionPrecondition.REFUSAL_RETRIED, facts={"boundary_error_type": "probe"}
     )
     assert len(wire.wire.detail_reads) == 1
-    assert wire.exchanges[-1] == ("operation_result_page", elapsed, result_deadline)
+    assert wire.exchanges[-1] == ("operation_result_document", elapsed, result_deadline)
     assert result_deadline is not None
     assert result_deadline > 60
     assert result_deadline - elapsed >= 60

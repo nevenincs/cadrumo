@@ -35,7 +35,7 @@ from .access_refusals import AccessDenialCode
 from .access_vocabulary import AccessAction
 from .automation_codes import AutomationCustodyCode
 from .contracts import RefusalCode
-from .projection_pages import ProjectionPage, ProjectionPageRequest
+from .projection_pages import PROJECTION_DOCUMENT_MAX_BYTES, ProjectionPage, ProjectionPageRequest
 from .submission_payload import (
     MINIMUM_JSON_DOCUMENT_BYTES,
     SUBMISSION_PAYLOAD_MAX_BYTES,
@@ -216,6 +216,18 @@ class OperationResultPage(OperationTarget):
     page: ProjectionPageRequest
 
 
+class OperationResultDocument(OperationTarget):
+    """Read an exact settled registered result whole, in one exchange.
+
+    It is the result every page of :class:`OperationResultPage` is sliced
+    from, released once under the same disclosure authority a page takes and
+    answered by :class:`OperationDocument`.
+    """
+
+    action: Literal["operation_result_document"] = "operation_result_document"
+    result: OperationResultProjectionRequestV1
+
+
 class OperationManage(OperationTarget):
     """Address one canonical lifecycle or response control through current authority."""
 
@@ -235,6 +247,7 @@ type OperationRequest = (
     | OperationContracts
     | OperationResult
     | OperationResultPage
+    | OperationResultDocument
     | OperationReview
     | OperationManage
 )
@@ -410,6 +423,19 @@ class OperationPage(OperationReplyIdentity):
     page: ProjectionPage
 
 
+class OperationDocument(OperationReplyIdentity):
+    """A whole result released under newly checked current disclosure authority.
+
+    The canonical document's ``total_bytes`` follow this reply as byte frames
+    and reproduce ``document_digest``; nothing else follows it.
+    """
+
+    kind: Literal["operation_document"] = "operation_document"
+    operation_id: OperationId
+    total_bytes: Annotated[int, Field(ge=MINIMUM_JSON_DOCUMENT_BYTES, le=PROJECTION_DOCUMENT_MAX_BYTES)]
+    document_digest: ContentDigest
+
+
 type OperationReply = (
     OperationSubmitted
     | OperationPayloadReady
@@ -422,4 +448,5 @@ type OperationReply = (
     | OperationProjected
     | OperationManaged
     | OperationPage
+    | OperationDocument
 )

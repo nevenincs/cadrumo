@@ -37,6 +37,8 @@ FIRST_OPERATION_MODELS: Final[tuple[DeferredModels, ...]] = (
             "OperationObserved",
             "OperationResultPage",
             "OperationPage",
+            "OperationResultDocument",
+            "OperationDocument",
         ),
     ),
     DeferredModels("cadrumo_client.contracts.projection_pages", ("ProjectionPageRequest",)),
@@ -49,6 +51,7 @@ FIRST_OPERATION_MODELS: Final[tuple[DeferredModels, ...]] = (
             "ProfileWorkerOperationRequest",
             "ProfileWorkerObserveRequest",
             "ProfileWorkerProjectPageRequest",
+            "ProfileWorkerProjectDocumentRequest",
         ),
     ),
     DeferredModels(

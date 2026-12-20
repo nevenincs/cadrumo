@@ -47,6 +47,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationObserve,
     OperationRequest,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
     OperationReview,
     OperationRun,
@@ -137,6 +138,7 @@ _DOOR_KEY_SESSION_REQUESTS: Final = (
     OperationContract,
     OperationContracts,
     OperationResult,
+    OperationResultDocument,
     OperationResultPage,
     OperationReview,
     OperationManage,
@@ -432,6 +434,7 @@ class RuntimeConnectionHandling:
             | OperationContracts
             | OperationResult
             | OperationResultPage
+            | OperationResultDocument
             | OperationReview
             | OperationManage
             | OperationFinancialInput

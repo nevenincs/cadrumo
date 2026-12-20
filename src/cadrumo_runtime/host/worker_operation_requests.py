@@ -34,7 +34,7 @@ from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
 from cadrumo_client.contracts.operation_access import operation_management_action
 from cadrumo_client.contracts.projection_pages import PROJECTION_PAGE_BYTES
 from cadrumo_client.contracts.submission_payload import FinancialOperandInputDescriptor
-from cadrumo_client.transport.frame_io import read_document, write_document, write_secret
+from cadrumo_client.transport.frame_io import read_document, write_document, write_document_bytes, write_secret
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_client.transport.transport_cleanup import close_transport_after_failure
@@ -48,7 +48,9 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerOperationContract,
     ProfileWorkerOperationReceipt,
     ProfileWorkerOperationRequest,
+    ProfileWorkerProjectDocumentRequest,
     ProfileWorkerProjection,
+    ProfileWorkerProjectionDocument,
     ProfileWorkerProjectionPage,
     ProfileWorkerProjectPageRequest,
     ProfileWorkerProjectRequest,
@@ -525,17 +527,22 @@ type _ReadRequest = (
     ProfileWorkerObserveRequest
     | ProfileWorkerProjectRequest
     | ProfileWorkerProjectPageRequest
+    | ProfileWorkerProjectDocumentRequest
     | ProfileWorkerManageRequest
 )
 
 
 def is_read(request: object) -> TypeGuard[_ReadRequest]:
-    """Tell whether a request only reads: an observation, a projection, a page, or the inspection of a review."""
+    """Tell whether a request only reads: an observation, a projection, a result page or document, or a review."""
     if isinstance(request, ProfileWorkerManageRequest):
         # Applying and rejecting a review extend this request type; only the type itself inspects.
         return type(request.management) is OperationResponseControlRequestV1
     return isinstance(
-        request, ProfileWorkerObserveRequest | ProfileWorkerProjectRequest | ProfileWorkerProjectPageRequest
+        request,
+        ProfileWorkerObserveRequest
+        | ProfileWorkerProjectRequest
+        | ProfileWorkerProjectPageRequest
+        | ProfileWorkerProjectDocumentRequest,
     )
 
 
@@ -575,11 +582,14 @@ async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperation
     """
     prepared = False
     try:
-        async with _read_reply(operations, request) as (reply, secret):
+        async with _read_reply(operations, request) as (reply, secret, document):
             prepared = True
             deadline = time.monotonic() + 5
             try:
                 write_document(channel, reply, deadline=deadline)
+                if document is not None:
+                    # The header announced these bytes; nothing is awaited between it and them.
+                    write_document_bytes(channel, document, deadline=deadline)
             except RefusalError as refused:
                 if not _unencodable_document(refused):
                     raise
@@ -604,7 +614,9 @@ async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperation
 
 def _delivered_result(request: _ReadRequest, reply: BaseModel) -> OperationId | None:
     """Name the operation whose whole settled result this written reply completed, if any."""
-    if not isinstance(request, ProfileWorkerProjectRequest | ProfileWorkerProjectPageRequest):
+    if not isinstance(
+        request, ProfileWorkerProjectRequest | ProfileWorkerProjectPageRequest | ProfileWorkerProjectDocumentRequest
+    ):
         return None
     if not isinstance(request.projection, OperationResultProjectionRequestV1):
         return None
@@ -618,11 +630,32 @@ def _delivered_result(request: _ReadRequest, reply: BaseModel) -> OperationId | 
 @asynccontextmanager
 async def _read_reply(
     operations: ProfileWorkerOperationHost, request: _ReadRequest
-) -> AsyncGenerator[tuple[BaseModel, bytearray | None]]:
-    """Lend the reply of one read, and the secret reply it hands over, while its disclosure guard is held."""
+) -> AsyncGenerator[tuple[BaseModel, bytearray | None, bytes | None]]:
+    """Lend one read's reply while its disclosure guard is held, with what follows it on the channel.
+
+    A settled result's one-shot secret reply follows its projection; a whole
+    result's document bytes follow the reply that announces them.
+    """
     if isinstance(request, ProfileWorkerManageRequest):
         async with _management_reply(operations, request) as managed:
-            yield managed, None
+            yield managed, None, None
+        return
+    if isinstance(request, ProfileWorkerProjectDocumentRequest):
+        async with operations.project_document(request.session_id, request.projection, frontend=request.frontend) as (
+            encoded,
+            release,
+        ):
+            yield (
+                ProfileWorkerProjectionDocument(
+                    identity=operations.custody.identity,
+                    request_id=request.request_id,
+                    total_bytes=len(encoded.encoded),
+                    document_digest=encoded.digest,
+                    release=release,
+                ),
+                None,
+                encoded.encoded,
+            )
         return
     if isinstance(request, ProfileWorkerObserveRequest):
         async with operations.observe(request.session_id, request.observation, frontend=request.frontend) as (
@@ -637,6 +670,7 @@ async def _read_reply(
                     release=release,
                 ),
                 None,
+                None,
             )
         return
     if isinstance(request, ProfileWorkerProjectPageRequest):
@@ -650,6 +684,7 @@ async def _read_reply(
                     page=page,
                     release=release,
                 ),
+                None,
                 None,
             )
         return
@@ -673,6 +708,7 @@ async def _read_reply(
                     secret_byte_count=None if secret is None else len(secret),
                 ),
                 secret,
+                None,
             )
         finally:
             if secret is not None:

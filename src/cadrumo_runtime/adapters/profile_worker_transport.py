@@ -26,7 +26,14 @@ from cadrumo_client.contracts.deadline_budget import (
     remaining_budget,
 )
 from cadrumo_client.contracts.extension_records import ExtensionRecordReply, ProfileWorkerExtensionRecordRequest
-from cadrumo_client.transport.frame_io import read_document, read_secret, write_document, write_secret
+from cadrumo_client.contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BYTES
+from cadrumo_client.transport.frame_io import (
+    read_document,
+    read_document_bytes,
+    read_secret,
+    write_document,
+    write_secret,
+)
 from cadrumo_client.transport.protected_frames import write_protected_document
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
 from cadrumo_runtime.contracts.profile_worker import (
@@ -37,6 +44,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerHumanBindingRequest,
     ProfileWorkerLeaseRequest,
     ProfileWorkerProjection,
+    ProfileWorkerProjectionDocument,
     ProfileWorkerProofTransfer,
     ProfileWorkerRefusal,
     ProfileWorkerReply,
@@ -416,6 +424,18 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
             with read_secret(channel, deadline=wire_deadline) as incoming:
                 if len(incoming) != result.secret_byte_count:
                     raise RefusalError(RefusalCode.INVALID_FRAME)
+                received.extend(incoming)
+        if isinstance(result, ProfileWorkerProjectionDocument):
+            # The announced bytes are the rest of this reply; a caller that cannot take them never asked.
+            if received is None:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+            with read_document_bytes(
+                channel,
+                byte_count=result.total_bytes,
+                digest=result.document_digest,
+                maximum=PROJECTION_DOCUMENT_MAX_BYTES,
+                deadline=wire_deadline,
+            ) as incoming:
                 received.extend(incoming)
         return result
 
