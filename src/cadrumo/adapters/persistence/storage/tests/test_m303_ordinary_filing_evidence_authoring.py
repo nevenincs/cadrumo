@@ -37,6 +37,7 @@ from cadrumo.core.period import Period, PeriodKind
 from cadrumo.domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.domain.user_profile.values import UserProfileFact
@@ -146,6 +147,28 @@ def test_a_period_before_the_last_authors_without_the_exemption_question(
     assert evidence.m303.exonerado_390 is None
     assert evidence.m303.annual_volume_nonzero is None
     assert evidence.m303.regimen_simplificado.scope_decision.is_not_claimed is True
+
+
+def test_a_year_past_the_horizon_authors_against_the_nearest_annual_orden(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """A projected year binds its evidence to the nearest published Orden and keeps its own filing year."""
+    period = Period.from_year_and_code(filing_year_envelope().horizon + 1, "1T")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
+        seed_modelo_ready_profile(bucket_id=_BUCKET_ID, at=_CLOCK)
+        with bound_test_profile_record(_BUCKET_ID):
+            evidence = author_ordinary_m303_filing_instance_evidence(
+                work_unit=_work_unit(operation, period),
+                request=_request(period, None),
+                operation=operation,
+                attachment_store=AttachmentStore(),
+            )
+
+    regimen = evidence.m303.regimen_simplificado
+    assert regimen.rows.ejercicio == period.filing_year
+    assert regimen.calculation_result.ejercicio == period.filing_year
+    assert regimen.regimen_snapshot.filing_year == period.filing_year
+    assert regimen.regimen_snapshot.orden.ejercicio < period.filing_year
 
 
 @pytest.mark.parametrize(
