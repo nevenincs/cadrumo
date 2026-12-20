@@ -41,6 +41,7 @@ from ....application.operations.persistence.leases import (
 from ....application.operations.persistence.replay import OperationReplayLimit, OperationReplayPage
 from ....core.identity.digest import ContentDigest
 from .ephemeral_store import EphemeralOperationStore
+from .run_index import ActiveProfileRunIndexer
 
 
 class DurabilityRoutedOperationPersistence(
@@ -63,13 +64,17 @@ class DurabilityRoutedOperationPersistence(
         operands: OperationSecureReferenceStore,
         ephemeral: EphemeralOperationStore | None = None,
         committed: Callable[[OperationPersistedSnapshot], None] | None = None,
+        run_index: ActiveProfileRunIndexer | None = None,
     ) -> None:
         """Wrap the durable ports; ephemeral operations go to ``ephemeral`` or a fresh store.
 
         ``committed`` is told the operation after each snapshot or settlement
         commit succeeds, so an observer can learn of progress without
         re-reading. It must return at once; it is never told of a refused commit.
+        ``run_index`` is told each durable run before its record is created
+        and after it settles, so a profile's history is paged from its index.
         """
+        self._run_index = run_index
         self._committed = committed
         self._journal = journal
         self._event_stream = event_stream
@@ -98,10 +103,6 @@ class DurabilityRoutedOperationPersistence(
         with self._lock:
             self._registered.discard(operation_id)
         self._ephemeral.forget_unadmitted(operation_id)
-
-    @override
-    def release_ephemeral(self, operation_id: OperationId) -> None:
-        self._ephemeral.release_settled(operation_id)
 
     @override
     def forget_settled_ephemeral(self) -> None:
@@ -137,7 +138,20 @@ class DurabilityRoutedOperationPersistence(
     async def create(self, snapshot: OperationPersistedSnapshot, *, lease: OperationOwnerLease) -> OperationId:
         if self.routes_ephemeral(snapshot.operation_id):
             return await self._ephemeral.create(snapshot, lease=lease)
-        return await self._journal.create(snapshot, lease=lease)
+        # A run is indexed before its record exists, so the index never lacks a record the journal holds.
+        index = self._run_index
+        if index is not None and not await index.admitted(snapshot):
+            index = None
+        try:
+            created = await self._journal.create(snapshot, lease=lease)
+        except Exception:
+            if index is not None:
+                await index.withdrawn(snapshot.operation_id)
+            raise
+        if index is not None and created != snapshot.operation_id:
+            # The submission replayed an earlier run, which holds its own entry.
+            await index.withdrawn(snapshot.operation_id)
+        return created
 
     @override
     async def commit(
@@ -168,6 +182,8 @@ class DurabilityRoutedOperationPersistence(
                 self._registered.discard(snapshot.operation_id)
         else:
             await self._journal.commit_settlement(snapshot, expected_revision=expected_revision, lease=lease)
+            if self._run_index is not None:
+                await self._run_index.settled(snapshot)
         if self._committed is not None:
             self._committed(snapshot)
 

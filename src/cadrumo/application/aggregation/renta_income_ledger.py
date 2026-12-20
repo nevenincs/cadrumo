@@ -61,11 +61,13 @@ from .renta_income_diagnostics import (
     RectificativaReading,
     accrued_unpaid_income,
     accrued_without_eur_value,
+    collection_exchange_differences,
     overpaid_invoice_issues,
     rectificativa_reading,
 )
 from .renta_income_models import (
     AccruedUnpaidIncome,
+    CollectionExchangeDifference,
     RectificativaCorrection,
     RentaIncomeLedgerAggregationIssue,
     RentaIncomeLedgerAggregationIssueReason,
@@ -101,6 +103,8 @@ class RentaIncomeLedgerAggregation(
     accrued_unpaid: tuple[AccruedUnpaidIncome, ...] = ()
     accrued_without_eur_value: tuple[str, ...] = ()
     """The numbers of the issued invoices that accrue unsettled with no EUR value to count."""
+    exchange_differences: tuple[CollectionExchangeDifference, ...] = ()
+    """What collecting each foreign-currency invoice gained or lost on its EUR devengo value."""
     rectificativa_corrections: tuple[RectificativaCorrection, ...] = ()
     rectificativa_refused: tuple[str, ...] = ()
     rental_tag_missing: tuple[str, ...] = ()
@@ -367,6 +371,9 @@ def aggregate_renta_income_ledger(
             ),
         ),
         casilla_aggregation=casilla_aggregation,
+        exchange_differences=()
+        if criteria is None
+        else collection_exchange_differences(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority),
         accrued_unpaid=()
         if criteria is None
         else accrued_unpaid_income(
@@ -597,6 +604,9 @@ def aggregate_renta_m100_income_ledger(
             ),
         ),
         casilla_aggregation=casilla_aggregation,
+        exchange_differences=()
+        if criteria is None
+        else collection_exchange_differences(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority),
         accrued_unpaid=()
         if criteria is None
         else accrued_unpaid_income(

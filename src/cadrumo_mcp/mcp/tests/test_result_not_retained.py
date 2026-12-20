@@ -1,4 +1,4 @@
-"""A one-shot read says its result is not kept, and a later read of it is refused with that reason."""
+"""A one-shot read says its result is kept only briefly, and a later read of a forgotten one is refused with that reason."""
 
 from __future__ import annotations
 
@@ -73,11 +73,11 @@ async def _result_of(durability: OperationDurability) -> dict[str, Any]:
 
 
 @pytest.mark.anyio
-async def test_the_result_of_a_one_shot_read_says_it_is_given_once_and_not_kept() -> None:
+async def test_the_result_of_a_one_shot_read_says_it_is_kept_only_briefly() -> None:
     reply = await _result_of(OperationDurability.EPHEMERAL)
 
-    assert reply["result_retained"] is False
-    assert reply["result_note"] == notice(McpNotice.RESULT_GIVEN_ONCE, "en")
+    assert "result_retained" not in reply
+    assert reply["result_note"] == notice(McpNotice.RESULT_KEPT_BRIEFLY, "en")
     assert reply["operation_outcome"] == "succeeded"
 
 
@@ -107,17 +107,17 @@ _RESULT_READS = [
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(("tool", "arguments"), _RESULT_READS)
-async def test_a_later_read_of_a_forgotten_operation_is_refused_with_the_reason_it_is_not_held(
+async def test_a_later_read_of_a_forgotten_operation_is_refused_with_the_reason_it_is_no_longer_held(
     tool: str, arguments: dict[str, Any]
 ) -> None:
     refused = await _called(_UnavailableClient(uuid4()), tool, arguments)
 
     assert refused["outcome"] == "refused" and refused["code"] == AccessDenialCode.OPERATION_UNAVAILABLE.value
-    assert refused["remedy"] == notice(McpNotice.RESULT_NOT_HELD, "en")
+    assert refused["remedy"] == notice(McpNotice.RESULT_NO_LONGER_HELD, "en")
 
 
 @pytest.mark.anyio
-async def test_a_result_page_of_a_forgotten_operation_is_refused_with_the_reason_it_is_not_held() -> None:
+async def test_a_result_page_of_a_forgotten_operation_is_refused_with_the_reason_it_is_no_longer_held() -> None:
     client = _UnavailableClient(uuid4())
     complete = _settled_request(client.registry).model_dump(mode="json")
     page = ProjectionPageRequest().model_dump(mode="json")
@@ -125,11 +125,11 @@ async def test_a_result_page_of_a_forgotten_operation_is_refused_with_the_reason
     refused = await _called(client, "result_page", {"result": complete, "page": page})
 
     assert refused["code"] == AccessDenialCode.OPERATION_UNAVAILABLE.value
-    assert refused["remedy"] == notice(McpNotice.RESULT_NOT_HELD, "en")
+    assert refused["remedy"] == notice(McpNotice.RESULT_NO_LONGER_HELD, "en")
 
 
 @pytest.mark.anyio
-async def test_another_tool_refused_as_unavailable_is_not_told_its_result_was_not_kept() -> None:
+async def test_another_tool_refused_as_unavailable_is_not_told_its_result_was_forgotten() -> None:
     client = _UnavailableClient(uuid4())
 
     refused = await _called(
@@ -137,9 +137,9 @@ async def test_another_tool_refused_as_unavailable_is_not_told_its_result_was_no
     )
 
     assert refused["outcome"] == "refused"
-    assert refused.get("remedy") != notice(McpNotice.RESULT_NOT_HELD, "en")
+    assert refused.get("remedy") != notice(McpNotice.RESULT_NO_LONGER_HELD, "en")
 
 
 def test_the_two_notices_are_worded_as_a_detail_and_a_remedy() -> None:
-    assert notice(McpNotice.RESULT_GIVEN_ONCE, "en")[0].islower()
-    assert notice(McpNotice.RESULT_NOT_HELD, "en")[0].isupper()
+    assert notice(McpNotice.RESULT_KEPT_BRIEFLY, "en")[0].islower()
+    assert notice(McpNotice.RESULT_NO_LONGER_HELD, "en")[0].isupper()

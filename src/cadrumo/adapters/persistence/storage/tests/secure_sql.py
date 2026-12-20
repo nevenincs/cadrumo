@@ -329,6 +329,8 @@ def reset_secure_object_store(repository: SecureObjectRepository) -> None:
             "ledger_readiness_period",
             "ledger_readiness_issue",
             "ledger_change",
+            "operation_run_index",
+            "operation_run_index_state",
             "invoice_index",
             "secure_object_route",
         ):

@@ -17,7 +17,9 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.enums import advance_payment_received_role
 from ...domain.invoices.errors import InvoiceLinkError
+from ...domain.invoices.linked_payment import linked_payment
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.service import link_transaction, unlink_transaction
 from ...domain.transactions.models import TransactionCatalogue
@@ -25,9 +27,11 @@ from ...domain.transactions.service import link_invoice, unlink_invoice
 from ..ledger.actions_common import resolve_transaction_repository
 from ..ledger.protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
+    InvoiceCitingMovementsReaderProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
     TransactionRowWriterProtocol,
 )
+from .linked_movements import read_movements_linked_to
 
 
 class InvoiceTransactionLinkResult(BaseModel):
@@ -219,11 +223,17 @@ def link_invoice_transaction_repositories(
     # The link changes one movement: it is read and written by its key,
     # guarded on that row, so no other movement is read or contended with.
     opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()}, operation=operation)
-    result = link_invoice_transaction_catalogues(
-        invoice_catalogue,
-        opened,
-        invoice_id=invoice_id,
-        transaction_id=transaction_id,
+    result = _with_supported_payment_status(
+        link_invoice_transaction_catalogues(
+            invoice_catalogue,
+            opened,
+            invoice_id=invoice_id,
+            transaction_id=transaction_id,
+        ),
+        invoices_repo,
+        transactions_repo,
+        bucket_id=bucket_id,
+        operation=operation,
     )
     transactions_repo.replace_link_if_current_with_secure_object_writes(
         opened.transactions[result.transaction_id],
@@ -232,6 +242,60 @@ def link_invoice_transaction_repositories(
         operation=operation,
     )
     return result
+
+
+def _with_supported_payment_status(
+    result: InvoiceTransactionLinkResult,
+    invoices_repo: InvoiceCatalogueCoCommitWriterProtocol,
+    transactions_repo: TransactionCatalogueCoCommitWriterProtocol,
+    *,
+    bucket_id: str,
+    operation: PinnedAuthorityOperation,
+) -> InvoiceTransactionLinkResult:
+    """Record on the linked invoice the payment status its payment group now supports.
+
+    The person states the link; what the linked movements then pay of the
+    invoice follows from their figures, read across the invoices that share a
+    movement with it (one hop, as the invoice read does). A status the
+    coverage does not improve on is kept, and an invoice whose devengo rests
+    on its collection keeps the status the person stated.
+    """
+    invoice = result.invoice
+    if invoice.operation_date_role is advance_payment_received_role(authority=operation):
+        return result
+    if not isinstance(transactions_repo, InvoiceCitingMovementsReaderProtocol):
+        raise InternalInvariantError("an invoice link needs the ledger's keyed read of the movements citing it")
+    pool = dict(read_movements_linked_to(transactions_repo, (invoice,), operation=operation).transactions)
+    pool.update(result.transactions.transactions)
+    citing = invoices_repo.invoice_ids_citing_transactions(sorted(pool))
+    other_ids = {each for ids in citing.values() for each in ids}
+    other_ids.update(movement.invoice_id for movement in pool.values() if movement.invoice_id is not None)
+    other_ids.discard(invoice.invoice_id)
+    others = tuple(
+        each
+        for each in invoices_repo.load_by_ids(sorted(other_ids), operation=operation).invoices.values()
+        if each.bucket_id in (None, bucket_id)
+    )
+    if others:
+        pool.update(read_movements_linked_to(transactions_repo, others, operation=operation).transactions)
+        pool.update(result.transactions.transactions)
+    supported = linked_payment(
+        invoice,
+        pool,
+        authority=operation,
+        sharing={each.invoice_id: each for each in (invoice, *others)},
+    ).offer
+    if supported is None:
+        return result
+    updated = Invoice.model_validate({**invoice.model_dump(mode="python"), "payment_status": supported})
+    return result.model_copy(
+        update={
+            "invoice": updated,
+            "invoices": InvoiceCatalogue.model_validate(
+                {"invoices": {**result.invoices.invoices, updated.invoice_id: updated}}
+            ),
+        }
+    )
 
 
 def _canonical_transaction_id(catalogue: TransactionCatalogue, transaction_id: str) -> str:

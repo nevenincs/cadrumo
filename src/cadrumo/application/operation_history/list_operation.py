@@ -9,9 +9,12 @@ review material is read into a row.
 
 The journal is shared by every profile of the installation. A run belongs to
 this profile only when its encrypted admission record, held in this profile's
-own custody, names this profile and the same invocation. A record that cannot
-be read, or that names this profile without being provable, is counted and
-reported with the page, so a damaged journal never reads as an empty history.
+own custody, names this profile and the same invocation. The profile's run
+index names its runs so a page reads only the records it lists; a profile
+whose runs predate the index has the journal read into it once. A record that
+cannot be read, or that names this profile without being provable, is counted
+and reported with the page, so a damaged journal never reads as an empty
+history.
 A filter narrows the listed runs by the page that shows them, the outcome
 they settled with, and when they started; the counts then say how many runs
 match, and the pages the profile's runs show on are served whatever the filter
@@ -22,7 +25,7 @@ history adds no run to it.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -66,18 +69,14 @@ from ..operations.models import (
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.operation_pages import operation_destination
 from ..operations.owner import OperationExecutorContext
-from ..operations.persistence.journal import (
-    OperationPersistedSnapshot,
-    OperationRecoveryInventoryDelta,
-    OperationRecoveryInventoryDisposition,
-)
+from ..operations.persistence.journal import OperationPersistedSnapshot
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.provenance import OperationAdmissionProvenance
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
-from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .run_index import OperationRunIndex, OperationRunIndexEntry, OperationRunSelection, OperationRunStanding
 
 OPERATIONS_HISTORY_LIST_DEFINITION_ID: Final = "operations.history.list"
 
@@ -258,41 +257,59 @@ class OperationHistoryResultV1(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
-class OperationHistoryPorts:
-    """Readers over the shared journal and this profile's own admission custody.
+class OperationHistoryAdmissions:
+    """What this profile's custody holds for a batch of admission references.
 
-    ``inventory`` and ``load`` refuse with :class:`PersistenceDegradationError`
-    when the journal or one record cannot be read. ``admission`` answers
-    ``None`` when this profile's custody holds no such record, and refuses the
-    same way when it holds one it cannot read.
+    A reference in ``held`` resolved to its record; one in ``unreadable`` is
+    held and could not be read; one in neither is not held here.
+    """
+
+    held: Mapping[ContentDigest, OperationAdmissionProvenance]
+    unreadable: frozenset[ContentDigest]
+
+
+class OperationHistoryRecordGap(StrEnum):
+    """Why a named journal record yielded no snapshot."""
+
+    ABSENT = "absent"
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True, slots=True)
+class OperationHistoryPorts:
+    """Readers over the shared journal, this profile's admission custody and its run index.
+
+    ``journal_ids`` refuses as a degraded store does when the journal cannot
+    be scanned. ``load_many`` answers each named record in
+    order, a gap standing for one that is absent or cannot be read.
+    ``admissions`` resolves a batch of admission references in this profile's
+    custody.
     """
 
     bucket_id: str
-    inventory: Callable[[], Awaitable[OperationRecoveryInventoryDelta]]
-    load: Callable[[OperationId], Awaitable[OperationPersistedSnapshot]]
-    admission: Callable[[ContentDigest], Awaitable[OperationAdmissionProvenance | None]]
+    index: OperationRunIndex
+    journal_ids: Callable[[], Awaitable[tuple[OperationId, ...]]]
+    load_many: Callable[
+        [Sequence[OperationId]], Awaitable[tuple[OperationPersistedSnapshot | OperationHistoryRecordGap, ...]]
+    ]
+    admissions: Callable[[Sequence[ContentDigest]], Awaitable[OperationHistoryAdmissions]]
 
 
 type OperationHistoryPortsFactory = Callable[[str], OperationHistoryPorts]
 """Bind the readers to one exact profile bucket."""
 
-
-class _Attribution(StrEnum):
-    """Whose run a journal record is, as far as this profile's custody can prove."""
-
-    OWN = "own"
-    OTHER = "other"
-    UNVERIFIABLE = "unverifiable"
+_JOURNAL_INDEX_BATCH: Final = 256
+"""How many journal records one step of the first indexing reads and attributes."""
 
 
 def _names_another_profile(subject_ref: str, own_subject: str) -> bool:
     return subject_ref != own_subject and subject_ref.startswith(profile_operation_subject(""))
 
 
-async def _attribute(
-    ports: OperationHistoryPorts, snapshot: OperationPersistedSnapshot, *, profile_id: UUID
-) -> _Attribution:
-    """Decide whose run ``snapshot`` is from this profile's own admission record.
+def _standing(
+    snapshot: OperationPersistedSnapshot, admissions: OperationHistoryAdmissions, *, profile_id: UUID
+) -> OperationRunStanding | None:
+    """Decide whose run ``snapshot`` is from this profile's own admission record; ``None`` is another profile's.
 
     A record whose admission this custody does not hold belongs to another
     profile, unless its own subject names this profile: that record claims to
@@ -300,19 +317,122 @@ async def _attribute(
     """
     identity = snapshot.identity
     own_subject = profile_operation_subject(str(profile_id))
-    claims_another = _names_another_profile(identity.subject_ref, own_subject)
     reference = snapshot.admission_provenance_reference
     if reference is None:
-        return _Attribution.OTHER if claims_another else _Attribution.UNVERIFIABLE
-    try:
-        provenance = await ports.admission(reference)
-    except PersistenceDegradationError:
-        return _Attribution.UNVERIFIABLE
+        if _names_another_profile(identity.subject_ref, own_subject):
+            return None
+        return OperationRunStanding.UNVERIFIABLE
+    if reference in admissions.unreadable:
+        return OperationRunStanding.UNVERIFIABLE
+    provenance = admissions.held.get(reference)
     if provenance is None:
-        return _Attribution.UNVERIFIABLE if identity.subject_ref == own_subject else _Attribution.OTHER
+        return OperationRunStanding.UNVERIFIABLE if identity.subject_ref == own_subject else None
     if provenance.identity != identity or provenance.profile_binding.profile_id != profile_id:
-        return _Attribution.UNVERIFIABLE
-    return _Attribution.OWN
+        return OperationRunStanding.UNVERIFIABLE
+    return OperationRunStanding.OWN
+
+
+async def _attributed(
+    ports: OperationHistoryPorts, operation_ids: Sequence[OperationId], *, profile_id: UUID
+) -> tuple[tuple[OperationPersistedSnapshot | OperationHistoryRecordGap, OperationRunStanding | None], ...]:
+    """Read the named records and say whose each one is, in two batched reads."""
+    snapshots = await ports.load_many(operation_ids)
+    references = [
+        snapshot.admission_provenance_reference
+        for snapshot in snapshots
+        if isinstance(snapshot, OperationPersistedSnapshot) and snapshot.admission_provenance_reference is not None
+    ]
+    admissions = (
+        await ports.admissions(references)
+        if references
+        else OperationHistoryAdmissions(held={}, unreadable=frozenset())
+    )
+    return tuple(
+        (
+            snapshot,
+            _standing(snapshot, admissions, profile_id=profile_id)
+            if isinstance(snapshot, OperationPersistedSnapshot)
+            else None,
+        )
+        for snapshot in snapshots
+    )
+
+
+async def _index_journal(ports: OperationHistoryPorts, *, profile_id: UUID) -> None:
+    """Read every journal record once into the index, then witness that it accounts for them.
+
+    Only a profile whose runs predate the index pays this, on its first
+    history read; every later run is indexed as it is admitted and settled.
+    """
+    operation_ids = await ports.journal_ids()
+    for start in range(0, len(operation_ids), _JOURNAL_INDEX_BATCH):
+        batch = operation_ids[start : start + _JOURNAL_INDEX_BATCH]
+        entries: list[OperationRunIndexEntry] = []
+        for operation_id, (snapshot, standing) in zip(
+            batch, await _attributed(ports, batch, profile_id=profile_id), strict=True
+        ):
+            if snapshot is OperationHistoryRecordGap.UNREADABLE:
+                entries.append(
+                    OperationRunIndexEntry(
+                        operation_id=operation_id,
+                        standing=OperationRunStanding.UNREADABLE,
+                        started_at=None,
+                        definition_id=None,
+                        outcome=None,
+                    )
+                )
+            elif isinstance(snapshot, OperationPersistedSnapshot) and standing is not None:
+                entries.append(
+                    OperationRunIndexEntry(
+                        operation_id=operation_id,
+                        standing=standing,
+                        started_at=snapshot.started_at,
+                        definition_id=snapshot.identity.definition_id,
+                        outcome=snapshot.terminal_condition,
+                    )
+                )
+        await ports.index.record(entries)
+    await ports.index.mark_journal_indexed()
+
+
+async def index_operation_history(ports: OperationHistoryPorts, *, profile_id: UUID) -> None:
+    """Read the journal into the profile's run index unless the index already accounts for it.
+
+    A host runs this when the profile is opened, so the first history read
+    of a profile whose runs predate the index does not wait for it.
+    """
+    if ports.bucket_id != str(profile_id):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if not (await ports.index.view()).journal_indexed:
+        await _index_journal(ports, profile_id=profile_id)
+
+
+async def _settle_indexed(ports: OperationHistoryPorts, unsettled: Sequence[OperationId]) -> None:
+    """Record the outcome of each indexed run that settled where its settlement could not reach the index."""
+    outcomes = {
+        snapshot.operation_id: snapshot.terminal_condition
+        for snapshot in await ports.load_many(unsettled)
+        if isinstance(snapshot, OperationPersistedSnapshot) and snapshot.terminal_condition is not None
+    }
+    if outcomes:
+        await ports.index.settle(outcomes)
+
+
+def _selection(
+    filter: OperationHistoryFilterV1 | None, definition_ids: Sequence[OperationDefinitionId]
+) -> OperationRunSelection:
+    if filter is None:
+        return OperationRunSelection()
+    return OperationRunSelection(
+        definition_ids=None
+        if filter.page is None
+        else frozenset(
+            definition_id for definition_id in definition_ids if operation_destination(definition_id) == filter.page
+        ),
+        outcome=filter.outcome,
+        started_from=filter.started_from,
+        started_before=filter.started_before,
+    )
 
 
 def _row(snapshot: OperationPersistedSnapshot, *, language: OutputLanguage) -> OperationHistoryRowV1:
@@ -354,50 +474,69 @@ async def read_operation_history(
     observed_at: datetime,
     filter: OperationHistoryFilterV1 | None = None,
 ) -> OperationHistoryResultV1:
-    """Scan the journal once and page the runs this profile's custody proves are its own.
+    """Page the profile's runs from its run index and prove each listed run from the journal and its custody.
 
-    Pages are not a snapshot of one instant: each read scans the journal again,
-    and the order never moves because it follows the immutable start time.
+    Only the listed runs are read from the journal, so a page costs the same
+    whatever the journal holds. A listed run whose record is gone is passed
+    over; one whose record cannot be read, or that this custody no longer
+    proves, is counted with the records the index already holds as such.
+    Pages are not a snapshot of one instant, and the order never moves
+    because it follows the immutable start time.
     """
     if ports.bucket_id != str(profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    inventory = await ports.inventory()
-    unreadable = 0
-    unverifiable = 0
-    own: list[OperationHistoryRowV1] = []
-    for entry in inventory.entries:
-        if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED:
-            unreadable += 1
-            continue
-        try:
-            snapshot = await ports.load(entry.operation_id)
-        except PersistenceDegradationError:
-            unreadable += 1
-            continue
-        attribution = await _attribute(ports, snapshot, profile_id=profile_id)
-        if attribution is _Attribution.OWN:
-            own.append(_row(snapshot, language=language))
-        elif attribution is _Attribution.UNVERIFIABLE:
-            unverifiable += 1
-    own.sort(key=lambda row: (row.started_at, row.operation_id), reverse=True)
-    pages = tuple(sorted({row.register_page for row in own if row.register_page is not None}))
-    matching = own if filter is None else [row for row in own if filter.admits(row)]
-    later = (
-        matching
-        if after is None
-        else [row for row in matching if (row.started_at, row.operation_id) < (after.started_at, after.operation_id)]
-    )
-    page = tuple(later[:limit])
+    view = await ports.index.view()
+    if not view.journal_indexed:
+        await _index_journal(ports, profile_id=profile_id)
+        view = await ports.index.view()
+    elif view.unsettled:
+        await _settle_indexed(ports, view.unsettled)
+    selection = _selection(filter, view.definition_ids)
+    unreadable = view.unreadable
+    unverifiable = view.unverifiable
+    position = None if after is None else (after.started_at, after.operation_id)
+    page: list[OperationHistoryRowV1] = []
+    more = False
+    while True:
+        wanted = limit - len(page)
+        candidates = await ports.index.page(selection, after=position, limit=wanted + 1)
+        listed = candidates[:wanted]
+        if not listed:
+            break
+        attributed = await _attributed(ports, [entry.operation_id for entry in listed], profile_id=profile_id)
+        for entry, (snapshot, standing) in zip(listed, attributed, strict=True):
+            if snapshot is OperationHistoryRecordGap.ABSENT:
+                continue
+            if not isinstance(snapshot, OperationPersistedSnapshot):
+                unreadable += 1
+            elif standing is not OperationRunStanding.OWN or snapshot.started_at != entry.started_at:
+                unverifiable += 1
+            else:
+                row = _row(snapshot, language=language)
+                if filter is None or filter.admits(row):
+                    page.append(row)
+        position = (listed[-1].started_at or observed_at, listed[-1].operation_id)
+        more = len(candidates) > wanted
+        if len(page) >= limit or not more:
+            break
     return OperationHistoryResultV1(
         profile_id=profile_id,
         output_language=language,
         observed_at=observed_at,
-        runs=page,
-        run_count=len(matching),
-        next_cursor=page[-1].cursor if len(later) > limit else None,
+        runs=tuple(page),
+        run_count=max(await ports.index.count(selection), len(page)),
+        next_cursor=page[-1].cursor if more and page else None,
         unreadable_records=unreadable,
         unverifiable_records=unverifiable,
-        register_pages=pages,
+        register_pages=tuple(
+            sorted(
+                {
+                    destination
+                    for destination in map(operation_destination, view.definition_ids)
+                    if destination is not None
+                }
+            )
+        ),
     )
 
 
@@ -482,6 +621,7 @@ __all__ = [
     "OPERATIONS_HISTORY_LIST_DEFINITION_ID",
     "OPERATIONS_HISTORY_PAGE_SIZE_DEFAULT",
     "OPERATIONS_HISTORY_PAGE_SIZE_MAX",
+    "OperationHistoryAdmissions",
     "OperationHistoryCursorV1",
     "OperationHistoryFilterV1",
     "OperationHistoryListExecutor",
@@ -489,10 +629,12 @@ __all__ = [
     "OperationHistoryPorts",
     "OperationHistoryPortsFactory",
     "OperationHistoryReceiptV1",
+    "OperationHistoryRecordGap",
     "OperationHistoryResultV1",
     "OperationHistoryRowV1",
     "build_operation_history_list_definition",
     "build_operation_history_list_registration",
+    "index_operation_history",
     "read_operation_history",
     "resolve_operation_history_access",
 ]

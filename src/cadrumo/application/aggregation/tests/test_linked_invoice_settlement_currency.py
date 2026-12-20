@@ -31,6 +31,7 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, resolve_invoice_legal_mention
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -122,6 +123,7 @@ def _invoice(
     currency: str = "EUR",
     fx_rate: str | None = None,
     legal_mentions: tuple[str, ...] = (),
+    payment_status: PaymentStatus = PaymentStatus.PAID,
 ) -> Invoice:
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -156,7 +158,7 @@ def _invoice(
             "grand_total": Decimal("1210.00"),
             "currency": currency,
             "lines": (line,),
-            "payment_status": PaymentStatus.PAID,
+            "payment_status": payment_status,
             "iva_category": IvaCategory("domestic_general"),
             "retention_rate": Decimal("0.15"),
             "retention_amount": Decimal("150.00"),
@@ -412,6 +414,64 @@ def test_a_third_currency_settles_a_rated_foreign_invoice_through_eur(operation:
     assert refusal is None
     assert payload.taxable_base == Decimal("500.00")
     assert payload.retencion_amount == Decimal("75.00")
+
+
+def _exchange_notes(resolution: CalculationSourceResolution) -> list[tuple[tuple[str, str], ...]]:
+    return [
+        diagnostic.fact.values
+        for diagnostic in resolution.diagnostics
+        if diagnostic.fact is not None
+        and diagnostic.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE
+    ]
+
+
+@pytest.mark.parametrize("modelo", ["100", "130"])
+def test_a_rated_foreign_invoice_collected_in_euro_above_its_value_is_paid_with_an_exchange_gain(
+    modelo: str, operation: PinnedAuthorityOperation
+) -> None:
+    """USD 1.060,00 to be paid at the invoice's 0,50 is 530,00 EUR; a bank credit of 560,00 EUR settles it.
+
+    The 30,00 EUR above is the exchange difference of the collection, not an
+    overpayment: the income stays the invoice's 500,00 base and the 75,00 retención.
+    """
+    movement = _movement("560.00", currency="EUR")
+    transactions, invoices = _linked(
+        _invoice(movement, currency="USD", fx_rate="0.50", payment_status=PaymentStatus.PENDING),
+        movement,
+        authority=operation,
+    )
+
+    read = (_m100 if modelo == "100" else _m130)(transactions, invoices, operation=operation)
+
+    income, credit = (_M100_INCOME, _M100_CREDIT) if modelo == "100" else (_M130_INCOME, _M130_CREDIT)
+    assert read.binding_values[income] == Decimal("500.00")
+    assert read.binding_values[credit] == Decimal("75.00")
+    assert not any("overpaid_invoice" in diagnostic.message for diagnostic in read.diagnostics)
+    assert _exchange_notes(read) == [(("amount", "30.00"), ("invoice", "F-001"))]
+
+
+def test_a_rated_foreign_invoice_collected_short_in_euro_is_a_part_payment_unless_stated_paid(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """500,00 EUR against the 530,00 EUR owed: a share of 500 / 530 while unpaid, a 30,00 loss once stated paid."""
+    movement = _movement("500.00", currency="EUR")
+    pending = _m100(
+        *_linked(
+            _invoice(movement, currency="USD", fx_rate="0.50", payment_status=PaymentStatus.PENDING),
+            movement,
+            authority=operation,
+        ),
+        operation=operation,
+    )
+    paid = _m100(
+        *_linked(_invoice(movement, currency="USD", fx_rate="0.50"), movement, authority=operation),
+        operation=operation,
+    )
+
+    assert pending.binding_values[_M100_INCOME] == Decimal("471.70")
+    assert _exchange_notes(pending) == []
+    assert paid.binding_values[_M100_INCOME] == Decimal("500.00")
+    assert _exchange_notes(paid) == [(("amount", "-30.00"), ("invoice", "F-001"))]
 
 
 def test_modelo_347_reads_a_cash_accounting_invoice_the_same_with_or_without_a_link() -> None:

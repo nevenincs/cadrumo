@@ -72,11 +72,11 @@ else:
     IvaRate = object
 
 
-def _invoice_validation_error(message: str) -> Exception:
+def _invoice_validation_error(message: str, *, context: Mapping[str, object] | None = None) -> Exception:
     """Build the invoice-domain validation error without importing invoices at module load."""
     from ..invoices.errors import InvoiceValidationError
 
-    return InvoiceValidationError(message)
+    return InvoiceValidationError(message, context=context)
 
 
 def _scoped_rate_categories(
@@ -145,7 +145,7 @@ def classify_invoice_line_for_iva(
     invoice_kind: InvoiceKind,
     on_date: date,
     operation: PinnedAuthorityOperation,
-) -> IvaInvoiceClassification:
+) -> IvaInvoiceClassification | None:
     """Build a classification record for the standard domestic-IVA case.
 
     Covers the most common autónomo operation: a domestic invoice
@@ -174,9 +174,7 @@ def classify_invoice_line_for_iva(
     drift from this one's classification rules.
 
     Args:
-        iva_rate: One of the registry-governed :class:`IvaRate` slots. The
-            out-of-scope slot is rejected — see the module docstring for the
-            rationale.
+        iva_rate: One of the registry-governed :class:`IvaRate` slots.
         invoice_kind: Whether the invoice was issued (sale) or
             received (purchase).
         on_date: Date selecting the registry rate-tier table: the operation's
@@ -185,21 +183,16 @@ def classify_invoice_line_for_iva(
 
     Returns:
         A frozen :class:`IvaInvoiceClassification` with the derived
-        substrate triple and pre-computed settlement-side set.
-
-    Raises:
-        InvoiceValidationError: If ``iva_rate`` resolves without a rate-tier
-            classification and cannot be handled by the standard-case helper.
+        substrate triple and pre-computed settlement-side set, or ``None``
+        for a slot with no rate tier (the not-subject slot): such a line has
+        no standard-case classification, and a caller that declares it does so
+        from the invoice's own category.
     """
     from ..invoices.enums import iva_rate_kind
 
     rate_kind = iva_rate_kind(iva_rate, on_date, authority=operation)
     if rate_kind is None:
-        raise _invoice_validation_error(
-            "classify_invoice_line_for_iva does not handle an out-of-scope IVA slot — "
-            "operations outside the scope of IVA must construct "
-            "IvaInvoiceClassification directly with the registry-declared out-of-scope category",
-        )
+        return None
 
     # One canonical rate-kind to domestic-category table, composed with the
     # public rate-kind accessor.
@@ -301,8 +294,10 @@ def invoice_line_to_iva_observation(
         on_date=issued_at,
         operation=operation,
     )
-    if classification.rate_kind is None:
-        raise _invoice_validation_error("standard IVA invoice observations require a rate_kind")
+    if classification is None or classification.rate_kind is None:
+        raise _invoice_validation_error(
+            "standard IVA invoice observations require a rate_kind", context={"field": "iva_rate"}
+        )
     with validating_governed_facts(operation):
         return IvaLedgerObservation(
             ledger_id=invoice_id,

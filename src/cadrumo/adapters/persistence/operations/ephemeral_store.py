@@ -8,10 +8,11 @@ row. Each operation's lease is its own: two ephemeral operations of one
 definition and subject never contend.
 
 A settled operation's result is decrypted profile data held in plain memory,
-so its lifetime is bounded: it is forgotten once its reader has received the
-result, once it is older than :data:`EPHEMERAL_SETTLED_LIFETIME`, once enough
-later operations have settled, or when no session of the profile remains. A
-record lost with its process or forgotten here reads as an unknown operation.
+so its lifetime is bounded: it is forgotten once it is older than
+:data:`EPHEMERAL_SETTLED_LIFETIME`, once enough later operations have settled,
+or when no session of the profile remains. Until then a reader that lost the
+reply reads the same result again. A record lost with its process or forgotten
+here reads as an unknown operation.
 """
 
 from __future__ import annotations
@@ -195,12 +196,6 @@ class EphemeralOperationStore(
             self._forget_aged()
             while len(self._settled) > self._settled_retention:
                 self._forget(next(iter(self._settled)))
-
-    def release_settled(self, operation_id: OperationId) -> None:
-        """Forget a settled operation now: its reader has received its whole result."""
-        with self._lock:
-            if operation_id in self._settled:
-                self._forget(operation_id)
 
     def forget_settled(self) -> None:
         """Forget every settled operation; one still running settles and is kept as before."""

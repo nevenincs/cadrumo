@@ -390,12 +390,8 @@ modelo:
             heading: Representative or parent entity
           inicio:
             heading: Tax period start
-          nrs-variacion:
-            heading: Group membership change reference number
           phone:
             heading: Telephone
-          variacion:
-            heading: Notice of changes to group membership
       revision:
         '2022':
           field:

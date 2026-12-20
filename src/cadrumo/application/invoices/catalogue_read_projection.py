@@ -223,9 +223,10 @@ class InvoiceLinkedMovementSnapshot(BaseModel):
 class InvoiceLinkedPaymentSnapshot(BaseModel):
     """What the movements linked to an invoice pay of it, beside the payment status the person stored.
 
-    The stored status is never changed by a link. ``offer`` is the status the
-    coverage supports when the stored one says less; a surface offers it as an
-    explicit correction, written through the invoice update with its event.
+    A link records on the invoice it links the status its coverage supports.
+    ``offer`` is the status the coverage supports when the stored one says
+    less; a surface offers it as an explicit correction, written through the
+    invoice update with its event.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG

@@ -176,7 +176,7 @@ def _row_observation(
         on_date=priced_on,
         operation=operation,
     )
-    if classification.rate_kind is None:
+    if classification is None or classification.rate_kind is None:
         return IssuedRectificationDeclarationRefusal.ROW_UNDECLARABLE
     category = row.iva_category or rectificativa.iva_category or classification.category
     flow = derive_flow_for_classification(

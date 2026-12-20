@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import BaseModel, JsonValue
 
+from cadrumo.adapters.persistence.operations.durability_router import DurabilityRoutedOperationPersistence
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
@@ -43,6 +44,7 @@ from cadrumo.application.operations.access_resolution import (
     require_declared_action,
 )
 from cadrumo.application.operations.capabilities import (
+    EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
     OperationCapabilities,
     OperationConflictScope,
@@ -283,14 +285,20 @@ class _SealedDocumentHost(ProfileWorkerOperationHost):
         if self.services is None:
             registry = _registry(self._capabilities)
             journal = OperationJournalRepository(storage_root=self.custody.root)
+            leases = OperationLeaseFilesystemRepository(storage_root=self.custody.root)
+            # As the worker composes it: ephemeral operations live in process memory, the rest are journaled.
+            persistence = DurabilityRoutedOperationPersistence(
+                journal=journal, event_stream=journal, reader=journal, leases=leases, operands=self._operands
+            )
             self.services = compose_operation_services(
                 registry=registry,
                 authority_operation=self.pinned(),
-                journal=journal,
-                reader=journal,
-                event_stream=journal,
-                leases=OperationLeaseFilesystemRepository(storage_root=self.custody.root),
-                operands=self._operands,
+                journal=persistence,
+                reader=persistence,
+                event_stream=persistence,
+                leases=persistence,
+                operands=persistence,
+                ephemeral=persistence,
                 owner_id=self.custody.identity.operation_owner_id,
                 lease_token_factory=lambda: secrets.token_hex(32),
                 clock=self.clock,
@@ -596,6 +604,31 @@ def test_releases_of_one_operation_read_its_invocation_once_and_each_rechecks_au
         patch.undo()
 
     _exercise(tmp_path, scenario)
+
+
+def test_a_delivered_one_shot_read_is_read_again_by_its_operation_id(tmp_path: Path) -> None:
+    """A reader that lost a delivered reply reads the same settled result and page again, on any frontend.
+
+    The delivery drops only what it held for its own continuation pages; the
+    settled read stays within its store's lifetime until the last session ends.
+    """
+
+    async def scenario(worker: _Worker) -> None:
+        operation_id = await worker.run(worker.person, _EXTERNAL_CLIENT)
+        first = await worker.result_page(worker.person, _EXTERNAL_CLIENT, operation_id)
+        worker.host.release_delivered_result(operation_id)
+        for session in (worker.person, worker.key):
+            for frontend in _FRONTENDS:
+                assert _location(await worker.result(session, frontend, operation_id)) == _LOCATION
+                assert await worker.result_page(session, frontend, operation_id) == first
+            worker.host.release_delivered_result(operation_id)
+
+        worker.host.forget_settled_ephemeral()
+        assert await _refusal(worker.result(worker.person, _EXTERNAL_CLIENT, operation_id)) is (
+            AccessDenialCode.OPERATION_UNAVAILABLE
+        )
+
+    _exercise(tmp_path, scenario, EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES)
 
 
 def test_delivering_a_settled_result_discards_the_response_bearer_reserved_at_submission(tmp_path: Path) -> None:

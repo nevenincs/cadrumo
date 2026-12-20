@@ -1098,6 +1098,7 @@
 "application.modelo.calc_diagnostic_fact.capital_mobiliario_withholding_sum_mismatch": "{payer}: at the withholding rate, the withholding on your linked rows comes to {amount}, and the payer's certificate states {compared_amount}. Correct the record or the rows until they agree.",
 "application.modelo.calc_diagnostic_fact.claim_gap_accrued": "{element}: no depreciation charge is recorded from {start} to {end}. {amount} accrued, and box {box} declares only what is recorded.",
 "application.modelo.calc_diagnostic_fact.claim_gap_free_method": "{element}: no depreciation charge is recorded from {start} to {end}. Its method leaves the amount to you, so none can be worked out, and box {box} declares only what is recorded.",
+"application.modelo.calc_diagnostic_fact.collection_exchange_difference": "Invoice {invoice} counts at its EUR value on its devengo date; collecting it brought {amount} more or less than that. That is an exchange difference of your activity (a gain when positive, a loss when negative), not an overpayment, and it is not added to any box: include it yourself where it belongs.",
 "application.modelo.calc_diagnostic_fact.credit_cross_check_absent": "Box {box}: there is nothing in {cross_check} to compare, so this figure is not cross-checked.",
 "application.modelo.calc_diagnostic_fact.credit_resolution_applied": "Box {box}: you accepted {accepted}, the amount in use, although the sources state {sources}. Your reason: {reason}",
 "application.modelo.calc_diagnostic_fact.credit_resolution_stale": "Box {box}: you accepted an earlier disagreement of this figure, but its sources now state other amounts, so the acceptance no longer applies.",
@@ -2803,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ddadc65b40e64a4915b9506093c516d2666fa238d618982a2b7559ebba68419b"
+"source_sha256": "cbcdb7409d296157f10905f89c38f67b584b168775909c0d9910dc294cf64462"
 }

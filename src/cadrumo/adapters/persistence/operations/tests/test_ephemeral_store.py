@@ -329,8 +329,9 @@ async def test_a_settled_read_is_forgotten_once_older_than_its_lifetime() -> Non
 
 
 @pytest.mark.asyncio
-async def test_a_released_read_and_its_result_are_forgotten_at_once() -> None:
-    store, reader = EphemeralOperationStore(), _Reader()
+async def test_a_settled_reads_result_stays_readable_until_its_lifetime_then_goes_with_it() -> None:
+    clock = _Monotonic()
+    store, reader = EphemeralOperationStore(settled_lifetime=timedelta(minutes=2), clock=clock), _Reader()
     reader.release.set()
     supervisor = _supervisor(store, reader)
     try:
@@ -339,8 +340,12 @@ async def test_a_released_read_and_its_result_are_forgotten_at_once() -> None:
         result = await store.operands_for(operation_id).put(_Result(page=33), written_at=datetime.now(UTC))
         await supervisor.start(operation_id)
         await asyncio.wait_for(supervisor.settled(operation_id), timeout=10)
+        clock.seconds += 60
         (kept,) = await _settled_reads(supervisor, 4)
-        store.release_settled(operation_id)
+        observed = await store.read_observation(operation_id, 0, limit=8)
+        assert observed.snapshot.lifecycle is OperationLifecycle.TERMINAL
+        assert store.holds_operand(result)
+        clock.seconds += 61
         with pytest.raises(OperationObservationUnknownOperationError):
             await store.read_observation(operation_id, 0, limit=8)
         assert not store.holds_operand(result)

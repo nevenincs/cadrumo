@@ -213,6 +213,8 @@ class CalculationNoteSentence(StrEnum):
     POSSIBLY_DURABLE_EXPENSE = "possibly_durable_expense"
     LEDGER_ROWS_OUTSIDE_PERIOD = "ledger_rows_outside_period"
     LEDGER_ROWS_UNPLACED = "ledger_rows_unplaced"
+    COLLECTION_EXCHANGE_DIFFERENCE = "collection_exchange_difference"
+    """Collecting a foreign-currency invoice at another rate than its devengo gained or lost EUR."""
     RECEIVED_INVOICES_UNCLASSIFIED = "received_invoices_unclassified"
     EXPENSE_ITEMS_UNPLACED = "expense_items_unplaced"
     """Ledger movements that RIRPF art. 7 places in no ejercicio hold the box they would reach."""

@@ -22,6 +22,7 @@ surfaces the regression rather than silently re-defaulting to ``()``.
 from __future__ import annotations
 
 import json as _json
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -454,6 +455,18 @@ def _embed_rendering(stored: dict[str, Any], rendering: CalculationRenderingSnap
     revision["rendering_snapshot"] = rendering.model_dump(mode="json")
 
 
+def _names_the_stored_revision(context: Mapping[str, object] | None, reason: str) -> bool:
+    """Whether a refusal gives ``reason`` and names the one stored revision and its work unit."""
+    return (
+        context is not None
+        and set(context) == {"reason", "work_unit_id", "calculation_revision_id"}
+        and context["reason"] == reason
+        and context["work_unit_id"] == parent_work_unit_id(_BUCKET_ID)
+        and isinstance(context["calculation_revision_id"], str)
+        and len(context["calculation_revision_id"]) == 64
+    )
+
+
 def _tamper_saved_rendering(saved: dict[str, Any], tamper: str) -> None:
     if tamper == "concealed-field":
         saved["registry_snapshot"]["revision"]["localization_key"] += ".tampered"
@@ -485,7 +498,7 @@ def test_a_warm_read_refuses_altered_embedded_rendering_bytes(tmp_path: Path, ta
         with validating_governed_facts(operation), pytest.raises(CalculationRevisionPersistenceError) as refused:
             repo.load_revisioned(operation=operation)
 
-    assert refused.value.context == {"reason": "invalid_payload"}
+    assert _names_the_stored_revision(refused.value.context, "invalid_payload")
 
 
 @pytest.mark.parametrize(
@@ -518,7 +531,7 @@ def test_a_warm_read_refuses_an_altered_rendering_reference(tmp_path: Path, tamp
         with validating_governed_facts(operation), pytest.raises(CalculationRevisionPersistenceError) as refused:
             repo.load_revisioned(operation=operation)
 
-    assert refused.value.context == {"reason": reason}
+    assert _names_the_stored_revision(refused.value.context, reason)
 
 
 def test_a_read_warmed_under_one_operation_is_validated_again_only_under_another(
@@ -573,10 +586,7 @@ def test_guarded_reads_join_each_fresh_parent_catalogue_once(tmp_path: Path, mon
         WorkUnitCatalogueRepository(objects=profile.repository).save(build_work_unit_catalogue(()))
         with pytest.raises(CalculationRevisionPersistenceError) as raised:
             repo.load_revisioned(operation=operation)
-        assert raised.value.context == {
-            "reason": "missing_parent_work_unit",
-            "work_unit_id": parent_work_unit_id(_BUCKET_ID),
-        }
+        assert _names_the_stored_revision(raised.value.context, "missing_parent_work_unit")
         assert len(parent_reads) == 3
 
 
@@ -921,10 +931,7 @@ def test_calculation_revision_catalogue_mismatched_parent_registry_snapshot_ref_
         with pytest.raises(CalculationRevisionPersistenceError) as raised:
             _load_catalogue(revisioned=revisioned)
 
-    assert raised.value.context == {
-        "reason": "parent_registry_coordinate_mismatch",
-        "work_unit_id": parent_work_unit_id(_BUCKET_ID),
-    }
+    assert _names_the_stored_revision(raised.value.context, "parent_registry_coordinate_mismatch")
 
 
 @pytest.mark.parametrize("revisioned", (False, True))
@@ -1044,7 +1051,7 @@ def test_pre_s58_evidence_less_catalogue_is_rejected_at_encrypted_load(
         with pytest.raises(CalculationRevisionPersistenceError) as raised:
             CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
-    assert raised.value.context == {"reason": "invalid_payload"}
+    assert _names_the_stored_revision(raised.value.context, "invalid_payload")
 
 
 @pytest.mark.parametrize(

@@ -167,11 +167,9 @@ class OperationComposedServices:
         """Discard process-local review authority after terminal settlement or retirement."""
         self._response_broker.discard(operation_id)
 
-    def release_ephemeral_result(self, operation_id: OperationId) -> None:
-        """Release the delivered public snapshot and any ephemeral operation behind it."""
+    def forget_delivered_snapshot(self, operation_id: OperationId) -> None:
+        """Release the delivered public snapshot; the settled operation behind it stays readable."""
         self.result.forget_snapshot(operation_id)
-        if self._ephemeral is not None:
-            self._ephemeral.release_ephemeral(operation_id)
 
     def forget_settled_ephemeral(self) -> None:
         """Forget pending projections and settled ephemeral operations once no session remains."""

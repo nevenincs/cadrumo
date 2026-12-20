@@ -812,8 +812,7 @@ def _result(
     if projection is None:
         projection = _concluded_projection(client, request.operation_id, deadline)
     if projection is not None and projection.definition_contract.durability is OperationDurability.EPHEMERAL:
-        reply["result_retained"] = False
-        reply["result_note"] = notice(McpNotice.RESULT_GIVEN_ONCE, binding.language)
+        reply["result_note"] = notice(McpNotice.RESULT_KEPT_BRIEFLY, binding.language)
     if projection is not None and projection.terminal_condition is not None:
         reply["operation_outcome"] = projection.terminal_condition.value
         if projection.terminal_condition is OperationTerminalCondition.REFUSED and projection.refusal_ref is not None:

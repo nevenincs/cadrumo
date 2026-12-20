@@ -95,6 +95,24 @@ def _rewrite_stored_catalogue(profile: TestRuntimeProfile, rewrite: Callable[[An
     )
 
 
+def _naming(profile: TestRuntimeProfile, digest: str) -> dict[str, str]:
+    """How a refusal names the stored revisions whose rendering is ``digest``: the first, then all their units."""
+    stored = json.loads(_stored_catalogue_record(profile).payload)
+    first, *others = [
+        revision
+        for revision in stored["payload"]["revisions"].values()
+        if (revision.get("rendering_snapshot") or {}).get("rendering_digest") == digest
+    ]
+    named = {
+        "work_unit_id": str(first["work_unit_id"]),
+        "calculation_revision_id": str(first["calculation_revision_id"]),
+    }
+    if others:
+        named["work_unit_ids"] = ",".join(sorted({str(revision["work_unit_id"]) for revision in (first, *others)}))
+        named["revision_count"] = str(1 + len(others))
+    return named
+
+
 def _fresh_load(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
     return CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
 
@@ -189,7 +207,7 @@ def test_an_embedded_catalogue_reads_unchanged_and_converts_on_its_next_ordinary
 def test_a_missing_rendering_row_refuses(tmp_path: Path) -> None:
     with _converted_fixture(tmp_path) as (profile, operation, digests):
         assert profile.repository.delete(_SNAPSHOTS.namespace, digests[0])
-        assert _refusal(profile, operation) == {"reason": "rendering_snapshot_missing"}
+        assert _refusal(profile, operation) == {"reason": "rendering_snapshot_missing", **_naming(profile, digests[0])}
 
 
 def test_a_warm_reader_refuses_once_a_referenced_row_is_gone(tmp_path: Path) -> None:
@@ -198,10 +216,11 @@ def test_a_warm_reader_refuses_once_a_referenced_row_is_gone(tmp_path: Path) -> 
         warm, _revision_id = reader.load_revisioned(operation=operation)
         assert reader.load_revisioned(operation=operation)[0] == warm
         assert profile.repository.delete(_SNAPSHOTS.namespace, digests[1])
+        named = _naming(profile, digests[1])
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
             reader.load_revisioned(operation=operation)
 
-    assert refused.value.context == {"reason": "rendering_snapshot_missing"}
+    assert refused.value.context == {"reason": "rendering_snapshot_missing", **named}
 
 
 def test_a_tampered_rendering_row_refuses(tmp_path: Path) -> None:
@@ -214,7 +233,10 @@ def test_a_tampered_rendering_row_refuses(tmp_path: Path) -> None:
         tampered = stored[:-1] + bytes([stored[-1] ^ 0x01])
         update = "UPDATE secure_objects SET payload = :payload WHERE namespace = :ns AND object_key = :key"
         assert _sql(profile.repository, update, payload=tampered, **row)
-        assert _refusal(profile, operation) == {"reason": "rendering_snapshot_unreadable"}
+        assert _refusal(profile, operation) == {
+            "reason": "rendering_snapshot_unreadable",
+            **_naming(profile, digests[0]),
+        }
 
 
 def test_a_rendering_row_moved_under_another_digest_refuses(tmp_path: Path) -> None:
@@ -233,7 +255,10 @@ def test_a_rendering_row_moved_under_another_digest_refuses(tmp_path: Path) -> N
             ns=_SNAPSHOTS.namespace,
             key=_key(moved),
         )
-        assert _refusal(profile, operation) == {"reason": "rendering_snapshot_unreadable"}
+        assert _refusal(profile, operation) == {
+            "reason": "rendering_snapshot_unreadable",
+            **_naming(profile, displaced),
+        }
 
 
 def test_a_validly_encrypted_body_of_another_digest_refuses(tmp_path: Path) -> None:
@@ -254,7 +279,10 @@ def test_a_validly_encrypted_body_of_another_digest_refuses(tmp_path: Path) -> N
             written_at=other.written_at,
             payload=other.payload,
         )
-        assert _refusal(profile, operation) == {"reason": "rendering_snapshot_digest_mismatch"}
+        assert _refusal(profile, operation) == {
+            "reason": "rendering_snapshot_digest_mismatch",
+            **_naming(profile, overwritten),
+        }
 
 
 @pytest.mark.parametrize("stored_form", ("historical", "interim", "present"))
@@ -303,7 +331,9 @@ def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_
         profile.repository.apply_batch(
             (write.model_copy(update={"object_key": digest, "payload": json.dumps(envelope).encode()}),)
         )
-        stored = reader._verified_rendering_bodies((digest,), authority=authority_operation)[digest]
+        stored = reader._verified_rendering_bodies((digest,), authority=authority_operation, catalogue_payload=b"{}")[
+            digest
+        ]
         loaded = CalculationRenderingSnapshot.from_saved_body(reference, stored)
         assert loaded.registry_snapshot == typed_body.registry_snapshot
         assert loaded.rendering_digest == digest
@@ -323,8 +353,59 @@ def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_
             payload=json.dumps(envelope).encode(),
         )
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader._verified_rendering_bodies((digest,), authority=authority_operation)
+            reader._verified_rendering_bodies((digest,), authority=authority_operation, catalogue_payload=b"{}")
         assert refused.value.context == {"reason": "rendering_snapshot_digest_mismatch"}
+
+
+def _profile_predicates(value: Any) -> list[dict[str, Any]]:
+    """Every dumped profile predicate under ``value``: the objects holding a field, op, value and explanation."""
+    if isinstance(value, dict):
+        own = [value] if {"field", "op", "value", "explanation", "legal_refs"} <= value.keys() else []
+        return own + [found for item in value.values() for found in _profile_predicates(item)]
+    if isinstance(value, list):
+        return [found for item in value for found in _profile_predicates(item)]
+    return []
+
+
+@pytest.mark.parametrize("stored_form", ("before_the_flag", "flag_written_at_false"))
+def test_saved_rendering_bodies_keep_their_digest_whether_or_not_the_period_operations_flag_was_written(
+    tmp_path: Path, stored_form: str, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A body saved before the flag existed, or by a build that wrote it at false, reads under its own digest."""
+    snapshot = authority_operation.reading_snapshot("130", filing_year=newest_authored_edition("130"), period="1T")
+    original = CalculationRenderingSnapshot.capture(
+        snapshot, authority_generation=authority_operation.pin().logical_generation
+    )
+    repository_type = CalculationRevisionCatalogueRepository
+    write = repository_type._rendering_body_write(original.rendering_digest, original, authority=authority_operation)
+    envelope = json.loads(write.payload)
+    body = envelope["payload"]
+    registry = body["registry_snapshot"]
+    predicates = _profile_predicates(registry)
+    assert predicates, "the 130 snapshot must carry profile predicates for this proof to be meaningful"
+    assert all("decided_by_period_operations" not in predicate for predicate in predicates)
+    ordinary = original.registry_snapshot.model_dump(mode="json")
+    if stored_form == "flag_written_at_false":
+        for predicate in (*predicates, *_profile_predicates(ordinary)):
+            predicate["decided_by_period_operations"] = False
+    digest = content_hash_hex(
+        {"registry": registry, "labels": body["labels"], "revision_directory_ids": body["revision_directory_ids"]}
+    )
+    reference = original.saved_reference().model_copy(
+        update={"registry_digest": content_hash_hex(ordinary), "rendering_digest": digest}
+    )
+
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        reader = repository_type(objects=profile.repository)
+        profile.repository.apply_batch(
+            (write.model_copy(update={"object_key": digest, "payload": json.dumps(envelope).encode()}),)
+        )
+        stored = reader._verified_rendering_bodies((digest,), authority=authority_operation, catalogue_payload=b"{}")
+        loaded = CalculationRenderingSnapshot.from_saved_body(reference, stored[digest])
+
+    assert loaded.registry_snapshot == original.registry_snapshot
+    assert loaded.rendering_digest == digest
+    assert (digest == original.rendering_digest) is (stored_form == "before_the_flag")
 
 
 def test_an_unknown_rendering_storage_form_refuses(tmp_path: Path) -> None:
@@ -549,9 +630,9 @@ def _decoded_bodies(monkeypatch: pytest.MonkeyPatch) -> Generator[list[bytes]]:
     decoded: list[bytes] = []
     decode = CalculationRevisionCatalogueRepository._decoded_rendering_body
 
-    def recording(payload: bytes, *, object_key: str, authority: GovernedFactSource) -> Any:
+    def recording(payload: bytes, *, object_key: str, authority: GovernedFactSource, named: Any) -> Any:
         decoded.append(payload)
-        return decode(payload, object_key=object_key, authority=authority)
+        return decode(payload, object_key=object_key, authority=authority, named=named)
 
     with monkeypatch.context() as patch:
         patch.setattr(CalculationRevisionCatalogueRepository, "_decoded_rendering_body", staticmethod(recording))
@@ -580,10 +661,11 @@ def test_a_changed_catalogue_still_refuses_a_verified_row_that_is_gone(tmp_path:
         reader.load_revisioned(operation=operation)
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         assert profile.repository.delete(_SNAPSHOTS.namespace, digests[1])
+        named = _naming(profile, digests[1])
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
             reader.load_revisioned(operation=operation)
 
-    assert refused.value.context == {"reason": "rendering_snapshot_missing"}
+    assert refused.value.context == {"reason": "rendering_snapshot_missing", **named}
 
 
 @contextmanager
@@ -648,15 +730,20 @@ def test_a_changed_revision_is_validated_again_and_refused_when_invalid(tmp_path
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
         reader.load_revisioned(operation=operation)
 
+        broken: dict[str, str] = {}
+
         def break_one_revision(stored: Any) -> None:
             revision = next(iter(stored["payload"]["revisions"].values()))
             revision["state"] = "not_a_calculation_state"
+            broken.update(
+                work_unit_id=revision["work_unit_id"], calculation_revision_id=revision["calculation_revision_id"]
+            )
 
         _rewrite_stored_catalogue(profile, break_one_revision)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
             reader.load_revisioned(operation=operation)
 
-    assert refused.value.context == {"reason": "invalid_payload"}
+    assert refused.value.context == {"reason": "invalid_payload", **broken}
 
 
 def test_unchanged_revisions_under_swapped_keys_still_break_the_catalogue_key_invariant(tmp_path: Path) -> None:

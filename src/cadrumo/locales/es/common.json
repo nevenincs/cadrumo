@@ -5633,8 +5633,8 @@
 "mcp.notice.person_act_remedy": "Solo la persona que ha iniciado sesión puede hacerlo, en la aplicación de escritorio de Cadrumo: introducir o cambiar credenciales y secretos, gestionar quién puede acceder a este perfil, actuar en la Sede de la AEAT en directo, elegir archivos en el escritorio, escribir el archivo del perfil y terminar el perfil. Pídele a la persona que lo haga allí, y nunca pidas una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no pudo autorizar esta conexión de herramienta dentro de su sesión principal. Esto no significa que la persona haya cerrado sesión. Pídele que reinicie el agente; si persiste, revisa los registros de Cadrumo. No pidas credenciales.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciado sesión ahora en otro perfil distinto del que atendía esta sesión del agente, así que esta sesión ha terminado y no se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele a la persona que inicie una nueva sesión del agente en Cadrumo",
-"mcp.notice.result_given_once": "el resultado de esta lectura se entrega una sola vez y no se guarda: léelo en esta respuesta; para verlo de nuevo, vuelve a ejecutar la lectura, que no cambia nada",
-"mcp.notice.result_not_held": "Esta operación no se conserva: o no se conoce aquí, o era una lectura cuyo resultado se entrega una sola vez y no se guarda, y su completion en execute fue ese resultado; vuelve a ejecutar la lectura para verlo de nuevo, que no cambia nada",
+"mcp.notice.result_kept_briefly": "el resultado de esta lectura se guarda solo un tiempo breve después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con result por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que no cambia nada",
+"mcp.notice.result_no_longer_held": "Esta operación no se conserva: o no se conoce aquí, o era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia nada",
 "mcp.notice.settling": "La operación se está asentando y todavía no se conoce su resultado. No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego léela con ``result``.",
 "mcp.notice.sign_in_remedy": "Nadie ha iniciado sesión en Cadrumo para este perfil, y ninguna clave que la persona configuró admite este servidor. Pídele a la persona que inicie sesión en Cadrumo y vuelve a llamar. No puedes iniciar sesión, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.subject_fixed": "el sujeto fijo %{literal}",
@@ -6259,7 +6259,7 @@
 "operation.definition.ledger.invoice.update.request.model.InvoiceKind.summary": "Si el autónomo emitió la factura (``ISSUED``, una venta) o la recibió (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLineSnapshot.summary": "Solo los campos de línea que emite la carga útil existente de la CLI del catálogo.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLinkedMovementSnapshot.summary": "Un movimiento vinculado a una factura: su día, concepto e importe, y si cuenta como pago.",
-"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Lo que los movimientos vinculados a una factura pagan de ella, junto al estado de pago que la persona almacenó.\n\nUn vínculo nunca cambia el estado almacenado. ``offer`` es el estado que respalda la cobertura cuando el almacenado dice menos; una superficie lo ofrece como corrección explícita, escrita mediante la actualización de la factura con su evento.",
+"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Lo que los movimientos vinculados a una factura pagan de ella, junto al estado de pago que la persona almacenó.\n\nUn vínculo registra en la factura que vincula el estado que respalda su cobertura. ``offer`` es el estado que respalda la cobertura cuando el almacenado dice menos; una superficie lo ofrece como corrección explícita, escrita mediante la actualización de la factura con su evento.",
 "operation.definition.ledger.invoice.update.request.model.InvoicePaymentReferenceSnapshot.summary": "El movimiento que la persona nombró como el que pagó la factura.\n\n``transaction_id`` es la referencia almacenada, servida para que una superficie pueda devolverla sin cambios o comparar una elección con ella; una superficie muestra el movimiento con palabras, nunca el id. ``movement`` se establece exactamente cuando ``state`` es ``found``.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceReferencedMovementSnapshot.summary": "El movimiento que nombra la referencia de pago de una factura: su día, concepto e importe.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceUpdatePatch.summary": "Los campos de la factura que se cambian; los valores que omite se conservan.",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d6064e3cc09c50d8213e303b3d57b87c1005b4e63e34d9c442c13551abaadf9c"
+"source_sha256": "56fbb9d8df9f85e85dad9e3f00d9f018c02900c28ad190b152877090899ecb07"
 }

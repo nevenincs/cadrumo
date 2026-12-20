@@ -215,6 +215,7 @@ def build_modelo_bindings_resolve_typed_definition(factory: ModeloQueryReadPorts
         executor_type=ModeloBindingsResolveTypedExecutor,
         build=lambda: ModeloBindingsResolveTypedExecutor(factory),
         capabilities=modelo_query_read_capabilities(sensitive=True),
+        public_error_detail=True,
     )
 
 

@@ -7487,11 +7487,12 @@ mcp:
       one this agent session served, so this session is over and nothing of either
       profile is reachable through it. Ask the person to start a new agent session
       in Cadrumo
-    result_given_once: 'this read''s result is given once and is not kept: read it
-      from this reply; to see it again, run the read again, which changes nothing'
-    result_not_held: 'This operation is not held: either it is unknown here, or it
-      was a read whose result is given once and not kept, and its completion in execute
-      was that result; run the read again to see it again, which changes nothing'
+    result_kept_briefly: 'this read''s result is kept only for a short while after
+      it settles: read it from this reply, or again with result by its operation_id
+      soon after; later, run the read again, which changes nothing'
+    result_no_longer_held: 'This operation is not held: either it is unknown here,
+      or it was a read whose result is kept only for a short while after it settles
+      and has since been forgotten; run the read again to see it, which changes nothing'
     settling: 'The operation is settling and its outcome is not known yet. Do not
       submit it again: observe it again until it is terminal, then read it with result.'
     sign_in_remedy: Nobody is signed in to Cadrumo for this profile, and no key the
@@ -9522,10 +9523,10 @@ operation:
                   the payment status the person stored.
 
 
-                  The stored status is never changed by a link. ``offer`` is the status
-                  the coverage supports when the stored one says less; a surface offers
-                  it as an explicit correction, written through the invoice update
-                  with its event.'
+                  A link records on the invoice it links the status its coverage supports.
+                  ``offer`` is the status the coverage supports when the stored one
+                  says less; a surface offers it as an explicit correction, written
+                  through the invoice update with its event.'
               InvoicePaymentReferenceSnapshot:
                 summary: 'The movement the person named as the one that paid the invoice.
 
