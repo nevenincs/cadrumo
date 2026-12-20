@@ -2591,6 +2591,16 @@ description = "Comma-separated YYYY:PERIOD Modelo 115 quarters explicitly attest
 model_selectors = ["withholding.modelo_115_no_relevant_payment_periods"]
 legal_refs = ["ley-35-2006:art-99", "rd-439-2007:art-100", "orden-2000-11-20:apartado-primero", "rd-439-2007:art-108", "ley-35-2006:art-101"]
 
+[[sections.fields]]
+key = "modelo_296_numero_justificante"
+type = "string"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Numero identificativo de la declaracion of the Modelo 296 being filed (design 2023 and 2024 positions 108-120): the numero de justificante of the declaration, thirteen digits whose first three are the code 296, stated by the operator and never derived. It identifies one declaration, so state it again for each ejercicio. Absent means unstated; a Modelo 296 export refuses until it is stated."
+legal_refs = ["trlirnr-rdleg-5-2004:art-24", "orden-eha-3290-2008:art-6"]
+source_refs = ["aeat-dr-296-2024", "aeat-dr-296-2023"]
+
 [[sections]]
 key = "grupo_fiscal"
 title = "Grupo fiscal (Modelo 222)"

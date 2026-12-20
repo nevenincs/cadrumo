@@ -121,6 +121,7 @@
 "profile.keys.withholding.has_employees": "Alkalmazottai vannak és forrásadóval terhelt béreket fizet",
 "profile.keys.withholding.modelo_111_no_retenciones_periods": "Modelo 111 forrásadó nélküli időszakok",
 "profile.keys.withholding.modelo_115_no_relevant_payment_periods": "Modelo 115 releváns kifizetés nélküli időszakai",
+"profile.keys.withholding.modelo_296_numero_justificante": "A benyújtott 296-os nyomtatvány igazolásszáma (número de justificante; 13 számjegy, az első három 296)",
 "profile.keys.withholding.pays_capital_income_with_retencion": "Forrásadóval terhelt tőkejövedelmet fizet",
 "profile.keys.withholding.pays_non_resident_income_with_retencion": "Forrásadó-köteles jövedelmet fizetsz állandó telephely nélküli külföldi illetőségűeknek",
 "profile.keys.withholding.pays_professionals_with_retencion": "Forrásadóval terhelt díjazást fizet szakembereknek",
@@ -631,6 +632,7 @@
 "profile.schema.field.withholding.has_employees.label": "Van alkalmazottja",
 "profile.schema.field.withholding.modelo_111_no_retenciones_periods.label": "Modelo 111 forrásadó nélküli időszakok",
 "profile.schema.field.withholding.modelo_115_no_relevant_payment_periods.label": "Modelo 115 releváns kifizetés nélküli időszakai",
+"profile.schema.field.withholding.modelo_296_numero_justificante.label": "A 296-os nyomtatvány igazolásszáma",
 "profile.schema.field.withholding.pays_capital_income_with_retencion.label": "Tőkejövedelmet forrásadóval fizet",
 "profile.schema.field.withholding.pays_non_resident_income_with_retencion.label": "Forrásadó-köteles jövedelmet fizetsz külföldi illetőségűeknek (216-os és 296-os modelo)",
 "profile.schema.field.withholding.pays_professionals_with_retencion.label": "Szakembereknek forrásadóval fizet",
@@ -732,5 +734,5 @@
 "profile.validation.unknown_field": "Ismeretlen mező"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "148a091ccbc555a09f542d38ea1a73472106ed0bf13450a8c70dcbf2768f71d4"
+"source_sha256": "4921a7f7392d46cc752a7b8cba33a438b9b2db564553e460d8407be7b69e7a0b"
 }

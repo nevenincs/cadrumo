@@ -121,6 +121,7 @@
 "profile.keys.withholding.has_employees": "Tiene empleados y paga salarios con retención",
 "profile.keys.withholding.modelo_111_no_retenciones_periods": "Periodos Modelo 111 sin retenciones",
 "profile.keys.withholding.modelo_115_no_relevant_payment_periods": "Periodos Modelo 115 sin pago relevante",
+"profile.keys.withholding.modelo_296_numero_justificante": "Número de justificante del Modelo 296 que presentas (13 dígitos, los tres primeros 296)",
 "profile.keys.withholding.pays_capital_income_with_retencion": "Paga rentas de capital con retención",
 "profile.keys.withholding.pays_non_resident_income_with_retencion": "Paga a no residentes sin establecimiento permanente rentas sujetas a retención",
 "profile.keys.withholding.pays_professionals_with_retencion": "Paga a profesionales con retención",
@@ -631,6 +632,7 @@
 "profile.schema.field.withholding.has_employees.label": "Tiene empleados",
 "profile.schema.field.withholding.modelo_111_no_retenciones_periods.label": "Períodos sin retenciones del Modelo 111",
 "profile.schema.field.withholding.modelo_115_no_relevant_payment_periods.label": "Períodos Modelo 115 sin pago relevante",
+"profile.schema.field.withholding.modelo_296_numero_justificante.label": "Número de justificante del Modelo 296",
 "profile.schema.field.withholding.pays_capital_income_with_retencion.label": "Paga rendimientos de capital con retención",
 "profile.schema.field.withholding.pays_non_resident_income_with_retencion.label": "Paga rentas sujetas a retención a no residentes (Modelos 216 y 296)",
 "profile.schema.field.withholding.pays_professionals_with_retencion.label": "Paga a profesionales con retención",
@@ -732,5 +734,5 @@
 "profile.validation.unknown_field": "Campo desconocido"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "90c4ab6becc8c692671da6d529efb9a63180411c8e275c6a241f0e5d718e241b"
+"source_sha256": "b726e51b8bad80cab09e81ce8356f6902e1a99d7d7197df998d36cb7082b58da"
 }

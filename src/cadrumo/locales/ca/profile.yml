@@ -204,6 +204,8 @@ profile:
       has_employees: Té empleats i paga salaris amb retenció
       modelo_111_no_retenciones_periods: Períodes Model 111 sense retencions
       modelo_115_no_relevant_payment_periods: Períodes Model 115 sense pagament rellevant
+      modelo_296_numero_justificante: Número de justificant del Model 296 que presentes
+        (13 dígits, els tres primers 296)
       pays_capital_income_with_retencion: Paga rendes de capital amb retenció
       pays_non_resident_income_with_retencion: Pagues a no residents sense establiment
         permanent rendes subjectes a retenció
@@ -1142,6 +1144,8 @@ profile:
           label: Períodes sense retencions del Model 111
         modelo_115_no_relevant_payment_periods:
           label: Períodes Model 115 sense pagament rellevant
+        modelo_296_numero_justificante:
+          label: Número de justificant del Model 296
         pays_capital_income_with_retencion:
           label: Paga rendiments de capital amb retenció
         pays_non_resident_income_with_retencion:

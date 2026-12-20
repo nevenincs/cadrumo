@@ -207,6 +207,8 @@ profile:
       has_employees: Tiene empleados y paga salarios con retención
       modelo_111_no_retenciones_periods: Periodos Modelo 111 sin retenciones
       modelo_115_no_relevant_payment_periods: Periodos Modelo 115 sin pago relevante
+      modelo_296_numero_justificante: Número de justificante del Modelo 296 que presentas
+        (13 dígitos, los tres primeros 296)
       pays_capital_income_with_retencion: Paga rentas de capital con retención
       pays_non_resident_income_with_retencion: Paga a no residentes sin establecimiento
         permanente rentas sujetas a retención
@@ -1144,6 +1146,8 @@ profile:
           label: Períodos sin retenciones del Modelo 111
         modelo_115_no_relevant_payment_periods:
           label: Períodos Modelo 115 sin pago relevante
+        modelo_296_numero_justificante:
+          label: Número de justificante del Modelo 296
         pays_capital_income_with_retencion:
           label: Paga rendimientos de capital con retención
         pays_non_resident_income_with_retencion:

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import cast
 
 import pytest
 
@@ -30,7 +29,6 @@ from ....domain.calculations.registry.tests.authored_editions import (
     supported_authored_exercises,
 )
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.filing.errors import FilingExportValidationError
 from ....domain.modelos.calculation_revision import CalculationRevision
 from ....domain.modelos.filing_record import FilingDeclarationKind
@@ -50,7 +48,6 @@ from ...filing.tests.producer_snapshot_support import (
     producer_snapshot_presenter,
     taxpayer_identity,
 )
-from ..export_accounts import ExportDeclarante, resolve_export_model_profile
 from ..export_m202_profile import PRINCIPAL_CNAE_CLASSIFICATION_PATH, PRINCIPAL_CNAE_PATH
 from ..export_m222_profile import (
     ART_40_3_ELECTION_PATH,
@@ -70,6 +67,7 @@ from ..export_m222_profile import (
 )
 from ..export_m222_profile import NORMATIVA_FORAL_PATH as M222_NORMATIVA_FORAL_PATH
 from ..export_m222_profile import NUMERO_GRUPO_PATH as M222_NUMERO_GRUPO_PATH
+from ..export_m296_profile import NUMERO_JUSTIFICANTE_PATH, modelo_296_producer_profile
 from ..export_m353_profile import (
     NORMATIVA_FORAL_PATH,
     NUMERO_GRUPO_PATH,
@@ -78,7 +76,6 @@ from ..export_m353_profile import (
     modelo_353_producer_profile,
 )
 from ..export_periodo_impositivo import PeriodoImpositivo
-from ..export_ports import ModeloExportPorts
 from .empty_borrador_revision_support import empty_borrador_revision
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -223,28 +220,27 @@ def test_a_sin_actividad_mark_on_a_period_without_results_exports(
     assert profile.numero_grupo == _GROUP
 
 
-def _m296_profile(operation: PinnedAuthorityOperation, amendment: AmendmentEvidence | None):
+#: A número de justificante of the design's form: thirteen digits, the first three 296.
+_JUSTIFICANTE = "2961234567890"
+
+
+def _m296_profile(
+    operation: PinnedAuthorityOperation,
+    amendment: AmendmentEvidence | None,
+    numero_justificante: str | None = _JUSTIFICANTE,
+):
     modelo = Modelo(form_for_role("irnr.withholding_annual", authority=operation))
-    work_unit, revision = _work(
+    work_unit, _ = _work(
         modelo, "0A", exercise=newest_authored_edition(modelo), grade=RegistryAuthorityGrade.APPLICABILITY
     )
-    profile, _ = resolve_export_model_profile(
-        modelo=Modelo(str(work_unit.modelo)),
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=TaxpayerProfile(tax_id=TAXPAYER_TAX_ID, iva_regime=IVARegime("GENERAL")),
-        iva_profile=None,
-        export_ports=cast(ModeloExportPorts, object()),
-        operation=operation,
-        m360_solicitud=None,
-        export_layout=None,
-        cited_producer_keys=frozenset(),
-        periodo=None,
-        declarante=ExportDeclarante(
-            taxpayer_identity=taxpayer_identity(),
-            declaration_contact=DeclarationContactFacts(phone="600000001", full_name="CONTACTO PRUEBA ANA"),
-            amendment_evidence=amendment,
-        ),
+    stated = {} if numero_justificante is None else {NUMERO_JUSTIFICANTE_PATH: numero_justificante}
+    profile = modelo_296_producer_profile(
+        filing_year=work_unit.filing_year,
+        taxpayer_tax_id=TAXPAYER_TAX_ID,
+        taxpayer_identity=taxpayer_identity(),
+        declaration_contact=DeclarationContactFacts(phone="600000001", full_name="CONTACTO PRUEBA ANA"),
+        amendment_evidence=amendment,
+        profile_values=stated,
     )
     return work_unit, profile
 
@@ -278,6 +274,38 @@ def test_the_296_declarante_record_is_read_from_the_export_facts(operation: Pinn
     assert values[FilingProducerKey.M296_DEC_DECLARACION_COMPLEMENTARIA] == "C"
     assert values[FilingProducerKey.M296_DEC_DECLARACION_SUSTITUTIVA] is None
     assert values[FilingProducerKey.M296_DEC_NUMERO_IDENTIFICATIVO_DE_LA_DECLARACIO_2] == _PRIOR_RECEIPT
+    assert values[FilingProducerKey.M296_DEC_NUMERO_IDENTIFICATIVO_DE_LA_DECLARACIO] == _JUSTIFICANTE
+
+
+@pytest.mark.parametrize("exercise", filing_grade_exercises("296"))
+def test_the_296_numero_justificante_is_written_as_stated_at_108(
+    operation: PinnedAuthorityOperation, exercise: int
+) -> None:
+    """108-120 is the stated número de justificante, thirteen digits, unpadded and unchanged."""
+    _, profile = _m296_profile(operation, None)
+    record = _m296_declarante_record(operation, exercise)
+    (field,) = (field for field in record.fields if field.offset == 108)
+    assert field.length == 13
+    assert _m296_wire(record, m296_producer_values(profile), 108) == "2961234567890"
+
+
+@pytest.mark.parametrize(
+    "stated",
+    (None, "", "   ", "2961234567", "29612345678901", "1001234567890", "296123456789A"),
+)
+def test_a_296_without_a_numero_justificante_of_the_designs_form_refuses_naming_it(
+    operation: PinnedAuthorityOperation, stated: str | None
+) -> None:
+    """The design gives no blank for 108-120, and a number of another form is not one it admits."""
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m296_profile(operation, None, numero_justificante=stated)
+    assert raised.value.context == {
+        "fact": "withholding.modelo_296_numero_justificante",
+        "missing_profile_paths": "withholding.modelo_296_numero_justificante",
+        "profile_path": "withholding.modelo_296_numero_justificante",
+        "reason": "m296_profile_facts_missing",
+    }
+    assert raised.value.translated_message == "application.filing.export.errors.producer_fact_required"
 
 
 @pytest.mark.parametrize("exercise", filing_grade_exercises("296"))

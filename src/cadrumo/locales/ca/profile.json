@@ -121,6 +121,7 @@
 "profile.keys.withholding.has_employees": "Té empleats i paga salaris amb retenció",
 "profile.keys.withholding.modelo_111_no_retenciones_periods": "Períodes Model 111 sense retencions",
 "profile.keys.withholding.modelo_115_no_relevant_payment_periods": "Períodes Model 115 sense pagament rellevant",
+"profile.keys.withholding.modelo_296_numero_justificante": "Número de justificant del Model 296 que presentes (13 dígits, els tres primers 296)",
 "profile.keys.withholding.pays_capital_income_with_retencion": "Paga rendes de capital amb retenció",
 "profile.keys.withholding.pays_non_resident_income_with_retencion": "Pagues a no residents sense establiment permanent rendes subjectes a retenció",
 "profile.keys.withholding.pays_professionals_with_retencion": "Paga a professionals amb retenció",
@@ -631,6 +632,7 @@
 "profile.schema.field.withholding.has_employees.label": "Té empleats",
 "profile.schema.field.withholding.modelo_111_no_retenciones_periods.label": "Períodes sense retencions del Model 111",
 "profile.schema.field.withholding.modelo_115_no_relevant_payment_periods.label": "Períodes Model 115 sense pagament rellevant",
+"profile.schema.field.withholding.modelo_296_numero_justificante.label": "Número de justificant del Model 296",
 "profile.schema.field.withholding.pays_capital_income_with_retencion.label": "Paga rendiments de capital amb retenció",
 "profile.schema.field.withholding.pays_non_resident_income_with_retencion.label": "Pagues rendes subjectes a retenció a no residents (Models 216 i 296)",
 "profile.schema.field.withholding.pays_professionals_with_retencion.label": "Paga a professionals amb retenció",
@@ -732,5 +734,5 @@
 "profile.validation.unknown_field": "Camp desconegut"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d61bd200f271dc9ddd8123b7638cd79bacb9b8abc865c60ab2ae81cd90f453d1"
+"source_sha256": "c99e20ff49fded217da0d50378200b2642c5e4183f80e0a26564271ebb56f120"
 }

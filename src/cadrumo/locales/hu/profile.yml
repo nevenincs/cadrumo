@@ -201,6 +201,8 @@ profile:
       modelo_111_no_retenciones_periods: Modelo 111 forrásadó nélküli időszakok
       modelo_115_no_relevant_payment_periods: Modelo 115 releváns kifizetés nélküli
         időszakai
+      modelo_296_numero_justificante: A benyújtott 296-os nyomtatvány igazolásszáma
+        (número de justificante; 13 számjegy, az első három 296)
       pays_capital_income_with_retencion: Forrásadóval terhelt tőkejövedelmet fizet
       pays_non_resident_income_with_retencion: Forrásadó-köteles jövedelmet fizetsz
         állandó telephely nélküli külföldi illetőségűeknek
@@ -1143,6 +1145,8 @@ profile:
           label: Modelo 111 forrásadó nélküli időszakok
         modelo_115_no_relevant_payment_periods:
           label: Modelo 115 releváns kifizetés nélküli időszakai
+        modelo_296_numero_justificante:
+          label: A 296-os nyomtatvány igazolásszáma
         pays_capital_income_with_retencion:
           label: Tőkejövedelmet forrásadóval fizet
         pays_non_resident_income_with_retencion:
