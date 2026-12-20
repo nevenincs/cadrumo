@@ -394,12 +394,8 @@ modelo:
             heading: Entidad representante o dominante
           inicio:
             heading: Inicio del período impositivo
-          nrs-variacion:
-            heading: Número de referencia de la variación del grupo
           phone:
             heading: Teléfono
-          variacion:
-            heading: Comunicación de variación en la composición del grupo
       revision:
         '2022':
           field:
