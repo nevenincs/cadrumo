@@ -12,11 +12,9 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ...core.async_cleanup import await_cancellation_complete
-from ...core.errors.error_codes import resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.filing_year import FilingYear
-from ...core.i18n.render import tr
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -26,7 +24,6 @@ from ...core.operations import (
     OperationDeadline,
     OperationDurability,
     OperationEffect,
-    OperationTerminalCondition,
     profile_operation_subject,
 )
 from ...core.time.clock import now
@@ -34,6 +31,7 @@ from ...domain.attachments.errors import AttachmentNotFoundError, AttachmentVali
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import (
+    TransactionAttachmentLinkedElsewhereError,
     TransactionIdPrefixError,
     TransactionNotFoundError,
     TransactionValidationError,
@@ -51,14 +49,12 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import (
     OperationRequest,
     OperationTerminalReceipt,
-    refused_receipt_references_hold,
     require_succeeded_terminal_receipt,
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
-from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -75,12 +71,9 @@ from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_ATTACH_OPERATION_DEFINITION_ID = "ledger.attach"
 LEDGER_DETACH_OPERATION_DEFINITION_ID = "ledger.detach"
-LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE = "REFUSED_LEDGER_ATTACHMENT_VALIDATION"
 LedgerAttachmentOperationId = Literal["ledger.attach", "ledger.detach"]
 
 _MAX_ATTACHMENT_IDS = 256
-_MAX_VALIDATION_MESSAGES = 16
-_MAX_VALIDATION_MESSAGE_LENGTH = 2048
 _AttachmentId = Annotated[str, Field(min_length=1, max_length=64)]
 _AttachmentIds = Annotated[tuple[_AttachmentId, ...], Field(max_length=_MAX_ATTACHMENT_IDS)]
 _EvidenceId = Annotated[str, Field(min_length=1, max_length=64)]
@@ -90,15 +83,24 @@ _EventId = Annotated[str, Field(min_length=1, max_length=64)]
 # One invoice-evidence event may accompany each of the 256 attachment-link
 # events accepted by a single attach request.
 _EventIds = Annotated[tuple[_EventId, ...], Field(max_length=_MAX_ATTACHMENT_IDS + 1)]
-_ValidationMessage = Annotated[str, Field(min_length=1, max_length=_MAX_VALIDATION_MESSAGE_LENGTH)]
 
 
 class LedgerAttachmentValidationRefusedError(CadrumoError):
-    """A canonical attachment mutation rejected before its transaction/event commit."""
+    """A canonical attachment mutation rejected before its transaction/event commit.
 
-    def __init__(self, validation_messages: tuple[str, ...]) -> None:
-        """Say the refusal in the words the operation served, in the request's language."""
-        super().__init__(" ".join(validation_messages), context={"validation_messages": list(validation_messages)})
+    A cause that names its reason keeps its catalogue key and context, so the
+    refusal is worded as that reason; any other is worded by this code's own
+    sentence, so no internal text reaches the person.
+    """
+
+    def __init__(self, cause: Exception) -> None:
+        """Carry the cause's catalogue key and context, never its free text."""
+        keyed = cause if isinstance(cause, CadrumoError) and bool(cause.translated_message) else None
+        super().__init__(
+            type(cause).__name__,
+            context=None if keyed is None else keyed.context,
+            translated_message=None if keyed is None else keyed.translated_message,
+        )
 
 
 class LedgerAttachRequest(BaseModel):
@@ -189,31 +191,23 @@ class LedgerAttachmentProjection(BaseModel):
 
 
 class LedgerAttachmentOperationResult(BaseModel):
-    """Success projection or field-safe pre-write refusal detail."""
+    """The applied attachment change.
+
+    A refusal is not a result: the operation settles refused under a
+    registered code, and its words travel in the operation's error detail.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    outcome: Literal["updated", "validation_error"]
+    outcome: Literal["updated"]
     profile_id: UUID
     operation_id: LedgerAttachmentOperationId
-    result: LedgerAttachmentProjection | None = None
-    validation_messages: Annotated[
-        tuple[_ValidationMessage, ...],
-        Field(max_length=_MAX_VALIDATION_MESSAGES),
-    ] = ()
+    result: LedgerAttachmentProjection
 
     @model_validator(mode="after")
     def _complete_outcome(self) -> LedgerAttachmentOperationResult:
-        if self.outcome == "updated":
-            if (
-                self.result is None
-                or self.result.profile_id != self.profile_id
-                or self.result.operation_id != self.operation_id
-                or self.validation_messages
-            ):
-                raise ValueError("attachment success result is incomplete or mismatched")
-        elif self.result is not None or not self.validation_messages:
-            raise ValueError("attachment validation refusal requires only bounded messages")
+        if self.result.profile_id != self.profile_id or self.result.operation_id != self.operation_id:
+            raise ValueError("attachment success result is mismatched")
         return self
 
 
@@ -254,7 +248,7 @@ class _LedgerAttachmentExecutor:
         self,
         request: OperationRequest[BaseModel],
         context: OperationExecutorContext,
-    ) -> str | OperationRefusalEvidence:
+    ) -> str:
         """Resolve exact-profile inputs, call one canonical action, and record its effect."""
         bucket_id, payload = _require_attachment_executor_identity(request, context, self._operation_id)
         await context.events.phase(self._operation_id)
@@ -270,24 +264,21 @@ class _LedgerAttachmentExecutor:
                 open_stored_transaction, payload.transaction_id, ports.transaction_repository, operation=operation
             )
         except TransactionIdPrefixError as error:
-            refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
-            return await _publish_refusal(context, refused)
+            await context.events.effect(OperationEffect.NONE)
+            raise LedgerAttachmentValidationRefusedError(error) from None
         if isinstance(payload, LedgerDetachRequest):
             named = _purchase_evidence_named(
                 payload, catalogue.transactions[transaction_id].purchase_invoice_evidence_id
             )
             if named is not None:
-                refused = _validation_result(
-                    payload.profile_id,
-                    self._operation_id,
+                await context.events.effect(OperationEffect.NONE)
+                raise LedgerAttachmentValidationRefusedError(
                     TransactionValidationError(
                         "ledger detach names the movement's purchase invoice evidence, not an attachment",
                         translated_message="application.ledger.errors.evidence_detachment_names_purchase_evidence",
                         context={"evidence_id": named},
-                    ),
-                    payload.output_language,
+                    )
                 )
-                return await _publish_refusal(context, refused)
 
         prepared = _PreparedAttachmentMutation(
             profile_id=payload.profile_id,
@@ -311,13 +302,17 @@ class _LedgerAttachmentExecutor:
                         actor=actor,
                         operation=operation,
                     )
+                except TransactionAttachmentLinkedElsewhereError:
+                    # Its own registered refusal: the document is another movement's evidence.
+                    await context.events.effect(OperationEffect.NONE)
+                    raise
                 except (
                     TransactionValidationError,
                     TransactionNotFoundError,
                     LedgerWriteRefusedBeforeWriteError,
                 ) as error:
                     await context.events.effect(OperationEffect.NONE)
-                    return _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
+                    raise LedgerAttachmentValidationRefusedError(error) from None
                 except (AttachmentNotFoundError, AttachmentValidationError):
                     # The canonical attach action translates these errors during
                     # its read-only preflight. If they escape the service, its
@@ -351,14 +346,7 @@ class _LedgerAttachmentExecutor:
                 return operation_result
 
         settled = await await_cancellation_complete(commit(), task_name=self._operation_id)
-        execution_result = LedgerAttachmentExecutionResult(result=settled)
-        if settled.outcome == "validation_error":
-            detail_ref = await context.operands.put(execution_result, written_at=now())
-            return OperationRefusalEvidence(
-                refusal_code=LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
-                detail_ref=detail_ref,
-            )
-        return await context.operands.put(execution_result, written_at=now())
+        return await context.operands.put(LedgerAttachmentExecutionResult(result=settled), written_at=now())
 
     def _apply(
         self,
@@ -394,21 +382,6 @@ class _LedgerAttachmentExecutor:
             ports=ports,
             operation=operation,
         )
-
-
-async def _publish_refusal(
-    context: OperationExecutorContext,
-    result: LedgerAttachmentOperationResult,
-) -> OperationRefusalEvidence:
-    """Store one field-safe pre-write refusal and settle its known empty effect."""
-    await context.events.effect(OperationEffect.NONE)
-    execution_result = LedgerAttachmentExecutionResult(result=result)
-    _check_result_size(execution_result)
-    detail_ref = await context.operands.put(execution_result, written_at=now())
-    return OperationRefusalEvidence(
-        refusal_code=LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
-        detail_ref=detail_ref,
-    )
 
 
 class LedgerAttachExecutor(_LedgerAttachmentExecutor):
@@ -509,47 +482,9 @@ def _purchase_evidence_named(payload: LedgerDetachRequest, evidence_id: str | No
     return evidence_id if evidence_id in {value.strip() for value in payload.attachment_ids} else None
 
 
-def _validation_result(
-    profile_id: UUID,
-    operation_id: LedgerAttachmentOperationId,
-    error: Exception,
-    language: OutputLanguage,
-) -> LedgerAttachmentOperationResult:
-    """Retain the refusal in the request's language, without exposing raw request objects.
-
-    A refusal that names its reason is said in its own words; any other is the
-    generic validation sentence, so no internal text reaches the person.
-    """
-    keyed = isinstance(error, CadrumoError) and bool(error.translated_message)
-    message = (
-        resolve_error_message(error, locale=language.value)
-        if keyed
-        else tr("errors.refused.refused_cli_validation_boundary", locale=language.value)
-    ).strip()[:_MAX_VALIDATION_MESSAGE_LENGTH]
-    return LedgerAttachmentOperationResult(
-        outcome="validation_error",
-        profile_id=profile_id,
-        operation_id=operation_id,
-        validation_messages=(message,),
-    )
-
-
 def _check_result_size(result: LedgerAttachmentExecutionResult) -> None:
     """Keep encrypted receipts within the bounded operation-result budget."""
     refuse_oversized_result(result, PROJECTION_RESULT_MAX_BYTES - 128)
-
-
-def _attachment_refusal_receipt_matches(
-    receipt: OperationTerminalReceipt,
-) -> bool:
-    return (
-        receipt.condition is OperationTerminalCondition.REFUSED
-        and receipt.refusal_ref == LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE
-        and receipt.refusal_detail_ref is not None
-        and refused_receipt_references_hold(receipt)
-        and receipt.diagnostic_ref is None
-        and receipt.effect is OperationEffect.NONE
-    )
 
 
 def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
@@ -562,16 +497,8 @@ def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> 
         or receipt.identity.subject_ref != profile_operation_subject(str(projected.profile_id))
     ):
         raise ValueError("ledger attachment result belongs to another operation or profile")
-    if projected.outcome == "validation_error":
-        if not _attachment_refusal_receipt_matches(receipt):
-            raise ValueError("ledger attachment refusal has an incompatible terminal receipt")
-        return projected
-    expected_effect = (
-        OperationEffect.UPDATED if projected.result and projected.result.bucket_event_ids else OperationEffect.NONE
-    )
+    expected_effect = OperationEffect.UPDATED if projected.result.bucket_event_ids else OperationEffect.NONE
     message = "ledger attachment success has an incompatible terminal receipt"
-    if projected.result is None:
-        raise ValueError(message)
     require_succeeded_terminal_receipt(
         receipt,
         definition_id=projected.operation_id,
@@ -619,7 +546,9 @@ def _build_definition(
             permitted_effects=frozenset(permitted_effects),
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
-        refusal_detail_codes=frozenset({LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE}),
+        # Every refusal is worded from a catalogue key and the scrubbed context its
+        # reason carries, never from the identifiers or text the request held.
+        public_error_detail=True,
     )
 
 
@@ -696,7 +625,6 @@ def build_ledger_detach_registration(
 
 
 __all__ = [
-    "LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE",
     "LEDGER_ATTACH_OPERATION_DEFINITION_ID",
     "LEDGER_DETACH_OPERATION_DEFINITION_ID",
     "LedgerAttachExecutor",

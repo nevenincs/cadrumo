@@ -2369,8 +2369,7 @@ errors:
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
     attachment_linked_elsewhere: A(z) {attachment_id} dokumentum már egy másik mozgáshoz
-      van csatolva. Előbb ott válaszd le az `aeat app ledger detach` paranccsal, aztán
-      csatold ehhez.
+      van csatolva. Előbb válaszd le arról a mozgásról, aztán csatold ehhez.
     attachment_not_found: A(z) {attachment_id} dokumentum nem található a tárolt dokumentumaid
       között, vagy a tárolt fájlját nem sikerült ellenőrizni.
     attachment_other_profile: A(z) {attachment_id} dokumentum egy másik profilhoz

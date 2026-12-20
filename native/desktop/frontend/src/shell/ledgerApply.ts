@@ -8,6 +8,7 @@ import type { StageFieldName } from "./ledgerMovementCheckContract";
 
 import {
   ledgerFailure,
+  servedRefusalWords,
   type JsonObject,
   type JsonValue,
   type LedgerErrorDetail,
@@ -170,12 +171,17 @@ function validationOf(result: JsonObject): StepOutcome | null {
 
 /** The sentences a refused write served in the detail it settled with: a
  * write the ledger refused for its values answers with the same validation
- * outcome a settled one does, and says why in its messages. */
+ * outcome a settled one does, and says why in its messages; a write that
+ * settled under its own registered refusal says why in the sentence its
+ * error detail serves. */
 function servedMessages(detail: LedgerErrorDetail | null): string[] {
   const validation = detail
     ? validationOf(detail as unknown as JsonObject)
     : null;
-  return validation?.kind === "refused" ? validation.messages : [];
+  if (validation?.kind === "refused" && validation.messages.length)
+    return validation.messages;
+  const words = servedRefusalWords(detail);
+  return words === null ? [] : [words];
 }
 
 /** One row of a batch edit as an outcome: written, with its new id where it

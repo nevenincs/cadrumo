@@ -21,7 +21,6 @@ from pydantic import BaseModel
 from cadrumo.application.ledger.action_ports import LedgerActionPortsFactory
 from cadrumo.application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
-    LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationId,
     LedgerAttachmentOperationResult,
@@ -96,17 +95,22 @@ from cadrumo.application.ledger.evidence_read_operation import (
 from cadrumo.application.ledger.evidence_review_summaries import LedgerEvidenceReviewSummaryProjection
 from cadrumo.application.ledger.extraction_draft_repository import ExtractionDraftRepositoryFactory
 from cadrumo.application.ledger.invoice_evidence_operation_dtos import InvoiceDraftProjectionV1
+from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.registry import (
     OperationRegistry,
 )
 from cadrumo.application.review.filter import LedgerReviewStatus
 from cadrumo.core.config import Settings
+from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_error_message
+from cadrumo.core.errors.hierarchy import RecordedRegisteredError
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.operations import (
     OperationEffect,
     OperationTerminalCondition,
 )
 from cadrumo.domain.attachments.enums import AttachmentSource
 from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.transactions.errors import TransactionAttachmentLinkedElsewhereError
 from cadrumo.entrypoints.tui.ledger.evidence_files_doors import LedgerEvidenceFilesDoorsV1
 from cadrumo.entrypoints.tui.ledger.tests.evidence_files_fixtures import evidence_transaction
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -387,7 +391,6 @@ _CASES = (
         lambda profile: _attachment_result(LEDGER_ATTACH_OPERATION_DEFINITION_ID, profile),
         OperationEffect.UPDATED,
         LedgerAttachmentOperationResult,
-        allow_refusal_detail=True,
     ),
     _Case(
         "detach",
@@ -396,7 +399,6 @@ _CASES = (
         lambda profile: _attachment_result(LEDGER_DETACH_OPERATION_DEFINITION_ID, profile),
         OperationEffect.UPDATED,
         LedgerAttachmentOperationResult,
-        allow_refusal_detail=True,
     ),
 )
 _IDS = [case.door for case in _CASES]
@@ -541,38 +543,49 @@ def test_the_view_s_declared_missing_record_is_read_as_its_refusal(monkeypatch: 
 
 
 @pytest.mark.parametrize("operation_id", [LEDGER_ATTACH_OPERATION_DEFINITION_ID, LEDGER_DETACH_OPERATION_DEFINITION_ID])
-def test_an_attachment_validation_refusal_is_read_as_its_messages(
+def test_a_refused_attachment_raises_its_registered_refusal_in_the_words_it_settled_with(
     monkeypatch: pytest.MonkeyPatch, operation_id: LedgerAttachmentOperationId
 ) -> None:
+    """A refusal is no result: the door reads the recorded detail and raises it, naming its own code."""
     client = SessionClient()
-    refused = LedgerAttachmentOperationResult(
-        outcome="validation_error",
-        profile_id=PROFILE_ID,
-        operation_id=operation_id,
-        validation_messages=("attachment not found",),
+    refusal = TransactionAttachmentLinkedElsewhereError(
+        "attachment_id is linked to different ledger transactions", context={"attachment_id": _DIGEST}
     )
+    detail = build_operation_error_detail(refusal)
+    assert detail is not None
+    code = get_registered_error_code(refusal).code
     observation = terminal_observation(
-        _REGISTRY,
-        operation_id,
-        condition=OperationTerminalCondition.REFUSED,
-        refusal_ref=LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
+        _REGISTRY, operation_id, condition=OperationTerminalCondition.REFUSED, refusal_ref=code
     )
-    install_scripted_controller(monkeypatch, client, ScriptedController(observation=observation, result=refused))
+    controller = ScriptedController(observation=observation, result=None, detail=detail)
+    install_scripted_controller(monkeypatch, client, controller)
     doors = _doors(client)
-    if operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
-        answered = asyncio.run(
-            doors.attach(
-                LedgerAttachRequest(profile_id=PROFILE_ID, transaction_id=_TRANSACTION_ID, attachment_ids=(_DIGEST,))
-            )
-        )
-    else:
-        answered = asyncio.run(
-            doors.detach(
-                LedgerDetachRequest(profile_id=PROFILE_ID, transaction_id=_TRANSACTION_ID, attachment_ids=(_DIGEST,))
-            )
-        )
 
-    assert answered == refused
+    with pytest.raises(RecordedRegisteredError) as raised:
+        if operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
+            asyncio.run(
+                doors.attach(
+                    LedgerAttachRequest(
+                        profile_id=PROFILE_ID, transaction_id=_TRANSACTION_ID, attachment_ids=(_DIGEST,)
+                    )
+                )
+            )
+        else:
+            asyncio.run(
+                doors.detach(
+                    LedgerDetachRequest(
+                        profile_id=PROFILE_ID, transaction_id=_TRANSACTION_ID, attachment_ids=(_DIGEST,)
+                    )
+                )
+            )
+
+    assert raised.value.recorded_code == code == "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE"
+    assert controller.result_reads == []
+    assert detail.refusal_words is not None
+    assert _DIGEST in detail.refusal_words
+    assert resolve_error_message(raised.value, locale="en") == tr(
+        "errors.transaction.attachment_linked_elsewhere", locale="en", attachment_id=_DIGEST
+    )
 
 
 def test_an_update_that_did_not_apply_the_requested_value_is_unknown(monkeypatch: pytest.MonkeyPatch) -> None:

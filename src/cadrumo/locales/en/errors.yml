@@ -2312,8 +2312,8 @@ errors:
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
     attachment_linked_elsewhere: The document {attachment_id} is already attached
-      to another movement. Detach it there first with `aeat app ledger detach`, then
-      attach it to this one.
+      to another movement. Detach it from that movement first, then attach it to this
+      one.
     attachment_not_found: The document {attachment_id} was not found among your stored
       documents, or its stored file could not be verified.
     attachment_other_profile: The document {attachment_id} belongs to another profile,

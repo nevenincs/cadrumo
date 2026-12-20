@@ -158,8 +158,11 @@ async def test_the_operation_s_own_validation_refusal_is_shown_and_nothing_is_li
             write = pilot.app.screen
             assert isinstance(write, LedgerEvidenceFilesWriteScreen)
             assert write.flow_state is LedgerFlowState.FAILED
-            assert text_of(write, "#ledger-refusal") == "attachment not found"
-            assert text_of(write, "#ledger-flow-status") == tr("tui.ledger.evidence_files.write.refused")
+            # The registered refusal is shown in the words of its reason, naming the document.
+            assert text_of(write, "#ledger-refusal") == tr(
+                "errors.transaction.attachment_not_found", attachment_id="f" * 64
+            )
+            assert text_of(write, "#ledger-flow-status") == tr("tui.ledger.evidence_files.write.failed")
             assert store.transactions[LEDGER_TX_A] == ()
 
 

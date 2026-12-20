@@ -7,13 +7,16 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
+from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authority_lease_support import private_authority_lease
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.figures import FigureFindingCode, line_amount_finding
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ....domain.iva.schema import InvoiceKind
+from ...operations.error_detail import operation_refusal_words, served_words_language
 from ...operations.public_scalar import PublicDecimal
 from ..catalogue_add_contracts import InvoiceAddLine, InvoiceAddRequest
 from ..catalogue_add_operation import build_invoice_from_add_request
@@ -150,6 +153,18 @@ def test_a_negative_line_stays_refused_and_says_how_a_credit_note_is_recorded(
     assert "invoice_class RECTIFICATIVA with positive amounts and rectification_direction minoracion" in (
         refused.message
     )
+    # The preview says what add says when it refuses the same line: the served sentence of its refusal.
+    draft = preview_draft(preview_line(unit_price="-43.23", subtotal="-43.23", iva_amount="0", iva_rate="RATE_0"))
+    with pytest.raises((InvoiceValidationError, ValidationError)) as added:
+        _added_id(draft, operation)
+    served = operation_refusal_words(added.value)
+    assert served is not None
+    previewed = [item for item in _preview(draft, operation=operation).findings if item.code is negative[0].code]
+    assert previewed
+    assert previewed[0].words == served[0]
+    assert previewed[0].words == tr(negative[0].label_key, locale=served_words_language().value)
+    assert "RECTIFICATIVA" in previewed[0].words
+    assert "minoracion" in previewed[0].words
 
 
 @pytest.mark.parametrize("stated", ["rectificativa", "R1", "credit_note"])

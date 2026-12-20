@@ -1102,7 +1102,7 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "El almacenamiento de arranque en frío no puede omitir una ruta de base de datos explícita.",
 "errors.storage.runtime.not_ready": "El servicio local de almacenamiento no está listo para almacenar datos vinculados al perfil: %{details}",
 "errors.storage.stored_data_validation_boundary": "Un registro de perfil o flujo de trabajo almacenado ya no coincide con el esquema esperado - los datos en disco han divergido del formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.",
-"errors.transaction.attachment_linked_elsewhere": "El documento {attachment_id} ya está adjunto a otro movimiento. Sepáralo allí primero con `aeat app ledger detach` y luego adjúntalo a este.",
+"errors.transaction.attachment_linked_elsewhere": "El documento {attachment_id} ya está adjunto a otro movimiento. Sepáralo primero de ese movimiento y luego adjúntalo a este.",
 "errors.transaction.attachment_not_found": "No se ha encontrado el documento {attachment_id} entre tus documentos guardados, o no se ha podido verificar su archivo guardado.",
 "errors.transaction.attachment_other_profile": "El documento {attachment_id} pertenece a otro perfil, así que no se puede adjuntar a un movimiento de este.",
 "errors.transaction.eur_figures.derived_without_rate": "Unas cifras en euros calculadas deben indicar el tipo de cambio con que se calcularon, su fecha y su origen.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5e05f8348f7f0a27d4e8761a02225a3c9e43e585c0391620bb2bb87ac420fad3"
+"source_sha256": "d1e38a48b8f7a61583d4c5be0db28cb79ded5c5042d47c82cb31a085d829c1ce"
 }

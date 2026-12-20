@@ -1102,7 +1102,7 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "A hidegindítási tároló nem kerülheti meg a megadott adatbázis-útvonalat.",
 "errors.storage.runtime.not_ready": "A tárolási futtatókörnyezet nem áll készen profil-kötött tároláshoz: %{details}",
 "errors.storage.stored_data_validation_boundary": "Egy tárolt profil vagy munkafolyamat-rekord már nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól. Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.",
-"errors.transaction.attachment_linked_elsewhere": "A(z) {attachment_id} dokumentum már egy másik mozgáshoz van csatolva. Előbb ott válaszd le az `aeat app ledger detach` paranccsal, aztán csatold ehhez.",
+"errors.transaction.attachment_linked_elsewhere": "A(z) {attachment_id} dokumentum már egy másik mozgáshoz van csatolva. Előbb válaszd le arról a mozgásról, aztán csatold ehhez.",
 "errors.transaction.attachment_not_found": "A(z) {attachment_id} dokumentum nem található a tárolt dokumentumaid között, vagy a tárolt fájlját nem sikerült ellenőrizni.",
 "errors.transaction.attachment_other_profile": "A(z) {attachment_id} dokumentum egy másik profilhoz tartozik, ezért nem csatolható ennek a profilnak egyik mozgásához sem.",
 "errors.transaction.eur_figures.derived_without_rate": "A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot, amellyel számolták őket, annak dátumát és forrását.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6939de94bc7d954416f29e337ee40dd29a661486222ac4da5fb119b5fdb5d3d4"
+"source_sha256": "23c821bd63568c01be81cb3c63fee81792dde8604ffdf8f90c85e598021a7981"
 }

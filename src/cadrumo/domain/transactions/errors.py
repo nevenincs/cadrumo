@@ -117,6 +117,23 @@ class TransactionFiguresWithoutBusinessError(TransactionValidationError):
         )
 
 
+class TransactionAttachmentLinkedElsewhereError(TransactionValidationError):
+    """Raised when a document named for attachment is already attached to another movement.
+
+    A document is the evidence of one movement at a time, so it is detached
+    from that movement before it is attached to another.
+    ``context["attachment_id"]`` names the document for the served sentence.
+    """
+
+    def __init__(self, message: str, *, context: Mapping[str, object]) -> None:
+        """Keep the untranslated detail for logs while a person reads the registered sentence."""
+        super().__init__(
+            message,
+            context=context,
+            translated_message=get_registered_error_code(type(self)).message_key,
+        )
+
+
 class TransactionSplitOwnedByAssetError(TransactionValidationError):
     """Raised when a ledger split would cut a payment an activity asset names as its acquisition.
 

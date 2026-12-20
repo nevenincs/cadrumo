@@ -2490,8 +2490,7 @@ errors:
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
     attachment_linked_elsewhere: El documento {attachment_id} ya está adjunto a otro
-      movimiento. Sepáralo allí primero con `aeat app ledger detach` y luego adjúntalo
-      a este.
+      movimiento. Sepáralo primero de ese movimiento y luego adjúntalo a este.
     attachment_not_found: No se ha encontrado el documento {attachment_id} entre tus
       documentos guardados, o no se ha podido verificar su archivo guardado.
     attachment_other_profile: El documento {attachment_id} pertenece a otro perfil,

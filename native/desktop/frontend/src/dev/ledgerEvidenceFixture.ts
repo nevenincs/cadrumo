@@ -1302,7 +1302,6 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         bucket_event_ids: events(),
         stale_finalized_revisions: [],
       },
-      validation_messages: [],
     };
   }
   function check(request: JsonObject): JsonObject {

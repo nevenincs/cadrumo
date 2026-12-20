@@ -11,8 +11,10 @@ from ...domain.invoices.figures import (
     LineFigures,
     StatedFigure,
     figure_finding_words_key,
+    figure_refusal,
 )
 from ...domain.invoices.rule_findings import rule_finding_words_key
+from ..operations.error_detail import operation_refusal_words
 from ..operations.public_scalar import PublicDecimal, project_facts
 from .figures_preview_contracts import (
     INVOICE_FIGURES_PREVIEW_LABEL_PREFIX,
@@ -56,7 +58,8 @@ def project_slot(slot: DatedRateSlot) -> InvoiceFiguresPreviewRateSlot:
 
 
 def project_finding(finding: FigureFinding, line_key: str | None = None) -> InvoiceFiguresPreviewFinding:
-    """Project one figure finding, located on a line when it concerns one."""
+    """Project one figure finding, located on a line when it concerns one, with the words add refuses it in."""
+    served = operation_refusal_words(figure_refusal(finding))
     return InvoiceFiguresPreviewFinding(
         code=finding.code,
         severity=finding.severity,
@@ -64,6 +67,7 @@ def project_finding(finding: FigureFinding, line_key: str | None = None) -> Invo
         line_key=line_key,
         values=project_facts(finding.values),
         label_key=figure_finding_words_key(finding.code),
+        words=None if served is None else served[0],
     )
 
 

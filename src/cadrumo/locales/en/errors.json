@@ -1102,7 +1102,7 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "Cold-bootstrap storage cannot bypass an explicit database route.",
 "errors.storage.runtime.not_ready": "Storage runtime is not ready for profile-bound storage: %{details}",
 "errors.storage.stored_data_validation_boundary": "A stored profile or workflow record no longer matches the expected schema - the data on disk has drifted from the current format. Run `aeat config repair` to diagnose and recover.",
-"errors.transaction.attachment_linked_elsewhere": "The document {attachment_id} is already attached to another movement. Detach it there first with `aeat app ledger detach`, then attach it to this one.",
+"errors.transaction.attachment_linked_elsewhere": "The document {attachment_id} is already attached to another movement. Detach it from that movement first, then attach it to this one.",
 "errors.transaction.attachment_not_found": "The document {attachment_id} was not found among your stored documents, or its stored file could not be verified.",
 "errors.transaction.attachment_other_profile": "The document {attachment_id} belongs to another profile, so it cannot be attached to a movement in this one.",
 "errors.transaction.eur_figures.derived_without_rate": "Derived euro figures must name the exchange rate they were worked out at, its date and its source.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "960413b78fea85c460f6a650f550fc9b550d234ddeee2adcdab8dd179610bb02"
+"source_sha256": "d0ea7de02de7e8133e9e8df5a284feebc9ece3d27743c82f0df3492ed134fe91"
 }

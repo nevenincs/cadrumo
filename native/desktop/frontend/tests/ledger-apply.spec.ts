@@ -1039,6 +1039,51 @@ test("a follow-up attach that did not save makes its unit not saved", async () =
   expect(done.report.saved).toBe(0);
 });
 
+test("an attach refused under its own code says why in the words its error detail served", async () => {
+  const content: StagedContent = {
+    rows: {},
+    drafts: [],
+    actions: [stagedFile],
+  };
+  const words =
+    "The document is already attached to another movement. Detach it from that movement first, then attach it to this one.";
+  const detail: LedgerErrorDetail = {
+    detail_version: 1,
+    kind: "registered_error",
+    error_code: "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE",
+    message_key: "errors.transaction.attachment_linked_elsewhere",
+    context: [],
+    context_entries_omitted: 0,
+    precondition_verdict_json: null,
+    refusal_words: words,
+    refusal_words_language: "en",
+  };
+  const done = await apply(content, rowsOf(business(A)), {
+    "ledger.evidence.add": [evidenceSettled],
+    "ledger.attach": [
+      {
+        outcome: {
+          kind: "refused",
+          operation_id: "op-attach",
+          revision: 3,
+          reason: "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE",
+          detail,
+        },
+      },
+    ],
+  });
+  const refused = done.report.steps
+    .map((step) => step.outcome)
+    .find((outcome) => outcome.kind === "refused");
+  expect(refused).toEqual({
+    kind: "refused",
+    reason: "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE",
+    messages: [words],
+    detail,
+  });
+  expect(done.report.saved).toBe(0);
+});
+
 test("a movement's edits across several writes are one unit, and each action and new movement another", async () => {
   const content: StagedContent = {
     rows: {

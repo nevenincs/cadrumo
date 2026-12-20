@@ -29,6 +29,7 @@ from .....application.ledger.attachment_mutation_operation import (
     LedgerAttachmentOperationId,
     LedgerAttachmentOperationResult,
     LedgerAttachmentProjection,
+    LedgerAttachmentValidationRefusedError,
     LedgerAttachRequest,
     LedgerDetachRequest,
 )
@@ -82,6 +83,7 @@ from .....application.ledger.transaction_projection import LedgerTransactionProj
 from .....application.operations.public_scalar import PublicDecimal
 from .....application.review.filter import LedgerReviewStatus
 from .....core.confirmation_gate import ConfirmationBlockReason
+from .....core.errors.error_codes import get_registered_error_code
 from .....core.errors.hierarchy import CadrumoError, RecordedRegisteredError
 from .....core.operations import OperationEffect
 from .....domain.attachments.enums import AttachmentSource
@@ -93,6 +95,7 @@ from ..evidence_files_doors import LedgerEvidenceFilesDoorsV1
 from .workspace_fixtures import LEDGER_TX_A, LEDGER_TX_B
 
 EVIDENCE_FILES_PROFILE_ID: Final = UUID("3ee00000-0000-4000-8000-0000000000e3")
+LEDGER_ATTACHMENT_REFUSAL_CODE: Final = get_registered_error_code(LedgerAttachmentValidationRefusedError).code
 EVIDENCE_FILES_REFUSAL_CODE: Final = "REFUSED_LEDGER_EVIDENCE_NOT_FOUND"
 EVIDENCE_FILES_REFUSAL_KEY: Final = "errors.refused.refused_ledger_evidence_not_found"
 _YEAR: Final = filing_year_envelope().horizon
@@ -357,20 +360,15 @@ class MemoryEvidenceFilesStore:
             ),
         )
 
-    def _refused_attachment(
-        self, operation_id: LedgerAttachmentOperationId, message: str
-    ) -> LedgerAttachmentOperationResult:
-        return LedgerAttachmentOperationResult(
-            outcome="validation_error",
-            profile_id=self.profile_id,
-            operation_id=operation_id,
-            validation_messages=(message,),
-        )
-
     def attach(self, request: LedgerAttachRequest) -> LedgerAttachmentOperationResult:
         unknown = [item for item in request.attachment_ids if item not in self.attachments]
         if unknown:
-            return self._refused_attachment(LEDGER_ATTACH_OPERATION_DEFINITION_ID, "attachment not found")
+            # The registered refusal a runtime door raises from the error detail the operation settled with.
+            raise RecordedRegisteredError(
+                LEDGER_ATTACHMENT_REFUSAL_CODE,
+                translated_message="errors.transaction.attachment_not_found",
+                context={"attachment_id": unknown[0]},
+            )
         current = self.transactions[request.transaction_id]
         attached = tuple(dict.fromkeys((*current, *request.attachment_ids)))
         self.transactions[request.transaction_id] = attached
@@ -383,7 +381,7 @@ class MemoryEvidenceFilesStore:
     def detach(self, request: LedgerDetachRequest) -> LedgerAttachmentOperationResult:
         current = self.transactions[request.transaction_id]
         if any(item not in current for item in request.attachment_ids):
-            return self._refused_attachment(LEDGER_DETACH_OPERATION_DEFINITION_ID, "attachment is not linked")
+            raise RecordedRegisteredError(LEDGER_ATTACHMENT_REFUSAL_CODE)
         attached = tuple(item for item in current if item not in request.attachment_ids)
         self.transactions[request.transaction_id] = attached
         return self._attachment_result(LEDGER_DETACH_OPERATION_DEFINITION_ID, request.transaction_id, attached, True)
