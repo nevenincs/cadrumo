@@ -31,7 +31,7 @@
           "display_name": "docs-sequence-sandbox",
           "earliest_safe_erase_date": null,
           "fingerprint": {
-            "digest": "0566070d8dbb45de98c1af1af4406a83523bddf41cb42ac93017b6caefa43d82",
+            "digest": "3e1d8e748c071b259755584aa7a1ba238263640fd1b3571addeccb6a537cf125",
             "file_count": 4,
             "schema_version": 1,
             "total_bytes": 1850
@@ -80,7 +80,7 @@
           "display_name": "docs-sequence-sandbox",
           "earliest_safe_erase_date": null,
           "fingerprint": {
-            "digest": "0566070d8dbb45de98c1af1af4406a83523bddf41cb42ac93017b6caefa43d82",
+            "digest": "3e1d8e748c071b259755584aa7a1ba238263640fd1b3571addeccb6a537cf125",
             "file_count": 4,
             "schema_version": 1,
             "total_bytes": 1850

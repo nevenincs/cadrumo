@@ -126,6 +126,7 @@
             "code": "2T",
             "filing_year": 2026
           },
+          "replaces_work_unit_id": null,
           "revision_id": "2026-y-siguientes",
           "short_current_calculation_revision_id": null,
           "short_filed_calculation_revision_id": null,

@@ -136,7 +136,7 @@
           }
         ],
         "result": {
-          "authority_generation": "bba51898a77457896915c30e42e6ecfa4bf530dca9e6f8082ee6af5ba086b0c1",
+          "authority_generation": "0f023b531e481baae7163c45c63581bf59d2f804ee55b6eb5ec9ff698d50e2a9",
           "binding_ready": false,
           "filing_year": 2026,
           "ledger_checked_transaction_count": 0,

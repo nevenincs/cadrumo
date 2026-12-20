@@ -38,7 +38,7 @@
           "code": "REFUSED_GOOGLE_CLIENT_METADATA_UNAVAILABLE",
           "context": {
             "effect": "none",
-            "operation_id": "500d3530803791500a6852b9db985b27ad53e3f15b7dcf7a29eaa2f5b9bb837b",
+            "operation_id": "6b47c75078ab52f4bdc4d1d243d29952ed8b72edf55db46420986b08ac1a0785",
             "profile": "<profile-id>",
             "refusal_code": "REFUSED_GOOGLE_CONFIGURATION",
             "terminal_condition": "refused"

@@ -414,7 +414,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1002,7 +1002,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1063,7 +1063,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",
@@ -1156,7 +1156,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1200,7 +1200,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895",
+          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -1232,7 +1232,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.file\nfiling_record_id\te0f8e5be1283a704ea3c9f988d94f8609ed613a1c28902c28cfb497de0007af4\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.file\nfiling_record_id\te7cb0c35ea48a0df5450bb687866cb6f1cdaed18f8501966fadfdf0c45701629\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -1289,10 +1289,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "3809a8a6648b0737027b90bb608bc1b9bc41971b7a0ac0b4ece1b60e2fa694ba",
+          "bucket_event_id": "24053e3a66beeb0be2ba10f427ca8bbc2b0af5be9717f9efe9bacdbc1c9d6ac6",
           "bucket_id": "<bucket-id>",
           "byte_size": 2948,
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "file_sha256": "172aa359db8236b841ea0f48c4f9b9425d0138a191b62f1887ab797c6d6bf97a",
           "filing_year": 2026,
           "format": "fichero-boe",

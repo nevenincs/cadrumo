@@ -97,7 +97,7 @@
           "code": "REFUSED_LEDGER_EVIDENCE_NOT_FOUND",
           "context": {
             "effect": "none",
-            "operation_id": "5ad86fb70ae54e7685b78cc7f5b3a8b85d0f43a7f7f994af9cdac4c25966732e",
+            "operation_id": "eae002bcf631b56ff99e2f632a681326ca7b14aec115e42244855a553eecd308",
             "refusal_code": "REFUSED_LEDGER_EVIDENCE_NOT_FOUND",
             "terminal_condition": "refused"
           },

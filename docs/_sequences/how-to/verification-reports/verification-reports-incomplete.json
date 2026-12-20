@@ -692,7 +692,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "99dbd91df8dc7ee3b0e3200de82407866c42ec511d14364d701843ca3c913ef2",
+          "calculation_revision_id": "adb0fd8bc97bbdc90c91e726c76977437d3bef5e8c141fb3b0b9de8cd2af434d",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1281,7 +1281,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 99dbd91df8dc7ee3b0e3200de82407866c42ec511d14364d701843ca3c913ef2 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision adb0fd8bc97bbdc90c91e726c76977437d3bef5e8c141fb3b0b9de8cd2af434d (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1342,7 +1342,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",

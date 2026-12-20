@@ -14,7 +14,6 @@ from typing import Literal
 from pydantic import BaseModel, Field, JsonValue, ValidationError
 
 from cadrumo.application.export.tabular import ExportSerializationFormat
-from cadrumo.application.ledger.actions_export import derive_ledger_export_id
 from cadrumo.application.modelo.export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY
 from cadrumo.application.modelo.export_contracts import ModeloExportAccountReference
 from cadrumo.application.modelo.export_projection import (
@@ -23,7 +22,7 @@ from cadrumo.application.modelo.export_projection import (
 )
 from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.core.errors.hierarchy import CadrumoError
-from cadrumo.core.hashing import canonical_json_bytes, content_hash_hex
+from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.hex import Hex64Str
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.payment_election import PaymentElection
@@ -36,9 +35,18 @@ from cadrumo.domain.modelos.work_unit import derive_work_unit_id
 _EVIDENCE_PROOF_DESTINATION = "<verified-export-destination>"
 
 
-class _RowIdentity(BaseModel):
+class LedgerExportRecordedRows(BaseModel):
+    """Which transactions a ledger export's file holds, as its own audit event records them.
+
+    The receipt reports the file and not its rows, so these are read back from
+    the event the export recorded; the complete event identity still has to
+    derive from them and from every public receipt field before it is trusted.
+    """
+
     model_config = STRICT_FROZEN_CONFIG
-    transaction_id: Hex64Str
+    transaction_ids_sha256: Hex64Str
+    first_transaction_id: Hex64Str | Literal[""]
+    last_transaction_id: Hex64Str | Literal[""]
 
 
 class _ExportEvidence(BaseModel):
@@ -53,7 +61,6 @@ class _ExportEvidence(BaseModel):
     row_count: int = Field(ge=0)
     byte_size: int = Field(ge=0)
     bucket_event_ids: list[Hex64Str] = Field(min_length=1, max_length=1)
-    rows: list[_RowIdentity]
 
 
 class ModeloExportEvidence(BaseModel):
@@ -159,17 +166,21 @@ def normalise_ledger_export_evidence(
     instant: datetime,
     workdir: str,
     destination_token: str,
+    recorded_rows: LedgerExportRecordedRows | None,
 ) -> dict[str, JsonValue]:
     """Rename a verified sandbox destination in the event's canonical hash.
 
     Invalid, foreign or incomplete evidence remains byte-exact. Every public
     result field and the command arguments still participate in comparison.
+    ``recorded_rows`` is what the export's event records about the rows the
+    file holds, read while the sandbox was open: the receipt does not carry the
+    rows, yet the event identity covers them.
     """
     result = document.get("result")
     if document.get("command") != "ledger.export" or not isinstance(result, dict):
         return document
     authored = _option(argv, "--output")
-    if authored is None or result.get("output_path") != str(Path(authored)):
+    if recorded_rows is None or authored is None or result.get("output_path") != str(Path(authored)):
         return document
     root = Path(workdir)
     destination = (root / authored).absolute()
@@ -177,14 +188,9 @@ def normalise_ledger_export_evidence(
     if checked is None:
         return document
     evidence, relative = checked
-    if not _ledger_identity_matches(evidence, profile_id):
+    if evidence.bucket_id not in {profile_id, "<bucket-id>"}:
         return document
-    ids = tuple(row.transaction_id for row in evidence.rows)
-    if evidence.export_id != derive_ledger_export_id(
-        bucket_id=profile_id, export_format=evidence.export_format.value, sha256=evidence.sha256, transaction_ids=ids
-    ):
-        return document
-    payload = _ledger_event_payload(evidence, ids, argv, destination)
+    payload = _ledger_event_payload(evidence, recorded_rows, argv, destination)
 
     def event_id(event_payload: dict[str, str]) -> str:
         return derive_bucket_event_id(
@@ -203,12 +209,8 @@ def normalise_ledger_export_evidence(
     return {**document, "result": {**result, "bucket_event_ids": [canonical]}}
 
 
-def _ledger_identity_matches(evidence: _ExportEvidence, profile_id: str) -> bool:
-    return evidence.bucket_id in {profile_id, "<bucket-id>"} and evidence.row_count == len(evidence.rows)
-
-
 def _ledger_event_payload(
-    evidence: _ExportEvidence, ids: tuple[str, ...], argv: tuple[str, ...], destination: Path
+    evidence: _ExportEvidence, rows: LedgerExportRecordedRows, argv: tuple[str, ...], destination: Path
 ) -> dict[str, str]:
     include_inactive = False
     for argument in argv:
@@ -222,9 +224,9 @@ def _ledger_event_payload(
         "byte_size": str(evidence.byte_size),
         "sha256": evidence.sha256,
         "output_path": str(destination),
-        "transaction_ids_sha256": content_hash_hex(ids),
-        "first_transaction_id": ids[0] if ids else "",
-        "last_transaction_id": ids[-1] if ids else "",
+        "transaction_ids_sha256": rows.transaction_ids_sha256,
+        "first_transaction_id": rows.first_transaction_id,
+        "last_transaction_id": rows.last_transaction_id,
     }
 
     return payload
@@ -235,18 +237,8 @@ def _ledger_evidence(
 ) -> tuple[_ExportEvidence, Path] | None:
     try:
         relative = destination.resolve().relative_to(root.resolve())
-        rows = result.get("rows")
-        if not isinstance(rows, list):
-            return None
-        identities: list[dict[str, JsonValue]] = []
-        for row in rows:
-            if not isinstance(row, dict):
-                return None
-            identities.append({"transaction_id": row.get("transaction_id")})
         evidence = _ExportEvidence.model_validate_json(
-            canonical_json_bytes(
-                {**{key: result[key] for key in _ExportEvidence.model_fields if key != "rows"}, "rows": identities},
-            ),
+            canonical_json_bytes({key: result[key] for key in _ExportEvidence.model_fields}),
         )
     except (KeyError, ValueError, ValidationError, OSError):
         return None

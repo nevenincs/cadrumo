@@ -247,7 +247,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "8b349935fa31838d8a41825abe2b0507a991fb1371224a6c4e564e64efd7486b",
+          "calculation_revision_id": "8cd9888e48e7564c6f6e79cb678b463c0be9dcee4878cd82c5967f5a48456c92",
           "casilla_values": {
             "01": "1000",
             "02": "525.00",
@@ -437,7 +437,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",

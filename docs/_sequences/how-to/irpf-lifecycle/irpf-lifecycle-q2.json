@@ -85,7 +85,7 @@
     },
     {"argv":["aeat","app","ledger","add","--date","2026-04-15","--amount","2420","--direction","INCOMING","--description","proyecto abril","--classification","BUSINESS","--taxable-base","2000","--iva-rate","0.21","--iva-amount","420"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t41922f71722d942a709837a264846035827bf65e470ef805e4978f5bfdd71beb\nDate\t2026-04-15\nAmount\t2420\nDescription\tproyecto abril\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
     {"argv":["aeat","app","ledger","add","--date","2026-05-20","--amount","1210","--direction","INCOMING","--description","proyecto mayo","--classification","BUSINESS","--taxable-base","1000","--iva-rate","0.21","--iva-amount","210"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t4432506b527db6047d42beb91b7d07a64752d99f54605ca04a3755cef582bb68\nDate\t2026-05-20\nAmount\t1210\nDescription\tproyecto mayo\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
-    {"argv":["aeat","app","ledger","add","--date","2026-06-05","--amount","302.50","--direction","OUTGOING","--description","material","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","250","--iva-rate","0.21","--iva-amount","52.50","--deduction-kind","domestic_current","--purchase-invoice-evidence-id","7e909961e9271168"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t6dc76954e9c8508b492dd65a4f8c58201885c7efe9f362c8da6edc5bd1d3db71\nDate\t2026-06-05\nAmount\t302.5\nDescription\tmaterial\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
+    {"argv":["aeat","app","ledger","add","--date","2026-06-05","--amount","302.50","--direction","OUTGOING","--description","material","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","250","--iva-rate","0.21","--iva-amount","52.50","--deduction-kind","domestic_current","--purchase-invoice-evidence-id","7e909961e9271168"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\tb5293c996d72fe8f61e73297828715a984d5e5e1928f2630707050b7f0448953\nDate\t2026-06-05\nAmount\t302.5\nDescription\tmaterial\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
     {
       "argv": [
         "aeat",
@@ -150,7 +150,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
+          "calculation_revision_id": "ad7c146d729121b348ccae3a6439ae7452c15e044e2be0fa98c4233569027ee6",
           "casilla_values": {
             "01": "4000",
             "02": "912.50",
@@ -300,7 +300,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision ad7c146d729121b348ccae3a6439ae7452c15e044e2be0fa98c4233569027ee6 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -344,7 +344,7 @@
               "parent_source_ref": null,
               "resolved_binding_source": "ledger_renta_gastos_pago_fraccionado_aggregation",
               "resolver_id": "ledger_renta_gastos_pago_fraccionado_aggregation",
-              "source_ref": "transaction:6dc76954e9c8508b492dd65a4f8c58201885c7efe9f362c8da6edc5bd1d3db71"
+              "source_ref": "transaction:b5293c996d72fe8f61e73297828715a984d5e5e1928f2630707050b7f0448953"
             },
             {
               "contributor_binding_source": "ledger_renta_gastos_pago_fraccionado_aggregation",
@@ -405,7 +405,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",
@@ -540,7 +540,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
+          "calculation_revision_id": "ad7c146d729121b348ccae3a6439ae7452c15e044e2be0fa98c4233569027ee6",
           "completeness_status": "complete",
           "findings": [
             {
@@ -637,7 +637,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "fb31d0a4341e8c7e4bbce87db6f482d4504f2eca13c8583dcd1612d7cc378387",
+          "verification_report_id": "3359dbd4456535502cf3bb5aa38584683b643316738b70c7ae4733b80dcd9b13",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -704,10 +704,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "e74b3940b3e0e54dfafc5b85afe97ce175f82e192c3587307ee5a763aae06910",
+          "bucket_event_id": "fe43d40ec8a784329a1af5dd46bcb941b2988535a4dd2434b8eead4421e00d53",
           "bucket_id": "<bucket-id>",
           "byte_size": 946,
-          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
+          "calculation_revision_id": "ad7c146d729121b348ccae3a6439ae7452c15e044e2be0fa98c4233569027ee6",
           "file_sha256": "fcc26fa6390a41b0460b8ed64d125df2966eda0088f6ed1d0aaec992e95886e7",
           "filing_year": 2026,
           "format": "fichero-boe",

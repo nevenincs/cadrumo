@@ -84,6 +84,8 @@ from dev.temporary_output import prepare_temp_root
 
 from .errors import SequenceExecutionError
 from .export_cited_digest import modelo_export_cited_values_digest
+from .export_evidence import LedgerExportRecordedRows
+from .export_ledger_rows import ledger_export_recorded_rows
 from .sandbox import (
     SANDBOX_PROFILE_ID,
     SequenceSandbox,
@@ -209,6 +211,9 @@ class FrameExecution(BaseModel):
     #: The production digest of the values a modelo export frame's file cites, read
     #: while the sandbox was open; ``None`` for any other frame.
     export_cited_values_digest: str | None = None
+    #: What a ledger export frame's audit event records about the rows its file
+    #: holds, read while the sandbox was open; ``None`` for any other frame.
+    ledger_export_rows: LedgerExportRecordedRows | None = None
 
 
 class SequenceTranscript(BaseModel):
@@ -761,6 +766,7 @@ def _execute_frame(
         export_cited_values_digest=modelo_export_cited_values_digest(
             envelope, argv=argv, profile_id=SANDBOX_PROFILE_ID, workdir=str(Path.cwd())
         ),
+        ledger_export_rows=ledger_export_recorded_rows(envelope, profile_id=SANDBOX_PROFILE_ID),
     )
 
 

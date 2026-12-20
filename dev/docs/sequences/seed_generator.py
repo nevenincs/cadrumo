@@ -267,7 +267,7 @@ def _one_account_frames(account: OwnAccount, capture: str) -> list[str]:
         f"@step Register the taxpayer's own account {account.label} and designate it for the roles the persona states.",
         (
             f"@setup aeat --format json app ledger account add {_quoted(account.label)} "
-            f"--holding {account.holding} --secrets-stdin"
+            f"--holding {account.holding} --currency {account.currency} --secrets-stdin"
         ),
         f"@stdin {json.dumps({'iban': account.iban}, ensure_ascii=False, separators=(',', ':'))}",
         f"@capture {capture} result.own_account_id",

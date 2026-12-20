@@ -68,8 +68,8 @@
         ],
         "result": {
           "bucket_event_ids": [
-            "4709827e7a2d385fce18501344d5594c060f64e17ce7aefa6b7aa52adbb1a268",
-            "2e292ca6b3c73c0340365ffeadcb123a7e8b8993a025610e198a38e59902c2d9"
+            "36d2df11cf6cd8008935bffeca3749f795526b2d7ad52004e07803f05395712e",
+            "db7f7de0f62f291c73e4f6cc320a4f0be3f36f914b83487570100db350435d89"
           ],
           "bucket_id": "<bucket-id>",
           "review_status": "reviewed",

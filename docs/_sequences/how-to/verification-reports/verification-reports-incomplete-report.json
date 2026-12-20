@@ -63,7 +63,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.calculate\ncalculation_revision_id\tffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c\nwork_unit_id\t640a4c074dc06e4238ac45aad87d73d0a3c26458fbe3e1c766bc2d35589f9d5e\nstate\tdraft\ncreated_at\t2026-04-01T09:00:00+00:00\nupdated_at\t2026-04-01T09:00:00+00:00\nresult summary Modelo 349 1T 2026\nrole\tcasilla\tvalue\tlabel\nkey_figure\tdecl.numero-operadores\t0\tTotal number of intra-Community operators\nkey_figure\tdecl.importe-operaciones\t0\tAmount of intra-Community transactions\ncasilla\tdecl.importe-operaciones\t0\ncasilla\tdecl.importe-rectificaciones\t0\ncasilla\tdecl.numero-operadores\t0\ncasilla\tdecl.numero-rectificaciones\t0\nplazo_closes_on\t2026-04-20\nplazo_nominal_closes_on\t2026-04-20\nplazo_holiday_coverage\tnational_only\ndays_remaining\t19\nSaved as draft calculation revision ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c (state: draft). It is persisted and can be resumed later.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.calculate\ncalculation_revision_id\tfc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd\nwork_unit_id\t640a4c074dc06e4238ac45aad87d73d0a3c26458fbe3e1c766bc2d35589f9d5e\nstate\tdraft\ncreated_at\t2026-04-01T09:00:00+00:00\nupdated_at\t2026-04-01T09:00:00+00:00\nresult summary Modelo 349 1T 2026\nrole\tcasilla\tvalue\tlabel\nkey_figure\tdecl.numero-operadores\t0\tTotal number of intra-Community operators\nkey_figure\tdecl.importe-operaciones\t0\tAmount of intra-Community transactions\ncasilla\tdecl.importe-operaciones\t0\ncasilla\tdecl.importe-rectificaciones\t0\ncasilla\tdecl.numero-operadores\t0\ncasilla\tdecl.numero-rectificaciones\t0\nplazo_closes_on\t2026-04-20\nplazo_nominal_closes_on\t2026-04-20\nplazo_holiday_coverage\tnational_only\ndays_remaining\t19\nSaved as draft calculation revision fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd (state: draft). It is persisted and can be resumed later.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -160,7 +160,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+          "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
           "completeness_status": "incomplete",
           "findings": [
             {
@@ -174,7 +174,7 @@
                     "evidence_id": "modelo.work.verify.required_casillas",
                     "provenance": "registry_record",
                     "values": {
-                      "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+                      "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
                       "casilla_id": "op.codigo-pais",
                       "modelo": "349",
                       "period": "1T",
@@ -214,7 +214,7 @@
                     "evidence_id": "modelo.work.verify.required_casillas",
                     "provenance": "registry_record",
                     "values": {
-                      "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+                      "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
                       "casilla_id": "op.nif-comunitario",
                       "modelo": "349",
                       "period": "1T",
@@ -254,7 +254,7 @@
                     "evidence_id": "modelo.work.verify.required_casillas",
                     "provenance": "registry_record",
                     "values": {
-                      "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+                      "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
                       "casilla_id": "op.apellidos-razon-social",
                       "modelo": "349",
                       "period": "1T",
@@ -294,7 +294,7 @@
                     "evidence_id": "modelo.work.verify.required_casillas",
                     "provenance": "registry_record",
                     "values": {
-                      "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+                      "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
                       "casilla_id": "op.clave-operacion",
                       "modelo": "349",
                       "period": "1T",
@@ -334,7 +334,7 @@
                     "evidence_id": "modelo.work.verify.required_casillas",
                     "provenance": "registry_record",
                     "values": {
-                      "calculation_revision_id": "ffb4627498516bd7baedb1d451be8808f5f60d2bba1f35d01c66418a0e4f403c",
+                      "calculation_revision_id": "fc4c51fe9aef87cc4997c0ee9e56ff358e0042370748972de91985ddabc3b5dd",
                       "casilla_id": "op.base-imponible",
                       "modelo": "349",
                       "period": "1T",
@@ -386,7 +386,7 @@
             "rect.base-anterior"
           ],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "dccc7d8ebd43501d74ef108b53cb797dbcb427f3df4fdda487ef133544d629b0",
+          "verification_report_id": "d1e7657103c67d1f5a511e53a249457ede6de93364adde8d8728fe745775738b",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

@@ -74,6 +74,7 @@
             "code": "0A",
             "filing_year": 2024
           },
+          "replaces_work_unit_id": null,
           "revision_id": "2023-2024",
           "short_current_calculation_revision_id": null,
           "short_filed_calculation_revision_id": null,
@@ -142,7 +143,7 @@
         "result": {
           "authorization_state": null,
           "binding_overrides": {},
-          "calculation_revision_id": "653698b4cfa9102be0100cee380d91d080bbb9ba12fa3cc0f74b0d430e8338db",
+          "calculation_revision_id": "80e7dd2b1551719a665bb56b27f89bc156320e3c2ed02aeef95642465db0f892",
           "casilla_values": {
             "decl.ejercicio": "2024",
             "decl.entidad-extranjera.porcentaje-renta-residentes": "0",
@@ -327,7 +328,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 653698b4cfa9102be0100cee380d91d080bbb9ba12fa3cc0f74b0d430e8338db (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 80e7dd2b1551719a665bb56b27f89bc156320e3c2ed02aeef95642465db0f892 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [],
           "state": "borrador",
           "superseded_at": null,
