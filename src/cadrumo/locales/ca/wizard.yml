@@ -6,7 +6,6 @@ wizard:
     simplificado: Simplificat
   commands:
     status:
-      created: creat
       saved: desat
       unchanged: sense canvis
       updated: actualitzat
@@ -42,14 +41,6 @@ wizard:
     select_without_choices: La pregunta %{prompt_key} no declara opcions de selecció.
     spouse_tax_id_required_joint: '%{flag} és obligatori quan %{condition_flag} és
       tributació conjunta.'
-    unsupported_console: "L'assistent guiat necessita un terminal interactiu, i aquesta\
-      \ execució no en té.\nEncara no s'ha desat res.\n\nPots acabar de crear aquest\
-      \ perfil de dues maneres:\n\n1. Torna a executar l'ordre des d'un terminal interactiu\
-      \ per fer servir l'assistent guiat:\n     aeat config profile create NAME\n\n\
-      2. O crea un perfil de persona física resident IRPF en un sol pas indicant les\
-      \ dades obligatòries com a flags:\n     aeat config profile create NAME --quiet\
-      \ --tax-id NIF --entity-type natural_person --irpf-income-categories actividad_economica\
-      \ --tax-residence-ccaa madrid --name NOM --surnames COGNOMS"
     unsupported_console_edit: "La configuració guiada no ha pogut obrir una pregunta\
       \ interactiva en aquesta execució.\nEncara no s'ha desat res.\n\nEdita aquest\
       \ perfil de manera no interactiva indicant el camp a canviar:\n  aeat config\

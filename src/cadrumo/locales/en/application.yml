@@ -5773,18 +5773,12 @@ application:
         id.
       profile_flag_required: Wizard requires --profile NAME (no implicit 'default'
         fallback).
-      profile_label_taken: A profile named %{label} already exists. Pick a different
-        name, or run the edit flow to change that profile.
       quiet_missing_flags: 'This --quiet run is missing required details. Add these
         flags and run the command again: %{missing_flags}. Or run it without --quiet
         from an interactive terminal to use the guided setup.'
     next_hint:
       modelo_work_create: aeat app modelo work create
     notices:
-      ccaa_defaulted: No autonomous community was chosen, so %{ccaa} was assumed for
-        this profile. Autonomous-community deductions and the autonomous-community
-        part of the tax scale are calculated for %{ccaa}. Set --tax-residence-ccaa
-        to use a different autonomous community.
       modify_descendants_via_door: Descendants are not part of profile edit. Manage
         them through the descendants command.
       modify_no_resume: 'Changes in modify mode are not applied yet: leaving without
@@ -5792,7 +5786,6 @@ application:
       setup_saved_resume_later: 'Saved. Resume anytime with: aeat config profile create
         %{name}'
     output_labels:
-      active_profile: Active profile
       next: Next
       profile: Profile
       status: Status

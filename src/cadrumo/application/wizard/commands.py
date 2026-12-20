@@ -70,14 +70,11 @@ from .command_parameters import (
     required_flag_questions,
     wizard_command_metadata,
 )
-from .command_success import ccaa_was_defaulted, emit_wizard_success, next_step_command_for_profile_values
-from .descendant_group import attach_descendant_group
+from .command_success import emit_wizard_success, next_step_command_for_profile_values
 from .errors import (
     WizardEditUnsupportedConsoleError,
     WizardMissingFlagError,
     WizardPreconditionCondition,
-    WizardUnsupportedConsoleError,
-    WizardValidationError,
     wizard_no_action_verdict,
 )
 from .flow_validators import attach_taxpayer_projection_validator
@@ -91,7 +88,6 @@ from .patch_edit import (
     refuse_foral_ccaa,
     require_filing_baseline,
 )
-from .persistence import WizardPersistMode
 from .setup_legal_validators import attach_setup_legal_validators
 
 
@@ -100,13 +96,6 @@ def _translation_context(value: object) -> dict[str, object]:
         return {}
     return STR_KEYED_MAPPING_ADAPTER.validate_python(value)
 
-
-#: Which substrate :class:`FlowMode` each wizard verb drives. ``create``
-#: registers a fresh profile, ``edit`` modifies an existing one.
-_FLOW_MODE_BY_WIZARD_MODE: dict[WizardPersistMode, FlowMode] = {
-    "create": FlowMode.CREATE,
-    "edit": FlowMode.MODIFY,
-}
 
 #: Neither setup mode offers a checkpoint.  Credential registration owns
 #: profile creation, and profile edits must never leave a half-applied fact
@@ -138,45 +127,32 @@ def missing_required_flags(
 def setup_flow_definition(
     flow: WizardFlow,
     *,
-    attach_descendants: bool = True,
     operation: PinnedAuthorityOperation,
 ) -> FlowDefinition:
     """Bridge and decorate the wizard flow into the shared substrate definition.
 
     The single projected :class:`FlowDefinition` every frontend drives:
-    the substrate bridge, format hints, setup legal validators, the
-    flow-scope taxpayer-construction validator, and -- for CREATE -- the
-    descendant repeating group, applied in one place so no caller can
-    diverge on the definition it runs.
+    the substrate bridge, format hints, setup legal validators and the
+    flow-scope taxpayer-construction validator, applied in one place so no
+    caller can diverge on the definition it runs.
 
-    The taxpayer-construction validator is attached before the descendant
-    group so it enrols the top-level pages only: repeating-group answers
-    serialise through the descendant fact path, not the taxpayer
-    projection.
-
-    ``attach_descendants`` gates the descendant group. It is spliced for
-    CREATE (where the facts-as-checkpoint store seeds and re-seeds the group)
-    and withheld for MODIFY. Modify-mode seeding cannot instantiate the
-    repeating group: the modify frontend seeds render-time page defaults over
-    a fresh :func:`~cadrumo.application.flows.engine.start_flow` state, and instance
+    The definition carries no descendant repeating group. The edit walk
+    seeds render-time page defaults over a fresh
+    :func:`~cadrumo.application.flows.engine.start_flow` state, and instance
     pages are generated dynamically from the group's count rather than being
     static items the default-seed mechanism can reach. Rendering the group
     unseeded would show an operator's existing descendants as an empty group
     whose commit -- via the namespace-replacing clearing guard -- would then
-    silently erase them. So MODIFY withholds the group and the command
-    surfaces the descendant door instead of a silently-lossy surface.
-
+    silently erase them. So the group is withheld and the command surfaces
+    the descendant door instead of a silently-lossy surface.
     """
-    definition = attach_taxpayer_projection_validator(
+    return attach_taxpayer_projection_validator(
         attach_setup_legal_validators(
             attach_format_hints(
                 flow_definition_from_wizard_flow(flow, checkpoint=SETUP_CHECKPOINT), authority=operation
             ),
         ),
     )
-    if attach_descendants:
-        definition = attach_descendant_group(definition, operation=operation)
-    return definition
 
 
 def force_pages_visible(definition: FlowDefinition, page_ids: frozenset[str]) -> FlowDefinition:
@@ -271,7 +247,6 @@ def run_scripted_walk(
     flow: WizardFlow,
     canonical: dict[str, str],
     *,
-    mode: WizardPersistMode,
     explicit_question_ids: frozenset[str],
     operation: PinnedAuthorityOperation,
 ) -> BaseModel:
@@ -282,7 +257,7 @@ def run_scripted_walk(
     projects the canonical dict into the driver's visible-sequence token
     order, and runs the scripted intent driver. The committed answers are
     then coerced through the one projection every frontend shares, so a
-    non-interactive create is answer-for-answer identical to an interactive
+    non-interactive edit is answer-for-answer identical to an interactive
     one.
 
     The substrate is the sole authority for the persisted answers (parity
@@ -293,12 +268,8 @@ def run_scripted_walk(
     generic verdict. That fallback only ever raises; if the model unexpectedly
     validates, the substrate refusal stands.
     """
-    flow_mode = _FLOW_MODE_BY_WIZARD_MODE[mode]
-    definition = force_pages_visible(
-        setup_flow_definition(flow, attach_descendants=mode == "create", operation=operation),
-        explicit_question_ids,
-    )
-    tokens, intended = project_scripted_answers(definition, canonical, mode=flow_mode)
+    definition = force_pages_visible(setup_flow_definition(flow, operation=operation), explicit_question_ids)
+    tokens, intended = project_scripted_answers(definition, canonical, mode=FlowMode.MODIFY)
     defaults = {
         question.id: question.default or ""
         for section in flow.sections
@@ -309,7 +280,7 @@ def run_scripted_walk(
         state, _projection = run_scripted_flow(
             definition,
             tokens,
-            mode=flow_mode,
+            mode=FlowMode.MODIFY,
             checks=FlowValidatorChecks.governed(authority=operation),
             defaults=defaults,
         )
@@ -376,7 +347,7 @@ def scripted_profile_facts(
     Creation is the credential door's authority, not this flow's: a profile
     exists only once a passphrase has wrapped its DEK. That leaves the field
     flags of a scripted ``config profile create`` with nowhere to land, because
-    the flow's own create arm is retired and its patch arm is bound to ``edit``
+    the flow has no create arm and its patch arm is bound to ``edit``
     and to an already-authenticated session. This is the seam between the two.
     The projection is deliberately PURE -- it writes nothing and opens no
     session, so the caller hands the result to the registration door and the
@@ -540,14 +511,12 @@ def run_full_flow(
     accept_defaults: bool,
     profile_name: str,
     profile_id: str,
-    mode: WizardPersistMode,
     operation: PinnedAuthorityOperation,
     explicit_question_ids: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """Walk the full wizard flow and persist the resulting answer set.
 
-    This is the full-flow path for an edit. Create is refused before any
-    console or checkpoint can be opened because credential registration owns
+    This is the full-flow path for an edit; credential registration owns
     profile creation.
 
     ``explicit_question_ids`` names the questions whose flag the
@@ -556,13 +525,6 @@ def run_full_flow(
     hide it, so an explicitly-given flag value is always honoured.
 
     """
-    from ..user_profile.registration import ProfileRegistrationError
-
-    if mode == "create":
-        raise ProfileRegistrationError(
-            "wizard profile creation is unavailable; register with credentials before setup",
-        )
-
     if accept_defaults:
         canonical = _seed_default_answers(flow, canonical)
 
@@ -590,7 +552,6 @@ def run_full_flow(
         answers = run_scripted_walk(
             flow,
             canonical,
-            mode=mode,
             explicit_question_ids=explicit_question_ids,
             operation=operation,
         )
@@ -598,7 +559,6 @@ def run_full_flow(
         answers = run_scripted_walk(
             flow,
             canonical,
-            mode=mode,
             explicit_question_ids=explicit_question_ids,
             operation=operation,
         )
@@ -608,19 +568,9 @@ def run_full_flow(
         # before this command ran, so reaching this branch means the host
         # cannot present a screen at all.  The terminal verdict records that
         # factual capability refusal without prescribing a replacement flow.
-        if mode == "edit":
-            raise WizardEditUnsupportedConsoleError(
-                translated_message="wizard.errors.unsupported_console_edit",
-                context={"profile_name": profile_name},
-                precondition_verdict=wizard_no_action_verdict(
-                    condition=WizardPreconditionCondition.INTERACTIVE_CONSOLE_AVAILABLE,
-                    facts={"interactive_console_available": False},
-                    provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-                    outcome=NoRecoveryOutcome.SAFETY,
-                ),
-            )
-        raise WizardUnsupportedConsoleError(
-            translated_message="wizard.errors.unsupported_console",
+        raise WizardEditUnsupportedConsoleError(
+            translated_message="wizard.errors.unsupported_console_edit",
+            context={"profile_name": profile_name},
             precondition_verdict=wizard_no_action_verdict(
                 condition=WizardPreconditionCondition.INTERACTIVE_CONSOLE_AVAILABLE,
                 facts={"interactive_console_available": False},
@@ -629,10 +579,8 @@ def run_full_flow(
             ),
         )
 
-    # `create` writes the full answer set. An interactive `edit` writes a
-    # patch scoped to the pages the operator actually answered
-    # (``supplied_question_ids``); the full serialisation here feeds the
-    # filing-baseline survival check and the success payload.
+    # The full serialisation here feeds the filing-baseline survival check
+    # and the success payload.
     return persist_full_flow_answers(flow, answers, profile_id=profile_id, operation=operation)
 
 
@@ -657,105 +605,31 @@ def _render_error_inside_language_override(exc: CadrumoError) -> None:
     exc.translated_message = None
 
 
-def require_profile_name(flow: WizardFlow, raw_profile_name: object) -> str:
-    """Return a stripped profile name or raise the wizard missing-flag error."""
-    if isinstance(raw_profile_name, str) and raw_profile_name.strip():
-        return raw_profile_name.strip()
-    raise WizardMissingFlagError(
-        translated_message="application.wizard.errors.profile_flag_required",
-        context={"flow_id": flow.id, "missing": ("profile_name",)},
-        precondition_verdict=wizard_no_action_verdict(
-            condition=WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
-            facts={"profile_name_supplied": False},
-            provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-            outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-        ),
-    )
+def _resolve_profile_target(flow: WizardFlow, raw_profile_name: object) -> tuple[str, str]:
+    """Resolve the display label and immutable id of the profile being edited.
 
-
-def _resolve_profile_id_for_mode(flow: WizardFlow, mode: WizardPersistMode, profile_name: str) -> str:
-    """Resolve or mint the immutable profile id for the requested wizard mode.
-
-    A ``create`` always addresses a fresh capsule, so a label already bound to
-    a committed capsule is refused here rather than minting an id that could
-    never be published. The refusal is an early, operator-facing one over the
-    same committed-label projection the resolver below reads; the race-free
-    authority remains the custody service's check under the custody-root lock,
-    which still backstops this one. A genuinely new label mints a fresh id.
-
-    Any other mode addresses an existing capsule, and the resolution below is
-    itself the registration check: an unresolvable label falls through to the
-    missing-flag refusal.
+    An explicit name addresses that registered profile; an unresolvable label
+    is refused as a missing profile flag. An omitted name addresses the active
+    profile, matching the profile manager and the root authentication gate
+    that precedes this command.
     """
-    from ...domain.user_profile.values import new_profile_id
     from ..workflow.profile_bucket_scan import read_profile_bucket
 
-    if mode == "create":
-        require_profile_label_available(
-            flow,
-            profile_name,
-            label_is_registered=read_profile_bucket(profile_name) is not None,
-        )
-        return new_profile_id()
-
-    pointer = read_profile_bucket(profile_name)
-    if pointer is not None:
-        return pointer.bucket_id
-    raise WizardMissingFlagError(
-        translated_message="application.wizard.errors.profile_flag_required",
-        context={"flow_id": flow.id, "missing": ("profile_name",)},
-        precondition_verdict=wizard_no_action_verdict(
-            condition=WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
-            facts={"profile_name_supplied": False},
-            provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-            outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-        ),
-    )
-
-
-def require_profile_label_available(
-    flow: WizardFlow,
-    profile_name: str,
-    *,
-    label_is_registered: bool,
-) -> None:
-    """Refuse create when the committed-label projection already owns a label.
-
-    The caller resolves the persistence fact; this deterministic policy owns
-    the operator-facing precondition and remains independent of bucket access.
-    """
-    if not label_is_registered:
-        return
-    raise WizardValidationError(
-        translated_message="application.wizard.errors.profile_label_taken",
-        context={"flow_id": flow.id, "label": profile_name},
-        precondition_verdict=wizard_no_action_verdict(
-            condition=WizardPreconditionCondition.PROFILE_LABEL_AVAILABLE,
-            facts={"profile_registration_available": False},
-            provenance=ActionEvidenceProvenance.APPLICATION_STATE,
-            outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-        ),
-    )
-
-
-def _resolve_profile_target_for_mode(
-    flow: WizardFlow,
-    mode: WizardPersistMode,
-    raw_profile_name: object,
-) -> tuple[str, str]:
-    """Resolve the display label and immutable id addressed by a wizard verb.
-
-    An explicit name keeps the existing create/edit resolver contract. An
-    omitted edit addresses the active profile, matching the profile manager and
-    the root authentication gate that precedes this command. Create has no
-    existing subject to inherit and therefore retains its missing-name refusal.
-    """
     if isinstance(raw_profile_name, str) and raw_profile_name.strip():
         profile_name = raw_profile_name.strip()
-        return profile_name, _resolve_profile_id_for_mode(flow, mode, profile_name)
-    if mode == "create":
-        profile_name = require_profile_name(flow, raw_profile_name)
-        return profile_name, _resolve_profile_id_for_mode(flow, mode, profile_name)
+        pointer = read_profile_bucket(profile_name)
+        if pointer is not None:
+            return profile_name, pointer.bucket_id
+        raise WizardMissingFlagError(
+            translated_message="application.wizard.errors.profile_flag_required",
+            context={"flow_id": flow.id, "missing": ("profile_name",)},
+            precondition_verdict=wizard_no_action_verdict(
+                condition=WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
+                facts={"profile_name_supplied": False},
+                provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
+                outcome=NoRecoveryOutcome.OPERATOR_DECISION,
+            ),
+        )
 
     from ...core.bucket_pointer import require_active_bucket_id
     from ..user_profile.login_session import resolve_login_target
@@ -897,7 +771,6 @@ def _wizard_validation_bad(flow: WizardFlow, error: ValidationError) -> typer.Ba
 
 def run_wizard_persistence_path(
     flow: WizardFlow,
-    mode: WizardPersistMode,
     canonical: dict[str, str],
     explicit_flags: dict[str, str],
     *,
@@ -918,7 +791,7 @@ def run_wizard_persistence_path(
     # must not be swallowed by the interactive flow, whose catalogue correctly
     # has no defaultable question for this legal declaration.
     non_interactive = quiet or accept_defaults or bool(scalar_profile_values)
-    if mode == "edit" and non_interactive:
+    if non_interactive:
         return _run_patch_edit(
             flow,
             explicit_flags,
@@ -935,7 +808,6 @@ def run_wizard_persistence_path(
         accept_defaults=accept_defaults,
         profile_name=profile_name,
         profile_id=profile_id,
-        mode=mode,
         operation=operation,
         explicit_question_ids=frozenset(explicit_flags),
     ), True
@@ -949,7 +821,6 @@ def run_wizard_persistence_path(
 #: comparison.
 def _execute_wizard_command(
     flow: WizardFlow,
-    mode: WizardPersistMode,
     *,
     kwargs: dict[str, object],
     operation: PinnedAuthorityOperation,
@@ -957,11 +828,7 @@ def _execute_wizard_command(
     patch_persister: WizardPatchPersister | None = None,
 ) -> None:
     """Run the wizard command body after Typer has parsed dynamic flags."""
-    profile_name, profile_id = _resolve_profile_target_for_mode(
-        flow,
-        mode,
-        kwargs.pop("profile_name"),
-    )
+    profile_name, profile_id = _resolve_profile_target(flow, kwargs.pop("profile_name"))
     quiet = bool(kwargs.pop("quiet", False))
     accept_defaults = bool(kwargs.pop("accept_defaults", False))
     canonical = _collect_flag_values(flow, kwargs)
@@ -981,7 +848,6 @@ def _execute_wizard_command(
     try:
         profile_values, record_changed = run_wizard_persistence_path(
             flow,
-            mode,
             canonical,
             explicit_flags,
             scalar_profile_values=scalar_profile_values,
@@ -999,34 +865,16 @@ def _execute_wizard_command(
     # interrupted modify discards its staged edits. Non-interactive patch
     # edits (`--quiet` / `--accept-defaults`) stage nothing, so the notice is
     # scoped to the interactive walk.
-    interactive_modify = mode == "edit" and not (quiet or accept_defaults or scalar_profile_values)
-    default_ccaa_value = next(
-        (
-            question.default
-            for section in flow.sections
-            for question in section.questions
-            if question.id == "tax-residence-ccaa"
-        ),
-        None,
-    )
+    interactive_modify = not (quiet or accept_defaults or scalar_profile_values)
     next_command = next_step_command_for_profile_values(profile_values, operation=operation)
     emit_wizard_success(
-        mode,
         profile_name,
         record_changed=record_changed,
         next_command=next_command,
-        ccaa_defaulted=ccaa_was_defaulted(
-            mode,
-            explicit_flags,
-            profile_values,
-            non_interactive=quiet or accept_defaults,
-            default_ccaa_value=default_ccaa_value,
-        ),
         modify_no_resume=interactive_modify,
         modify_no_resume_message=modify_no_resume_message,
         modify_descendants_via_door=interactive_modify,
         modify_descendants_message=modify_descendants_message,
-        default_ccaa_value=default_ccaa_value,
         invocation_notices=invocation_notices,
     )
 
@@ -1034,22 +882,16 @@ def _execute_wizard_command(
 def build_wizard_command(
     flow: WizardFlow,
     *,
-    mode: WizardPersistMode,
     operation: PinnedAuthorityOperation,
     invocation_notices: Callable[[], Sequence[Notice]] = tuple,
     patch_persister: WizardPatchPersister | None = None,
 ) -> Callable[..., None]:
-    """Return a Typer-compatible callable that runs ``flow``.
+    """Return a Typer-compatible callable that edits a profile through ``flow``.
 
     The returned closure carries one parameter per question in the
     flow (typed and annotated for Typer to derive a CLI flag) plus the
-    three mode flags.
-
-    ``mode`` binds the closure to a single wizard verb. ``"create"``
-    refuses a name that already has a manifest; ``"edit"`` refuses a
-    name that has none. Both refusals fire before the wizard prompts,
-    so an operator is never walked through 40-odd questions only to
-    have the persistence step reject the work.
+    three mode flags. A name that has no registered profile is refused
+    before any answer is processed.
 
     There is no interactive walk: an operator at a capable terminal is
     diverted to the profile manager before this command runs, so what is
@@ -1058,7 +900,7 @@ def build_wizard_command(
     nor the values it needs is refused with the flag form named.
     """
     question_params = question_parameters(flow, operation=operation)
-    mode_params = mode_parameters(flow, mode=mode)
+    mode_params = mode_parameters(flow)
     parameters = (*mode_params, *question_params)
     signature, annotations = wizard_command_metadata(parameters)
 
@@ -1079,7 +921,6 @@ def build_wizard_command(
             try:
                 _execute_wizard_command(
                     flow,
-                    mode,
                     kwargs=kwargs,
                     operation=operation,
                     invocation_notices=invocation_notices,

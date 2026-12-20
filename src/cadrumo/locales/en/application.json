@@ -2741,14 +2741,11 @@
 "application.wizard.errors.imputation_year_required": "The imputation criterion and the Código de Comercio answer are each stated for one tax year. Set them for their tax year with %{election_operation}, or give the tax year in the same change as the answer %{year_question}.",
 "application.wizard.errors.persist_patch_unknown_question_id": "Wizard patch references an unknown question id.",
 "application.wizard.errors.profile_flag_required": "Wizard requires --profile NAME (no implicit 'default' fallback).",
-"application.wizard.errors.profile_label_taken": "A profile named %{label} already exists. Pick a different name, or run the edit flow to change that profile.",
 "application.wizard.errors.quiet_missing_flags": "This --quiet run is missing required details. Add these flags and run the command again: %{missing_flags}. Or run it without --quiet from an interactive terminal to use the guided setup.",
 "application.wizard.next_hint.modelo_work_create": "aeat app modelo work create",
-"application.wizard.notices.ccaa_defaulted": "No autonomous community was chosen, so %{ccaa} was assumed for this profile. Autonomous-community deductions and the autonomous-community part of the tax scale are calculated for %{ccaa}. Set --tax-residence-ccaa to use a different autonomous community.",
 "application.wizard.notices.modify_descendants_via_door": "Descendants are not part of profile edit. Manage them through the descendants command.",
 "application.wizard.notices.modify_no_resume": "Changes in modify mode are not applied yet: leaving without submitting discards them; save-and-resume is available on profile create only.",
 "application.wizard.notices.setup_saved_resume_later": "Saved. Resume anytime with: aeat config profile create %{name}",
-"application.wizard.output_labels.active_profile": "Active profile",
 "application.wizard.output_labels.next": "Next",
 "application.wizard.output_labels.profile": "Profile",
 "application.wizard.output_labels.status": "Status",
@@ -2805,5 +2802,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c940abee5938f0c399dd34b30a2be3be7639686810e62e27924365de44ce6d9f"
+"source_sha256": "5f2b836123ca0f9c26a44495b646c932e025a74dbbe5199bc95fc09ba76eeb60"
 }

@@ -6032,18 +6032,12 @@ application:
         de pregunta desconegut.
       profile_flag_required: L'assistent requereix --profile NAME (sense alternativa
         `default` implícita).
-      profile_label_taken: Ja existeix un perfil anomenat %{label}. Tria un altre
-        nom o executa el flux d'edició per modificar aquest perfil.
       quiet_missing_flags: 'A aquesta execució amb --quiet li falten dades obligatòries.
         Afegeix aquests flags i torna a executar l''ordre: %{missing_flags}. O executa-la
         sense --quiet des d''un terminal interactiu per fer servir l''assistent guiat.'
     next_hint:
       modelo_work_create: aeat app modelo work create
     notices:
-      ccaa_defaulted: No es va triar cap comunitat autònoma, així que es va assumir
-        %{ccaa} per a aquest perfil. Les deduccions autonòmiques i el tram autonòmic
-        de l'escala es calculen per a %{ccaa}. Fes servir --tax-residence-ccaa per
-        triar una altra comunitat.
       modify_descendants_via_door: Els descendents no formen part de l'edició del
         perfil. Gestiona'ls amb el comandament de descendents.
       modify_no_resume: 'Els canvis en mode edició encara no s''apliquen: sortir sense
@@ -6051,7 +6045,6 @@ application:
       setup_saved_resume_later: 'Desat. Reprèn quan vulguis amb: aeat config profile
         create %{name}'
     output_labels:
-      active_profile: Perfil actiu
       next: Següent
       profile: Perfil
       status: estat

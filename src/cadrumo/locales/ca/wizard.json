@@ -4,7 +4,6 @@
 "wizard.choices.irpf": "IRPF",
 "wizard.choices.iva": "IVA",
 "wizard.choices.simplificado": "Simplificat",
-"wizard.commands.status.created": "creat",
 "wizard.commands.status.saved": "desat",
 "wizard.commands.status.unchanged": "sense canvis",
 "wizard.commands.status.updated": "actualitzat",
@@ -29,7 +28,6 @@
 "wizard.errors.select_unknown": "Valor no reconegut per a %{flag} (%{prompt_key}): %{raw}. Opcions vàlides: %{choices}.",
 "wizard.errors.select_without_choices": "La pregunta %{prompt_key} no declara opcions de selecció.",
 "wizard.errors.spouse_tax_id_required_joint": "%{flag} és obligatori quan %{condition_flag} és tributació conjunta.",
-"wizard.errors.unsupported_console": "L'assistent guiat necessita un terminal interactiu, i aquesta execució no en té.\nEncara no s'ha desat res.\n\nPots acabar de crear aquest perfil de dues maneres:\n\n1. Torna a executar l'ordre des d'un terminal interactiu per fer servir l'assistent guiat:\n     aeat config profile create NAME\n\n2. O crea un perfil de persona física resident IRPF en un sol pas indicant les dades obligatòries com a flags:\n     aeat config profile create NAME --quiet --tax-id NIF --entity-type natural_person --irpf-income-categories actividad_economica --tax-residence-ccaa madrid --name NOM --surnames COGNOMS",
 "wizard.errors.unsupported_console_edit": "La configuració guiada no ha pogut obrir una pregunta interactiva en aquesta execució.\nEncara no s'ha desat res.\n\nEdita aquest perfil de manera no interactiva indicant el camp a canviar:\n  aeat config profile edit %{profile_name} --quiet --<camp> VALOR\n\nO torna a executar l'edició guiada des d'una sessió de terminal interactiva:\n  aeat config profile edit %{profile_name}",
 "wizard.other.description": "Altres opcions de configuració",
 "wizard.other.section.title": "Altres ajustos",
@@ -455,5 +453,5 @@
 "wizard.test.title": "Prova"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e637ab54bf79c4c43aee97635d541ff5cc38cdb30353152372fa7a538199870e"
+"source_sha256": "c0edc22a57b372d34cf68a13b2fb1f05093662af1a2f53e8a4188e2b3b127fd4"
 }

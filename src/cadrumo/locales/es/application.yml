@@ -6044,18 +6044,12 @@ application:
         de pregunta desconocido.
       profile_flag_required: El asistente requiere --profile NAME (sin alternativa
         `default` implícita).
-      profile_label_taken: Ya existe un perfil llamado %{label}. Elige otro nombre
-        o ejecuta el flujo de edición para modificar ese perfil.
       quiet_missing_flags: 'A esta ejecución con --quiet le faltan datos obligatorios.
         Añade estos flags y vuelve a ejecutar el comando: %{missing_flags}. O ejecútalo
         sin --quiet desde una terminal interactiva para usar el asistente guiado.'
     next_hint:
       modelo_work_create: aeat app modelo work create
     notices:
-      ccaa_defaulted: No se eligió comunidad autónoma, por lo que se asumió %{ccaa}
-        para este perfil. Las deducciones autonómicas y el tramo autonómico de la
-        escala se calculan para %{ccaa}. Usa --tax-residence-ccaa para elegir otra
-        comunidad.
       modify_descendants_via_door: Los descendientes no forman parte de la edición
         del perfil. Gestiónalos con el comando de descendientes.
       modify_no_resume: 'Los cambios en modo edición aún no se aplican: salir sin
@@ -6063,7 +6057,6 @@ application:
       setup_saved_resume_later: 'Guardado. Reanuda cuando quieras con: aeat config
         profile create %{name}'
     output_labels:
-      active_profile: Perfil activo
       next: Siguiente
       profile: Perfil
       status: estado

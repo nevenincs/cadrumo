@@ -17,7 +17,6 @@ from ...core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ...core.i18n.render import tr
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from .models import WizardFlow, WizardQuestion, WizardWidget
-from .persistence import WizardPersistMode
 
 
 def _choice(values: list[str], *, case_sensitive: bool = True) -> CliChoice:
@@ -531,14 +530,11 @@ def _python_parameter(
     )
 
 
-def mode_parameters(flow: WizardFlow, *, mode: WizardPersistMode) -> tuple[inspect.Parameter, ...]:
+def mode_parameters(flow: WizardFlow) -> tuple[inspect.Parameter, ...]:
     """Build the callback context, profile-name, and fixed mode-flag parameters.
 
-    The name is optional at parse time for both verbs. The interactive create
-    screen can collect it, while an unnamed edit addresses the authenticated
-    active profile. The programmatic create path still applies
-    ``_require_profile_name`` after dispatch, so headless create retains its
-    typed missing-name refusal. The injected ``ctx`` is part of the callback
+    The name is optional at parse time: an unnamed edit addresses the
+    authenticated active profile. The injected ``ctx`` is part of the callback
     contract rather than a profile field: the CLI frontend seam needs it to
     emit the manager's closing envelope after the screen returns.
     """

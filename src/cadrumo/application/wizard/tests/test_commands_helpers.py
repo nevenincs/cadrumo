@@ -155,7 +155,7 @@ def test_tax_residence_ccaa_choices_match_the_ccaa_enum(authority_operation: Pin
     comes from the registry CCAA catalogue rather than from the wizard.
     """
 
-    build_wizard_command(build_setup_flow(authority_operation), mode="create", operation=authority_operation)
+    build_wizard_command(build_setup_flow(authority_operation), operation=authority_operation)
     option = SETUP_OPTION_INFOS["tax-residence-ccaa"]
     assert option is not None, "the command builder materialized no --tax-residence-ccaa option"
     choice_type = option.parser
@@ -185,7 +185,7 @@ def test_a_renta_code_flag_takes_its_choices_from_the_leased_flow(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The import-time option holds no code; the builder fills it from the pinned generation."""
-    build_wizard_command(build_setup_flow(authority_operation), mode="create", operation=authority_operation)
+    build_wizard_command(build_setup_flow(authority_operation), operation=authority_operation)
     option = SETUP_OPTION_INFOS[flag]
     assert option is not None
     choice_type = option.parser
@@ -405,7 +405,6 @@ def test_build_wizard_command_exposes_resolvable_annotation_metadata() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         command = build_wizard_command(
             _flow(_question(qid="activity", widget=WizardWidget.TEXT)),
-            mode="create",
             operation=_authority_operation_for_test,
         )
 
@@ -425,7 +424,6 @@ def test_build_wizard_command_is_discoverable_by_typer() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         command = build_wizard_command(
             _flow(_question(qid="activity", widget=WizardWidget.TEXT)),
-            mode="create",
             operation=_authority_operation_for_test,
         )
         app = typer.Typer()

@@ -2741,14 +2741,11 @@
 "application.wizard.errors.imputation_year_required": "Az elszámolási elvet és a Código de Comercio-választ egy-egy adóévre kell megadni. Add meg őket az adóévükre a(z) %{election_operation} művelettel, vagy add meg az adóévet ugyanabban a módosításban a(z) %{year_question} válaszként.",
 "application.wizard.errors.persist_patch_unknown_question_id": "A varázsló javítása ismeretlen kérdésazonosítóra hivatkozik.",
 "application.wizard.errors.profile_flag_required": "A varázslóhoz --profile NÉV szükséges (nincs implicit `default` tartalék).",
-"application.wizard.errors.profile_label_taken": "Már létezik %{label} nevű profil. Válassz másik nevet, vagy módosítsd ezt a profilt a szerkesztési folyamattal.",
 "application.wizard.errors.quiet_missing_flags": "Ennek a --quiet futtatásnak hiányoznak a kötelező adatok. Add hozzá ezeket a kapcsolókat, és futtasd újra a parancsot: %{missing_flags}",
 "application.wizard.next_hint.modelo_work_create": "aeat app modelo work create",
-"application.wizard.notices.ccaa_defaulted": "Nem választott autonóm közösséget, ezért a profilhoz %{ccaa} lett feltételezve. Az autonóm levonások és az adótábla autonóm része %{ccaa} alapján kerül kiszámításra. A --tax-residence-ccaa kapcsolóval másik közösséget választhatsz.",
 "application.wizard.notices.modify_descendants_via_door": "Az eltartottak nem részei a profil szerkesztésének. Kezeld őket az eltartottak parancson keresztül.",
 "application.wizard.notices.modify_no_resume": "A módosítások szerkesztő módban még nincsenek alkalmazva: küldés nélkül kilépve elvesznek; mentés és folytatás csak profil-létrehozáskor érhető el.",
 "application.wizard.notices.setup_saved_resume_later": "Elmentve. Bármikor folytathatod: aeat config profile create %{name}",
-"application.wizard.output_labels.active_profile": "active_profile",
 "application.wizard.output_labels.next": "Következő",
 "application.wizard.output_labels.profile": "Profil",
 "application.wizard.output_labels.status": "állapot",
@@ -2805,5 +2802,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a26c9b71a819de2d4b6afdc6d4891564fd4c13566316a67bd1ad912080341774"
+"source_sha256": "50b8a2c659b0b69a60b9e7d62ec82f93f01c25f0cca9a447d46da2c115b8264e"
 }

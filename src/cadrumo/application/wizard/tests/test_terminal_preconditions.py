@@ -18,22 +18,16 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from ....core.errors.hierarchy import TerminalPreconditionErrorMixin
 from ....core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
 from ....tests.terminal_precondition_ast import call_name, fact_expressions, keyword_value
-from ...user_profile.registration import ProfileRegistrationError
 from ...workflow.state_models import WorkflowState
 from .. import commands as commands_module
 from .. import patch_edit as patch_edit_module
 from .. import status as status_module
-from ..commands import (
-    require_profile_label_available,
-    require_profile_name,
-    run_full_flow,
-)
+from ..commands import run_full_flow
 from ..errors import (
     WizardEditUnsupportedConsoleError,
     WizardError,
     WizardMissingFlagError,
     WizardPreconditionCondition,
-    WizardValidationError,
 )
 from ..patch_edit import missing_filing_baseline_flag_groups_for_flow, require_filing_baseline
 from ..status import (
@@ -97,25 +91,7 @@ _WIZARD_FAILURE_TOTALITY: dict[str, _CarrierContract] = {
         ActionEvidenceProvenance.RUNTIME_OBSERVATION,
         NoRecoveryOutcome.SAFETY,
     ),
-    "commands:run_full_flow:WizardUnsupportedConsoleError:1": _contract(
-        WizardPreconditionCondition.INTERACTIVE_CONSOLE_AVAILABLE,
-        (("interactive_console_available", "False"),),
-        ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-        NoRecoveryOutcome.SAFETY,
-    ),
-    "commands:require_profile_name:WizardMissingFlagError:1": _contract(
-        WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
-        (("profile_name_supplied", "False"),),
-        ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-        NoRecoveryOutcome.OPERATOR_DECISION,
-    ),
-    "commands:require_profile_label_available:WizardValidationError:1": _contract(
-        WizardPreconditionCondition.PROFILE_LABEL_AVAILABLE,
-        (("profile_registration_available", "False"),),
-        ActionEvidenceProvenance.APPLICATION_STATE,
-        NoRecoveryOutcome.OPERATOR_DECISION,
-    ),
-    "commands:_resolve_profile_id_for_mode:WizardMissingFlagError:1": _contract(
+    "commands:_resolve_profile_target:WizardMissingFlagError:1": _contract(
         WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
         (("profile_name_supplied", "False"),),
         ActionEvidenceProvenance.RUNTIME_OBSERVATION,
@@ -133,7 +109,6 @@ def _wizard_carriers() -> dict[str, ast.Call]:
         "WizardMissingFlagError",
         "WizardValidationError",
         "WizardEditUnsupportedConsoleError",
-        "WizardUnsupportedConsoleError",
     }
     for module in _WIZARD_PRODUCER_MODULES:
         tree = ast.parse(inspect.getsource(module))
@@ -361,21 +336,6 @@ def test_missing_active_tax_id_has_an_exact_application_state_operator_decision_
     )
 
 
-def test_missing_profile_name_has_an_exact_runtime_operator_decision_verdict(
-    *, registry_setup_flow: WizardFlow
-) -> None:
-    with pytest.raises(WizardMissingFlagError) as raised:
-        require_profile_name(registry_setup_flow, None)
-
-    _assert_terminal_contract(
-        raised.value,
-        condition=WizardPreconditionCondition.PROFILE_NAME_SUPPLIED,
-        facts={"profile_name_supplied": False},
-        provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
-        outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-    )
-
-
 def test_quiet_missing_required_flags_has_an_exact_runtime_operator_decision_verdict(
     *, registry_setup_flow: WizardFlow
 ) -> None:
@@ -391,7 +351,6 @@ def test_quiet_missing_required_flags_has_an_exact_runtime_operator_decision_ver
                 accept_defaults=False,
                 profile_name="Existing profile",
                 profile_id="profile-id",
-                mode="edit",
                 operation=_authority_operation_for_test,
             )
 
@@ -427,33 +386,6 @@ def test_missing_filing_baseline_has_an_exact_runtime_operator_decision_verdict(
     )
 
 
-def test_taken_profile_label_has_an_exact_application_state_operator_decision_verdict(
-    *, registry_setup_flow: WizardFlow
-) -> None:
-    with pytest.raises(WizardValidationError) as raised:
-        require_profile_label_available(
-            registry_setup_flow,
-            "Taken profile",
-            label_is_registered=True,
-        )
-
-    _assert_terminal_contract(
-        raised.value,
-        condition=WizardPreconditionCondition.PROFILE_LABEL_AVAILABLE,
-        facts={"profile_registration_available": False},
-        provenance=ActionEvidenceProvenance.APPLICATION_STATE,
-        outcome=NoRecoveryOutcome.OPERATOR_DECISION,
-    )
-
-
-def test_unregistered_profile_label_passes_the_application_state_gate(*, registry_setup_flow: WizardFlow) -> None:
-    require_profile_label_available(
-        registry_setup_flow,
-        "Unregistered profile",
-        label_is_registered=False,
-    )
-
-
 def test_edit_without_an_interactive_console_has_an_exact_runtime_safety_verdict(
     *, registry_setup_flow: WizardFlow
 ) -> None:
@@ -466,7 +398,6 @@ def test_edit_without_an_interactive_console_has_an_exact_runtime_safety_verdict
                 accept_defaults=False,
                 profile_name="Existing profile",
                 profile_id="profile-id",
-                mode="edit",
                 operation=_authority_operation_for_test,
             )
 
@@ -476,24 +407,4 @@ def test_edit_without_an_interactive_console_has_an_exact_runtime_safety_verdict
             facts={"interactive_console_available": False},
             provenance=ActionEvidenceProvenance.RUNTIME_OBSERVATION,
             outcome=NoRecoveryOutcome.SAFETY,
-        )
-
-
-def test_interactive_profile_create_remains_custody_refused_before_console_handling(
-    *, registry_setup_flow: WizardFlow
-) -> None:
-    """Current custody rejects create; neither status nor wizard offers it as recovery."""
-    with (
-        bundled_indexed_authority().operation() as _authority_operation_for_test,
-        pytest.raises(ProfileRegistrationError),
-    ):
-        run_full_flow(
-            registry_setup_flow,
-            {},
-            quiet=False,
-            accept_defaults=False,
-            profile_name="New profile",
-            profile_id="profile-id",
-            mode="create",
-            operation=_authority_operation_for_test,
         )

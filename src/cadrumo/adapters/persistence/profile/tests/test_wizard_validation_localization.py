@@ -65,7 +65,7 @@ def _refusal_message(
     ):
         register_cli_profile(label="operator", facts=_SEED_FACTS, log_in=False)
         app = typer.Typer()
-        app.command()(build_wizard_command(registry_setup_flow, mode="edit", operation=operation))
+        app.command()(build_wizard_command(registry_setup_flow, operation=operation))
         command = typer.main.get_command(app)
         with pytest.raises(typer.BadParameter) as caught:
             command.main(args=list(args), standalone_mode=False)

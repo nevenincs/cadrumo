@@ -176,10 +176,10 @@ class WizardFlow(BaseModel):
         This invariant is enforced a second time, over a different model, by
         :meth:`~application.flows.definition.FlowDefinition._validate_visible_when_targets`.
         The two exist because the models differ, not by oversight: every
-        ``WizardFlow`` is bridged into a ``FlowDefinition``, but
-        ``attach_descendant_group`` then splices in pages authored directly in
-        ``FlowPage`` vocabulary that no ``WizardFlow`` ever contained, so the
-        flows-side check covers content this one cannot see. This one runs at
+        ``WizardFlow`` is bridged into a ``FlowDefinition``, but the
+        descendant door adopts pages authored directly in ``FlowPage``
+        vocabulary that no ``WizardFlow`` ever contained, so the flows-side
+        check covers content this one cannot see. This one runs at
         catalogue-authoring time, before the bridge, and names the offending
         QUESTIONS rather than the bridged pages.
 

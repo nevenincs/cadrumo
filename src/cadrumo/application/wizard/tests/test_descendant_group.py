@@ -40,6 +40,7 @@ from ...flows.definition import CopyRef, FlowChoice, FlowDefinition, FlowPage, F
 from ...flows.engine import FlowState, answer, start_flow, visible_sequence
 from ...flows.validators import FlowValidatorChecks, resolve_cross_field_validator
 from ...workflow.errors import WorkflowInputMismatchError
+from ..descendant_door import build_descendant_door_definition
 from ..descendant_group import (
     ALTA_POSTERIOR_INVALID_RANGE_LOCALE_KEY,
     DESCENDANT_ENTRY_EVENT_VALIDATOR_ID,
@@ -56,7 +57,6 @@ from ..descendant_group import (
     NAME_TOO_LONG_LOCALE_KEY,
     RENTAS_INVALID_NEGATIVE_LOCALE_KEY,
     RENTAS_NOT_A_VALID_AMOUNT_LOCALE_KEY,
-    attach_descendant_group,
     build_descendant_count_page,
     build_descendant_group,
 )
@@ -133,13 +133,6 @@ def _descendant_facts(answers: dict[str, str]) -> list[tuple[str, str]]:
 
     with bundled_indexed_authority().operation() as operation:
         return descendant_facts_from_answers(answers, operation=operation)
-
-
-def _attach(base: FlowDefinition) -> FlowDefinition:
-    """Attach the operation-scoped group for a test definition."""
-
-    with bundled_indexed_authority().operation() as operation:
-        return attach_descendant_group(base, operation=operation)
 
 
 def _visible_keys(definition: FlowDefinition, state: FlowState) -> set[str]:
@@ -477,33 +470,14 @@ def test_a_zero_annual_answer_does_not_collide_with_a_monthly_map(
     assert all(v.passed for v in validator(state.answers, authority=authority_operation))
 
 
-def test_the_guarderia_spend_validator_is_named_on_the_attached_definition(
+def test_the_descendant_door_names_both_flow_scope_validators(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """A registered validator nothing names is a guard that never runs."""
-    base = FlowDefinition(
-        id="descendant-guarderia-splice",
-        title=_ref("probe.title"),
-        description=_ref("probe.description"),
-        sections=(
-            FlowSection(
-                id="familia",
-                title=_ref("probe.familia.title"),
-                items=(_entity_type_page(authority_operation=authority_operation),),
-            ),
-        ),
-        answers_model=_ProbeAnswers,
-        checkpoint={
-            FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
-            FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
-        },
-    )
+    definition = build_descendant_door_definition(operation=authority_operation)
 
-    attached = _attach(base)
-
-    assert DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID in attached.flow_validator_ids
-    # Idempotent, like its sibling: re-applying must not duplicate either id.
-    assert _attach(attached).flow_validator_ids == attached.flow_validator_ids
+    assert definition.flow_validator_ids.count(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID) == 1
+    assert definition.flow_validator_ids.count(DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID) == 1
 
 
 def test_invalid_descendant_nif_refuses_and_valid_commits(authority_operation: PinnedAuthorityOperation) -> None:
@@ -599,30 +573,13 @@ def test_descendant_free_answer_map_writes_no_descendant_fact() -> None:
     assert _descendant_facts({"tax-id": _VALID_NIF}) == []
 
 
-def test_attach_descendant_group_splices_count_then_group_into_familia(
+def test_the_descendant_door_places_the_count_page_before_the_group(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    base = FlowDefinition(
-        id="descendant-splice",
-        title=_ref("probe.title"),
-        description=_ref("probe.description"),
-        sections=(
-            FlowSection(
-                id="familia",
-                title=_ref("probe.familia.title"),
-                items=(_entity_type_page(authority_operation=authority_operation),),
-            ),
-        ),
-        answers_model=_ProbeAnswers,
-        checkpoint={
-            FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
-            FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
-        },
-    )
-    attached = _attach(base)
-    familia = next(section for section in attached.sections if section.id == "familia")
-    assert familia.items[-2].id == DESCENDANTS_COUNT_PAGE_ID
-    assert familia.items[-1].id == DESCENDANTS_GROUP_ID
+    definition = build_descendant_door_definition(operation=authority_operation)
+
+    familia = next(section for section in definition.sections if section.id == "familia")
+    assert tuple(item.id for item in familia.items) == (DESCENDANTS_COUNT_PAGE_ID, DESCENDANTS_GROUP_ID)
 
 
 def _one_descendant_state(definition: FlowDefinition, authority_operation: PinnedAuthorityOperation):
@@ -851,59 +808,6 @@ def test_valid_adoption_pair_passes_flow_scope(authority_operation: PinnedAuthor
         authority=authority_operation,
     )
     assert all(v.ok for v in verdicts)
-
-
-def test_attach_descendant_group_names_the_adoption_flow_validator(
-    authority_operation: PinnedAuthorityOperation,
-) -> None:
-    base = FlowDefinition(
-        id="descendant-flowval",
-        title=_ref("probe.title"),
-        description=_ref("probe.description"),
-        sections=(
-            FlowSection(
-                id="familia",
-                title=_ref("probe.familia.title"),
-                items=(_entity_type_page(authority_operation=authority_operation),),
-            ),
-        ),
-        answers_model=_ProbeAnswers,
-        checkpoint={
-            FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
-            FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
-        },
-    )
-    attached = _attach(base)
-    assert attached.flow_validator_ids.count(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID) == 1
-
-    # Idempotent on the flow validator id: a definition already naming it is
-    # not given a duplicate.
-    pre_named = base.model_copy(update={"flow_validator_ids": (DESCENDANT_ENTRY_EVENT_VALIDATOR_ID,)})
-    assert _attach(pre_named).flow_validator_ids.count(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID) == 1
-
-
-def test_attach_descendant_group_refuses_without_a_familia_section(
-    authority_operation: PinnedAuthorityOperation,
-) -> None:
-    base = FlowDefinition(
-        id="descendant-nofamilia",
-        title=_ref("probe.title"),
-        description=_ref("probe.description"),
-        sections=(
-            FlowSection(
-                id="identidad",
-                title=_ref("probe.id.title"),
-                items=(_entity_type_page(authority_operation=authority_operation),),
-            ),
-        ),
-        answers_model=_ProbeAnswers,
-        checkpoint={
-            FlowMode.CREATE: CheckpointAvailability.AVAILABLE,
-            FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
-        },
-    )
-    with pytest.raises(ValueError, match="familia"):
-        _attach(base)
 
 
 def _refusal_of(answers: dict[str, str]) -> WorkflowInputMismatchError:

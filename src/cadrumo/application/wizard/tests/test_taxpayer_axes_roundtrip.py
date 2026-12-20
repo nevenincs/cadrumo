@@ -315,7 +315,6 @@ class TestNewEntityFirstTwoProfitPeriodsRoundTrip:
             answers = run_scripted_walk(
                 registry_setup_flow,
                 canonical,
-                mode="create",
                 explicit_question_ids=frozenset(),
                 operation=_authority_operation_for_test,
             )

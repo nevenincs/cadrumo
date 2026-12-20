@@ -8,13 +8,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ...core.json_contract import Notice, ResolvedNoticeAction
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from .results import ConfigProfileCreateResult, ConfigProfileEditResult, ProfileWizardStatus
+    from .results import ConfigProfileEditResult, ProfileWizardStatus
 
 
-from ...core.errors.hierarchy import InternalInvariantError
 from ...core.i18n.render import tr
 from ...core.modelo import Modelo
-from .persistence import WizardPersistMode
 
 DEFAULT_PROFILE_NEXT_COMMAND = "aeat app modelo work create"
 
@@ -72,37 +70,6 @@ def next_step_command_for_profile_values(
     return f"aeat app modelo describe {modelo}"
 
 
-def ccaa_was_defaulted(
-    mode: WizardPersistMode,
-    explicit_flags: dict[str, str],
-    profile_values: dict[str, str],
-    *,
-    non_interactive: bool,
-    default_ccaa_value: str | None,
-) -> bool:
-    """Return True when the comunidad autónoma was assumed, not chosen.
-
-    The wizard descriptor defaults ``tax-residence-ccaa`` to Madrid for a
-    resident-IRPF profile. That default is applied silently on the
-    non-interactive create paths (``--quiet`` / ``--accept-defaults``)
-    when the operator omits ``--tax-residence-ccaa`` — precisely the case
-    that lands a Madrid-based autonomic calculation without the operator
-    knowing. The signal is therefore: a non-interactive ``create`` where
-    the operator supplied no CCAA flag yet the persisted profile carries
-    the Madrid default. An explicitly-supplied CCAA (including an explicit
-    ``madrid``) sits in ``explicit_flags`` and is excluded; the interactive
-    path prompts for the value and is likewise excluded, as is ``edit``
-    (whose CCAA already exists on the profile).
-    """
-    return (
-        mode == "create"
-        and non_interactive
-        and "tax-residence-ccaa" not in explicit_flags
-        and default_ccaa_value is not None
-        and profile_values.get("tax_residence.ccaa") == default_ccaa_value
-    )
-
-
 MODIFY_NO_RESUME_CODE = "config.profile.edit.modify_no_resume"
 MODIFY_DESCENDANTS_DOOR_CODE = "config.profile.edit.descendants_via_door"
 
@@ -133,32 +100,23 @@ def _selected_profile_label() -> str | None:
 
 
 def emit_wizard_success(
-    mode: WizardPersistMode,
     profile_name: str,
     *,
     record_changed: bool = True,
     next_command: str = DEFAULT_PROFILE_NEXT_COMMAND,
-    ccaa_defaulted: bool = False,
     modify_no_resume: bool = False,
     modify_no_resume_message: str | None = None,
     modify_descendants_via_door: bool = False,
     modify_descendants_message: str | None = None,
-    default_ccaa_value: str | None = None,
     invocation_notices: Callable[[], Sequence[Notice]] = tuple,
 ) -> None:
-    """Emit the success payload in JSON or tabular CLI form.
+    """Emit the profile-edit success payload in JSON or tabular CLI form.
 
-    The post-create / post-edit next-step hint rides on the envelope
+    The post-edit next-step hint rides on the envelope
     ``notices`` channel (an ``info``-severity :class:`Notice` whose
     ``suggestion`` is the follow-on command) rather than as a bespoke
     ``next`` payload field, so next-step guidance is uniform with every
     other command's notices.
-
-    ``ccaa_defaulted`` requests an additional ``warning``-severity
-    :class:`Notice` disclosing that no comunidad autónoma was chosen and
-    that Madrid was assumed for the profile — so the operator learns the
-    autonomic deductions and autonomic tax scale are being computed for
-    Madrid rather than the value being applied silently.
 
     ``modify_no_resume`` requests an ``info``-severity :class:`Notice`
     stating that mid-flow save/resume is unavailable in modify mode and an
@@ -184,17 +142,15 @@ def emit_wizard_success(
     """
     from ...core.click_context import json_output_requested
     from ..operator_output.emit import emit_operator_json_success
-    from .results import ConfigProfileCreateResult, ConfigProfileEditResult, ProfileWizardStatus
+    from .results import ConfigProfileEditResult, ProfileWizardStatus
 
     def _success_status() -> tuple[ProfileWizardStatus, str]:
         """Keep machine status and localized verb keys paired."""
-        if mode == "create":
-            return ProfileWizardStatus.CREATED, "wizard.commands.status.created"
         if record_changed:
             return ProfileWizardStatus.UPDATED, "wizard.commands.status.updated"
         return ProfileWizardStatus.UNCHANGED, "wizard.commands.status.unchanged"
 
-    def _success_messages() -> tuple[str, str, str]:
+    def _success_messages() -> tuple[str, str]:
         """Resolve all user-visible disclosures in the active language."""
         no_resume = (
             modify_no_resume_message
@@ -206,59 +162,39 @@ def emit_wizard_success(
             if modify_descendants_message is not None
             else tr("application.wizard.notices.modify_descendants_via_door")
         )
-        ccaa = (
-            tr("application.wizard.notices.ccaa_defaulted", ccaa=default_ccaa_value)
-            if ccaa_defaulted and default_ccaa_value is not None
-            else ""
-        )
-        return no_resume, descendants, ccaa
+        return no_resume, descendants
 
     # Keep the closed machine token separate from the localized text verb.
     status_token, verb_key = _success_status()
     verb = tr(verb_key)
-    resolved_modify_no_resume_message, resolved_modify_descendants_message, ccaa_message = _success_messages()
+    resolved_modify_no_resume_message, resolved_modify_descendants_message = _success_messages()
     notices = _wizard_success_notices(
-        mode,
         next_command=next_command,
         modify_no_resume=modify_no_resume,
         modify_no_resume_message=resolved_modify_no_resume_message,
         modify_descendants_via_door=modify_descendants_via_door,
         modify_descendants_message=resolved_modify_descendants_message,
         modify_descendants_action=_resolved_descendientes_action(),
-        ccaa_defaulted=ccaa_defaulted,
-        ccaa_message=ccaa_message,
-        ccaa_value=default_ccaa_value,
     )
     # Populate the envelope-spine active_profile identity anchor. The wizard
     # sits below the CLI transport's emit_envelope funnel (it cannot import
-    # it — layering), so it must resolve the label itself. On create the
-    # newly-created profile IS the active one, so its name is the label. On
-    # edit the edited profile is not necessarily the active one, so the label
-    # is read from the selection pointer rather than assumed or left unset:
-    # every other command reports the active profile on this spine, and an
-    # unset one read as "no profile is active" while one plainly was.
+    # it — layering), so it must resolve the label itself. The edited profile
+    # is not necessarily the active one, so the label is read from the
+    # selection pointer rather than assumed or left unset: every other command
+    # reports the active profile on this spine, and an unset one read as "no
+    # profile is active" while one plainly was.
     notices = [*notices, *invocation_notices()]
-    active_profile = profile_name if mode == "create" else _selected_profile_label()
-    result: ConfigProfileCreateResult | ConfigProfileEditResult = (
-        ConfigProfileCreateResult(
-            profile_name=profile_name,
-            status=status_token,
-            active_profile=active_profile,
-        )
-        if mode == "create"
-        else ConfigProfileEditResult(profile_name=profile_name, status=status_token)
-    )
+    active_profile = _selected_profile_label()
+    result = ConfigProfileEditResult(profile_name=profile_name, status=status_token)
     if json_output_requested():
-        command_path = "config.profile.create" if mode == "create" else "config.profile.edit"
         # emit_operator_json_success is the one sanctioned direct route to
         # the envelope: it resolves and prepends the sandbox-active notice
         # itself, so this call site cannot forget it (there is no other way
         # to reach SchemaEnvelope for this result from here).
-        emit_operator_json_success(command_path, result, notices=notices, active_profile=active_profile)
+        emit_operator_json_success("config.profile.edit", result, notices=notices, active_profile=active_profile)
         return
 
     _echo_wizard_success_text(
-        mode,
         profile_name,
         verb=verb,
         next_command=next_command,
@@ -266,7 +202,6 @@ def emit_wizard_success(
         disclosures=(
             (modify_no_resume, resolved_modify_no_resume_message),
             (modify_descendants_via_door, resolved_modify_descendants_message),
-            (ccaa_defaulted, ccaa_message),
         ),
     )
 
@@ -294,12 +229,11 @@ def _echo_wizard_text(lines: list[str], *, payload: object) -> None:
 
 
 def _echo_wizard_success_text(
-    mode: WizardPersistMode,
     profile_name: str,
     *,
     verb: str,
     next_command: str,
-    result: ConfigProfileCreateResult | ConfigProfileEditResult,
+    result: ConfigProfileEditResult,
     disclosures: tuple[tuple[bool, str], ...],
 ) -> None:
     """Render the success payload as tab-separated operator text.
@@ -313,8 +247,6 @@ def _echo_wizard_success_text(
         f"{tr('application.wizard.output_labels.profile')}\t{profile_name}",
         f"{tr('application.wizard.output_labels.status')}\t{verb}",
     ]
-    if mode == "create":
-        lines.append(f"{tr('application.wizard.output_labels.active_profile')}\t{profile_name}")
     lines.append(f"{tr('application.wizard.output_labels.next')}\t{next_command}")
     lines.extend(message for enabled, message in disclosures if enabled)
     _echo_wizard_text(lines, payload=result)
@@ -333,7 +265,6 @@ def _resolved_descendientes_action() -> ResolvedNoticeAction | None:
 
 
 def _wizard_success_notices(
-    mode: WizardPersistMode,
     *,
     next_command: str,
     modify_no_resume: bool,
@@ -341,9 +272,6 @@ def _wizard_success_notices(
     modify_descendants_via_door: bool,
     modify_descendants_message: str,
     modify_descendants_action: ResolvedNoticeAction | None = None,
-    ccaa_defaulted: bool,
-    ccaa_message: str,
-    ccaa_value: str | None,
 ) -> list[Notice]:
     """Build the success envelope's notices: the next step plus each disclosure.
 
@@ -353,7 +281,6 @@ def _wizard_success_notices(
     """
     from ...core.json_contract import Notice, NoticeSeverity
 
-    verb_key = "create" if mode == "create" else "edit"
     # The next-step hint is text-surface only. ``Notice`` reserves executable
     # command identity for its typed action projection, which models a
     # PRECONDITION-FAILURE recovery - a failed condition, its evidence, its
@@ -379,17 +306,6 @@ def _wizard_success_notices(
                 code=MODIFY_DESCENDANTS_DOOR_CODE,
                 message=modify_descendants_message,
                 action=modify_descendants_action,
-            ),
-        )
-    if ccaa_defaulted:
-        if ccaa_value is None:
-            raise InternalInvariantError("CCAA default disclosure requires the operation-scoped default token")
-        notices.append(
-            Notice(
-                severity=NoticeSeverity.WARNING,
-                code=f"config.profile.{verb_key}.ccaa_defaulted",
-                message=ccaa_message,
-                context={"assumed_ccaa": ccaa_value},
             ),
         )
     return notices

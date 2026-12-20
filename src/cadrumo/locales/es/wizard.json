@@ -4,7 +4,6 @@
 "wizard.choices.irpf": "IRPF",
 "wizard.choices.iva": "IVA",
 "wizard.choices.simplificado": "Simplificado",
-"wizard.commands.status.created": "creado",
 "wizard.commands.status.saved": "guardado",
 "wizard.commands.status.unchanged": "sin cambios",
 "wizard.commands.status.updated": "actualizado",
@@ -29,7 +28,6 @@
 "wizard.errors.select_unknown": "Valor no reconocido para %{flag} (%{prompt_key}): %{raw}. Opciones válidas: %{choices}.",
 "wizard.errors.select_without_choices": "La pregunta %{prompt_key} no declara opciones para `select`.",
 "wizard.errors.spouse_tax_id_required_joint": "%{flag} es obligatorio cuando %{condition_flag} es tributación conjunta.",
-"wizard.errors.unsupported_console": "El asistente guiado necesita una terminal interactiva, y esta ejecución no la tiene.\nTodavía no se ha guardado nada.\n\nPuedes terminar de crear este perfil de dos maneras:\n \n1. Ejecuta el comando otra vez desde una terminal interactiva para usar el asistente guiado:\n     aeat config profile create NAME\n\n2. O crea un perfil de persona física residente IRPF en un solo paso indicando los datos obligatorios como flags:\n     aeat config profile create NAME --quiet --tax-id NIF/CIF/DNI/NIE --entity-type natural_person --irpf-income-categories actividad_economica --tax-residence-ccaa madrid --name NOMBRE --surnames APELLIDOS",
 "wizard.errors.unsupported_console_edit": "No pude abrir el asistente guiado en esta ejecución.\nTodavía no se ha guardado nada.\n\nEdita este perfil de forma no interactiva indicando el campo a cambiar:\n  aeat config profile edit %{profile_name} --quiet --<campo> VALOR\n\nO vuelve a ejecutar la edición guiada desde una sesión de terminal interactiva:\n  aeat config profile edit %{profile_name}",
 "wizard.other.description": "Otras opciones de configuración",
 "wizard.other.section.title": "Otros ajustes",
@@ -455,5 +453,5 @@
 "wizard.test.title": "Prueba"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "953f0eb4a520c93fb2d8df8e117c7bb7a3d3cf5972f779f186162427f0c73f65"
+"source_sha256": "d53d3a01edaefbd15c4b3f7cd18d39f6e21daa0515e6e16f713a7b4cbbd9403f"
 }

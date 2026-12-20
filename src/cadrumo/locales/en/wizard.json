@@ -4,7 +4,6 @@
 "wizard.choices.irpf": "IRPF",
 "wizard.choices.iva": "IVA",
 "wizard.choices.simplificado": "Simplified",
-"wizard.commands.status.created": "created",
 "wizard.commands.status.saved": "saved",
 "wizard.commands.status.unchanged": "unchanged",
 "wizard.commands.status.updated": "updated",
@@ -29,7 +28,6 @@
 "wizard.errors.select_unknown": "Unrecognised value for %{flag} (%{prompt_key}): %{raw}. Valid options: %{choices}.",
 "wizard.errors.select_without_choices": "Question %{prompt_key} declares no select options.",
 "wizard.errors.spouse_tax_id_required_joint": "%{flag} is required when %{condition_flag} is joint taxation.",
-"wizard.errors.unsupported_console": "The guided setup needs an interactive terminal, and this run does not have one.\nNothing has been saved yet.\n\nYou can finish creating this profile in one of two ways:\n\n1. Run the command again from an interactive terminal to use the guided setup:\n     aeat config profile create NAME\n\n2. Or create a resident IRPF natural-person profile in one step by supplying the required details as flags:\n     aeat config profile create NAME --quiet --tax-id NIF/CIF/DNI/NIE --entity-type natural_person --irpf-income-categories actividad_economica --tax-residence-ccaa madrid --name GIVEN_NAME --surnames FAMILY_NAMES",
 "wizard.errors.unsupported_console_edit": "The guided setup could not open an interactive prompt in this run.\nNothing has been saved yet.\n\nEdit this profile non-interactively by naming the field to change:\n  aeat config profile edit %{profile_name} --quiet --<field> VALUE\n\nOr re-run the guided edit from an interactive terminal session:\n  aeat config profile edit %{profile_name}",
 "wizard.other.description": "Other configuration options",
 "wizard.other.section.title": "Other settings",
@@ -455,5 +453,5 @@
 "wizard.test.title": "Test"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "56139eaee51c4a5ecc19d6cf7c91035b9d10fd3ef9b7c095f2833ea066ea8a44"
+"source_sha256": "bb9522474ee5030e0ab0ddff3fc11ac39ee6a34e0e553d70748243e0c0fbef5f"
 }

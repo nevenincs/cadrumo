@@ -223,7 +223,6 @@ def test_a_quiet_edit_that_never_names_the_question_leaves_the_fact_absent(world
 
     values, _changed = run_wizard_persistence_path(
         world.flow,
-        "edit",
         {},
         {},
         scalar_profile_values={},

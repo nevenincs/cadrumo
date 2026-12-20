@@ -4,7 +4,6 @@
 "wizard.choices.irpf": "IRPF",
 "wizard.choices.iva": "IVA",
 "wizard.choices.simplificado": "Egyszerűsített",
-"wizard.commands.status.created": "létrehozva",
 "wizard.commands.status.saved": "mentve",
 "wizard.commands.status.unchanged": "változatlan",
 "wizard.commands.status.updated": "frissített",
@@ -29,7 +28,6 @@
 "wizard.errors.select_unknown": "Ismeretlen érték a következőhöz: %{flag} (%{prompt_key}): %{raw}. Érvényes lehetőségek: %{choices}.",
 "wizard.errors.select_without_choices": "A(z) %{prompt_key} kérdésnél nincsenek legördülő-lehetőségek megadva.",
 "wizard.errors.spouse_tax_id_required_joint": "A(z) %{flag} kötelező, ha a(z) %{condition_flag} együttes adózás.",
-"wizard.errors.unsupported_console": "Az irányított beállítás interaktív terminált igényel, ez a futtatás azonban nem rendelkezik ilyennel. Még semmi nem lett mentve.\nEzt a profilt kétféleképpen hozhatod létre:\n1. Futtasd újra a parancsot interaktív terminálból az irányított beállítás használatához: aeat config profile create NAME\n2. Vagy hozz létre rezidens IRPF természetes személy profilt egyetlen lépéssel, a szükséges adatokat kapcsolókként megadva: aeat config profile create NAME --quiet --tax-id NIF/CIF/DNI/NIE --entity-type natural_person --irpf-income-categories actividad_economica --tax-residence-ccaa madrid --name KERESZTNÉV --surnames VEZETÉKNÉV",
 "wizard.errors.unsupported_console_edit": "Az irányított beállítás nem tudott interaktív promptot megnyitni ebben a futtatásban. Még semmi nem lett mentve.\nSzerkeszd a profilt nem interaktívan, megadva a módosítandó mezőt: aeat config profile edit %{profile_name} --quiet --<mező> ÉRTÉK\nVagy futtasd újra az irányított szerkesztést interaktív terminál-munkamenetből: aeat config profile edit %{profile_name}",
 "wizard.other.description": "Egyéb konfigurációs lehetőségek",
 "wizard.other.section.title": "Egyéb beállítások",
@@ -455,5 +453,5 @@
 "wizard.test.title": "Teszt"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d825349f13fa4d72d66a1b3a8920be8a18ed69a1457dbdebcefe16ab244aa6a4"
+"source_sha256": "eadea5938fee7e5d0ed5665cf58ae0545226800a3222892ca3a0c021d64d840c"
 }

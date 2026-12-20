@@ -30,7 +30,6 @@ class WizardPreconditionCondition(StrEnum):
     FILING_BASELINE_COMPLETE = "wizard.filing_baseline.complete"
     REQUIRED_FLAGS_SUPPLIED = "wizard.required_flags.supplied"
     PROFILE_NAME_SUPPLIED = "wizard.profile_name.supplied"
-    PROFILE_LABEL_AVAILABLE = "wizard.profile_label.available"
     INTERACTIVE_CONSOLE_AVAILABLE = "wizard.interactive_console.available"
 
 

@@ -1,14 +1,12 @@
-"""The descendant repeating group for the setup flow's familia phase.
+"""The descendant repeating group behind the descendant door.
 
-Descendant collection is a genuinely new wizard surface: the one-shot
-:class:`~cadrumo.application.wizard.models.WizardFlow` catalogue carries no
-repeating-group primitive, so the group is authored directly in the
-substrate's :class:`~cadrumo.application.flows.definition.FlowRepeatingGroup`
-vocabulary and spliced into the bridged
-:class:`~cadrumo.application.flows.definition.FlowDefinition` by
-:func:`attach_descendant_group` -- the same post-bridge decoration seam
-as the format-hint and legal-validator attachers, so the substrate's
-one-way projection stays domain-blind.
+The one-shot :class:`~cadrumo.application.wizard.models.WizardFlow`
+catalogue carries no repeating-group primitive, so the group is authored
+directly in the substrate's
+:class:`~cadrumo.application.flows.definition.FlowRepeatingGroup`
+vocabulary and adopted by
+:func:`~cadrumo.application.wizard.descendant_door.build_descendant_door_definition`,
+so the substrate's one-way projection stays domain-blind.
 
 A count question (:data:`DESCENDANTS_COUNT_PAGE_ID`) gates the per-
 descendant page family: the engine expands the group to that INTEGER
@@ -52,15 +50,12 @@ from ...domain.contribuyente.household_person_name import collapsed_person_name,
 from ..flows.definition import (
     FlowChoice,
     FlowCondition,
-    FlowDefinition,
     FlowPage,
     FlowRepeatingGroup,
-    FlowSection,
     FlowVisibility,
     locale_copy_ref,
 )
 from ..flows.validators import ValidationVerdict, register_answer_validator, register_cross_field_validator
-from .catalogue import FAMILIA_SECTION_ID
 from .format_hints import (
     FORMAT_AMOUNT_LOCALE_KEY,
     FORMAT_DATE_LOCALE_KEY,
@@ -672,49 +667,6 @@ def build_descendant_group(operation: PinnedAuthorityOperation) -> FlowRepeating
     )
 
 
-def attach_descendant_group(
-    definition: FlowDefinition,
-    *,
-    operation: PinnedAuthorityOperation,
-) -> FlowDefinition:
-    """Return ``definition`` with the descendant count page and group in familia.
-
-    Appends the count-source page and the repeating group to the familia
-    section, in that order, so the substrate's count-source validator sees
-    the INTEGER count page before the group that names it, and names the
-    flow-scope entry-event cross-field validator on the definition so a bad
-    entry date -- or one the declared relación cannot carry -- blocks
-    submit. Raises when the familia section is
-    absent -- a silent no-op would drop the whole descendant surface.
-    Idempotent on the flow validator id: re-applying does not duplicate it.
-    """
-    count_page = build_descendant_count_page(operation)
-    descendant_group = build_descendant_group(operation)
-    sections: list[FlowSection] = []
-    attached = False
-    for section in definition.sections:
-        if section.id == FAMILIA_SECTION_ID:
-            sections.append(
-                section.model_copy(
-                    update={"items": (*section.items, count_page, descendant_group)},
-                ),
-            )
-            attached = True
-        else:
-            sections.append(section)
-    if not attached:
-        raise ValueError(
-            f"attach_descendant_group: definition {definition.id!r} has no {FAMILIA_SECTION_ID!r} section",
-        )
-    flow_validator_ids = definition.flow_validator_ids
-    for validator_id in (DESCENDANT_ENTRY_EVENT_VALIDATOR_ID, DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID):
-        if validator_id not in flow_validator_ids:
-            flow_validator_ids = (*flow_validator_ids, validator_id)
-    return definition.model_copy(
-        update={"sections": tuple(sections), "flow_validator_ids": flow_validator_ids},
-    )
-
-
 __all__ = [
     "DESCENDANTS_COUNT_PAGE_ID",
     "DESCENDANTS_GROUP_ID",
@@ -726,7 +678,6 @@ __all__ = [
     "DESCENDANT_NAME_VALIDATOR_ID",
     "DESCENDANT_NIF_VALIDATOR_ID",
     "DESCENDANT_PAGE_IDS",
-    "attach_descendant_group",
     "build_descendant_count_page",
     "build_descendant_group",
 ]

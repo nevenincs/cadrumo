@@ -132,7 +132,6 @@ def test_a_non_interactive_run_leaves_the_election_absent(world: _World) -> None
     before = world.record()
     values, _changed = run_wizard_persistence_path(
         world.flow,
-        "edit",
         {},
         {},
         scalar_profile_values={},
@@ -156,7 +155,6 @@ def test_the_quiet_edit_route_writes_the_flags_it_was_given_as_dated_facts(world
 
     values, changed = run_wizard_persistence_path(
         world.flow,
-        "edit",
         dict(explicit),
         explicit,
         scalar_profile_values={},

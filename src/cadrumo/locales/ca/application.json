@@ -2741,14 +2741,11 @@
 "application.wizard.errors.imputation_year_required": "El criteri d'imputació i la resposta sobre el Código de Comercio s'indiquen cadascun per a un exercici. Indica'ls per al seu exercici amb %{election_operation}, o dona l'exercici en el mateix canvi com la resposta %{year_question}.",
 "application.wizard.errors.persist_patch_unknown_question_id": "El pedaç de l'assistent referència un id de pregunta desconegut.",
 "application.wizard.errors.profile_flag_required": "L'assistent requereix --profile NAME (sense alternativa `default` implícita).",
-"application.wizard.errors.profile_label_taken": "Ja existeix un perfil anomenat %{label}. Tria un altre nom o executa el flux d'edició per modificar aquest perfil.",
 "application.wizard.errors.quiet_missing_flags": "A aquesta execució amb --quiet li falten dades obligatòries. Afegeix aquests flags i torna a executar l'ordre: %{missing_flags}. O executa-la sense --quiet des d'un terminal interactiu per fer servir l'assistent guiat.",
 "application.wizard.next_hint.modelo_work_create": "aeat app modelo work create",
-"application.wizard.notices.ccaa_defaulted": "No es va triar cap comunitat autònoma, així que es va assumir %{ccaa} per a aquest perfil. Les deduccions autonòmiques i el tram autonòmic de l'escala es calculen per a %{ccaa}. Fes servir --tax-residence-ccaa per triar una altra comunitat.",
 "application.wizard.notices.modify_descendants_via_door": "Els descendents no formen part de l'edició del perfil. Gestiona'ls amb el comandament de descendents.",
 "application.wizard.notices.modify_no_resume": "Els canvis en mode edició encara no s'apliquen: sortir sense enviar els descarta; desar i reprendre només està disponible en crear el perfil.",
 "application.wizard.notices.setup_saved_resume_later": "Desat. Reprèn quan vulguis amb: aeat config profile create %{name}",
-"application.wizard.output_labels.active_profile": "Perfil actiu",
 "application.wizard.output_labels.next": "Següent",
 "application.wizard.output_labels.profile": "Perfil",
 "application.wizard.output_labels.status": "estat",
@@ -2805,5 +2802,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3042e978e0b2e2a971b466f14e61ea431d0b471d182ac5d347c985d902e60bed"
+"source_sha256": "9056b2cccc2b2c28f714356d8875afb3755442bcd52304403d3efef88c231868"
 }

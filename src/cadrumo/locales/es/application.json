@@ -2741,14 +2741,11 @@
 "application.wizard.errors.imputation_year_required": "El criterio de imputación y la respuesta sobre el Código de Comercio se indican cada uno para un ejercicio. Indícalos para su ejercicio con %{election_operation}, o da el ejercicio en el mismo cambio como la respuesta %{year_question}.",
 "application.wizard.errors.persist_patch_unknown_question_id": "El parche del asistente referencia un id de pregunta desconocido.",
 "application.wizard.errors.profile_flag_required": "El asistente requiere --profile NAME (sin alternativa `default` implícita).",
-"application.wizard.errors.profile_label_taken": "Ya existe un perfil llamado %{label}. Elige otro nombre o ejecuta el flujo de edición para modificar ese perfil.",
 "application.wizard.errors.quiet_missing_flags": "A esta ejecución con --quiet le faltan datos obligatorios. Añade estos flags y vuelve a ejecutar el comando: %{missing_flags}. O ejecútalo sin --quiet desde una terminal interactiva para usar el asistente guiado.",
 "application.wizard.next_hint.modelo_work_create": "aeat app modelo work create",
-"application.wizard.notices.ccaa_defaulted": "No se eligió comunidad autónoma, por lo que se asumió %{ccaa} para este perfil. Las deducciones autonómicas y el tramo autonómico de la escala se calculan para %{ccaa}. Usa --tax-residence-ccaa para elegir otra comunidad.",
 "application.wizard.notices.modify_descendants_via_door": "Los descendientes no forman parte de la edición del perfil. Gestiónalos con el comando de descendientes.",
 "application.wizard.notices.modify_no_resume": "Los cambios en modo edición aún no se aplican: salir sin enviar los descarta; guardar y reanudar solo está disponible al crear el perfil.",
 "application.wizard.notices.setup_saved_resume_later": "Guardado. Reanuda cuando quieras con: aeat config profile create %{name}",
-"application.wizard.output_labels.active_profile": "Perfil activo",
 "application.wizard.output_labels.next": "Siguiente",
 "application.wizard.output_labels.profile": "Perfil",
 "application.wizard.output_labels.status": "estado",
@@ -2805,5 +2802,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7b422982d12cf3db5f36e9cad50ca8fc3b44cfd67dde6ba0494c658ac88f3e76"
+"source_sha256": "6f63ae0dd4f481504c83e6501bfc106d0eb423e1d876f9244bb639e77162c18d"
 }

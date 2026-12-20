@@ -855,7 +855,7 @@ def test_iva_regime_cli_choices_cover_operator_selectable_wizard_values(operatio
         if question.id == "iva-regime"
         for choice in question.choices
     }
-    build_wizard_command(flow, mode="create", operation=operation)
+    build_wizard_command(flow, operation=operation)
     option = SETUP_OPTION_INFOS["iva-regime"]
     assert option is not None, "the command builder materialized no --iva-regime option"
     choice_type = option.parser

@@ -144,7 +144,7 @@ def test_edit_envelope_carries_modify_no_resume_notice(
     _json_context: None,
 ) -> None:
     """An interactive modify run's envelope carries the info staging-honesty notice."""
-    emit_wizard_success("edit", "probe-profile", modify_no_resume=True)
+    emit_wizard_success("probe-profile", modify_no_resume=True)
 
     document = json.loads(capsys.readouterr().out)
     codes = {notice["code"]: notice for notice in document["notices"]}
@@ -158,8 +158,8 @@ def test_envelope_omits_modify_notice_when_not_requested(
     capsys: pytest.CaptureFixture[str],
     _json_context: None,
 ) -> None:
-    """The notice is scoped to interactive modify; a plain create omits it."""
-    emit_wizard_success("create", "probe-profile", modify_no_resume=False)
+    """The notice is scoped to interactive modify; an edit that does not request it omits it."""
+    emit_wizard_success("probe-profile", modify_no_resume=False)
 
     document = json.loads(capsys.readouterr().out)
     codes = {notice["code"] for notice in document["notices"]}
@@ -169,30 +169,21 @@ def test_envelope_omits_modify_notice_when_not_requested(
 # ── surface 3: the descendant group is withheld from modify mode ─────────
 
 
-def test_modify_definition_carries_no_descendant_pages(*, registry_setup_flow: WizardFlow) -> None:
-    """MODIFY withholds the descendant group; CREATE splices it in.
+def test_setup_definition_carries_no_descendant_pages(*, registry_setup_flow: WizardFlow) -> None:
+    """The setup definition withholds the descendant group.
 
     Modify-mode seeding cannot instantiate the repeating group, so rendering
     it would show an operator's descendants as an empty group whose commit
-    silently erases them. The gate is the mode-aware splice: the CREATE
-    definition carries the count page, the group, and the adoption cross-field
-    validator; the MODIFY definition carries none of them.
+    silently erases them. The definition carries neither the count page, the
+    group, nor the entry-event cross-field validator; the descendant door owns
+    all three.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        create_definition = setup_flow_definition(
-            registry_setup_flow, attach_descendants=True, operation=_authority_operation_for_test
-        )
-        modify_definition = setup_flow_definition(
-            registry_setup_flow, attach_descendants=False, operation=_authority_operation_for_test
-        )
+        modify_definition = setup_flow_definition(registry_setup_flow, operation=_authority_operation_for_test)
 
-        create_familia = next(section for section in create_definition.sections if section.id == "familia")
         modify_familia = next(section for section in modify_definition.sections if section.id == "familia")
-        create_ids = {item.id for item in create_familia.items}
         modify_ids = {item.id for item in modify_familia.items}
 
-        assert {DESCENDANTS_COUNT_PAGE_ID, DESCENDANTS_GROUP_ID} <= create_ids
-        assert DESCENDANT_ENTRY_EVENT_VALIDATOR_ID in create_definition.flow_validator_ids
         assert DESCENDANTS_COUNT_PAGE_ID not in modify_ids
         assert DESCENDANTS_GROUP_ID not in modify_ids
         assert DESCENDANT_ENTRY_EVENT_VALIDATOR_ID not in modify_definition.flow_validator_ids
@@ -208,7 +199,7 @@ def test_edit_envelope_carries_descendants_via_door_notice(
     silently absent: the final envelope carries an info notice whose typed
     action projection names the dedicated descendant-management command.
     """
-    emit_wizard_success("edit", "probe-profile", modify_descendants_via_door=True)
+    emit_wizard_success("probe-profile", modify_descendants_via_door=True)
 
     document = json.loads(capsys.readouterr().out)
     codes = {notice["code"]: notice for notice in document["notices"]}
@@ -219,12 +210,12 @@ def test_edit_envelope_carries_descendants_via_door_notice(
     assert notice["action"]["action"]["target_command_key"] == "config.profile.descendiente.list"
 
 
-def test_create_envelope_omits_descendants_via_door_notice(
+def test_envelope_omits_descendants_via_door_notice_when_not_requested(
     capsys: pytest.CaptureFixture[str],
     _json_context: None,
 ) -> None:
-    """The door notice is scoped to interactive modify; a create omits it."""
-    emit_wizard_success("create", "probe-profile", modify_descendants_via_door=False)
+    """The door notice is scoped to interactive modify; an edit that does not request it omits it."""
+    emit_wizard_success("probe-profile", modify_descendants_via_door=False)
 
     document = json.loads(capsys.readouterr().out)
     codes = {notice["code"] for notice in document["notices"]}

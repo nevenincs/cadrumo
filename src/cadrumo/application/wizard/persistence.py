@@ -5,7 +5,7 @@ persists profile facts through canonical user-profile orchestration.
 The reverse projection (``project_answers``) builds the typed answers
 model from a raw canonical-token dict.
 
-Command ownership for create and edit lives in :mod:`commands`; this
+Command ownership for edit lives in :mod:`commands`; this
 module provides only the canonical projections and the explicit patch
 writer those commands consume.
 """
@@ -16,7 +16,7 @@ from collections.abc import Collection, Mapping
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import BaseModel
 
@@ -54,11 +54,6 @@ from .descendant_group import (
 )
 from .imputation_election import ELECTION_QUESTION_IDS
 from .models import WizardFlow, WizardQuestion
-
-WizardPersistMode = Literal["create", "edit"]
-"""Which wizard verb is persisting — ``create`` registers a new profile,
-``edit`` upserts facts on an existing one. The verb is the authority for
-the create-vs-edit branch; it is never re-derived at runtime."""
 
 
 def canonicalise(question: WizardQuestion, value: object) -> str:
@@ -640,7 +635,6 @@ def _optional_bool_answer(value: bool | None) -> str | None:
 
 
 __all__ = [
-    "WizardPersistMode",
     "descendant_answers_from_values",
     "descendant_facts_from_answers",
     "parse_canonical",

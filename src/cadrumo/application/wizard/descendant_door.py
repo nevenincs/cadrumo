@@ -39,6 +39,7 @@ from ..flows.definition import FlowDefinition, FlowSection, locale_copy_ref
 from .catalogue import FAMILIA_SECTION_ID
 from .descendant_group import (
     DESCENDANT_ENTRY_EVENT_VALIDATOR_ID,
+    DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID,
     build_descendant_count_page,
     build_descendant_group,
 )
@@ -77,10 +78,11 @@ def build_descendant_door_definition(*, operation: PinnedAuthorityOperation) -> 
 
     Adopts the operation-scoped count page and
     :func:`~cadrumo.application.wizard.descendant_group.build_descendant_group`
-    verbatim into a single familia section, and names the entry-event
-    cross-field validator on the definition so a bad entry date — or one the
-    declared relación cannot carry — blocks submit — the same
-    validators the setup flow runs. The count page's ``visible_when`` gate on the
+    verbatim into a single familia section, and names the flow-scope
+    validators on the definition: the entry-event check, so a bad entry date
+    — or one the declared relación cannot carry — blocks submit, and the
+    guardería check, so one child cannot carry both an annual and a monthly
+    Art. 81.2 spend. The count page's ``visible_when`` gate on the
     ``entity-type`` page is stripped: the door has no ``entity-type`` page (an
     operator who opened the descendant surface is declaring descendants), and a
     gate naming a page absent from the definition would fail the definition's
@@ -103,7 +105,7 @@ def build_descendant_door_definition(*, operation: PinnedAuthorityOperation) -> 
             FlowMode.CREATE: CheckpointAvailability.UNAVAILABLE,
             FlowMode.MODIFY: CheckpointAvailability.UNAVAILABLE,
         },
-        flow_validator_ids=(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID,),
+        flow_validator_ids=(DESCENDANT_ENTRY_EVENT_VALIDATOR_ID, DESCENDANT_GUARDERIA_SPEND_VALIDATOR_ID),
     )
 
 

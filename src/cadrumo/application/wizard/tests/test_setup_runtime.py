@@ -32,7 +32,6 @@ from ..commands import (
     project_scripted_answers,
     setup_flow_definition,
 )
-from ..descendant_group import DESCENDANTS_COUNT_PAGE_ID
 from ..models import WizardWidget
 from ..persistence import project_answers, serialise_answers
 
@@ -98,10 +97,7 @@ def _scripted_answers_for_individual_declaration(*, registry_setup_flow: WizardF
     with bundled_indexed_authority().operation() as operation:
         definition = setup_flow_definition(registry_setup_flow, operation=operation)
         _tokens, intended = project_scripted_answers(definition, canonical, mode=FlowMode.CREATE)
-    # The shared fixture carries no token for the descendant count page:
-    # the sibling scripted-walk helper defaults that page in walk order, so
-    # a positional token for it would misfeed the next visible page.
-    return deque(token for key, token in intended.items() if key != DESCENDANTS_COUNT_PAGE_ID)
+    return deque(intended.values())
 
 
 _ACTIVITY_START = str(REQUIRED_PROFILE_PLACEHOLDERS["censo.activity_start_date"])
