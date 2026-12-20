@@ -142,6 +142,12 @@ class _PendingSecureObjectWrite(NamedTuple):
 
 #: Object keys per ``IN (...)`` slice, well under SQLite's bound-variable ceiling.
 _ROUTE_KEY_CHUNK = 500
+#: Routes one insert statement carries: four bound values each, under SQLite's
+#: ceiling of 32,766 bound variables.
+_ROUTE_INSERT_ROWS = 8000
+_ROUTE_INSERT = "INSERT INTO secure_object_route (namespace, object_key, lookup_key, value) VALUES "
+_ROUTE_INSERT_ROW = "(?, ?, ?, ?)"
+_STORED_DIGEST = HashedLookup()
 
 
 def replace_routes_of_objects(
@@ -195,14 +201,25 @@ def replace_routes_of_objects(
                 secure_object_route_table.c.id.in_(dropped[start : start + _ROUTE_KEY_CHUNK])
             )
         )
+    # The statement below binds its values itself, so the column's own check of a
+    # stored digest is made here, once for each object.
     rows = [
-        {"namespace": namespace, "object_key": object_key_digest, "lookup_key": lookup_key, "value": value}
+        (namespace, object_key, lookup_key, value)
         for (namespace, object_key_digest), routes in wanted.items()
+        for object_key in (_STORED_DIGEST.process_bind_param(object_key_digest, session.dialect),)
         for lookup_key, value in routes
         if (lookup_key, value) not in kept[(namespace, object_key_digest)]
     ]
-    if rows:
-        session.execute(insert(secure_object_route_table), rows)
+    # The route count is kept by a trigger, and SQLite pays for a trigger once
+    # per statement run as well as per row: sixty thousand routes bound one row
+    # at a time cost ten times what they cost in a handful of statements. The
+    # values are the digests and ids computed above, bound as they are.
+    for start in range(0, len(rows), _ROUTE_INSERT_ROWS):
+        part = rows[start : start + _ROUTE_INSERT_ROWS]
+        session.exec_driver_sql(
+            _ROUTE_INSERT + ", ".join((_ROUTE_INSERT_ROW,) * len(part)),
+            tuple(value for row in part for value in row),
+        )
 
 
 def replace_object_routes(

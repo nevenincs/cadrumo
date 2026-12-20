@@ -216,3 +216,23 @@ def test_a_store_keeps_no_route_count_until_adopted_and_then_counts_every_change
 
     repository.adopt_row_layout()
     assert repository.routed_row_count(_NAMESPACE, _ACTIVE) == 3
+
+
+def test_a_batch_with_more_routes_than_one_statement_holds_keeps_their_order_and_counts(
+    repo: tuple[Engine, SecureObjectRepository],
+) -> None:
+    engine, repository = repo
+    repository.adopt_row_layout()
+    keys = tuple(f"row-{index:02d}" for index in range(9))
+    own = {key: tuple(f"own:{key}:{index}" for index in range(1000)) for key in keys}
+
+    repository.save_many(tuple(_write(key, _ACTIVE, *own[key]) for key in keys))
+
+    assert _all(repository) == list(reversed(keys))
+    assert repository.routed_row_count(_NAMESPACE, _ACTIVE) == len(keys)
+    assert repository.routed_row_count(_NAMESPACE, own[keys[4]][999]) == 1
+    with engine.connect() as connection:
+        stored = connection.execute(text("SELECT value FROM secure_object_route ORDER BY id")).scalars().all()
+        counted = connection.execute(text("SELECT SUM(row_count) FROM secure_route_row_count")).scalar_one()
+    assert stored == [key for key in keys for _ in range(1001)]
+    assert counted == len(stored)
