@@ -143,7 +143,9 @@ def _no_issue_date(envelope: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize(
     ("tamper", "named"),
-    [(_unknown_category, {"field": "iva_category"}), (_no_issue_date, {})],
+    # The before-validator meets the incomplete record whole, so pydantic locates that
+    # refusal at the envelope's payload, the stored invoice itself.
+    [(_unknown_category, {"field": "iva_category"}), (_no_issue_date, {"field": "payload"})],
     ids=["validator-refusal", "pydantic-refusal"],
 )
 def test_a_stored_row_that_fails_to_decode_is_named_by_its_invoice_id(
@@ -193,7 +195,7 @@ def test_a_stored_row_whose_envelope_fails_an_authenticated_read_is_named_by_its
         with pytest.raises(InvoiceValidationError) as refused:
             repo.load_authenticated(operation=operation)
 
-        assert refused.value.context == {"invoice_id": invoice_id}
+        assert refused.value.context == {"invoice_id": invoice_id, "field": "written_at"}
         assert isinstance(refused.value.__cause__, ValidationError)
 
 
