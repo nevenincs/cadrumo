@@ -316,6 +316,11 @@ export type ProfileRecordReductionYear = {
  * An explicit decimal discriminator preserves a fact's scalar type.
  */
 export type PublicDecimal = {
+  /**
+   * Decimal text: an optional '-', digits and an optional '.' with fraction
+   * digits, such as '825.62' or '0.25'; no thousands separator, comma, '+' or
+   * spaces. The text is kept as written.
+   */
   decimal: string;
 };
 
