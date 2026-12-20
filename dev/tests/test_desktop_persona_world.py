@@ -11,6 +11,7 @@ from uuid import UUID
 import pytest
 
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.custody.tests.portable_password_custody import portable_password_custody
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.adapters.persistence.storage.tests.profile_session_setup import reset_test_profile_session
@@ -21,9 +22,9 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_targets import casillas_by_binding
 from cadrumo.domain.transactions.enums import BusinessClassification
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.user_profile.values import ProfileSetupState
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
-from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.entrypoints.tests.persona_world import PERSONA_PROFILE_CREDENTIAL, year_envelope
 
 from .. import desktop_persona_world
@@ -181,8 +182,7 @@ def _stored_movements(storage_root: Path, profile_id: str) -> dict[str, Business
                 passphrase_callback=lambda: PERSONA_PROFILE_CREDENTIAL,
                 profile_decode_context=operation.profile_decode_context(),
             )
-            ports = compose_ledger_action_ports(bucket_id=profile_id, operation=operation)
-            stored = ports.transaction_repository.load(operation=operation)
+            stored = every_transaction(TransactionCatalogueRepository(bucket_id=profile_id), operation=operation)
         finally:
             close_active_bucket_session()
             reset_test_profile_session()

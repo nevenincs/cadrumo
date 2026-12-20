@@ -134,16 +134,6 @@ typed enum, a strict model, or an explicit check. This one was the exception.
 """
 
 
-def _discapacidad_grade(
-    value: int | None,
-    *,
-    authority: GovernedFactSource,
-) -> int | None:
-    if value is None or value not in accepted_descendant_disability_grades(authority=authority):
-        return None
-    return value
-
-
 def descendant_facts_from_list(
     descendientes: Sequence[DescendantInfo],
     *,
@@ -468,7 +458,7 @@ def _stored_civil_fields(
         "inscripcion_registro_civil_date": _stored_optional_date(inscripcion_raw),
         "acogimiento_resolucion_date": _stored_optional_date(acogimiento_raw),
         "death_date": _stored_optional_date(fallecimiento_raw),
-        "discapacidad_grado": _discapacidad_grade(disc_val, authority=authority),
+        "discapacidad_grado": disc_val,
     }
 
 
@@ -939,7 +929,7 @@ def _flag_civil_fields(
         "death_date": _flag_date(fallecimiento_raw, key="FALLECIMIENTO")
         if (fallecimiento_raw is not None and fallecimiento_raw)
         else None,
-        "discapacidad_grado": _discapacidad_grade(discapacidad_grado, authority=authority),
+        "discapacidad_grado": discapacidad_grado,
     }
 
 

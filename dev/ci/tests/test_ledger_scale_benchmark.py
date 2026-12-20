@@ -123,6 +123,7 @@ from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.transactions.enums import (
     TransactionDirection,
 )
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.domain.user_profile.values import UserProfileFact
@@ -395,8 +396,9 @@ def scale_bucket(authority_operation: PinnedAuthorityOperation) -> Iterator[Secu
 
 def test_scale_fixture_seeds_the_documented_volume(scale_bucket: SecureObjectRepository) -> None:
     """Sanity check: the seeded ledger really holds 30k rows across 10 years."""
-    catalogue = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket).load(
-        operation=pinned_operation_for_tests()
+    catalogue = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket),
+        operation=pinned_operation_for_tests(),
     )
     assert len(catalogue) == _TOTAL_TRANSACTIONS, (
         f"expected {_TOTAL_TRANSACTIONS} seeded transactions, found {len(catalogue)}"
@@ -419,7 +421,7 @@ def test_ledger_read_reports_full_catalogue_latency(scale_bucket: SecureObjectRe
     samples: list[float] = []
     for _ in range(_DIAGNOSTIC_SAMPLE_COUNT):
         started = time.perf_counter()
-        catalogue = repo.load(operation=pinned_operation_for_tests())
+        catalogue = every_transaction(repo, operation=pinned_operation_for_tests())
         samples.append(time.perf_counter() - started)
         assert len(catalogue) == _TOTAL_TRANSACTIONS
 
@@ -496,7 +498,7 @@ def test_single_transaction_save_reports_write_path_latency(
     encrypted SQLite bucket.
     """
     repo = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket)
-    original_catalogue = repo.load(operation=authority_operation)
+    original_catalogue = every_transaction(repo, operation=authority_operation)
     target_id = min(original_catalogue.transactions)
     target = original_catalogue.transactions[target_id]
     target_filing_date = target.raw.value_date or target.raw.booked_date
@@ -645,7 +647,7 @@ def quarterly_iva_samples(
                 wall_started = time.perf_counter()
                 cpu_started = time.process_time()
                 full_scan_result = aggregate_iva_ledger_observations(
-                    tx_repo.load(operation=authority_operation), period=period
+                    every_transaction(tx_repo, operation=authority_operation), period=period
                 )
                 full_scan_cpu.append(time.process_time() - cpu_started)
                 full_scan_wall.append(time.perf_counter() - wall_started)
@@ -806,7 +808,6 @@ def test_modelo_130_calculate_p95_cpu_within_budget_and_full_scan_control(
     holds the full 30k-row / 10-year scale this benchmark reads over.
     """
     ports = build_calculation_action_ports(bucket_id=_BUCKET_ID, operation=authority_operation)
-    tx_repo = ports.transaction_repository
 
     quarters = ("1T", "2T", "3T", "4T")
     wall_samples: list[float] = []
@@ -881,7 +882,9 @@ def test_modelo_130_calculate_p95_cpu_within_budget_and_full_scan_control(
     # draft anchor: decrypting/validating all 30k rows must still break the
     # accepted CPU ceiling, or this gate no longer detects that regression.
     full_scan_cpu_started = time.process_time()
-    full_scan_catalogue = tx_repo.load(operation=authority_operation)
+    full_scan_catalogue = every_transaction(
+        TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=scale_bucket), operation=authority_operation
+    )
     full_scan_cpu = time.process_time() - full_scan_cpu_started
     assert len(full_scan_catalogue.transactions) == _TOTAL_TRANSACTIONS
     print(

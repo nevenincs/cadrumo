@@ -1009,7 +1009,11 @@ def _assemble_operator_state_projection(
     active_profile = build_active_profile(profile_health)
 
     if has_active_profile and include_pending_obligations:
-        profile_at = cache(lambda day: _taxpayer_profile_from_state(resolved_state, operation=operation, as_of=day))
+
+        @cache
+        def profile_at(day: date) -> TaxpayerProfile:
+            return _taxpayer_profile_from_state(resolved_state, operation=operation, as_of=day)
+
         pending_obligations = build_pending_obligations(
             _taxpayer_profile_from_state(resolved_state, operation=operation),
             today=reference_today,

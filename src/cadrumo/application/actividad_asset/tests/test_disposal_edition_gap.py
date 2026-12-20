@@ -14,14 +14,12 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.actividad_asset.activity_asset_read_models import ActivityAssetClaimState
-from cadrumo.application.actividad_asset.disposal_calculation import (
-    ActivityAssetDisposalBounds,
-    project_disposal_calculation,
-)
+from cadrumo.application.actividad_asset.disposal_calculation import project_disposal_calculation
 from cadrumo.application.actividad_asset.operations import (
     ActivityAssetOperations,
     ActivityAssetRegisterAuthority,
 )
+from cadrumo.domain.calculations.registry.actividad_asset_bindings import ActivityAssetDisposalBounds
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.renta.actividad_asset.disposal import (

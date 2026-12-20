@@ -97,7 +97,9 @@ def test_transaction_repository_default_uses_runtime_created_bucket_store(
         )
         TransactionCatalogueRepository(bucket_id=bucket_id).save(original, operation=governed_fact_scope)
 
-        loaded = TransactionCatalogueRepository(bucket_id=bucket_id).load(operation=governed_fact_scope)
+        loaded = TransactionCatalogueRepository(bucket_id=bucket_id).load_by_ids(
+            original.transactions, operation=governed_fact_scope
+        )
 
     assert loaded == original
     assert bucket_paths(tmp_path / "cadrumo-storage", bucket_id).database_file.is_file()

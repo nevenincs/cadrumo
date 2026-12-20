@@ -146,6 +146,7 @@ from cadrumo.domain.transactions.enums import (
     TransactionDirection,
     TransactionLifecycleState,
 )
+from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
@@ -870,8 +871,8 @@ def world() -> Iterator[LedgerTuiWorld]:
 
 def test_seeded_profile_holds_the_documented_volume(world: LedgerTuiWorld) -> None:
     """The ledger really holds 30,000 seeded rows over ten years plus the selected entry."""
-    catalogue = TransactionCatalogueRepository(bucket_id=str(world.profile_id)).load(
-        operation=pinned_operation_for_tests()
+    catalogue = every_transaction(
+        TransactionCatalogueRepository(bucket_id=str(world.profile_id)), operation=pinned_operation_for_tests()
     )
     assert len(catalogue) == _TOTAL_TRANSACTIONS + 1
     years = {transaction.raw.booked_date.year for transaction in catalogue.values()}

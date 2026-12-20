@@ -922,9 +922,8 @@ def read_rows_touching_window(
     days = sorted(day for day, count in left_out.items() if count > 0)
     if not days:
         return kept, None
-    return kept, OutOfWindowTransactionSummary(
-        count=sum(left_out[day] for day in days), min_filing_date=days[0], max_filing_date=days[-1]
-    )
+    count: int = sum(left_out[day] for day in days)
+    return kept, OutOfWindowTransactionSummary(count=count, min_filing_date=days[0], max_filing_date=days[-1])
 
 
 def criterion_dependent_invoices(

@@ -322,5 +322,7 @@ def test_link_bidirectional_updates_both_catalogues(governed_fact_scope: PinnedA
     assert updated_transaction.invoice_id == invoice.invoice_id
 
     # Catalogues persisted in the secure backend agree with the returned values.
-    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=governed_fact_scope)
+    reloaded = TransactionCatalogueRepository(bucket_id=_BUCKET_ID).load_by_ids(
+        (transaction.transaction_id,), operation=governed_fact_scope
+    )
     assert reloaded.get(transaction.transaction_id) == updated_transaction

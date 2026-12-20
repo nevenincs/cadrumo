@@ -305,7 +305,7 @@ class _LedgerRowBatchExecutor:
     """Run one batch form under exact-profile commit custody."""
 
     _operation_id: LedgerRowBatchOperationId
-    _request_type: type[LedgerExcludeBatchRequest] | type[LedgerLinkBatchRequest] | type[LedgerAttachBatchRequest]
+    request_type: type[LedgerExcludeBatchRequest] | type[LedgerLinkBatchRequest] | type[LedgerAttachBatchRequest]
 
     def __init__(
         self,
@@ -320,7 +320,7 @@ class _LedgerRowBatchExecutor:
     async def execute(self, request: OperationRequest[BaseModel], context: OperationExecutorContext) -> str:
         """Answer every row and publish the per-row result."""
         payload = request.payload
-        if request.definition_id != self._operation_id or not isinstance(payload, self._request_type):
+        if request.definition_id != self._operation_id or not isinstance(payload, self.request_type):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_operation_profile(request, context, payload.profile_id)
         await context.events.phase(self._operation_id)
@@ -361,21 +361,21 @@ class LedgerExcludeBatchExecutor(_LedgerRowBatchExecutor):
     """Execute ``ledger.exclude.batch``."""
 
     _operation_id = LEDGER_EXCLUDE_BATCH_OPERATION_DEFINITION_ID
-    _request_type = LedgerExcludeBatchRequest
+    request_type = LedgerExcludeBatchRequest
 
 
 class LedgerLinkBatchExecutor(_LedgerRowBatchExecutor):
     """Execute ``ledger.link.batch``."""
 
     _operation_id = LEDGER_LINK_BATCH_OPERATION_DEFINITION_ID
-    _request_type = LedgerLinkBatchRequest
+    request_type = LedgerLinkBatchRequest
 
 
 class LedgerAttachBatchExecutor(_LedgerRowBatchExecutor):
     """Execute ``ledger.attach.batch``."""
 
     _operation_id = LEDGER_ATTACH_BATCH_OPERATION_DEFINITION_ID
-    _request_type = LedgerAttachBatchRequest
+    request_type = LedgerAttachBatchRequest
 
 
 _EXECUTORS: dict[LedgerRowBatchOperationId, type[_LedgerRowBatchExecutor]] = {
@@ -416,7 +416,7 @@ def build_ledger_row_batch_definition(
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
-        request_type=executor_type._request_type,
+        request_type=executor_type.request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=LedgerRowBatchExecutionResult,
         executor_type=executor_type,
@@ -428,7 +428,7 @@ def build_ledger_row_batch_definition(
 def _access_resolver(
     operation_id: LedgerRowBatchOperationId,
 ) -> Callable[[OperationRequest[BaseModel], OperationAccessContext], ResolvedOperationAccess]:
-    request_type = _EXECUTORS[operation_id]._request_type
+    request_type = _EXECUTORS[operation_id].request_type
 
     def resolve(request: OperationRequest[BaseModel], context: OperationAccessContext, /) -> ResolvedOperationAccess:
         return resolve_ledger_request_commit_access(

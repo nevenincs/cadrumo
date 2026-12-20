@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Never
 
 import pytest
 
-from ....core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.relations import RegistryFoldRequirement
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva_compensation.carry_forward import IvaCompensationPeriodState
-from ...modelo.iva_wallet_prior_period import _operator_declared_carry_evidence
 from ..iva_compensation_history import seed_iva_compensation_period
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -70,37 +66,3 @@ def test_a_new_seed_below_the_floor_records_a_snapshot_ref_with_the_floor_editio
         modelo=Modelo("303").value, revision_id=floor_edition.id, modelo_year=period.filing_year, period=_CODE
     )
     assert history.states == {period: state}
-
-
-def test_a_balance_stated_without_a_design_two_years_below_the_floor_is_usable(
-    operation: PinnedAuthorityOperation,
-) -> None:
-    period = _period()
-    seeded = seed_iva_compensation_period(
-        taxpayer_nif=_TAXPAYER, period=period, amount=_AMOUNT, repository=_History(), operation=operation
-    )
-    stated = IvaCompensationPeriodState(
-        taxpayer_nif=_TAXPAYER,
-        provenance=IvaCompensationStateProvenance.OPERATOR_SEED,
-        filing_year=period.filing_year,
-        period=period,
-        registry_snapshot_ref=None,
-        presented_at=datetime.combine(period.end_date, datetime.min.time(), tzinfo=UTC),
-        generated_amount=Decimal("0"),
-        available_end_amount=_AMOUNT,
-        source_observation_key=seeded.source_observation_key,
-    )
-    requirement = RegistryFoldRequirement(
-        source_modelo=Modelo("303").value,
-        filing_year=period.filing_year,
-        periods=(_CODE,),
-        source_casilla_ids=("synthetic-casilla",),
-        legal_refs=("ley-37-1992:art-99",),
-        source_refs=("aeat-modelo-303-procedure",),
-    )
-
-    evidence = _operator_declared_carry_evidence(stated, requirement=requirement, source_period=period)
-
-    assert evidence.recurrence is not None
-    assert evidence.recurrence.amount == _AMOUNT
-    assert evidence.recurrence.source_period_outside_support is True

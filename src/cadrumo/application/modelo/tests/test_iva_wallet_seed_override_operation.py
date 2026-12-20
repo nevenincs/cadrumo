@@ -20,10 +20,10 @@ from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationDecisi
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 
+from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.hashing import sha256_hex
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.access_resolution import OperationAccessContext
 from ...operations.capabilities import OperationRequestStoragePolicy, OperationSensitiveInputPolicy

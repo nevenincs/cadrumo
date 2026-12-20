@@ -47,7 +47,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.user_profile.plantilla_media import PlantillaMediaState, PlantillaMediaYear
 from cadrumo.domain.user_profile.values import UserProfileRecord
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
-from cadrumo.entrypoints.ledger_action_composition import load_ledger_rows_for_rental_references
+from cadrumo.entrypoints.ledger_action_composition import open_ledger_link_reader
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
 from cadrumo.entrypoints.tests.persona_world import year_envelope
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
@@ -214,7 +214,7 @@ class ProfileReviewDoors:
             profile_decode_context=context,
             expected_revision=expected_revision,
             expected_content_digest=expected_content_digest,
-            rental_ledger_references=rental_ledger_references(load_ledger_rows_for_rental_references),
+            rental_ledger_references=rental_ledger_references(open_ledger_link_reader),
             authority=self.operation,
         )
         return self._project(applied.record)

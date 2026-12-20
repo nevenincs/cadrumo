@@ -17,7 +17,7 @@ from cadrumo_client.contracts.service_access import KeyVerification, KeyVerified
 from cadrumo_client.contracts.session_events import ConnectionEvent, SessionEvent
 from cadrumo_client.transport.framing import VerifiedConnection
 
-from ..http_door import KEY_IDLE_SECONDS, DoorKeys
+from ..http_door import KEY_IDLE_SECONDS, DoorKeys, DoorRefusal
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 
@@ -87,7 +87,7 @@ def _key() -> tuple[UUID, bytearray]:
 
 async def _admit(keys: DoorKeys, key_id: UUID, key: bytearray) -> None:
     binding = await keys._admitted(key_id, key)
-    assert binding is not None
+    assert not isinstance(binding, DoorRefusal)
     binding.lock.release()
 
 

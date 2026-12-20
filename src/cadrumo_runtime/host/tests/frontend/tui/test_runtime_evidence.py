@@ -437,6 +437,7 @@ async def test_runtime_evidence_add_preserves_caller_directory_and_source_proven
         assert str(tmp_path) not in repr(row)
     request = cast(LedgerEvidenceAddRequest, submissions[0]["payload"])
     assert request.source_path == source_path
+    assert request.source_directory is not None
     assert Path(request.source_directory) == tmp_path
     assert request.profile_id == _PROFILE_ID
     assert submissions[0]["expected_session_id"] == _SESSION_ID

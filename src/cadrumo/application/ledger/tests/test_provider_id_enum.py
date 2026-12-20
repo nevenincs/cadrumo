@@ -11,7 +11,7 @@ import pytest
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.errors import TransactionValidationError
 from ..actions_import import LedgerProviderID, resolve_financial_provider
-from ..import_ports import LedgerImportPorts
+from ..import_ports import LedgerImportPorts, LedgerImportRowFinding
 from ..protocols import FinancialProviderProtocol, ParsedLedgerRowProtocol, ProviderValidationProtocol
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -29,6 +29,10 @@ class _FinancialProviderFake(FinancialProviderProtocol):
     def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> ProviderValidationProtocol:
         del path, operation
         raise AssertionError("provider validation is outside this dispatch test")
+
+    @override
+    def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
+        raise AssertionError("provider ingestion is outside this dispatch test")
 
 
 _DEFAULT_PROVIDER = _FinancialProviderFake()

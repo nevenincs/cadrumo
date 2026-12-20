@@ -862,7 +862,7 @@ class ActivityAssetOperations:
         except RegistryError:
             return
         except ActividadAssetError as error:
-            refused = _CLASS_FIT_REFUSALS | (_CREATION_FACT_REFUSALS if creating else frozenset())
+            refused = _CLASS_FIT_REFUSALS | (_CREATION_FACT_REFUSALS if creating else frozenset[str]())
             if error.translated_message in refused:
                 raise
 

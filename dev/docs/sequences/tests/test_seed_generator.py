@@ -148,7 +148,9 @@ def test_an_accounts_region_registers_each_account_through_the_secret_channel_an
     for builder, account in zip(added, accounts, strict=True):
         assert account.iban not in builder.command_line
         assert builder.stdin is not None
-        assert OwnAccountAddSecrets.model_validate_json(builder.stdin).iban.get_secret_value() == account.iban
+        iban = OwnAccountAddSecrets.model_validate_json(builder.stdin).iban
+        assert iban is not None
+        assert iban.get_secret_value() == account.iban
     expected_roles = [
         (designation.role, designation.modelo) for account in accounts for designation in account.designations
     ]
