@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.categories.spending_category_catalogue import spending_category_tokens
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction
@@ -30,6 +31,8 @@ from ..batch_update_contracts import (
 from ..update_contracts import LedgerUpdatePatch
 from .bulk_classify_operation_support import PROFILE_ID, BulkClassifySubject
 from .test_classification_rule_plan import transaction
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -131,7 +134,7 @@ def test_a_batch_value_a_single_correction_refuses_is_refused_the_same_way(field
         LedgerBatchUpdateRow.model_validate(
             {
                 "transaction_id": "synthetic",
-                "expected_modified_at": "2024-04-14T09:30:00+00:00",
+                "expected_modified_at": f"{_HORIZON - 2}-04-14T09:30:00+00:00",
                 "properties": LedgerPropertySet.model_validate({"fields": (field,), field: value}),
             }
         )
@@ -145,7 +148,7 @@ def test_a_batch_takes_the_values_a_single_correction_takes(field: str, value: s
     row = LedgerBatchUpdateRow.model_validate(
         {
             "transaction_id": "synthetic",
-            "expected_modified_at": "2024-04-14T09:30:00+00:00",
+            "expected_modified_at": f"{_HORIZON - 2}-04-14T09:30:00+00:00",
             "properties": LedgerPropertySet.model_validate({"fields": (field,), field: value}),
         }
     )

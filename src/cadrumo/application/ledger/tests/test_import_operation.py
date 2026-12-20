@@ -31,6 +31,7 @@ from ....core.operations import (
 )
 from ....core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
@@ -75,6 +76,8 @@ from ..models import (
     LedgerSourceVerificationReport,
 )
 from .unused_repository_ports import ProfileOnlyCatalogueRepository, UnusedBucketEventRepository
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -529,7 +532,7 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
         revision=1,
         condition=OperationTerminalCondition.SUCCEEDED,
         effect=OperationEffect.NONE,
-        settled_at=datetime(2026, 11, 8, 12, 0, tzinfo=UTC),
+        settled_at=datetime(_HORIZON, 11, 8, 12, 0, tzinfo=UTC),
         result_ref="secure-result-reference",
     )
     return project_ledger_import_result(results[0], receipt)
@@ -756,7 +759,7 @@ def _refused_receipt(refusal_code: str) -> OperationTerminalReceipt:
         revision=1,
         condition=OperationTerminalCondition.REFUSED,
         effect=OperationEffect.NONE,
-        settled_at=datetime(2026, 11, 8, 12, 0, tzinfo=UTC),
+        settled_at=datetime(_HORIZON, 11, 8, 12, 0, tzinfo=UTC),
         refusal_ref=refusal_code,
         refusal_detail_ref="d" * 64,
     )

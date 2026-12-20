@@ -14,21 +14,22 @@ from .calendar_test_support import BUCKET_ID, PERIOD_2025_1T, external_evidence,
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-_AT = datetime(2025, 4, 15, 9, 0, tzinfo=UTC)
+_YEAR = PERIOD_2025_1T.filing_year
+_AT = datetime(_YEAR, 4, 15, 9, 0, tzinfo=UTC)
 _REVISION_ID = "discarded-filing"
 
 
 def _unit(*, discarded: bool) -> WorkUnit:
     return WorkUnit(
         work_unit_id=derive_work_unit_id(
-            bucket_id=BUCKET_ID, modelo="303", filing_year=2025, period=PERIOD_2025_1T, revision_id=_REVISION_ID
+            bucket_id=BUCKET_ID, modelo="303", filing_year=_YEAR, period=PERIOD_2025_1T, revision_id=_REVISION_ID
         ),
         bucket_id=BUCKET_ID,
         modelo=ModeloCode("303"),
-        filing_year=2025,
+        filing_year=_YEAR,
         period=PERIOD_2025_1T,
         revision_id=_REVISION_ID,
-        name="303-2025-1T",
+        name=f"303-{_YEAR}-1T",
         state=WorkUnitState.DESCARTADO if discarded else WorkUnitState.BORRADOR,
         discarded_at=_AT if discarded else None,
         discarded_by="operator" if discarded else None,

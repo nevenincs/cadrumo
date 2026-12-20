@@ -14,12 +14,15 @@ import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.models import Transaction
 from ..enums import PaymentStatus
 from ..linked_payment import linked_payment, payment_groups
 from ..models import Invoice
 from .payment_matching_support import build_invoice, build_movement
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -36,7 +39,7 @@ def _pinned() -> PinnedAuthorityOperation:
     return scoped
 
 
-def _issued(number: str, base: str, *linked: Transaction, issued: str = "2026-10-01") -> Invoice:
+def _issued(number: str, base: str, *linked: Transaction, issued: str = f"{_HORIZON}-10-01") -> Invoice:
     return build_invoice(
         number, kind="issued", base=base, issued=issued, linked=tuple(each.transaction_id for each in linked)
     )
@@ -53,7 +56,7 @@ def _in_gbp(name: str, amount: str, rate: str) -> Transaction:
         fx_rate=Decimal(rate),
         value_in_eur=(Decimal(amount) * Decimal(rate)).quantize(Decimal("0.01")),
         rate_source="ecb",
-        rate_date="2026-10-03",
+        rate_date=f"{_HORIZON}-10-03",
     )
     return Transaction.model_validate(stamped)
 
@@ -64,7 +67,7 @@ def _by_id(*movements: Transaction) -> dict[str, Transaction]:
 
 def test_one_payment_for_two_invoices_settles_each_whole_rather_than_exceeding_both() -> None:
     payment = _in("cobro-doble", "968.00")
-    older = _issued("SYN-1", "500.00", payment, issued="2026-09-01")
+    older = _issued("SYN-1", "500.00", payment, issued=f"{_HORIZON}-09-01")
     newer = _issued("SYN-2", "300.00", payment)
     sharing = {older.invoice_id: older, newer.invoice_id: newer}
 
@@ -78,7 +81,7 @@ def test_one_payment_for_two_invoices_settles_each_whole_rather_than_exceeding_b
 
 def test_a_shared_payment_a_cent_short_from_rounding_still_settles_every_invoice() -> None:
     payment = _in("cobro-redondeo", "967.99")
-    older = _issued("SYN-3", "500.00", payment, issued="2026-09-01")
+    older = _issued("SYN-3", "500.00", payment, issued=f"{_HORIZON}-09-01")
     newer = _issued("SYN-4", "300.00", payment)
     sharing = {older.invoice_id: older, newer.invoice_id: newer}
 
@@ -90,7 +93,7 @@ def test_a_shared_payment_a_cent_short_from_rounding_still_settles_every_invoice
 
 def test_a_shared_payment_short_of_both_pays_the_older_invoice_first() -> None:
     payment = _in("cobro-parcial", "700.00")
-    older = _issued("SYN-5", "500.00", payment, issued="2026-09-01")
+    older = _issued("SYN-5", "500.00", payment, issued=f"{_HORIZON}-09-01")
     newer = _issued("SYN-6", "300.00", payment)
     sharing = {older.invoice_id: older, newer.invoice_id: newer}
 
@@ -143,7 +146,7 @@ def test_a_receipt_in_pounds_without_a_euro_value_is_named_uncounted_for_its_cur
 def test_payment_groups_join_invoices_through_a_shared_movement_and_keep_others_apart() -> None:
     shared = _in("compartido", "968.00")
     alone = _in("propio", "1210.00")
-    older = _issued("SYN-11", "500.00", shared, issued="2026-09-01")
+    older = _issued("SYN-11", "500.00", shared, issued=f"{_HORIZON}-09-01")
     newer = _issued("SYN-12", "300.00", shared)
     separate = _issued("SYN-13", "1000.00", alone)
 

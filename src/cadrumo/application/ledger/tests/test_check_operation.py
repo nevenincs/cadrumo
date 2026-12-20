@@ -14,6 +14,7 @@ from ....core.invoice_link import LinkInconsistencyDirection
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.service import LinkInconsistency
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationRequest
@@ -34,6 +35,8 @@ from ..check_query import LedgerCheckV1
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..preflight import LedgerPreflightIssue, LedgerPreflightIssueReason
 from .profile_identity_operation_support import execution_context
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -84,7 +87,7 @@ def test_check_registers_strict_versioned_models_without_commit() -> None:
     assert LedgerCheckProjection.model_json_schema().get("additionalProperties") is False
 
 
-@pytest.mark.parametrize("period", [None, PublicPeriod.from_period(Period.from_year_and_code(2026, "1T"))])
+@pytest.mark.parametrize("period", [None, PublicPeriod.from_period(Period.from_year_and_code(_HORIZON, "1T"))])
 def test_check_access_is_whole_profile_even_with_period(period: PublicPeriod | None) -> None:
     registry, registration = _registry()
     resolved = resolve_operation_access(
@@ -119,7 +122,7 @@ def test_check_access_refuses_wrong_subject() -> None:
 
 
 def test_encrypted_projection_roundtrips_global_link_with_selected_period() -> None:
-    period = PublicPeriod.from_period(Period.from_year_and_code(2026, "1T"))
+    period = PublicPeriod.from_period(Period.from_year_and_code(_HORIZON, "1T"))
     link = LinkInconsistency(
         invoice_id="missing-invoice",
         transaction_id="a" * 64,
@@ -163,7 +166,7 @@ def test_issue_wire_refuses_overlong_prose_without_elision() -> None:
 
 
 def test_a_check_names_one_period_or_every_period_not_both() -> None:
-    period = PublicPeriod.from_period(Period.from_year_and_code(2026, "1T"))
+    period = PublicPeriod.from_period(Period.from_year_and_code(_HORIZON, "1T"))
     with pytest.raises(ValueError, match="one period or asks for every period"):
         LedgerCheckRequest(profile_id=_PROFILE, period=period, every_period=True)
 

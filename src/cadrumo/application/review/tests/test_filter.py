@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...transactions.diagnostics import LedgerImportDiagnosticKind
@@ -23,6 +24,8 @@ from ..filter import (
     parse_filter_clause,
     parse_filter_clauses,
 )
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -96,7 +99,7 @@ def test_ledger_spec_parses_supported_fields_together() -> None:
         [
             "status=pending",
             "period=1T",
-            "year=2026",
+            f"year={_HORIZON}",
             "issue=gap",
             "import=import_003",
             "direction=outgoing",
@@ -104,7 +107,7 @@ def test_ledger_spec_parses_supported_fields_together() -> None:
         ],
     )
     assert spec.status is LedgerReviewStatus.PENDING
-    assert spec.period == Period.from_year_and_code(2026, "1T")
+    assert spec.period == Period.from_year_and_code(_HORIZON, "1T")
     assert spec.issue is LedgerImportDiagnosticKind.GAP
     assert spec.import_id == "import_003"
     assert spec.direction is TransactionDirection.OUTGOING
@@ -120,7 +123,7 @@ def test_ledger_spec_parses_supported_fields_together() -> None:
     ]
 
 
-@pytest.mark.parametrize("clauses", (["period=1T"], ["year=2026"]))
+@pytest.mark.parametrize("clauses", (["period=1T"], [f"year={_HORIZON}"]))
 def test_ledger_spec_requires_period_and_year_pairing(clauses: list[str]) -> None:
     """A bare ``period=`` token with no ``year=`` clause refuses (the pair travels together)."""
     with pytest.raises(FilterParseError):
@@ -130,7 +133,7 @@ def test_ledger_spec_requires_period_and_year_pairing(clauses: list[str]) -> Non
 @pytest.mark.parametrize("period_code", ("Q1", "quarter-1", "1P", "not-a-period"))
 def test_ledger_spec_rejects_non_filterable_period_values(period_code: str) -> None:
     with pytest.raises(FilterParseError) as exc:
-        LedgerReviewFilterSpec.from_strings([f"period={period_code}", "year=2026"])
+        LedgerReviewFilterSpec.from_strings([f"period={period_code}", f"year={_HORIZON}"])
 
     assert exc.value.reason == "invalid-value-ledger-period"
     assert exc.value.safe_token == f"period={_REDACTED}"
@@ -301,7 +304,7 @@ def test_ledger_spec_is_frozen() -> None:
 
     spec = LedgerReviewFilterSpec.from_strings([])
     with pytest.raises(ValidationError, match=r"frozen|Instance is frozen"):
-        spec.period = Period.from_year_and_code(2026, "1T")
+        spec.period = Period.from_year_and_code(_HORIZON, "1T")
 
 
 def test_specs_reject_inconsistent_construction() -> None:
@@ -318,12 +321,12 @@ def test_specs_reject_inconsistent_construction() -> None:
     with pytest.raises(ValueError, match=r"clauses|status|inconsistent"):
         DeclaracionReviewFilterSpec(clauses=(), status=DeclaracionReviewStatus.PENDING)
 
-    clauses = parse_filter_clauses(["period=2T", "year=2026"])
+    clauses = parse_filter_clauses(["period=2T", f"year={_HORIZON}"])
 
     with pytest.raises(ValueError, match=r"clauses\[period/year\] / period field disagree"):
         LedgerReviewFilterSpec(
             clauses=clauses,
-            period=Period.from_year_and_code(2026, "1T"),
+            period=Period.from_year_and_code(_HORIZON, "1T"),
         )
 
 
@@ -366,8 +369,8 @@ def _ledger_refusal(filters: tuple[str, ...]) -> str:
             ("foo", "secret-value"),
         ),
         (("status=pending", "status=reviewed"), ("clause 2", "repeats key status"), ()),
-        (("year=2024",), ("together",), ("2024",)),
-        (("year=2024", "period=9T"), ("clause 2", "key period takes 1T-4T, 0A or 01-12"), ("9T",)),
+        ((f"year={_HORIZON - 2}",), ("together",), (str(_HORIZON - 2),)),
+        ((f"year={_HORIZON - 2}", "period=9T"), ("clause 2", "key period takes 1T-4T, 0A or 01-12"), ("9T",)),
         (("year=20x4", "period=1T"), ("clause 1", "key year takes a four-digit filing year"), ("20x4",)),
         (
             ("account=ES0000000000",),

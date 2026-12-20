@@ -11,12 +11,15 @@ from typing import Final, cast
 
 import pytest
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...iva.schema import InvoiceKind
 from ..duplicates import LikelyDuplicate, invoice_with_same_issuer_number, likely_duplicate_invoice
 from ..models import Invoice
 from .duplicate_recording_support import recorded_duplicate_answer, stored_invoice
 from .payment_matching_support import build_invoice
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -65,7 +68,7 @@ def _party_day_total_check(invoice_number: str | None) -> LikelyDuplicate | None
             "kind": "received",
             "invoice_number": "X-1",
             "counterparty_tax_id": "B00015016",
-            "issued_at": "2026-02-01",
+            "issued_at": f"{_HORIZON}-02-01",
             "grand_total": "121.00",
         }
     )
@@ -74,7 +77,7 @@ def _party_day_total_check(invoice_number: str | None) -> LikelyDuplicate | None
         kind=InvoiceKind.RECEIVED,
         invoice_number=invoice_number,
         counterparty_tax_id="b-00015016",
-        invoice_date=date(2026, 2, 1),
+        invoice_date=date(_HORIZON, 2, 1),
         grand_total=Decimal("121"),
     )
 
@@ -113,7 +116,7 @@ def _issuer_check(
 
 
 def test_a_number_the_issuer_used_is_found_whatever_the_currency_case_or_punctuation() -> None:
-    stored = build_invoice("N-1", currency="USD", issued="2026-01-05")
+    stored = build_invoice("N-1", currency="USD", issued=f"{_HORIZON}-01-05")
 
     assert _issuer_check(stored, number="n 1") is stored
 

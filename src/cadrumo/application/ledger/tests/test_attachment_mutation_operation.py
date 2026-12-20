@@ -42,16 +42,19 @@ from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.attachments.errors import AttachmentNotFoundError
 from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.errors import TransactionAttachmentLinkedElsewhereError, TransactionValidationError
 from .transaction_projection_support import ledger_transaction_projection
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _TRANSACTION_ID = "a" * 64
 _ATTACHMENT_ID = "b" * 64
-_AT = datetime(2026, 5, 8, 10, 15, tzinfo=UTC)
+_AT = datetime(_HORIZON, 5, 8, 10, 15, tzinfo=UTC)
 
 
 def _projection(
@@ -64,8 +67,8 @@ def _projection(
         operation_id=operation_id,
         transaction=ledger_transaction_projection(
             transaction_id=_TRANSACTION_ID,
-            date="2026-05-08",
-            booked_date="2026-05-08",
+            date=f"{_HORIZON}-05-08",
+            booked_date=f"{_HORIZON}-05-08",
             amount="1.00",
             direction="outgoing",
             counterparty="Supplier SL",
@@ -298,7 +301,7 @@ async def test_attach_of_a_document_the_ledger_cannot_take_is_refused_in_the_wor
         verify_evidence_references(
             ManualLedgerTransactionCommand(
                 bucket_id=str(_PROFILE),
-                booked_date=date(2026, 5, 8),
+                booked_date=date(_HORIZON, 5, 8),
                 amount=Decimal("1.00"),
                 direction=TransactionDirection.OUTGOING,
                 description="Invoice payment",

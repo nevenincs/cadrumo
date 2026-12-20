@@ -37,6 +37,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import (
     BUCKET_ID,
@@ -45,6 +46,8 @@ from .ledger_action_persistence_support import (
     purchase_invoice,
     repositories,
 )
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -74,7 +77,7 @@ def _import_rows(
     transaction_repository, event_repository = repositories(secure_objects)
     statement = tmp_path / "rows.csv"
     lines = ["Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID"]
-    lines.extend(f"2026-04-15,Vendor {i},Reference {i},-{i + 1}.00,EUR,row-batch-{i:05d}" for i in range(count))
+    lines.extend(f"{_HORIZON}-04-15,Vendor {i},Reference {i},-{i + 1}.00,EUR,row-batch-{i:05d}" for i in range(count))
     statement.write_text("\n".join(lines) + "\n", encoding="utf-8")
     import_ledger_source(
         LedgerSourceImportCommand(bucket_id=BUCKET_ID, path=statement, provider="csv", actor="operator-A"),
@@ -103,7 +106,7 @@ def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
     secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     seen = _import_rows(secure_objects, tmp_path, 4, operation=operation)
-    stale = {**seen[1], "expected_modified_at": datetime(2020, 1, 1, tzinfo=UTC).isoformat()}
+    stale = {**seen[1], "expected_modified_at": datetime(_HORIZON - 6, 1, 1, tzinfo=UTC).isoformat()}
     persist_verified_revision_citing_transaction(
         secure_objects, transaction_id=seen[2]["transaction_id"], operation=operation
     )
@@ -197,7 +200,7 @@ def _attachment(ports: LedgerActionPorts, index: int) -> str:
             source=AttachmentSource.INLINE,
             source_reference=f"row-batch-test-{index}",
             mime_type="application/pdf",
-            captured_at=datetime(2026, 5, 4, 9, 0, tzinfo=UTC),
+            captured_at=datetime(_HORIZON, 5, 4, 9, 0, tzinfo=UTC),
             bucket_id=BUCKET_ID,
             captured_by="operator-A",
             source_command="row batch test seed",

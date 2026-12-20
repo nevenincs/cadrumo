@@ -23,6 +23,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.errors import InvoiceValidationError
 from .....domain.invoices.models import load_invoice_json
@@ -36,6 +37,8 @@ from ...storage.tests.secure_sql import (
     mutate_encrypted_secure_object_json,
 )
 from ..invoices import InvoiceCatalogueRepository, invoice_object_key
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -108,7 +111,7 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
+        original = _catalogue([seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",)))], authority=operation)
         repo.save(original, operation=operation)
         (invoice_id,) = original.invoices
 
@@ -154,8 +157,8 @@ def test_a_stored_row_that_fails_to_decode_is_named_by_its_invoice_id(
         repo = InvoiceCatalogueRepository()
         catalogue = _catalogue(
             [
-                seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
-                seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(2, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
             ],
             authority=operation,
         )
@@ -178,7 +181,7 @@ def test_a_stored_row_whose_envelope_fails_an_authenticated_read_is_named_by_its
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
+        original = _catalogue([seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",)))], authority=operation)
         repo.save(original, operation=operation)
         (invoice_id,) = original.invoices
 
@@ -201,8 +204,8 @@ def test_a_stored_row_that_fails_validation_on_an_authenticated_read_is_named_by
         repo = InvoiceCatalogueRepository()
         catalogue = _catalogue(
             [
-                seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
-                seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(2, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
             ],
             authority=operation,
         )
@@ -226,14 +229,14 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
     """Dated registry rules stay on the authenticated read; only the returned invoice is checked."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        stale = seed_payload(SeedCase(1, date(2024, 11, 15), ("RATE_2",)))
-        fine = seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",)))
+        stale = seed_payload(SeedCase(1, date(_HORIZON - 2, 11, 15), ("RATE_2",)))
+        fine = seed_payload(SeedCase(2, date(_HORIZON - 1, 7, 7), ("RATE_21",)))
         catalogue = _catalogue([stale, fine], authority=operation)
         repo.save(catalogue, operation=operation)
         stale_id, fine_id = catalogue.invoices
 
         def move_out_of_window(envelope: dict[str, Any]) -> None:
-            envelope["payload"]["issued_at"] = "2025-02-03"
+            envelope["payload"]["issued_at"] = f"{_HORIZON - 1}-02-03"
 
         _mutate_stored(profile, stale_id, move_out_of_window)
         trusted = repo.load_authenticated(operation=operation)
@@ -255,7 +258,7 @@ def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_
     """A catalogue not written under the current schema is never handed to the trusted decode."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
+        original = _catalogue([seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",)))], authority=operation)
         repo.save(original, operation=operation)
         (invoice_id,) = original.invoices
 
@@ -279,8 +282,8 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
         repo = InvoiceCatalogueRepository()
         catalogue = _catalogue(
             [
-                seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
-                seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(1, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
+                seed_payload(SeedCase(2, date(_HORIZON - 1, 7, 7), ("RATE_21",))),
             ],
             authority=operation,
             bucket_id=profile.bucket_id,

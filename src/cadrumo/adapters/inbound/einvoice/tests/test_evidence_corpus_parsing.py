@@ -31,6 +31,9 @@ from cadrumo.tests.fixtures.provenance import (
 )
 
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
 
@@ -273,7 +276,7 @@ def test_the_cii_specimen_reads_to_its_own_printed_values(operation: PinnedAutho
     # The reader carries the code the record states; the category it names is
     # the application's registry resolution, on the issue date read beside it.
     assert parsed.iva_category_code == "G"
-    assert parsed.issued_on == date(2024, 12, 3)
+    assert parsed.issued_on == date(_HORIZON - 2, 12, 3)
     assert parsed.regime_legend == "Exportacion exenta - art. 21 LIVA"
 
 
@@ -296,7 +299,7 @@ def test_the_ubl_reader_carries_the_stated_category_code_and_issue_date(operatio
     parsed = parse_einvoice_document(_read("en16931_ubl_reverse_charge_invoice.xml"), authority=operation)
 
     assert parsed.iva_category_code == "AE"
-    assert parsed.issued_on == date(2024, 11, 18)
+    assert parsed.issued_on == date(_HORIZON - 2, 11, 18)
 
 
 def test_the_ubl_fixture_parses_both_rates_and_selects_the_iva_identifier(operation: PinnedAuthorityOperation) -> None:

@@ -20,12 +20,15 @@ from ....domain.calculations.registry.schema_exports import (
     FilingEnvelopePrefixFieldDeclaration,
     FilingEnvelopePrefixRole,
 )
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .. import export as export_module
 from ..export import export_draft, render_filing_envelope
 from ..export_envelope import FilingEnvelopeOccurrence, FilingEnvelopeRenderRequest, FilingEnvelopeRenderResult
 from ..export_producer import SHARED_SNAPSHOT_PRODUCER_KEYS
 from ..producer_ownership import filing_producer_ownership
 from ..record_field_renderer import COMPUTED_VALUE_PRODUCERS, DRAFT_VALUE_PRODUCERS
+
+_HORIZON = filing_year_envelope().horizon
 
 modelo_export_module = import_module("...modelo.export", package=__package__)
 
@@ -93,7 +96,7 @@ _M303_PREFIX_ROLES: tuple[FilingEnvelopePrefixRole, ...] = (
 
 def _m303_envelope_definition() -> FilingEnvelopeDefinition:
     return FilingEnvelopeDefinition(
-        source_ref="aeat-dr-303-2023",
+        source_ref=f"aeat-dr-303-{_HORIZON - 3}",
         source_sha256="a" * 64,
         record_identity="DP30300",
         prefix_extent=328,
@@ -131,7 +134,7 @@ def test_filing_envelope_defining_module_exposes_one_closed_request() -> None:
 
 @pytest.mark.usefixtures("operation")
 def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() -> None:
-    period = Period.from_year_and_code(2023, "4T")
+    period = Period.from_year_and_code(_HORIZON - 3, "4T")
     envelope = _m303_envelope_definition()
     occurrence = FilingEnvelopeOccurrence(
         record_id="m303-declaration",
@@ -140,12 +143,12 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
         payload_sha256=sha256(b"body").hexdigest(),
     )
     prefix = b" " * 328
-    closer = b"</T303020234T0000>"
+    closer = f"</T3030{_HORIZON - 3}4T0000>".encode()
     payload = prefix + occurrence.payload + closer
     result = FilingEnvelopeRenderResult(
         draft_id="draft-303",
-        revision_id="2023",
-        layout_id="generated-modelo-303-2023-fichero",
+        revision_id=str(_HORIZON - 3),
+        layout_id=f"generated-modelo-303-{_HORIZON - 3}-fichero",
         modelo=Modelo("303"),
         period=period,
         envelope=envelope,
@@ -162,8 +165,8 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
     zero_payload = prefix + closer
     zero_result = FilingEnvelopeRenderResult(
         draft_id="draft-303",
-        revision_id="2023",
-        layout_id="generated-modelo-303-2023-fichero",
+        revision_id=str(_HORIZON - 3),
+        layout_id=f"generated-modelo-303-{_HORIZON - 3}-fichero",
         modelo=Modelo("303"),
         period=period,
         envelope=envelope,
@@ -183,8 +186,8 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
     many_payload = prefix + occurrence.payload + second_occurrence.payload + closer
     many_result = FilingEnvelopeRenderResult(
         draft_id="draft-303",
-        revision_id="2023",
-        layout_id="generated-modelo-303-2023-fichero",
+        revision_id=str(_HORIZON - 3),
+        layout_id=f"generated-modelo-303-{_HORIZON - 3}-fichero",
         modelo=Modelo("303"),
         period=period,
         envelope=envelope,
@@ -209,8 +212,8 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
     with pytest.raises(ValueError, match="contiguous"):
         FilingEnvelopeRenderResult(
             draft_id="draft-303",
-            revision_id="2023",
-            layout_id="generated-modelo-303-2023-fichero",
+            revision_id=str(_HORIZON - 3),
+            layout_id=f"generated-modelo-303-{_HORIZON - 3}-fichero",
             modelo=Modelo("303"),
             period=period,
             envelope=envelope,
@@ -226,19 +229,19 @@ def test_m303_envelope_occurrence_and_result_validate_emitted_byte_evidence() ->
 def test_m303_envelope_result_closer_is_validated_against_the_pinned_authority(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    period = Period.from_year_and_code(2023, "4T")
+    period = Period.from_year_and_code(_HORIZON - 3, "4T")
     prefix = b" " * 328
-    payload = prefix + b"</T303020231T0000>"
+    payload = prefix + f"</T3030{_HORIZON - 3}1T0000>".encode()
     foreign_closer = FilingEnvelopeRenderResult(
         draft_id="draft-303",
-        revision_id="2023",
-        layout_id="generated-modelo-303-2023-fichero",
+        revision_id=str(_HORIZON - 3),
+        layout_id=f"generated-modelo-303-{_HORIZON - 3}-fichero",
         modelo=Modelo("303"),
         period=period,
         envelope=_m303_envelope_definition(),
         occurrences=(),
         prefix=prefix,
-        closer=b"</T303020231T0000>",
+        closer=f"</T3030{_HORIZON - 3}1T0000>".encode(),
         payload=payload,
         payload_sha256=sha256(payload).hexdigest(),
         total_length=len(payload),

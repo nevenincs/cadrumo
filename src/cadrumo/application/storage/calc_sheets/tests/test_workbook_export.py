@@ -18,6 +18,7 @@ from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.ids import ModeloId
 from .....domain.calculations.registry.schema import RegistrySnapshot
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..engine import build_export_plan
 from ..human_workbook import human_workbook
 from ..records import AnySheetExportPlan, SheetExportMetadata, TabName
@@ -27,6 +28,8 @@ from ..workbook_export import (
     export_modelo_workbook,
     resolve_published_snapshot,
 )
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -45,7 +48,7 @@ class _RecordingMaterializer:
 
 
 def _m303_snapshot(operation: PinnedAuthorityOperation) -> RegistrySnapshot:
-    return resolve_published_snapshot("303", Period.from_year_and_code(2025, "1T"), operation=operation)
+    return resolve_published_snapshot("303", Period.from_year_and_code(_HORIZON - 1, "1T"), operation=operation)
 
 
 def _resolver(operation: PinnedAuthorityOperation) -> WorkbookSnapshotResolver:
@@ -62,7 +65,7 @@ def test_entry_hands_the_canonical_plan_to_the_transport(operation: PinnedAuthor
 
     export_modelo_workbook(
         modelo="303",
-        period=Period.from_year_and_code(2025, "1T"),
+        period=Period.from_year_and_code(_HORIZON - 1, "1T"),
         materializer=materializer,
         snapshot_resolver=_resolver(operation),
         authority=operation,
@@ -83,7 +86,7 @@ def test_reported_facts_describe_the_returned_payload(operation: PinnedAuthority
 
     export = export_modelo_workbook(
         modelo="303",
-        period=Period.from_year_and_code(2025, "1T"),
+        period=Period.from_year_and_code(_HORIZON - 1, "1T"),
         materializer=materializer,
         snapshot_resolver=_resolver(operation),
         authority=operation,
@@ -101,7 +104,7 @@ def test_reported_facts_describe_the_returned_payload(operation: PinnedAuthority
     assert export.casilla_count == len(covered)
     assert export.modelo == "303"
     assert export.period == "1T"
-    assert export.filing_year == 2025
+    assert export.filing_year == _HORIZON - 1
     assert export.revision == plan.metadata.revision_id
 
 
@@ -111,9 +114,9 @@ def test_facts_that_do_not_describe_the_payload_are_refused() -> None:
     with pytest.raises(ValidationError):
         ModeloWorkbookExport(
             modelo="303",
-            revision="2022",
+            revision=str(_HORIZON - 4),
             period="1T",
-            filing_year=2025,
+            filing_year=_HORIZON - 1,
             payload=_PAYLOAD,
             byte_size=len(_PAYLOAD),
             sha256=hashlib.sha256(b"other-payload").hexdigest(),
@@ -126,9 +129,9 @@ def test_a_byte_size_that_contradicts_the_payload_is_refused() -> None:
     with pytest.raises(ValidationError):
         ModeloWorkbookExport(
             modelo="303",
-            revision="2022",
+            revision=str(_HORIZON - 4),
             period="1T",
-            filing_year=2025,
+            filing_year=_HORIZON - 1,
             payload=_PAYLOAD,
             byte_size=len(_PAYLOAD) + 1,
             sha256=hashlib.sha256(_PAYLOAD).hexdigest(),

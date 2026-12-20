@@ -57,9 +57,12 @@ from ....application.tests.operation_host_fakes import (
 )
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ....tests.pdf_fixtures import text_pdf_bytes
 from ...adapter_composition_work_ports import build_ledger_evidence_ports
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -83,7 +86,7 @@ def _seed_invoice(invoice_number: str, *, operation: PinnedAuthorityOperation) -
         counterparty_tax_id="B00015016",
         counterparty_country="ES",
         invoice_number=invoice_number,
-        issued_at=date(2026, 2, 15),
+        issued_at=date(_HORIZON, 2, 15),
         taxable_base=Decimal("200.00"),
         iva_rate=Decimal("21"),
         currency="EUR",

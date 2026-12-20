@@ -21,6 +21,7 @@ from cadrumo.domain.calculations.registry.eu_member_state_catalogue import resol
 from cadrumo.domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..errors import IvaRateNotFoundError, IvaValidationError
 from ..lookup import lookup_rate
 from ..rates import load_iva_rate_table
@@ -33,6 +34,8 @@ from ..schema import (
     validate_iva_rate_record,
 )
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
@@ -40,7 +43,7 @@ def test_rate_table_covers_all_27_member_states() -> None:
     """The rate table carries entries for EU member states, not the XI prefix."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         catalogue = resolve_eu_member_state_catalogue(
-            effective_date=date(2025, 6, 1),
+            effective_date=date(_HORIZON - 1, 6, 1),
             authority=_authority_operation_for_test,
         )
         northern_ireland = catalogue.require("xi")
@@ -62,7 +65,7 @@ def test_lookup_rate_raises_for_northern_ireland_prefix() -> None:
             lookup_rate(
                 EUMemberState.from_registry("xi"),
                 IvaRateKind("general"),
-                date(2025, 6, 1),
+                date(_HORIZON - 1, 6, 1),
                 operation=_authority_operation_for_test,
             )
 
@@ -71,7 +74,7 @@ def test_lookup_rate_raises_for_northern_ireland_prefix() -> None:
             "member_state": "xi",
             "member_state_registered": False,
             "rate_kind": IvaRateKind("general").value,
-            "on_date": "2025-06-01",
+            "on_date": f"{_HORIZON - 1}-06-01",
         }
 
 
@@ -103,7 +106,7 @@ def test_lookup_rate_returns_spain_general_21() -> None:
         rate = lookup_rate(
             EUMemberState.from_registry("es"),
             IvaRateKind("general"),
-            date(2025, 6, 1),
+            date(_HORIZON - 1, 6, 1),
             operation=_authority_operation_for_test,
         )
         assert rate.pct == Decimal("21")
@@ -122,7 +125,7 @@ def test_lookup_rate_raises_for_unknown_kind() -> None:
             lookup_rate(
                 EUMemberState.from_registry("dk"),
                 IvaRateKind("reduced"),
-                date(2025, 6, 1),
+                date(_HORIZON - 1, 6, 1),
                 operation=_authority_operation_for_test,
             )
 
@@ -131,7 +134,7 @@ def test_lookup_rate_raises_for_unknown_kind() -> None:
             "member_state": "dk",
             "member_state_registered": True,
             "rate_kind": IvaRateKind("reduced").value,
-            "on_date": "2025-06-01",
+            "on_date": f"{_HORIZON - 1}-06-01",
         }
 
 
@@ -184,7 +187,7 @@ def test_eu_member_state_and_rate_record_validate_structurally_and_govern_explic
             member_state=EUMemberState.from_registry("es"),
             kind=IvaRateKind("general"),
             pct=Decimal("21"),
-            effective_from=date(2025, 1, 1),
+            effective_from=date(_HORIZON - 1, 1, 1),
             legal_refs=(legal_ref,),
         )
         assert validate_iva_rate_record(structural_es, authority=operation) is structural_es
@@ -194,7 +197,7 @@ def test_eu_member_state_and_rate_record_validate_structurally_and_govern_explic
             member_state="ES",
             kind=IvaRateKind("general"),
             pct=Decimal("21"),
-            effective_from=date(2025, 1, 1),
+            effective_from=date(_HORIZON - 1, 1, 1),
             legal_refs=(legal_ref,),
         )
         assert created == structural_es
@@ -205,6 +208,6 @@ def test_eu_member_state_and_rate_record_validate_structurally_and_govern_explic
                 member_state="ES",
                 kind=IvaRateKind("general"),
                 pct=Decimal("21"),
-                effective_from=date(2025, 1, 1),
+                effective_from=date(_HORIZON - 1, 1, 1),
                 source_refs=("iva.rate-source",),
             )

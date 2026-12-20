@@ -14,6 +14,7 @@ from cadrumo.application.invoices.catalogue_add_contracts import (
 )
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 
 from .cli_runner import invoke_cached_cli
@@ -21,6 +22,8 @@ from .isolated_profile_storage_fixtures import (
     active_profile_isolated_backend,
 )
 from .test_runtime_invoice_add import native_invoice_runtime_session, password_profile_session
+
+_HORIZON = filing_year_envelope().horizon
 
 __all__ = ["active_profile_isolated_backend"]
 
@@ -120,19 +123,19 @@ def _add_business_expense(*, booked_date: str, idempotency_key: str) -> None:
 def test_check_accepts_period_year_filter_like_status() -> None:
     """`ledger check --period --year` scopes readiness checks to that period."""
 
-    _add_business_expense(booked_date="2026-02-10", idempotency_key="check-q1")
-    _add_business_expense(booked_date="2026-05-10", idempotency_key="check-q2")
+    _add_business_expense(booked_date=f"{_HORIZON}-02-10", idempotency_key="check-q1")
+    _add_business_expense(booked_date=f"{_HORIZON}-05-10", idempotency_key="check-q2")
 
-    period = Period.from_year_and_code(2026, "1T")
-    filtered = _invoke(["app", "ledger", "check", "--period", "1T", "--year", "2026"])
+    period = Period.from_year_and_code(_HORIZON, "1T")
+    filtered = _invoke(["app", "ledger", "check", "--period", "1T", "--year", str(_HORIZON)])
     filtered_json = _invoke(
-        ["--format", "json", "app", "ledger", "check", "--period", "1T", "--year", "2026"],
+        ["--format", "json", "app", "ledger", "check", "--period", "1T", "--year", str(_HORIZON)],
     )
 
     assert filtered.exit_code == 0, filtered.output
     assert filtered_json.exit_code == 0, filtered_json.output
     assert f"periods\t{period}" in filtered.output
-    assert "1T 2026" not in filtered.output
+    assert f"1T {_HORIZON}" not in filtered.output
     assert "checked\t1" in filtered.output
     assert "ready\tfalse" in filtered.output
     assert json.loads(filtered_json.output)["result"]["periods"] == [str(period)]
@@ -164,7 +167,7 @@ def test_check_naming_no_period_is_refused_rather_than_reading_every_row() -> No
 def test_check_naming_a_period_and_every_period_is_refused() -> None:
     """The two selections contradict each other, so neither is chosen silently."""
 
-    result = _invoke(["app", "ledger", "check", "--every-period", "--period", "1T", "--year", "2026"])
+    result = _invoke(["app", "ledger", "check", "--every-period", "--period", "1T", "--year", str(_HORIZON)])
 
     assert result.exit_code != 0, result.output
 
@@ -172,14 +175,14 @@ def test_check_naming_a_period_and_every_period_is_refused() -> None:
 def test_check_of_every_period_reports_each_year_the_ledger_holds() -> None:
     """Every period is checked one filing year at a time, over the years the rows were filed in."""
 
-    _add_business_expense(booked_date="2025-02-10", idempotency_key="every-2025")
-    _add_business_expense(booked_date="2026-05-10", idempotency_key="every-2026")
+    _add_business_expense(booked_date=f"{_HORIZON - 1}-02-10", idempotency_key=f"every-{_HORIZON - 1}")
+    _add_business_expense(booked_date=f"{_HORIZON}-05-10", idempotency_key=f"every-{_HORIZON}")
 
     result = _invoke(["--format", "json", "app", "ledger", "check", "--every-period"])
 
     assert result.exit_code == 0, result.output
     checked = json.loads(result.output)["result"]
-    assert checked["periods"] == ["2025", "2026"]
+    assert checked["periods"] == [str(_HORIZON - 1), str(_HORIZON)]
     assert checked["checked_transaction_count"] == 2
 
 
@@ -244,7 +247,7 @@ def test_invoice_add_id_is_linkable(
     ) as session:
         added = session.invoke_password(
             "app", "ledger", "add",
-            "--date", "2026-03-10", "--amount", "121.00",
+            "--date", f"{_HORIZON}-03-10", "--amount", "121.00",
             "--direction", "OUTGOING", "--description", "Supplier payment B00015016",
             output_format="text",
         )  # fmt: skip
@@ -256,8 +259,8 @@ def test_invoice_add_id_is_linkable(
             "--kind", "received",
             "--counterparty-nif", "B00015016",
             "--counterparty-name", "Proveedor SL",
-            "--invoice-number", "2026-0142",
-            "--invoice-date", "2026-03-10",
+            "--invoice-number", f"{_HORIZON}-0142",
+            "--invoice-date", f"{_HORIZON}-03-10",
             "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--country-code", "ES",
             output_format="text",
@@ -314,7 +317,7 @@ def test_check_reports_a_one_sided_invoice_link(
     ) as session:
         added = session.invoke_password(
             "app", "ledger", "add",
-            "--date", "2026-03-10", "--amount", "121.00",
+            "--date", f"{_HORIZON}-03-10", "--amount", "121.00",
             "--direction", "OUTGOING", "--description", "Supplier payment B00015016",
             "--idempotency-key", "check-link-drift",
             output_format="text",
@@ -327,8 +330,8 @@ def test_check_reports_a_one_sided_invoice_link(
             "--kind", "received",
             "--counterparty-nif", "B00015016",
             "--counterparty-name", "Proveedor SL",
-            "--invoice-number", "2026-0143",
-            "--invoice-date", "2026-03-10",
+            "--invoice-number", f"{_HORIZON}-0143",
+            "--invoice-date", f"{_HORIZON}-03-10",
             "--country-code", "ES",
             "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             output_format="text",

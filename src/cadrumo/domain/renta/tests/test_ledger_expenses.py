@@ -14,6 +14,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from ....core.aggregation import BindingSourceKind
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.i18n.translatable import Translatable as tr
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....tests.aeat_literal_fixtures import RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
@@ -53,6 +54,8 @@ from ..ledger_expenses import (
     validate_renta_deductible_expense_observation,
 )
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
@@ -67,7 +70,7 @@ def category_profiles(
     operation: PinnedAuthorityOperation,
 ) -> Mapping[SpendingCategory, CategoryProfile]:
     """Resolve the selected filing-year profiles from the injected operation."""
-    return resolve_category_profiles(2025, operation=operation)
+    return resolve_category_profiles(_HORIZON - 1, operation=operation)
 
 
 def _fact(
@@ -88,10 +91,10 @@ def _fact(
         transaction_id="a" * 64,
         invoice_id=invoice_id,
         catalogue_id="ledger-2025",
-        operation_date=date(2025, 3, 8),
-        invoice_issue_date=date(2025, 3, 7) if invoice_id is not None else None,
-        posting_date=date(2025, 3, 9),
-        payment_date=date(2025, 3, 10),
+        operation_date=date(_HORIZON - 1, 3, 8),
+        invoice_issue_date=date(_HORIZON - 1, 3, 7) if invoice_id is not None else None,
+        posting_date=date(_HORIZON - 1, 3, 9),
+        payment_date=date(_HORIZON - 1, 3, 10),
         gross_amount=amount,
         taxable_base=base,
         iva_amount=iva,
@@ -102,7 +105,7 @@ def _fact(
 
 
 def _context(**overrides: object) -> RentaDeductibilityContext:
-    payload: dict[str, object] = {"profile_year": 2025}
+    payload: dict[str, object] = {"profile_year": _HORIZON - 1}
     payload.update(overrides)
     return RentaDeductibilityContext.model_validate(payload)
 
@@ -115,8 +118,8 @@ def _citation() -> CategoryCitation:
         url=parse_http_url(RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE),
         quote=tr("Texto de prueba para una regla de deducibilidad."),
         source_ref="aeat-renta-2025-manual-parte1",
-        valid_from=date(2025, 1, 1),
-        valid_to=date(2025, 12, 31),
+        valid_from=date(_HORIZON - 1, 1, 1),
+        valid_to=date(_HORIZON - 1, 12, 31),
     )
 
 
@@ -145,13 +148,13 @@ def test_full_deductible_first_slice_fact_builds_binding_ready_observation(
     )
 
     observation = build_renta_deductible_expense_observation(
-        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+        fact, result, tax_year=_HORIZON - 1, authority=pinned_operation_for_tests()
     )
 
     assert result.status is RentaDeductibilityStatus.ELIGIBLE
     assert observation.source_kind is BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION
     assert observation.target_casilla_id == "0186"
-    assert observation.filing_date == date(2025, 3, 7)
+    assert observation.filing_date == date(_HORIZON - 1, 3, 7)
     assert observation.gross_amount == Decimal("294.00")
     assert observation.taxable_base == Decimal("273.00")
     assert observation.iva_amount == Decimal("21.00")
@@ -178,11 +181,11 @@ def test_transaction_only_fact_uses_operation_date_and_prevents_invoice_evidence
     )
 
     observation = build_renta_deductible_expense_observation(
-        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+        fact, result, tax_year=_HORIZON - 1, authority=pinned_operation_for_tests()
     )
 
     assert observation.target_casilla_id == "0203"
-    assert observation.filing_date == date(2025, 3, 8)
+    assert observation.filing_date == date(_HORIZON - 1, 3, 8)
     assert observation.invoice_id is None
     assert observation.invoice_evidence_status is RentaInvoiceEvidenceStatus.NONE
     assert observation.reconciliation_status is RentaReconciliationStatus.TRANSACTION_ONLY
@@ -206,7 +209,7 @@ def test_linked_refund_preserves_category_and_becomes_negative_observation(
     )
 
     observation = build_renta_deductible_expense_observation(
-        fact, result, tax_year=2025, authority=pinned_operation_for_tests()
+        fact, result, tax_year=_HORIZON - 1, authority=pinned_operation_for_tests()
     )
 
     assert observation.sign == -1
@@ -330,8 +333,8 @@ def test_iva_deduction_ratio_is_inert_without_an_invoice_evidenced_base_split(
     fact = RentaDeductibleExpenseFact(
         transaction_id="a" * 64,
         catalogue_id="ledger-2025",
-        operation_date=date(2025, 3, 8),
-        posting_date=date(2025, 3, 9),
+        operation_date=date(_HORIZON - 1, 3, 8),
+        posting_date=date(_HORIZON - 1, 3, 9),
         gross_amount=Decimal("48.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         activity_key="main",
@@ -499,7 +502,9 @@ def test_fixed_percentage_profiles_are_supported_by_the_evaluator(
     assert result.non_deductible_amount == Decimal("128.4000")
 
 
-@pytest.mark.parametrize("year, expected", [(2025, Decimal("75")), (2026, Decimal("100")), (2024, None)])
+@pytest.mark.parametrize(
+    "year, expected", [(_HORIZON - 1, Decimal("75")), (_HORIZON, Decimal("100")), (_HORIZON - 2, None)]
+)
 def test_evaluator_uses_the_declared_cap_for_the_requested_year(
     operation: PinnedAuthorityOperation, year: int, expected: Decimal | None
 ) -> None:
@@ -510,8 +515,12 @@ def test_evaluator_uses_the_declared_cap_for_the_requested_year(
             kind=require_proportionality_kind("statutory_cap", authority=operation),
             statutory_cap_period=require_statutory_cap_period("year_per_person", authority=operation),
             statutory_cap_schedule=(
-                StatutoryCapAmount(value=Decimal("75"), valid_from=date(2025, 1, 1), valid_to=date(2025, 12, 31)),
-                StatutoryCapAmount(value=Decimal("100"), valid_from=date(2026, 1, 1), valid_to=date(2026, 12, 31)),
+                StatutoryCapAmount(
+                    value=Decimal("75"), valid_from=date(_HORIZON - 1, 1, 1), valid_to=date(_HORIZON - 1, 12, 31)
+                ),
+                StatutoryCapAmount(
+                    value=Decimal("100"), valid_from=date(_HORIZON, 1, 1), valid_to=date(_HORIZON, 12, 31)
+                ),
             ),
             citations=(_citation(),),
             notes=tr("Regla de prueba con límites anuales."),
@@ -546,7 +555,7 @@ def test_non_deductible_profiles_cannot_become_observations(operation: PinnedAut
 
     assert result.status is RentaDeductibilityStatus.INELIGIBLE
     with pytest.raises(RentaValidationError, match="ineligible deductibility result"):
-        build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
+        build_renta_deductible_expense_observation(fact, result, tax_year=_HORIZON - 1, authority=operation)
 
 
 def test_exclusive_use_profiles_require_exclusive_business_use(operation: PinnedAuthorityOperation) -> None:
@@ -638,7 +647,9 @@ def test_tax_year_mismatch_is_rejected_before_observation_creation(
     )
 
     with pytest.raises(RentaValidationError, match="outside the requested tax year"):
-        build_renta_deductible_expense_observation(fact, result, tax_year=2024, authority=pinned_operation_for_tests())
+        build_renta_deductible_expense_observation(
+            fact, result, tax_year=_HORIZON - 2, authority=pinned_operation_for_tests()
+        )
 
 
 @pytest.mark.usefixtures("operation")
@@ -689,7 +700,7 @@ def test_observation_model_rejects_mismatched_first_slice_casilla(
         _context(),
         authority=operation,
     )
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
+    observation = build_renta_deductible_expense_observation(fact, result, tax_year=_HORIZON - 1, authority=operation)
     payload = observation.model_dump()
     payload["target_casilla_id"] = "0199"
 
@@ -708,7 +719,7 @@ def test_observation_model_rejects_legacy_target_casilla_key(
         _context(),
         authority=operation,
     )
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
+    observation = build_renta_deductible_expense_observation(fact, result, tax_year=_HORIZON - 1, authority=operation)
     payload = observation.model_dump()
     payload["target_casilla"] = payload.pop("target_casilla_id")
 
@@ -730,8 +741,8 @@ def test_renta_models_governed_boundaries_run_outside_ambient_scope(
         assert normalize_spending_category("gastos_bancarios", authority=operation) == SpendingCategory.from_registry(
             "gastos_bancarios"
         )
-        assert dict(resolve_region_category_profiles(2025, authority=operation)) == {}
-        assert renta_first_slice_expense_routing(effective_date=date(2025, 3, 8), authority=operation)
+        assert dict(resolve_region_category_profiles(_HORIZON - 1, authority=operation)) == {}
+        assert renta_first_slice_expense_routing(effective_date=date(_HORIZON - 1, 3, 8), authority=operation)
         result = evaluate_renta_deductibility(
             fact,
             category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
@@ -741,7 +752,9 @@ def test_renta_models_governed_boundaries_run_outside_ambient_scope(
         assert isinstance(result, RentaDeductibilityResult)
         assert validate_renta_deductibility_result(result, authority=operation) is result
 
-        observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
+        observation = build_renta_deductible_expense_observation(
+            fact, result, tax_year=_HORIZON - 1, authority=operation
+        )
         assert isinstance(observation, RentaDeductibleExpenseObservation)
         assert validate_renta_deductible_expense_observation(observation, authority=operation) is observation
         reloaded = load_renta_deductible_expense_observation(observation.model_dump(), authority=operation)

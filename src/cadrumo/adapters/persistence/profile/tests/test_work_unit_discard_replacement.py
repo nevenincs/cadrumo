@@ -30,15 +30,18 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.work_unit import WorkUnit, WorkUnitState
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_selected_for
 from .ready_profile_support import seed_ready_profile
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-_T0 = datetime(2026, 6, 5, 9, 0, 0, tzinfo=UTC)
+_T0 = datetime(_HORIZON, 6, 5, 9, 0, 0, tzinfo=UTC)
 _PROFILE_ID = "13000000-0000-4000-8000-000000000231"
 _MODELO = "130"
-_PERIOD = Period.from_year_and_code(2026, "1T")
-_REVISION_ID = "2019-y-siguientes"
+_PERIOD = Period.from_year_and_code(_HORIZON, "1T")
+_REVISION_ID = revision_selected_for(_MODELO, _HORIZON, "1T").id
 
 
 @dataclass(frozen=True)

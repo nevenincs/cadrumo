@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.user_profile.setup_answers import ART109_COVERAGE_PROFILE_PATH
 from ....domain.user_profile.values import UserProfileFact
 from ..errors import WizardMissingFlagError
@@ -23,7 +24,8 @@ from .registry_setup_flow_support import registry_setup_flow as registry_setup_f
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
-_YEAR = 2000
+#: A year below the support floor: the answers are stated for any ejercicio, not only supported ones.
+_YEAR = filing_year_envelope().floor - 1
 
 
 def _windows(changes: tuple[UserProfileFact, ...]) -> dict[str, tuple[object, date | None, date | None]]:

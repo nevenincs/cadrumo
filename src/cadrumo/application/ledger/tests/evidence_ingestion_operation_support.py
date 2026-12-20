@@ -19,6 +19,7 @@ from ....domain.attachments.service import AttachmentBytesContent, AttachmentIng
 from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..evidence import PurchaseInvoiceEvidence
 from ..evidence_errors import PurchaseInvoiceEvidenceInputError
 from ..evidence_ingestion_operation_ports import LedgerEvidenceIngestionPorts
@@ -34,6 +35,8 @@ from .bulk_classify_operation_support import PROFILE_ID
 from .evidence_repository_double import EvidenceRowReads
 from .export_link_operation_support import Events
 from .export_link_operation_support import Subject as ActionSubject
+
+_HORIZON = filing_year_envelope().horizon
 
 
 def _synthetic_structured_document_probe(data: bytes | bytearray) -> DocumentShape:
@@ -292,8 +295,8 @@ class Subject(ActionSubject):
                 invoice_series=None,
                 invoice_classification=None,
                 rectifies_invoice_number=None,
-                invoice_date="2026-01-01",
-                issued_on=date(2026, 1, 1),
+                invoice_date=f"{_HORIZON}-01-01",
+                issued_on=date(_HORIZON, 1, 1),
                 currency="EUR",
                 taxable_base=Decimal("100"),
                 iva_amount=Decimal("21"),

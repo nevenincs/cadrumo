@@ -53,12 +53,15 @@ from cadrumo.entrypoints.adapter_composition_work_ports import build_work_lifecy
 from cadrumo.entrypoints.tests.dependency_operation_gating_support import supervisor_with_projections
 
 from ....adapters.persistence.operations.tests.supervision_support import run_to_settlement
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _ACTOR = "operator:test"
-_YEAR = 2025
+_YEAR = _HORIZON - 1
 _ATTEST_ACTION = "operator.modelo.work.attest_m303_exonerado_390"
 
 

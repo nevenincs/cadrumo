@@ -15,14 +15,17 @@ from ....domain.calculations.registry.prorrata_register_catalogue import (
     general_prorrata_register_regime,
 )
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_selected_for
 from ....domain.prorrata_register.register import ProrrataRegisterEntry
 from ..seed import ProrrataPriorDefinitivaSeed, _seed_source
 from ..settlement import PRORRATA_PORCENTAJE_CASILLA
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-_EJERCICIO = 2025
-_REVISION: RevisionId = "2025-y-siguientes"
+_EJERCICIO = _HORIZON - 1
+_REVISION: RevisionId = revision_selected_for("303", _EJERCICIO, "4T").id
 
 
 def _seed(*, source_modelo: str, authority: GovernedFactSource) -> ProrrataPriorDefinitivaSeed:

@@ -43,6 +43,7 @@ from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.ledger_oss_bindings import OssIossLedgerObservation
 from ....domain.calculations.registry.manual_input_selector import ManualInputProvider
 from ....domain.calculations.registry.schema import ModeloRevision
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices import enums as invoice_enums
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import (
@@ -73,6 +74,8 @@ from ..oss_ioss import (
 from ..oss_ioss_resolver import project_oss_ioss_invoices_from_repositories
 from ..oss_ioss_wire_geometry import record_row_slots
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 
@@ -102,7 +105,7 @@ def test_a_revision_missing_one_field_of_a_row_is_not_a_table_of_rows():
 # ---------------------------------------------------------------------------
 
 
-_SUPPLY_DATE = date(2025, 7, 15)
+_SUPPLY_DATE = date(_HORIZON - 1, 7, 15)
 _DEFAULT_OSS_REGIME = OssIossRegime("union_scheme")
 _DEFAULT_DESTINATION = EUMemberState.from_registry("de")
 _DEFAULT_RATE_KIND = IvaRateKind("general")
@@ -187,7 +190,7 @@ def _historical_two_percent_oss_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-HISTORIC-2-PCT",
-            "issued_at": date(2025, 6, 15),
+            "issued_at": date(_HORIZON - 1, 6, 15),
             "operation_date": devengo_date,
             "operation_date_role": operation_performed_role(effective_date=devengo_date, authority=authority),
             "counterparty_name": "Cliente alemán",
@@ -207,12 +210,12 @@ def _historical_two_percent_oss_invoice(
     return invoice, rate
 
 
-@pytest.mark.parametrize("observation_date", [date(2024, 9, 30), date(2025, 1, 1)])
+@pytest.mark.parametrize("observation_date", [date(_HORIZON - 2, 9, 30), date(_HORIZON - 1, 1, 1)])
 def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     monkeypatch: pytest.MonkeyPatch, observation_date: date, operation: PinnedAuthorityOperation
 ) -> None:
     """Pass the invoice devengo to the real tier classifier as the observation clock changes."""
-    devengo_date = date(2024, 10, 1)
+    devengo_date = date(_HORIZON - 2, 10, 1)
     invoice, rate = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
 
     # The invoice is valid at devengo, while the same published slot is not
@@ -235,7 +238,7 @@ def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     monkeypatch.setattr(oss_ioss_module, "iva_rate_kind", classify_at_date)
 
     projection = project_oss_ioss_invoices_from_repositories(
-        period=Period.from_year_and_code(2024, "4T"),
+        period=Period.from_year_and_code(_HORIZON - 2, "4T"),
         ports=InvoiceCatalogueReadPorts(
             invoice_reader=_OneInvoiceReader(invoice),
             transaction_reader=_EmptyTransactionReader(),
@@ -258,7 +261,7 @@ def test_a_line_stating_a_rate_tier_the_authority_does_not_know_is_refused_at_th
     The line states its own OSS rate tier, which is taken as given; only the
     operation's pinned authority can say whether that tier exists.
     """
-    devengo_date = date(2024, 10, 1)
+    devengo_date = date(_HORIZON - 2, 10, 1)
     invoice, _ = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
     (line,) = invoice.lines
     known = line.model_copy(update={"oss_rate_kind": IvaRateKind("general")})
@@ -269,7 +272,7 @@ def test_a_line_stating_a_rate_tier_the_authority_does_not_know_is_refused_at_th
         known,
         line_index=1,
         devengo_date=devengo_date,
-        period_last_day=date(2024, 12, 31),
+        period_last_day=date(_HORIZON - 2, 12, 31),
         operation=operation,
     )
     assert candidate is not None
@@ -281,7 +284,7 @@ def test_a_line_stating_a_rate_tier_the_authority_does_not_know_is_refused_at_th
             unknown,
             line_index=1,
             devengo_date=devengo_date,
-            period_last_day=date(2024, 12, 31),
+            period_last_day=date(_HORIZON - 2, 12, 31),
             operation=operation,
         )
 
@@ -380,7 +383,7 @@ def _projected_de_candidate(iva: Decimal) -> OssIossLedgerCandidate:
         rate_kind=IvaRateKind("general"),
         base=Decimal("100"),
         iva=iva,
-        transaction_date=date(2025, 6, 30),
+        transaction_date=date(_HORIZON - 1, 6, 30),
     )
 
 

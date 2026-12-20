@@ -13,6 +13,7 @@ from ....domain.calculations.registry.export import resolve_export_layout
 from ....domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ....domain.calculations.registry.schema_base import DateAxis
 from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
+from ....domain.calculations.registry.tests.authored_editions import split_exercise_revisions
 from ....domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 from ....domain.period import period_end_date
 from ..m303_carry_ingress import m303_declaration_type_header_key
@@ -20,6 +21,8 @@ from ..m303_carry_ingress import m303_declaration_type_header_key
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _SUPPORT = PublishedGovernedFactSource().supported_filing_years()
+#: The exercise whose monthly and quarterly designs the registry splits after January and 1T.
+_SPLIT_EXERCISE = split_exercise_revisions("303", early_period="1T", late_period="03")[1].valid_from.year
 
 
 # Exercise every historical branch and the 2026 shared-end-date boundary.
@@ -63,19 +66,21 @@ def test_shared_end_date_retains_the_exact_monthly_or_quarterly_mapping(
     revision_id: str,
     variant_id: str,
 ) -> None:
-    effective_date = period_end_date(2026, period, authority=authority_operation)
+    effective_date = period_end_date(_SPLIT_EXERCISE, period, authority=authority_operation)
     assert (
         effective_date
-        == period_end_date(2026, "1T", authority=authority_operation)
-        == period_end_date(2026, "03", authority=authority_operation)
+        == period_end_date(_SPLIT_EXERCISE, "1T", authority=authority_operation)
+        == period_end_date(_SPLIT_EXERCISE, "03", authority=authority_operation)
     )
-    revision = authority_operation.revision_for_context("303", filing_year=2026, period=period, on=effective_date)
+    revision = authority_operation.revision_for_context(
+        "303", filing_year=_SPLIT_EXERCISE, period=period, on=effective_date
+    )
     resolved = authority_operation.resolve_governed_fact(
         MappingFactQuery(
             fact_id="modelo-303-carry-disposition-verification-mapping",
             date_axis=DateAxis.FILING_PERIOD,
             effective_date=effective_date,
-            filing_year=2026,
+            filing_year=_SPLIT_EXERCISE,
             period=period,
         ),
     )
@@ -88,7 +93,7 @@ def test_shared_end_date_retains_the_exact_monthly_or_quarterly_mapping(
     assert resolved.authority_digest == authority_operation.pin().logical_generation
     assert (
         m303_declaration_type_header_key(
-            filing_year=2026,
+            filing_year=_SPLIT_EXERCISE,
             period=period,
             operation=authority_operation,
         )
@@ -106,8 +111,8 @@ def test_carry_mapping_refuses_an_absent_or_unsupported_period_coordinate(
             MappingFactQuery(
                 fact_id="modelo-303-carry-disposition-verification-mapping",
                 date_axis=DateAxis.FILING_PERIOD,
-                effective_date=period_end_date(2026, "4T", authority=authority_operation),
-                filing_year=2026 if period is not None else None,
+                effective_date=period_end_date(_SPLIT_EXERCISE, "4T", authority=authority_operation),
+                filing_year=_SPLIT_EXERCISE if period is not None else None,
                 period=period,
             ),
         )
@@ -141,7 +146,7 @@ def test_future_periods_use_late_mapping_after_the_2026_override(
     assert str(revision.id) == entries["revision"] == "2026-y-siguientes"
     assert str(resolved.variant_id) == "modelo-303-carry-disposition-verification-mapping:2026"
     assert period in revision.period_selector.periods_for_year(filing_year)
-    assert period not in revision.period_selector.periods_for_year(2026)
+    assert period not in revision.period_selector.periods_for_year(_SPLIT_EXERCISE)
     assert revision.valid_to is None
     assert resolved.effective_date == effective_date
     assert resolved.authority_digest == authority_operation.pin().logical_generation

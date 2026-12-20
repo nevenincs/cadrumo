@@ -16,6 +16,7 @@ import pytest
 
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import IvaCategory
 from ..catalogue import InvoiceCatalogue, refusal_naming_invoice
 from ..errors import InvoiceValidationError
@@ -23,9 +24,11 @@ from ..models import load_invoice_json
 from ..payload_normalisation import normalise_invoice_enum_fields, normalise_invoice_enum_fields_structural
 from .invoice_catalogue_seed import SeedCase, seed_payload
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
-_ISSUED_AT: Final = date(2025, 7, 7)
+_ISSUED_AT: Final = date(_HORIZON - 1, 7, 7)
 
 
 def test_a_structural_enum_refusal_names_its_field() -> None:

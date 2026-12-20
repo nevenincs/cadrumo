@@ -19,6 +19,7 @@ from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflic
 
 from ....core.aggregation import BindingSourceKind
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision_sources import IMPUTATION_DEFAULT_SOURCE_REF_PREFIX
 from ....domain.user_profile.values import UserProfileFact
 from ...actividad_asset.history import ActivityAssetHistory
@@ -44,6 +45,8 @@ from .test_renta_imputation_criterion import (
     resolve,
     unresolved_bindings,
 )
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -123,7 +126,7 @@ def test_an_elected_cash_year_imputes_by_payment(operation: PinnedAuthorityOpera
 
 
 def test_an_expense_paid_after_the_quarter_is_deducted_where_it_accrued(operation: PinnedAuthorityOperation) -> None:
-    accrued = date(2025, 4, 1)
+    accrued = date(_HORIZON - 1, 4, 1)
     row, invoices = expense_ledger(accrued, accrued.replace(month=7, day=2), operation=operation)
     resolution = resolve_m130(
         ActivityAssetHistory(),
