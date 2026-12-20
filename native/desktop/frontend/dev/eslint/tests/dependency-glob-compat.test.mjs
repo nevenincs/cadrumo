@@ -35,11 +35,20 @@ test("ESLint and TypeScript parser parents retain supported glob matching", () =
     assert.equal(extglob.match("src/components/Profile.tsx"), true, name);
     assert.equal(extglob.match("src/components/Profile.test.tsx"), false, name);
 
-    const amplified = new Minimatch(Array(8).fill("**/../a/b").join("/"), {
+    assert.throws(
+      () =>
+        new Minimatch(Array(8).fill("**/../a/b").join("/"), {
+          optimizationLevel: 2,
+          braceExpandMax: 16,
+        }),
+      { name: "RangeError", message: /too many patterns/ },
+      `${name} expanded past the pattern cap`,
+    );
+    const bounded = new Minimatch("**/../a/b", {
       optimizationLevel: 2,
       braceExpandMax: 16,
     });
-    assert.ok(amplified.set.length <= 16, `${name} exceeded the pattern cap`);
+    assert.ok(bounded.set.length <= 16, `${name} exceeded the pattern cap`);
   }
 });
 
