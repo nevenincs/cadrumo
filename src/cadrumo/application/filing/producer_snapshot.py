@@ -376,7 +376,7 @@ class Modelo353ProfileFacts(BaseModel):
     entidades (LIVA art. 163 sexies), so the group's number is what the return is about
     rather than optional colour.
 
-    Before this type existed the five ``m353.*`` producer keys were declared in the
+    Before this type existed the ``m353.*`` producer keys were declared in the
     vocabulary and resolved by nothing, so the número de grupo and the two marks rendered
     from whatever the field's ``required`` flag allowed.
 
@@ -384,8 +384,9 @@ class Modelo353ProfileFacts(BaseModel):
     a departure from the Modelo 222 shape for a grounded reason: AEAT's design gives them
     ``1 -Sí, 2 -No`` and the published layout marks both ``required = true``, so there is
     no blank state to represent -- a filer who is not inscrito declares ``"2"``, not
-    nothing. ``sin_actividad`` and ``grupo_normativa_foral`` are the genuinely optional
-    ones: the design reads ``X o blanco``.
+    nothing. ``grupo_normativa_foral`` is the genuinely optional one: the design reads
+    ``X o blanco``. "Sin actividad", also ``X o blanco``, is a fact of the period that
+    the work unit's own box carries, not a profile fact.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -396,8 +397,6 @@ class Modelo353ProfileFacts(BaseModel):
     regimen_especial_avanzado_elected: _SiNoMark
     #: Inscrito en el Registro de devolución mensual (art. 30 RIVA): "1" sí, "2" no.
     regimen_especial_inscrito_redeme: _SiNoMark
-    #: "X o blanco" in the design; absent means the group had activity.
-    sin_actividad: _XOrBlankMark | None = None
     #: "X o blanco" in the design; absent means the group is not sometido a normativa foral.
     grupo_normativa_foral: _XOrBlankMark | None = None
 

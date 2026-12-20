@@ -186,7 +186,6 @@ class FilingProducerKey(StrEnum):
     M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED = "m353.regimen_especial.avanzado_elected"
     M353_REGIMEN_ESPECIAL_INSCRITO_REDEME = "m353.regimen_especial.inscrito_redeme"
     M353_GRUPO_NORMATIVA_FORAL = "m353.grupo_normativa_foral"
-    M353_SIN_ACTIVIDAD = "m353.sin_actividad"
     #: Modelo 202's identification block asks which Impuesto sobre Sociedades
     #: regime the entity files under, and the answer decides which of the form's
     #: two liquidation modalities applies and at what rate. None is a casilla:

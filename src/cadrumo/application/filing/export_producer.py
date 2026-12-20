@@ -374,7 +374,6 @@ SHARED_SNAPSHOT_PRODUCER_KEYS = frozenset(
         FilingProducerKey.M353_NUMERO_GRUPO,
         FilingProducerKey.M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED,
         FilingProducerKey.M353_REGIMEN_ESPECIAL_INSCRITO_REDEME,
-        FilingProducerKey.M353_SIN_ACTIVIDAD,
         FilingProducerKey.M353_GRUPO_NORMATIVA_FORAL,
         FilingProducerKey.M202_CNAE_ACTIVIDAD_PRINCIPAL,
         FilingProducerKey.M202_REGIMEN_LEY_49_2002_SIN_FINES_LUCRATIVOS,
@@ -478,7 +477,6 @@ _M353_FIELD_BY_KEY: dict[FilingProducerKey, str] = {
     FilingProducerKey.M353_NUMERO_GRUPO: "numero_grupo",
     FilingProducerKey.M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED: "regimen_especial_avanzado_elected",
     FilingProducerKey.M353_REGIMEN_ESPECIAL_INSCRITO_REDEME: "regimen_especial_inscrito_redeme",
-    FilingProducerKey.M353_SIN_ACTIVIDAD: "sin_actividad",
     FilingProducerKey.M353_GRUPO_NORMATIVA_FORAL: "grupo_normativa_foral",
 }
 
@@ -486,9 +484,9 @@ _M353_FIELD_BY_KEY: dict[FilingProducerKey, str] = {
 def m353_producer_values(model_profile: FilingModelProfileFacts) -> dict[FilingProducerKey, object]:
     """Resolve the grupo de entidades producer identities Modelo 353's layout cites.
 
-    All five ``m353.*`` keys were declared in the vocabulary and produced by nothing, so
-    the número de grupo at offset 109 and the sin-actividad and normativa-foral marks
-    rendered blank on the aggregate return of a régimen especial del grupo de entidades.
+    The ``m353.*`` keys are the group's profile facts: the número de grupo at offset 109,
+    the two régimen marks and the normativa-foral mark. "Sin actividad" is not among
+    them; it is the work unit's own hand-entered box.
 
     A profile of the wrong type yields every key as ``None`` rather than raising: this
     resolver runs for every modelo, and only Modelo 353's snapshot validator may decide

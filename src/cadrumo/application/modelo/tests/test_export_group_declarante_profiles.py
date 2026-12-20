@@ -113,16 +113,16 @@ def _work(
     return work_unit, empty_borrador_revision(work_unit, snapshot.snapshot_ref, (), at=_AT)
 
 
-def _member_results_box(work_unit: WorkUnit, operation: PinnedAuthorityOperation) -> str:
+def _m353_box(work_unit: WorkUnit, operation: PinnedAuthorityOperation, semantic_role: str) -> str:
     edition = operation.revision_for_context(
         str(work_unit.modelo), filing_year=work_unit.filing_year, period=work_unit.period.registry_token
     )
-    (box,) = (c.id for c in edition.casillas if c.semantic_role == "m353_resultado_total_entidades")
+    (box,) = (c.id for c in edition.casillas if c.semantic_role == semantic_role)
     return str(box)
 
 
 def _m353_work(
-    operation: PinnedAuthorityOperation, member_result: Decimal | None
+    operation: PinnedAuthorityOperation, member_result: Decimal | None, sin_actividad: str | None = None
 ) -> tuple[WorkUnit, CalculationRevision]:
     modelo = Modelo(form_for_role("iva.group_periodic", authority=operation))
     work_unit, revision = _work(
@@ -131,10 +131,12 @@ def _m353_work(
         exercise=newest_filing_grade_exercise(modelo, "12"),
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    if member_result is None:
-        return work_unit, revision
-    box = _member_results_box(work_unit, operation)
-    return work_unit, revision.model_copy(update={"casilla_values": {box: member_result}})
+    update: dict[str, object] = {}
+    if member_result is not None:
+        update["casilla_values"] = {_m353_box(work_unit, operation, "m353_resultado_total_entidades"): member_result}
+    if sin_actividad is not None:
+        update["input_values_by_casilla_id"] = {_m353_box(work_unit, operation, "m353_sin_actividad"): sin_actividad}
+    return work_unit, revision.model_copy(update=update)
 
 
 def _m353(
@@ -142,8 +144,9 @@ def _m353(
     values: dict[str, str],
     *,
     member_result: Decimal | None = Decimal("1250.40"),
+    sin_actividad: str | None = None,
 ):
-    work_unit, revision = _m353_work(operation, member_result)
+    work_unit, revision = _m353_work(operation, member_result, sin_actividad)
     return modelo_353_producer_profile(
         work_unit=work_unit,
         revision=revision,
@@ -172,7 +175,6 @@ def test_stated_group_facts_reach_the_353_producer_values(operation: PinnedAutho
         FilingProducerKey.M353_NUMERO_GRUPO: _GROUP,
         FilingProducerKey.M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED: "1",
         FilingProducerKey.M353_REGIMEN_ESPECIAL_INSCRITO_REDEME: "2",
-        FilingProducerKey.M353_SIN_ACTIVIDAD: None,
         FilingProducerKey.M353_GRUPO_NORMATIVA_FORAL: "X",
     }
 
@@ -189,12 +191,31 @@ def test_each_unstated_group_fact_refuses_opening_its_profile_path(
 
 
 @pytest.mark.parametrize("member_result", [Decimal(0), None])
-def test_sin_actividad_unproven_by_the_calculation_refuses(
-    operation: PinnedAuthorityOperation, member_result: Decimal | None
+@pytest.mark.parametrize("sin_actividad", [None, ""])
+def test_an_unmarked_period_the_calculation_does_not_prove_active_refuses(
+    operation: PinnedAuthorityOperation, member_result: Decimal | None, sin_actividad: str | None
 ) -> None:
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        _m353(operation, _STATED_353, member_result=member_result)
-    assert raised.value.context == {"fact": "m353.sin_actividad", "reason": "m353_sin_actividad_unproven"}
+        _m353(operation, _STATED_353, member_result=member_result, sin_actividad=sin_actividad)
+    assert raised.value.context == {"fact": "decl.sin-actividad", "reason": "m353_sin_actividad_unproven"}
+
+
+@pytest.mark.parametrize("member_result", [Decimal("1250.40"), Decimal("-0.01")])
+def test_a_sin_actividad_mark_beside_a_nonzero_member_result_refuses(
+    operation: PinnedAuthorityOperation, member_result: Decimal
+) -> None:
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m353(operation, _STATED_353, member_result=member_result, sin_actividad="X")
+    assert raised.value.context == {"fact": "decl.sin-actividad", "reason": "m353_sin_actividad_contradicts_result"}
+    assert raised.value.translated_message == "application.filing.export.errors.m353_sin_actividad_contradicts_result"
+
+
+@pytest.mark.parametrize("member_result", [Decimal(0), None])
+def test_a_sin_actividad_mark_on_a_period_without_results_exports(
+    operation: PinnedAuthorityOperation, member_result: Decimal | None
+) -> None:
+    profile = _m353(operation, _STATED_353, member_result=member_result, sin_actividad="X")
+    assert profile.numero_grupo == _GROUP
 
 
 def _m296_profile(operation: PinnedAuthorityOperation, amendment: AmendmentEvidence | None):
