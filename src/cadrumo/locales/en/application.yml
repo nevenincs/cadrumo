@@ -1463,8 +1463,8 @@ application:
         with different details. Use a new idempotency key for a different movement,
         or omit the key to append a deliberate duplicate.
       purchase_evidence_already_set: This movement already has purchase invoice evidence,
-        and `attach` does not replace it. Unlink it first with `aeat app ledger evidence
-        release <movement> --disposition detach`, then attach the right one.
+        and attaching does not replace it. Release the current purchase evidence with
+        the detach disposition first, then attach the right one.
       split_requires_image_evidence: The image-reading model can only propose a split
         for transaction %{transaction_id} from scanned or image evidence, and this
         transaction has none it can read. Attach a scanned or image invoice and re-run

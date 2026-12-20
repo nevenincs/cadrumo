@@ -1538,9 +1538,9 @@ application:
       idempotency_key_conflict: La clave de idempotencia ya identifica una transacción
         almacenada con datos distintos. Usa una clave de idempotencia nueva para un
         movimiento diferente, u omite la clave para añadir un duplicado deliberado.
-      purchase_evidence_already_set: Este movimiento ya tiene un justificante de factura
-        de compra y `attach` no lo sustituye. Desvincúlalo primero con `aeat app ledger
-        evidence release <movimiento> --disposition detach` y después adjunta el correcto.
+      purchase_evidence_already_set: Este movimiento ya tiene justificante de factura
+        de compra y adjuntar no lo sustituye. Libera primero el justificante de compra
+        actual con la disposición de desvinculación y después adjunta el correcto.
       split_requires_image_evidence: El modelo de lectura de imágenes solo puede proponer
         una división para la transacción %{transaction_id} a partir de evidencia escaneada
         o en imagen, y esta transacción no tiene ninguna que pueda leer. Adjunta una

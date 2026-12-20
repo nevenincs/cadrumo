@@ -1521,8 +1521,8 @@ application:
         tranzakciót azonosít. Használj új idempotencia-kulcsot másik mozgáshoz, vagy
         hagyd el a kulcsot szándékos duplikátum hozzáadásához.
       purchase_evidence_already_set: Ennek a tételnek már van beszerzési számla bizonylata,
-        és az `attach` nem cseréli le. Előbb oldd le az `aeat app ledger evidence
-        release <tétel> --disposition detach` paranccsal, majd csatold a helyeset.
+        és a csatolás nem cseréli le. Előbb oldd fel a jelenlegi beszerzési bizonylatot
+        a leválasztási rendelkezéssel, majd csatold a megfelelőt.
       split_requires_image_evidence: A képolvasó modell a(z) %{transaction_id} tranzakcióhoz
         csak beolvasott vagy kép alapú bizonyítékból tud felosztást javasolni, és
         ehhez a tranzakcióhoz nincs ilyen, amit el tudna olvasni. Csatolj beolvasott

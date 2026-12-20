@@ -678,7 +678,7 @@
 "application.ledger.errors.evidence_detachment_unknown_attachment": "La transacción de tus registros no lleva estos adjuntos: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "El valor en euros %{value_in_eur} no coincide con el importe en %{currency} convertido al tipo %{fx_rate}, que da %{expected_value_in_eur}. Corrige el valor en euros o el tipo e inténtalo de nuevo.",
 "application.ledger.errors.idempotency_key_conflict": "La clave de idempotencia ya identifica una transacción almacenada con datos distintos. Usa una clave de idempotencia nueva para un movimiento diferente, u omite la clave para añadir un duplicado deliberado.",
-"application.ledger.errors.purchase_evidence_already_set": "Este movimiento ya tiene un justificante de factura de compra y `attach` no lo sustituye. Desvincúlalo primero con `aeat app ledger evidence release <movimiento> --disposition detach` y después adjunta el correcto.",
+"application.ledger.errors.purchase_evidence_already_set": "Este movimiento ya tiene justificante de factura de compra y adjuntar no lo sustituye. Libera primero el justificante de compra actual con la disposición de desvinculación y después adjunta el correcto.",
 "application.ledger.errors.split_requires_image_evidence": "El modelo de lectura de imágenes solo puede proponer una división para la transacción %{transaction_id} a partir de evidencia escaneada o en imagen, y esta transacción no tiene ninguna que pueda leer. Adjunta una factura escaneada o en imagen y vuelve a ejecutar con --read-evidence, o indica tú mismo la división con --child-amount y --child-description.",
 "application.ledger.errors.transaction_id_prefix_ambiguous": "el prefijo de id de transacción %{prefix} coincide con %{count} transacciones: %{matches}",
 "application.ledger.errors.transaction_id_prefix_empty": "el prefijo de id de transacción está vacío",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c383823a3d92c689ec578ce2b2364080dcae921941d2c1d871973c74439be582"
+"source_sha256": "fc67edf99f7781a4a0310422c692b68c54d9f5124a8c6ca140f15a72b6d0fd4f"
 }

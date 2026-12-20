@@ -678,7 +678,7 @@
 "application.ledger.errors.evidence_detachment_unknown_attachment": "The transaction in your records does not carry these attachments: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "The euro value %{value_in_eur} does not match the %{currency} amount converted at rate %{fx_rate}, which gives %{expected_value_in_eur}. Correct the euro value or the rate and try again.",
 "application.ledger.errors.idempotency_key_conflict": "The idempotency key already identifies a stored transaction with different details. Use a new idempotency key for a different movement, or omit the key to append a deliberate duplicate.",
-"application.ledger.errors.purchase_evidence_already_set": "This movement already has purchase invoice evidence, and `attach` does not replace it. Unlink it first with `aeat app ledger evidence release <movement> --disposition detach`, then attach the right one.",
+"application.ledger.errors.purchase_evidence_already_set": "This movement already has purchase invoice evidence, and attaching does not replace it. Release the current purchase evidence with the detach disposition first, then attach the right one.",
 "application.ledger.errors.split_requires_image_evidence": "The image-reading model can only propose a split for transaction %{transaction_id} from scanned or image evidence, and this transaction has none it can read. Attach a scanned or image invoice and re-run with --read-evidence, or state the split yourself with --child-amount and --child-description.",
 "application.ledger.errors.transaction_id_prefix_ambiguous": "transaction id prefix %{prefix} matches %{count} transactions: %{matches}",
 "application.ledger.errors.transaction_id_prefix_empty": "transaction id prefix is empty",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5b283b65f0e6ea93d8bbfead367e78758b17bbda71dfa41b8f8af286f48f8eb8"
+"source_sha256": "bb40afff954cb701136b9e3bfc7a55aebcb4d68967b3e0a5ab0e6c7a557744e9"
 }
