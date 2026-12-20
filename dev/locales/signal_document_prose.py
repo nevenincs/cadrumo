@@ -163,10 +163,18 @@ def rst_document_prose(path: Path) -> tuple[tuple[int, str], ...]:
     from docutils.core import publish_doctree
 
     source = path.read_text(encoding=UTF_8)
+    # Sphinx's RST parser applies no line-length limit, while plain docutils drops
+    # the whole document at the first overlong line; generated pages carry long raw
+    # HTML lines, so the audit parses them as the build that renders them does.
     document = publish_doctree(
         source,
         source_path=str(path),
-        settings_overrides={"report_level": 5, "halt_level": 6, "warning_stream": io.StringIO()},
+        settings_overrides={
+            "report_level": 5,
+            "halt_level": 6,
+            "warning_stream": io.StringIO(),
+            "line_length_limit": len(source) + 1,
+        },
     )
     blocks, parsed_headings, parsed_titles = _rst_prose_blocks(document, nodes)
     prose = _exclude_generated_casilla_section_identifiers(path, source, blocks, parsed_headings)

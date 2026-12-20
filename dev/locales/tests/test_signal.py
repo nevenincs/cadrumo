@@ -604,6 +604,27 @@ def test_generated_casilla_marker_validates_first_heading_parsed_as_subtitle(tmp
     assert prose == ((2, "Casilla reference"), (9, "Nearby misspeling stays visible."))
 
 
+def test_generated_casilla_page_with_an_overlong_raw_html_line_parses_as_sphinx_renders_it(tmp_path) -> None:
+    """A raw HTML line past docutils' default limit keeps the page, its markers and its prose."""
+    page = tmp_path / "docs" / "_generated" / "casillas" / "100.rst"
+    page.parent.mkdir(parents=True)
+    heading = "Toma datos ampliada"
+    derives_from = ", ".join(f'<a href="#casilla-{number:04d}">{number:04d}</a>' for number in range(400))
+    assert len(derives_from) > 10_000
+    page.write_text(
+        "Casilla reference\n=================\n\n"
+        '.. cadrumo-casilla-section-identifier: ["toma_datos_ampliada"]\n\n'
+        f"{heading}\n{'-' * len(heading)}\n\n"
+        f".. raw:: html\n\n   <span>{derives_from}</span>\n\n"
+        "Nearby misspeling stays visible.\n",
+        encoding="utf-8",
+    )
+
+    prose = visible_document_prose(page)
+
+    assert prose == ((2, "Casilla reference"), (13, "Nearby misspeling stays visible."))
+
+
 @pytest.mark.parametrize(
     "page_path, marker, separator, heading",
     [
