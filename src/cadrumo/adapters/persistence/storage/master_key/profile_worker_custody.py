@@ -147,6 +147,8 @@ class ProfileWorkerCustody:
         self._sealed: list[BucketSession] = []
         self._sealed_guard = Lock()
         self._closed = False
+        # Told each time this process's key material is released, for an owner that lent it on.
+        self.material_released: Callable[[], None] | None = None
         self._sections = 0
         # Moves at every section entry and at close. A failed capsule read that
         # began in an older epoch may have seen a publication inside a section.
@@ -503,6 +505,8 @@ class ProfileWorkerCustody:
             bind_active_bucket_session(successor)
             if previous is not None:
                 self._seal(previous)
+                if self.material_released is not None:
+                    self.material_released()
             self._leases = leases
             self._material_update_pending = False
         except BaseException:
@@ -588,3 +592,5 @@ class ProfileWorkerCustody:
                 if session is not None:
                     with self._sealed_guard:
                         self._sealed.append(session)
+            if self.material_released is not None:
+                self.material_released()

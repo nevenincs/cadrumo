@@ -87,6 +87,7 @@ from .typed_financial_operand_submission import OperationTypedFinancialOperandBr
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from .refusal_evidence import OperationExecutorResult
+    from .second_process_read import SecondProcessReads
 
 _log = get_logger(__name__)
 
@@ -136,6 +137,7 @@ class OperationSupervisor(
         typed_financial_operand_custody: OperationTypedFinancialOperandCustodyRepository | None = None,
         ephemeral: OperationEphemeralRouting | None = None,
         fixed_clock_instant: datetime | None = None,
+        second_process_reads: SecondProcessReads | None = None,
     ) -> None:
         """Bind the registry and durable ports for one process owner.
 
@@ -144,7 +146,8 @@ class OperationSupervisor(
         ``fixed_clock_instant`` is a profile worker's admitted test-host fixed
         clock: each executor's application work runs at that instant, while
         every journal, lease and receipt stamp this supervisor writes reads
-        ``clock`` outside that scope.
+        ``clock`` outside that scope. ``second_process_reads`` is a host's
+        second process for the reads that may run there.
         """
         self.registry = registry
         self._execution_authority = execution_authority
@@ -158,6 +161,7 @@ class OperationSupervisor(
         self._lease_token = lease_token_factory()
         self._clock = clock
         self._fixed_clock_instant = fixed_clock_instant
+        self._second_process_reads = second_process_reads
         self._lease_duration = lease_duration
         self._execution_timeout = execution_timeout
         self._cleanup_timeout = cleanup_timeout

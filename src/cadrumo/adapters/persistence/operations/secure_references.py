@@ -83,8 +83,15 @@ class OperationSecureReferenceRepository:
         validate_utc_aware(written_at)
         return await asyncio.to_thread(self._put, operand, written_at)
 
+    async def put_serialized(self, payload: bytes, *, written_at: datetime) -> ContentDigest:
+        """Encrypt an operand already in its stored form under the digest that names it."""
+        validate_utc_aware(written_at)
+        return await asyncio.to_thread(self._put_payload, payload, written_at)
+
     def _put(self, operand: BaseModel, written_at: datetime) -> ContentDigest:
-        payload = serialize_operation_operand(operand)
+        return self._put_payload(serialize_operation_operand(operand), written_at)
+
+    def _put_payload(self, payload: bytes, written_at: datetime) -> ContentDigest:
         reference = sha256_hex(payload)
         objects = self._repository()
         if self._holds(objects, reference):

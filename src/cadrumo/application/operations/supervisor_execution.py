@@ -59,6 +59,7 @@ from .persistence.journal import (
 )
 from .refusal_evidence import OperationExecutorResult, OperationRefusalEvidence
 from .registry import OperationReconciliationPolicy, OperationRegistry
+from .second_process_read import execute_read
 from .secret_submission import BoundEphemeralSecretAccess, OperationSecretRequirement, zeroize_secret_buffer
 from .settlement_snapshot import settlement_log_level
 from .supervisor_host import SupervisorHost
@@ -300,7 +301,10 @@ class SupervisorExecutionMixin(SupervisorHost):
                         executor=lambda: run_with_model_runs(
                             operation_model_run_port(self._execution_authority, running.identity),
                             fixed_clock_application_work(
-                                self._fixed_clock_instant, executor.execute(request, executor_context)
+                                self._fixed_clock_instant,
+                                execute_read(
+                                    self._second_process_reads, definition, executor, request, executor_context
+                                ),
                             ),
                         ),
                     ),

@@ -392,6 +392,18 @@ class EphemeralOperationStore(
                 self._operand_holders[reference] = self._operand_holders.get(reference, 0) + 1
         return reference
 
+    def put_serialized_for(self, operation_id: OperationId, payload: bytes, *, written_at: datetime) -> ContentDigest:
+        """Keep an operand of one ephemeral operation that arrives already in its stored form."""
+        validate_utc_aware(written_at)
+        reference = sha256_hex(payload)
+        with self._lock:
+            self._operands.setdefault(reference, payload)
+            owned = self._operand_owners.setdefault(operation_id, set())
+            if reference not in owned:
+                owned.add(reference)
+                self._operand_holders[reference] = self._operand_holders.get(reference, 0) + 1
+        return reference
+
     def holds_operand(self, reference: ContentDigest) -> bool:
         """Whether this store holds the operand at ``reference``."""
         with self._lock:
@@ -485,6 +497,10 @@ class _OperationOperands(OperationSecureReferenceStore):
     @override
     async def put(self, operand: BaseModel, *, written_at: datetime) -> ContentDigest:
         return self._store.put_for(self._operation_id, operand, written_at=written_at)
+
+    async def put_serialized(self, payload: bytes, *, written_at: datetime) -> ContentDigest:
+        """Keep an operand another process of this worker serialized; resolving it validates its type."""
+        return self._store.put_serialized_for(self._operation_id, payload, written_at=written_at)
 
     @override
     async def resolve[OperandT: BaseModel](self, reference: ContentDigest, operand_type: type[OperandT]) -> OperandT:

@@ -112,6 +112,7 @@ if TYPE_CHECKING:
     from ..adapters.worker_authorization_client import WorkerAuthorizationClient
     from .automation_execution import WorkerAutomationAdministration
     from .operation_authority import ProfileWorkerOperationAuthority
+    from .second_process import WorkerSecondProcess
     from .warm_heap import WarmHeapFreeze
 
 _log = get_logger(__name__)
@@ -193,6 +194,7 @@ class ProfileWorkerOperationHost:
         fixed_clock_instant: datetime | None = None,
         warm_heap: WarmHeapFreeze | None = None,
         after_composition: Callable[[], None] | None = None,
+        second_process: WorkerSecondProcess | None = None,
     ) -> None:
         """Defer publication and backend loading until a governed capability needs it.
 
@@ -203,11 +205,13 @@ class ProfileWorkerOperationHost:
         is the process's freeze of its warm heap, held from each composition
         ahead of a person's first act until the session ends; without it
         nothing is frozen. ``after_composition`` runs once, on the composing
-        thread, as soon as the composed services exist.
+        thread, as soon as the composed services exist. ``second_process`` is
+        the worker's second process for reads; without it every read runs here.
         """
         self.custody = custody
         self._warm_heap = warm_heap
         self._after_composition = after_composition
+        self._second_process = second_process
         self._fixed_clock_instant = fixed_clock_instant
         self._view_streams = view_streams
         # A key added or displayed waits here for the person's own result request, and nowhere else.
@@ -347,6 +351,7 @@ class ProfileWorkerOperationHost:
                 journal_committed=self._journal_committed,
                 capture_memory=capture_memory,
                 fixed_clock_instant=self._fixed_clock_instant,
+                second_process_reads=self._second_process,
             )
 
     def warm_imports(self) -> None:
@@ -1345,6 +1350,10 @@ class ProfileWorkerOperationHost:
             return self._drain_result
         self.closed = True
         self._invocations.clear()
+        if self._second_process is not None:
+            await await_cancellation_complete(
+                asyncio.to_thread(self._second_process.close), task_name="profile-second-process-close"
+            )
         # A composition an operation already started finishes, off the loop, and
         # is drained like any other; none can start once the host is closed.
         await await_cancellation_complete(

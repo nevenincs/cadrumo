@@ -49,6 +49,7 @@ from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.second_process_read import reads_in_second_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.errors import FilterParseError
 from ..review.filter import LedgerReviewFilterSpec, ledger_filter_grammar, ledger_filter_refusal
@@ -282,6 +283,7 @@ class LedgerListProjection(PageResult[LedgerTransactionReviewProjection]):
         return self
 
 
+@reads_in_second_process
 class LedgerListExecutor:
     """Host the canonical list query without frontend persistence access."""
 

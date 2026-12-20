@@ -50,6 +50,7 @@ from .supervisor import OperationSupervisor
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from .second_process_read import SecondProcessReads
 
 _ACTOR_REFERENCE_ADAPTER: TypeAdapter[OperationActorReference] = TypeAdapter(OperationActorReference)
 
@@ -276,6 +277,7 @@ def compose_operation_services(
     session_reads_end: Callable[[], None] | None = None,
     profile_store_adoption: ProfileStoreAdoption | None = None,
     fixed_clock_instant: datetime | None = None,
+    second_process_reads: SecondProcessReads | None = None,
 ) -> OperationComposedServices:
     """Bind one immutable registry to real runtime adapters and safe services.
 
@@ -307,6 +309,7 @@ def compose_operation_services(
         execution_authority=execution_authority,
         ephemeral=ephemeral,
         fixed_clock_instant=fixed_clock_instant,
+        second_process_reads=second_process_reads,
     )
     observation = OperationObservationService(reader=reader, registry=registry)
 

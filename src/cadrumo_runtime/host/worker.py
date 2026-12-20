@@ -11,7 +11,7 @@ from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
-from typing import cast
+from typing import BinaryIO, cast
 from uuid import UUID
 
 from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
@@ -39,6 +39,8 @@ from ..adapters.worker_transport import WorkerChannel, worker_endpoint
 from . import worker_cleanup, worker_service
 from .operation_host import ProfileWorkerOperationHost
 from .profile_login import ProfileWorkerHumanLogin
+from .second_process import SECOND_PROCESS_ARGUMENT, WorkerSecondProcess
+from .second_process_reader import serve_second_process, take_worker_pipes
 from .warm_heap import WarmHeapFreeze
 from .worker_stall_watchdog import watch_event_loop
 from .worker_view_stream import WorkerViewStreams, require_native_parent
@@ -106,6 +108,7 @@ def _parse_worker_arguments(arguments: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--worker-id", required=True, type=UUID)
     parser.add_argument("--parent-pid", required=True, type=int)
     parser.add_argument("--expected-version", required=True)
+    parser.add_argument(SECOND_PROCESS_ARGUMENT, dest="second_process", action="store_true")
     return parser.parse_args(arguments)
 
 
@@ -216,6 +219,12 @@ def _serve_connected_worker(
         configure_logging()
         diagnostic_event(_LOGGER, "profile_worker_admitted", fields={"parent_process_id": options.parent_pid}, level=10)
         composition.enter_context((composition_factory or installed_profile_worker_composition)())
+        second_process = WorkerSecondProcess(
+            identity,
+            storage_root=options.storage_root,
+            generation=lambda: operations.pinned().generation.logical_generation,
+        )
+        custody.material_released = second_process.key_released
         operations = ProfileWorkerOperationHost(
             custody,
             authorization=WorkerAuthorizationClient(
@@ -230,6 +239,7 @@ def _serve_connected_worker(
             fixed_clock_instant=None if fixed_clock is None else fixed_clock.instant,
             warm_heap=WarmHeapFreeze(),
             after_composition=_shorten_switch_interval,
+            second_process=second_process,
         )
         human = ProfileWorkerHumanLogin(custody, decode=operations.profile_decode_context)
         asyncio.run(serve_watched(channel, operation_channel, proof_channel, custody, human, operations))
@@ -239,11 +249,21 @@ def _run_worker(
     options: argparse.Namespace,
     resources: _WorkerRunResources,
     composition_factory: Callable[[], AbstractContextManager[None]] | None,
+    pipes: tuple[BinaryIO, BinaryIO] | None,
 ) -> None:
     if options.expected_version != version("cadrumo"):
         raise RefusalError(RefusalCode.VERSION_MISMATCH)
     # Before any channel opens: a worker given an unbound fixed clock never starts.
     fixed_clock = admitted_worker_fixed_clock(options.storage_root, os.environ)
+    if pipes is not None:
+        serve_second_process(
+            pipes,
+            storage_root=options.storage_root,
+            worker_id=options.worker_id,
+            fixed_clock_instant=None if fixed_clock is None else fixed_clock.instant,
+            composition=composition_factory or installed_profile_worker_composition,
+        )
+        return
     identity = _open_control_channel(options, resources)
     _open_operation_channel(options, resources, identity)
     _open_operation_channel(options, resources, identity, proof=True)
@@ -315,12 +335,14 @@ def run(
     composition_factory: Callable[[], AbstractContextManager[None]] | None = None,
 ) -> int:
     """Admit only an exact native runtime parent and a contained current-cohort worker."""
+    # A second process's pipes leave the standard streams before anything can log to them.
+    pipes = take_worker_pipes() if SECOND_PROCESS_ARGUMENT in (sys.argv if arguments is None else arguments) else None
     register_first_party_logger("cadrumo_runtime")
     register_first_party_logger("cadrumo_client")
     with diagnostic_process("profile_worker"), diagnostic_scope():
         diagnostic_event(_LOGGER, "profile_worker_process_started", level=10)
         try:
-            exit_code = _run_process(arguments, composition_factory=composition_factory)
+            exit_code = _run_process(arguments, composition_factory=composition_factory, pipes=pipes)
         except BaseException as error:
             diagnostic_event(
                 _LOGGER,
@@ -347,6 +369,7 @@ def _run_process(
     arguments: list[str] | None,
     *,
     composition_factory: Callable[[], AbstractContextManager[None]] | None,
+    pipes: tuple[BinaryIO, BinaryIO] | None,
 ) -> int:
     options = _parse_worker_arguments(arguments)
     if sys.platform not in {"win32", "linux", "darwin"} or not sys.flags.isolated:
@@ -354,7 +377,7 @@ def _run_process(
     resources = _WorkerRunResources()
     refusal: RefusalError | AutomationCustodyError | ProfileAccessRefusedError | None = None
     try:
-        _run_worker(options, resources, composition_factory)
+        _run_worker(options, resources, composition_factory, pipes)
     except (RefusalError, AutomationCustodyError, ProfileAccessRefusedError) as error:
         refusal = error
         for failure in _collect_worker_failures(error)[1:]:

@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from .provenance import OperationAdmissionProvenance
     from .refusal_evidence import OperationExecutorResult
     from .registry import OperationPublicDefinitionContractV1, OperationRegistry
+    from .second_process_read import SecondProcessReads
     from .secret_submission import EphemeralSecretBroker, OperationSecretRequirement
     from .supervisor_snapshot import SnapshotAdvance
     from .typed_financial_operand_submission import OperationTypedFinancialOperandBroker
@@ -73,6 +74,7 @@ class SupervisorHost:
         _operands: OperationSecureReferenceStore | None
         _clock: Callable[[], datetime]
         _fixed_clock_instant: datetime | None
+        _second_process_reads: SecondProcessReads | None
         _execution_timeout: timedelta | None
         _cleanup_timeout: timedelta | None
         _response_authority_issuer: OperationResponseAuthorityIssuer | None

@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     from ..application.operations.execution_actor import OperationExecutionCallerReader
     from ..application.operations.operation_definition import OperationDefinition
     from ..application.operations.registry import OperationPublicDefinitionRegistrationV1
+    from ..application.operations.second_process_read import SecondProcessReads
     from ..application.operations.secret_reply import OperationSecretReplyOpener
     from ..application.overview.pipeline_read_ports import PipelineReadPortsFactory
     from ..application.overview.read_ports import OverviewReadPortsFactory
@@ -709,6 +710,7 @@ def compose_operation_dependencies(
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None = None,
     capture_memory: WorkbenchCaptureMemoryOwner | None = None,
     fixed_clock_instant: datetime | None = None,
+    second_process_reads: SecondProcessReads | None = None,
 ) -> OperationComposedServices:
     """Compose the manifest-backed production registry and all public services.
 
@@ -731,6 +733,8 @@ def compose_operation_dependencies(
     fixed clock a profile worker admitted: the supervisor runs each operation's
     application work at that instant, and the journal then keeps wall time,
     because a frozen journal stamp would precede the wall stamps around it.
+    ``second_process_reads`` is the worker host's second process for the reads
+    that may run there; without it every read runs in this process.
     """
     from ..adapters.persistence.operations.durability_router import DurabilityRoutedOperationPersistence
     from ..adapters.persistence.operations.journal import OperationJournalRepository
@@ -824,4 +828,5 @@ def compose_operation_dependencies(
         session_reads_end=capture_memory.close,
         profile_store_adoption=adopt_active_profile_store,
         fixed_clock_instant=fixed_clock_instant,
+        second_process_reads=second_process_reads,
     )
