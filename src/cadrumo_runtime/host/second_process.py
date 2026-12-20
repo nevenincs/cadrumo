@@ -20,7 +20,7 @@ import asyncio
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +34,7 @@ from cadrumo.application.operations.models import OperationIdentity, OperationRe
 from cadrumo.application.operations.persistence.journal import serialize_operation_operand
 from cadrumo.application.operations.second_process_read import SecondProcessAnswer
 from cadrumo.core.logging import get_logger
+from cadrumo.core.package_interpreter import ROLE_IMAGE_OPTION, interpreter_command
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 
 from .second_process_frames import SecondProcessClosedError, read_frame, read_message, text, write_frame, write_message
@@ -46,6 +47,26 @@ SECOND_PROCESS_ARGUMENT = "--second-process"
 _PROCESS_LIMIT = 2
 _STOP_SECONDS = 5.0
 _VENV_LAUNCHER_VARIABLE = "__PYVENV_LAUNCHER__"
+
+
+def second_process_command(own: Sequence[str], interpreter: Sequence[str]) -> list[str]:
+    """Return the command line a worker's second process starts with.
+
+    ``own`` is the command line the worker's interpreter was started with, and
+    ``interpreter`` the prefix that starts this package's interpreter in a
+    child. A worker the Cadrumo binary hosts was started by that binary in its
+    interpreter role: the interpreter the worker reports is not the binary,
+    and the option naming the binary is one the binary adds itself. Its second
+    process is started as the worker was, by the binary in the same role, with
+    the worker's remaining arguments. Any other worker starts the interpreter
+    it runs in, with its whole command line. Either way one flag is added.
+    """
+    if len(interpreter) == 1:
+        return [*own, SECOND_PROCESS_ARGUMENT]
+    arguments = list(own[1:])
+    if arguments[:1] == ["-X"] and arguments[1:2] and arguments[1].startswith(f"{ROLE_IMAGE_OPTION}="):
+        del arguments[:2]
+    return [*interpreter, *arguments, SECOND_PROCESS_ARGUMENT]
 
 
 @dataclass(eq=False, slots=True)
@@ -68,18 +89,15 @@ class WorkerSecondProcess:
         *,
         storage_root: Path,
         generation: Callable[[], str],
-        command: Callable[[], list[str]] | None = None,
     ) -> None:
         """Hold the worker's identity; nothing starts until a read asks.
 
         ``generation`` names the authority generation the worker pinned, asked
-        for only once a read has run. ``command`` is the command line a second
-        process starts with; a worker's is its own with one flag added.
+        for only once a read has run.
         """
         self._identity = identity
         self._storage_root = storage_root
         self._generation = generation
-        self._command = command or (lambda: [*sys.orig_argv, SECOND_PROCESS_ARGUMENT])
         self._guard = Lock()
         self._readers: list[_Reader] = []
         self._closed = False
@@ -155,13 +173,14 @@ class WorkerSecondProcess:
 
     def _start(self, reader: _Reader) -> None:
         environment = dict(os.environ)
-        if sys.platform == "win32" and sys.executable != sys.orig_argv[0]:
+        command = second_process_command(sys.orig_argv, interpreter_command())
+        if sys.platform == "win32" and command[0] == sys.orig_argv[0] and sys.executable != command[0]:
             # This worker is a virtual environment's base interpreter, started directly with the
             # launcher's own variable; the interpreter consumed it, so its second process is given it again.
             environment[_VENV_LAUNCHER_VARIABLE] = sys.executable
         try:
             process = subprocess.Popen(  # noqa: S603 -- the worker's own command line, with one flag added
-                self._command(),
+                command,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 cwd=self._storage_root,
