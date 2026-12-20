@@ -395,6 +395,18 @@ async def _index_journal(ports: OperationHistoryPorts, *, profile_id: UUID) -> N
     await ports.index.mark_journal_indexed()
 
 
+async def index_operation_history(ports: OperationHistoryPorts, *, profile_id: UUID) -> None:
+    """Read the journal into the profile's run index unless the index already accounts for it.
+
+    A host runs this when the profile is opened, so the first history read
+    of a profile whose runs predate the index does not wait for it.
+    """
+    if ports.bucket_id != str(profile_id):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if not (await ports.index.view()).journal_indexed:
+        await _index_journal(ports, profile_id=profile_id)
+
+
 async def _settle_indexed(ports: OperationHistoryPorts, unsettled: Sequence[OperationId]) -> None:
     """Record the outcome of each indexed run that settled where its settlement could not reach the index."""
     outcomes = {
@@ -622,6 +634,7 @@ __all__ = [
     "OperationHistoryRowV1",
     "build_operation_history_list_definition",
     "build_operation_history_list_registration",
+    "index_operation_history",
     "read_operation_history",
     "resolve_operation_history_access",
 ]

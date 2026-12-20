@@ -9,8 +9,10 @@ Core types: :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.Sec
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Sequence
 from functools import cache
+from uuid import UUID
 
 from ..adapters.persistence.operations.journal import OperationJournalRepository
 from ..adapters.persistence.operations.run_index import OperationRunIndexRepository, OperationRunIndexStore
@@ -23,6 +25,7 @@ from ..application.operation_history.list_operation import (
     OperationHistoryAdmissions,
     OperationHistoryPorts,
     OperationHistoryRecordGap,
+    index_operation_history,
 )
 from ..application.operations.models import OperationId
 from ..application.operations.persistence.journal import OperationPersistedSnapshot
@@ -85,4 +88,9 @@ def compose_operation_history_ports(bucket_id: str) -> OperationHistoryPorts:
     )
 
 
-__all__ = ["compose_operation_history_ports"]
+def index_profile_operation_history(bucket_id: str) -> None:
+    """Bring the open profile's run index up to the journal, off any event loop; an indexed profile costs one probe."""
+    asyncio.run(index_operation_history(compose_operation_history_ports(bucket_id), profile_id=UUID(bucket_id)))
+
+
+__all__ = ["compose_operation_history_ports", "index_profile_operation_history"]

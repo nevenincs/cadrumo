@@ -65,7 +65,10 @@ from cadrumo.core.operations import (
 from cadrumo.core.paths import effective_storage_root
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_location
-from cadrumo.entrypoints.operation_history_composition import compose_operation_history_ports
+from cadrumo.entrypoints.operation_history_composition import (
+    compose_operation_history_ports,
+    index_profile_operation_history,
+)
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
@@ -540,6 +543,27 @@ def test_runs_recorded_before_the_profile_had_an_index_are_indexed_by_its_first_
     assert first_reads.scans == 1
     assert (second_reads.scans, second_reads.loaded) == (0, 2)
     assert _numbers(refused) == [2]
+
+
+def test_opening_the_profile_indexes_its_earlier_runs_so_the_first_read_scans_nothing(tmp_path: Path) -> None:
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        for number in range(1, 4):
+            identity = journal.identity(number)
+            journal.write(
+                identity,
+                started_at=_T0 + timedelta(hours=number),
+                reference=journal.admit(identity),
+                state="succeeded",
+                indexed=False,
+            )
+        index_profile_operation_history(str(profile.profile_id))
+        index_profile_operation_history(str(profile.profile_id))
+        first, reads = _read_counting(profile, limit=2)
+
+    assert _numbers(first) == [3, 2]
+    assert first.run_count == 3
+    assert (reads.scans, reads.loaded) == (0, 2)
 
 
 def test_a_run_that_settled_where_its_worker_could_not_index_it_is_listed_with_its_outcome(tmp_path: Path) -> None:
