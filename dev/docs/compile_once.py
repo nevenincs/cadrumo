@@ -439,7 +439,6 @@ def witness_build(
         "-m",
         "dev.docs.build",
         "--strict",
-        "--isolated-source",
         "--scope",
         "user",
         "--language",
@@ -560,7 +559,6 @@ def _compile_and_compose(
             # the catalogues; what it no longer selects is the text on the pages.
             "--language",
             OutputLanguage.EN.value,
-            "--isolated-source",
             *(["--strict"] if strict else []),
             "--out-dir",
             str(compiled),

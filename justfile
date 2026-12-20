@@ -2277,7 +2277,7 @@ _gate-check-code:
 # the strict-build test reads instead of compiling the site again.
 [private]
 _gate-docs-build:
-    @uv run --no-sync python -m dev.docs.build --strict --isolated-source --record {{quote(parent_directory(parent_directory(env_var("CADRUMO_CI_REPORTS_DIR"))) / "docs-strict-build.json")}}
+    @uv run --no-sync python -m dev.docs.build --strict --record {{quote(parent_directory(parent_directory(env_var("CADRUMO_CI_REPORTS_DIR"))) / "docs-strict-build.json")}}
 
 # `docs-check-tests` without the strict-build test, so the long build is not in
 # front of the rest of the documentation tests.

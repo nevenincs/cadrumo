@@ -77,11 +77,11 @@ def source_root_build_command(out_dir: Path) -> list[str]:
     English is the one root with a Sphinx build of its own, because it is the
     one root that carries the API reference: it is built at the full scope and
     WITHOUT ``--language``, which would select a catalogue the msgid source
-    does not have and force the user scope. It reads its own copy of the
-    sources (``--isolated-source``), because the compile of the translated
-    roots runs at the same time and renders its generated pages itself.
+    does not have and force the user scope. Like every full build it reads
+    its own copy of the sources, so the compile of the translated roots can
+    run at the same time and render its generated pages itself.
     """
-    return [sys.executable, "-m", "dev.docs.build", "--strict", "--isolated-source", "--out-dir", str(out_dir)]
+    return [sys.executable, "-m", "dev.docs.build", "--strict", "--out-dir", str(out_dir)]
 
 
 def translated_roots_compile_command(html_root: Path, languages: Sequence[str], *, jobs: int) -> list[str]:
