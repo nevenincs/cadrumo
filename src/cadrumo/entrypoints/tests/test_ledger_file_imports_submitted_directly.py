@@ -78,6 +78,7 @@ def _statement_import(
     *,
     files: tuple[Path, ...],
     dry_run: bool,
+    every_file_refused: bool = False,
 ) -> LedgerImportResultProjection:
     observed = _submit(
         driver,
@@ -87,7 +88,12 @@ def _statement_import(
             profile_id=profile_id, files=files, provider=LedgerProviderID.AUTO, dry_run=dry_run
         ),
     )
-    assert observed.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED, observed.projection
+    # An import every file of which is refused read nothing: it settles refused, its result the refusal's detail.
+    if every_file_refused:
+        assert observed.projection.terminal_condition is OperationTerminalCondition.REFUSED, observed.projection
+        assert observed.projection.refusal_ref == "REFUSED_LEDGER_IMPORT_FILES_REFUSED", observed.projection
+    else:
+        assert observed.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED, observed.projection
     return conformance.resolve_result_projection(
         driver,
         registry,
@@ -173,7 +179,9 @@ def test_a_directory_with_nothing_to_import_and_an_over_long_plan_are_refused_by
         profile_id,
     ):
         for folder, reason in ((empty, "empty_directory"), (crowded, "file_limit")):
-            result = _statement_import(driver, registry, profile_id, files=(folder,), dry_run=False)
+            result = _statement_import(
+                driver, registry, profile_id, files=(folder,), dry_run=False, every_file_refused=True
+            )
 
             assert (result.rows, result.imported, result.validations) == (0, 0, ())
             assert [(item.file_name, item.reason_code) for item in result.refused_files] == [(folder.name, reason)]

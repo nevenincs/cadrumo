@@ -322,7 +322,8 @@ def test_every_row_act_takes_effect_on_a_row_the_person_worked_on_whichever_fron
         run(_link(profile_id, row, first))
         assert stored_row(profile_id, row, operation).invoice_id == first
         run(_link(profile_id, row, second))
-        assert stored_row(profile_id, row, operation).invoice_id == second
+        # A movement may pay several invoices: the second link joins the first, which the row keeps naming.
+        assert stored_row(profile_id, row, operation).invoice_id == first
         run(_exclude(profile_id, row))
 
         row, _attachment = the_persons_row("to take figures from an invoice")

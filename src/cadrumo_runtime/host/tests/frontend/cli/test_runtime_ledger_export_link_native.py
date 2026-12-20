@@ -180,15 +180,14 @@ def test_native_export_filter_and_invoice_link_use_the_bound_worker(
         assert export_payload["row_count"] == 1
         assert export_payload["byte_size"] == len(exported_bytes)
         assert export_payload["sha256"] == hashlib.sha256(exported_bytes).hexdigest()
-        export_rows = cast(list[dict[str, object]], export_payload["rows"])
-        assert [row["description"] for row in export_rows] == ["Q1 supplier settlement"]
         assert exported_bytes.startswith(b"\xef\xbb\xbf")
         csv_rows = list(csv.DictReader(io.StringIO(exported_bytes.decode("utf-8-sig")), delimiter=";"))
         assert len(csv_rows) == 1
-        # The file names columns and movements in words; only the local report keeps the movement's id.
+        # The file names columns and movements in words; the result reports the file, not its rows.
+        assert "rows" not in export_payload
         assert list(csv_rows[0]) == export_payload["fieldnames"]
         assert "Q1 supplier settlement" in csv_rows[0].values()
-        assert [row["transaction_id"] for row in export_rows] == [first_transaction_id]
+        assert "Q2 supplier settlement" not in exported_bytes.decode("utf-8-sig")
         assert first_transaction_id not in exported_bytes.decode("utf-8-sig")
         assert second_transaction_id not in exported_bytes.decode("utf-8-sig")
 
