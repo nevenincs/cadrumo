@@ -54,6 +54,7 @@ def test_classify_issued_invoice_at_each_rate_slot_resolves_to_repercutido(
         classification = classify_invoice_line_for_iva(
             iva_rate=iva_rate, invoice_kind=InvoiceKind.ISSUED, on_date=_ON_DATE, operation=authority_operation
         )
+        assert classification is not None, iva_rate
         assert classification.category == expected_category, iva_rate
         assert classification.rate_kind == expected_kind, iva_rate
         assert classification.flow_direction == IvaFlowDirection.from_registry("repercutido"), iva_rate
@@ -71,20 +72,26 @@ def test_classify_received_invoice_resolves_to_soportado(authority_operation: Pi
         classification = classify_invoice_line_for_iva(
             iva_rate=iva_rate, invoice_kind=InvoiceKind.RECEIVED, on_date=_ON_DATE, operation=authority_operation
         )
+        assert classification is not None, iva_rate
         assert classification.flow_direction == IvaFlowDirection.from_registry("soportado"), iva_rate
         assert classification.settlement_sides == frozenset({IvaSettlementSide.from_registry("deducible")}), iva_rate
 
 
-def test_classify_invoice_rejects_not_subject_rate(authority_operation: PinnedAuthorityOperation) -> None:
-    """NOT_SUBJECT operations are out of scope of IVA — the standard-case
-    helper rejects them so callers explicitly handle them via
-    IvaCategory.OPERACION_NO_SUJETA."""
-    with pytest.raises(InvoiceValidationError, match="out-of-scope IVA slot"):
-        classify_invoice_line_for_iva(
-            iva_rate=IvaRate.from_registry("NOT_SUBJECT"),
-            invoice_kind=InvoiceKind.ISSUED,
-            on_date=_ON_DATE,
-            operation=authority_operation,
+def test_classify_invoice_gives_no_standard_classification_for_the_not_subject_slot(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The not-subject slot has no rate tier, so the standard-case helper gives
+    no classification; a caller declares such a line from the invoice's own
+    category, and an issued not-subject invoice is not an error."""
+    for invoice_kind in (InvoiceKind.ISSUED, InvoiceKind.RECEIVED):
+        assert (
+            classify_invoice_line_for_iva(
+                iva_rate=IvaRate.from_registry("NOT_SUBJECT"),
+                invoice_kind=invoice_kind,
+                on_date=_ON_DATE,
+                operation=authority_operation,
+            )
+            is None
         )
 
 
@@ -111,6 +118,7 @@ def test_classification_record_is_frozen(authority_operation: PinnedAuthorityOpe
         on_date=_ON_DATE,
         operation=authority_operation,
     )
+    assert classification is not None
     with pytest.raises(ValidationError, match=r"frozen|Instance is frozen"):
         classification.flow_direction = IvaFlowDirection.from_registry("soportado")
 

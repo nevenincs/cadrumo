@@ -45,6 +45,7 @@ from .....core.paths import resolve_project_path
 from ..errors import StorageError
 from ..master_key.bucket_session import KEY_RELEASE_PHASE_EVENT
 from ..storage_path_definitions import BUCKETS_DIRNAME
+from .wal_checkpoint import checkpoint_in_background, retire_background_checkpoints
 
 if TYPE_CHECKING:
     from .....core.config import Settings
@@ -67,18 +68,20 @@ _lock = Lock()
 # brief windows a single-row secure-object write holds the write lock.
 _SQLITE_BUSY_TIMEOUT_MS = 5000
 # Page cache per connection, in KiB (SQLite reads a negative ``cache_size`` as
-# KiB). One ledger import of a thousand rows dirties thousands of index pages:
-# the keyed lookup, facet and tally indexes are ordered by random digests, so
-# each row lands on its own leaf. The default 2 MiB cache spills those pages to
-# the WAL before commit and reads them back; 32 MiB holds a large import's
-# working set. The cache holds the same bytes the file does, rows still sealed.
-_SQLITE_PAGE_CACHE_KIB = 32768
-# WAL pages a commit may leave before that commit checkpoints them into the
-# database file. At the default thousand pages (4 MiB) every bulk write pays
-# a checkpoint of everything it wrote, so index pages consecutive imports both
-# touch are copied once per import; at this bound they are copied once per
-# several imports, and the WAL sidecar stays under 64 MiB between checkpoints.
-_SQLITE_WAL_AUTOCHECKPOINT_PAGES = 16384
+# KiB). One ledger import of a thousand rows dirties some twenty thousand index
+# pages once the ledger holds tens of thousands of rows: the keyed lookup, facet
+# and tally indexes are ordered by random digests, so each row lands on leaves of
+# its own. A cache smaller than that working set spills the pages to the WAL
+# before commit and reads them back. The bound is a ceiling a connection grows
+# to only as it touches pages; the cache holds the same bytes the file does,
+# rows still sealed.
+_SQLITE_PAGE_CACHE_KIB = 131072
+# WAL pages a commit may leave before that commit itself checkpoints them into
+# the database file. A cached engine's checkpoints are taken in the background
+# (see ``wal_checkpoint``), so no ordinary write should reach this bound: one
+# import of ten thousand ledger rows commits some forty thousand pages. It bounds
+# the sidecar at 512 MiB if the background checkpoint cannot keep up.
+_SQLITE_WAL_AUTOCHECKPOINT_PAGES = 131072
 
 
 def _wal_bytes(engine: Engine) -> int | None:
@@ -104,6 +107,7 @@ def _dispose(engine: Engine) -> None:
         fields["item_count"] = pool.checkedin()
         fields["checked_out_count"] = pool.checkedout()
     with diagnostic_phase(_log, KEY_RELEASE_PHASE_EVENT, "engine_pool_dispose", fields=fields):
+        retire_background_checkpoints(engine)
         engine.dispose()
 
 
@@ -340,6 +344,7 @@ def get_engine(settings: Settings | None = None) -> Engine:
         from .tables import metadata
 
         metadata.create_all(engine)
+        checkpoint_in_background(engine)
         _engines[key] = engine
         return engine
 

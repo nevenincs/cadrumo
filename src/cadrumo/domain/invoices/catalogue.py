@@ -44,23 +44,40 @@ from .validation_pass import invoice_validation_pass
 def refusal_naming_invoice(
     invoice_id: str | None,
     error: InvoiceValidationError | ValidationError,
+    *,
+    field: str | None = None,
 ) -> InvoiceValidationError:
-    """Return the refusal of one invoice's validation with that invoice named in its context.
+    """Return the refusal of one invoice's validation with that invoice and its field named in its context.
 
     A validator's refusal crosses pydantic as the cause of a ``ValidationError``;
-    it is recovered so its own class, words and context survive. The caller
-    raises the result ``from`` the original.
+    it is recovered so its own class, words and context survive. The field is
+    the one the refusal states, else where pydantic located the failure,
+    qualified by ``field`` where the caller met it inside the invoice (one of
+    its lines). The caller raises the result ``from`` the original.
     """
-    causes, _fields = refusal_causes(error)
+    causes, located = refusal_causes(error)
     cause = next((item for item in causes if isinstance(item, InvoiceValidationError)), None)
+    stated = dict(cause.context or {}) if cause is not None else {}
     named: dict[str, object] = {} if invoice_id is None else {"invoice_id": invoice_id}
+    named.update(stated)
+    where = _refusal_field(stated.get("field"), field, located)
+    if where is not None:
+        named["field"] = where
     if cause is None:
         return InvoiceValidationError("an invoice record failed validation", context=named)
     return type(cause)(
         str(cause) or None,
-        context={**named, **(cause.context or {})},
+        context=named,
         translated_message=cause.translated_message,
     )
+
+
+def _refusal_field(stated: object, outer: str | None, located: tuple[str, ...]) -> str | None:
+    """The field a refusal concerns, qualified by where the caller met it."""
+    inner = str(stated) if stated is not None else (",".join(dict.fromkeys(located)) or None)
+    if outer is None:
+        return inner
+    return outer if inner is None else f"{outer}.{inner}"
 
 
 def _catalogue_invoice(

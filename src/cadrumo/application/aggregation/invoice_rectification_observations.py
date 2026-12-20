@@ -183,7 +183,7 @@ def _row_observation(
         on_date=original_devengo,
         operation=operation,
     )
-    if classification.rate_kind is None:
+    if classification is None or classification.rate_kind is None:
         return None
     category = row.iva_category or original.iva_category or classification.category
     flow = rectification_settlement_flow(category=category, effective_date=declared_on, authority=operation)

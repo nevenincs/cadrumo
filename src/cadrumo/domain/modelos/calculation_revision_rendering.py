@@ -77,9 +77,14 @@ _LATER_FIELD_EXCLUSIONS: Final = (
 )
 # Build 0.6.0+2026120531 wrote these newly declared defaults in complete dumps.
 # Reproduce only that build's additions when checking a digest it could have saved.
-_INTERIM_DEFAULT_FIELDS: Final = {
+_INTERIM_DEFAULT_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
     "ModeloRevision": ("calculation_effective_legal_ref", "operator_review_required_for_filing"),
     "LegalReference": ("operator_review_required_for_filing",),
+}
+# Builds up to 0.6.0+2026122010 declared this flag without its later-field exclusion,
+# so their ordinary and complete dumps both carry it at false.
+_PERIOD_OPERATIONS_FLAG_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    "ProfilePredicateDefinition": ("decided_by_period_operations",),
 }
 
 
@@ -110,33 +115,36 @@ def _complete_model_fields(value: BaseModel) -> dict[str, object]:
 
 
 def retain_registry_schema_fields(
-    value: object, *, predecessor: bool = False, include_interim_defaults: bool = False
+    value: object,
+    *,
+    predecessor: bool = False,
+    written_defaults: Mapping[str, tuple[str, ...]] | None = None,
 ) -> None:
-    """Retain every declared field in a private copy of the registry serialization schema."""
+    """Retain every declared field in a private copy of the registry serialization schema.
+
+    ``written_defaults`` names, by model, later fields an earlier build wrote at
+    their default; they are kept too, as that build's complete dump held them.
+    """
     if is_object_dict(value):
         predecessor = _retain_schema_node_fields(value, predecessor=predecessor)
-        if include_interim_defaults and value.get("type") == "model-fields":
-            _retain_interim_default_fields(value)
+        if written_defaults is not None:
+            _write_node_default_fields(value, written_defaults)
         for item in value.values():
-            retain_registry_schema_fields(
-                item, predecessor=predecessor, include_interim_defaults=include_interim_defaults
-            )
+            retain_registry_schema_fields(item, predecessor=predecessor, written_defaults=written_defaults)
     elif is_object_list_or_tuple(value):
         for item in value:
-            retain_registry_schema_fields(
-                item, predecessor=predecessor, include_interim_defaults=include_interim_defaults
-            )
+            retain_registry_schema_fields(item, predecessor=predecessor, written_defaults=written_defaults)
 
 
-def _retain_interim_default_fields(node: dict[object, object]) -> None:
-    model_name = node.get("model_name")
-    fields = node.get("fields")
-    if not isinstance(model_name, str) or not is_object_dict(fields):
-        return
-    for name in _INTERIM_DEFAULT_FIELDS.get(model_name, ()):
-        model_field = fields.get(name)
-        if is_object_dict(model_field):
-            model_field.pop("serialization_exclude_if", None)
+def write_default_fields(value: object, written_defaults: Mapping[str, tuple[str, ...]]) -> None:
+    """Drop the exclusion of each field in ``written_defaults`` from a private copy of a serialization schema."""
+    if is_object_dict(value):
+        _write_node_default_fields(value, written_defaults)
+        for item in value.values():
+            write_default_fields(item, written_defaults)
+    elif is_object_list_or_tuple(value):
+        for item in value:
+            write_default_fields(item, written_defaults)
 
 
 def _retain_schema_node_fields(node: dict[object, object], *, predecessor: bool) -> bool:
@@ -177,10 +185,21 @@ def _public_schema_copy() -> CoreSchema:
     return deepcopy(adapter.core_schema)
 
 
-def compile_registry_serializer(*, include_interim_defaults: bool = False) -> SchemaSerializer:
+def _write_node_default_fields(node: dict[object, object], written_defaults: Mapping[str, tuple[str, ...]]) -> None:
+    model_name = node.get("model_name")
+    fields = node.get("fields")
+    if node.get("type") != "model-fields" or not isinstance(model_name, str) or not is_object_dict(fields):
+        return
+    for name in written_defaults.get(model_name, ()):
+        model_field = fields.get(name)
+        if is_object_dict(model_field):
+            model_field.pop("serialization_exclude_if", None)
+
+
+def compile_registry_serializer(*, written_defaults: Mapping[str, tuple[str, ...]] | None = None) -> SchemaSerializer:
     """Compile a complete serializer from an independent copy of the current public schema."""
     schema = _public_schema_copy()
-    retain_registry_schema_fields(schema, include_interim_defaults=include_interim_defaults)
+    retain_registry_schema_fields(schema, written_defaults=written_defaults)
     # The original prebuilt serializers omit presentation fields. Reusing them
     # here would silently discard the modifications on this schema copy.
     return SchemaSerializer(schema, _use_prebuilt=False)
@@ -196,6 +215,15 @@ def compile_absent_as_null_serializer(*, complete: bool) -> SchemaSerializer:
     if complete:
         retain_registry_schema_fields(schema)
     write_absent_fields_as_null(schema)
+    # The original prebuilt serializers omit presentation fields. Reusing them
+    # here would silently discard the modifications on this schema copy.
+    return SchemaSerializer(schema, _use_prebuilt=False)
+
+
+def compile_written_defaults_serializer(written_defaults: Mapping[str, tuple[str, ...]]) -> SchemaSerializer:
+    """Compile the ordinary dump of a build that wrote the fields in ``written_defaults`` at their default."""
+    schema = _public_schema_copy()
+    write_default_fields(schema, written_defaults)
     # The original prebuilt serializers omit presentation fields. Reusing them
     # here would silently discard the modifications on this schema copy.
     return SchemaSerializer(schema, _use_prebuilt=False)
@@ -235,7 +263,16 @@ REGISTRY_SERIALIZER = RegistrySerializerMemo()
 #: ``null`` produced them; read only to verify a snapshot one of them saved.
 _ABSENT_AS_NULL_DUMP = RegistrySerializerMemo(partial(compile_absent_as_null_serializer, complete=False))
 _ABSENT_AS_NULL_COMPLETE = RegistrySerializerMemo(partial(compile_absent_as_null_serializer, complete=True))
-_INTERIM_COMPLETE = RegistrySerializerMemo(partial(compile_registry_serializer, include_interim_defaults=True))
+_INTERIM_COMPLETE = RegistrySerializerMemo(
+    partial(compile_registry_serializer, written_defaults=_INTERIM_DEFAULT_FIELDS)
+)
+#: The ordinary and complete dumps of builds that wrote the period-operations flag at false.
+_PERIOD_OPERATIONS_FLAG_DUMP = RegistrySerializerMemo(
+    partial(compile_written_defaults_serializer, _PERIOD_OPERATIONS_FLAG_FIELDS)
+)
+_PERIOD_OPERATIONS_FLAG_COMPLETE = RegistrySerializerMemo(
+    partial(compile_registry_serializer, written_defaults=_PERIOD_OPERATIONS_FLAG_FIELDS)
+)
 
 
 def registry_payload(snapshot: RegistrySnapshot) -> dict[str, object]:
@@ -871,8 +908,10 @@ def _registry_digest_holds(snapshot: RegistrySnapshot, claimed: str) -> bool:
     """
     if _registry_digest(snapshot) == claimed:
         return True
-    earlier = _ABSENT_AS_NULL_DUMP.serializer().to_python(snapshot, mode="json")
-    return content_hash_hex(earlier) == claimed
+    return any(
+        content_hash_hex(historical.serializer().to_python(snapshot, mode="json")) == claimed
+        for historical in (_ABSENT_AS_NULL_DUMP, _PERIOD_OPERATIONS_FLAG_DUMP)
+    )
 
 
 def _rendering_digest_holds(
@@ -884,7 +923,7 @@ def _rendering_digest_holds(
     """Whether ``claimed`` is the rendering digest as the current or an earlier build dumped it."""
     if _rendering_digest(snapshot, labels, directory_ids) == claimed:
         return True
-    for historical in (_ABSENT_AS_NULL_COMPLETE, _INTERIM_COMPLETE):
+    for historical in (_ABSENT_AS_NULL_COMPLETE, _INTERIM_COMPLETE, _PERIOD_OPERATIONS_FLAG_COMPLETE):
         payload = _STRING_MAPPING_ADAPTER.validate_python(
             historical.serializer().to_python(snapshot, mode="json", by_alias=False, exclude_computed_fields=True)
         )
