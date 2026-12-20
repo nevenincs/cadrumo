@@ -1098,6 +1098,7 @@
 "application.modelo.calc_diagnostic_fact.capital_mobiliario_withholding_sum_mismatch": "{payer}: al tipo de retención, la retención de tus filas vinculadas suma {amount}, y el certificado del pagador declara {compared_amount}. Corrige el registro o las filas hasta que coincidan.",
 "application.modelo.calc_diagnostic_fact.claim_gap_accrued": "{element}: no hay dotación registrada de {start} a {end}. Se han devengado {amount}, y la casilla {box} solo declara lo registrado.",
 "application.modelo.calc_diagnostic_fact.claim_gap_free_method": "{element}: no hay dotación registrada de {start} a {end}. Su método deja el importe a tu elección, así que no se puede calcular, y la casilla {box} solo declara lo registrado.",
+"application.modelo.calc_diagnostic_fact.collection_exchange_difference": "La factura {invoice} cuenta por su valor en EUR en la fecha de devengo; al cobrarla has recibido {amount} más o menos que eso. Es una diferencia de cambio de tu actividad (ganancia si es positiva, pérdida si es negativa), no un pago en exceso, y no se suma a ninguna casilla: inclúyela tú donde corresponda.",
 "application.modelo.calc_diagnostic_fact.credit_cross_check_absent": "Casilla {box}: según {cross_check}, no hay nada que comparar, así que esta cifra no está contrastada.",
 "application.modelo.calc_diagnostic_fact.credit_resolution_applied": "Casilla {box}: aceptaste {accepted}, el importe en uso, aunque las fuentes dan {sources}. Tu motivo: {reason}",
 "application.modelo.calc_diagnostic_fact.credit_resolution_stale": "Casilla {box}: aceptaste una discrepancia anterior de esta cifra, pero sus fuentes ahora dan otros importes, así que la aceptación ya no se aplica.",
@@ -2803,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e89cbcef639aeebe16701330f0a3aeba516a09a7e54dd189105a978362671735"
+"source_sha256": "a01f2528ed1b9af9f956972c5ecdcc85cdffe0923550ce9799ae8354309c9cf0"
 }

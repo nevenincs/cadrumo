@@ -1098,6 +1098,7 @@
 "application.modelo.calc_diagnostic_fact.capital_mobiliario_withholding_sum_mismatch": "{payer}: al tipus de retenció, la retenció de les teves files vinculades suma {amount}, i el certificat del pagador declara {compared_amount}. Corregeix el registre o les files fins que coincideixin.",
 "application.modelo.calc_diagnostic_fact.claim_gap_accrued": "{element}: no hi ha dotació registrada de {start} a {end}. S'han meritat {amount}, i la casella {box} només declara el que està registrat.",
 "application.modelo.calc_diagnostic_fact.claim_gap_free_method": "{element}: no hi ha dotació registrada de {start} a {end}. El seu mètode deixa l'import a la teva elecció, de manera que no es pot calcular, i la casella {box} només declara el que està registrat.",
+"application.modelo.calc_diagnostic_fact.collection_exchange_difference": "La factura {invoice} compta pel seu valor en EUR en la data de meritació; en cobrar-la has rebut {amount} més o menys que això. És una diferència de canvi de la teva activitat (un guany si és positiva, una pèrdua si és negativa), no un pagament en excés, i no se suma a cap casella: inclou-la tu on correspongui.",
 "application.modelo.calc_diagnostic_fact.credit_cross_check_absent": "Casella {box}: segons {cross_check}, no hi ha res per comparar, així que aquesta xifra no està contrastada.",
 "application.modelo.calc_diagnostic_fact.credit_resolution_applied": "Casella {box}: vas acceptar {accepted}, l'import en ús, tot i que les fonts donen {sources}. El teu motiu: {reason}",
 "application.modelo.calc_diagnostic_fact.credit_resolution_stale": "Casella {box}: vas acceptar una discrepància anterior d'aquesta xifra, però les seves fonts ara donen altres imports, així que l'acceptació ja no s'aplica.",
@@ -2803,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e3e26e0be364dae5839811927cabef4a0d37361ae71beb219b7e0afc499c1208"
+"source_sha256": "75b77f1092b004bb7a5da022cacf8430d08ae4a22dfb76fe9401c2ef29a37206"
 }

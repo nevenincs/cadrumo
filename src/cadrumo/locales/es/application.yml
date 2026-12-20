@@ -2540,6 +2540,11 @@ application:
       claim_gap_free_method: '{element}: no hay dotación registrada de {start} a {end}.
         Su método deja el importe a tu elección, así que no se puede calcular, y la
         casilla {box} solo declara lo registrado.'
+      collection_exchange_difference: 'La factura {invoice} cuenta por su valor en
+        EUR en la fecha de devengo; al cobrarla has recibido {amount} más o menos
+        que eso. Es una diferencia de cambio de tu actividad (ganancia si es positiva,
+        pérdida si es negativa), no un pago en exceso, y no se suma a ninguna casilla:
+        inclúyela tú donde corresponda.'
       credit_cross_check_absent: 'Casilla {box}: según {cross_check}, no hay nada
         que comparar, así que esta cifra no está contrastada.'
       credit_resolution_applied: 'Casilla {box}: aceptaste {accepted}, el importe

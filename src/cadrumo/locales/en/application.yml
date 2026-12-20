@@ -2425,6 +2425,11 @@ application:
       claim_gap_free_method: '{element}: no depreciation charge is recorded from {start}
         to {end}. Its method leaves the amount to you, so none can be worked out,
         and box {box} declares only what is recorded.'
+      collection_exchange_difference: 'Invoice {invoice} counts at its EUR value on
+        its devengo date; collecting it brought {amount} more or less than that. That
+        is an exchange difference of your activity (a gain when positive, a loss when
+        negative), not an overpayment, and it is not added to any box: include it
+        yourself where it belongs.'
       credit_cross_check_absent: 'Box {box}: there is nothing in {cross_check} to
         compare, so this figure is not cross-checked.'
       credit_resolution_applied: 'Box {box}: you accepted {accepted}, the amount in
