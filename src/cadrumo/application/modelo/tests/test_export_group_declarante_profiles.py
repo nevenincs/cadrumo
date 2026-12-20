@@ -22,7 +22,9 @@ from ....core.result_disposition import ResultDisposition
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.cnae_classification import required_cnae_classification
 from ....domain.calculations.registry.form_codes import form_for_role
+from ....domain.calculations.registry.schema_exports import ExportRecordDefinition
 from ....domain.calculations.registry.tests.authored_editions import (
+    filing_grade_exercises,
     newest_authored_edition,
     newest_filing_grade_exercise,
 )
@@ -40,6 +42,7 @@ from ...filing.producer_snapshot import (
     FilingProducerSnapshotError,
     build_filing_producer_snapshot,
 )
+from ...filing.record_field_renderer import format_field, header_field_value
 from ...filing.tests.producer_snapshot_support import (
     TAXPAYER_TAX_ID,
     elections,
@@ -217,46 +220,79 @@ def _m296_profile(operation: PinnedAuthorityOperation, amendment: AmendmentEvide
     return work_unit, profile
 
 
+def _amendment(kind: FilingDeclarationKind) -> AmendmentEvidence:
+    return AmendmentEvidence(kind=kind, m303_rectificativa_motive=None, original_aeat_receipt=_PRIOR_RECEIPT)
+
+
+def _m296_declarante_record(operation: PinnedAuthorityOperation, exercise: int) -> ExportRecordDefinition:
+    modelo = form_for_role("irnr.withholding_annual", authority=operation)
+    snapshot = published_snapshot(modelo, filing_year=exercise, period="0A")
+    (layout,) = snapshot.revision.export_layouts
+    (record,) = (record for record in layout.records if str(record.id) == "m296-declarante")
+    return record
+
+
+def _m296_wire(record: ExportRecordDefinition, values: dict[FilingProducerKey, object], offset: int) -> str:
+    """Render the design position ``offset`` of the shipped declarante record from the resolved values."""
+    (field,) = (field for field in record.fields if field.offset == offset)
+    return format_field(field, header_field_value(field, values), record=record)
+
+
 def test_the_296_declarante_record_is_read_from_the_export_facts(operation: PinnedAuthorityOperation) -> None:
-    work_unit, profile = _m296_profile(
-        operation,
-        AmendmentEvidence(
-            kind=FilingDeclarationKind.COMPLEMENTARIA,
-            m303_rectificativa_motive=None,
-            original_aeat_receipt=_PRIOR_RECEIPT,
-        ),
-    )
+    work_unit, profile = _m296_profile(operation, _amendment(FilingDeclarationKind.COMPLEMENTARIA))
     values = m296_producer_values(profile)
     assert values[FilingProducerKey.M296_DEC_EJERCICIO] == str(work_unit.filing_year)
     assert values[FilingProducerKey.M296_DEC_NIF_DEL_DECLARANTE] == TAXPAYER_TAX_ID
     assert values[FilingProducerKey.M296_DEC_APELLIDOS_Y_NOMBRE_O_RAZON_SOCIAL_DEL] == taxpayer_identity().full_name
     assert values[FilingProducerKey.M296_DEC_TELEFONO] == "600000001"
     assert values[FilingProducerKey.M296_DEC_APELLIDOS_Y_NOMBRE] == "CONTACTO PRUEBA ANA"
-    assert values[FilingProducerKey.M296_DEC_DECLARACION_COMPLEMENTARIA_O_SUSTITUTI] == "C"
+    assert values[FilingProducerKey.M296_DEC_DECLARACION_COMPLEMENTARIA] == "C"
+    assert values[FilingProducerKey.M296_DEC_DECLARACION_SUSTITUTIVA] is None
     assert values[FilingProducerKey.M296_DEC_NUMERO_IDENTIFICATIVO_DE_LA_DECLARACIO_2] == _PRIOR_RECEIPT
 
 
-def test_an_original_296_carries_no_amendment_mark(operation: PinnedAuthorityOperation) -> None:
-    _, profile = _m296_profile(operation, None)
+@pytest.mark.parametrize("exercise", filing_grade_exercises("296"))
+def test_the_296_soporte_is_the_telematic_constant(operation: PinnedAuthorityOperation, exercise: int) -> None:
+    """Position 58 is the design's "T": the file is generated for telematic presentation."""
+    (field,) = (field for field in _m296_declarante_record(operation, exercise).fields if field.offset == 58)
+    assert (field.length, field.literal) == (1, "T")
+
+
+@pytest.mark.parametrize("exercise", filing_grade_exercises("296"))
+@pytest.mark.parametrize(
+    ("kind", "complementaria", "sustitutiva", "prior"),
+    (
+        (None, " ", " ", "0" * 13),
+        (FilingDeclarationKind.COMPLEMENTARIA, "C", " ", _PRIOR_RECEIPT),
+        (FilingDeclarationKind.SUSTITUTIVA, " ", "S", _PRIOR_RECEIPT),
+    ),
+)
+def test_the_296_amendment_marks_land_on_their_own_design_positions(
+    operation: PinnedAuthorityOperation,
+    exercise: int,
+    kind: FilingDeclarationKind | None,
+    complementaria: str,
+    sustitutiva: str,
+    prior: str,
+) -> None:
+    """121 carries "C", 122 carries "S", and 123-135 is the amended receipt or, for an original, zeros."""
+    _, profile = _m296_profile(operation, None if kind is None else _amendment(kind))
     values = m296_producer_values(profile)
-    assert values[FilingProducerKey.M296_DEC_DECLARACION_COMPLEMENTARIA_O_SUSTITUTI] is None
-    assert values[FilingProducerKey.M296_DEC_NUMERO_IDENTIFICATIVO_DE_LA_DECLARACIO_2] is None
+    record = _m296_declarante_record(operation, exercise)
+    assert _m296_wire(record, values, 121) == complementaria
+    assert _m296_wire(record, values, 122) == sustitutiva
+    assert _m296_wire(record, values, 123) == prior
 
 
-def test_a_sustitutiva_296_refuses_rather_than_writing_a_complementaria_position(
+def test_a_rectificativa_296_refuses_because_the_design_declares_no_such_mark(
     operation: PinnedAuthorityOperation,
 ) -> None:
     with pytest.raises(FilingExportValidationError) as raised:
-        _m296_profile(
-            operation,
-            AmendmentEvidence(
-                kind=FilingDeclarationKind.SUSTITUTIVA,
-                m303_rectificativa_motive=None,
-                original_aeat_receipt=_PRIOR_RECEIPT,
-            ),
-        )
+        _m296_profile(operation, _amendment(FilingDeclarationKind.RECTIFICATIVA))
     assert raised.value.context is not None
-    assert raised.value.context["unsupported_producer_keys"] == "m296.dec.declaracion_complementaria_o_sustituti"
+    assert raised.value.context["unsupported_producer_keys"] == (
+        "m296.dec.declaracion_complementaria,m296.dec.declaracion_sustitutiva"
+    )
 
 
 def _m222_edition(operation: PinnedAuthorityOperation) -> tuple[date, frozenset[FilingProducerKey]]:

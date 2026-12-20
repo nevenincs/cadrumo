@@ -67,8 +67,8 @@ record_identity = "PDF record design"
 
 [[entries]]
 export_field_id = "m296-2024.declarante.f006"
-kind = "header"
-producer_key = "m296.dec.tipo_de_soporte"
+kind = "literal"
+literal = "T"
 legal_refs = ["trlirnr-rdleg-5-2004:art-24", "orden-eha-3290-2008:art-6"]
 source_refs = ["aeat-dr-296-2024"]
 [entries.anchor]
@@ -116,7 +116,7 @@ record_identity = "PDF record design"
 [[entries]]
 export_field_id = "m296-2024.declarante.f010"
 kind = "header"
-producer_key = "m296.dec.declaracion_complementaria_o_sustituti"
+producer_key = "m296.dec.declaracion_complementaria"
 legal_refs = ["trlirnr-rdleg-5-2004:art-24", "orden-eha-3290-2008:art-6"]
 source_refs = ["aeat-dr-296-2024"]
 [entries.anchor]
@@ -124,6 +124,28 @@ sheet = "PDF record design"
 source_row = 136
 ordinal = "9"
 record_identity = "PDF record design"
+[entries.part]
+offset = 121
+length = 1
+aeat_type = "Alfabético"
+statement = '121 DECLARACIÓN COMPLEMENTARIA: Se consignará una "C" si la presentación de esta declaración tiene por objeto incluir percepciones que, debiendo haber figurado en otra declaración del mismo ejercicio presentada anteriormente, hubieran sido completamente omitidas en la misma.'
+
+[[entries]]
+export_field_id = "m296-2024.declarante.f010-sustitutiva"
+kind = "header"
+producer_key = "m296.dec.declaracion_sustitutiva"
+legal_refs = ["trlirnr-rdleg-5-2004:art-24", "orden-eha-3290-2008:art-6"]
+source_refs = ["aeat-dr-296-2024"]
+[entries.anchor]
+sheet = "PDF record design"
+source_row = 136
+ordinal = "9"
+record_identity = "PDF record design"
+[entries.part]
+offset = 122
+length = 1
+aeat_type = "Alfabético"
+statement = '122 DECLARACIÓN SUSTITUTIVA: Se consignará una "S" si la presentación tiene por objeto anular y sustituir completamente a otra declaración anterior, del mismo ejercicio. Una declaración sustitutiva sólo puede anular a una única declaración anterior.'
 
 [[entries]]
 export_field_id = "m296-2024.declarante.f011"

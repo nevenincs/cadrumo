@@ -13,13 +13,14 @@ None of it is a new fact about the filer:
 - "Persona con quien relacionarse" (59-107) is the declaration contact the
   profile states (``contact.contact_person_phone`` and ``contact_person_name``);
   absent stays absent, as for every other informativa header.
-- "Declaración complementaria o sustitutiva" (121-122) and the "número
-  identificativo de la declaración anterior" (123-135) come from the amendment
-  evidence. A complementaria writes "C" at position 121. A sustitutiva writes
-  "S" at position 122, which the published layout cannot place: it declares one
-  two-position field and the renderer trims a leading blank, so the "S" would
-  land on position 121 and declare a complementaria. That case is refused
-  rather than emitted as the wrong declaration.
+- "Declaración complementaria" (121) and "declaración sustitutiva" (122) come
+  from the amendment evidence: a complementaria writes "C" at 121, a sustitutiva
+  "S" at 122, and an original leaves both blank.
+- "Número identificativo de la declaración anterior" (123-135) is the receipt of
+  the declaration a complementaria or sustitutiva amends; for an original the
+  design says "en cualquier otro caso deberá rellenarse a CEROS".
+- "Tipo de soporte" (58) is the layout's own constant "T": this file is
+  generated for telematic presentation (Orden EHA/3290/2008 arts. 9 and 15).
 
 The perceptor and anexo rows are not read here; they stay empty, and the
 representante legal NIF (391-399, only for a declarante under fourteen) is not
@@ -39,7 +40,12 @@ from ..filing.producer_snapshot_m296 import Modelo296ProfileFacts
 
 #: Design position 121: "C" when the declaration adds omitted percepciones.
 _COMPLEMENTARIA_MARK: Final = "C"
-_SUSTITUTIVA_FACT: Final = "m296.dec.declaracion_complementaria_o_sustituti"
+#: Design position 122: "S" when the declaration annuls and replaces an earlier one.
+_SUSTITUTIVA_MARK: Final = "S"
+#: Positions 123-135 of an original: "Campo de contenido numérico de 13 posiciones.
+#: En cualquier otro caso deberá rellenarse a CEROS."
+_NO_PRIOR_DECLARATION: Final = "0" * 13
+_AMENDMENT_FACTS: Final = "m296.dec.declaracion_complementaria,m296.dec.declaracion_sustitutiva"
 
 
 def modelo_296_producer_profile(
@@ -53,10 +59,10 @@ def modelo_296_producer_profile(
     """Return the declarante facts of one Modelo 296 export.
 
     Raises:
-        FilingExportValidationError: The amendment is a sustitutiva, whose mark
-            the published layout cannot place at its design position.
+        FilingExportValidationError: The amendment is a rectificativa, a kind the
+            design's 121/122 marks do not declare.
     """
-    amendment_mark, prior_receipt = _amendment(amendment_evidence)
+    complementaria, sustitutiva, prior_receipt = _amendment(amendment_evidence)
     return Modelo296ProfileFacts.model_validate(
         {
             "ejercicio": f"{filing_year:04d}",
@@ -64,22 +70,25 @@ def modelo_296_producer_profile(
             "apellidos_y_nombre_o_razon_social_del": taxpayer_identity.full_name,
             "telefono": declaration_contact.phone,
             "apellidos_y_nombre": declaration_contact.full_name,
-            "declaracion_complementaria_o_sustituti": amendment_mark,
+            "declaracion_complementaria": complementaria,
+            "declaracion_sustitutiva": sustitutiva,
             "numero_identificativo_de_la_declaracio_2": prior_receipt,
         },
     )
 
 
-def _amendment(evidence: AmendmentEvidence | None) -> tuple[str | None, str | None]:
-    """The amendment mark and the receipt of the declaration it complements, or neither for an original."""
+def _amendment(evidence: AmendmentEvidence | None) -> tuple[str | None, str | None, str | None]:
+    """The 121 and 122 marks and the receipt of the declaration they amend, or zeros for an original."""
     if evidence is None or evidence.kind is FilingDeclarationKind.ORIGINAL:
-        return None, None
+        return None, None, _NO_PRIOR_DECLARATION
     if evidence.kind is FilingDeclarationKind.COMPLEMENTARIA:
-        return _COMPLEMENTARIA_MARK, evidence.original_aeat_receipt
+        return _COMPLEMENTARIA_MARK, None, evidence.original_aeat_receipt
+    if evidence.kind is FilingDeclarationKind.SUSTITUTIVA:
+        return None, _SUSTITUTIVA_MARK, evidence.original_aeat_receipt
     raise FilingExportValidationError(
-        f"a Modelo 296 {evidence.kind.value} declaration cannot be placed on the published layout",
+        f"a Modelo 296 {evidence.kind.value} declaration has no mark on the published layout",
         translated_message="application.filing.export.errors.producer_facts_unsupplied",
-        context={"modelo": "296", "facts": _SUSTITUTIVA_FACT, "unsupported_producer_keys": _SUSTITUTIVA_FACT},
+        context={"modelo": "296", "facts": _AMENDMENT_FACTS, "unsupported_producer_keys": _AMENDMENT_FACTS},
         precondition_verdict=export_design_terminal(ExportRefusalReason.MARK_UNREPRESENTABLE),
     )
 

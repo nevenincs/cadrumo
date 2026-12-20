@@ -101,12 +101,12 @@ source_refs = ["aeat-dr-296-2023"]
 id = "m296-2023.declarante.f006"
 offset = 58
 length = 1
-kind = "header"
-producer_key = "m296.dec.tipo_de_soporte"
+kind = "literal"
+literal = "T"
 data_type = "text"
-required = false
-padding = "right_space"
-justification = "left"
+required = true
+padding = "none"
+justification = "none"
 signed = false
 legal_refs = [
     "trlirnr-rdleg-5-2004:art-24",
@@ -171,9 +171,26 @@ source_refs = ["aeat-dr-296-2023"]
 [[revisions.2023.export_layouts.records.fields]]
 id = "m296-2023.declarante.f010"
 offset = 121
-length = 2
+length = 1
 kind = "header"
-producer_key = "m296.dec.declaracion_complementaria_o_sustituti"
+producer_key = "m296.dec.declaracion_complementaria"
+data_type = "text"
+required = false
+padding = "right_space"
+justification = "left"
+signed = false
+legal_refs = [
+    "trlirnr-rdleg-5-2004:art-24",
+    "orden-eha-3290-2008:art-6",
+]
+source_refs = ["aeat-dr-296-2023"]
+
+[[revisions.2023.export_layouts.records.fields]]
+id = "m296-2023.declarante.f010-sustitutiva"
+offset = 122
+length = 1
+kind = "header"
+producer_key = "m296.dec.declaracion_sustitutiva"
 data_type = "text"
 required = false
 padding = "right_space"

@@ -7,7 +7,7 @@ revision_id = "2023"
 seed_source = "casilla_number"
 review = { state = "generated" }
 generator_version = 1
-source_state_digest = "aea3db55eaea526864d35a16553a50c97778d11607d96a813478d76ae0124c9f"
+source_state_digest = "5c9037a03b2567175856acba1ad37bb3123bde48562b819726eb6ede77351210"
 placements = [
     { casilla_id = "02", kind = "on_form", box_number = "02" },
     { casilla_id = "03", kind = "on_form", box_number = "03" },

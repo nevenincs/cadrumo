@@ -18,8 +18,8 @@ _AeatReceiptNumber = Annotated[
 ]
 
 
-_M296SupportType = Annotated[str, StringConstraints(pattern=r"^[TC]$")]
-_M296AmendmentMark = Annotated[str, StringConstraints(min_length=1, max_length=16)]
+_M296ComplementariaMark = Annotated[str, StringConstraints(pattern=r"^C$")]
+_M296SustitutivaMark = Annotated[str, StringConstraints(pattern=r"^S$")]
 _FourDigitYear = Annotated[str, StringConstraints(pattern=r"^\d{4}$")]
 _Telefono = Annotated[
     str,
@@ -231,16 +231,16 @@ class Modelo296ProfileFacts(BaseModel):
     nif_del_declarante: _NonBlankName
     #: Apellidos y nombre o razon social del declarante -- design offset 18, length 40.
     apellidos_y_nombre_o_razon_social_del: _NonBlankName
-    #: Tipo de soporte -- design offset 58, length 1, alfabetico.
-    tipo_de_soporte: _M296SupportType | None = None
     #: Persona con quien relacionarse, telefono -- design offset 59, length 9.
     telefono: _Telefono | None = None
     #: Persona con quien relacionarse, apellidos y nombre -- design offset 68, length 40.
     apellidos_y_nombre: _NonBlankName | None = None
     #: Numero identificativo de la declaracion -- design offset 108, length 13.
     numero_identificativo_de_la_declaracio: _AeatReceiptNumber | None = None
-    #: Declaracion complementaria o sustitutiva -- design offset 121, length 2.
-    declaracion_complementaria_o_sustituti: _M296AmendmentMark | None = None
+    #: Declaracion complementaria -- design position 121, "C".
+    declaracion_complementaria: _M296ComplementariaMark | None = None
+    #: Declaracion sustitutiva -- design position 122, "S".
+    declaracion_sustitutiva: _M296SustitutivaMark | None = None
     #: Numero identificativo de la declaracion anterior -- design offset 123, length 13.
     numero_identificativo_de_la_declaracio_2: _AeatReceiptNumber | None = None
     #: Numero total de perceptores -- design offset 136, length 9.
