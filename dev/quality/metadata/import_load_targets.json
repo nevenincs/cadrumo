@@ -5166,6 +5166,7 @@
         "dev.docs.sequences.verdict_cache",
         "dev.docs.serve",
         "dev.docs.serve_languages",
+        "dev.docs.serve_source",
         "dev.docs.shared_page_assets",
         "dev.docs.shared_structure",
         "dev.docs.site_chrome",

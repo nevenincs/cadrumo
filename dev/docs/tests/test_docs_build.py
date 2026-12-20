@@ -997,7 +997,10 @@ def test_the_live_preview_build_is_classified_as_a_whole_site_build(tmp_path: Pa
 
     from ..serve import serve_command
 
-    command = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False, scope=scope)
+    (tmp_path / "docs").mkdir()
+    command = serve_command(
+        _REPO_ROOT, source_root=tmp_path / "docs", host="127.0.0.1", port=8000, open_browser=False, scope=scope
+    )
     _autobuild_options, sphinx_arguments = _parse_args(command[command.index("sphinx_autobuild") + 1 :])
     argv = ["sphinx", "build", *sphinx_arguments]
 
