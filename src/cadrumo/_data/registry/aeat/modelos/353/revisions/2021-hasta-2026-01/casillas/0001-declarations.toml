@@ -276,3 +276,23 @@ input_kind = "manual"
 required = false
 source_refs = ["boe-modelo-353-2021-form-pdf"]
 constraints = { sign = "non_negative" }
+
+# "Sin actividad" (design 2021 position 1207, 2026 position 1259, "X o blanco")
+# is the operator's statement about the period, entered by hand on the work
+# unit exactly as Modelo 322 declares it. Orden EHA/3434/2007 art. 7.2 names a
+# period without activity as a filing case; no text derives the mark from the
+# figures, so the export only refuses a mark that [01] contradicts.
+[[revisions."2021-hasta-2026-01".casillas]]
+id = "decl.sin-actividad"
+number = "sin-actividad"
+continuidad_id = "m353-sin-actividad"
+semantic_role = "m353_sin_actividad"
+section = ["sin_actividad"]
+data_type = "text"
+input_kind = "manual"
+legal_refs = ["orden-eha-3434-2007:art-8", "rd-1624-1992:art-71"]
+
+[revisions."2021-hasta-2026-01".casillas.constraints]
+max_length = 1
+enum = ["X", ""]
+legal_refs = ["orden-eha-3434-2007:art-8"]

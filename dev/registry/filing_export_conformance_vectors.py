@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Protocol, cast
@@ -24,6 +25,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
 from cadrumo.core.toml import TomlDecodeError, parse_toml
 from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
     ValidatedRegistryAuthority,
     bundled_indexed_authority,
 )
@@ -34,6 +36,7 @@ from cadrumo.domain.filing.protocols import ModeloInputs
 from cadrumo.domain.filing.schema import ModeloDraft
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
+from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
@@ -262,15 +265,22 @@ class _ConformanceTransactionRepository:
     """Keep the public mechanism vector's transaction state explicitly empty."""
 
     @staticmethod
-    def load() -> TransactionCatalogue:
-        return TransactionCatalogue()
+    def partition_by_date_range(start: date, end: date, *, operation: PinnedAuthorityOperation) -> LedgerDatePartition:
+        del start, end, operation
+        return LedgerDatePartition(
+            in_window=TransactionCatalogue(),
+            out_of_window=(),
+            out_of_window_summary=None,
+            index_complete=True,
+        )
 
 
 class _ConformanceInvoiceRepository:
     """Keep the public mechanism vector's invoice state explicitly empty."""
 
     @staticmethod
-    def load() -> InvoiceCatalogue:
+    def load(*, operation: PinnedAuthorityOperation) -> InvoiceCatalogue:
+        del operation
         return InvoiceCatalogue()
 
 

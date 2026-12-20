@@ -608,6 +608,9 @@ application:
           prorrata té sectors diferenciats, però el teu llibre no dona cap prorrateig
           per a aquests en aquest període. Revisa el sector de l''IVA suportat al
           llibre i al registre, i torna a exportar.'
+        m353_sin_actividad_contradicts_result: 'No s''ha escrit res: has marcat «Sense
+          activitat», però el resultat total de les entitats [01] no és zero. Treu
+          la marca o revisa el càlcul i torna a exportar.'
         m360_solicitud_undeclared: 'No s''ha escrit res: el model 360 necessita les
           dades de la sol·licitud del període %{period} de %{filing_year} i no n''hi
           ha cap de declarada. Declara-les amb `aeat app modelo m360 declare` i torna

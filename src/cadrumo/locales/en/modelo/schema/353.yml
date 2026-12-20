@@ -221,6 +221,8 @@ modelo:
           m353-resultado:
             label: Result (total result less amounts from earlier periods offset in
               this period)
+          m353-sin-actividad:
+            label: No activity (mark X if the group had no activity during the period)
       construct:
         modelo-353-importes-papel:
           field:

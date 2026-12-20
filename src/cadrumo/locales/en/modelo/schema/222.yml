@@ -349,6 +349,16 @@ modelo:
             help: Box 39 of the tax group's instalment payment settlement (Mod. 40.3
               LIS).
             label: Method under art. 40.3 LIS - TOTAL - Decreases
+          m222-comunicacion-datos-adicionales:
+            label: Communication of additional data to the return (mark X if you file
+              it)
+          m222-comunicacion-variacion-composicion-grupo:
+            label: Communication of a change in the tax group's composition (mark
+              X if you file it)
+          m222-nrs-datos-adicionales:
+            label: Companies Reference Number (NRS) of the additional data communication
+          m222-nrs-variacion-composicion-grupo:
+            label: Companies Reference Number (NRS) of the tax group change communication
           tipo-declaracion-resultado:
             label: 'Return type: result code (I payment, U direct debit, G payment
               through the tax current account, N nil return)'

@@ -91,7 +91,6 @@ def build_group_aggregate_plan(
                 numero_grupo="0000000001",
                 regimen_especial_avanzado_elected="2",
                 regimen_especial_inscrito_redeme="2",
-                sin_actividad=None,
                 grupo_normativa_foral=None,
             ),
             elections=FilingElectionFacts(

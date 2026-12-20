@@ -213,6 +213,7 @@
 "application.filing.export.errors.m303_definitive_prorrata_missing": "No s'ha escrit res: la regularització de béns d'inversió del model 303 necessita el percentatge definitiu de prorrata i el teu registre de prorrata no el té per a l'any. Liquida'l al registre i torna a exportar.",
 "application.filing.export.errors.m303_filing_facts_unsupplied": "No s'ha escrit res: l'exportació del Modelo 303 necessita un conjunt complet de fets de presentació per a aquesta declaració, i no n'hi ha cap de disponible.",
 "application.filing.export.errors.m303_sector_apportionment_missing": "No s'ha escrit res: el teu registre de prorrata té sectors diferenciats, però el teu llibre no dona cap prorrateig per a aquests en aquest període. Revisa el sector de l'IVA suportat al llibre i al registre, i torna a exportar.",
+"application.filing.export.errors.m353_sin_actividad_contradicts_result": "No s'ha escrit res: has marcat «Sense activitat», però el resultat total de les entitats [01] no és zero. Treu la marca o revisa el càlcul i torna a exportar.",
 "application.filing.export.errors.m360_solicitud_undeclared": "No s'ha escrit res: el model 360 necessita les dades de la sol·licitud del període %{period} de %{filing_year} i no n'hi ha cap de declarada. Declara-les amb `aeat app modelo m360 declare` i torna a exportar.",
 "application.filing.export.errors.post_write_verification_refused": "La comprovació posterior a l'escriptura ha rebutjat el fitxer de declaració exportat.",
 "application.filing.export.errors.prior_domiciliation_election_differs": "No s'ha escrit res: l'elecció de domiciliació prèvia indicada per a l'exportació difereix de la registrada en els fets de presentació del Modelo 303.",
@@ -2802,5 +2803,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9056b2cccc2b2c28f714356d8875afb3755442bcd52304403d3efef88c231868"
+"source_sha256": "e3e26e0be364dae5839811927cabef4a0d37361ae71beb219b7e0afc499c1208"
 }

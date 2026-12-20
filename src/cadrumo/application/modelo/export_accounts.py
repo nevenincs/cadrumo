@@ -966,6 +966,8 @@ def resolve_export_model_profile(
         # Like a Modelo 202, the group's pago fraccionado has no calendar span; its payment month's end dates it.
         group_filing_date = calculation_filing_date(work_unit.period, authority=operation)
         return modelo_222_producer_profile(
+            work_unit=work_unit,
+            revision=revision,
             profile_values=resolve_profile_path_values(
                 bucket_id=work_unit.bucket_id,
                 operation=operation,
@@ -975,6 +977,7 @@ def resolve_export_model_profile(
             effective_date=group_filing_date,
             periodo=periodo,
             operation=operation,
+            export_layout=export_layout,
         ), None
     if modelo == form_for_role("irnr.withholding_annual", authority=operation):
         return modelo_296_producer_profile(
@@ -983,6 +986,11 @@ def resolve_export_model_profile(
             taxpayer_identity=declarante.taxpayer_identity,
             declaration_contact=declarante.declaration_contact,
             amendment_evidence=declarante.amendment_evidence,
+            profile_values=resolve_profile_path_values(
+                bucket_id=work_unit.bucket_id,
+                operation=operation,
+                as_of=work_unit.period.end_date,
+            ),
         ), None
     if modelo == form_for_role("iva.group_periodic", authority=operation):
         return modelo_353_producer_profile(

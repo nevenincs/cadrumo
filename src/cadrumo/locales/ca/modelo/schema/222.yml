@@ -344,6 +344,18 @@ modelo:
             help: Casella 39 de la liquidació del pagament fraccionat del grup fiscal
               (Mod. 40.3 LIS).
             label: Modalitat art. 40.3 LIS - TOTAL - Disminucions
+          m222-comunicacion-datos-adicionales:
+            label: Comunicació de dades addicionals a la declaració (marca X si la
+              presentes)
+          m222-comunicacion-variacion-composicion-grupo:
+            label: Comunicació de variació en la composició del grup fiscal (marca
+              X si la presentes)
+          m222-nrs-datos-adicionales:
+            label: Número de Referència de Societats (NRS) de la comunicació de dades
+              addicionals
+          m222-nrs-variacion-composicion-grupo:
+            label: Número de Referència de Societats (NRS) de la comunicació de variació
+              del grup fiscal
           tipo-declaracion-resultado:
             label: 'Tipus de declaració: clau del resultat (I ingrés, U domiciliació,
               G ingrés en compte corrent tributari, N negativa)'
