@@ -966,6 +966,8 @@ def resolve_export_model_profile(
         # Like a Modelo 202, the group's pago fraccionado has no calendar span; its payment month's end dates it.
         group_filing_date = calculation_filing_date(work_unit.period, authority=operation)
         return modelo_222_producer_profile(
+            work_unit=work_unit,
+            revision=revision,
             profile_values=resolve_profile_path_values(
                 bucket_id=work_unit.bucket_id,
                 operation=operation,

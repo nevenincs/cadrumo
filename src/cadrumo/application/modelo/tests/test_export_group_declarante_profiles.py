@@ -66,7 +66,6 @@ from ..export_m222_profile import (
     MULTIPLES_TIPOS_PATH,
     REPRESENTANTE_O_DOMINANTE_PATH,
     TIPO_GRAVAMEN_PATH,
-    UNSUPPLIED_PRODUCER_KEYS,
     modelo_222_producer_profile,
 )
 from ..export_m222_profile import NORMATIVA_FORAL_PATH as M222_NORMATIVA_FORAL_PATH
@@ -119,7 +118,7 @@ def _work(
     return work_unit, empty_borrador_revision(work_unit, snapshot.snapshot_ref, (), at=_AT)
 
 
-def _m353_box(work_unit: WorkUnit, operation: PinnedAuthorityOperation, semantic_role: str) -> str:
+def _box_of_role(work_unit: WorkUnit, operation: PinnedAuthorityOperation, semantic_role: str) -> str:
     edition = operation.revision_for_context(
         str(work_unit.modelo), filing_year=work_unit.filing_year, period=work_unit.period.registry_token
     )
@@ -139,9 +138,9 @@ def _m353_work(
     )
     update: dict[str, object] = {}
     if member_result is not None:
-        update["casilla_values"] = {_m353_box(work_unit, operation, "m353_resultado_total_entidades"): member_result}
+        update["casilla_values"] = {_box_of_role(work_unit, operation, "m353_resultado_total_entidades"): member_result}
     if sin_actividad is not None:
-        update["input_values_by_casilla_id"] = {_m353_box(work_unit, operation, "m353_sin_actividad"): sin_actividad}
+        update["input_values_by_casilla_id"] = {_box_of_role(work_unit, operation, "m353_sin_actividad"): sin_actividad}
     return work_unit, revision.model_copy(update=update)
 
 
@@ -365,14 +364,35 @@ def _stated_222(operation: PinnedAuthorityOperation, on: date) -> dict[str, str]
     }
 
 
+_COMUNICACION_ROLES = ("m222_comunicacion_datos_adicionales", "m222_comunicacion_variacion_composicion_grupo")
+_NRS_ROLE_OF = {
+    "m222_comunicacion_datos_adicionales": "m222_nrs_datos_adicionales",
+    "m222_comunicacion_variacion_composicion_grupo": "m222_nrs_variacion_composicion_grupo",
+}
+#: Neither comunicación is made: each mark is entered as its stated blank.
+_NO_COMUNICACIONES = dict.fromkeys(_COMUNICACION_ROLES, "")
+
+
+def _m222_work(operation: PinnedAuthorityOperation, exercise: int, entered: dict[str, str]):
+    """A Modelo 222 work unit whose saved calculation holds ``entered``, keyed by registry role."""
+    modelo = Modelo(form_for_role("sociedades.group_instalment", authority=operation))
+    work_unit, revision = _work(modelo, "1P", exercise=exercise, grade=RegistryAuthorityGrade.APPLICABILITY)
+    boxes = {_box_of_role(work_unit, operation, role): value for role, value in entered.items()}
+    return work_unit, revision.model_copy(update={"input_values_by_casilla_id": boxes})
+
+
 def _m222(
     operation: PinnedAuthorityOperation,
     values: dict[str, str],
     cited: frozenset[FilingProducerKey],
     on: date,
     layout: ExportLayoutDefinition | None = None,
+    comunicaciones: dict[str, str] = _NO_COMUNICACIONES,
 ):
+    work_unit, revision = _m222_work(operation, on.year, comunicaciones)
     return modelo_222_producer_profile(
+        work_unit=work_unit,
+        revision=revision,
         profile_values=values,
         cited_producer_keys=cited,
         effective_date=on,
@@ -382,24 +402,62 @@ def _m222(
     )
 
 
-def test_the_222_edition_refuses_naming_only_the_comunicaciones(operation: PinnedAuthorityOperation) -> None:
+def test_a_222_work_unit_without_its_comunicaciones_entered_refuses_naming_each_box(
+    operation: PinnedAuthorityOperation,
+) -> None:
     on, cited = _m222_edition(operation)
-    with pytest.raises(FilingExportValidationError) as raised:
-        _m222(operation, _stated_222(operation, on), cited, on)
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, _stated_222(operation, on), cited, on, comunicaciones={})
+    assert raised.value.context == {
+        "fact": "decl.comunicacion-datos-adicionales, decl.comunicacion-variacion-grupo",
+        "reason": "m222_comunicacion_unstated",
+    }
+
+
+@pytest.mark.parametrize("role", _COMUNICACION_ROLES)
+def test_a_marked_222_comunicacion_needs_its_nrs_entered(operation: PinnedAuthorityOperation, role: str) -> None:
+    on, cited = _m222_edition(operation)
+    marked = {**_NO_COMUNICACIONES, role: "X"}
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, _stated_222(operation, on), cited, on, comunicaciones=marked)
     assert raised.value.context is not None
-    named = set(str(raised.value.context["unsupported_producer_keys"]).split(", "))
-    assert FilingProducerKey.M222_COMUNICACION_DATOS_ADICIONALES.value in named
-    assert FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES.value not in named
-    assert FilingProducerKey.M222_MULTIPLES_TIPOS_IMPOSITIVOS.value not in named
-    assert FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO.value not in named
-    assert FilingProducerKey.M222_MODALIDAD_LIQUIDACION.value not in named
-    assert FilingProducerKey.M222_NUMERO_GRUPO.value not in named
+    assert raised.value.context["reason"] == "m222_comunicacion_unstated"
+    work_unit, _ = _m222_work(operation, on.year, {})
+    assert raised.value.context["fact"] == _box_of_role(work_unit, operation, _NRS_ROLE_OF[role])
+    with_nrs = {**marked, _NRS_ROLE_OF[role]: "NRS0000000000000000001"}
+    assert _m222(operation, _stated_222(operation, on), cited, on, comunicaciones=with_nrs).numero_grupo == "0042/25"
+
+
+def test_each_222_edition_writes_its_comunicaciones_from_the_work_units_own_boxes(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    # Información adicional (6): each comunicación "X o blanco", its NRS the 22 positions after it.
+    modelo = Modelo(form_for_role("sociedades.group_instalment", authority=operation))
+    for exercise in supported_authored_exercises(modelo):
+        *_, layout = _m222_edition_of(operation, exercise)
+        work_unit, _ = _m222_work(operation, exercise, {})
+        edition = operation.revision_for_context(str(modelo), filing_year=exercise, period="1P")
+        by_casilla = {
+            field.casilla_id: field
+            for record in layout.records
+            for field in record.fields
+            if field.casilla_id is not None
+        }
+        for role in _COMUNICACION_ROLES:
+            mark = _box_of_role(work_unit, operation, role)
+            nrs = _box_of_role(work_unit, operation, _NRS_ROLE_OF[role])
+            boxes = {casilla.id: casilla for casilla in edition.casillas}
+            assert boxes[mark].input_kind.value == boxes[nrs].input_kind.value == "manual"
+            assert (by_casilla[mark].length, by_casilla[nrs].length) == (1, 22)
+            mark_offset = by_casilla[mark].offset
+            assert mark_offset is not None
+            assert by_casilla[nrs].offset == mark_offset + 1
 
 
 def _m222_turnover(operation: PinnedAuthorityOperation, **stated: str) -> dict[FilingProducerKey, object]:
     on, cited = _m222_edition(operation)
     values = {**_stated_222(operation, on), **{_TURNOVER_FACT[name]: value for name, value in stated.items()}}
-    return m222_producer_values(_m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on))
+    return m222_producer_values(_m222(operation, values, cited, on))
 
 
 _TURNOVER_FACT = {
@@ -478,7 +536,7 @@ def test_an_unreadable_222_group_turnover_refuses_as_unstated(operation: PinnedA
 
 def test_stated_group_facts_reach_the_222_producer_values(operation: PinnedAuthorityOperation) -> None:
     on, cited = _m222_edition(operation)
-    profile = _m222(operation, _stated_222(operation, on), cited - UNSUPPLIED_PRODUCER_KEYS, on)
+    profile = _m222(operation, _stated_222(operation, on), cited, on)
     values = m222_producer_values(profile)
     assert values[FilingProducerKey.M222_NUMERO_GRUPO] == "0042/25"
     assert values[FilingProducerKey.M222_REPRESENTANTE_O_DOMINANTE] == "2"
@@ -495,7 +553,7 @@ def test_stated_group_facts_reach_the_222_producer_values(operation: PinnedAutho
 def test_a_222_group_under_the_common_normativa_writes_the_blank(operation: PinnedAuthorityOperation) -> None:
     on, cited = _m222_edition(operation)
     values = {**_stated_222(operation, on), M222_NORMATIVA_FORAL_PATH: "comun"}
-    profile = _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+    profile = _m222(operation, values, cited, on)
     assert m222_producer_values(profile)[FilingProducerKey.M222_NORMATIVA_TERRITORIO_FORAL] is None
 
 
@@ -546,7 +604,7 @@ def test_the_222_group_cnae_is_never_borrowed_from_the_filers_principal_activity
         PRINCIPAL_CNAE_CLASSIFICATION_PATH: required_cnae_classification(effective_date=on, authority=operation),
     }
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+        _m222(operation, values, cited, on)
     assert raised.value.context is not None
     assert raised.value.context["profile_path"] == CNAE_PATH
 
@@ -555,7 +613,7 @@ def test_a_222_group_cnae_in_another_classification_refuses_naming_it(operation:
     on, cited = _m222_edition(operation)
     values = {**_stated_222(operation, on), CNAE_CLASSIFICATION_PATH: "clasificacion-inexistente"}
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+        _m222(operation, values, cited, on)
     assert raised.value.context is not None
     assert raised.value.context["profile_path"] == CNAE_CLASSIFICATION_PATH
 
@@ -564,7 +622,7 @@ def test_a_222_group_cnae_in_another_classification_refuses_naming_it(operation:
 def test_the_222_stated_rate_is_written_as_the_design_spells_it(operation: PinnedAuthorityOperation, rate: str) -> None:
     on, cited = _m222_edition(operation)
     values = {**_stated_222(operation, on), TIPO_GRAVAMEN_PATH: rate}
-    profile = _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+    profile = _m222(operation, values, cited, on)
     assert m222_producer_values(profile)[FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES] == rate
 
 
@@ -575,7 +633,7 @@ def test_a_222_rate_outside_the_design_spelling_refuses_naming_it(
     on, cited = _m222_edition(operation)
     values = {**_stated_222(operation, on), TIPO_GRAVAMEN_PATH: rate}
     with pytest.raises(FilingProducerSnapshotError) as raised:
-        _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on)
+        _m222(operation, values, cited, on)
     assert raised.value.context is not None
     assert raised.value.context["profile_path"] == TIPO_GRAVAMEN_PATH
 
@@ -594,10 +652,10 @@ def test_a_222_rate_wider_than_the_designs_slot_refuses_naming_it(operation: Pin
         fitting = "/".join(["25"] * ((width + 1) // 3))
         too_wide = f"{fitting}/25"
         values = {**_stated_222(operation, on), TIPO_GRAVAMEN_PATH: fitting}
-        profile = _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on, layout)
+        profile = _m222(operation, values, cited, on, layout)
         assert m222_producer_values(profile)[FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES] == fitting
         with pytest.raises(FilingProducerSnapshotError) as raised:
-            _m222(operation, {**values, TIPO_GRAVAMEN_PATH: too_wide}, cited - UNSUPPLIED_PRODUCER_KEYS, on, layout)
+            _m222(operation, {**values, TIPO_GRAVAMEN_PATH: too_wide}, cited, on, layout)
         assert raised.value.context is not None
         assert raised.value.context["profile_path"] == TIPO_GRAVAMEN_PATH
 
@@ -619,7 +677,7 @@ def test_each_222_edition_writes_its_own_dos_tipos_slot_from_the_stated_group_fa
             COOPERATIVA_O_MULTIPLES_TIPOS_PATH: stated,
             MULTIPLES_TIPOS_PATH: "true",
         }
-        produced = m222_producer_values(_m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on, layout))
+        produced = m222_producer_values(_m222(operation, values, cited, on, layout))
         if FilingProducerKey.M222_COOPERATIVA_O_MULTIPLES_TIPOS in cited:
             seen_coded = True
             assert produced[FilingProducerKey.M222_COOPERATIVA_O_MULTIPLES_TIPOS] == code
@@ -647,6 +705,6 @@ def test_an_unstated_222_coded_dos_tipos_slot_refuses_where_the_design_carries_i
             if path != COOPERATIVA_O_MULTIPLES_TIPOS_PATH
         }
         with pytest.raises(FilingProducerSnapshotError) as raised:
-            _m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on, layout)
+            _m222(operation, values, cited, on, layout)
         assert raised.value.context is not None
         assert raised.value.context["profile_path"] == COOPERATIVA_O_MULTIPLES_TIPOS_PATH

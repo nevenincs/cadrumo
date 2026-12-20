@@ -42,8 +42,11 @@ modality (B) compulsory above that threshold and for a group in the régimen de
 entidades navieras en función del tonelaje; otherwise it is the group's own option in
 the declaración censal, so the stated election decides it and an unstated one refuses.
 
-The comunicaciones are per filing. An edition that cites one is refused naming each
-such slot, after every stated fact has been asked for.
+The comunicaciones of the Información adicional belong to one filing, not to the
+group, so the operator enters them on the work unit's own boxes: each "X o blanco"
+comunicación, and the Número de Referencia de Sociedades of a comunicación marked X.
+Nothing derives them; until each is entered the export refuses naming the box, after
+every stated profile fact has been asked for.
 """
 
 from __future__ import annotations
@@ -61,12 +64,16 @@ from ...domain.calculations.registry.cnae_classification import (
 )
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.filing.errors import FilingExportValidationError
+from ...domain.modelos.calculation_revision import CalculationRevision
+from ...domain.modelos.work_unit import WorkUnit
+from ..filing.errors import FilingPreconditionCondition, filing_no_recovery_verdict
 from ..filing.export_refusal_doors import ExportRefusalReason, export_design_terminal
 from ..filing.producer_snapshot import FilingProducerSnapshotError, Modelo222ProfileFacts
 from ..operator_actions.preconditions import profile_required_facts_missing_verdict
 from .export_m202_profile import StatedFactReader, above_art_40_3_threshold, turnover_band
 from .export_m202_tipo_gravamen import governed_rates
 from .export_periodo_impositivo import PeriodoImpositivo
+from .semantic_role_resolution import casilla_id_for_unique_revision_semantic_role
 
 _K = FilingProducerKey
 
@@ -119,14 +126,10 @@ _TWELVE_MONTH_KEYS: Final = frozenset(
 _MODALIDAD_ART_40_2: Final = "A"
 _MODALIDAD_ART_40_3: Final = "B"
 
-#: The per-filing comunicaciones.
-UNSUPPLIED_PRODUCER_KEYS: Final = frozenset(
-    {
-        _K.M222_COMUNICACION_DATOS_ADICIONALES,
-        _K.M222_NUMERO_REFERENCIA_SOCIEDADES,
-        _K.M222_COMUNICACION_VARIACION_COMPOSICION_GRUPO,
-        _K.M222_NUMERO_REFERENCIA_SOCIEDADES_VARIACION,
-    },
+#: Each comunicación's registry role, with the role of the NRS box a marked one needs.
+_COMUNICACION_ROLES: Final = (
+    ("m222_comunicacion_datos_adicionales", "m222_nrs_datos_adicionales"),
+    ("m222_comunicacion_variacion_composicion_grupo", "m222_nrs_variacion_composicion_grupo"),
 )
 
 #: Design Nota 11.
@@ -143,10 +146,13 @@ _X_MARK: Final = "X"
 
 _PRODUCER_FACT_REQUIRED_MESSAGE: Final = "application.filing.export.errors.producer_fact_required"
 _FACTS_MISSING_REASON: Final = "m222_profile_facts_missing"
+_COMUNICACION_UNSTATED_REASON: Final = "m222_comunicacion_unstated"
 
 
 def modelo_222_producer_profile(
     *,
+    work_unit: WorkUnit,
+    revision: CalculationRevision,
     profile_values: Mapping[str, str],
     cited_producer_keys: Collection[FilingProducerKey],
     effective_date: date,
@@ -157,6 +163,8 @@ def modelo_222_producer_profile(
     """Return the Modelo 222 group facts, or refuse naming every fact the cited layout lacks.
 
     Args:
+        work_unit: The :class:`WorkUnit` exported; its edition declares the comunicación boxes.
+        revision: The saved :class:`CalculationRevision` holding the entered comunicaciones.
         profile_values: The profile facts in force for the period, keyed by path.
         cited_producer_keys: Every producer key the selected edition's layout cites.
         effective_date: The date the CNAE classification is resolved for.
@@ -168,9 +176,10 @@ def modelo_222_producer_profile(
 
     Raises:
         FilingProducerSnapshotError: A cited stated fact is unstated or not one the
-            design admits; the refusal opens the first such profile fact.
-        FilingExportValidationError: The layout cites a slot derived from the
-            group's figures or a comunicación, which nothing supplies; it is named.
+            design admits, and the refusal opens the first such profile fact; or a
+            comunicación, or the NRS of a marked one, is not entered on the work unit.
+        FilingExportValidationError: The governed threshold the prior-período mark
+            is read against is not published for the período.
     """
     cited = frozenset(cited_producer_keys)
     reader = StatedFactReader(profile_values)
@@ -210,9 +219,9 @@ def modelo_222_producer_profile(
     )
     if reader.missing:
         raise _profile_facts_missing(tuple(reader.missing), reader.qualifiers)
-    unsupplied = sorted(key.value for key in cited & UNSUPPLIED_PRODUCER_KEYS)
-    if unsupplied:
-        raise _derived_slots_unsupplied(unsupplied)
+    unentered = _unentered_comunicaciones(work_unit, revision, operation)
+    if unentered:
+        raise _comunicaciones_unstated(unentered)
     if numero_grupo is None or dominante_identificacion is None or dominante_razon_social is None:
         raise AssertionError("a stated group identity was not refused as missing")
     return Modelo222ProfileFacts(
@@ -231,6 +240,44 @@ def modelo_222_producer_profile(
         **{field: (_X_MARK if stated is True else None) for field, stated in marks.items()},
         **turnover,
         **rate_slots,
+    )
+
+
+def _unentered_comunicaciones(
+    work_unit: WorkUnit, revision: CalculationRevision, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
+    """Every comunicación box, or NRS box of a marked one, the work unit has no entry for."""
+    modelo_id = str(work_unit.modelo)
+    edition = operation.revision_for_context(
+        modelo_id, filing_year=work_unit.filing_year, period=work_unit.period.registry_token
+    )
+    entered = revision.input_values_by_casilla_id
+    unentered: list[str] = []
+    for mark_role, nrs_role in _COMUNICACION_ROLES:
+        mark_box = casilla_id_for_unique_revision_semantic_role(edition, mark_role, modelo_id=modelo_id)
+        if mark_box is None:
+            continue
+        if mark_box not in entered:
+            unentered.append(mark_box)
+            continue
+        if entered[mark_box].strip().upper() != _X_MARK:
+            continue
+        nrs_box = casilla_id_for_unique_revision_semantic_role(edition, nrs_role, modelo_id=modelo_id)
+        if nrs_box is not None and not (entered.get(nrs_box) or "").strip():
+            unentered.append(nrs_box)
+    return tuple(unentered)
+
+
+def _comunicaciones_unstated(boxes: tuple[str, ...]) -> FilingProducerSnapshotError:
+    listed = ", ".join(boxes)
+    return FilingProducerSnapshotError(
+        f"Modelo 222 export needs comunicación boxes that are not entered: {listed}",
+        translated_message=_PRODUCER_FACT_REQUIRED_MESSAGE,
+        context={"fact": listed, "reason": _COMUNICACION_UNSTATED_REASON},
+        precondition_verdict=filing_no_recovery_verdict(
+            FilingPreconditionCondition.OPERATION_ADMISSIBLE,
+            facts={"reason": _COMUNICACION_UNSTATED_REASON},
+        ),
     )
 
 
@@ -378,6 +425,5 @@ __all__ = [
     "NUMERO_GRUPO_PATH",
     "REPRESENTANTE_O_DOMINANTE_PATH",
     "TIPO_GRAVAMEN_PATH",
-    "UNSUPPLIED_PRODUCER_KEYS",
     "modelo_222_producer_profile",
 ]

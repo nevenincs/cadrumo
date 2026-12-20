@@ -367,10 +367,6 @@ SHARED_SNAPSHOT_PRODUCER_KEYS = frozenset(
         FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES,
         FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO,
         FilingProducerKey.M222_MODALIDAD_LIQUIDACION,
-        FilingProducerKey.M222_COMUNICACION_DATOS_ADICIONALES,
-        FilingProducerKey.M222_NUMERO_REFERENCIA_SOCIEDADES,
-        FilingProducerKey.M222_COMUNICACION_VARIACION_COMPOSICION_GRUPO,
-        FilingProducerKey.M222_NUMERO_REFERENCIA_SOCIEDADES_VARIACION,
         FilingProducerKey.M353_NUMERO_GRUPO,
         FilingProducerKey.M353_REGIMEN_ESPECIAL_AVANZADO_ELECTED,
         FilingProducerKey.M353_REGIMEN_ESPECIAL_INSCRITO_REDEME,
@@ -424,10 +420,6 @@ _M222_FIELD_BY_KEY: dict[FilingProducerKey, str] = {
     FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES: "tipo_gravamen_impuesto_sociedades",
     FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO: "importe_neto_cifra_negocios_tramo",
     FilingProducerKey.M222_MODALIDAD_LIQUIDACION: "modalidad_liquidacion",
-    FilingProducerKey.M222_COMUNICACION_DATOS_ADICIONALES: "comunicacion_datos_adicionales",
-    FilingProducerKey.M222_NUMERO_REFERENCIA_SOCIEDADES: "numero_referencia_sociedades",
-    FilingProducerKey.M222_COMUNICACION_VARIACION_COMPOSICION_GRUPO: "comunicacion_variacion_composicion_grupo",
-    FilingProducerKey.M222_NUMERO_REFERENCIA_SOCIEDADES_VARIACION: "numero_referencia_sociedades_variacion",
 }
 
 

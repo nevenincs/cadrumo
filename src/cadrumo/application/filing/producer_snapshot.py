@@ -338,10 +338,6 @@ class Modelo222ProfileFacts(BaseModel):
     tipo_gravamen_impuesto_sociedades: str | None = None
     importe_neto_cifra_negocios_tramo: str | None = None
     modalidad_liquidacion: str | None = None
-    comunicacion_datos_adicionales: str | None = None
-    numero_referencia_sociedades: str | None = None
-    comunicacion_variacion_composicion_grupo: str | None = None
-    numero_referencia_sociedades_variacion: str | None = None
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
         """Validate group number, territory, and principal CNAE widths against ``authority``."""

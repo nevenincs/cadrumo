@@ -253,10 +253,6 @@ class FilingProducerKey(StrEnum):
     M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES = "m222.tipo_gravamen_impuesto_sociedades"
     M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO = "m222.importe_neto_cifra_negocios_tramo"
     M222_MODALIDAD_LIQUIDACION = "m222.modalidad_liquidacion"
-    M222_COMUNICACION_DATOS_ADICIONALES = "m222.comunicacion_datos_adicionales"
-    M222_NUMERO_REFERENCIA_SOCIEDADES = "m222.numero_referencia_sociedades"
-    M222_COMUNICACION_VARIACION_COMPOSICION_GRUPO = "m222.comunicacion_variacion_composicion_grupo"
-    M222_NUMERO_REFERENCIA_SOCIEDADES_VARIACION = "m222.numero_referencia_sociedades_variacion"
     #: IRNR party identities. Modelo 210 separates the person who FILES from the
     #: person the income belongs to, and records in which of six capacities the
     #: filer acts, so neither `taxpayer.*` nor `presenter.*` can carry these:
