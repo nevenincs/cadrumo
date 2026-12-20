@@ -8033,6 +8033,12 @@ operation:
                   cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                   de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               ReviewState:
@@ -8316,6 +8322,12 @@ operation:
                   són mètodes legals que el producte rebutja amb un motiu citat; estan
                   tipats perquè el rebuig sigui explícit i no un testimoni desconegut.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               ScheduledAmortizationChargeSnapshot:
@@ -8412,6 +8424,12 @@ operation:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               RenewableDocumentationKind:
@@ -8537,6 +8555,12 @@ operation:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               RenewableDocumentationKind:
@@ -8613,6 +8637,12 @@ operation:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         dispose:
@@ -8633,6 +8663,12 @@ operation:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         filing-handoff:
@@ -8656,6 +8692,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         form-options:
@@ -8710,6 +8752,12 @@ operation:
                 summary: L'element que ja anomena la compra, la part que conserva
                   i el seu cost per a aquesta part.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         timeline:
@@ -8808,6 +8856,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         list:
@@ -9261,6 +9315,12 @@ operation:
                   summary: Prova vinculada a un digest del tancament immediatament
                     anterior que té autoritat.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Text decimal: un ''-'' opcional, dígits i, si
+                        vols, un ''.'' seguit dels decimals, com ara ''825.62'' o
+                        ''0.25''; sense separador de milers, coma, ''+'' ni espais.
+                        El text es conserva tal com l''escrius.'
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
         closing-value:
@@ -9310,6 +9370,12 @@ operation:
                   summary: Prova vinculada a un digest del tancament immediatament
                     anterior que té autoritat.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Text decimal: un ''-'' opcional, dígits i, si
+                        vols, un ''.'' seguit dels decimals, com ara ''825.62'' o
+                        ''0.25''; sense separador de milers, coma, ''+'' ni espais.
+                        El text es conserva tal com l''escrius.'
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
         correct:
@@ -9320,6 +9386,12 @@ operation:
               InventoryCorrectionReason:
                 summary: Per què es va rectificar una dada d'existències o d'obertura.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               ValuationMethod:
@@ -9330,6 +9402,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         describe:
@@ -9388,6 +9466,12 @@ operation:
                     de les mercaderies venudes. COUNT: Ajust del recompte físic, modelat
                     com un moviment COGS sintètic contra la diferència.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Text decimal: un ''-'' opcional, dígits i, si
+                        vols, un ''.'' seguit dels decimals, com ara ''825.62'' o
+                        ''0.25''; sense separador de milers, coma, ''+'' ni espais.
+                        El text es conserva tal com l''escrius.'
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
                 PurchaseLedgerRow:
@@ -9471,6 +9555,12 @@ operation:
                     de les mercaderies venudes. COUNT: Ajust del recompte físic, modelat
                     com un moviment COGS sintètic contra la diferència.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Text decimal: un ''-'' opcional, dígits i, si
+                        vols, un ''.'' seguit dels decimals, com ara ''825.62'' o
+                        ''0.25''; sense separador de milers, coma, ''+'' ni espais.
+                        El text es conserva tal com l''escrius.'
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
           reverse:
@@ -9536,6 +9626,12 @@ operation:
                 summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
                   o la va rebre (``RECEIVED``, una compra).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         attach_document:
@@ -9546,7 +9642,12 @@ operation:
             El document continua desat i el pots adjuntar a una altra factura.
           name: Treure un document d'una factura
         duplicate:
-          description: 'Indica una factura desada que el document podria ser ja: un possible duplicat, no una prova. La base number és el mateix número; la base party_day_total és la mateixa contrapart, dia i total quan el document o la factura desada no indica número, i matched_invoice_number és el número desat. Dos números diferents d''un mateix emissor són dues factures i no coincideixen.'
+          description: 'Indica una factura desada que el document podria ser ja: un
+            possible duplicat, no una prova. La base number és el mateix número; la
+            base party_day_total és la mateixa contrapart, dia i total quan el document
+            o la factura desada no indica número, i matched_invoice_number és el número
+            desat. Dos números diferents d''un mateix emissor són dues factures i
+            no coincideixen.'
           name: Cercar una factura duplicada
           request:
             model:
@@ -9679,6 +9780,12 @@ operation:
                 summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
                   o la va rebre (``RECEIVED``, una compra).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         remove:
@@ -9753,6 +9860,12 @@ operation:
                   en part; queda un resta pendent. OVERDUE: Passada la data de venciment
                   i encara pendent. CANCELLED: Cancel·lada, hagi estat pagada o no.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               TransactionDirection:
@@ -9821,9 +9934,16 @@ operation:
         request:
           field:
             filters:
-              description: Clàusules de selecció, cadascuna escrita KEY=VALUE, i cada
-                clau com a màxim una vegada. Les claus són status, period, year, issue,
-                import, classification, text, direction i account.
+              description: 'Clàusules de selecció, cadascuna KEY=VALUE, i cada clau
+                com a màxim una vegada. status: pending, reviewed, skipped, excluded;
+                period: 1T-4T, 0A o 01-12, juntament amb year; year: un exercici de
+                quatre xifres, juntament amb period; issue: original-file, gap, duplicate,
+                parser; import: l''id d''un lot d''importació; classification: business,
+                personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
+                failed_validation, reviewed_excluded (sense distingir majúscules);
+                text: text lliure que es cerca a la descripció; direction: incoming,
+                outgoing, internal_transfer (sense distingir majúscules); account:
+                l''id d''un compte propi, com ara acc-01.'
           model:
             LedgerSortField:
               summary: 'El conjunt tancat de camps pels quals es pot ordenar un resultat
@@ -9892,6 +10012,12 @@ operation:
         request:
           model:
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                    un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                    sense separador de milers, coma, ''+'' ni espais. El text es conserva
+                    tal com l''escrius.'
               summary: Un discriminador decimal explícit conserva el tipus escalar
                 d'una dada.
       merge:
@@ -9921,6 +10047,12 @@ operation:
                 summary: A quina part del disseny de registre del Model 232 pertany
                   una operació.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         state_turnover:
@@ -9931,6 +10063,12 @@ operation:
               Modelo232TurnoverSource:
                 summary: D'on es va prendre la xifra de negocis declarada.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         withdraw_none:
@@ -9990,6 +10128,12 @@ operation:
                 summary: La subclau del Model 345 (posicions 83-84); el seu significat
                   depèn de la clau.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         remove:
@@ -10010,6 +10154,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         declare_sector:
@@ -10021,6 +10171,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         elect_general:
@@ -10029,6 +10185,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         list:
@@ -10043,6 +10205,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         seed:
@@ -10052,6 +10220,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
         seed_sector:
@@ -10064,6 +10238,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
       purchase_evidence:
@@ -10168,6 +10348,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               RetencionSoportadaClase:
@@ -10237,6 +10423,18 @@ operation:
         description: Llista els moviments que necessiten la teva revisió.
         name: Moviments per revisar
         request:
+          field:
+            filters:
+              description: 'Clàusules de selecció, cadascuna KEY=VALUE, i cada clau
+                com a màxim una vegada. status: pending, reviewed, skipped, excluded;
+                period: 1T-4T, 0A o 01-12, juntament amb year; year: un exercici de
+                quatre xifres, juntament amb period; issue: original-file, gap, duplicate,
+                parser; import: l''id d''un lot d''importació; classification: business,
+                personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
+                failed_validation, reviewed_excluded (sense distingir majúscules);
+                text: text lliure que es cerca a la descripció; direction: incoming,
+                outgoing, internal_transfer (sense distingir majúscules); account:
+                l''id d''un compte propi, com ara acc-01.'
           model:
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
@@ -10779,6 +10977,12 @@ operation:
                 summary: Totes les dades d'un perceptor anual, amb els escalars propis
                   del domini representats de manera simple.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                      un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                      sense separador de milers, coma, ''+'' ni espais. El text es
+                      conserva tal com l''escrius.'
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               PublicInvoiceWithholdingCommand:
@@ -10826,6 +11030,12 @@ operation:
               summary: Dades de contrapartida sense enumeracions pròpies del domini
                 ni enganxalls de dates com a cadena.
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Text decimal: un ''-'' opcional, dígits i, si vols,
+                    un ''.'' seguit dels decimals, com ara ''825.62'' o ''0.25'';
+                    sense separador de milers, coma, ''+'' ni espais. El text es conserva
+                    tal com l''escrius.'
               summary: Un discriminador decimal explícit conserva el tipus escalar
                 d'una dada.
             PublicForeignAssetObservation:

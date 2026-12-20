@@ -7833,6 +7833,12 @@ operation:
                   first and then extending this enum so the loader-side gates remain
                   in sync.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               ReviewState:
@@ -8101,6 +8107,12 @@ operation:
                   methods the product refuses with a cited reason; they are typed
                   so the refusal is explicit rather than an unknown token.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               ScheduledAmortizationChargeSnapshot:
@@ -8191,6 +8203,12 @@ operation:
                 summary: The attested prior free depreciation that LIRPF DA 30.2 carves
                   out at transmission.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               RenewableDocumentationKind:
@@ -8305,6 +8323,12 @@ operation:
                 summary: The attested prior free depreciation that LIRPF DA 30.2 carves
                   out at transmission.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               RenewableDocumentationKind:
@@ -8376,6 +8400,12 @@ operation:
                 summary: The attested prior free depreciation that LIRPF DA 30.2 carves
                   out at transmission.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         dispose:
@@ -8396,6 +8426,12 @@ operation:
                 summary: The attested prior free depreciation that LIRPF DA 30.2 carves
                   out at transmission.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         filing-handoff:
@@ -8418,6 +8454,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         form-options:
@@ -8469,6 +8511,12 @@ operation:
                 summary: The element that already names the purchase, the part it
                   keeps, and its cost for that part.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         timeline:
@@ -8560,6 +8608,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         list:
@@ -8985,6 +9039,12 @@ operation:
                   summary: Digest-bound evidence of the immediately prior authoritative
                     closing.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Decimal text: an optional ''-'', digits and an
+                        optional ''.'' with fraction digits, such as ''825.62'' or
+                        ''0.25''; no thousands separator, comma, ''+'' or spaces.
+                        The text is kept as written.'
                   summary: An explicit decimal discriminator preserves a fact's scalar
                     type.
         closing-value:
@@ -9031,6 +9091,12 @@ operation:
                   summary: Digest-bound evidence of the immediately prior authoritative
                     closing.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Decimal text: an optional ''-'', digits and an
+                        optional ''.'' with fraction digits, such as ''825.62'' or
+                        ''0.25''; no thousands separator, comma, ''+'' or spaces.
+                        The text is kept as written.'
                   summary: An explicit decimal discriminator preserves a fact's scalar
                     type.
         correct:
@@ -9041,6 +9107,12 @@ operation:
               InventoryCorrectionReason:
                 summary: Why a stock or opening fact was rectified.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               ValuationMethod:
@@ -9051,6 +9123,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         describe:
@@ -9107,6 +9185,12 @@ operation:
                     consumption. COUNT: Adjustment to the physical count, modelled
                     as a synthetic COGS movement against the discrepancy.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Decimal text: an optional ''-'', digits and an
+                        optional ''.'' with fraction digits, such as ''825.62'' or
+                        ''0.25''; no thousands separator, comma, ''+'' or spaces.
+                        The text is kept as written.'
                   summary: An explicit decimal discriminator preserves a fact's scalar
                     type.
                 PurchaseLedgerRow:
@@ -9186,6 +9270,12 @@ operation:
                     consumption. COUNT: Adjustment to the physical count, modelled
                     as a synthetic COGS movement against the discrepancy.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Decimal text: an optional ''-'', digits and an
+                        optional ''.'' with fraction digits, such as ''825.62'' or
+                        ''0.25''; no thousands separator, comma, ''+'' or spaces.
+                        The text is kept as written.'
                   summary: An explicit decimal discriminator preserves a fact's scalar
                     type.
           reverse:
@@ -9248,6 +9338,12 @@ operation:
                 summary: Whether the autónomo issued the invoice (``ISSUED``, a sale)
                   or received it (``RECEIVED``, a purchase).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         attach_document:
@@ -9258,7 +9354,11 @@ operation:
             document stays stored and can be attached to another invoice.
           name: Remove a document from an invoice
         duplicate:
-          description: 'Report a stored invoice the document may already be: a possible duplicate, not proof. Basis number is the same number; basis party_day_total is the same party, day and total where the document or the stored invoice states no number, and matched_invoice_number is the stored number. Two different numbers of one issuer are two invoices and match nothing.'
+          description: 'Report a stored invoice the document may already be: a possible
+            duplicate, not proof. Basis number is the same number; basis party_day_total
+            is the same party, day and total where the document or the stored invoice
+            states no number, and matched_invoice_number is the stored number. Two
+            different numbers of one issuer are two invoices and match nothing.'
           name: Look for a duplicate invoice
           request:
             model:
@@ -9384,6 +9484,12 @@ operation:
                 summary: Whether the autónomo issued the invoice (``ISSUED``, a sale)
                   or received it (``RECEIVED``, a purchase).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         remove:
@@ -9455,6 +9561,12 @@ operation:
                   OVERDUE: Past the due date and still outstanding. CANCELLED: Cancelled,
                   regardless of whether previously paid.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               TransactionDirection:
@@ -9521,9 +9633,15 @@ operation:
         request:
           field:
             filters:
-              description: Selection clauses, each written KEY=VALUE, each key at
-                most once. The keys are status, period, year, issue, import, classification,
-                text, direction and account.
+              description: 'Selection clauses, each KEY=VALUE, each key at most once.
+                status: pending, reviewed, skipped, excluded; period: 1T-4T, 0A or
+                01-12, together with year; year: a four-digit filing year, together
+                with period; issue: original-file, gap, duplicate, parser; import:
+                an import batch id; classification: business, personal, mixed, not_yet_processed,
+                processed_unclassified, skipped_by_rule, failed_validation, reviewed_excluded
+                (case-insensitive); text: free text matched in the description; direction:
+                incoming, outgoing, internal_transfer (case-insensitive); account:
+                an own-account id such as acc-01.'
           model:
             LedgerSortField:
               summary: 'The closed set of fields a ``ledger list`` result may be sorted
@@ -9583,6 +9701,12 @@ operation:
         request:
           model:
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Decimal text: an optional ''-'', digits and an optional
+                    ''.'' with fraction digits, such as ''825.62'' or ''0.25''; no
+                    thousands separator, comma, ''+'' or spaces. The text is kept
+                    as written.'
               summary: An explicit decimal discriminator preserves a fact's scalar
                 type.
       merge:
@@ -9612,6 +9736,12 @@ operation:
                 summary: Which part of the Modelo 232 record design an operation belongs
                   to.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         state_turnover:
@@ -9622,6 +9752,12 @@ operation:
               Modelo232TurnoverSource:
                 summary: Where the stated turnover was taken from.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         withdraw_none:
@@ -9680,6 +9816,12 @@ operation:
                 summary: The Modelo 345 subclave (positions 83-84); its meaning depends
                   on the clave.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         remove:
@@ -9700,6 +9842,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         declare_sector:
@@ -9711,6 +9859,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         elect_general:
@@ -9719,6 +9873,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         list:
@@ -9733,6 +9893,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         seed:
@@ -9742,6 +9908,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
         seed_sector:
@@ -9754,6 +9926,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
       purchase_evidence:
@@ -9850,6 +10028,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               RetencionSoportadaClase:
@@ -9919,6 +10103,17 @@ operation:
         description: List the movements that need your review.
         name: Movements to review
         request:
+          field:
+            filters:
+              description: 'Selection clauses, each KEY=VALUE, each key at most once.
+                status: pending, reviewed, skipped, excluded; period: 1T-4T, 0A or
+                01-12, together with year; year: a four-digit filing year, together
+                with period; issue: original-file, gap, duplicate, parser; import:
+                an import batch id; classification: business, personal, mixed, not_yet_processed,
+                processed_unclassified, skipped_by_rule, failed_validation, reviewed_excluded
+                (case-insensitive); text: free text matched in the description; direction:
+                incoming, outgoing, internal_transfer (case-insensitive); account:
+                an own-account id such as acc-01.'
           model:
             OutputLanguage:
               summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
@@ -10434,6 +10629,12 @@ operation:
                 summary: Every annual-recipient fact, with custom domain scalars represented
                   plainly.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Decimal text: an optional ''-'', digits and an optional
+                      ''.'' with fraction digits, such as ''825.62'' or ''0.25'';
+                      no thousands separator, comma, ''+'' or spaces. The text is
+                      kept as written.'
                 summary: An explicit decimal discriminator preserves a fact's scalar
                   type.
               PublicInvoiceWithholdingCommand:
@@ -10479,6 +10680,12 @@ operation:
               summary: Counterpart input without custom domain enums or date string
                 hooks.
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Decimal text: an optional ''-'', digits and an optional
+                    ''.'' with fraction digits, such as ''825.62'' or ''0.25''; no
+                    thousands separator, comma, ''+'' or spaces. The text is kept
+                    as written.'
               summary: An explicit decimal discriminator preserves a fact's scalar
                 type.
             PublicForeignAssetObservation:

@@ -8015,6 +8015,12 @@ operation:
                   a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                   a betöltő oldali ellenőrzések szinkronban maradjanak.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               ReviewState:
@@ -8293,6 +8299,12 @@ operation:
                   azért típusosak, hogy az elutasítás kifejezett legyen, és ne ismeretlen
                   token.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               ScheduledAmortizationChargeSnapshot:
@@ -8387,6 +8399,12 @@ operation:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               RenewableDocumentationKind:
@@ -8507,6 +8525,12 @@ operation:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               RenewableDocumentationKind:
@@ -8580,6 +8604,12 @@ operation:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         dispose:
@@ -8601,6 +8631,12 @@ operation:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         filing-handoff:
@@ -8623,6 +8659,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         form-options:
@@ -8676,6 +8718,12 @@ operation:
                 summary: Az az elem, amely már megnevezi a vásárlást, a megtartott
                   rész, és annak költsége erre a részre.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         timeline:
@@ -8774,6 +8822,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         list:
@@ -9219,6 +9273,12 @@ operation:
                   summary: Kivonathoz kötött bizonyíték a közvetlenül megelőző hiteles
                     zárásról.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                        és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                        vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                        A szöveg úgy marad meg, ahogy beírod.'
                   summary: Egy explicit decimális megkülönböztető megőrzi az adat
                     skaláris típusát.
         closing-value:
@@ -9266,6 +9326,12 @@ operation:
                   summary: Kivonathoz kötött bizonyíték a közvetlenül megelőző hiteles
                     zárásról.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                        és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                        vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                        A szöveg úgy marad meg, ahogy beírod.'
                   summary: Egy explicit decimális megkülönböztető megőrzi az adat
                     skaláris típusát.
         correct:
@@ -9276,6 +9342,12 @@ operation:
               InventoryCorrectionReason:
                 summary: Miért javítottak egy készlet- vagy nyitó adatot.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               ValuationMethod:
@@ -9286,6 +9358,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         describe:
@@ -9343,6 +9421,12 @@ operation:
                     COUNT: A fizikai leltár korrekciója, a különbözetre vetített szintetikus
                     COGS-mozgásként modellezve.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                        és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                        vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                        A szöveg úgy marad meg, ahogy beírod.'
                   summary: Egy explicit decimális megkülönböztető megőrzi az adat
                     skaláris típusát.
                 PurchaseLedgerRow:
@@ -9427,6 +9511,12 @@ operation:
                     COUNT: A fizikai leltár korrekciója, a különbözetre vetített szintetikus
                     COGS-mozgásként modellezve.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                        és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                        vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                        A szöveg úgy marad meg, ahogy beírod.'
                   summary: Egy explicit decimális megkülönböztető megőrzi az adat
                     skaláris típusát.
           reverse:
@@ -9492,6 +9582,12 @@ operation:
                 summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
                   értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         attach_document:
@@ -9503,7 +9599,12 @@ operation:
             csatolhatod.
           name: Dokumentum eltávolítása egy számláról
         duplicate:
-          description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos számlaszámot jelent; a party_day_total alap ugyanazt a felet, napot és végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs számlaszám, és a matched_invoice_number a tárolt számlaszám. Ugyanazon kibocsátó két eltérő számlaszáma két számla, és nem egyezik.'
+          description: 'Megmutatja azt a tárolt számlát, amely lehet, hogy már maga
+            a dokumentum: lehetséges duplikátum, nem bizonyíték. A number alap azonos
+            számlaszámot jelent; a party_day_total alap ugyanazt a felet, napot és
+            végösszeget jelenti, ha a dokumentumon vagy a tárolt számlán nincs számlaszám,
+            és a matched_invoice_number a tárolt számlaszám. Ugyanazon kibocsátó két
+            eltérő számlaszáma két számla, és nem egyezik.'
           name: Számlaismétlődés keresése
           request:
             model:
@@ -9635,6 +9736,12 @@ operation:
                 summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
                   értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         remove:
@@ -9709,6 +9816,12 @@ operation:
                   még kifizetetlen. CANCELLED: Törölve, függetlenül attól, hogy korábban
                   kifizették-e.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               TransactionDirection:
@@ -9779,8 +9892,15 @@ operation:
           field:
             filters:
               description: 'Kijelölési feltételek, mindegyik KEY=VALUE alakban, és
-                mindegyik kulcs legfeljebb egyszer szerepelhet. A kulcsok: status,
-                period, year, issue, import, classification, text, direction és account.'
+                mindegyik kulcs legfeljebb egyszer. status: pending, reviewed, skipped,
+                excluded; period: 1T-4T, 0A vagy 01-12, a year kulccsal együtt; year:
+                négyjegyű bevallási év, a period kulccsal együtt; issue: original-file,
+                gap, duplicate, parser; import: egy importköteg azonosítója; classification:
+                business, personal, mixed, not_yet_processed, processed_unclassified,
+                skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
+                függetlenül); text: a leírásban keresett szabad szöveg; direction:
+                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
+                account: egy saját számla azonosítója, például acc-01.'
           model:
             LedgerSortField:
               summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
@@ -9846,6 +9966,12 @@ operation:
         request:
           model:
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                    és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62'' vagy
+                    ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül. A
+                    szöveg úgy marad meg, ahogy beírod.'
               summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                 típusát.
       merge:
@@ -9874,6 +10000,12 @@ operation:
                 summary: A 232-es Modelo rekordtervének melyik részéhez tartozik egy
                   ügylet.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         state_turnover:
@@ -9884,6 +10016,12 @@ operation:
               Modelo232TurnoverSource:
                 summary: Honnan származik a megadott árbevétel.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         withdraw_none:
@@ -9942,6 +10080,12 @@ operation:
                 summary: A 345-ös Modelo ``subclave`` értéke (83-84. pozíció); jelentése
                   a kulcstól függ.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         remove:
@@ -9963,6 +10107,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         declare_sector:
@@ -9974,6 +10124,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         elect_general:
@@ -9982,6 +10138,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         list:
@@ -9996,6 +10158,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         seed:
@@ -10005,6 +10173,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
         seed_sector:
@@ -10017,6 +10191,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
       purchase_evidence:
@@ -10117,6 +10297,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               RetencionSoportadaClase:
@@ -10183,6 +10369,18 @@ operation:
         description: Listázza az ellenőrzésedre szoruló tételeket.
         name: Ellenőrizendő tételek
         request:
+          field:
+            filters:
+              description: 'Kijelölési feltételek, mindegyik KEY=VALUE alakban, és
+                mindegyik kulcs legfeljebb egyszer. status: pending, reviewed, skipped,
+                excluded; period: 1T-4T, 0A vagy 01-12, a year kulccsal együtt; year:
+                négyjegyű bevallási év, a period kulccsal együtt; issue: original-file,
+                gap, duplicate, parser; import: egy importköteg azonosítója; classification:
+                business, personal, mixed, not_yet_processed, processed_unclassified,
+                skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
+                függetlenül); text: a leírásban keresett szabad szöveg; direction:
+                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
+                account: egy saját számla azonosítója, például acc-01.'
           model:
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
@@ -10723,6 +10921,12 @@ operation:
                 summary: Egy éves kedvezményezett minden ténye, a tartomány egyedi
                   skalárjait egyszerűen ábrázolva.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                      és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62''
+                      vagy ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül.
+                      A szöveg úgy marad meg, ahogy beírod.'
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               PublicInvoiceWithholdingCommand:
@@ -10770,6 +10974,12 @@ operation:
               summary: Ellenfél-adatok a tartomány egyedi felsorolásai és a dátum-karakterlánc
                 kapcsolódási pontok nélkül.
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Tizedes szöveg: egy opcionális ''-'', számjegyek,
+                    és ha kell, egy ''.'' a tizedesjegyekkel, például ''825.62'' vagy
+                    ''0.25''; ezres elválasztó, vessző, ''+'' és szóköz nélkül. A
+                    szöveg úgy marad meg, ahogy beírod.'
               summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                 típusát.
             PublicForeignAssetObservation:

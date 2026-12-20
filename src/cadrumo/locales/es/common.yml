@@ -8035,6 +8035,12 @@ operation:
                   esta enumeración, de modo que las comprobaciones del cargador sigan
                   sincronizadas.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               ReviewState:
@@ -8330,6 +8336,12 @@ operation:
                   citado; están tipados para que el rechazo sea explícito y no un
                   token desconocido.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               ScheduledAmortizationChargeSnapshot:
@@ -8427,6 +8439,12 @@ operation:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               RenewableDocumentationKind:
@@ -8552,6 +8570,12 @@ operation:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               RenewableDocumentationKind:
@@ -8629,6 +8653,12 @@ operation:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         dispose:
@@ -8649,6 +8679,12 @@ operation:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         filing-handoff:
@@ -8673,6 +8709,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         form-options:
@@ -8730,6 +8772,12 @@ operation:
                 summary: El elemento que ya nombra la compra, la parte que conserva
                   y su coste para esa parte.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         timeline:
@@ -8833,6 +8881,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         list:
@@ -9295,6 +9349,12 @@ operation:
                   summary: Prueba vinculada a un hash del cierre autoritativo inmediatamente
                     anterior.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                        quieres, un ''.'' seguido de los decimales, como ''825.62''
+                        o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                        El texto se conserva tal como lo escribes.'
                   summary: Un discriminador decimal explícito conserva el tipo escalar
                     de un dato.
         closing-value:
@@ -9344,6 +9404,12 @@ operation:
                   summary: Prueba vinculada a un hash del cierre autoritativo inmediatamente
                     anterior.
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                        quieres, un ''.'' seguido de los decimales, como ''825.62''
+                        o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                        El texto se conserva tal como lo escribes.'
                   summary: Un discriminador decimal explícito conserva el tipo escalar
                     de un dato.
         correct:
@@ -9354,6 +9420,12 @@ operation:
               InventoryCorrectionReason:
                 summary: Por qué se rectificó un dato de existencias o de apertura.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               ValuationMethod:
@@ -9364,6 +9436,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         describe:
@@ -9422,6 +9500,12 @@ operation:
                     coste de las mercancías vendidas. COUNT: Ajuste del recuento físico,
                     modelado como un movimiento COGS sintético contra la diferencia.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                        quieres, un ''.'' seguido de los decimales, como ''825.62''
+                        o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                        El texto se conserva tal como lo escribes.'
                   summary: Un discriminador decimal explícito conserva el tipo escalar
                     de un dato.
                 PurchaseLedgerRow:
@@ -9507,6 +9591,12 @@ operation:
                     coste de las mercancías vendidas. COUNT: Ajuste del recuento físico,
                     modelado como un movimiento COGS sintético contra la diferencia.'
                 PublicDecimal:
+                  field:
+                    decimal:
+                      description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                        quieres, un ''.'' seguido de los decimales, como ''825.62''
+                        o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                        El texto se conserva tal como lo escribes.'
                   summary: Un discriminador decimal explícito conserva el tipo escalar
                     de un dato.
           reverse:
@@ -9573,6 +9663,12 @@ operation:
                 summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
                   o la recibió (``RECEIVED``, una compra).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         attach_document:
@@ -9583,7 +9679,12 @@ operation:
             factura. El documento sigue guardado y puedes adjuntarlo a otra factura.
           name: Quitar un documento de una factura
         duplicate:
-          description: 'Indica una factura guardada que el documento podría ser ya: un posible duplicado, no una prueba. La base number es el mismo número; la base party_day_total es la misma contraparte, día e importe total cuando el documento o la factura guardada no indica número, y matched_invoice_number es el número guardado. Dos números distintos de un mismo emisor son dos facturas y no coinciden.'
+          description: 'Indica una factura guardada que el documento podría ser ya:
+            un posible duplicado, no una prueba. La base number es el mismo número;
+            la base party_day_total es la misma contraparte, día e importe total cuando
+            el documento o la factura guardada no indica número, y matched_invoice_number
+            es el número guardado. Dos números distintos de un mismo emisor son dos
+            facturas y no coinciden.'
           name: Buscar una factura duplicada
           request:
             model:
@@ -9716,6 +9817,12 @@ operation:
                 summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
                   o la recibió (``RECEIVED``, una compra).
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         remove:
@@ -9792,6 +9899,12 @@ operation:
                   y todavía pendiente. CANCELLED: Cancelada, haya estado pagada o
                   no.'
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               TransactionDirection:
@@ -9863,9 +9976,16 @@ operation:
         request:
           field:
             filters:
-              description: Cláusulas de selección, cada una escrita KEY=VALUE, y cada
-                clave como máximo una vez. Las claves son status, period, year, issue,
-                import, classification, text, direction y account.
+              description: 'Cláusulas de selección, cada una KEY=VALUE, y cada clave
+                como máximo una vez. status: pending, reviewed, skipped, excluded;
+                period: 1T-4T, 0A o 01-12, junto con year; year: un ejercicio de cuatro
+                cifras, junto con period; issue: original-file, gap, duplicate, parser;
+                import: el id de un lote de importación; classification: business,
+                personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
+                failed_validation, reviewed_excluded (sin distinguir mayúsculas);
+                text: texto libre que se busca en la descripción; direction: incoming,
+                outgoing, internal_transfer (sin distinguir mayúsculas); account:
+                el id de una cuenta propia, como acc-01.'
           model:
             LedgerSortField:
               summary: 'El conjunto cerrado de campos por los que se puede ordenar
@@ -9935,6 +10055,12 @@ operation:
         request:
           model:
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Texto decimal: un ''-'' opcional, dígitos y, si quieres,
+                    un ''.'' seguido de los decimales, como ''825.62'' o ''0.25'';
+                    sin separador de miles, coma, ''+'' ni espacios. El texto se conserva
+                    tal como lo escribes.'
               summary: Un discriminador decimal explícito conserva el tipo escalar
                 de un dato.
       merge:
@@ -9965,6 +10091,12 @@ operation:
                 summary: A qué parte del diseño de registro del Modelo 232 pertenece
                   una operación.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         state_turnover:
@@ -9975,6 +10107,12 @@ operation:
               Modelo232TurnoverSource:
                 summary: De dónde se tomó la cifra de negocios declarada.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         withdraw_none:
@@ -10035,6 +10173,12 @@ operation:
                 summary: La subclave del Modelo 345 (posiciones 83-84); su significado
                   depende de la clave.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         remove:
@@ -10056,6 +10200,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         declare_sector:
@@ -10067,6 +10217,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         elect_general:
@@ -10075,6 +10231,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         list:
@@ -10089,6 +10251,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         seed:
@@ -10098,6 +10266,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
         seed_sector:
@@ -10110,6 +10284,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
       purchase_evidence:
@@ -10217,6 +10397,12 @@ operation:
           request:
             model:
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               RetencionSoportadaClase:
@@ -10286,6 +10472,18 @@ operation:
         description: Lista los movimientos que necesitan tu revisión.
         name: Movimientos por revisar
         request:
+          field:
+            filters:
+              description: 'Cláusulas de selección, cada una KEY=VALUE, y cada clave
+                como máximo una vez. status: pending, reviewed, skipped, excluded;
+                period: 1T-4T, 0A o 01-12, junto con year; year: un ejercicio de cuatro
+                cifras, junto con period; issue: original-file, gap, duplicate, parser;
+                import: el id de un lote de importación; classification: business,
+                personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
+                failed_validation, reviewed_excluded (sin distinguir mayúsculas);
+                text: texto libre que se busca en la descripción; direction: incoming,
+                outgoing, internal_transfer (sin distinguir mayúsculas); account:
+                el id de una cuenta propia, como acc-01.'
           model:
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
@@ -10841,6 +11039,12 @@ operation:
                 summary: Todos los datos de un perceptor anual, con los escalares
                   propios del dominio representados de forma simple.
               PublicDecimal:
+                field:
+                  decimal:
+                    description: 'Texto decimal: un ''-'' opcional, dígitos y, si
+                      quieres, un ''.'' seguido de los decimales, como ''825.62''
+                      o ''0.25''; sin separador de miles, coma, ''+'' ni espacios.
+                      El texto se conserva tal como lo escribes.'
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               PublicInvoiceWithholdingCommand:
@@ -10890,6 +11094,12 @@ operation:
               summary: Datos de contrapartida sin enumeraciones propias del dominio
                 ni enganches de fechas como cadena.
             PublicDecimal:
+              field:
+                decimal:
+                  description: 'Texto decimal: un ''-'' opcional, dígitos y, si quieres,
+                    un ''.'' seguido de los decimales, como ''825.62'' o ''0.25'';
+                    sin separador de miles, coma, ''+'' ni espacios. El texto se conserva
+                    tal como lo escribes.'
               summary: Un discriminador decimal explícito conserva el tipo escalar
                 de un dato.
             PublicForeignAssetObservation:
