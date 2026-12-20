@@ -5520,6 +5520,32 @@ required_text = [
     "Declaración del Impuesto sobre la Renta de las Personas Físicas. Ejercicio 2025",
 ]
 
+# The Modelo D-100 design that article 3 of Orden HAC/277/2026 approves and
+# anexo I reproduces is the declaration for the IRPF ejercicio 2025, so its
+# casillas govern that exercise; the preamble names the RETA regularisation
+# casillas it adds. The window is the exercise the design applies to, not the
+# Orden's entry into force (28 March 2026).
+[legal."orden-hac-277-2026:anexo-i"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "orden"
+corpus_ref = "corpus/normatives/html/orden-hac-277-2026.html#articulo-3"
+document_id = "BOE-A-2026-7041"
+article = "3"
+section = "anexo I, Modelo D-100 ejercicio 2025"
+permalink = "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-7041"
+published_at = 2026-03-27
+effective_from = 2025-01-01
+effective_to = 2025-12-31
+review_status = "agent_reviewed"
+reviewed_at = 2026-12-20
+reviewed_by = "agent-prepared-pending-operator"
+notes = "Artículo 3 y anexo I de la Orden HAC/277/2026: el Modelo D-100 aprobado es la «Declaración del Impuesto sobre la Renta de las Personas Físicas. Ejercicio 2025», y el preámbulo de la orden (que el texto extraído no incluye) indica que se han incluido nuevas casillas para la regularización de la cotización de las cuotas al RETA de acuerdo con el artículo 308 del Real Decreto Legislativo 8/2015. Las fechas son las del ejercicio 2025 al que se aplica el modelo, no las de entrada en vigor de la orden (28 de marzo de 2026)."
+required_text = [
+    "Declaración del Impuesto sobre la Renta de las Personas Físicas. Ejercicio 2025",
+    "que se reproduce en el anexo I de la presente orden",
+]
+
 [legal."orden-hac-277-2026:art-7"]
 evidence_tier = "legal_authority"
 authority = "boe"
