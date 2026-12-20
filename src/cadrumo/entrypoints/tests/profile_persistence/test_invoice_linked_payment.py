@@ -1,11 +1,11 @@
-"""A link to a movement is shown as payment of the invoice, and offered, never written, as its payment status.
+"""A link to a movement is shown as payment of the invoice and records the payment status it supports.
 
-The invoice's payment status is the person's statement. Linking a movement that
-pays the invoice leaves it as stored; the catalogue reads serve what the linked
-movements cover and the status that coverage supports. The person applies it
-through the invoice correction, which records its event. A status the person set
-by hand is kept and offered nothing it already states; removing the link takes
-the offer away. The movement collecting an issued invoice is offered the
+Linking a movement that pays the invoice records the status its coverage
+supports: paid when the linked movements settle it, partly paid when they pay
+part. The catalogue reads serve what the linked movements cover beside it. A
+status the person set by hand that says as much or more is kept, a cancelled
+invoice is never paid, and removing the link leaves the stored status for the
+person to correct. The movement collecting an issued invoice is offered the
 business classification; the payment of a received invoice is told why it still
 needs the person.
 
@@ -304,7 +304,7 @@ def _apply_status(invoice_id: str, status: PaymentStatus, operation: PinnedAutho
     assert context.events.effects[-1] is OperationEffect.UPDATED
 
 
-def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_change(
+def test_linking_the_paying_transfer_records_the_invoice_paid(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-014", operation=operation)
@@ -321,10 +321,10 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
     _link(objects, transfer, invoice.invoice_id, operation=operation)
 
     linked = _payment(invoice.invoice_id, operation)
-    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
     assert linked.coverage == "whole"
     assert Decimal(linked.covered.decimal) == Decimal("1210.00")
-    assert linked.offer is PaymentStatus.PAID
+    assert linked.offer is None
     (shown,) = linked.movements
     assert (shown.transaction_id, shown.date, shown.description, Decimal(shown.amount.decimal), shown.uncounted) == (
         transfer,
@@ -334,19 +334,8 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
         None,
     )
 
-    _apply_status(invoice.invoice_id, PaymentStatus.PAID, operation)
 
-    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
-    events = BucketEventHistoryRepository(objects=objects).load().events.values()
-    assert any(
-        event.object_id == invoice.invoice_id and event.event_type is BucketEventType.COLLECTIBLE_INVOICE_UPDATED
-        for event in events
-    )
-    after = _payment(invoice.invoice_id, operation)
-    assert (after.coverage, after.offer) == ("whole", None)
-
-
-def test_a_partial_payment_shows_what_it_covers_and_offers_partly_paid(
+def test_a_partial_payment_shows_what_it_covers_and_records_partly_paid(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-015", operation=operation)
@@ -361,8 +350,8 @@ def test_a_partial_payment_shows_what_it_covers_and_offers_partly_paid(
 
     assert found.coverage == "partial"
     assert Decimal(found.covered.decimal) == Decimal("500.00")
-    assert found.offer is PaymentStatus.PARTIALLY_PAID
-    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
+    assert found.offer is None
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PARTIALLY_PAID
 
 
 def test_a_status_set_by_hand_is_kept_and_offered_nothing_it_already_states(
@@ -392,18 +381,28 @@ def test_a_status_set_by_hand_is_kept_and_offered_nothing_it_already_states(
     assert _stored_status(objects, cancelled.invoice_id, operation=operation) is PaymentStatus.CANCELLED
 
 
-def test_removing_the_link_takes_the_offer_away(
+def test_removing_the_link_leaves_the_recorded_status_beside_no_coverage(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-018", operation=operation)
     transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "deshecho", operation=operation)
     _link(objects, transfer, invoice.invoice_id, operation=operation)
-    assert _payment(invoice.invoice_id, operation).offer is PaymentStatus.PAID
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
 
     _unlink(objects, transfer, invoice.invoice_id, operation=operation)
 
     found = _payment(invoice.invoice_id, operation)
     assert (found.coverage, found.offer, found.movements) == ("none", None, ())
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
+
+    _apply_status(invoice.invoice_id, PaymentStatus.PENDING, operation)
+
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
+    events = BucketEventHistoryRepository(objects=objects).load().events.values()
+    assert any(
+        event.object_id == invoice.invoice_id and event.event_type is BucketEventType.COLLECTIBLE_INVOICE_UPDATED
+        for event in events
+    )
 
 
 def test_the_collection_of_an_issued_invoice_is_offered_the_business_classification(
@@ -917,11 +916,8 @@ def test_one_transfer_paying_two_invoices_settles_each_and_keeps_both_links(
     assert stored.invoice_id == first.invoice_id
     for invoice, other, owed in ((first, second, "605.00"), (second, first, "363.00")):
         payment = _payment(invoice.invoice_id, operation)
-        assert (payment.coverage, Decimal(payment.covered.decimal), payment.offer) == (
-            "whole",
-            Decimal(owed),
-            PaymentStatus.PAID,
-        )
+        assert (payment.coverage, Decimal(payment.covered.decimal), payment.offer) == ("whole", Decimal(owed), None)
+        assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PAID
         assert payment.shared_with == (other.invoice_id,)
 
     _unlink(objects, transfer, first.invoice_id, operation=operation)

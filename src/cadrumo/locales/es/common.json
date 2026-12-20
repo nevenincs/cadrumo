@@ -6259,7 +6259,7 @@
 "operation.definition.ledger.invoice.update.request.model.InvoiceKind.summary": "Si el autónomo emitió la factura (``ISSUED``, una venta) o la recibió (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLineSnapshot.summary": "Solo los campos de línea que emite la carga útil existente de la CLI del catálogo.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLinkedMovementSnapshot.summary": "Un movimiento vinculado a una factura: su día, concepto e importe, y si cuenta como pago.",
-"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Lo que los movimientos vinculados a una factura pagan de ella, junto al estado de pago que la persona almacenó.\n\nUn vínculo nunca cambia el estado almacenado. ``offer`` es el estado que respalda la cobertura cuando el almacenado dice menos; una superficie lo ofrece como corrección explícita, escrita mediante la actualización de la factura con su evento.",
+"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Lo que los movimientos vinculados a una factura pagan de ella, junto al estado de pago que la persona almacenó.\n\nUn vínculo registra en la factura que vincula el estado que respalda su cobertura. ``offer`` es el estado que respalda la cobertura cuando el almacenado dice menos; una superficie lo ofrece como corrección explícita, escrita mediante la actualización de la factura con su evento.",
 "operation.definition.ledger.invoice.update.request.model.InvoicePaymentReferenceSnapshot.summary": "El movimiento que la persona nombró como el que pagó la factura.\n\n``transaction_id`` es la referencia almacenada, servida para que una superficie pueda devolverla sin cambios o comparar una elección con ella; una superficie muestra el movimiento con palabras, nunca el id. ``movement`` se establece exactamente cuando ``state`` es ``found``.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceReferencedMovementSnapshot.summary": "El movimiento que nombra la referencia de pago de una factura: su día, concepto e importe.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceUpdatePatch.summary": "Los campos de la factura que se cambian; los valores que omite se conservan.",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d6064e3cc09c50d8213e303b3d57b87c1005b4e63e34d9c442c13551abaadf9c"
+"source_sha256": "82fc4ad6ecc1d15413575519cd11f09b5aa970ee8c38699fe94af435dd20cc34"
 }

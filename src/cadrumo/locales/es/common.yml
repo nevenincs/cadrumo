@@ -9856,10 +9856,11 @@ operation:
                   ella, junto al estado de pago que la persona almacenó.
 
 
-                  Un vínculo nunca cambia el estado almacenado. ``offer`` es el estado
-                  que respalda la cobertura cuando el almacenado dice menos; una superficie
-                  lo ofrece como corrección explícita, escrita mediante la actualización
-                  de la factura con su evento.'
+                  Un vínculo registra en la factura que vincula el estado que respalda
+                  su cobertura. ``offer`` es el estado que respalda la cobertura cuando
+                  el almacenado dice menos; una superficie lo ofrece como corrección
+                  explícita, escrita mediante la actualización de la factura con su
+                  evento.'
               InvoicePaymentReferenceSnapshot:
                 summary: 'El movimiento que la persona nombró como el que pagó la
                   factura.

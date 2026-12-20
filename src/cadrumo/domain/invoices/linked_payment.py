@@ -1,10 +1,10 @@
 """How far the movements linked to an invoice pay it, and the payment status that supports.
 
-A link names a movement as the invoice's payment evidence. The invoice's stored
-payment status is the person's statement and no link changes it. This module
-reads the links and says what they cover, so a surface can show the coverage
-beside the stored status and offer the status the coverage supports as an
-explicit change.
+A link names a movement as the invoice's payment evidence. This module reads
+the links and says what they cover, and the status that coverage supports where
+the stored one says less: the link records that status on the invoice it
+links, and a surface shows the coverage beside the stored status. Nothing here
+lowers a stored status.
 
 A linked movement counts toward the coverage when it flows the way the invoice
 is settled and still carries its own amount; a split parent passed its amount

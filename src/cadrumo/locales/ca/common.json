@@ -6259,7 +6259,7 @@
 "operation.definition.ledger.invoice.update.request.model.InvoiceKind.summary": "Si l'autònom va emetre la factura (``ISSUED``, una venda) o la va rebre (``RECEIVED``, una compra).",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLineSnapshot.summary": "Només els camps de línia que emet la càrrega útil existent de la CLI del catàleg.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLinkedMovementSnapshot.summary": "Un moviment vinculat a una factura: el seu dia, concepte i import, i si compta com a pagament.",
-"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "El que els moviments vinculats a una factura en paguen, al costat de l'estat de pagament que la persona va emmagatzemar.\n\nUn vincle mai canvia l'estat emmagatzemat. ``offer`` és l'estat que dona suport la cobertura quan l'emmagatzemat diu menys; una superfície l'ofereix com a correcció explícita, escrita mitjançant l'actualització de la factura amb el seu esdeveniment.",
+"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "El que els moviments vinculats a una factura en paguen, al costat de l'estat de pagament que la persona va emmagatzemar.\n\nUn vincle registra a la factura que vincula l'estat que dona suport la seva cobertura. ``offer`` és l'estat que dona suport la cobertura quan l'emmagatzemat diu menys; una superfície l'ofereix com a correcció explícita, escrita mitjançant l'actualització de la factura amb el seu esdeveniment.",
 "operation.definition.ledger.invoice.update.request.model.InvoicePaymentReferenceSnapshot.summary": "El moviment que la persona va anomenar com el que va pagar la factura.\n\n``transaction_id`` és la referència emmagatzemada, servida perquè una superfície pugui tornar-la sense canvis o comparar-hi una elecció; una superfície mostra el moviment amb paraules, mai l'id. ``movement`` s'estableix exactament quan ``state`` és ``found``.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceReferencedMovementSnapshot.summary": "El moviment que anomena la referència de pagament d'una factura: el seu dia, concepte i import.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceUpdatePatch.summary": "Els camps de la factura que es canvien; els valors que omet es conserven.",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4fb71886b83d5d47c7287e6e3109a1b312a4d264403907baed623900b5167570"
+"source_sha256": "815f268792cd9bff29b82a403e5238a0a9097ac38d73c6fcbcd1e366b27defeb"
 }
