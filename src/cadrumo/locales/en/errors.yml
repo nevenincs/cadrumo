@@ -161,6 +161,7 @@ errors:
     entry_count: entry count
     expected: expected
     export_format: export format
+    fact: fact
     field: field
     fields: fields
     filing_period: filing period

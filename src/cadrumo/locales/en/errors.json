@@ -88,6 +88,7 @@
 "errors.context_labels.entry_count": "entry count",
 "errors.context_labels.expected": "expected",
 "errors.context_labels.export_format": "export format",
+"errors.context_labels.fact": "fact",
 "errors.context_labels.field": "field",
 "errors.context_labels.fields": "fields",
 "errors.context_labels.filing_period": "filing period",
@@ -1132,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b269b9f69603f4eb3cb64960bc84d005bb61cdf42a62f46f21fe4ac2724ac832"
+"source_sha256": "960413b78fea85c460f6a650f550fc9b550d234ddeee2adcdab8dd179610bb02"
 }

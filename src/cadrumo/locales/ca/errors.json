@@ -88,6 +88,7 @@
 "errors.context_labels.entry_count": "nombre d'entrades",
 "errors.context_labels.expected": "esperat",
 "errors.context_labels.export_format": "format d'exportació",
+"errors.context_labels.fact": "dada",
 "errors.context_labels.field": "camp",
 "errors.context_labels.fields": "camps",
 "errors.context_labels.filing_period": "període de presentació",
@@ -1132,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c657fd5707cc49a16c709f1cf01b2c6e05f08cc419ad78a10fdc88d57619f00c"
+"source_sha256": "c5c96107dec0f21438c860e7b2ec22c33c5ec13cfe63a166c2c66498127cca3b"
 }

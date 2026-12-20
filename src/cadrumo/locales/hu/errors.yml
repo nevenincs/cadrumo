@@ -170,6 +170,7 @@ errors:
     entry_count: bejegyzések száma
     expected: várt
     export_format: exportálási formátum
+    fact: adat
     field: mező
     fields: mezők
     filing_period: bevallási időszak

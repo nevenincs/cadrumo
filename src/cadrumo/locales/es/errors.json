@@ -88,6 +88,7 @@
 "errors.context_labels.entry_count": "número de entradas",
 "errors.context_labels.expected": "esperado",
 "errors.context_labels.export_format": "formato de exportación",
+"errors.context_labels.fact": "dato",
 "errors.context_labels.field": "campo",
 "errors.context_labels.fields": "campos",
 "errors.context_labels.filing_period": "periodo de presentación",
@@ -1132,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bc991257a1fae87c9ea2ce0e21f8c19128bd01813d92b7cd3ba3a6feb247a8f1"
+"source_sha256": "5e05f8348f7f0a27d4e8761a02225a3c9e43e585c0391620bb2bb87ac420fad3"
 }

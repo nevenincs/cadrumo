@@ -169,6 +169,7 @@ errors:
     entry_count: número de entradas
     expected: esperado
     export_format: formato de exportación
+    fact: dato
     field: campo
     fields: campos
     filing_period: periodo de presentación

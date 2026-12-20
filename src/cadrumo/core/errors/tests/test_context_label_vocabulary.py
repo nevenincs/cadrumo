@@ -53,6 +53,8 @@ _DIAGNOSTIC_KEYS = frozenset(
         "rate_kind",
         "divergence",
         "refusal_code",
+        "source_kind",
+        "profile_path",
     }
 )
 

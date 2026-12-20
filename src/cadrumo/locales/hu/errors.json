@@ -88,6 +88,7 @@
 "errors.context_labels.entry_count": "bejegyzések száma",
 "errors.context_labels.expected": "várt",
 "errors.context_labels.export_format": "exportálási formátum",
+"errors.context_labels.fact": "adat",
 "errors.context_labels.field": "mező",
 "errors.context_labels.fields": "mezők",
 "errors.context_labels.filing_period": "bevallási időszak",
@@ -1132,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1ec80da973a1532eca93058bd2bb2763b503fc2dfd302ef127ae98144f8d07a0"
+"source_sha256": "6939de94bc7d954416f29e337ee40dd29a661486222ac4da5fb119b5fdb5d3d4"
 }

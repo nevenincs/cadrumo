@@ -65,6 +65,7 @@ ERROR_CONTEXT_LABEL_KEYS: Final[tuple[str, ...]] = (
     "entry_count",
     "expected",
     "export_format",
+    "fact",
     "field",
     "fields",
     "filing_period",

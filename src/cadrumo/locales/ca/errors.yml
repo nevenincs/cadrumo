@@ -171,6 +171,7 @@ errors:
     entry_count: nombre d'entrades
     expected: esperat
     export_format: format d'exportació
+    fact: dada
     field: camp
     fields: camps
     filing_period: període de presentació
