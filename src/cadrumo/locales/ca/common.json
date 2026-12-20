@@ -2591,7 +2591,7 @@
 "desktop.ledger.import.refusal.own_account_mismatch": "Les seves files indiquen un altre compte.",
 "desktop.ledger.import.refusal.reader_unavailable": "No s'ha llegit: la IA local, que llegeix aquest fitxer, no està a punt.",
 "desktop.ledger.import.refusal.reader_unavailable_here": "No s'ha llegit: el model que has triat no està disponible ara mateix. Revisa'l al selector de models de l'agent.",
-"desktop.ledger.import.refusal.result_limit": "Més de 4.096 files: importa'l per parts.",
+"desktop.ledger.import.refusal.result_limit": "Massa files per a una importació: importa'l per parts.",
 "desktop.ledger.import.refusal.source_changed": "Ha canviat després de la previsualització: torna a previsualitzar-lo.",
 "desktop.ledger.import.refusal.statement_account_missing": "No importat: el fitxer no indica cap compte per registrar.",
 "desktop.ledger.import.refusal.transaction_validation": "No s'ha pogut llegir com a extracte bancari.",
@@ -7556,6 +7556,7 @@
 "transactions.import.row_finding.unconfirmed": "{where}: l'extracte no imprimeix {field} i cap saldo imprès no confirma el que s'ha llegit",
 "transactions.import.row_finding.unreadable": "{where}: {field} no es pot llegir",
 "transactions.import.row_finding.zero_amount": "{where}: l'import és zero, així que no és cap moviment",
+"transactions.import.row_limit_remedy": "No importat: una importació admet com a màxim {limit} files. Divideix el fitxer en parts de fins a {limit} files i importa-les una per una.",
 "transactions.import.row_location.page_line": "pàgina {page}, línia {line}",
 "transactions.import.row_location.row": "fila {row}",
 "transactions.import.some_rows_already_in_ledger": "Algunes files ja són al llibre major i s'ometen.",
@@ -10958,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "76db7dcc236cb6fe056cf421c0862310f060bee5a2995fb222724ece9a140f37"
+"source_sha256": "2253f03a994585129b4591646d2eafd857dec069f3f712b6aa60fa4a0b2d202a"
 }

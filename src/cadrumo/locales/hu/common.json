@@ -2591,7 +2591,7 @@
 "desktop.ledger.import.refusal.own_account_mismatch": "A sorai másik számlát neveznek meg.",
 "desktop.ledger.import.refusal.reader_unavailable": "Nincs beolvasva: a helyi MI, amely ezt a fájlt olvassa, nem áll készen.",
 "desktop.ledger.import.refusal.reader_unavailable_here": "Nincs beolvasva: a kiválasztott modell jelenleg nem érhető el. Ellenőrizd az ügynök modellválasztójában.",
-"desktop.ledger.import.refusal.result_limit": "Több mint 4096 sor: importáld részletekben.",
+"desktop.ledger.import.refusal.result_limit": "Túl sok sor egy importáláshoz: importáld részletekben.",
 "desktop.ledger.import.refusal.source_changed": "Az előnézet óta megváltozott: nézd meg újra.",
 "desktop.ledger.import.refusal.statement_account_missing": "Nincs importálva: a fájl nem nevez meg felvehető számlát.",
 "desktop.ledger.import.refusal.transaction_validation": "Nem olvasható be bankszámlakivonatként.",
@@ -7556,6 +7556,7 @@
 "transactions.import.row_finding.unconfirmed": "{where}: a kivonat nem nyomtatja ki {field} adatot, és egyetlen kinyomtatott egyenleg sem erősíti meg a beolvasottat",
 "transactions.import.row_finding.unreadable": "{where}: {field} nem olvasható",
 "transactions.import.row_finding.zero_amount": "{where}: az összeg nulla, ezért ez nem pénzmozgás",
+"transactions.import.row_limit_remedy": "Nincs importálva: egy importálás legfeljebb {limit} sort fogad. Oszd fel a fájlt legfeljebb {limit} soros részekre, és importáld őket egyenként.",
 "transactions.import.row_location.page_line": "{page}. oldal, {line}. sor",
 "transactions.import.row_location.row": "{row}. sor",
 "transactions.import.some_rows_already_in_ledger": "Néhány sor már szerepel a főkönyvben, ezek kimaradnak.",
@@ -10958,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5eb4df5cf832818e59ea7f907633a51fe00e71bfeb7cd77b4b68d6a4e1d6571a"
+"source_sha256": "7fa6a2c1a967475358276343842cf577a0156b0751c0f0705aa0dfa52b9cc060"
 }

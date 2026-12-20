@@ -3549,7 +3549,7 @@ desktop:
         reader_unavailable: 'Not read: Local AI, which reads this file, is not ready.'
         reader_unavailable_here: 'Not read: the model you picked is not available
           right now. Check it in the agent''s model picker.'
-        result_limit: 'More than 4,096 rows: import it in parts.'
+        result_limit: 'Too many rows for one import: import it in parts.'
         source_changed: 'Changed after the preview: preview it again.'
         statement_account_missing: 'Not imported: the file names no account to register.'
         transaction_validation: Couldn't be read as a bank statement.
@@ -13132,6 +13132,8 @@ transactions:
         confirms the one read'
       unreadable: '{where}: {field} cannot be read'
       zero_amount: '{where}: the amount is zero, so it is not a movement'
+    row_limit_remedy: 'Not imported: one import takes at most {limit} rows. Split
+      the file into parts of up to {limit} rows and import each part.'
     row_location:
       page_line: page {page}, line {line}
       row: row {row}

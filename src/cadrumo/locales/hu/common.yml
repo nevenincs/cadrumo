@@ -3604,7 +3604,7 @@ desktop:
           nem áll készen.'
         reader_unavailable_here: 'Nincs beolvasva: a kiválasztott modell jelenleg
           nem érhető el. Ellenőrizd az ügynök modellválasztójában.'
-        result_limit: 'Több mint 4096 sor: importáld részletekben.'
+        result_limit: 'Túl sok sor egy importáláshoz: importáld részletekben.'
         source_changed: 'Az előnézet óta megváltozott: nézd meg újra.'
         statement_account_missing: 'Nincs importálva: a fájl nem nevez meg felvehető
           számlát.'
@@ -13519,6 +13519,8 @@ transactions:
         kinyomtatott egyenleg sem erősíti meg a beolvasottat'
       unreadable: '{where}: {field} nem olvasható'
       zero_amount: '{where}: az összeg nulla, ezért ez nem pénzmozgás'
+    row_limit_remedy: 'Nincs importálva: egy importálás legfeljebb {limit} sort fogad.
+      Oszd fel a fájlt legfeljebb {limit} soros részekre, és importáld őket egyenként.'
     row_location:
       page_line: '{page}. oldal, {line}. sor'
       row: '{row}. sor'

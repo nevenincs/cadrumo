@@ -67,7 +67,7 @@ from .actions_import import (
     plan_ledger_import_sources,
     prepare_ledger_source_import,
 )
-from .import_finding_words import paged_refusal_remedy, refusal_finding_words
+from .import_finding_words import paged_refusal_remedy, refusal_finding_words, row_limit_remedy
 from .import_ports import (
     LedgerImportFilesRefusedError,
     LedgerImportInvalidRowsError,
@@ -100,21 +100,32 @@ MAX_LEDGER_IMPORT_REFUSALS = 2 * MAX_LEDGER_IMPORT_FILES
 """Every requested entry and every planned file can each be refused once."""
 MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES = 256
 """The registered accounts a refusal for naming no own account lists."""
-MAX_LEDGER_IMPORT_ROWS = 16_384
+MAX_LEDGER_IMPORT_ROWS = 30_000
 """The rows one import reads, across its files.
 
-The bound is the public result, not the write: each row can add a transaction
-reference, a likely-duplicate reference, a diagnostic, up to four event ids and,
-in a dry run, a preview row, about 730 bytes at most. At this bound that stays
-well inside ``PROJECTION_RESULT_MAX_BYTES``, and it holds a busy account's year
-of movements. Each file's rows commit in one transaction of the profile store,
-whose write funnel already splits its SQL statements below the SQLite variable
-limit. A file past the bound is refused whole with ``result_limit``; no row of it
-is imported."""
+The bound is what one import can do, not what its answer can say: the public
+result names at most ``MAX_LEDGER_IMPORT_LISTED_ROWS`` rows whatever the import
+holds. Each file's rows are parsed, checked against the stored import keys and
+committed in one transaction of the profile store, whose write funnel splits its
+SQL statements below the SQLite variable limit. Time and memory grow with the
+rows, about 1.2 ms and 32 KiB each when measured, so at this bound one write
+took some 36 seconds and 1.2 GB: under half the time a window follows an
+operation before it calls the outcome unknown. It holds several
+years of a busy account's movements. A file that would take the import past the
+bound is refused whole with ``result_limit`` before anything is written, with
+words that state the bound and ask for the file in parts."""
+MAX_LEDGER_IMPORT_LISTED_ROWS = 256
+"""The rows a public import result names in each per-row list.
+
+Transaction references, preview rows, set-aside rows and per-row diagnostics
+name the first rows in plan and file order; the counts state every row. The
+rows of a written import are read page by page through the ledger list by the
+result's ``import_batch_id``."""
 MAX_LEDGER_IMPORT_ROW_FINDINGS = 200
 """The invalid-row findings one refused file carries; its counts still state every invalid row."""
-MAX_LEDGER_IMPORT_DIAGNOSTICS = MAX_LEDGER_IMPORT_ROWS + (2 * MAX_LEDGER_IMPORT_FILES)
-MAX_LEDGER_IMPORT_EVENTS = 4 * MAX_LEDGER_IMPORT_ROWS
+MAX_LEDGER_IMPORT_DIAGNOSTICS = MAX_LEDGER_IMPORT_LISTED_ROWS + (2 * MAX_LEDGER_IMPORT_FILES) + 1
+"""The listed per-row diagnostics, each file's own, and the one that names rows already stored."""
+MAX_LEDGER_IMPORT_EVENTS = 4 * MAX_LEDGER_IMPORT_LISTED_ROWS
 
 type LedgerImportDiagnosticMessage = Literal[
     "transactions.import.message_185962",
@@ -285,7 +296,9 @@ class LedgerImportFileRefusal(BaseModel):
     a file whose statement names no valid account, when its account was to be
     registered from it. ``invalid_rows`` names a file some of whose rows are
     not valid movements, or a statement refused as a whole for a named
-    problem; the file is not imported while any row is invalid."""
+    problem; the file is not imported while any row is invalid. ``result_limit``
+    names a file that would take the import past ``MAX_LEDGER_IMPORT_ROWS``; none
+    of its rows is imported."""
     precondition_verdict: PreconditionVerdictSnapshot | None = None
     """Present exactly for ``reader_unavailable``: the reader probe's verdict,
     naming the local AI setup when setting it up lets the file be read. One
@@ -317,8 +330,9 @@ class LedgerImportFileRefusal(BaseModel):
     """Only for ``invalid_rows``: each statement problem, each named row and how many more rows are
     invalid, worded in the worker's language, so a window shows them as served."""
     remedy_words: str | None = None
-    """Only for ``invalid_rows`` of a paged statement, which cannot be corrected: how to bring its
-    movements in, worded in the worker's language."""
+    """How to bring the file's movements in, worded in the worker's language: for ``invalid_rows`` of a
+    paged statement, which cannot be corrected, and always for ``result_limit``, stating the row bound
+    and asking for the file in parts."""
     invalid_row_count: NonNegativeInt = 0
     """Only for ``invalid_rows``: how many rows are invalid, of which ``row_findings`` names the first."""
     valid_row_count: NonNegativeInt = 0
@@ -340,11 +354,13 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError(
                 "a ledger import file refusal names rows or problems exactly when its statement was invalid"
             )
-        counted = bool(self.invalid_row_count or self.valid_row_count or self.finding_words) or (
-            self.remedy_words is not None
-        )
+        counted = bool(self.invalid_row_count or self.valid_row_count or self.finding_words)
         if self.reason_code != "invalid_rows" and counted:
             raise ValueError("a ledger import file refusal counts and words rows only when some row was invalid")
+        if self.remedy_words is not None and self.reason_code not in {"invalid_rows", "result_limit"}:
+            raise ValueError("a ledger import file refusal states a remedy only for invalid rows or the row bound")
+        if self.reason_code == "result_limit" and self.remedy_words is None:
+            raise ValueError("a ledger import file refusal for the row bound states the bound")
         if self.invalid_row_count < invalid_row_count(self.row_findings):
             raise ValueError("a ledger import file refusal counts at least the invalid rows it names")
         return self
@@ -439,7 +455,7 @@ class LedgerImportPreviewFile(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     file_index: NonNegativeInt
-    rows: tuple[LedgerImportPreviewRow, ...] = Field(min_length=1, max_length=MAX_LEDGER_IMPORT_ROWS)
+    rows: tuple[LedgerImportPreviewRow, ...] = Field(min_length=1, max_length=MAX_LEDGER_IMPORT_LISTED_ROWS)
 
 
 class LedgerImportDiagnosticProjection(BaseModel):
@@ -469,11 +485,19 @@ class LedgerImportResultProjection(BaseModel):
     bucket_id: str
     import_batch_id: Hex64Str | None = None
     bucket_event_ids: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_EVENTS)
-    imported_transaction_refs: tuple[BucketTransactionRef, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
-    skipped_transaction_refs: tuple[BucketTransactionRef, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
-    likely_duplicate_transaction_refs: tuple[BucketTransactionRef, ...] = Field(
-        default=(), max_length=MAX_LEDGER_IMPORT_ROWS
+    """The events of the listed rows; every row's events are in the bucket history under ``import_batch_id``."""
+    imported_transaction_refs: tuple[BucketTransactionRef, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
     )
+    """The first imported rows, of the ``imported`` the import counts."""
+    skipped_transaction_refs: tuple[BucketTransactionRef, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
+    )
+    """The first rows skipped as already stored, of the ``skipped`` the import counts."""
+    likely_duplicate_transaction_refs: tuple[BucketTransactionRef, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
+    )
+    """The first likely duplicates, of the ``likely_duplicates`` the import counts."""
     validations: tuple[LedgerImportValidationProjection, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     sources: tuple[LedgerImportSourceProjection, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     diagnostics: tuple[LedgerImportDiagnosticProjection, ...] = Field(
@@ -485,9 +509,11 @@ class LedgerImportResultProjection(BaseModel):
     registered_own_account_id: OwnAccountId | None = None
     """The own account this import added to the register from its statement, when it did."""
     preview_files: tuple[LedgerImportPreviewFile, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
-    """A dry run's parsed rows per file, in source order; empty for an import that writes."""
-    skipped_rows: tuple[LedgerImportSkippedRow, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
-    """Each row a read file prints that moves no money, set aside rather than imported, in plan and file order."""
+    """A dry run's first parsed rows, per file in plan and source order; empty for an import that writes."""
+    skipped_rows: tuple[LedgerImportSkippedRow, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS)
+    """The first rows a read file prints that move no money, set aside rather than imported, in plan and file order."""
+    skipped_row_count: NonNegativeInt = 0
+    """How many rows the read files set aside for moving no money, of which ``skipped_rows`` names the first."""
     own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
         default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
     )
@@ -517,8 +543,10 @@ class LedgerImportResultProjection(BaseModel):
             raise ValueError("ledger import transaction references do not belong to their exact profile")
         if self.preview_files and not self.dry_run:
             raise ValueError("only a ledger import dry run previews its rows")
-        if sum(len(item.rows) for item in self.preview_files) > MAX_LEDGER_IMPORT_ROWS:
-            raise ValueError("ledger import preview exceeds the import row bound")
+        if sum(len(item.rows) for item in self.preview_files) > MAX_LEDGER_IMPORT_LISTED_ROWS:
+            raise ValueError("ledger import preview exceeds the listed row bound")
+        if self.skipped_row_count < len(self.skipped_rows):
+            raise ValueError("ledger import counts at least the set-aside rows it names")
         return self
 
 
@@ -588,16 +616,21 @@ def _project_result_facts(
     *,
     bucket_id: str,
 ) -> _LedgerImportResultFacts:
-    """Copy the explicitly public portions of one canonical backend result."""
+    """Copy the explicitly public portions of one canonical backend result, naming the first rows."""
     diagnostics: list[LedgerImportDiagnosticProjection] = []
     stored_duplicates = 0
     stored_duplicates_at: int | None = None
+    listed_row_diagnostics = 0
     for report in result.diagnostics:
         if report.message == _STORED_DUPLICATE_MESSAGE:
             stored_duplicates += 1
             if stored_duplicates_at is None:
                 stored_duplicates_at = len(diagnostics)
             continue
+        if report.affected_transaction_ids:
+            if listed_row_diagnostics == MAX_LEDGER_IMPORT_LISTED_ROWS:
+                continue
+            listed_row_diagnostics += 1
         try:
             message = _DIAGNOSTIC_MESSAGE_KEYS[report.message]
             kind = LedgerImportDiagnosticKind(report.kind)
@@ -632,10 +665,10 @@ def _project_result_facts(
         likely_duplicates=result.likely_duplicates,
         bucket_id=bucket_id,
         import_batch_id=result.import_batch_id,
-        bucket_event_ids=result.bucket_event_ids,
-        imported_transaction_refs=result.imported_transaction_refs,
-        skipped_transaction_refs=result.skipped_transaction_refs,
-        likely_duplicate_transaction_refs=result.likely_duplicate_transaction_refs,
+        bucket_event_ids=result.bucket_event_ids[:MAX_LEDGER_IMPORT_EVENTS],
+        imported_transaction_refs=result.imported_transaction_refs[:MAX_LEDGER_IMPORT_LISTED_ROWS],
+        skipped_transaction_refs=result.skipped_transaction_refs[:MAX_LEDGER_IMPORT_LISTED_ROWS],
+        likely_duplicate_transaction_refs=result.likely_duplicate_transaction_refs[:MAX_LEDGER_IMPORT_LISTED_ROWS],
         validations=tuple(
             LedgerImportValidationProjection(
                 valid=report.valid,
@@ -758,13 +791,10 @@ def project_ledger_import_result(
             LedgerImportSkippedRow(file_index=item.file_index, row=finding.row)
             for item in result.files
             for finding in item.skipped_rows
-        ),
+        )[:MAX_LEDGER_IMPORT_LISTED_ROWS],
+        skipped_row_count=sum(len(item.skipped_rows) for item in result.files),
         own_account_choices=result.own_account_choices,
-        preview_files=tuple(
-            LedgerImportPreviewFile(file_index=item.file_index, rows=item.result.preview_rows)
-            for item in result.files
-            if result.dry_run and item.result.preview_rows
-        ),
+        preview_files=_listed_preview_files(result),
         bucket_id=facts.bucket_id,
         import_batch_id=facts.import_batch_id,
         bucket_event_ids=facts.bucket_event_ids,
@@ -775,6 +805,21 @@ def project_ledger_import_result(
         sources=facts.sources,
         diagnostics=facts.diagnostics,
     )
+
+
+def _listed_preview_files(execution: LedgerImportExecutionResult) -> tuple[LedgerImportPreviewFile, ...]:
+    """A dry run's first ``MAX_LEDGER_IMPORT_LISTED_ROWS`` parsed rows, per file in plan order."""
+    if not execution.dry_run:
+        return ()
+    listed: list[LedgerImportPreviewFile] = []
+    room = MAX_LEDGER_IMPORT_LISTED_ROWS
+    for item in execution.files:
+        rows = item.result.preview_rows[:room]
+        if not rows:
+            continue
+        listed.append(LedgerImportPreviewFile(file_index=item.file_index, rows=rows))
+        room -= len(rows)
+    return tuple(listed)
 
 
 def _prepare_import_file(
@@ -853,7 +898,11 @@ def _prepare_import_file(
             ),
         )
     if len(prepared.source.parsed_rows) > remaining_row_capacity:
-        return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="result_limit")
+        return LedgerImportFileRefusal(
+            file_name=_safe_file_name(path),
+            reason_code="result_limit",
+            remedy_words=row_limit_remedy(MAX_LEDGER_IMPORT_ROWS, locale=served_words_language().value),
+        )
     if expected_sha256 is not None and parsed_source_sha256(prepared) != expected_sha256:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="source_changed")
     if payload.register_statement_account is not None and prepared.source.statement_account is None:

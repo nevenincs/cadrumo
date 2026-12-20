@@ -3623,7 +3623,7 @@ desktop:
           no està a punt.'
         reader_unavailable_here: 'No s''ha llegit: el model que has triat no està
           disponible ara mateix. Revisa''l al selector de models de l''agent.'
-        result_limit: 'Més de 4.096 files: importa''l per parts.'
+        result_limit: 'Massa files per a una importació: importa''l per parts.'
         source_changed: 'Ha canviat després de la previsualització: torna a previsualitzar-lo.'
         statement_account_missing: 'No importat: el fitxer no indica cap compte per
           registrar.'
@@ -13601,6 +13601,8 @@ transactions:
         confirma el que s''ha llegit'
       unreadable: '{where}: {field} no es pot llegir'
       zero_amount: '{where}: l''import és zero, així que no és cap moviment'
+    row_limit_remedy: 'No importat: una importació admet com a màxim {limit} files.
+      Divideix el fitxer en parts de fins a {limit} files i importa-les una per una.'
     row_location:
       page_line: pàgina {page}, línia {line}
       row: fila {row}

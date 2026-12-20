@@ -2591,7 +2591,7 @@
 "desktop.ledger.import.refusal.own_account_mismatch": "Sus filas indican otra cuenta.",
 "desktop.ledger.import.refusal.reader_unavailable": "No se ha leído: la IA local, que lee este archivo, no está lista.",
 "desktop.ledger.import.refusal.reader_unavailable_here": "No se ha leído: el modelo que elegiste no está disponible ahora mismo. Revísalo en el selector de modelos del agente.",
-"desktop.ledger.import.refusal.result_limit": "Más de 4.096 filas: impórtalo por partes.",
+"desktop.ledger.import.refusal.result_limit": "Demasiadas filas para una importación: impórtalo por partes.",
 "desktop.ledger.import.refusal.source_changed": "El fichero ha cambiado desde la vista previa; vuelve a generarla.",
 "desktop.ledger.import.refusal.statement_account_missing": "No importado: el archivo no indica ninguna cuenta que registrar.",
 "desktop.ledger.import.refusal.transaction_validation": "No se ha podido leer como extracto bancario.",
@@ -7556,6 +7556,7 @@
 "transactions.import.row_finding.unconfirmed": "{where}: el extracto no imprime {field} y ningún saldo impreso confirma el que se ha leído",
 "transactions.import.row_finding.unreadable": "{where}: {field} no se puede leer",
 "transactions.import.row_finding.zero_amount": "{where}: el importe es cero, así que no es un movimiento",
+"transactions.import.row_limit_remedy": "No importado: una importación admite como máximo {limit} filas. Divide el fichero en partes de hasta {limit} filas e importa cada una.",
 "transactions.import.row_location.page_line": "página {page}, línea {line}",
 "transactions.import.row_location.row": "fila {row}",
 "transactions.import.some_rows_already_in_ledger": "Algunas filas ya están en el libro mayor y se omiten.",
@@ -10958,5 +10959,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "56fbb9d8df9f85e85dad9e3f00d9f018c02900c28ad190b152877090899ecb07"
+"source_sha256": "c8b2e5dc5e1072c8c7773bc4762e9d38c471998de1888bd8bba52679e75a84c5"
 }

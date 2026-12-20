@@ -3622,7 +3622,7 @@ desktop:
           está lista.'
         reader_unavailable_here: 'No se ha leído: el modelo que elegiste no está disponible
           ahora mismo. Revísalo en el selector de modelos del agente.'
-        result_limit: 'Más de 4.096 filas: impórtalo por partes.'
+        result_limit: 'Demasiadas filas para una importación: impórtalo por partes.'
         source_changed: El fichero ha cambiado desde la vista previa; vuelve a generarla.
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta
           que registrar.'
@@ -13708,6 +13708,8 @@ transactions:
         confirma el que se ha leído'
       unreadable: '{where}: {field} no se puede leer'
       zero_amount: '{where}: el importe es cero, así que no es un movimiento'
+    row_limit_remedy: 'No importado: una importación admite como máximo {limit} filas.
+      Divide el fichero en partes de hasta {limit} filas e importa cada una.'
     row_location:
       page_line: página {page}, línea {line}
       row: fila {row}
