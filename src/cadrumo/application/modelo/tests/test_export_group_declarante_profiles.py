@@ -52,9 +52,12 @@ from ...filing.tests.producer_snapshot_support import (
 from ..export_accounts import ExportDeclarante, resolve_export_model_profile
 from ..export_m202_profile import PRINCIPAL_CNAE_CLASSIFICATION_PATH, PRINCIPAL_CNAE_PATH
 from ..export_m222_profile import (
+    ART_40_3_ELECTION_PATH,
     DOMINANTE_IDENTIFICACION_PATH,
     DOMINANTE_PAIS_PATH,
     DOMINANTE_RAZON_SOCIAL_PATH,
+    INCN_DOCE_MESES_PATH,
+    INCN_PERIODO_ANTERIOR_PATH,
     MARK_FACT_BY_PRODUCER_KEY,
     REPRESENTANTE_O_DOMINANTE_PATH,
     UNSUPPLIED_PRODUCER_KEYS,
@@ -322,6 +325,8 @@ def _stated_222(operation: PinnedAuthorityOperation, on: date) -> dict[str, str]
         PRINCIPAL_CNAE_CLASSIFICATION_PATH: required_cnae_classification(effective_date=on, authority=operation),
         **{path: "false" for path in MARK_FACT_BY_PRODUCER_KEY.values()},
         MARK_FACT_BY_PRODUCER_KEY[FilingProducerKey.M222_REGIMEN_REDUCIDA_DIMENSION]: "true",
+        INCN_DOCE_MESES_PATH: "7500000.00",
+        INCN_PERIODO_ANTERIOR_PATH: "800000.00",
     }
 
 
@@ -335,15 +340,96 @@ def _m222(operation: PinnedAuthorityOperation, values: dict[str, str], cited: fr
     )
 
 
-def test_the_222_edition_cites_derived_slots_and_refuses_naming_them(operation: PinnedAuthorityOperation) -> None:
+def test_the_222_edition_cites_rate_slots_and_refuses_naming_only_them(operation: PinnedAuthorityOperation) -> None:
     on, cited = _m222_edition(operation)
     with pytest.raises(FilingExportValidationError) as raised:
         _m222(operation, _stated_222(operation, on), cited, on)
     assert raised.value.context is not None
     named = set(str(raised.value.context["unsupported_producer_keys"]).split(", "))
     assert FilingProducerKey.M222_TIPO_GRAVAMEN_IMPUESTO_SOCIEDADES.value in named
-    assert FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO.value in named
+    assert FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO.value not in named
+    assert FilingProducerKey.M222_MODALIDAD_LIQUIDACION.value not in named
     assert FilingProducerKey.M222_NUMERO_GRUPO.value not in named
+
+
+def _m222_turnover(operation: PinnedAuthorityOperation, **stated: str) -> dict[FilingProducerKey, object]:
+    on, cited = _m222_edition(operation)
+    values = {**_stated_222(operation, on), **{_TURNOVER_FACT[name]: value for name, value in stated.items()}}
+    return m222_producer_values(_m222(operation, values, cited - UNSUPPLIED_PRODUCER_KEYS, on))
+
+
+_TURNOVER_FACT = {
+    "doce_meses": INCN_DOCE_MESES_PATH,
+    "anterior": INCN_PERIODO_ANTERIOR_PATH,
+    "elected": ART_40_3_ELECTION_PATH,
+    "navieras": MARK_FACT_BY_PRODUCER_KEY[FilingProducerKey.M222_REGIMEN_ENTIDADES_NAVIERAS_TONELAJE],
+}
+
+
+@pytest.mark.parametrize(
+    ("doce_meses", "above_six_million", "tramo"),
+    [
+        ("6000000.00", None, "0"),
+        ("6000000.01", "X", "0"),
+        ("9999999.99", "X", "0"),
+        ("10000000.00", "X", "1"),
+        ("20000000.00", "X", "2"),
+        ("59999999.99", "X", "2"),
+        ("60000000.00", "X", "3"),
+    ],
+)
+def test_the_222_group_turnover_writes_the_six_million_mark_and_the_band(
+    operation: PinnedAuthorityOperation, doce_meses: str, above_six_million: str | None, tramo: str
+) -> None:
+    # Design: "superior a 6.000.000 euros"; bands "1" (>= 10 M y < 20 M), "2" (>= 20 M y < 60 M), "3" (>= 60 M).
+    values = _m222_turnover(operation, doce_meses=doce_meses, elected="false")
+    assert values[FilingProducerKey.M222_CIFRA_NEGOCIOS_GRUPO_DOCE_MESES] == above_six_million
+    assert values[FilingProducerKey.M222_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO] == tramo
+
+
+@pytest.mark.parametrize(
+    ("stated", "modalidad"),
+    [
+        ({"doce_meses": "6000000.01"}, "B"),
+        ({"doce_meses": "6000000.01", "elected": "false"}, "B"),
+        ({"doce_meses": "6000000.00", "elected": "false"}, "A"),
+        ({"doce_meses": "6000000.00", "elected": "true"}, "B"),
+        ({"doce_meses": "100.00", "elected": "false", "navieras": "true"}, "B"),
+    ],
+)
+def test_the_222_modality_is_compulsory_b_above_the_threshold_or_for_navieras_else_the_groups_option(
+    operation: PinnedAuthorityOperation, stated: dict[str, str], modalidad: str
+) -> None:
+    assert _m222_turnover(operation, **stated)[FilingProducerKey.M222_MODALIDAD_LIQUIDACION] == modalidad
+
+
+def test_an_optional_222_modality_with_no_stated_option_refuses_naming_it(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    values = {**_stated_222(operation, on), INCN_DOCE_MESES_PATH: "6000000.00"}
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, values, cited, on)
+    assert raised.value.context is not None
+    assert raised.value.context["profile_path"] == ART_40_3_ELECTION_PATH
+
+
+@pytest.mark.parametrize(("anterior", "mark"), [("999999.99", "X"), ("1000000.00", None)])
+def test_the_222_prior_periodo_mark_is_a_group_turnover_under_one_million(
+    operation: PinnedAuthorityOperation, anterior: str, mark: str | None
+) -> None:
+    # Design: "importe neto de la cifra de negocios del período impositivo inmediato anterior inferior a 1 millón".
+    assert (
+        _m222_turnover(operation, anterior=anterior)[FilingProducerKey.M222_CIFRA_NEGOCIOS_PERIODO_ANTERIOR_TRAMO]
+        == mark
+    )
+
+
+def test_an_unreadable_222_group_turnover_refuses_as_unstated(operation: PinnedAuthorityOperation) -> None:
+    on, cited = _m222_edition(operation)
+    values = {**_stated_222(operation, on), INCN_DOCE_MESES_PATH: "-5"}
+    with pytest.raises(FilingProducerSnapshotError) as raised:
+        _m222(operation, values, cited, on)
+    assert raised.value.context is not None
+    assert raised.value.context["profile_path"] == INCN_DOCE_MESES_PATH
 
 
 def test_stated_group_facts_reach_the_222_producer_values(operation: PinnedAuthorityOperation) -> None:
@@ -380,6 +466,8 @@ def test_a_222_group_under_the_common_normativa_writes_the_blank(operation: Pinn
         DOMINANTE_RAZON_SOCIAL_PATH,
         PRINCIPAL_CNAE_PATH,
         *MARK_FACT_BY_PRODUCER_KEY.values(),
+        INCN_DOCE_MESES_PATH,
+        INCN_PERIODO_ANTERIOR_PATH,
     ],
 )
 def test_each_unstated_222_fact_refuses_opening_its_profile_path_before_the_derived_slots(

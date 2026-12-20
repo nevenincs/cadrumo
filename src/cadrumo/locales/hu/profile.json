@@ -23,8 +23,11 @@
 "profile.keys.grupo_fiscal.entidad_dominante_identificacion": "A domináns tag azonosítószáma",
 "profile.keys.grupo_fiscal.entidad_dominante_pais_territorio_foral": "A domináns tag országkódja vagy foral területének kódja",
 "profile.keys.grupo_fiscal.entidad_dominante_razon_social": "A domináns tag cégneve",
+"profile.keys.grupo_fiscal.incn_doce_meses_anteriores": "Az adócsoport nettó árbevétele az adóidőszak kezdetét megelőző tizenkét hónapban (euróban)",
+"profile.keys.grupo_fiscal.incn_periodo_anterior": "Az adócsoport nettó árbevétele a közvetlenül megelőző adóidőszakban (euróban)",
 "profile.keys.grupo_fiscal.normativa_territorio_foral": "Az adózóra vonatkozó autonóm (foral) szabályozás",
 "profile.keys.grupo_fiscal.numero_grupo": "Az AEAT által kiosztott adócsoport-szám",
+"profile.keys.grupo_fiscal.pago_fraccionado_art_40_3_elected": "Élt-e az adócsoport a cégbejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?",
 "profile.keys.grupo_fiscal.regimen_entidades_capital_riesgo": "A csoportot kizárólag kockázati tőkével foglalkozó, az art. 50 LIS szerinti rendszerbe tartozó szervezetek alkotják",
 "profile.keys.grupo_fiscal.regimen_entidades_navieras_tonelaje": "A csoport a tonnázs alapú hajózási társaságokra vonatkozó rendszert alkalmazza",
 "profile.keys.grupo_fiscal.regimen_reducida_dimension": "A csoport megfelel a kisméretű vállalkozásra vonatkozó feltételeknek (art. 101 LIS), és az arra vonatkozó sajátos adókulcsot alkalmazza",
@@ -221,6 +224,8 @@
 "profile.schema.field.grupo_fiscal.entidad_dominante_identificacion.label": "Domináns tag azonosítószáma",
 "profile.schema.field.grupo_fiscal.entidad_dominante_pais_territorio_foral.label": "Domináns tag országa vagy foral területe",
 "profile.schema.field.grupo_fiscal.entidad_dominante_razon_social.label": "Domináns tag cégneve",
+"profile.schema.field.grupo_fiscal.incn_doce_meses_anteriores.label": "A csoport előző 12 havi nettó árbevétele",
+"profile.schema.field.grupo_fiscal.incn_periodo_anterior.label": "A csoport előző időszaki nettó árbevétele",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.alava": "Álava",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.comun": "Közös adóterület (nincs foral szabályozás)",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.guipuzcoa": "Gipuzkoa",
@@ -228,6 +233,7 @@
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.vizcaya": "Bizkaia",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.label": "Autonóm (foral) szabályozás",
 "profile.schema.field.grupo_fiscal.numero_grupo.label": "Adócsoport száma",
+"profile.schema.field.grupo_fiscal.pago_fraccionado_art_40_3_elected.label": "A csoport LIS 40.3. cikkely szerinti választása",
 "profile.schema.field.grupo_fiscal.regimen_entidades_capital_riesgo.label": "Kockázati tőkével foglalkozó szervezetek csoportja",
 "profile.schema.field.grupo_fiscal.regimen_entidades_navieras_tonelaje.label": "Tonnázs alapú hajózási rendszerben lévő csoport",
 "profile.schema.field.grupo_fiscal.regimen_reducida_dimension.label": "Kisvállalkozói kedvezményekkel rendelkező csoport",
@@ -713,5 +719,5 @@
 "profile.validation.unknown_field": "Ismeretlen mező"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "16061536217643089d6aedb15f666db638e48a9f412bb0b4854b5b38fa974f11"
+"source_sha256": "fb237d27d7cce45ee9a2a813536a882bf15620a3982d046ed40e65a55a71f037"
 }

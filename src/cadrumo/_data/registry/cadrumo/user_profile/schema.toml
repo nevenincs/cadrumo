@@ -2720,6 +2720,39 @@ description = "Whether any circumstance of design Nota 7 concurs: Reserva para i
 legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40"]
 source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
 
+[[sections.fields]]
+key = "incn_doce_meses_anteriores"
+entity_types = ["legal_entity"]
+type = "decimal"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Importe neto de la cifra de negocios del grupo fiscal in the twelve months before the start of the periodo impositivo, in euros. It decides the datos adicionales mark for more than the art. 40.3 LIS threshold, which makes the art. 40.3 modality compulsory, and the band 0 no consta, 1 from 10 to under 20 million, 2 from 20 to under 60 million, 3 from 60 million. It is the group's figure, not the filer's own. Absent means unstated; a Modelo 222 export whose design cites either slot refuses."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40-3"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
+[[sections.fields]]
+key = "incn_periodo_anterior"
+entity_types = ["legal_entity"]
+type = "decimal"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Importe neto de la cifra de negocios del grupo fiscal of the periodo impositivo inmediato anterior, in euros. Below the art. 29.1 LIS threshold the datos adicionales mark of a group with turnover under 1 million is written. It is the group's figure, not the filer's own. Absent means unstated; a Modelo 222 export whose design cites the mark refuses."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-29", "ley-27-2014:art-101"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024"]
+
+[[sections.fields]]
+key = "pago_fraccionado_art_40_3_elected"
+entity_types = ["legal_entity"]
+type = "boolean"
+required = false
+sensitivity = "identity"
+effective_dated = true
+description = "Whether the grupo fiscal opted, in the declaracion censal, for the art. 40.3 LIS modality of the pago fraccionado (modalidad B). It is read only when that modality is not compulsory, that is when the group's twelve-month turnover does not exceed the art. 40.3 threshold and the group does not apply the regimen de entidades navieras en funcion del tonelaje. true is the option exercised, false a stated no or a renuncia. Absent means unstated; a Modelo 222 export refuses rather than choose a modality."
+legal_refs = ["orden-hfp-227-2017:art-2", "ley-27-2014:art-40-3"]
+source_refs = ["aeat-dr-222-2025", "aeat-dr-222-2023-2024", "aeat-dr-222-2019-2022"]
+
 [[sections]]
 key = "iva"
 title = "IVA profile"

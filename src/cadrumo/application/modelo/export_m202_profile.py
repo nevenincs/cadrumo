@@ -50,6 +50,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
+from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.parsing.utils import parse_bool
 from ...domain.calculations.registry.applicability_modelo202 import (
@@ -214,6 +215,14 @@ class StatedFactReader:
             self._absent(path)
             return None
         return stated
+
+    def figure(self, path: str) -> Decimal | None:
+        """A stated non-negative figure; an unstated or unreadable one is named missing, never read as zero."""
+        stated = (self._values.get(path) or "").strip()
+        value = try_parse_canonical_decimal(stated, signed=False) if stated else None
+        if value is None:
+            self._absent(path)
+        return value
 
     def stated(self, path: str, value: Decimal | None) -> Decimal | None:
         """A figure another resolver read for ``path``; ``None`` names it missing."""
@@ -459,20 +468,21 @@ def _turnover_marks(
         return {}
     marks: dict[str, object] = {}
     if _K.M202_CIFRA_NEGOCIOS_DOCE_MESES_UMBRAL in cited:
-        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(incn, effective_date, authority=authority)
+        marks["cifra_negocios_doce_meses_umbral"] = above_art_40_3_threshold(incn, effective_date, authority=authority)
     if _K.M202_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO in cited:
-        marks["importe_neto_cifra_negocios_tramo"] = _turnover_band(incn)
+        marks["importe_neto_cifra_negocios_tramo"] = turnover_band(incn)
     return marks
 
 
-def _above_art_40_3_threshold(incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation) -> bool:
+def above_art_40_3_threshold(incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation) -> bool:
     """Whether the turnover is "superior a 6.000.000 euros", against the governed LIS art. 40.3 threshold."""
     with pinned_registry_scope(authority):
         threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date, authority=authority)
     return incn > modelo_202_incn_threshold_decimal(threshold)
 
 
-def _turnover_band(incn: Decimal) -> str:
+def turnover_band(incn: Decimal) -> str:
+    """The design's band of a twelve-month turnover: "3" from 60 M, "2" from 20 M, "1" from 10 M, else "0"."""
     return next((band for lower, band in _TURNOVER_BANDS if incn >= lower), _TURNOVER_BAND_NONE)
 
 
@@ -547,6 +557,8 @@ __all__ = [
     "PRINCIPAL_CNAE_CLASSIFICATION_PATH",
     "PRINCIPAL_CNAE_PATH",
     "StatedFactReader",
+    "above_art_40_3_threshold",
     "modelo_202_producer_profile",
     "read_principal_cnae",
+    "turnover_band",
 ]

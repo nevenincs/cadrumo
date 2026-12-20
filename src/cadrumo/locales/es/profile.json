@@ -23,8 +23,11 @@
 "profile.keys.grupo_fiscal.entidad_dominante_identificacion": "Número de identificación de la entidad dominante",
 "profile.keys.grupo_fiscal.entidad_dominante_pais_territorio_foral": "Código de país o territorio foral de la entidad dominante",
 "profile.keys.grupo_fiscal.entidad_dominante_razon_social": "Razón social de la entidad dominante",
+"profile.keys.grupo_fiscal.incn_doce_meses_anteriores": "Importe neto de la cifra de negocios del grupo fiscal en los doce meses anteriores al inicio del período impositivo (en euros)",
+"profile.keys.grupo_fiscal.incn_periodo_anterior": "Importe neto de la cifra de negocios del grupo fiscal en el período impositivo inmediato anterior (en euros)",
 "profile.keys.grupo_fiscal.normativa_territorio_foral": "Normativa foral a la que está sujeto el contribuyente",
 "profile.keys.grupo_fiscal.numero_grupo": "Número de grupo fiscal asignado por la AEAT",
+"profile.keys.grupo_fiscal.pago_fraccionado_art_40_3_elected": "¿Ejerció el grupo fiscal en su declaración censal la opción del artículo 40.3 de la LIS para el pago fraccionado?",
 "profile.keys.grupo_fiscal.regimen_entidades_capital_riesgo": "El grupo está formado únicamente por entidades de capital-riesgo del régimen del art. 50 LIS",
 "profile.keys.grupo_fiscal.regimen_entidades_navieras_tonelaje": "El grupo aplica el régimen de entidades navieras en función del tonelaje",
 "profile.keys.grupo_fiscal.regimen_reducida_dimension": "El grupo cumple los requisitos de empresa de reducida dimensión (art. 101 LIS) y aplica su tipo impositivo específico",
@@ -221,6 +224,8 @@
 "profile.schema.field.grupo_fiscal.entidad_dominante_identificacion.label": "Número de identificación de la entidad dominante",
 "profile.schema.field.grupo_fiscal.entidad_dominante_pais_territorio_foral.label": "País o territorio foral de la entidad dominante",
 "profile.schema.field.grupo_fiscal.entidad_dominante_razon_social.label": "Razón social de la entidad dominante",
+"profile.schema.field.grupo_fiscal.incn_doce_meses_anteriores.label": "INCN del grupo en los 12 meses anteriores",
+"profile.schema.field.grupo_fiscal.incn_periodo_anterior.label": "INCN del grupo en el período anterior",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.alava": "Álava",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.comun": "Territorio común (sin normativa foral)",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.guipuzcoa": "Guipúzcoa",
@@ -228,6 +233,7 @@
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.vizcaya": "Vizcaya",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.label": "Normativa foral",
 "profile.schema.field.grupo_fiscal.numero_grupo.label": "Número de grupo fiscal",
+"profile.schema.field.grupo_fiscal.pago_fraccionado_art_40_3_elected.label": "Opción del grupo por el art. 40.3 LIS",
 "profile.schema.field.grupo_fiscal.regimen_entidades_capital_riesgo.label": "Grupo de entidades de capital-riesgo",
 "profile.schema.field.grupo_fiscal.regimen_entidades_navieras_tonelaje.label": "Grupo en el régimen de entidades navieras en función del tonelaje",
 "profile.schema.field.grupo_fiscal.regimen_reducida_dimension.label": "Grupo con incentivos de empresa de reducida dimensión",
@@ -713,5 +719,5 @@
 "profile.validation.unknown_field": "Campo desconocido"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a5b9b8506e23db8d6eb96e995c2a5fbdb17a9dd6b62eb72514f5c9658bbeaddf"
+"source_sha256": "d5fcc15ed6d8e74d90d52caeb0385b779bbb277193b3615e98b7b8870aff7309"
 }

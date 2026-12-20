@@ -49,8 +49,14 @@ profile:
       entidad_dominante_pais_territorio_foral: Codi de país o territori foral de l'entitat
         dominant
       entidad_dominante_razon_social: Raó social de l'entitat dominant
+      incn_doce_meses_anteriores: Import net de la xifra de negocis del grup fiscal
+        durant els dotze mesos anteriors a l'inici del període impositiu (en euros)
+      incn_periodo_anterior: Import net de la xifra de negocis del grup fiscal en
+        el període impositiu immediatament anterior (en euros)
       normativa_territorio_foral: Normativa foral a la qual està subjecte el contribuent
       numero_grupo: Número de grup fiscal assignat per l'AEAT
+      pago_fraccionado_art_40_3_elected: Va exercir el grup fiscal a la seva declaració
+        censal l'opció de l'article 40.3 de la LIS per al pagament fraccionat?
       regimen_entidades_capital_riesgo: El grup està format únicament per entitats
         de capital risc del règim de l'art. 50 LIS
       regimen_entidades_navieras_tonelaje: El grup aplica el règim d'entitats navilieres
@@ -384,6 +390,10 @@ profile:
           label: País o territori foral de l'entitat dominant
         entidad_dominante_razon_social:
           label: Raó social de l'entitat dominant
+        incn_doce_meses_anteriores:
+          label: INCN del grup dels 12 mesos anteriors
+        incn_periodo_anterior:
+          label: INCN del grup del període anterior
         normativa_territorio_foral:
           choices:
             alava: Àlaba
@@ -394,6 +404,8 @@ profile:
           label: Normativa foral
         numero_grupo:
           label: Número de grup fiscal
+        pago_fraccionado_art_40_3_elected:
+          label: Opció del grup per l'art. 40.3 LIS
         regimen_entidades_capital_riesgo:
           label: Grup d'entitats de capital risc
         regimen_entidades_navieras_tonelaje:

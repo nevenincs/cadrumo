@@ -23,8 +23,11 @@
 "profile.keys.grupo_fiscal.entidad_dominante_identificacion": "Número d'identificació de l'entitat dominant",
 "profile.keys.grupo_fiscal.entidad_dominante_pais_territorio_foral": "Codi de país o territori foral de l'entitat dominant",
 "profile.keys.grupo_fiscal.entidad_dominante_razon_social": "Raó social de l'entitat dominant",
+"profile.keys.grupo_fiscal.incn_doce_meses_anteriores": "Import net de la xifra de negocis del grup fiscal durant els dotze mesos anteriors a l'inici del període impositiu (en euros)",
+"profile.keys.grupo_fiscal.incn_periodo_anterior": "Import net de la xifra de negocis del grup fiscal en el període impositiu immediatament anterior (en euros)",
 "profile.keys.grupo_fiscal.normativa_territorio_foral": "Normativa foral a la qual està subjecte el contribuent",
 "profile.keys.grupo_fiscal.numero_grupo": "Número de grup fiscal assignat per l'AEAT",
+"profile.keys.grupo_fiscal.pago_fraccionado_art_40_3_elected": "Va exercir el grup fiscal a la seva declaració censal l'opció de l'article 40.3 de la LIS per al pagament fraccionat?",
 "profile.keys.grupo_fiscal.regimen_entidades_capital_riesgo": "El grup està format únicament per entitats de capital risc del règim de l'art. 50 LIS",
 "profile.keys.grupo_fiscal.regimen_entidades_navieras_tonelaje": "El grup aplica el règim d'entitats navilieres en funció del tonatge",
 "profile.keys.grupo_fiscal.regimen_reducida_dimension": "El grup compleix els requisits d'empresa de reduïda dimensió (art. 101 LIS) i aplica el seu tipus impositiu específic",
@@ -221,6 +224,8 @@
 "profile.schema.field.grupo_fiscal.entidad_dominante_identificacion.label": "Número d'identificació de l'entitat dominant",
 "profile.schema.field.grupo_fiscal.entidad_dominante_pais_territorio_foral.label": "País o territori foral de l'entitat dominant",
 "profile.schema.field.grupo_fiscal.entidad_dominante_razon_social.label": "Raó social de l'entitat dominant",
+"profile.schema.field.grupo_fiscal.incn_doce_meses_anteriores.label": "INCN del grup dels 12 mesos anteriors",
+"profile.schema.field.grupo_fiscal.incn_periodo_anterior.label": "INCN del grup del període anterior",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.alava": "Àlaba",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.comun": "Territori comú (sense normativa foral)",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.guipuzcoa": "Guipúscoa",
@@ -228,6 +233,7 @@
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.choices.vizcaya": "Biscaia",
 "profile.schema.field.grupo_fiscal.normativa_territorio_foral.label": "Normativa foral",
 "profile.schema.field.grupo_fiscal.numero_grupo.label": "Número de grup fiscal",
+"profile.schema.field.grupo_fiscal.pago_fraccionado_art_40_3_elected.label": "Opció del grup per l'art. 40.3 LIS",
 "profile.schema.field.grupo_fiscal.regimen_entidades_capital_riesgo.label": "Grup d'entitats de capital risc",
 "profile.schema.field.grupo_fiscal.regimen_entidades_navieras_tonelaje.label": "Grup en el règim d'entitats navilieres en funció del tonatge",
 "profile.schema.field.grupo_fiscal.regimen_reducida_dimension.label": "Grup amb incentius d'empresa de reduïda dimensió",
@@ -713,5 +719,5 @@
 "profile.validation.unknown_field": "Camp desconegut"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0baa08a69c3308962bb5846d243403240b830031a69fe7c9f08a07a87e93faa7"
+"source_sha256": "e4a66771c76c781b7a74d437352cf89a1a6565e86438e08bcc0d0a04f4bd7fc5"
 }
