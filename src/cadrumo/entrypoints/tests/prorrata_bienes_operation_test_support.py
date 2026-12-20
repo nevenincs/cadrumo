@@ -25,6 +25,7 @@ from ...application.bienes_inversion.service import BienesInversionRegisterServi
 from ...core.operations import OperationEffect
 from ...domain.bienes_inversion.register import BienesInversionIvaRegister, BienInversionIvaRecord
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.bienes_inversion_catalogue import resolve_bienes_inversion_catalogue
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
 
@@ -54,6 +55,7 @@ def bienes_inversion_conformance_record(
         else "bienes-conformance-declare"
     )
     with validating_governed_facts(operation):
+        catalogue = resolve_bienes_inversion_catalogue()
         return build_bien_inversion_record(
             BienInversionDeclarationCommand(
                 identifier=identifier,
@@ -62,11 +64,11 @@ def bienes_inversion_conformance_record(
                 acquisition_ledger_id=f"{identifier}-ledger",
                 cuota_soportada=Decimal("2100.00"),
                 prorrata_inicial_pct=Decimal("60"),
-                kind="mueble",
+                kind=catalogue.non_real_estate_kind,
                 art108_elegible=True,
                 prorrata_sector_id="sector-conformance",
                 disposal_year=2026,
-                disposal_regime="sujeta_no_exenta",
+                disposal_regime=catalogue.subject_not_exempt_regime,
             ),
         )
 
@@ -93,6 +95,9 @@ def prepare_bienes_inversion_operation_conformance_case(
 
     if definition_id == BIENES_INVERSION_DECLARE_OPERATION_DEFINITION_ID:
         expected_record = bienes_inversion_conformance_record(definition_id, operation=operation)
+        disposal = expected_record.disposal
+        if disposal is None:
+            raise ValueError("the capital-goods declare conformance record must carry a disposal")
         return BienesInversionOperationConformanceCase(
             request=BienesInversionDeclareRequest(
                 profile_id=profile_id,
@@ -102,11 +107,11 @@ def prepare_bienes_inversion_operation_conformance_case(
                 acquisition_ledger_id=expected_record.acquisition_ledger_id,
                 cuota_soportada={"decimal": "2100.00"},
                 prorrata_inicial_pct={"decimal": "60"},
-                kind="mueble",
+                kind=expected_record.kind.value,
                 art108_elegible=True,
                 prorrata_sector_id="sector-conformance",
                 disposal_year=2026,
-                disposal_regime="sujeta_no_exenta",
+                disposal_regime=disposal.regime.value,
             ),
             expected_effect=OperationEffect.UPDATED,
             expected_record=expected_record,

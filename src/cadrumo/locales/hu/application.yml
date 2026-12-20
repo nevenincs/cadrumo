@@ -2503,6 +2503,11 @@ application:
       claim_gap_free_method: '{element}: {start} és {end} között nincs rögzített értékcsökkenési
         leírás. A módszere rád bízza az összeget, ezért nem számítható ki, a(z) {box}
         mező pedig csak a rögzítettet tartalmazza.'
+      collection_exchange_difference: 'A(z) {invoice} számla a teljesítés időpontjában
+        érvényes EUR-értékén számít; a befolyáskor {amount} összeggel kaptál többet
+        vagy kevesebbet ennél. Ez a tevékenységed árfolyamkülönbözete (nyereség, ha
+        pozitív, veszteség, ha negatív), nem túlfizetés, és nem kerül be egyetlen
+        mezőbe sem: vedd fel magad oda, ahová tartozik.'
       credit_cross_check_absent: '{box}. mező: {cross_check} alapján nincs mit összevetni,
         ezért ez az összeg nincs összevetve.'
       credit_resolution_applied: '{box}. mező: elfogadtad a használt összeget, ezt:

@@ -9820,10 +9820,11 @@ operation:
                   al costat de l''estat de pagament que la persona va emmagatzemar.
 
 
-                  Un vincle mai canvia l''estat emmagatzemat. ``offer`` és l''estat
-                  que dona suport la cobertura quan l''emmagatzemat diu menys; una
-                  superfície l''ofereix com a correcció explícita, escrita mitjançant
-                  l''actualització de la factura amb el seu esdeveniment.'
+                  Un vincle registra a la factura que vincula l''estat que dona suport
+                  la seva cobertura. ``offer`` és l''estat que dona suport la cobertura
+                  quan l''emmagatzemat diu menys; una superfície l''ofereix com a
+                  correcció explícita, escrita mitjançant l''actualització de la factura
+                  amb el seu esdeveniment.'
               InvoicePaymentReferenceSnapshot:
                 summary: 'El moviment que la persona va anomenar com el que va pagar
                   la factura.

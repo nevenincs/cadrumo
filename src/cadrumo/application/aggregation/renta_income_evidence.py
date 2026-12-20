@@ -17,11 +17,13 @@ from typing import NamedTuple
 from pydantic import BaseModel
 
 from ...core.aggregation import LedgerWithholdingDerivation
+from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.decomposition import decompose_invoice
+from ...domain.invoices.enums import PaymentStatus
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settlement_eur
 from ...domain.iva.components import category_cuota_is_zero_by_law
@@ -87,20 +89,44 @@ class SalesInvoiceEvidencePayload(BaseModel):
 
 
 class SettlementComparison(NamedTuple):
-    """Receipts and what their invoice leaves to be paid, stated in one currency."""
+    """Receipts and what their invoice leaves to be paid, stated in one currency.
+
+    ``across_currencies`` holds when the invoice is stated in a foreign currency and
+    the receipts are not, so both sides meet in EUR at two rates: the invoice's at
+    its devengo (LIVA art. 79.Once) and the receipts' at their collection. What
+    separates them then is an exchange difference of the collection, a gain or loss
+    of the activity apart from the invoice's income, never an overpayment. EUR cash
+    short of the invoice still reads as a part payment unless the person stated the
+    invoice paid (``stated_paid``), when the shortfall is the exchange loss.
+    """
 
     cash: Decimal
     owed: Decimal
+    across_currencies: bool = False
+    stated_paid: bool = False
 
     @property
     def settled(self) -> bool:
-        """Return whether the cash settles the invoice within the link tolerance."""
-        return abs(self.cash - self.owed) <= INVOICE_MATCH_TOLERANCE
+        """Return whether the cash settles the invoice within the link tolerance, or across currencies."""
+        if abs(self.cash - self.owed) <= INVOICE_MATCH_TOLERANCE:
+            return True
+        return (
+            self.across_currencies
+            and self.cash > 0
+            and (self.cash >= self.owed - INVOICE_MATCH_TOLERANCE or self.stated_paid)
+        )
 
     @property
     def overpaid(self) -> bool:
         """Return whether the cash exceeds what the invoice leaves to be paid, past the link tolerance."""
-        return self.cash - self.owed > INVOICE_MATCH_TOLERANCE
+        return not self.across_currencies and self.cash - self.owed > INVOICE_MATCH_TOLERANCE
+
+    @property
+    def exchange_difference(self) -> Decimal | None:
+        """Return the EUR the collection gains (positive) or loses on the invoice's devengo value, when one is read."""
+        if not self.across_currencies or not self.settled or abs(self.cash - self.owed) <= INVOICE_MATCH_TOLERANCE:
+            return None
+        return self.cash - self.owed
 
     @property
     def reversed(self) -> bool:
@@ -131,6 +157,8 @@ def settlement_comparison(
     other receipt compares in EUR: the movement's own ``value_in_eur`` against that
     figure at the rate stamped on the invoice. A side with
     no EUR value leaves nothing to compare, and the raw figures never stand in for it.
+    An invoice stated in a foreign currency compared so is compared across
+    currencies: see :class:`SettlementComparison`.
     """
     if all(receipt.raw.currency == invoice.currency for receipt in receipts):
         return SettlementComparison(
@@ -143,6 +171,8 @@ def settlement_comparison(
     return SettlementComparison(
         cash=sum((_in_settling_direction(invoice, row, effective_eur_amount(row)) for row in receipts), Decimal("0")),
         owed=owed_eur,
+        across_currencies=invoice.currency != DEFAULT_CURRENCY,
+        stated_paid=invoice.payment_status is PaymentStatus.PAID,
     )
 
 
@@ -242,7 +272,7 @@ def part_payment_share(invoice: Invoice, transaction: Transaction, *, authority:
 def receipt_overpays_invoice(invoice: Invoice, transaction: Transaction, *, authority: GovernedFactSource) -> bool:
     """Return whether this one receipt exceeds what the invoice leaves to be paid, past the link tolerance."""
     comparison = settlement_comparison(invoice, (transaction,), authority=authority)
-    return comparison is not None and comparison.cash - comparison.owed > INVOICE_MATCH_TOLERANCE
+    return comparison is not None and comparison.overpaid
 
 
 def invoice_settled_in_parts(

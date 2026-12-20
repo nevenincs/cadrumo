@@ -1098,6 +1098,7 @@
 "application.modelo.calc_diagnostic_fact.capital_mobiliario_withholding_sum_mismatch": "{payer}: a levonási kulccsal a kapcsolt tételeid utáni levonás {amount}, a kifizető igazolása viszont {compared_amount} összeget tartalmaz. Javítsd a nyilvántartást vagy a tételeket, amíg egyeznek.",
 "application.modelo.calc_diagnostic_fact.claim_gap_accrued": "{element}: {start} és {end} között nincs rögzített értékcsökkenési leírás. {amount} halmozódott fel, a(z) {box} mező pedig csak a rögzítettet tartalmazza.",
 "application.modelo.calc_diagnostic_fact.claim_gap_free_method": "{element}: {start} és {end} között nincs rögzített értékcsökkenési leírás. A módszere rád bízza az összeget, ezért nem számítható ki, a(z) {box} mező pedig csak a rögzítettet tartalmazza.",
+"application.modelo.calc_diagnostic_fact.collection_exchange_difference": "A(z) {invoice} számla a teljesítés időpontjában érvényes EUR-értékén számít; a befolyáskor {amount} összeggel kaptál többet vagy kevesebbet ennél. Ez a tevékenységed árfolyamkülönbözete (nyereség, ha pozitív, veszteség, ha negatív), nem túlfizetés, és nem kerül be egyetlen mezőbe sem: vedd fel magad oda, ahová tartozik.",
 "application.modelo.calc_diagnostic_fact.credit_cross_check_absent": "{box}. mező: {cross_check} alapján nincs mit összevetni, ezért ez az összeg nincs összevetve.",
 "application.modelo.calc_diagnostic_fact.credit_resolution_applied": "{box}. mező: elfogadtad a használt összeget, ezt: {accepted}, bár a források ezt adják: {sources}. Az indoklásod: {reason}",
 "application.modelo.calc_diagnostic_fact.credit_resolution_stale": "{box}. mező: korábban elfogadtad ennek az összegnek egy eltérését, de a forrásai most más összegeket adnak, ezért az elfogadás már nem érvényes.",
@@ -2803,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8da6e26171b455931ee8e36b5b3991ee1e5b24b49198e92347ac1ab5fe0cf96b"
+"source_sha256": "93a55e1a1cee5ccee82061fab5876d40d5a611d72729191a29093336f70a7037"
 }

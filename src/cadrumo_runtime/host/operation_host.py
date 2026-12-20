@@ -473,7 +473,8 @@ class ProfileWorkerOperationHost:
         The reads of a store left without its upgrade refuse it by themselves,
         and the next opening of the profile runs the upgrade again. Once the
         store is at its layout, the answers a Home read serves are brought up
-        to date in the background, so the person's first Home finds them.
+        to date in the background, so the person's first Home finds them, and
+        the profile's run index is brought up to the journal for its history.
         """
         try:
             await asyncio.to_thread(services.adopt_profile_store)
@@ -488,7 +489,7 @@ class ProfileWorkerOperationHost:
             return
         # The operations that waited for the upgrade do not wait for this as well.
         self._stored_answers_preparation = asyncio.create_task(
-            asyncio.to_thread(self._prepare_stored_answers), name="stored-answers-preparation"
+            asyncio.to_thread(self._prepare_after_adoption), name="stored-answers-preparation"
         )
 
     def _prepare_stored_answers(self) -> None:
@@ -514,6 +515,23 @@ class ProfileWorkerOperationHost:
         except Exception as error:
             # The first Home read finds the answers not current, says they are being prepared and asks again.
             diagnostic_event(_log, "stored_answers_prepare_failed", fields=diagnostic_error_fields(error))
+
+    def _index_operation_history(self) -> None:
+        """Bring the profile's run index up to the journal; a failure leaves it to the first history read."""
+        from cadrumo.entrypoints.operation_history_composition import index_profile_operation_history
+
+        if self.closed:
+            return
+        try:
+            with self.governed():
+                index_profile_operation_history(str(self.custody.identity.binding.profile_id))
+        except Exception as error:
+            diagnostic_event(_log, "operation_history_index_failed", fields=diagnostic_error_fields(error))
+
+    def _prepare_after_adoption(self) -> None:
+        """Run, one after the other, what an opened profile's reads would otherwise wait for."""
+        self._prepare_stored_answers()
+        self._index_operation_history()
 
     def _stored_answers_stored(self) -> None:
         """Cue the profile's sessions to read again: a background refresh stored answers a read serves."""

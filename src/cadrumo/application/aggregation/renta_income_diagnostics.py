@@ -23,6 +23,7 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa, rectified_invoices
@@ -38,6 +39,7 @@ from .renta_imputation import (
 )
 from .renta_income_models import (
     AccruedUnpaidIncome,
+    CollectionExchangeDifference,
     RectificativaCorrection,
     RentaIncomeLedgerAggregationIssue,
     RentaIncomeLedgerAggregationIssueReason,
@@ -613,6 +615,64 @@ def _overpaid_receipt_issues(
             unplaced_by=ImputationUnresolved.OVERPAID_INVOICE,
         )
         for row in receipts
+    )
+
+
+def collection_exchange_differences(
+    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
+) -> tuple[CollectionExchangeDifference, ...]:
+    """Return what collecting each issued foreign-currency invoice gained or lost on its EUR devengo value.
+
+    Read for the invoices whose active receipts settle them across currencies, as
+    :class:`~.renta_income_evidence.SettlementComparison` reads them.
+    """
+    collected: dict[str, list[Transaction]] = {}
+    for transaction in transactions.values():
+        if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE and transaction.invoice_id is not None:
+            collected.setdefault(transaction.invoice_id, []).append(transaction)
+    differences: list[CollectionExchangeDifference] = []
+    for invoice_id, receipts in collected.items():
+        invoice = invoices.get(invoice_id)
+        if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
+            continue
+        comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
+        difference = None if comparison is None else comparison.exchange_difference
+        if difference is None:
+            continue
+        differences.append(
+            CollectionExchangeDifference(
+                invoice_id=invoice.invoice_id,
+                invoice_number=invoice.invoice_number,
+                amount_eur=round_to_cents(difference),
+                transaction_ids=tuple(sorted(row.transaction_id for row in receipts)),
+            )
+        )
+    return tuple(sorted(differences, key=lambda each: each.invoice_id))
+
+
+def exchange_difference_diagnostics(
+    differences: Sequence[CollectionExchangeDifference], *, resolver_id: str
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Report each collection's exchange difference beside the invoice income it leaves unchanged."""
+    return tuple(
+        CalculationSourceDiagnostic(
+            reason="source_issue",
+            source_kind="ledger_renta_income_aggregation",
+            resolver_id=resolver_id,
+            message=(
+                f"Invoice {each.invoice_number} counts at its EUR value at devengo; its collection "
+                f"differs by {each.amount_eur} EUR. That is an exchange difference of the activity "
+                "(a gain when positive, a loss when negative), not an overpayment, and it is not added to any box."
+            )[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
+            source_ref=f"collection_exchange_difference:{each.invoice_id}",
+            fact=CalculationNoteFact.of(
+                CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE,
+                rows=each.transaction_ids,
+                invoice=each.invoice_number,
+                amount=each.amount_eur,
+            ),
+        )
+        for each in differences
     )
 
 

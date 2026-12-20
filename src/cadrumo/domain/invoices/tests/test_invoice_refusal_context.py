@@ -17,7 +17,7 @@ import pytest
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...iva.schema import IvaCategory
-from ..catalogue import InvoiceCatalogue
+from ..catalogue import InvoiceCatalogue, refusal_naming_invoice
 from ..errors import InvoiceValidationError
 from ..models import load_invoice_json
 from ..payload_normalisation import normalise_invoice_enum_fields, normalise_invoice_enum_fields_structural
@@ -72,3 +72,24 @@ def test_a_catalogue_refusal_names_the_one_invoice_that_failed(
     assert refused.value.context == {"invoice_id": failing.invoice_id, "field": "iva_category"}
     assert isinstance(refused.value.__cause__, InvoiceValidationError)
     assert str(refused.value) == str(refused.value.__cause__)
+
+
+def test_a_refusal_met_inside_an_invoice_names_the_invoice_and_where_it_was_met() -> None:
+    stated = InvoiceValidationError("a line refusal", context={"field": "iva_rate"})
+    unlocated = InvoiceValidationError("a line refusal")
+
+    assert refusal_naming_invoice("inv-1", stated, field="lines[2]").context == {
+        "invoice_id": "inv-1",
+        "field": "lines[2].iva_rate",
+    }
+    assert refusal_naming_invoice("inv-1", unlocated, field="lines[2]").context == {
+        "invoice_id": "inv-1",
+        "field": "lines[2]",
+    }
+    assert refusal_naming_invoice("inv-1", stated).context == {"invoice_id": "inv-1", "field": "iva_rate"}
+
+
+def test_a_named_refusal_named_again_keeps_its_invoice_and_field() -> None:
+    inner = refusal_naming_invoice("inv-1", InvoiceValidationError("a line refusal"), field="lines[0]")
+
+    assert refusal_naming_invoice("inv-1", inner).context == {"invoice_id": "inv-1", "field": "lines[0]"}

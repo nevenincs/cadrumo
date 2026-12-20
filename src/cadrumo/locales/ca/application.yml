@@ -2536,6 +2536,11 @@ application:
       claim_gap_free_method: '{element}: no hi ha dotació registrada de {start} a
         {end}. El seu mètode deixa l''import a la teva elecció, de manera que no es
         pot calcular, i la casella {box} només declara el que està registrat.'
+      collection_exchange_difference: 'La factura {invoice} compta pel seu valor en
+        EUR en la data de meritació; en cobrar-la has rebut {amount} més o menys que
+        això. És una diferència de canvi de la teva activitat (un guany si és positiva,
+        una pèrdua si és negativa), no un pagament en excés, i no se suma a cap casella:
+        inclou-la tu on correspongui.'
       credit_cross_check_absent: 'Casella {box}: segons {cross_check}, no hi ha res
         per comparar, així que aquesta xifra no està contrastada.'
       credit_resolution_applied: 'Casella {box}: vas acceptar {accepted}, l''import

@@ -7,7 +7,7 @@ Core types:
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from pydantic import BaseModel, ValidationError
@@ -28,6 +28,10 @@ _CONTENT_DIGEST_OBJECT_KEY_GRAMMAR = "{content_digest}"
 _PERMITTED_SENSITIVITIES = frozenset(
     (SensitivityClass.IDENTITY, SensitivityClass.FINANCIAL, SensitivityClass.AUDIT),
 )
+
+
+def _refuse_other_version(_object_keys: tuple[str, ...]) -> None:
+    raise RepositoryError("operation secure reference has an unsupported schema version")
 
 
 class OperationSecureReferenceRepository:
@@ -148,6 +152,65 @@ class OperationSecureReferenceRepository:
             asyncio.to_thread(resolve_operand),
             task_name="operation-secure-reference-resolve",
         )
+
+    async def resolve_many_if_held[OperandT: BaseModel](
+        self,
+        references: Sequence[ContentDigest],
+        operand_type: type[OperandT],
+    ) -> tuple[dict[ContentDigest, OperandT], frozenset[ContentDigest]]:
+        """Resolve each reference as :meth:`resolve_if_held` does, in one storage access.
+
+        Returns the operands this custody holds by reference, and the
+        references it holds and cannot read. A reference in neither is not
+        held here.
+        """
+
+        def resolve_operands() -> tuple[dict[ContentDigest, OperandT], frozenset[ContentDigest]]:
+            return self._resolve_many_if_held(tuple(dict.fromkeys(references)), operand_type)
+
+        return await await_cancellation_complete(
+            asyncio.to_thread(resolve_operands),
+            task_name="operation-secure-reference-resolve",
+        )
+
+    def _resolve_many_if_held[OperandT: BaseModel](
+        self, references: tuple[ContentDigest, ...], operand_type: type[OperandT]
+    ) -> tuple[dict[ContentDigest, OperandT], frozenset[ContentDigest]]:
+        held: dict[ContentDigest, OperandT] = {}
+        unreadable: set[ContentDigest] = set()
+        payloads: dict[ContentDigest, bytes] = {}
+        try:
+            records = tuple(
+                self._repository().load_many_current(
+                    self._namespace.namespace,
+                    references,
+                    expected_class=self._namespace.sensitivity,
+                    current_version=self._namespace.schema_version,
+                    refuse_legacy=_refuse_other_version,
+                )
+            )
+        except RepositoryError:
+            records = None
+        if records is not None:
+            payloads = {sha256_hex(record.payload): record.payload for record in records}
+        if records is None or any(digest not in references for digest in payloads):
+            # One row refused the batch, or one holds content its reference does not name:
+            # each reference is then read on its own, so only the damaged one is reported.
+            payloads = {}
+            for reference in references:
+                try:
+                    payload = self._held_payload(reference)
+                except RepositoryError:
+                    unreadable.add(reference)
+                    continue
+                if payload is not None:
+                    payloads[reference] = payload
+        for reference, payload in payloads.items():
+            try:
+                held[reference] = self._hydrate(payload, operand_type)
+            except RepositoryError:
+                unreadable.add(reference)
+        return held, frozenset(unreadable)
 
     def _resolve[OperandT: BaseModel](self, reference: ContentDigest, operand_type: type[OperandT]) -> OperandT:
         """Finish the fresh read and strict hydration before its caller releases custody."""

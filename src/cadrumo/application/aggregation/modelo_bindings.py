@@ -120,6 +120,7 @@ from .renta_imputation import (
 )
 from .renta_income_diagnostics import (
     accrued_withholding_unpaid_diagnostics,
+    exchange_difference_diagnostics,
     fitted_diagnostic_id_list,
     paid_after_cut_off_diagnostics,
     part_payment_diagnostics,
@@ -720,6 +721,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 | applicability.not_activity_row_reasons,
             )
             + accrued_withholding_unpaid_diagnostics(aggregation.accrued_unpaid, resolver_id=self.resolver_id)
+            + exchange_difference_diagnostics(aggregation.exchange_differences, resolver_id=self.resolver_id)
             + part_payment_diagnostics(aggregation.observations, resolver_id=self.resolver_id)
             + paid_after_cut_off_diagnostics(aggregation.observations, resolver_id=self.resolver_id)
             + rental_activity_component_diagnostics(aggregation.observations, resolver_id=self.resolver_id)

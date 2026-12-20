@@ -9776,10 +9776,10 @@ operation:
                   a személy által tárolt fizetési állapot mellett.
 
 
-                  Egy hivatkozás sosem módosítja a tárolt állapotot. Az ``offer``
-                  az az állapot, amelyet a fedezet alátámaszt, ha a tárolt kevesebbet
-                  mond; egy felület kifejezett javításként kínálja fel, amelyet a
-                  számlafrissítés rögzít az eseményével.'
+                  Egy hivatkozás rögzíti a számlán, amelyet összekapcsol, azt az állapotot,
+                  amelyet a fedezete alátámaszt. Az ``offer`` az az állapot, amelyet
+                  a fedezet alátámaszt, ha a tárolt kevesebbet mond; egy felület kifejezett
+                  javításként kínálja fel, amelyet a számlafrissítés rögzít az eseményével.'
               InvoicePaymentReferenceSnapshot:
                 summary: 'A mozgás, amelyet a személy megnevezett a számlát kifizetőként.
 

@@ -6259,7 +6259,7 @@
 "operation.definition.ledger.invoice.update.request.model.InvoiceKind.summary": "Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``, értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLineSnapshot.summary": "Csak azok a sormezők, amelyeket a meglévő katalógus-CLI adattartalma kibocsát.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLinkedMovementSnapshot.summary": "Egy számlához kapcsolt mozgás: a napja, a megnevezése és az összege, és hogy fizetésnek számít-e.",
-"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Amennyit egy számlához kapcsolt mozgások kifizetnek belőle, a személy által tárolt fizetési állapot mellett.\n\nEgy hivatkozás sosem módosítja a tárolt állapotot. Az ``offer`` az az állapot, amelyet a fedezet alátámaszt, ha a tárolt kevesebbet mond; egy felület kifejezett javításként kínálja fel, amelyet a számlafrissítés rögzít az eseményével.",
+"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "Amennyit egy számlához kapcsolt mozgások kifizetnek belőle, a személy által tárolt fizetési állapot mellett.\n\nEgy hivatkozás rögzíti a számlán, amelyet összekapcsol, azt az állapotot, amelyet a fedezete alátámaszt. Az ``offer`` az az állapot, amelyet a fedezet alátámaszt, ha a tárolt kevesebbet mond; egy felület kifejezett javításként kínálja fel, amelyet a számlafrissítés rögzít az eseményével.",
 "operation.definition.ledger.invoice.update.request.model.InvoicePaymentReferenceSnapshot.summary": "A mozgás, amelyet a személy megnevezett a számlát kifizetőként.\n\nA ``transaction_id`` a tárolt hivatkozás, azért adják vissza, hogy egy felület változtatás nélkül visszaküldhesse, vagy összehasonlíthasson vele egy választást; a felület a mozgást szavakkal mutatja, sosem az azonosítót. A ``movement`` pontosan akkor van beállítva, ha a ``state`` értéke ``found``.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceReferencedMovementSnapshot.summary": "A mozgás, amelyet egy számla fizetési hivatkozása megnevez: a napja, a megnevezése és az összege.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceUpdatePatch.summary": "A számla módosítandó mezői; a kihagyott értékek megmaradnak.",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4156e350beade0ba520cddeb5f3ac76840aafcb152f1b291f2fe83441831a181"
+"source_sha256": "5eb4df5cf832818e59ea7f907633a51fe00e71bfeb7cd77b4b68d6a4e1d6571a"
 }

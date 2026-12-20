@@ -6259,7 +6259,7 @@
 "operation.definition.ledger.invoice.update.request.model.InvoiceKind.summary": "Whether the autónomo issued the invoice (``ISSUED``, a sale) or received it (``RECEIVED``, a purchase).",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLineSnapshot.summary": "Only the line fields emitted by the existing catalogue CLI payload.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceLinkedMovementSnapshot.summary": "One movement linked to an invoice: its day, concept and amount, and whether it counts as payment.",
-"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "What the movements linked to an invoice pay of it, beside the payment status the person stored.\n\nThe stored status is never changed by a link. ``offer`` is the status the coverage supports when the stored one says less; a surface offers it as an explicit correction, written through the invoice update with its event.",
+"operation.definition.ledger.invoice.update.request.model.InvoiceLinkedPaymentSnapshot.summary": "What the movements linked to an invoice pay of it, beside the payment status the person stored.\n\nA link records on the invoice it links the status its coverage supports. ``offer`` is the status the coverage supports when the stored one says less; a surface offers it as an explicit correction, written through the invoice update with its event.",
 "operation.definition.ledger.invoice.update.request.model.InvoicePaymentReferenceSnapshot.summary": "The movement the person named as the one that paid the invoice.\n\n``transaction_id`` is the stored reference, served so a surface can send it back unchanged or compare a choice with it; a surface shows the movement in words, never the id. ``movement`` is set exactly when ``state`` is ``found``.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceReferencedMovementSnapshot.summary": "The movement an invoice's payment reference names: its day, concept and amount.",
 "operation.definition.ledger.invoice.update.request.model.InvoiceUpdatePatch.summary": "The invoice fields to change; values it leaves out are kept.",
@@ -10958,5 +10958,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7a495714094bec78e3123e0a14d06fdc385e955df44775f6f61062770da76848"
+"source_sha256": "bd7153a1e7b15294ce7ba99333cf0455f44a5d1603b0e51a72bccda73ed44486"
 }

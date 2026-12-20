@@ -294,6 +294,24 @@ class RectificativaCorrection(BaseModel):
         return LedgerIncomeGrounding.SUBSTRATE_DECLARED
 
 
+class CollectionExchangeDifference(BaseModel):
+    """What collecting an invoice stated in a foreign currency gained or lost on its devengo value, in EUR.
+
+    The invoice's income is its EUR value at the devengo rate (LIVA art. 79.Once);
+    the receipts that settle it reach the bank at another rate. The difference is a
+    gain (positive) or loss of the activity in its own right (LIRPF art. 28.1 and
+    LIS art. 10.3, PGC NRV 11.a), not part of the invoice's income nor an
+    overpayment of it, so it is reported for the person to include.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    invoice_id: str
+    invoice_number: str
+    amount_eur: Decimal
+    transaction_ids: tuple[str, ...]
+
+
 class AccruedUnpaidIncome(BaseModel):
     """The part of an issued invoice accruing in the window that no receipt has settled.
 

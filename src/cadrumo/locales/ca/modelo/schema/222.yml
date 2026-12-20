@@ -387,12 +387,8 @@ modelo:
             heading: Entitat representant o dominant
           inicio:
             heading: Inici del període impositiu
-          nrs-variacion:
-            heading: Número de referència de la variació del grup
           phone:
             heading: Telèfon
-          variacion:
-            heading: Comunicació de variació en la composició del grup
       revision:
         '2022':
           field:

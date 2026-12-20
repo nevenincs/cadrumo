@@ -50,10 +50,10 @@ import contextlib
 import json
 import logging
 from collections import OrderedDict
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
-from functools import cache
+from functools import cache, partial
 from threading import Lock
 from time import perf_counter
 from types import MappingProxyType
@@ -77,6 +77,7 @@ from ....core.secure_object_write import (
     SecureObjectWriteUnit,
 )
 from ....core.time.clock import now, today_madrid
+from ....core.type_guards import is_object_mapping
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.form_codes import form_for_role
@@ -432,12 +433,64 @@ def _with_reused_revisions(
     return merged
 
 
-def _persistence_refusal(message: str, reason: str) -> CalculationRevisionPersistenceError:
+def _persistence_refusal(
+    message: str, reason: str, *, named: Mapping[str, str] | None = None
+) -> CalculationRevisionPersistenceError:
     return CalculationRevisionPersistenceError(
         message,
         translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-        context={"reason": reason},
+        context={"reason": reason, **(named or {})},
     )
+
+
+def _named_revisions(
+    payload: bytes,
+    *,
+    rendering_digest: str | None = None,
+    revision_key: str | None = None,
+) -> dict[str, str]:
+    """Name the stored revisions a failed read concerns: their work units and calculation revisions.
+
+    A revision is named when it refers to ``rendering_digest`` or is stored
+    under ``revision_key``. Only identifiers are read, never a stored value; a
+    payload that is not plain JSON names nothing.
+    """
+    try:
+        decoded: object = json.loads(payload)
+    except ValueError:
+        return {}
+    revisions = _stored_revision_objects(decoded.get("payload")) if is_object_mapping(decoded) else None
+    if revisions is None:
+        return {}
+    named: list[tuple[str, str]] = []
+    for key, revision in revisions.items():
+        if revision_key is not None and key != revision_key:
+            continue
+        if rendering_digest is not None:
+            rendering = revision.get("rendering_snapshot")
+            if not is_object_mapping(rendering) or rendering.get("rendering_digest") != rendering_digest:
+                continue
+        work_unit_id = revision.get("work_unit_id")
+        revision_id = revision.get("calculation_revision_id", key)
+        named.append((str(work_unit_id), str(revision_id)))
+    if not named:
+        return {}
+    context = {"work_unit_id": named[0][0], "calculation_revision_id": named[0][1]}
+    if len(named) > 1:
+        context["work_unit_ids"] = ",".join(sorted({work_unit for work_unit, _ in named}))
+        context["revision_count"] = str(len(named))
+    return context
+
+
+def _failed_revision_key(error: ValidationError) -> str | None:
+    """The stored key of the first revision a catalogue validation error lies in, read from its location."""
+    for detail in error.errors(include_url=False, include_context=False, include_input=False):
+        location = detail.get("loc", ())
+        for index in range(len(location) - 1):
+            key = location[index + 1]
+            if location[index] == "revisions" and isinstance(key, str):
+                return key
+    return None
 
 
 def _referenced_rendering_digests(payload: bytes) -> tuple[str, ...]:
@@ -470,6 +523,21 @@ def _referenced_rendering_digests(payload: bytes) -> tuple[str, ...]:
         if digest is not None:
             digests.add(digest)
     return tuple(sorted(digests))
+
+
+def _governed_failure_named(
+    catalogue: CalculationRevisionCatalogue, *, authority: GovernedFactSource
+) -> dict[str, str] | None:
+    """Name the first revision that does not validate under ``authority`` on its own."""
+    for revision in catalogue.values():
+        failed = False
+        try:
+            validate_governed_model(revision, authority=authority)
+        except (ValidationError, CadrumoError, ValueError):
+            failed = True
+        if failed:
+            return {"work_unit_id": revision.work_unit_id, "calculation_revision_id": revision.calculation_revision_id}
+    return None
 
 
 class CalculationRevisionCatalogueRepository:
@@ -652,6 +720,7 @@ class CalculationRevisionCatalogueRepository:
             **self._verified_rendering_bodies(
                 tuple(digest for digest in referenced if digest not in reused),
                 authority=inputs.operation,
+                catalogue_payload=payload,
             ),
         }
         split = _split_catalogue(payload)
@@ -697,6 +766,7 @@ class CalculationRevisionCatalogueRepository:
         digests: tuple[str, ...],
         *,
         authority: GovernedFactSource,
+        catalogue_payload: bytes,
     ) -> dict[str, SavedRenderingBody]:
         """Load and verify the stored body of every referenced rendering digest.
 
@@ -725,19 +795,28 @@ class CalculationRevisionCatalogueRepository:
                 "saved rendering snapshot row has an unsupported schema version", "rendering_snapshot_unreadable"
             )
 
-        records: tuple[SecureObjectRecord, ...] | None = None
-        with contextlib.suppress(ClassificationError, DecryptionError, EnvelopeVersionError):
-            records = tuple(
-                self._objects.load_many_current(
-                    definition.namespace,
-                    digests,
-                    expected_class=definition.sensitivity,
-                    current_version=definition.schema_version,
-                    refuse_legacy=refuse_other_version,
+        def load_rows(keys: tuple[str, ...]) -> tuple[SecureObjectRecord, ...] | None:
+            with contextlib.suppress(ClassificationError, DecryptionError, EnvelopeVersionError):
+                return tuple(
+                    self._objects.load_many_current(
+                        definition.namespace,
+                        keys,
+                        expected_class=definition.sensitivity,
+                        current_version=definition.schema_version,
+                        refuse_legacy=refuse_other_version,
+                    )
                 )
-            )
+            return None
+
+        records = load_rows(digests)
         if records is None:
-            raise _persistence_refusal("saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable")
+            # Read each row alone only now, to name the revisions whose rendering cannot be read.
+            unreadable = next((digest for digest in digests if load_rows((digest,)) is None), None)
+            raise _persistence_refusal(
+                "saved rendering snapshot row is unreadable",
+                "rendering_snapshot_unreadable",
+                named=None if unreadable is None else _named_revisions(catalogue_payload, rendering_digest=unreadable),
+            )
         digest_by_key = {secure_object_key_digest(digest): digest for digest in digests}
         bodies: dict[str, SavedRenderingBody] = {}
         for stored in records:
@@ -746,20 +825,31 @@ class CalculationRevisionCatalogueRepository:
                 raise _persistence_refusal(
                     "saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable"
                 )
-            body = self._decoded_rendering_body(stored.payload, object_key=digest, authority=authority)
+            named = partial(_named_revisions, catalogue_payload, rendering_digest=digest)
+            body = self._decoded_rendering_body(stored.payload, object_key=digest, authority=authority, named=named)
             if not body.holds_rendering_digest(digest):
                 raise _persistence_refusal(
                     "saved rendering snapshot row does not hold the body of its digest",
                     "rendering_snapshot_digest_mismatch",
+                    named=named(),
                 )
             bodies[digest] = body
-        if len(bodies) != len(digests):
-            raise _persistence_refusal("saved rendering snapshot row is missing", "rendering_snapshot_missing")
+        missing = tuple(digest for digest in digests if digest not in bodies)
+        if missing:
+            raise _persistence_refusal(
+                "saved rendering snapshot row is missing",
+                "rendering_snapshot_missing",
+                named=_named_revisions(catalogue_payload, rendering_digest=missing[0]),
+            )
         return bodies
 
     @staticmethod
     def _decoded_rendering_body(
-        payload: bytes, *, object_key: str, authority: GovernedFactSource
+        payload: bytes,
+        *,
+        object_key: str,
+        authority: GovernedFactSource,
+        named: Callable[[], dict[str, str]],
     ) -> SavedRenderingBody:
         """Decode one stored rendering body and check its envelope's classification and version."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError
@@ -784,10 +874,12 @@ class CalculationRevisionCatalogueRepository:
             invalid = True
         if unreadable:
             raise _persistence_refusal(
-                "saved rendering snapshot envelope does not match its namespace", "rendering_snapshot_unreadable"
+                "saved rendering snapshot envelope does not match its namespace",
+                "rendering_snapshot_unreadable",
+                named=named(),
             )
         if invalid or decoded is None:
-            raise _persistence_refusal("saved rendering snapshot payload is invalid", "invalid_payload")
+            raise _persistence_refusal("saved rendering snapshot payload is invalid", "invalid_payload", named=named())
         return decoded
 
     def _validated_catalogue(
@@ -820,19 +912,21 @@ class CalculationRevisionCatalogueRepository:
             authority=authority,
         )
         envelope: Envelope[CalculationRevisionCatalogue] | None = None
+        failed_key: str | None = None
         validation_failed = False
         try:
             envelope = Envelope[CalculationRevisionCatalogue].model_validate_json(
                 payload,
                 context=validation_context,
             )
-        except ValidationError:
+        except ValidationError as error:
             validation_failed = True
+            failed_key = _failed_revision_key(error)
         if validation_failed or envelope is None:
-            raise CalculationRevisionPersistenceError(
+            raise _persistence_refusal(
                 "calculation-revision catalogue payload is invalid",
-                translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-                context={"reason": "invalid_payload"},
+                "invalid_payload",
+                named=None if failed_key is None else _named_revisions(payload, revision_key=failed_key),
             )
         if not inner_envelope_classification_is_expected(
             envelope.classification, MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.sensitivity
@@ -887,7 +981,11 @@ class CalculationRevisionCatalogueRepository:
         except (ValidationError, CadrumoError, ValueError):
             governed_failed = True
         if governed_failed:
-            raise _persistence_refusal("calculation-revision catalogue payload is invalid", "invalid_payload")
+            raise _persistence_refusal(
+                "calculation-revision catalogue payload is invalid",
+                "invalid_payload",
+                named=_governed_failure_named(catalogue, authority=authority),
+            )
         for revision in catalogue.values():
             assert_revision_snapshot_evidence_coverage(revision)
         self._require_parent_coordinates(catalogue, work_units=aggregate_context.work_units)
@@ -923,7 +1021,11 @@ class CalculationRevisionCatalogueRepository:
                 raise CalculationRevisionPersistenceError(
                     "calculation revision has no persisted parent WorkUnit",
                     translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-                    context={"reason": "missing_parent_work_unit", "work_unit_id": revision.work_unit_id},
+                    context={
+                        "reason": "missing_parent_work_unit",
+                        "work_unit_id": revision.work_unit_id,
+                        "calculation_revision_id": revision.calculation_revision_id,
+                    },
                 )
             expected = RegistrySnapshotRef(
                 modelo=work_unit.modelo,
@@ -935,7 +1037,11 @@ class CalculationRevisionCatalogueRepository:
                 raise CalculationRevisionPersistenceError(
                     "calculation revision registry coordinate disagrees with its parent WorkUnit",
                     translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-                    context={"reason": "parent_registry_coordinate_mismatch", "work_unit_id": revision.work_unit_id},
+                    context={
+                        "reason": "parent_registry_coordinate_mismatch",
+                        "work_unit_id": revision.work_unit_id,
+                        "calculation_revision_id": revision.calculation_revision_id,
+                    },
                 )
 
     def _calculation_revision_aggregate_context(
