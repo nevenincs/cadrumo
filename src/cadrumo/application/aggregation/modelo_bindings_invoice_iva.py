@@ -13,6 +13,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
+from pydantic import ValidationError
+
 from ...core.aggregation import BindingSourceKind
 from ...core.i18n.translatable import Translatable as tr
 from ...core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -38,7 +40,9 @@ from ...domain.calculations.registry.ledger_iva_bindings import (
     validate_observation_deduction_authority,
 )
 from ...domain.calculations.registry.schema_base import DateAxis
+from ...domain.invoices.catalogue import refusal_naming_invoice
 from ...domain.invoices.enums import IvaRate, iva_rate_kind, iva_rate_percentage
+from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.invoices.rectification_modification import (
     DerivedRectificationModification,
@@ -456,7 +460,7 @@ def _declared_category_line_observation(
         on_date=devengo_date,
         operation=operation,
     )
-    if classification.rate_kind is None:
+    if classification is None or classification.rate_kind is None:
         return None
     flow_direction = derive_flow_for_classification(
         category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
@@ -1187,14 +1191,19 @@ def _collect_screened_invoice_results(
         )
         # Every list below names the classified invoice, so a finding states
         # the category the projection actually read.
-        invoice = invoice_with_paying_movement_category(stored, paying, operation=operation)
-        screened = screened_invoice_iva_result(
-            invoice,
-            linked_movements=paying,
-            catalogue=catalogue,
-            period=period,
-            operation=operation,
-        )
+        try:
+            invoice = invoice_with_paying_movement_category(stored, paying, operation=operation)
+            screened = screened_invoice_iva_result(
+                invoice,
+                linked_movements=paying,
+                catalogue=catalogue,
+                period=period,
+                operation=operation,
+            )
+        except (InvoiceValidationError, ValidationError) as exc:
+            # The period's figures cannot be read past an invoice that fails
+            # validation, so the refusal names it for the operator to correct.
+            raise refusal_naming_invoice(stored.invoice_id, exc) from exc
         flagged.record(invoice, screened)
         if screened.deduction_authority_missing:
             deduction_authority_missing.append(invoice)
@@ -1640,17 +1649,20 @@ def screened_invoice_line_observations(
         # None recargo_amount_eur behind recargo_by_line can only mean no
         # recargo was declared, the genuine-absence zero.
         base_amount_eur, iva_amount_eur = line_eur_amounts_or_refuse(invoice, line_index, line)
-        observation = invoice_line_iva_observation(
-            invoice=invoice,
-            line=line,
-            line_index=line_index,
-            devengo_date=devengo_date,
-            recargo_amount=recargo_by_line.get(line_index, Decimal("0")),
-            base_amount_eur=base_amount_eur,
-            iva_amount_eur=iva_amount_eur,
-            deduction_authority=deduction_authority,
-            operation=operation,
-        )
+        try:
+            observation = invoice_line_iva_observation(
+                invoice=invoice,
+                line=line,
+                line_index=line_index,
+                devengo_date=devengo_date,
+                recargo_amount=recargo_by_line.get(line_index, Decimal("0")),
+                base_amount_eur=base_amount_eur,
+                iva_amount_eur=iva_amount_eur,
+                deduction_authority=deduction_authority,
+                operation=operation,
+            )
+        except (InvoiceValidationError, ValidationError) as exc:
+            raise refusal_naming_invoice(invoice.invoice_id, exc, field=f"lines[{line_index}]") from exc
         if observation is not None:
             observations.append(observation)
     return tuple(observations)
@@ -1797,7 +1809,7 @@ def _cuota_line_frame(
         on_date=devengo_date,
         operation=operation,
     )
-    if classification.rate_kind is None:
+    if classification is None or classification.rate_kind is None:
         return None
     if not _declares_reverse_charge(invoice, devengo_date=devengo_date, operation=operation):
         return classification.category, classification.rate_kind, classification.flow_direction
