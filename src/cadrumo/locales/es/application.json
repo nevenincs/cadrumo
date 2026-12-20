@@ -213,6 +213,7 @@
 "application.filing.export.errors.m303_definitive_prorrata_missing": "No se ha escrito nada: la regularización de bienes de inversión del modelo 303 necesita el porcentaje definitivo de prorrata y tu registro de prorrata no lo tiene para el año. Liquida la prorrata en tu registro y vuelve a exportar.",
 "application.filing.export.errors.m303_filing_facts_unsupplied": "No se ha escrito nada: la exportación del Modelo 303 necesita un conjunto completo de hechos de presentación para esta declaración, y no hay ninguno disponible.",
 "application.filing.export.errors.m303_sector_apportionment_missing": "No se ha escrito nada: tu registro de prorrata tiene sectores diferenciados, pero tu libro no da ningún prorrateo para ellos en este periodo. Revisa el sector del IVA soportado en tu libro y en el registro, y vuelve a exportar.",
+"application.filing.export.errors.m353_sin_actividad_contradicts_result": "No se ha escrito nada: has marcado «Sin actividad», pero el resultado total de las entidades [01] no es cero. Quita la marca o revisa el cálculo y exporta de nuevo.",
 "application.filing.export.errors.m360_solicitud_undeclared": "No se ha escrito nada: el modelo 360 necesita los datos de la solicitud del periodo %{period} de %{filing_year} y no hay ninguno declarado. Decláralos con `aeat app modelo m360 declare` y vuelve a exportar.",
 "application.filing.export.errors.post_write_verification_refused": "La comprobación posterior a la escritura rechazó el fichero de declaración exportado.",
 "application.filing.export.errors.prior_domiciliation_election_differs": "No se ha escrito nada: la elección de domiciliación previa indicada para la exportación difiere de la registrada en los hechos de presentación del Modelo 303.",
@@ -2802,5 +2803,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6f63ae0dd4f481504c83e6501bfc106d0eb423e1d876f9244bb639e77162c18d"
+"source_sha256": "e89cbcef639aeebe16701330f0a3aeba516a09a7e54dd189105a978362671735"
 }

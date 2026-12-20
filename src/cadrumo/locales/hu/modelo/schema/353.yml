@@ -222,6 +222,9 @@ modelo:
           m353-resultado:
             label: Eredmény (a teljes eredmény csökkentve az ebben az időszakban beszámított
               korábbi időszaki összegekkel)
+          m353-sin-actividad:
+            label: Nem volt tevékenység (jelöld X-szel, ha a csoportnak nem volt tevékenysége
+              az időszakban)
       construct:
         modelo-353-importes-papel:
           field:

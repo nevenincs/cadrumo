@@ -110,6 +110,7 @@ def build_modelo_work_review_definition(factory: ModeloHistoryPortsFactory) -> O
         executor_type=ModeloWorkReviewExecutor,
         build=lambda: ModeloWorkReviewExecutor(factory),
         capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

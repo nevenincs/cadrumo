@@ -604,6 +604,10 @@ application:
           megkülönböztetett ágazatok vannak, de a főkönyved ebben az időszakban nem
           ad rájuk arányosítást. Ellenőrizd a bemenő áfa ágazatát a főkönyvben és
           a nyilvántartásban, és exportálj újra.'
+        m353_sin_actividad_contradicts_result: 'Semmi sem íródott ki: bejelölted a
+          „Nem volt tevékenység” mezőt, de a csoporttagok összesített eredménye [01]
+          nem nulla. Töröld a jelölést, vagy ellenőrizd a számítást, és exportálj
+          újra.'
         m360_solicitud_undeclared: 'Semmi sem lett kiírva: a 360-as modellhez a(z)
           %{filing_year}. év %{period} időszakának kérelemadatai kellenek, de egy
           sincs megadva. Add meg őket a `aeat app modelo m360 declare` paranccsal,

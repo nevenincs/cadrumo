@@ -17,6 +17,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _EDITIONS = tuple(str(revision.id) for revision in authored_revisions("353"))
 _BEFORE_FEBRUARY, _FROM_FEBRUARY = _EDITIONS
+#: "Sin actividad", "X o blanco": design 2021-2025 position 1207 and design 2026 position 1259, one byte.
+_SIN_ACTIVIDAD_POSITION = {_BEFORE_FEBRUARY: (1207, 1), _FROM_FEBRUARY: (1259, 1)}
 
 
 @pytest.mark.parametrize("revision_id,pages", list(zip(_EDITIONS, (1, 2), strict=True)))
@@ -86,7 +88,7 @@ def test_february_form_moves_payments_to_page_two_without_backdating_advance() -
 
 
 @pytest.mark.parametrize("revision_id", _EDITIONS)
-def test_account_and_no_activity_fields_use_the_existing_exact_producers(revision_id: str) -> None:
+def test_account_fields_use_the_existing_exact_producers(revision_id: str) -> None:
     revision = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/353")).revisions[revision_id]
     fields = {
         (layout.id, record.id, field.id): field
@@ -104,8 +106,26 @@ def test_account_and_no_activity_fields_use_the_existing_exact_producers(revisio
     assert contexts["iban--ingreso"].producer_key == "selected_account.iban"
     assert contexts["iban--devolucion"].producer_key == "selected_account.iban"
     assert contexts["bic"].producer_key == "selected_account.swift_bic"
-    assert contexts["sin-actividad"].producer_key == "m353.sin_actividad"
-    assert contexts["sin-actividad"].computed_key is None
+    assert "sin-actividad" not in contexts
+
+
+@pytest.mark.parametrize("revision_id", _EDITIONS)
+def test_no_activity_is_the_hand_entered_box_the_export_writes(revision_id: str) -> None:
+    revision = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/353")).revisions[revision_id]
+    (box,) = (casilla for casilla in revision.casillas if casilla.semantic_role == "m353_sin_actividad")
+    assert box.id == "decl.sin-actividad"
+    assert box.input_kind.value == "manual"
+    assert box.constraints is not None
+    assert box.constraints.enum == ("X", "")
+    exported = [
+        (field.offset, field.length)
+        for layout in revision.export_layouts
+        for record in layout.records
+        for field in record.fields
+        if field.casilla_id == box.id
+    ]
+    assert exported == [_SIN_ACTIVIDAD_POSITION[revision_id]]
+    assert "decl.sin-actividad" in revision.form_layouts[0].casilla_sections()
 
 
 @pytest.mark.parametrize("revision_id", _EDITIONS)

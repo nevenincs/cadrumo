@@ -364,7 +364,9 @@ class M303RegimenSimplificadoFilingEvidence(BaseModel):
                 no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
                 record=ModeloValidatedRecord.CALCULATION_REVISION,
             )
-        if self.rows.ejercicio != self.regimen_snapshot.orden.ejercicio:
+        # The snapshot binds its filing year to the Orden it applies, which a projected year takes
+        # from the nearest published edition; the rows and result carry the filing year itself.
+        if self.rows.ejercicio != self.regimen_snapshot.filing_year:
             raise ModeloValidationError(
                 "M303 simplified-regime evidence year disagrees with its annual Orden snapshot",
                 no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
@@ -409,7 +411,7 @@ def _validate_m303_result_snapshot_coordinate(evidence: M303RegimenSimplificadoF
         result.record_design_content_digest,
         result.record_design_epoch,
     ) != (
-        orden.ejercicio,
+        evidence.regimen_snapshot.filing_year,
         orden.registry_revision_id,
         orden.source_ref,
         orden.source_content_digest,

@@ -11,12 +11,12 @@ The object is read and written through the profile's
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Final
 
 from ....application.overview.payer_fact_answers import PayerFactAnswer, StoredPayerFactAnswers
 from ....core.secure_object_write import SecureObjectWrite
+from ....core.time.clock import now
 from ....domain.invoices.errors import InvoicePersistenceError
 from ..storage.secure_object_namespaces import PAYER_FACT_ANSWERS_NAMESPACE
 
@@ -144,7 +144,7 @@ class PayerFactAnswerRepository:
                     object_key=payer_fact_answers_object_key(self._bucket_id),
                     classification=PAYER_FACT_ANSWERS_NAMESPACE.sensitivity,
                     schema_version=PAYER_FACT_ANSWERS_NAMESPACE.schema_version,
-                    written_at=datetime.now(UTC),
+                    written_at=now(),
                     payload=_encode(self._bucket_id, answers),
                 ),
             )

@@ -17,9 +17,11 @@ block carries:
 
 An obligatorio mark has no blank, so an unstated one is refused rather than
 written as "2". "Sin actividad" ("X o blanco") is a fact of the period, not of
-the profile: its blank is written only when the saved calculation shows the
-group's members had a result ([01], resultado total de las entidades); when it
-does not, nothing proves either answer and the export is refused.
+the profile: the operator enters it by hand on the work unit's own box, as on
+Modelo 322, and the export writes what was entered. Two entries cannot be
+written. A mark beside a nonzero [01] (resultado total de las entidades)
+contradicts the period's own figures. No mark beside a zero or uncalculated
+[01] proves neither answer, since zero figures do not prove inactivity.
 """
 
 from __future__ import annotations
@@ -49,10 +51,14 @@ _NO: Final = "2"
 _X_MARK: Final = "X"
 #: The registry role of [01], the sum of the members' results.
 _MEMBER_RESULTS_ROLE: Final = "m353_resultado_total_entidades"
+#: The registry role of the hand-entered "Sin actividad" box.
+_SIN_ACTIVIDAD_ROLE: Final = "m353_sin_actividad"
 
 _PRODUCER_FACT_REQUIRED_MESSAGE: Final = "application.filing.export.errors.producer_fact_required"
 _FACTS_MISSING_REASON: Final = "m353_profile_facts_missing"
 _ACTIVITY_UNPROVEN_REASON: Final = "m353_sin_actividad_unproven"
+_ACTIVITY_CONTRADICTED_MESSAGE: Final = "application.filing.export.errors.m353_sin_actividad_contradicts_result"
+_ACTIVITY_CONTRADICTED_REASON: Final = "m353_sin_actividad_contradicts_result"
 
 
 def modelo_353_producer_profile(
@@ -74,8 +80,8 @@ def modelo_353_producer_profile(
 
     Raises:
         FilingProducerSnapshotError: A required group fact is unstated (the refusal
-            opens the first one), or the layout cites "sin actividad" and the
-            calculation does not show the group's members had a result.
+            opens the first one), or the entered "sin actividad" mark and [01]
+            contradict each other or leave the period's activity unproven.
     """
     cited = frozenset(cited_producer_keys)
     missing: list[str] = []
@@ -91,13 +97,11 @@ def modelo_353_producer_profile(
     )
     if missing:
         raise _profile_facts_missing(tuple(missing))
-    if FilingProducerKey.M353_SIN_ACTIVIDAD in cited and not _members_had_a_result(work_unit, revision, operation):
-        raise _activity_unproven()
+    _check_sin_actividad(work_unit, revision, operation)
     return Modelo353ProfileFacts(
         numero_grupo=numero_grupo,
         regimen_especial_avanzado_elected=_SI if avanzado is True else _NO,
         regimen_especial_inscrito_redeme=_SI if redeme is True else _NO,
-        sin_actividad=None,
         grupo_normativa_foral=_X_MARK if foral is True else None,
     )
 
@@ -109,22 +113,30 @@ def _stated_mark(values: Mapping[str, str], path: str, missing: list[str]) -> bo
     return stated
 
 
-def _members_had_a_result(
+def _check_sin_actividad(
     work_unit: WorkUnit, revision: CalculationRevision, operation: PinnedAuthorityOperation
-) -> bool:
-    """Whether the saved calculation's [01] shows a nonzero result of the group's members."""
+) -> None:
+    """Refuse an entered "sin actividad" mark that [01] contradicts, or a period neither proves.
+
+    An edition without the box carries no mark to check.
+    """
+    modelo_id = str(work_unit.modelo)
     edition = operation.revision_for_context(
-        str(work_unit.modelo),
+        modelo_id,
         filing_year=work_unit.filing_year,
         period=work_unit.period.registry_token,
     )
-    casilla_id = casilla_id_for_unique_revision_semantic_role(
-        edition, _MEMBER_RESULTS_ROLE, modelo_id=str(work_unit.modelo)
-    )
-    if casilla_id is None:
-        return False
-    value = revision.casilla_values.get(casilla_id)
-    return value is not None and value != Decimal(0)
+    mark_box = casilla_id_for_unique_revision_semantic_role(edition, _SIN_ACTIVIDAD_ROLE, modelo_id=modelo_id)
+    if mark_box is None:
+        return
+    marked = (revision.input_values_by_casilla_id.get(mark_box) or "").strip().upper() == _X_MARK
+    results_box = casilla_id_for_unique_revision_semantic_role(edition, _MEMBER_RESULTS_ROLE, modelo_id=modelo_id)
+    result = revision.casilla_values.get(results_box) if results_box is not None else None
+    had_a_result = result is not None and result != Decimal(0)
+    if marked and had_a_result:
+        raise _activity_contradicted(mark_box)
+    if not marked and not had_a_result:
+        raise _activity_unproven(mark_box)
 
 
 def _profile_facts_missing(paths: tuple[str, ...]) -> FilingProducerSnapshotError:
@@ -142,20 +154,32 @@ def _profile_facts_missing(paths: tuple[str, ...]) -> FilingProducerSnapshotErro
     )
 
 
-def _activity_unproven() -> FilingProducerSnapshotError:
+def _activity_unproven(mark_box: str) -> FilingProducerSnapshotError:
     """Refuse a period whose figures prove neither activity nor its absence.
 
     A zero or uncalculated [01] is not proof that the group had no activity, so
-    neither the "X" nor the blank is written; no profile fact states it.
+    the blank is not written until the operator states the mark.
     """
-    fact = FilingProducerKey.M353_SIN_ACTIVIDAD.value
     return FilingProducerSnapshotError(
-        "the Modelo 353 sin actividad mark is not proven by the saved calculation",
+        "the Modelo 353 sin actividad mark is not stated and the saved calculation does not prove activity",
         translated_message=_PRODUCER_FACT_REQUIRED_MESSAGE,
-        context={"fact": fact, "reason": _ACTIVITY_UNPROVEN_REASON},
+        context={"fact": mark_box, "reason": _ACTIVITY_UNPROVEN_REASON},
         precondition_verdict=filing_no_recovery_verdict(
             FilingPreconditionCondition.OPERATION_ADMISSIBLE,
             facts={"reason": _ACTIVITY_UNPROVEN_REASON},
+        ),
+    )
+
+
+def _activity_contradicted(mark_box: str) -> FilingProducerSnapshotError:
+    """Refuse an entered "sin actividad" mark beside a nonzero [01]."""
+    return FilingProducerSnapshotError(
+        "the Modelo 353 sin actividad mark contradicts the nonzero result of the group's members",
+        translated_message=_ACTIVITY_CONTRADICTED_MESSAGE,
+        context={"fact": mark_box, "reason": _ACTIVITY_CONTRADICTED_REASON},
+        precondition_verdict=filing_no_recovery_verdict(
+            FilingPreconditionCondition.OPERATION_ADMISSIBLE,
+            facts={"reason": _ACTIVITY_CONTRADICTED_REASON},
         ),
     )
 

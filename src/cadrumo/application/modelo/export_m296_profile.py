@@ -13,6 +13,13 @@ None of it is a new fact about the filer:
 - "Persona con quien relacionarse" (59-107) is the declaration contact the
   profile states (``contact.contact_person_phone`` and ``contact_person_name``);
   absent stays absent, as for every other informativa header.
+- "Número identificativo de la declaración" (108-120) is the número de
+  justificante of this declaration, which the operator states as
+  ``withholding.modelo_296_numero_justificante``; nothing derives it and nothing
+  checks where it came from. The 2023 and 2024 designs give its form ("Campo de
+  contenido numérico de 13 posiciones ... cuyos tres primeros dígitos se
+  corresponderán con el código 296") and no blank for any declaration, so an
+  unstated or misshapen number refuses naming the fact.
 - "Declaración complementaria" (121) and "declaración sustitutiva" (122) come
   from the amendment evidence: a complementaria writes "C" at 121, a sustitutiva
   "S" at 122, and an original leaves both blank.
@@ -30,13 +37,29 @@ every other declarante.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from typing import Final
 
 from ...domain.filing.errors import FilingExportValidationError
 from ...domain.modelos.filing_record import FilingDeclarationKind
 from ..filing.export_refusal_doors import ExportRefusalReason, export_design_terminal
-from ..filing.producer_snapshot import AmendmentEvidence, DeclarationContactFacts, TaxpayerIdentityFacts
+from ..filing.producer_snapshot import (
+    AmendmentEvidence,
+    DeclarationContactFacts,
+    FilingProducerSnapshotError,
+    TaxpayerIdentityFacts,
+)
 from ..filing.producer_snapshot_m296 import Modelo296ProfileFacts
+from ..operator_actions.preconditions import profile_required_facts_missing_verdict
+
+#: The número de justificante of the declaration filed, design positions 108-120.
+NUMERO_JUSTIFICANTE_PATH: Final = "withholding.modelo_296_numero_justificante"
+#: "Campo de contenido numérico de 13 posiciones. El número de justificante que habrá
+#: de figurar en el modelo 296, será un número cuyos tres primeros dígitos se
+#: corresponderán con el código 296" (2023 and 2024 designs, tipo 1, 108-120).
+_NUMERO_JUSTIFICANTE_SHAPE: Final = re.compile(r"^296\d{10}$")
+_FACTS_MISSING_REASON: Final = "m296_profile_facts_missing"
 
 #: Design position 121: "C" when the declaration adds omitted percepciones.
 _COMPLEMENTARIA_MARK: Final = "C"
@@ -55,13 +78,27 @@ def modelo_296_producer_profile(
     taxpayer_identity: TaxpayerIdentityFacts,
     declaration_contact: DeclarationContactFacts,
     amendment_evidence: AmendmentEvidence | None,
+    profile_values: Mapping[str, str],
 ) -> Modelo296ProfileFacts:
     """Return the declarante facts of one Modelo 296 export.
 
+    Args:
+        filing_year: The ejercicio the declaration covers.
+        taxpayer_tax_id: The declarante's N.I.F.
+        taxpayer_identity: The declarante's composed name.
+        declaration_contact: The persona con quien relacionarse.
+        amendment_evidence: The declaration this one amends, or ``None`` for an original.
+        profile_values: The profile facts in force for the ejercicio, keyed by path.
+
     Raises:
+        FilingProducerSnapshotError: The número de justificante is unstated or is not
+            the design's thirteen digits starting with 296.
         FilingExportValidationError: The amendment is a rectificativa, a kind the
             design's 121/122 marks do not declare.
     """
+    numero_justificante = (profile_values.get(NUMERO_JUSTIFICANTE_PATH) or "").strip()
+    if not _NUMERO_JUSTIFICANTE_SHAPE.match(numero_justificante):
+        raise _numero_justificante_unstated()
     complementaria, sustitutiva, prior_receipt = _amendment(amendment_evidence)
     return Modelo296ProfileFacts.model_validate(
         {
@@ -70,6 +107,7 @@ def modelo_296_producer_profile(
             "apellidos_y_nombre_o_razon_social_del": taxpayer_identity.full_name,
             "telefono": declaration_contact.phone,
             "apellidos_y_nombre": declaration_contact.full_name,
+            "numero_identificativo_de_la_declaracio": numero_justificante,
             "declaracion_complementaria": complementaria,
             "declaracion_sustitutiva": sustitutiva,
             "numero_identificativo_de_la_declaracio_2": prior_receipt,
@@ -93,4 +131,19 @@ def _amendment(evidence: AmendmentEvidence | None) -> tuple[str | None, str | No
     )
 
 
-__all__ = ["modelo_296_producer_profile"]
+def _numero_justificante_unstated() -> FilingProducerSnapshotError:
+    paths = (NUMERO_JUSTIFICANTE_PATH,)
+    return FilingProducerSnapshotError(
+        f"Modelo 296 export needs profile facts that are not stated: {NUMERO_JUSTIFICANTE_PATH}",
+        translated_message="application.filing.export.errors.producer_fact_required",
+        context={
+            "fact": NUMERO_JUSTIFICANTE_PATH,
+            "missing_profile_paths": NUMERO_JUSTIFICANTE_PATH,
+            "profile_path": NUMERO_JUSTIFICANTE_PATH,
+            "reason": _FACTS_MISSING_REASON,
+        },
+        precondition_verdict=profile_required_facts_missing_verdict(modelo="296", field_paths=paths),
+    )
+
+
+__all__ = ["NUMERO_JUSTIFICANTE_PATH", "modelo_296_producer_profile"]

@@ -611,6 +611,9 @@ application:
           prorrata tiene sectores diferenciados, pero tu libro no da ningún prorrateo
           para ellos en este periodo. Revisa el sector del IVA soportado en tu libro
           y en el registro, y vuelve a exportar.'
+        m353_sin_actividad_contradicts_result: 'No se ha escrito nada: has marcado
+          «Sin actividad», pero el resultado total de las entidades [01] no es cero.
+          Quita la marca o revisa el cálculo y exporta de nuevo.'
         m360_solicitud_undeclared: 'No se ha escrito nada: el modelo 360 necesita
           los datos de la solicitud del periodo %{period} de %{filing_year} y no hay
           ninguno declarado. Decláralos con `aeat app modelo m360 declare` y vuelve

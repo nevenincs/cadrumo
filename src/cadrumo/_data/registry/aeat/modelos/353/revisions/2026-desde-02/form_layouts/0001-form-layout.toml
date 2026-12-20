@@ -7,7 +7,7 @@ revision_id = "2026-desde-02"
 seed_source = "authored"
 review = { state = "generated", notes = "Grounded in the official paper form and exact registry export fields. Agent-authored; operator visual review and native populated Sheet verification are pending. Paper compensation, refund and payment amounts are explicit inputs, not inferred elections or additional electronic filing fields." }
 generator_version = 1
-source_state_digest = "9067322233d877965dff91e891ab5e315d22f74adeb904165b7e706ab2eaa326"
+source_state_digest = "5f539cb5244a9669ced83d39052d5d3a045f9bdf7e847ef1702a40e0b6a3d862"
 design_sources = [
     { source_ref = "boe-modelo-390-2026-form", sha256 = "0552f1b8b0e30b22a63e0cc4be29f5ba8ab050609dcb04ed16549b8eb5030694" },
 ]
@@ -21,6 +21,7 @@ placements = [
     { casilla_id = "05", kind = "on_form", box_number = "05" },
     { casilla_id = "decl.ejercicio", kind = "on_form" },
     { casilla_id = "decl.periodo", kind = "on_form" },
+    { casilla_id = "decl.sin-actividad", kind = "on_form" },
     { casilla_id = "iva.reconciliacion.devengada-322", kind = "working_figure" },
     { casilla_id = "iva.reconciliacion.deducible-322", kind = "working_figure" },
     { casilla_id = "iva.reconciliacion.resultado-322", kind = "working_figure" },
@@ -88,7 +89,7 @@ blocks = [
 id = "sin-actividad"
 heading_key = "modelo.schema.353.form.authored.sin-actividad.heading"
 blocks = [
-    { kind = "context_field", id = "sin-actividad", export_layout_id = "generated-modelo-353-2026-desde-02-fichero", export_record_id = "m353-declaracion", export_field_id = "m353-2026.pagina01.f131", heading_key = "modelo.schema.353.form.authored.sin-actividad.heading" },
+    { kind = "field", id = "marca-sin-actividad", casilla_id = "decl.sin-actividad" },
 ]
 
 [[revisions.2026-desde-02.form_layouts.pages]]

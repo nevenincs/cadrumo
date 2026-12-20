@@ -1674,8 +1674,8 @@ record_identity = "35301"
 
 [[entries]]
 export_field_id = "m353-2026.pagina01.f131"
-kind = "header"
-producer_key = "m353.sin_actividad"
+kind = "casilla"
+casilla_id = "decl.sin-actividad"
 legal_refs = ["orden-eha-3434-2007:art-8"]
 source_refs = ["aeat-dr-353-2026"]
 [entries.anchor]

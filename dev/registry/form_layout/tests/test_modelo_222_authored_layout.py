@@ -14,7 +14,7 @@ from ...compiler.loader import load_modelo_directory
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 
-@pytest.mark.parametrize("position,count", [(0, 67), (1, 69), (2, 69)])
+@pytest.mark.parametrize("position,count", [(0, 71), (1, 73), (2, 73)])
 def test_222_historical_layout_preserves_revision_specific_adjustments(position: int, count: int) -> None:
     revision_id = str(authored_revisions("222")[position].id)
     revision = load_modelo_directory(Path("src/cadrumo/_data/registry/aeat/modelos/222")).revisions[revision_id]
@@ -52,7 +52,7 @@ def test_222_consolidated_form_preserves_group_adjustments_and_four_rates() -> N
     ]
     layout = revision.form_layouts[0]
     assert form_layout_failures(revision) == ()
-    assert len(layout.placements) == len(revision.casillas) == 76
+    assert len(layout.placements) == len(revision.casillas) == 80
     grids = {b.id: b for p in layout.pages for s in p.sections for b in s.blocks if isinstance(b, FormGridBlock)}
     assert [c.casilla_id for c in grids["ajustes-grupo"].rows[0].cells] == ["59", "60"]
     assert [c.casilla_id for c in grids["consolidacion"].rows[0].cells] == ["11", "12"]

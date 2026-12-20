@@ -349,6 +349,16 @@ modelo:
             help: Az adócsoport részletfizetési elszámolásának 39. rovata (Mod. 40.3
               LIS).
             label: A LIS 40.3. cikke szerinti módszer - ÖSSZESEN - Csökkenések
+          m222-comunicacion-datos-adicionales:
+            label: Kiegészítő adatok közlése a bevalláshoz (jelöld X-szel, ha benyújtod)
+          m222-comunicacion-variacion-composicion-grupo:
+            label: Az adócsoport összetételének változásáról szóló közlés (jelöld
+              X-szel, ha benyújtod)
+          m222-nrs-datos-adicionales:
+            label: A kiegészítő adatok közlésének társasági hivatkozási száma (NRS)
+          m222-nrs-variacion-composicion-grupo:
+            label: Az adócsoport változásáról szóló közlés társasági hivatkozási száma
+              (NRS)
           tipo-declaracion-resultado:
             label: 'Bevallás típusa: az eredmény kódja (I befizetés, U csoportos beszedés,
               G befizetés adófolyószámlán, N nemleges bevallás)'

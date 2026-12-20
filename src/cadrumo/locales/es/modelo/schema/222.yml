@@ -351,6 +351,18 @@ modelo:
             help: Casilla 39 de la liquidación del pago fraccionado del grupo fiscal
               (Mod. 40.3 LIS).
             label: Mod. 40.3 LIS - TOTAL - Disminuciones
+          m222-comunicacion-datos-adicionales:
+            label: Comunicación de datos adicionales a la declaración (marca X si
+              la presentas)
+          m222-comunicacion-variacion-composicion-grupo:
+            label: Comunicación de variación en la composición del grupo fiscal (marca
+              X si la presentas)
+          m222-nrs-datos-adicionales:
+            label: Número de Referencia de Sociedades (NRS) de la comunicación de
+              datos adicionales
+          m222-nrs-variacion-composicion-grupo:
+            label: Número de Referencia de Sociedades (NRS) de la comunicación de
+              variación del grupo fiscal
           tipo-declaracion-resultado:
             label: 'Tipo de declaración: clave del resultado (I ingreso, U domiciliación,
               G ingreso en C.C.T., N negativa)'

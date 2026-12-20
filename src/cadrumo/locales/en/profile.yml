@@ -44,7 +44,13 @@ profile:
       circunstancia_concurrente: Any of the Modelo 222 additional circumstances applies
         to the group (Canary Islands investment reserve, ZEC, Ceuta and Melilla, and
         the others the form lists)
+      cnae_actividad_principal: Four-digit C.N.A.E. code of the tax group's activity
+        with the greatest volume of operations
+      cnae_actividad_principal_classification: Activity classification you state the
+        tax group's C.N.A.E. in (for example cnae-2009 or cnae-2025)
       cooperativa_fiscalmente_protegida: The group is a group of tax-protected cooperatives
+      cooperativa_o_multiples_tipos: Is the tax group a group of tax-protected cooperatives
+        or another tax group that may apply two tax rates?
       entidad_dominante_identificacion: Identification number of the dominant entity
       entidad_dominante_pais_territorio_foral: Country or foral territory code of
         the dominant entity
@@ -53,6 +59,8 @@ profile:
         before the tax period starts (in euros)
       incn_periodo_anterior: Net turnover of the tax group in the immediately preceding
         tax period (in euros)
+      multiples_tipos_impositivos: Is the tax group one of the other tax groups that
+        may apply two tax rates?
       normativa_territorio_foral: Foral rules the taxpayer is subject to
       numero_grupo: Tax group number assigned by AEAT
       pago_fraccionado_art_40_3_elected: Did the tax group elect, in its census declaration,
@@ -65,6 +73,8 @@ profile:
         101 LIS) and applies their specific tax rate
       representante_o_dominante: Whether you file as the group's representative or
         as its dominant entity
+      tipo_gravamen_impuesto_sociedades: Corporate income tax rate of the tax group
+        for the current year (for example 25, or 25/30 for two rates)
     identity:
       legal_name: Legal or company name for export headers
       name: Display name shown in local reviews
@@ -193,6 +203,8 @@ profile:
       modelo_111_no_retenciones_periods: Modelo 111 periods with no withholding
       modelo_115_no_relevant_payment_periods: Modelo 115 periods with no relevant
         payment
+      modelo_296_numero_justificante: Receipt number (número de justificante) of the
+        Modelo 296 you are filing (13 digits, the first three 296)
       pays_capital_income_with_retencion: Pays capital income with withholding
       pays_non_resident_income_with_retencion: Pays income subject to withholding
         to non-residents without a permanent establishment
@@ -382,8 +394,18 @@ profile:
       grupo_fiscal:
         circunstancia_concurrente:
           label: Additional circumstance applies
+        cnae_actividad_principal:
+          label: Group C.N.A.E.
+        cnae_actividad_principal_classification:
+          label: Group C.N.A.E. classification
         cooperativa_fiscalmente_protegida:
           label: Group of tax-protected cooperatives
+        cooperativa_o_multiples_tipos:
+          choices:
+            grupo_cooperativas: Group of cooperatives
+            no_consta: Not stated on the form
+            otros_grupos_fiscales: Other tax groups
+          label: Cooperatives or two tax rates
         entidad_dominante_identificacion:
           label: Dominant entity identification number
         entidad_dominante_pais_territorio_foral:
@@ -394,6 +416,8 @@ profile:
           label: Group net turnover of the prior 12 months
         incn_periodo_anterior:
           label: Group net turnover of the prior period
+        multiples_tipos_impositivos:
+          label: Group that may apply two tax rates
         normativa_territorio_foral:
           choices:
             alava: Álava
@@ -417,6 +441,8 @@ profile:
             dominante: Dominant entity included in the tax group
             representante: Representative (not the dominant entity)
           label: Representative or dominant entity
+        tipo_gravamen_impuesto_sociedades:
+          label: Group tax rate
       iae_elemento_tributario:
         actividad:
           label: Activity
@@ -1116,6 +1142,8 @@ profile:
           label: Modelo 111 no-withholding periods
         modelo_115_no_relevant_payment_periods:
           label: Modelo 115 no-relevant-payment periods
+        modelo_296_numero_justificante:
+          label: Modelo 296 receipt number
         pays_capital_income_with_retencion:
           label: Pays capital income with withholding
         pays_non_resident_income_with_retencion:

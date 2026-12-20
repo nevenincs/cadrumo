@@ -273,6 +273,11 @@ _RUNTIME_CLASSIFICATION: dict[str, tuple[str, str]] = {
         _WALL,
         "A held START evaluation ends with its admitting lease in the worker process; authority expires on real time.",
     ),
+    "host/operation_host.py::ProfileWorkerOperationHost._prepare_public_calendar_facts": (
+        _SEAM,
+        "Warms the public calendar facts for the Madrid date the calendar itself reads through the same seam,"
+        " so a pinned clock warms the facts its calendar will ask for.",
+    ),
 }
 _RUNTIME_CLASSIFICATION.update(
     dict.fromkeys(
