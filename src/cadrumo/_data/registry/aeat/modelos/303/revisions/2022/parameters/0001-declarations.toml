@@ -199,7 +199,7 @@ valid_from = 2022-01-01
 id = "m303-dr303-02-tipo-porcentaje-electricidad"
 data_type = "ratio"
 unit = "percent"
-legal_refs = ["real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+legal_refs = ["real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:anexo-i-hac-646-2021"]
 source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "aeat-manual-iva-2022"]
 
 [[revisions."2022".parameters.source_citations]]

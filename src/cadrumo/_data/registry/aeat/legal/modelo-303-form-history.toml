@@ -62,3 +62,31 @@ published_at = 2024-08-05
 applies_from = 2024-07-01
 source_url = "https://www.boe.es/boe/dias/2024/08/05/pdfs/BOE-A-2024-16129.pdf"
 review_status = "pending_review"
+
+# The Modelo 303 design that Orden HAC/646/2021 (BOE-A-2021-10509) installed as
+# anexo I of Orden EHA/3786/2008. The consolidated text's notes on that anexo
+# date both ends: first applied to periods beginning 1 July 2021, and replaced
+# by anexo II of Orden HFP/1124/2022 (BOE-A-2022-19290) for periods beginning
+# 1 January 2023. The window is that tax-period applicability.
+[legal."orden-eha-3786-2008:anexo-i-hac-646-2021"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "orden"
+corpus_ref = "corpus/normatives/html/orden-eha-3786-2008.html#ani"
+document_id = "BOE-A-2008-20953"
+article = "anexo I"
+section = "redacción de la Orden HAC/646/2021"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-2008-20953#ani"
+published_at = 2021-06-24
+effective_from = 2021-07-01
+effective_to = 2022-12-31
+review_status = "agent_reviewed"
+reviewed_at = 2026-12-20
+reviewed_by = "agent-prepared-pending-operator"
+notes = "Anexo I de la Orden EHA/3786/2008 (modelo 303) en la redacción del art. 2 y anexo II de la Orden HAC/646/2021: aplicable por primera vez a los periodos de liquidación que se inicien a partir del 1 de julio de 2021, y sustituido por el anexo II de la Orden HFP/1124/2022, cuya disposición final única lo aplica por primera vez a los periodos de liquidación que se inicien a partir del 1 de enero de 2023. Las fechas son de aplicación a periodos de liquidación, no de entrada en vigor."
+required_text = [
+    "Se sustituye por el art. 2 y anexo II de la Orden HAC/646/2021, de 22 de junio.",
+    "será aplicable por primera vez a las autoliquidaciones correspondientes a los periodos de liquidación que se inicien a partir del 1 de julio de 2021",
+    "Se sustituye por el que figura como anexo II de la Orden HFP/1124/2022, de 18 de noviembre, según establece su art. 2.2.",
+    "se aplicará por primera vez a las autoliquidaciones del Impuesto sobre el Valor Añadido correspondientes a los periodos de liquidación que se inicien a partir del 1 de enero de 2023",
+]
