@@ -238,7 +238,11 @@ def test_ledger_evidence_negative_amount_payload_rejected_at_load(
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
         CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
-    assert exc_info.value.context == {"reason": "invalid_payload"}
+    assert exc_info.value.context == {
+        "reason": "invalid_payload",
+        "work_unit_id": original.work_unit_id,
+        "calculation_revision_id": original.calculation_revision_id,
+    }
 
 
 def test_ledger_evidence_malformed_identity_payload_rejected_at_load(
@@ -261,4 +265,8 @@ def test_ledger_evidence_malformed_identity_payload_rejected_at_load(
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
         CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
-    assert exc_info.value.context == {"reason": "invalid_payload"}
+    assert exc_info.value.context == {
+        "reason": "invalid_payload",
+        "work_unit_id": original.work_unit_id,
+        "calculation_revision_id": original.calculation_revision_id,
+    }

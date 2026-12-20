@@ -11,6 +11,7 @@ from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.remote_authority import first_aeat_host
 from .condition_mode import ConditionMode, ConditionModeField
 from .errors import RegistryValidationError
+from .field_absence import later_absent_when_false
 from .ids import CrossReferenceId, OracleId
 from .schema_base import EvidenceTierField, LegalRefs, RegistryModel, SourceRefs, coerce_enum_member
 
@@ -157,7 +158,7 @@ class ProfilePredicateDefinition(RegistryModel):
     explanation: str = Field(min_length=1)
     legal_refs: LegalRefs
     source_refs: SourceRefs
-    decided_by_period_operations: bool = False
+    decided_by_period_operations: bool = Field(default=False, exclude_if=later_absent_when_false)
     """Whether the period's own operations settle the fact, so the filer cannot state it when the period opens."""
 
     @model_validator(mode="after")
