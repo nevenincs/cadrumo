@@ -975,6 +975,7 @@ def resolve_export_model_profile(
             effective_date=group_filing_date,
             periodo=periodo,
             operation=operation,
+            export_layout=export_layout,
         ), None
     if modelo == form_for_role("irnr.withholding_annual", authority=operation):
         return modelo_296_producer_profile(

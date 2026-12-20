@@ -43,8 +43,14 @@ profile:
       circunstancia_concurrente: Concorre al grup alguna de les circumstàncies addicionals
         del Model 222 (Reserva per a inversions a Canàries, ZEC, Ceuta i Melilla,
         i les altres que enumera el model)
+      cnae_actividad_principal: Codi C.N.A.E. de quatre dígits de l'activitat del
+        grup fiscal amb més volum d'operacions
+      cnae_actividad_principal_classification: Classificació d'activitats en què indiques
+        el C.N.A.E. del grup fiscal (per exemple cnae-2009 o cnae-2025)
       cooperativa_fiscalmente_protegida: El grup és un grup de cooperatives fiscalment
         protegides
+      cooperativa_o_multiples_tipos: El grup fiscal és un grup de cooperatives fiscalment
+        protegides o un altre grup fiscal amb possibilitat d'aplicar dos tipus impositius?
       entidad_dominante_identificacion: Número d'identificació de l'entitat dominant
       entidad_dominante_pais_territorio_foral: Codi de país o territori foral de l'entitat
         dominant
@@ -53,6 +59,8 @@ profile:
         durant els dotze mesos anteriors a l'inici del període impositiu (en euros)
       incn_periodo_anterior: Import net de la xifra de negocis del grup fiscal en
         el període impositiu immediatament anterior (en euros)
+      multiples_tipos_impositivos: El grup fiscal és un dels altres grups fiscals
+        amb possibilitat d'aplicar dos tipus impositius?
       normativa_territorio_foral: Normativa foral a la qual està subjecte el contribuent
       numero_grupo: Número de grup fiscal assignat per l'AEAT
       pago_fraccionado_art_40_3_elected: Va exercir el grup fiscal a la seva declaració
@@ -65,6 +73,9 @@ profile:
         dimensió (art. 101 LIS) i aplica el seu tipus impositiu específic
       representante_o_dominante: Si presentes com a entitat representant del grup
         o com a entitat dominant
+      tipo_gravamen_impuesto_sociedades: Tipus de gravamen de l'Impost sobre Societats
+        del grup fiscal en l'exercici en curs (per exemple 25, o 25/30 si són dos
+        tipus)
     identity:
       legal_name: Raó social de l'entitat per a capçaleres d'exportació
       name: Nom visible mostrat en revisions locals
@@ -382,8 +393,18 @@ profile:
       grupo_fiscal:
         circunstancia_concurrente:
           label: Concorre una circumstància addicional
+        cnae_actividad_principal:
+          label: C.N.A.E. del grup
+        cnae_actividad_principal_classification:
+          label: Classificació del C.N.A.E. del grup
         cooperativa_fiscalmente_protegida:
           label: Grup de cooperatives fiscalment protegides
+        cooperativa_o_multiples_tipos:
+          choices:
+            grupo_cooperativas: Grup de cooperatives
+            no_consta: No consta
+            otros_grupos_fiscales: Altres grups fiscals
+          label: Cooperatives o dos tipus impositius
         entidad_dominante_identificacion:
           label: Número d'identificació de l'entitat dominant
         entidad_dominante_pais_territorio_foral:
@@ -394,6 +415,8 @@ profile:
           label: INCN del grup dels 12 mesos anteriors
         incn_periodo_anterior:
           label: INCN del grup del període anterior
+        multiples_tipos_impositivos:
+          label: Grup amb possibilitat de dos tipus impositius
         normativa_territorio_foral:
           choices:
             alava: Àlaba
@@ -417,6 +440,8 @@ profile:
             dominante: Entitat dominant inclosa al grup fiscal
             representante: Entitat representant (no és l'entitat dominant)
           label: Entitat representant o dominant
+        tipo_gravamen_impuesto_sociedades:
+          label: Tipus de gravamen del grup
       iae_elemento_tributario:
         actividad:
           label: Activitat

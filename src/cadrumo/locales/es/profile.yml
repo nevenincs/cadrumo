@@ -43,8 +43,15 @@ profile:
       circunstancia_concurrente: Concurre en el grupo alguna de las circunstancias
         adicionales del Modelo 222 (Reserva para inversiones en Canarias, ZEC, Ceuta
         y Melilla, y las demás que enumera el modelo)
+      cnae_actividad_principal: Código C.N.A.E. de cuatro dígitos de la actividad
+        del grupo fiscal con mayor volumen de operaciones
+      cnae_actividad_principal_classification: Clasificación de actividades en la
+        que indicas el C.N.A.E. del grupo fiscal (por ejemplo cnae-2009 o cnae-2025)
       cooperativa_fiscalmente_protegida: El grupo es un grupo de cooperativas fiscalmente
         protegidas
+      cooperativa_o_multiples_tipos: ¿Es el grupo fiscal un grupo de cooperativas
+        fiscalmente protegidas u otro grupo fiscal con posibilidad de aplicar dos
+        tipos impositivos?
       entidad_dominante_identificacion: Número de identificación de la entidad dominante
       entidad_dominante_pais_territorio_foral: Código de país o territorio foral de
         la entidad dominante
@@ -53,6 +60,8 @@ profile:
         en los doce meses anteriores al inicio del período impositivo (en euros)
       incn_periodo_anterior: Importe neto de la cifra de negocios del grupo fiscal
         en el período impositivo inmediato anterior (en euros)
+      multiples_tipos_impositivos: ¿Es el grupo fiscal uno de los otros grupos fiscales
+        con posibilidad de aplicar dos tipos impositivos?
       normativa_territorio_foral: Normativa foral a la que está sujeto el contribuyente
       numero_grupo: Número de grupo fiscal asignado por la AEAT
       pago_fraccionado_art_40_3_elected: ¿Ejerció el grupo fiscal en su declaración
@@ -65,6 +74,9 @@ profile:
         dimensión (art. 101 LIS) y aplica su tipo impositivo específico
       representante_o_dominante: Si presentas como entidad representante del grupo
         o como su entidad dominante
+      tipo_gravamen_impuesto_sociedades: Tipo de gravamen del Impuesto sobre Sociedades
+        del grupo fiscal en el ejercicio en curso (por ejemplo 25, o 25/30 si son
+        dos tipos)
     identity:
       legal_name: Razón social de la entidad para cabeceras de exportación
       name: Nombre visible mostrado en revisiones locales
@@ -383,8 +395,18 @@ profile:
       grupo_fiscal:
         circunstancia_concurrente:
           label: Concurre una circunstancia adicional
+        cnae_actividad_principal:
+          label: C.N.A.E. del grupo
+        cnae_actividad_principal_classification:
+          label: Clasificación del C.N.A.E. del grupo
         cooperativa_fiscalmente_protegida:
           label: Grupo de cooperativas fiscalmente protegidas
+        cooperativa_o_multiples_tipos:
+          choices:
+            grupo_cooperativas: Grupo de cooperativas
+            no_consta: No consta
+            otros_grupos_fiscales: Otros grupos fiscales
+          label: Cooperativas o dos tipos impositivos
         entidad_dominante_identificacion:
           label: Número de identificación de la entidad dominante
         entidad_dominante_pais_territorio_foral:
@@ -395,6 +417,8 @@ profile:
           label: INCN del grupo en los 12 meses anteriores
         incn_periodo_anterior:
           label: INCN del grupo en el período anterior
+        multiples_tipos_impositivos:
+          label: Grupo con posibilidad de dos tipos impositivos
         normativa_territorio_foral:
           choices:
             alava: Álava
@@ -418,6 +442,8 @@ profile:
             dominante: Entidad dominante incluida en el grupo fiscal
             representante: Entidad representante (no es la entidad dominante)
           label: Entidad representante o dominante
+        tipo_gravamen_impuesto_sociedades:
+          label: Tipo de gravamen del grupo
       iae_elemento_tributario:
         actividad:
           label: Actividad

@@ -44,8 +44,14 @@ profile:
       circunstancia_concurrente: A csoportra a Modelo 222 valamelyik további körülménye
         fennáll (kanári-szigeteki beruházási tartalék, ZEC, Ceuta és Melilla, valamint
         a nyomtatvány által felsorolt többi)
+      cnae_actividad_principal: Az adócsoport legnagyobb forgalmú tevékenységének
+        négyjegyű C.N.A.E. kódja
+      cnae_actividad_principal_classification: A tevékenységi besorolás, amelyben
+        az adócsoport C.N.A.E. kódját megadod (például cnae-2009 vagy cnae-2025)
       cooperativa_fiscalmente_protegida: A csoport adózási szempontból védett szövetkezetek
         csoportja
+      cooperativa_o_multiples_tipos: Az adócsoport adóügyileg védett szövetkezetek
+        csoportja, vagy más olyan adócsoport, amely két adókulcsot alkalmazhat?
       entidad_dominante_identificacion: A domináns tag azonosítószáma
       entidad_dominante_pais_territorio_foral: A domináns tag országkódja vagy foral
         területének kódja
@@ -54,6 +60,8 @@ profile:
         megelőző tizenkét hónapban (euróban)
       incn_periodo_anterior: Az adócsoport nettó árbevétele a közvetlenül megelőző
         adóidőszakban (euróban)
+      multiples_tipos_impositivos: Az adócsoport azon egyéb adócsoportok egyike, amelyek
+        két adókulcsot alkalmazhatnak?
       normativa_territorio_foral: Az adózóra vonatkozó autonóm (foral) szabályozás
       numero_grupo: Az AEAT által kiosztott adócsoport-szám
       pago_fraccionado_art_40_3_elected: Élt-e az adócsoport a cégbejelentésében (declaración
@@ -66,6 +74,8 @@ profile:
         feltételeknek (art. 101 LIS), és az arra vonatkozó sajátos adókulcsot alkalmazza
       representante_o_dominante: Azt jelzi, hogy te a csoport képviselőjeként vagy
         domináns tagjaként nyújtod be a bevallást
+      tipo_gravamen_impuesto_sociedades: Az adócsoport társasági adókulcsa a folyó
+        évre (például 25, vagy két kulcs esetén 25/30)
     identity:
       legal_name: Jogi személy cégneve az exportfejlécekhez
       name: A helyi áttekintésekben megjelenített név
@@ -380,8 +390,18 @@ profile:
       grupo_fiscal:
         circunstancia_concurrente:
           label: További körülmény áll fenn
+        cnae_actividad_principal:
+          label: A csoport C.N.A.E. kódja
+        cnae_actividad_principal_classification:
+          label: A csoport C.N.A.E. besorolása
         cooperativa_fiscalmente_protegida:
           label: Adózási szempontból védett szövetkezetek csoportja
+        cooperativa_o_multiples_tipos:
+          choices:
+            grupo_cooperativas: Szövetkezetek csoportja
+            no_consta: Nincs megadva
+            otros_grupos_fiscales: Egyéb adócsoportok
+          label: Szövetkezetek vagy két adókulcs
         entidad_dominante_identificacion:
           label: Domináns tag azonosítószáma
         entidad_dominante_pais_territorio_foral:
@@ -392,6 +412,8 @@ profile:
           label: A csoport előző 12 havi nettó árbevétele
         incn_periodo_anterior:
           label: A csoport előző időszaki nettó árbevétele
+        multiples_tipos_impositivos:
+          label: Két adókulcsot alkalmazható csoport
         normativa_territorio_foral:
           choices:
             alava: Álava
@@ -415,6 +437,8 @@ profile:
             dominante: Az adócsoportba tartozó domináns tag
             representante: Képviselő (nem a domináns tag)
           label: Képviselő vagy domináns tag
+        tipo_gravamen_impuesto_sociedades:
+          label: A csoport adókulcsa
       iae_elemento_tributario:
         actividad:
           label: Tevékenység
