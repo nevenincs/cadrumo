@@ -222,6 +222,7 @@ def _ledger_lifecycle_export(tmp_path: Path) -> tuple[dict[str, object], Path]:
             "--export-format",
             "csv",
             "--include-inactive",
+            "--every-period",
         ],
     )
     assert exported.exit_code == 0, exported.output

@@ -705,7 +705,9 @@ class LedgerRemoveResult(OutputSchema):
 class LedgerResetResult(OutputSchema):
     """JSON envelope for ``aeat app ledger reset``.
 
-    Mirrors ``LedgerCatalogueResetReport.model_dump(mode='json')``.
+    Mirrors the worker's ``LedgerResetReportProjection``: each list is at most a
+    leading sample, its complete count beside it, and ``receipt_truncated``
+    states when any list is a sample.
     """
 
     bucket_id: BucketId
@@ -719,6 +721,13 @@ class LedgerResetResult(OutputSchema):
     blocking_modelo_references: list[LedgerRemovalBlockerPayload] = []
     stale_draft_revision_references: list[LedgerRemovalBlockerPayload] = []
     bucket_event_ids: list[str] = []
+    removed_transaction_count: NonNegativeInt = 0
+    cascaded_purchase_invoice_evidence_count: NonNegativeInt = 0
+    cascaded_attachment_count: NonNegativeInt = 0
+    blocking_modelo_reference_count: NonNegativeInt = 0
+    stale_draft_revision_reference_count: NonNegativeInt = 0
+    bucket_event_count: NonNegativeInt = 0
+    receipt_truncated: bool = False
 
 
 class LedgerSplitResult(OutputSchema):
