@@ -1,9 +1,10 @@
-"""A calculation refuses invalid supplied input before it judges an empty withholding window.
+"""A calculation refuses invalid supplied input before it judges its withholding window.
 
-The empty-window pre-check reads the stored retenciones and refuses a period
-that holds none. It runs only after the request's own inputs are validated, so
-a filer who passed a malformed value is told about that value rather than being
-asked to record a payment, and either refusal leaves nothing written.
+The withholding-window pre-check reads the stored retenciones and the records
+that may hold one. It runs only after the request's own inputs are validated,
+so a filer who passed a malformed value is told about that value, and the
+refusal leaves nothing written. A valid request on an empty Modelo 115 window
+is not refused: it calculates the window's zero, which waits on the profile.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ from cadrumo.adapters.persistence.profile.tests.taxpayer_persona_support import 
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import bound_test_profile_record
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.aggregation.errors import RetencionesWindowEmptyError
 from cadrumo.application.modelo.calculate_input_validation import ModeloCalculateCasillaInputError
 from cadrumo.application.modelo.calculation_operation import ModeloWorkCalculateExecutor
 from cadrumo.application.modelo.calculation_request_fields import (
@@ -131,10 +131,8 @@ def test_an_undeclared_casilla_is_refused_before_the_empty_window(operation: Pin
 
 
 @pytest.mark.usefixtures("_ready_profile")
-def test_a_valid_request_on_an_empty_window_is_refused_with_nothing_written(
-    operation: PinnedAuthorityOperation,
-) -> None:
+def test_a_valid_request_on_an_empty_window_calculates_its_zero(operation: PinnedAuthorityOperation) -> None:
     context = _Context(operation)
-    with pytest.raises(RetencionesWindowEmptyError):
-        _calculate_empty_lease_window(context, ())
-    assert context.events.effects == []
+    _calculate_empty_lease_window(context, ())
+    # The first write announces that records may change; the published revision settles it as updated.
+    assert context.events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]

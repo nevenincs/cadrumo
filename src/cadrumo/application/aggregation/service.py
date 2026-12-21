@@ -12,11 +12,9 @@ payloads for operator-facing aggregation/reporting flows; source-derived
 values that feed calculation use :class:`~application.aggregation.source_mesh.CalculationSourceResolution`
 from :mod:`application.aggregation.source_mesh`.
 
-Providers: ``retenciones`` (111/115/123/180/190/193), ``counterpart``
-(347/349), and ``foreign_assets`` (720).
-
-Core types:
-:class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
+Providers: ``retenciones`` (the modelos its resolver dispatches),
+``counterpart`` and ``foreign_assets`` (the forms the registry's role routing
+names for the roles their aggregators build).
 """
 
 from __future__ import annotations
@@ -35,13 +33,8 @@ from ...core.log_extra import LogExtra
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_editions import answer_per_generation
-from ...domain.calculations.registry.invoice_bindings import (
-    CollectibleInvoiceProvider,
-    M347ThirdPartyOperationProvider,
-    M349IntracommunityOperationProvider,
-    PayableInvoiceProvider,
-)
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.modelos.codes import ModeloCode
 from .counterpart import (
@@ -59,7 +52,6 @@ from .withholding_source import WithholdingSourceResolver
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
     from .percepciones_observations_repository import PercepcionObservationPorts
     from .retencion_observations_repository import RetencionObservationPorts
     from .withholding_filing_cadence import WithholdingFilerCadence
@@ -193,74 +185,58 @@ class PerModeloAggregationResult(BaseModel):
         return self
 
 
-def _counterpart_binding(binding: BindingDefinition) -> bool:
-    """Return whether a canonical invoice binding declares the M349 counterpart shape."""
-    provider = binding.provider
-    if isinstance(provider, M347ThirdPartyOperationProvider):
-        return True
-    if not isinstance(
-        provider, PayableInvoiceProvider | CollectibleInvoiceProvider | M349IntracommunityOperationProvider
-    ):
-        return False
-    return provider.grouping in {"operator_clave", "operator_clave_period"}
+_FAMILY_ROLES: Mapping[PerModeloAggregationContributor, tuple[str, ...]] = {
+    PerModeloAggregationContributor.COUNTERPART: ("third_party.annual_operations", "iva.intracommunity_summary"),
+    PerModeloAggregationContributor.FOREIGN_ASSETS: ("foreign_assets.informative",),
+}
+"""The registry roles whose forms each non-retenciones family aggregates.
 
-
-def _provider_for_modelo_revisions(
-    modelo_id: str,
-    revisions: tuple[ModeloRevision, ...],
-) -> PerModeloAggregationContributor | None:
-    """Classify one modelo from selected, explicitly enumerated revisions."""
-    bindings = tuple(binding for revision in revisions for binding in revision.bindings)
-    providers: set[PerModeloAggregationContributor] = set()
-    # The retenciones resolver is itself the canonical aggregation registration:
-    # some annual forms consume ``withholding`` or relation-prefill bindings
-    # rather than a direct ``retenciones_aggregation`` binding, so source shape
-    # alone would silently drop M123 and M190. Its registered typed dispatch is
-    # therefore the authority for this application-owned provider family.
-    if RetencionesAggregationSourceResolver.supports_modelo(modelo_id):
-        providers.add(PerModeloAggregationContributor.RETENCIONES)
-    if any(_counterpart_binding(binding) for binding in bindings):
-        providers.add(PerModeloAggregationContributor.COUNTERPART)
-    if any(binding.source is BindingSourceKind.FOREIGN_ASSET for binding in bindings):
-        providers.add(PerModeloAggregationContributor.FOREIGN_ASSETS)
-    if len(providers) > 1:
-        raise AggregationConfigError(
-            translated_message="aggregation.service.errors.per_modelo_modelos_not_unique",
-            context={"modelo": modelo_id, "providers": ",".join(sorted(provider.value for provider in providers))},
-        )
-    return next(iter(providers), None)
+The counterpart and foreign-assets aggregators each build one role's form, so the
+registry's role routing names the modelos they serve. Retenciones has no such
+role: its resolver's typed dispatch is the registration.
+"""
 
 
 def registered_per_modelo_provider_modelos(
     *,
     operation: PinnedAuthorityOperation,
 ) -> Mapping[PerModeloAggregationContributor, tuple[str, ...]]:
-    """Project aggregation ownership from explicit indexed registry components.
+    """Return the registered modelos each aggregation family serves, without decoding any revision.
 
-    This is intentionally not a second static modelo catalogue: the binding
-    sources and selector shapes that calculation consumes are the canonical
-    answer to which aggregation family can service a modelo. The contract is
-    one of the few genuine bulk inventories, so it walks only the compact
-    modelo directories and their addressed revision components.
+    The retenciones resolver is itself the canonical retenciones registration:
+    some annual forms consume ``withholding`` or relation-prefill bindings rather
+    than a direct ``retenciones_aggregation`` binding, so binding shape alone
+    would drop M123 and M190. The other families serve the forms the registry's
+    role routing names for the roles their aggregators build. Both answers are
+    read without decoding a revision, so a refusal costs no more than a lookup.
     """
-    grouped: dict[PerModeloAggregationContributor, list[str]] = {
-        contributor: [] for contributor in PerModeloAggregationContributor
+    registered = operation.modelo_ids()
+    grouped: dict[PerModeloAggregationContributor, tuple[str, ...]] = {
+        PerModeloAggregationContributor.RETENCIONES: tuple(
+            modelo for modelo in registered if RetencionesAggregationSourceResolver.supports_modelo(modelo)
+        ),
     }
-    for modelo_id in operation.modelo_ids():
-        revisions = operation.revisions(modelo_id)
-        if (provider := _provider_for_modelo_revisions(modelo_id, tuple(revisions))) is not None and provider:
-            grouped[provider].append(modelo_id)
-    return {contributor: tuple(sorted(modelos)) for contributor, modelos in grouped.items()}
+    for contributor, roles in _FAMILY_ROLES.items():
+        forms = {form_for_role(role, authority=operation) for role in roles}
+        grouped[contributor] = tuple(modelo for modelo in registered if modelo in forms)
+    owners: dict[str, list[PerModeloAggregationContributor]] = {}
+    for contributor, modelos in grouped.items():
+        for modelo in modelos:
+            owners.setdefault(modelo, []).append(contributor)
+    for modelo, contributors in owners.items():
+        if len(contributors) > 1:
+            raise AggregationConfigError(
+                translated_message="aggregation.service.errors.per_modelo_modelos_not_unique",
+                context={"modelo": modelo, "providers": ",".join(sorted(provider.value for provider in contributors))},
+            )
+    return {contributor: tuple(sorted(grouped[contributor])) for contributor in PerModeloAggregationContributor}
 
 
 def supported_per_modelo_modelos(
     *,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
-    """Return the exact accepted modelo ids in canonical registry order.
-
-    The inventory decodes every revision in the registry, so it is kept once per authority generation.
-    """
+    """Return the exact accepted modelo ids in canonical registry order, kept once per authority generation."""
     return answer_per_generation(_supported_per_modelo_modelos, authority=operation)
 
 
@@ -277,17 +253,13 @@ def provider_for_modelo(
     """Return the provider family for a supported modelo.
 
     Returns a :class:`PerModeloAggregationContributor` member identifying
-    the aggregation family that owns the given modelo number.
-
-    Classified from the requested modelo's own revisions: a modelo's family
-    depends on nothing else, and projecting the whole registry to answer for
-    one modelo decoded every revision in it on each call. The full inventory
-    is built only to name the supported set in a refusal.
+    the aggregation family that owns the given modelo number. A modelo no
+    family serves is refused with the supported set named, and neither answer
+    decodes a revision.
     """
-    if modelo == modelo.strip() and modelo in operation.modelo_ids():
-        revisions = operation.revisions(modelo)
-        if (provider := _provider_for_modelo_revisions(modelo, revisions)) is not None and provider:
-            return provider
+    for contributor, modelos in registered_per_modelo_provider_modelos(operation=operation).items():
+        if modelo in modelos:
+            return contributor
     supported = supported_per_modelo_modelos(operation=operation)
     raise AggregationUnsupportedModeloError(
         tr("aggregation.per_modelo.errors.unsupported_modelo"),

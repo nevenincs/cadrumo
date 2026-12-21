@@ -77,6 +77,8 @@ def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> _Dur
         return "withholding_invoice_partly_paid"
     if diagnostic.reason == "withholding_period_attested_empty":
         return "withholding_period_attested_empty"
+    if diagnostic.reason == "withholding_period_unstated_empty":
+        return "withholding_period_unstated_empty"
     return _durable_household_note_reason(diagnostic)
 
 
@@ -244,6 +246,7 @@ _DurableSourceIssueReason = Literal[
     "prior_period_unfiled",
     "withholding_invoice_partly_paid",
     "withholding_period_attested_empty",
+    "withholding_period_unstated_empty",
     "advisory_binding_value",
     "credit_source_disagreement",
     "credit_cross_check_absent",

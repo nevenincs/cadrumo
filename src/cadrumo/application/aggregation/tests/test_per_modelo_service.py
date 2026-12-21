@@ -39,6 +39,13 @@ from ....core.foreign_asset_obligation import MODELO_720_FOREIGN_ASSET_CLASS_COD
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.invoice_bindings import (
+    CollectibleInvoiceProvider,
+    M347ThirdPartyOperationProvider,
+    M349IntracommunityOperationProvider,
+    PayableInvoiceProvider,
+)
+from ....domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ....domain.calculations.registry.temporal import select_revision
 from ....domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from ....domain.foreign_assets.register import (
@@ -260,30 +267,81 @@ def test_command_contract_is_strict_and_immutable() -> None:
         command.period = Period.from_year_and_code(2025, "2T")
 
 
-def test_routing_one_modelo_agrees_with_the_registry_wide_inventory() -> None:
-    """Every modelo routes to exactly the family the full inventory assigns it.
+def _counterpart_shaped(binding: BindingDefinition) -> bool:
+    """Return whether a binding declares a counterpart operation shape the counterpart aggregators read."""
+    provider = binding.provider
+    if isinstance(provider, M347ThirdPartyOperationProvider):
+        return True
+    if not isinstance(
+        provider, PayableInvoiceProvider | CollectibleInvoiceProvider | M349IntracommunityOperationProvider
+    ):
+        return False
+    return provider.grouping in {"operator_clave", "operator_clave_period"}
 
-    Routing classifies the requested modelo from its own revisions rather than
-    projecting the whole registry, so the two must be proven to agree over the
-    live registry -- including that a modelo outside every family still refuses.
-    Building the inventory also runs its one-family-per-modelo check.
+
+def test_family_routing_agrees_with_the_binding_shapes_every_revision_declares() -> None:
+    """The role-routed families are exactly the modelos whose bindings declare each family's shape.
+
+    Routing reads the registry's role routing and the retenciones dispatch without
+    decoding a revision. This oracle decodes every revision of the live registry and
+    classifies each modelo from its binding shapes instead, so the two must agree,
+    including that a modelo outside every family still refuses.
     """
     with bundled_indexed_authority().operation() as operation:
-        assigned = {
-            modelo: contributor
-            for contributor, modelos in registered_per_modelo_provider_modelos(operation=operation).items()
-            for modelo in modelos
+        grouped = registered_per_modelo_provider_modelos(operation=operation)
+        bindings = {
+            modelo: tuple(binding for revision in operation.revisions(modelo) for binding in revision.bindings)
+            for modelo in operation.modelo_ids()
         }
+        assigned = {modelo: contributor for contributor, modelos in grouped.items() for modelo in modelos}
         unassigned = [modelo for modelo in operation.modelo_ids() if modelo not in assigned]
         routed = {modelo: provider_for_modelo(modelo, operation=operation) for modelo in assigned}
         assert unassigned, "every registry modelo has a family, so the refusal branch is unproven"
         with pytest.raises(AggregationUnsupportedModeloError):
             provider_for_modelo(unassigned[0], operation=operation)
 
-    assert set(assigned.values()) == set(PerModeloAggregationContributor), (
-        "a provider family owns no registry modelo, so its routing is compared over nothing"
+    assert grouped[PerModeloAggregationContributor.COUNTERPART] == tuple(
+        sorted(modelo for modelo, declared in bindings.items() if any(map(_counterpart_shaped, declared)))
     )
+    assert grouped[PerModeloAggregationContributor.FOREIGN_ASSETS] == tuple(
+        sorted(
+            modelo
+            for modelo, declared in bindings.items()
+            if any(binding.source is BindingSourceKind.FOREIGN_ASSET for binding in declared)
+        )
+    )
+    assert grouped[PerModeloAggregationContributor.RETENCIONES] == tuple(
+        sorted(modelo for modelo in bindings if RetencionesAggregationSourceResolver.supports_modelo(modelo))
+    )
+    assert all(grouped.values()), "a provider family owns no registry modelo, so its routing is compared over nothing"
     assert routed == assigned
+
+
+def test_a_modelo_no_family_serves_is_refused_naming_the_supported_set_without_decoding_a_revision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 303 is calculated by its work unit; refusing it reads no edition of it or of any other modelo."""
+    decoded: list[tuple[str, str]] = []
+    load_revision = PinnedAuthorityOperation.revision
+
+    def counting_revision(self: PinnedAuthorityOperation, modelo_id: str, revision_id: str) -> ModeloRevision:
+        decoded.append((str(modelo_id), revision_id))
+        return load_revision(self, modelo_id, revision_id)
+
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(PinnedAuthorityOperation, "revision", counting_revision)
+        with pytest.raises(AggregationUnsupportedModeloError) as raised:
+            provider_for_modelo("303", operation=operation)
+        supported = registered_per_modelo_provider_modelos(operation=operation)
+        verdict = raised.value.terminal_precondition_verdict
+
+    assert decoded == []
+    assert get_registered_error_code(raised.value).code == "REFUSED_FINANCIAL_AGGREGATION_UNSUPPORTED_MODELO"
+    assert verdict is not None
+    named = verdict.evidence[0].values["supported_modelos"]
+    assert isinstance(named, str)
+    assert named.split("|") == sorted(modelo for modelos in supported.values() for modelo in modelos)
+    assert "303" not in named.split("|")
 
 
 def test_period_boundary_accepts_period_dict_for_roundtrip() -> None:

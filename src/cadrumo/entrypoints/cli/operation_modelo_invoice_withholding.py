@@ -14,9 +14,11 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from ...application.aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
     InvoiceWithholdingDefectsError,
+    InvoiceWithholdingEvidenceError,
     InvoiceWithholdingEvidenceRequest,
 )
 from ...application.aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
+from ...application.aggregation.withholding_producer import WithholdingEvidenceDefect
 from ...application.modelo.invoice_withholding_capture_contracts import (
     MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
     ModeloInvoiceWithholdingCaptureProjection,
@@ -49,8 +51,9 @@ def aggregate_modelo_with_received_invoice_retencion(
     """Capture invoice evidence and aggregate inside its immutable profile worker.
 
     A refusal naming the invoice's retención defects is raised as the
-    registered defects error, so the operator reads each defect explained in
-    their language rather than a flattened argument error.
+    registered defects error, and one naming only defects in the supplied
+    evidence as the registered evidence error, so the operator reads each
+    defect explained in their language rather than a flattened argument error.
     """
     client = bound_profile_client(ctx)
     request = ModeloInvoiceWithholdingCaptureRequest.from_inputs(
@@ -72,6 +75,7 @@ def aggregate_modelo_with_received_invoice_retencion(
     projection = completed.projection
     refusal_reason: str | None = None
     refusal_defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None
+    refusal_evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = None
     try:
         expected_period = PublicPeriod.from_period(command.period)
         if not isinstance(projection, ModeloInvoiceWithholdingCaptureProjection):
@@ -85,13 +89,19 @@ def aggregate_modelo_with_received_invoice_retencion(
         if projection.outcome == "refused":
             refusal_reason = projection.refusal_reason
             refusal_defects = projection.refusal_defects
+            refusal_evidence_defects = projection.refusal_evidence_defects
             _require_invoice_capture_refusal(projection, completed, refusal_reason)
         else:
             _require_invoice_capture_success(projection, completed)
     except Exception:
         raise invalid_completion_error(completed) from None
     if refusal_defects is not None:
-        raise InvoiceWithholdingDefectsError(refusal_defects)
+        raise InvoiceWithholdingDefectsError(refusal_defects, evidence_defects=refusal_evidence_defects or ())
+    if refusal_evidence_defects is not None:
+        raise InvoiceWithholdingEvidenceError(
+            ",".join(defect.value for defect in refusal_evidence_defects),
+            evidence_defects=refusal_evidence_defects,
+        )
     if refusal_reason == "invoice_retencion_wrong_modelo" and projection.refusal_accepted_modelos is not None:
         raise typer.BadParameter(
             tr(
@@ -144,6 +154,7 @@ def _invoice_capture_payload_missing(projection: ModeloInvoiceWithholdingCapture
         projection.outcome != "captured"
         or projection.refusal_reason is not None
         or projection.refusal_defects is not None
+        or projection.refusal_evidence_defects is not None
         or (projection.provider is not PerModeloAggregationContributor.RETENCIONES)
         or (projection.observation_count is None)
         or (projection.source_kinds is None)

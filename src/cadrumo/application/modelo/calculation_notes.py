@@ -97,12 +97,14 @@ GATE_REFUSED_REASONS: Final[frozenset[str]] = frozenset(
         "ascendant_disability_minimum_not_computed",
         "income_family_not_computed",
         "prior_period_unfiled",
+        "withholding_period_unstated_empty",
     }
 )
 """Reasons the calculation-note gate refuses checking, exporting and recording on.
 
 A figure left out or unworked, an intra-community operation whose clave no
-record states, a figure read from an earlier period that is not filed, or a figure whose binding's declared grade cap
+record states, a figure read from an earlier period that is not filed, a withholding
+period whose zero the profile has not stated, or a figure whose binding's declared grade cap
 stops it at calculation; a capped figure the resolver proved to be zero is the
 one such note the gate passes (:func:`note_attention`).
 """
@@ -298,6 +300,7 @@ PROFILE_REASONS: Final[frozenset[str]] = frozenset(
         "ascendant_disability_minimum_not_computed",
         "descendant_minimum_not_computed",
         "withholding_period_attested_empty",
+        "withholding_period_unstated_empty",
     }
 )
 """Reasons whose cause is a fact the filer keeps in their profile, where the note is put right."""

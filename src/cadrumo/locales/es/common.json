@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "La factura no muestra ningún importe retenido.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "El proveedor no es residente en España; las retenciones sobre pagos a no residentes se declaran en el Impuesto sobre la Renta de no Residentes.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "Con este tratamiento de IVA y este tipo de factura, la retención no es algo que debas como pagador que retiene (retenedor); la retención de una factura que has emitido es un crédito a tu favor.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "Has indicado una fecha de exigibilidad sin el identificador del hecho que la determina; añade el identificador o quita la fecha.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "Has indicado un identificador de exigibilidad sin su fecha; añade la fecha o quita el identificador.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "El año de devengo de los datos del inmueble del Modelo 180 no coincide con el año de la retención.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Solo el arrendamiento urbano lleva datos del inmueble del Modelo 180; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "Un arrendamiento urbano necesita los datos del inmueble que declara el resumen anual del Modelo 180.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Solo los rendimientos del trabajo, de actividades profesionales y los premios llevan datos del perceptor del Modelo 190; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "Los rendimientos del trabajo, de actividades profesionales y los premios necesitan los datos del perceptor que declara el resumen anual del Modelo 190.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Solo los rendimientos del capital mobiliario llevan datos de pago pendiente del Modelo 193; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "Has indicado una fecha de pago sin el identificador del pago; añade el identificador o quita la fecha.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "Has indicado un identificador de pago sin la fecha del pago; añade la fecha o quita el identificador.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "source_jurisdiction %{source_jurisdiction} queda fuera del ámbito de fuente que declara la revisión seleccionada del Modelo 210; el art. 13 del TRLIRNR solo admite rentas obtenidas en territorio español.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "La operación entrante de fuente española no tiene una clasificación expresa de renta del Modelo 210; la proyección del IRNR nunca infiere un código oficial de tipo de renta desde irpf_category.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "source_jurisdiction no está resuelta (`None`) en una candidata entrante al Modelo 210; el art. 13 del TRLIRNR solo admite rentas de fuente española en esta proyección del IRNR.",
@@ -10960,5 +10970,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "98ff3d7c2d0d89fb632da6ab85d23f1c15f80e33ab52bb53c9ed420e85caba79"
+"source_sha256": "c47dcfcd3fbea72e0e37dddb10931ca3cbbff28c9dfba17aa2dd1f5a35eacba4"
 }

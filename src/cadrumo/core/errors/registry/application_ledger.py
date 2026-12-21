@@ -98,6 +98,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.aggregation.errors.RetencionesWindowUnplacedError",
+        ErrorCode(
+            code="REFUSED_RETENCIONES_WINDOW_UNPLACED",
+            category=ErrorCategory.REFUSED,
+            message_key="application.aggregation.retenciones.window_unplaced",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.aggregation.errors.UnacceptedLedgerRegistryValueError",
         ErrorCode(
             code="REFUSED_LEDGER_REGISTRY_VALUE_UNACCEPTED",

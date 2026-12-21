@@ -428,14 +428,15 @@ def refuse_blocked_ledger_preflight(
     return checked_profile
 
 
-def refuse_empty_retenciones_window(
+def refuse_unworkable_retenciones_window(
     work_unit_id: str, *, ports: CalculationActionPorts, profile: ModeloWorkProfile | None = None
 ) -> ModeloWorkProfile:
-    """Refuse, before anything is written, a withholding period that holds no retención.
+    """Refuse, before anything is written, a withholding period whose retenciones boxes nothing could work out.
 
-    The retenciones resolver refuses the same window during source resolution, which runs after the
-    calculation's preparatory writes; this applies its rule first, so the person's missing answer is
-    reported as a refusal with nothing changed. It returns the checked profile.
+    That is a period whose only retenciones sit on records the resolver cannot place, or an empty period of a
+    modelo whose zero no profile answer could clear. Source resolution runs after the calculation's
+    preparatory writes; this applies the rule first, so what the person must put right is reported as a
+    refusal with nothing changed. It returns the checked profile.
     """
     from ..aggregation.modelo_bindings_retenciones import RetencionesAggregationSourceResolver
     from ..aggregation.source_mesh import CalculationSourceContext
@@ -460,7 +461,7 @@ def refuse_empty_retenciones_window(
         ),
         invoice_catalogue=ports.invoice_catalogue_read_ports,
     )
-    refusal = resolver.empty_window_refusal(
+    refusal = resolver.unworkable_window_refusal(
         validate_governed_model(
             CalculationSourceContext(
                 bucket_id=work_unit.bucket_id,

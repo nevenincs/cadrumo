@@ -34,6 +34,8 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 )
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
+from ....core.config import override_settings
+from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
@@ -44,7 +46,9 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.models import TransactionCatalogue
-from ..errors import RetencionesWindowEmptyError
+from ...operations.error_detail import operation_refusal_words
+from ...operations.next_step import OperationOpenMovementStepV1
+from ..errors import RetencionesWindowUnplacedError
 from ..modelo_bindings_retenciones import RetencionesAggregationSourceResolver
 from ..received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
 from ..retencion_observations_repository import RetencionObservationPorts
@@ -194,11 +198,8 @@ def test_an_unpaid_invoice_is_not_yet_a_retencion_for_a_natural_person(operation
         ),
     )
 
-    with (
-        pytest.raises(RetencionesWindowEmptyError),
-        bundled_indexed_authority().operation() as operation,
-    ):
-        resolver.resolve(
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
             CalculationSourceContext(
                 bucket_id=BUCKET,
                 modelo="111",
@@ -208,6 +209,10 @@ def test_an_unpaid_invoice_is_not_yet_a_retencion_for_a_natural_person(operation
                 operation=operation,
             )
         )
+
+    # Nothing is declared yet, so the window is empty and its zero waits on the profile.
+    assert set(resolution.binding_values.values()) == {Decimal("0")}
+    assert [note.reason for note in resolution.diagnostics] == ["withholding_period_unstated_empty"]
 
 
 # APP-QA D42: an SLP's fee confirmed with its stated 15 per cent, before any payment.
@@ -264,11 +269,8 @@ def test_another_quarters_modelo_111_is_not_held_back_by_it(operation: PinnedAut
         ),
     )
 
-    with (
-        pytest.raises(RetencionesWindowEmptyError),
-        bundled_indexed_authority().operation() as operation,
-    ):
-        resolver.resolve(
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
             CalculationSourceContext(
                 bucket_id=BUCKET,
                 modelo="111",
@@ -278,6 +280,8 @@ def test_another_quarters_modelo_111_is_not_held_back_by_it(operation: PinnedAut
                 operation=operation,
             )
         )
+
+    assert [note.reason for note in resolution.diagnostics] == ["withholding_period_unstated_empty"]
 
 
 # APP-QA row 17 (see the support module). Hand-derived Modelo 111 oracle (AEAT
@@ -359,3 +363,113 @@ def test_an_unclassified_payment_holds_modelo_111_back_with_a_finding(operation:
     assert resolution.diagnostics[0].message.endswith(
         ReceivedInvoiceWithholdingFindingKind.INCOME_KIND_UNDECLARED.value
     )
+
+
+def _professional_context(
+    year: int, *, irpf_category: str | None, authority: PinnedAuthorityOperation
+) -> tuple[RetencionesAggregationSourceResolver, CalculationSourceContext, TransactionCatalogue]:
+    invoices, movements = professional_fee_quarter(
+        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=irpf_category, bucket_id=BUCKET, authority=authority
+    )
+    resolver = RetencionesAggregationSourceResolver(
+        ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
+        invoice_catalogue=invoice_catalogue_ports(invoices, movements),
+    )
+    context = CalculationSourceContext(
+        bucket_id=BUCKET,
+        modelo="111",
+        filing_year=year,
+        period=Period.from_year_and_code(year, "1T"),
+        revision=published_snapshot("111", filing_year=year, period="1T").revision,
+        operation=authority,
+    )
+    return resolver, context, movements
+
+
+def test_a_window_whose_only_retencion_cannot_be_placed_is_refused_before_anything_is_written(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Every retenciones box would stay unworked and none can be supplied, so nothing is calculated."""
+    for year in _supported_years():
+        resolver, context, movements = _professional_context(year, irpf_category=None, authority=operation)
+
+        refusal = resolver.unworkable_window_refusal(context)
+
+        assert isinstance(refusal, RetencionesWindowUnplacedError), year
+        assert refusal.translated_message == "application.aggregation.retenciones.window_unplaced"
+        (movement,) = movements.values()
+        step = refusal.operation_next_step(OutputLanguage.ES)
+        assert isinstance(step, OperationOpenMovementStepV1)
+        assert step.transaction_id == movement.transaction_id
+
+
+def test_the_unplaced_refusal_names_the_modelo_period_and_invoice_in_the_served_language(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    for language in OutputLanguage:
+        with override_settings(cadrumo_output_language=language.value):
+            resolver, context, _movements = _professional_context(_YEAR, irpf_category=None, authority=operation)
+            refusal = resolver.unworkable_window_refusal(context)
+            assert refusal is not None
+            served = operation_refusal_words(refusal)
+
+        assert served is not None, language
+        words, served_language = served
+        assert served_language is language
+        assert "111" in words
+        assert f"GES-{_YEAR}-001" in words, words
+        assert "Pedro Gestor Ejemplo" in words, words
+        assert "%{" not in words
+        assert "{" not in words
+
+
+def test_a_window_with_two_unplaced_invoices_names_both_and_opens_no_single_movement(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    fee = paying_movement("GES-PAGO-A", date(_YEAR, 2, 10), cash=Decimal("318.00"), irpf_category=None)
+    other = paying_movement("GES-PAGO-B", date(_YEAR, 3, 10), cash=Decimal("318.00"), irpf_category=None)
+    invoices = tuple(
+        received_invoice(
+            number,
+            date(_YEAR, 2, 1),
+            supplier="Pedro Gestor Ejemplo",
+            tax_id=NATURAL_PERSON_PROFESSIONAL_NIF,
+            base=Decimal("300.00"),
+            retencion=Decimal("45.00"),
+            rate=Decimal("0.15"),
+            linked=(movement.transaction_id,),
+            bucket_id=BUCKET,
+        )
+        for number, movement in (("GES-A", fee), ("GES-B", other))
+    )
+    resolver = RetencionesAggregationSourceResolver(
+        ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
+        invoice_catalogue=invoice_catalogue_ports(
+            build_invoice_catalogue(invoices),
+            TransactionCatalogue.from_transactions((fee, other), authority=operation),
+        ),
+    )
+    context = CalculationSourceContext(
+        bucket_id=BUCKET,
+        modelo="111",
+        filing_year=_YEAR,
+        period=_Q1,
+        revision=published_snapshot("111", filing_year=_YEAR, period="1T").revision,
+        operation=operation,
+    )
+
+    refusal = resolver.unworkable_window_refusal(context)
+
+    assert isinstance(refusal, RetencionesWindowUnplacedError)
+    assert refusal.operation_next_step(OutputLanguage.ES) is None
+    findings = str((refusal.context or {})["findings"])
+    assert "GES-A" in findings
+    assert "GES-B" in findings
+
+
+def test_a_window_whose_retencion_is_placed_is_not_refused(operation: PinnedAuthorityOperation) -> None:
+    resolver, context, _movements = _professional_context(
+        _YEAR, irpf_category="actividad_economica", authority=operation
+    )
+
+    assert resolver.unworkable_window_refusal(context) is None

@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "La factura no indica cap import retingut.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "El proveïdor no és resident a Espanya; les retencions sobre pagaments a no residents es declaren a l'Impost sobre la Renda de no Residents.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "Amb aquest tractament d'IVA i aquest tipus de factura, la retenció no és una obligació teva com a pagador que reté (retenidor); la retenció d'una factura emesa per tu és un crèdit al teu favor.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "Has indicat una data d'exigibilitat sense l'identificador del fet que la determina; afegeix l'identificador o treu la data.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "Has indicat un identificador d'exigibilitat sense la seva data; afegeix la data o treu l'identificador.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "L'any de meritació de les dades de l'immoble del Model 180 no coincideix amb l'any de la retenció.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Només l'arrendament urbà porta dades de l'immoble del Model 180; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "Un arrendament urbà necessita les dades de l'immoble que declara el resum anual del Model 180.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Només els rendiments del treball, d'activitats professionals i els premis porten dades del perceptor del Model 190; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "Els rendiments del treball, d'activitats professionals i els premis necessiten les dades del perceptor que declara el resum anual del Model 190.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Només els rendiments del capital mobiliari porten dades de pagament pendent del Model 193; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "Has indicat una data de pagament sense l'identificador del pagament; afegeix l'identificador o treu la data.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "Has indicat un identificador de pagament sense la data del pagament; afegeix la data o treu l'identificador.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "source_jurisdiction %{source_jurisdiction} queda fora de l'àmbit de font que declara la revisió seleccionada del Model 210; l'art. 13 del TRLIRNR només admet rendes obtingudes en territori espanyol.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "L'operació entrant de font espanyola no té una classificació explícita de renda del Model 210; la projecció de l'IRNR mai no infereix un codi oficial de tipus de renda a partir de irpf_category.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "source_jurisdiction no està resolta (`None`) en una candidata entrant del Model 210; l'art. 13 del TRLIRNR només admet rendes de font espanyola en aquesta projecció de l'IRNR.",
@@ -10960,5 +10970,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3676ad20bd409be37b55f348b52e72535d0953bcdaa7c19587d4e9ae79608a6c"
+"source_sha256": "eaf3c22ec3220824b2db4b7320a891b5f7c9adad005e65e47bc34736f826c91f"
 }

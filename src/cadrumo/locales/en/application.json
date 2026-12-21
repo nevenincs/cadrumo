@@ -18,8 +18,7 @@
 "application.actividad_asset.served.handoff.unnamed_element": "an element with no name",
 "application.actividad_asset.served.opening_remedy": "Fill in “{field}” to work this out.",
 "application.aggregation.retenciones.window_empty": "There is no withholding to declare on Modelo %{modelo} for %{period}: no payment in the period that carried one is recorded. Record the received invoice and its payment. Nothing has been saved.",
-"application.aggregation.retenciones.window_empty_lease": "There is no withholding to declare on Modelo %{modelo} for %{period}: no rent payment in the period is recorded as bearing any. If you paid rent for business premises with withholding, record the received invoice and its payment. If you paid none, add %{answer} to “%{question}” in your profile. Nothing was saved.",
-"application.aggregation.retenciones.window_empty_work": "There is no withholding to declare on Modelo %{modelo} for %{period}: no payment in the period is recorded as bearing any. If you paid professionals or employees with withholding, record the received invoice and its payment. If you paid nothing subject to withholding, add %{answer} to “%{question}” in your profile. Nothing was saved.",
+"application.aggregation.retenciones.window_unplaced": "Modelo %{modelo} for %{period} cannot be calculated: its only withholdings are on records that do not say which box they belong in. %{findings} Put them right and calculate again. Nothing was saved.",
 "application.auth.acquisition_lock.errors.acquire_failed": "AEAT auth lock could not be acquired after stale-lock recovery.",
 "application.auth.acquisition_lock.errors.lock_held": "Another AEAT auth operation is already in progress for this profile. Do not start a second Cl@ve request; wait for the running process to finish or let the lock expire if that process crashed.",
 "application.auth.certificate.health.file_missing": "The configured certificate file (%{path}) does not exist. Restore the file or run 'cadrumo-runtime config auth configure --provider certificate --file PATH' with a valid path.",
@@ -525,10 +524,10 @@
 "application.iva_wallet.decision_reason.local_calculation_only": "The credit carried from the previous Modelo 303 comes only from your own calculation, because that return is not recorded as filed. To check, file or export this one, record the previous return as filed, or state in the IVA balance the amount it declared.",
 "application.iva_wallet.decision_reason.local_calculation_redeme_unstated": "The previous Modelo 303 is calculated but not filed, and whether you are in the monthly refund register (REDEME) is not stated, so it is not known whether its credit carries forward. State your REDEME inscription or record in the IVA balance what that return declared.",
 "application.iva_wallet.decision_reason.local_calculation_refund_undecided": "The previous Modelo 303 is calculated but not filed, and its period lets you ask for a refund instead of carrying the credit forward (LIVA art. 115). Record in the IVA balance what that return declared.",
-"application.iva_wallet.decision_reason.local_evidence_unreadable": "A previous Modelo 303 record exists, but it cannot be read as evidence of credit carried forward and no AEAT wallet observation is available.",
+"application.iva_wallet.decision_reason.local_evidence_unreadable": "A previous Modelo 303 record exists, but it cannot be read as evidence of credit carried forward and no AEAT wallet observation is available. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.local_recurrence_requires_override": "The AEAT wallet is unavailable; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.local_recurrence_zero": "The local Modelo 303 recurrence establishes a zero compensación to carry forward.",
-"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from earlier Modelo 303 periods: no reading of your AEAT wallet, no earlier return and no opening balance you recorded.",
+"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from earlier Modelo 303 periods: no reading of your AEAT wallet, no earlier return and no opening balance you recorded. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.stale_wallet_local_recurrence_requires_override": "The AEAT wallet observation is stale; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.stale_wallet_no_local_recurrence": "The AEAT wallet observation is stale and no alternative local recurrence is available.",
 "application.iva_wallet.decision_reason.taxpayer_override": "The express taxpayer override was selected; your separately recorded explanation states its basis.",
@@ -1079,6 +1078,8 @@
 "application.modelo.calc_diagnostic.withholding_invoice_partly_paid.what_to_do": "If you have already paid the rest, link that payment to the invoice and calculate again. If not, there is nothing to do: the rest is declared when you pay it.",
 "application.modelo.calc_diagnostic.withholding_period_attested_empty.what": "Your profile says you paid nothing subject to this withholding in this period, so the figures are zero.",
 "application.modelo.calc_diagnostic.withholding_period_attested_empty.what_to_do": "Do not file this return: none is due when nothing subject to withholding was paid. If you did pay something, remove the period from your profile, record the invoice and its payment, and calculate again.",
+"application.modelo.calc_diagnostic.withholding_period_unstated_empty.what": "No withholding is recorded in this period and your profile does not say you paid nothing subject to withholding, so the figures are zero. This declaration is calculated, but it cannot be checked, exported or recorded as filed until you say so.",
+"application.modelo.calc_diagnostic.withholding_period_unstated_empty.what_to_do": "If you paid nothing subject to withholding in the period, add the period to that profile question: no return is filed then. If you paid something, record the received invoice and its payment. Then calculate again.",
 "application.modelo.calc_diagnostic_fact.accrual_unavailable": "{element}: its depreciation charge could not be worked out, so it is not included.",
 "application.modelo.calc_diagnostic_fact.activity_undeclared": "{element}: its purchase has no type of activity and another of your assets is agricultural, so it counts as non-agricultural.",
 "application.modelo.calc_diagnostic_fact.advisory_imputation_period_ungrounded": "Box {box}: {amount} is held back because the period it belongs to is not confirmed. Activity income and expenses count when they accrue, and a withholding counts with its income (RIRPF art. 79), while your records date each entry by when it reached the bank, which is right only if you chose to declare when you are paid or pay (RIRPF art. 7.2; LIRPF art. 14.1.b).",
@@ -1223,6 +1224,7 @@
 "application.modelo.calc_diagnostic_fact.withholding_invoice_recipient_unknown": "Received invoice {invoice} from {counterparty} states a withholding of {amount}, but its NIF does not show whether the issuer pays IRPF or Impuesto sobre Sociedades. Check the invoice's NIF.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rent_rate_unrecognised": "Received invoice {invoice} from {counterparty} states a withholding of {amount} on rent that matches neither the general rent withholding rate nor the Ceuta/Melilla rate for its date. Check the invoice's base and withholding.",
 "application.modelo.calc_diagnostic_fact.withholding_period_attested_empty": "Modelo {modelo}, {start} to {end}: your profile says no payment was subject to withholding.",
+"application.modelo.calc_diagnostic_fact.withholding_period_unstated_empty": "Modelo {modelo}, {start} to {end}: no withholding is recorded, and “{field}” in your profile does not list this period.",
 "application.modelo.calc_diagnostic_words.household_leaf.apellidos_nombre": "surnames and name",
 "application.modelo.calc_diagnostic_words.household_leaf.birth_date": "date of birth",
 "application.modelo.calc_diagnostic_words.household_leaf.convivencia_mitad_periodo": "whether they lived with you at least half the year",
@@ -2804,5 +2806,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bb40afff954cb701136b9e3bfc7a55aebcb4d68967b3e0a5ab0e6c7a557744e9"
+"source_sha256": "5c2fc431d67bb2c3a47db6c82ca81bda4176fb8725f2b5211d094fa04bef46a8"
 }

@@ -689,7 +689,11 @@ _INVOICE_ROW_SENTENCES: Final = frozenset(
 
 
 _PROFILE_FACT_SENTENCES: Final = frozenset(
-    {CalculationNoteSentence.PROFILE_FACT_UNRECORDED, CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO}
+    {
+        CalculationNoteSentence.PROFILE_FACT_UNRECORDED,
+        CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO,
+        CalculationNoteSentence.WITHHOLDING_PERIOD_UNSTATED_EMPTY,
+    }
 )
 """The note sentences that name a profile fact the box waits on, so the line leads to the profile."""
 

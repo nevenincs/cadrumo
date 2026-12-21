@@ -32,7 +32,6 @@ from ....core.period import Period
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
-from ...operations.next_step import OperationOpenProfileFieldStepV1
 from ..errors import RetencionesWindowEmptyError
 from ..modelo_bindings_retenciones import RetencionesAggregationSourceResolver
 from ..preconditions import AggregationPreconditionCondition
@@ -376,26 +375,23 @@ def test_resolver_materialises_modelo_111_scheme_filtered_bindings_from_applicat
     }
 
 
-def test_resolver_empty_modelo_115_store_fails_before_silent_zero() -> None:
-    """A declaring M115 revision without per-perceptor evidence refuses zero materialisation."""
+def test_resolver_empty_modelo_115_store_materialises_an_unproven_zero() -> None:
+    """A declaring M115 revision without per-perceptor evidence calculates zero, held back until the profile says so."""
     snapshot = _authority_snapshot("115", 2026, "1T")
-    with pytest.raises(RetencionesWindowEmptyError) as exc_info:
-        _resolver(_InMemoryRetencionObservationRepository()).resolve(
-            _context_for(modelo="115", filing_year=2026, period="1T", revision=snapshot.revision),
-        )
+    resolution = _resolver(_InMemoryRetencionObservationRepository()).resolve(
+        _context_for(modelo="115", filing_year=2026, period="1T", revision=snapshot.revision),
+    )
 
-    assert exc_info.value.translated_message == "application.aggregation.retenciones.window_empty_lease"
-    context = exc_info.value.context or {}
-    assert context["modelo"] == "115"
-    door = exc_info.value.operation_next_step(OutputLanguage.ES)
-    assert isinstance(door, OperationOpenProfileFieldStepV1)
-    assert door.path == "withholding.modelo_115_no_relevant_payment_periods"
-    verdict = exc_info.value.terminal_precondition_verdict
-    assert verdict is not None
-    assert verdict.failed_condition_id == AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT.value
-    assert verdict.action is None
-    assert verdict.no_recovery_outcome is NoRecoveryOutcome.OPERATOR_DECISION
-    assert verdict.evidence[0].values["modelo"] == "115"
+    assert resolution.binding_values == {
+        _M115_PERCEPTOR_BINDING_ID: Decimal("0"),
+        _M115_BASE_BINDING_ID: Decimal("0"),
+        _M115_RETENCIONES_BINDING_ID: Decimal("0"),
+    }
+    assert resolution.provenance == ()
+    (note,) = resolution.diagnostics
+    assert note.reason == "withholding_period_unstated_empty"
+    assert note.fact is not None
+    assert dict(note.fact.values)["field"] == "withholding.modelo_115_no_relevant_payment_periods"
 
 
 def test_resolver_materialises_empty_modelo_115_only_for_exact_no_relevant_payment_attestation() -> None:
@@ -417,15 +413,15 @@ def test_resolver_materialises_empty_modelo_115_only_for_exact_no_relevant_payme
     }
     assert len(resolution.diagnostics) == 1
     assert "explicit no-relevant-payment attestation" in resolution.diagnostics[0].message
-    with pytest.raises(RetencionesWindowEmptyError):
-        resolver.resolve(
-            _context_for(
-                modelo="115",
-                filing_year=2026,
-                period="2T",
-                revision=_authority_snapshot("115", 2026, "2T").revision,
-            ),
-        )
+    other_quarter = resolver.resolve(
+        _context_for(
+            modelo="115",
+            filing_year=2026,
+            period="2T",
+            revision=_authority_snapshot("115", 2026, "2T").revision,
+        ),
+    )
+    assert [note.reason for note in other_quarter.diagnostics] == ["withholding_period_unstated_empty"]
 
 
 def test_resolver_empty_store_fails_before_silent_zero() -> None:

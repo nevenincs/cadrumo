@@ -132,6 +132,10 @@ class RuntimeTransportServer(RuntimeConnectionHandling):
         try:
             with startup_phase(LOGGER, "listener_listen"):
                 self.listener.listen()
+            if self.profiles is not None:
+                # Owning the endpoint is what proves an earlier boot's workers are gone; no connection is accepted yet.
+                with startup_phase(LOGGER, "earlier_boot_operation_settlement"):
+                    self.profiles.settle_earlier_boot_operations()
             workers = ThreadPoolExecutor(max_workers=32, thread_name_prefix="cadrumo-ipc")
             try:
                 # Serving always ends by setting stop, which also ends this thread.
