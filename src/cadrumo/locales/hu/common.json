@@ -5627,7 +5627,7 @@
 "mcp.notice.field_required": "ez a mező kötelező",
 "mcp.notice.field_unknown": "a kérésnek nincs ilyen mezője",
 "mcp.notice.formulas_detail": "A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``, ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period`` értékekkel olvasd",
-"mcp.notice.idempotency_key_spent": "Ezt az idempotency_key-t már felhasználták a(z) {operation_id} műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a rekordja, még akkor is, ha azóta megváltozott az, amiért elutasította. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
+"mcp.notice.idempotency_key_spent": "Ezt az idempotency_key-t már felhasználták a(z) {operation_id} műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
 "mcp.notice.key_profile_note": "Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz tartozik, amely ki van töltve.",
 "mcp.notice.keychain_remedy": "Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen be az asztalon, és onnan, az asztali bejelentkezésből futtassa a Cadrumót és ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.modelo_not_in_support": "a(z) %{modelo} modell nincs a képességmátrixban",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8895a090e7d5a08db31fde754c73ef8c9e729c2a2251ca5477e21b617c4930eb"
+"source_sha256": "f4189ab50c97af48b209273e8b5c179a439be2d0996d1ac382677fd6c0b403c5"
 }

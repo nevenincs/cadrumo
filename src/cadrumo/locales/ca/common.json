@@ -5627,7 +5627,7 @@
 "mcp.notice.field_required": "aquest camp és obligatori",
 "mcp.notice.field_unknown": "la sol·licitud no té aquest camp",
 "mcp.notice.formulas_detail": "Les files són resums sense l'expressió: llegeix-la amb ``query=casilla``, ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``",
-"mcp.notice.idempotency_key_spent": "Aquesta idempotency_key ja s'ha utilitzat en l'operació {operation_id}, així que ara no s'ha executat res: el resultat és el registre d'aquesta operació, encara que hagi canviat allò que la va rebutjar. Per executar-la de nou, envia una idempotency_key nova.",
+"mcp.notice.idempotency_key_spent": "Aquesta idempotency_key ja s'ha utilitzat en l'operació {operation_id}, així que ara no s'ha executat res: el resultat és el registre d'aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per executar-la de nou, envia una idempotency_key nova.",
 "mcp.notice.key_profile_note": "Omet-lo: la clau d'aquesta sessió pertany a un sol perfil, que ja està emplenat.",
 "mcp.notice.keychain_remedy": "Aquest servidor s'executa en un inici de sessió de Windows sense credencials, així que no pot usar el magatzem protegit de credencials i no es pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la sessió a l'escriptori i que executi Cadrumo i aquest agent des d'aquest inici de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.modelo_not_in_support": "el model %{modelo} no és a la matriu de capacitats",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "025183f1f567d6752ee6de372fddf6ddb50421dd196a94d2b62369279435db0b"
+"source_sha256": "3676ad20bd409be37b55f348b52e72535d0953bcdaa7c19587d4e9ae79608a6c"
 }

@@ -7468,8 +7468,8 @@ mcp:
     formulas_detail: 'Rows are summaries without the expression: read it with query=casilla,
       casilla=<target_casilla_id> and the same modelo, filing_year and period'
     idempotency_key_spent: 'This idempotency_key was already spent on operation {operation_id},
-      so nothing ran now: the result is that operation''s record, even if what it
-      refused on has changed since. To run it again, send a new idempotency_key.'
+      so nothing ran now: the result is that operation''s record, even if something
+      has changed since. To run it again, send a new idempotency_key.'
     key_profile_note: 'Leave it out: this session''s key belongs to one profile, which
       is filled in.'
     keychain_remedy: This server runs in a Windows logon without credentials, so it

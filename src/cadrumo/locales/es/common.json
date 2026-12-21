@@ -5627,7 +5627,7 @@
 "mcp.notice.field_required": "este campo es obligatorio",
 "mcp.notice.field_unknown": "la solicitud no tiene ese campo",
 "mcp.notice.formulas_detail": "Las filas son resúmenes sin la expresión: léela con ``query=casilla``, ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``",
-"mcp.notice.idempotency_key_spent": "Esta idempotency_key ya se usó en la operación {operation_id}, así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación, aunque haya cambiado lo que la rechazó. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
+"mcp.notice.idempotency_key_spent": "Esta idempotency_key ya se usó en la operación {operation_id}, así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación, aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
 "mcp.notice.key_profile_note": "Omítelo: la clave de esta sesión pertenece a un solo perfil, que ya está rellenado.",
 "mcp.notice.keychain_remedy": "Este servidor se ejecuta en un inicio de sesión de Windows sin credenciales, así que no puede usar el almacén protegido de credenciales y no se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie sesión en el escritorio y que ejecute Cadrumo y este agente desde ese inicio de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.modelo_not_in_support": "el modelo %{modelo} no está en la matriz de capacidades",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "02b9bf163a4e265ac2490b8148e873ac0b844cacd9d3d3ea36904249695c06f0"
+"source_sha256": "98ff3d7c2d0d89fb632da6ab85d23f1c15f80e33ab52bb53c9ed420e85caba79"
 }

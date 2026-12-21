@@ -7634,8 +7634,8 @@ mcp:
       ``period``'
     idempotency_key_spent: 'Aquesta idempotency_key ja s''ha utilitzat en l''operació
       {operation_id}, així que ara no s''ha executat res: el resultat és el registre
-      d''aquesta operació, encara que hagi canviat allò que la va rebutjar. Per executar-la
-      de nou, envia una idempotency_key nova.'
+      d''aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per
+      executar-la de nou, envia una idempotency_key nova.'
     key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
       que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
