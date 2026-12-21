@@ -70,24 +70,6 @@ def test_each_amount_fault_says_its_own_cause_and_names_the_field(text: str, cau
     assert "ledger add taxable_base " in entry["msg"]
 
 
-def test_a_cuota_without_its_rate_is_refused_naming_iva_rate() -> None:
-    with pytest.raises(ValidationError, match=r"iva_amount 2\.1 is stated without iva_rate"):
-        _request(amount="12.10", taxable_base="10.00", iva_amount="2.10")
-
-    assert _request(amount="12.10", taxable_base="10.00", iva_amount="2.10", iva_rate="0.21").iva_rate == "0.21"
-    # A zero cuota needs no rate: nothing was charged.
-    assert _request(amount="10.00", taxable_base="10.00", iva_amount="0").iva_amount == "0"
-
-
-@pytest.mark.parametrize("base", ["15.00", "-15.00"])
-def test_a_base_larger_than_the_money_moved_needs_its_cuota_or_withholding(base: str) -> None:
-    with pytest.raises(ValidationError, match=f"taxable_base {base[:-3]} is larger than amount 10"):
-        _request(taxable_base=base)
-
-    assert _request(taxable_base="8.00").taxable_base == "8"
-    assert _request(taxable_base=base, iva_amount="0", iva_rate="0").iva_amount == "0"
-
-
 @pytest.mark.parametrize("field", ["iva_rate", "business_pct"])
 @pytest.mark.parametrize("fraction", ["0.333", "0.052", "0.075", "0.0175", "0.005"])
 def test_a_share_or_a_rate_keeps_the_fraction_digits_it_has(field: str, fraction: str) -> None:

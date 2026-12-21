@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -55,15 +54,6 @@ _ADD_CENTS_REFUSAL = (
 _ADD_NEGATIVE_AMOUNT_REFUSAL = (
     "ledger add amount must be a non-negative magnitude; "
     "set the flow with direction (OUTGOING / INCOMING / INTERNAL_TRANSFER), not a negative amount"
-)
-_ADD_CUOTA_WITHOUT_RATE_REFUSAL = (
-    "ledger add iva_amount {iva_amount} is stated without iva_rate: state the rate the cuota was charged at, "
-    "as a fraction such as 0.21"
-)
-_ADD_BASE_WITHOUT_CUOTA_REFUSAL = (
-    "ledger add taxable_base {taxable_base} is larger than amount {amount} and neither iva_amount nor "
-    "irpf_category is stated, so the movement does not add up: state iva_amount (0 when no IVA was "
-    "charged) and iva_rate, the irpf_category of a withholding, or correct taxable_base"
 )
 _AddDateText = Annotated[str, Field(min_length=1, max_length=16)]
 _AddOptionalDateText = _AddDateText | None
@@ -355,29 +345,6 @@ class LedgerAddRequest(BaseModel):
             negative_refusal=_ADD_NEGATIVE_AMOUNT_REFUSAL if is_amount else None,
             fraction_refusal=None if cents is None else _ADD_CENTS_REFUSAL,
         )
-
-    @model_validator(mode="after")
-    def _tax_figures_add_up(self) -> LedgerAddRequest:
-        """Refuse tax figures that cannot describe the movement, naming the field that settles it.
-
-        A cuota says nothing without the rate it was charged at, and a base larger
-        than the money that moved needs the cuota or the withholding that explains
-        it; the row's own rule then checks base, cuota and recargo against the
-        amount. A personal row states no tax figure at all, and its own refusal
-        says so.
-        """
-        if self.business_classification == BusinessClassification.PERSONAL.value:
-            return self
-        if self.iva_amount is not None and self.iva_rate is None and Decimal(self.iva_amount) != 0:
-            raise ValueError(_ADD_CUOTA_WITHOUT_RATE_REFUSAL.format(iva_amount=self.iva_amount))
-        if (
-            self.taxable_base is not None
-            and self.iva_amount is None
-            and self.irpf_category is None
-            and abs(Decimal(self.taxable_base)) > Decimal(self.amount)
-        ):
-            raise ValueError(_ADD_BASE_WITHOUT_CUOTA_REFUSAL.format(taxable_base=self.taxable_base, amount=self.amount))
-        return self
 
 
 class LedgerAddOperationResult(BaseModel):
