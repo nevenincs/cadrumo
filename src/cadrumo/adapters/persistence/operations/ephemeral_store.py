@@ -39,6 +39,7 @@ from ....application.operations.persistence.journal import (
     OperationObservationUnknownOperationError,
     OperationPersistedSnapshot,
     OperationRecoveryInventoryDelta,
+    OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
     OperationSecureReferenceStore,
     serialize_operation_operand,
@@ -141,6 +142,11 @@ class EphemeralOperationStore(
         # Nothing ephemeral is ever recovered, so no record is present to classify.
         del known
         return OperationRecoveryInventoryDelta(present=frozenset(), entries=())
+
+    @override
+    async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        # Nothing ephemeral is ever recovered, so nothing here is unsettled to a later process.
+        return ()
 
     @override
     async def resolve_idempotency(self, claim: OperationIdempotencyClaim) -> OperationId | None:

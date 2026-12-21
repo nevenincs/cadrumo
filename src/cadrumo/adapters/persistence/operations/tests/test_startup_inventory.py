@@ -165,9 +165,11 @@ def test_inventory_pages_include_terminal_and_refused_entries_without_changing_f
             execution_timeout=timedelta(minutes=1),
             cleanup_timeout=timedelta(minutes=1),
         )
-        everything = await services.recovery_inventory()
-        assert everything.present == frozenset(ids)
-        assert everything.entries == (*first.entries, *second.entries)
+        unsettled = await services.recovery_inventory()
+        assert unsettled == (first.entries[0], *second.entries), "the settled record is not a recovery concern"
+        assert {
+            operation_id: _journal_path(tmp_path, operation_id).read_bytes() for operation_id in ids
+        } == original_bytes
 
     asyncio.run(exercise())
 
@@ -434,3 +436,169 @@ def test_a_terminal_record_settled_under_a_retired_code_reads_as_settled_history
     assert receipt is not None
     assert receipt.failure_error_code == RETIRED_ERROR_CODE_SUCCESSORS[retired]
     assert path.read_text(encoding="utf-8") == raw, "the recorded history stays as it was written"
+
+
+def _unsettled_names(root: Path) -> set[str]:
+    """The records the journal's unsettled index names, and whether it witnesses completeness."""
+    index = root / "operation-journals" / "unsettled-operations"
+    return {path.name for path in index.iterdir()} if index.is_dir() else set()
+
+
+def _corrupt(root: Path, operation_id: str) -> None:
+    path = _journal_path(root, operation_id)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["history"] = []
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def _counting_reads(journal: OperationJournalRepository, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record every journal record whose text the repository reads from now on."""
+    repository = journal._repository
+    real_read = repository._read_payload
+    read: list[str] = []
+
+    def counting_read(operation_id: str) -> str:
+        read.append(operation_id)
+        return real_read(operation_id)
+
+    monkeypatch.setattr(repository, "_read_payload", counting_read)
+    return read
+
+
+def test_the_unsettled_inventory_reads_no_settled_record_once_its_index_is_built(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A long history costs its first inventory once; afterwards only work under way is read."""
+    settled_id, running_id = "0" * 64, "1" * 64
+    asyncio.run(_create(tmp_path, settled_id, terminal=True))
+    clones = tuple(f"{index:064x}" for index in range(2, 200))
+    _clone_terminal(tmp_path, settled_id, clones)
+    asyncio.run(_create(tmp_path, running_id))
+    # The history as an installation without the index left it.
+    for name in _unsettled_names(tmp_path):
+        (tmp_path / "operation-journals" / "unsettled-operations" / name).unlink()
+    journal = OperationJournalRepository(storage_root=tmp_path)
+    read = _counting_reads(journal, monkeypatch)
+
+    first = asyncio.run(journal.unsettled_inventory())
+
+    assert sorted(read) == sorted((settled_id, running_id, *clones)), "no index vouches yet: every record is read"
+    assert [(entry.operation_id, entry.disposition) for entry in first] == [
+        (running_id, OperationRecoveryInventoryDisposition.NONTERMINAL)
+    ]
+    assert _unsettled_names(tmp_path) == {f"{running_id}.json", "complete"}
+
+    read.clear()
+    again = asyncio.run(journal.unsettled_inventory())
+
+    assert again == first
+    assert read == [running_id]
+    full = asyncio.run(journal.inventory_delta(known=frozenset()))
+    assert again == tuple(
+        entry for entry in full.entries if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
+    ), "the indexed inventory names exactly what a read of every record finds unsettled"
+
+
+def test_a_created_record_is_named_unsettled_until_its_settlement(tmp_path: Path) -> None:
+    """Create and settlement keep the index, so no later inventory scans for either."""
+    running_id, settled_id, later_id = "a" * 64, "b" * 64, "c" * 64
+
+    async def exercise() -> None:
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        assert await journal.unsettled_inventory() == ()
+        await _create(tmp_path, running_id)
+        assert [entry.operation_id for entry in await journal.unsettled_inventory()] == [running_id]
+        assert _unsettled_names(tmp_path) == {f"{running_id}.json", "complete"}
+        await _create(tmp_path, settled_id, terminal=True)
+        assert _unsettled_names(tmp_path) == {f"{running_id}.json", "complete"}
+        await _create(tmp_path, later_id)
+        assert [entry.operation_id for entry in await journal.unsettled_inventory()] == [running_id, later_id]
+
+    asyncio.run(exercise())
+
+
+def test_a_name_that_outlived_its_reason_is_dropped_and_changes_nothing(tmp_path: Path) -> None:
+    """A crash between a name and its record, or between a settlement and its name's removal, leaves only a name."""
+    running_id, settled_id, absent_id = "a" * 64, "b" * 64, "c" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, running_id)
+        await _create(tmp_path, settled_id, terminal=True)
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        assert [entry.operation_id for entry in await journal.unsettled_inventory()] == [running_id]
+        index = tmp_path / "operation-journals" / "unsettled-operations"
+        name = (index / f"{running_id}.json").read_bytes()
+        (index / f"{settled_id}.json").write_bytes(name)
+        (index / f"{absent_id}.json").write_bytes(name)
+
+        assert [entry.operation_id for entry in await journal.unsettled_inventory()] == [running_id]
+        assert _unsettled_names(tmp_path) == {f"{running_id}.json", "complete"}
+
+    asyncio.run(exercise())
+
+
+def test_an_unreadable_unsettled_record_is_refused_by_every_inventory(tmp_path: Path) -> None:
+    """Only a record known to be settled is passed over; this one is read, and refused, each time."""
+    running_id, damaged_id = "a" * 64, "b" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, running_id)
+        await _create(tmp_path, damaged_id)
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        _corrupt(tmp_path, damaged_id)
+        expected = [
+            (running_id, OperationRecoveryInventoryDisposition.NONTERMINAL),
+            (damaged_id, OperationRecoveryInventoryDisposition.REFUSED),
+        ]
+        for _ in range(2):
+            entries = await journal.unsettled_inventory()
+            assert [(entry.operation_id, entry.disposition) for entry in entries] == expected
+        assert f"{damaged_id}.json" in _unsettled_names(tmp_path)
+
+    asyncio.run(exercise())
+
+
+def test_no_index_is_witnessed_while_a_record_cannot_be_read(tmp_path: Path) -> None:
+    """A history never fully read vouches for nothing: each inventory reads it all again and refuses the same way."""
+    settled_id, damaged_id = "a" * 64, "b" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, settled_id, terminal=True)
+        await _create(tmp_path, damaged_id, terminal=True)
+        _corrupt(tmp_path, damaged_id)
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        for _ in range(2):
+            entries = await journal.unsettled_inventory()
+            assert [(entry.operation_id, entry.disposition) for entry in entries] == [
+                (damaged_id, OperationRecoveryInventoryDisposition.REFUSED)
+            ]
+            assert "complete" not in _unsettled_names(tmp_path)
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("foreign", ("note.txt", "not-an-operation.json"))
+def test_an_index_holding_anything_but_names_is_rebuilt_from_the_records(tmp_path: Path, foreign: str) -> None:
+    running_id, unnamed_id = "a" * 64, "b" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, running_id)
+        await _create(tmp_path, unnamed_id)
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        await journal.unsettled_inventory()
+        index = tmp_path / "operation-journals" / "unsettled-operations"
+        (index / f"{unnamed_id}.json").unlink()
+        (index / foreign).write_text("{}", encoding="utf-8")
+
+        entries = await journal.unsettled_inventory()
+
+        assert [entry.operation_id for entry in entries] == [running_id, unnamed_id]
+        assert _unsettled_names(tmp_path) == {f"{running_id}.json", f"{unnamed_id}.json", "complete"}
+
+    asyncio.run(exercise())
+
+
+def test_the_unsettled_inventory_of_an_absent_journal_is_empty_and_creates_nothing(tmp_path: Path) -> None:
+    absent = OperationJournalRepository(storage_root=tmp_path / "absent")
+    assert asyncio.run(absent.unsettled_inventory()) == ()
+    assert not (tmp_path / "absent").exists()
