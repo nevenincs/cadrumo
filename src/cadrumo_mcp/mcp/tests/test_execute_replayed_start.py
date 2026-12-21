@@ -37,8 +37,9 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from ..protocol_contract import UNKNOWN_OUTCOME_MEMBER
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
-from .notices import profile_view_storing_no_language
+from .notices import default_notice, profile_view_storing_no_language
 from .session import connected_server_and_client_session
 from .test_result_page_tool import ObservedClient, auth_registry, observed_operation_id
 
@@ -93,14 +94,15 @@ class _ReplayedLease(ObservedClient):
         return profile_view_storing_no_language(page_kinds)
 
 
-async def _execute(lease: _ReplayedLease) -> tuple[bool, dict[str, Any]]:
+async def _execute(lease: _ReplayedLease, *, keyed: bool = True) -> tuple[bool, dict[str, Any]]:
     adapter = RuntimeMcpAdapter(profile_id=lease.profile_id, client=cast(FrontendClient, lease))
-    arguments = {
+    arguments: dict[str, Any] = {
         "definition_id": AUTH_READ_OPERATION_DEFINITION_ID,
         "payload": {"kind": "status"},
-        "idempotency_key": "replayed-key",
         "wait_seconds": 5,
     }
+    if keyed:
+        arguments["idempotency_key"] = "replayed-key"
     try:
         async with connected_server_and_client_session(build_server(adapter)) as sdk:
             called = await sdk.call_tool("execute", arguments)
@@ -123,6 +125,17 @@ async def test_a_replayed_submission_of_a_settled_operation_reads_its_result_and
     assert executed["completion"]["operation_outcome"] == "succeeded"
     assert UNKNOWN_OUTCOME_MEMBER not in executed
     assert len(lease.starts) <= 1
+    assert executed["replayed"] == default_notice(McpNotice.IDEMPOTENCY_KEY_SPENT, operation_id=observed_operation_id())
+
+
+@pytest.mark.anyio
+async def test_an_operation_started_before_under_no_key_is_not_called_a_spent_key() -> None:
+    lease = _ReplayedLease(uuid4())
+
+    _, executed = await _execute(lease, keyed=False)
+
+    assert executed["start"] == {"outcome": "already_started", "lifecycle": "terminal"}
+    assert "replayed" not in executed
 
 
 @pytest.mark.anyio
@@ -135,3 +148,4 @@ async def test_a_start_refused_for_an_operation_still_created_stays_unresolved()
     assert executed["start"]["outcome"] == "unresolved"
     assert "completion" not in executed
     assert UNKNOWN_OUTCOME_MEMBER in executed
+    assert "replayed" not in executed

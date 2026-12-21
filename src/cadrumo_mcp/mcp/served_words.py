@@ -46,6 +46,7 @@ class McpNotice(StrEnum):
     SUBJECT_REF_MISMATCH = "subject_ref_mismatch"
     TYPED_INPUT_SUBJECT_REQUIRED = "typed_input_subject_required"
     TYPED_INPUT_IDEMPOTENCY_REFUSED = "typed_input_idempotency_refused"
+    IDEMPOTENCY_KEY_SPENT = "idempotency_key_spent"
     SUBJECT_PROFILE = "subject_profile"
     SUBJECT_FIXED = "subject_fixed"
     SUBJECT_PAYLOAD_FIELD = "subject_payload_field"
