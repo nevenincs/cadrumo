@@ -14,6 +14,7 @@ take are the ones the link suggestion and the link writer use; this module adds 
 from __future__ import annotations
 
 import re
+from bisect import bisect_left, bisect_right
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -138,6 +139,10 @@ def _movement_id(pair: PaymentPair) -> str:
     return pair.transaction.transaction_id
 
 
+def _movement_amount(transaction: Transaction) -> Decimal:
+    return transaction.raw.amount
+
+
 def _invoice_id(pair: PaymentPair) -> str:
     return pair.invoice.invoice_id
 
@@ -168,19 +173,27 @@ def _candidate_pairs(
 ) -> list[PaymentPair]:
     """Return every settling pair of an open movement and an unmatched invoice, best rank first.
 
-    Each invoice is weighed only against the open movements of its flow and currency, and what it
-    settles for is read once, when it has any such movement.
+    Each invoice is weighed only against the open movements of its flow and currency whose amount
+    lies within the match tolerance of what it settles for, found by amount in the flow's movements
+    sorted by amount, and what it settles for is read once, when it has any such movement.
     """
     by_flow: dict[tuple[TransactionDirection, str], list[Transaction]] = {}
     for transaction in _open_movements(transactions, taken):
         by_flow.setdefault((transaction.direction, transaction.raw.currency), []).append(transaction)
+    for movements in by_flow.values():
+        movements.sort(key=_movement_amount)
     pairs: list[PaymentPair] = []
     for invoice in _unmatched_invoices(invoices, taken):
         movements = by_flow.get((invoice_settling_direction(invoice.kind), invoice.currency))
         if movements is None:
             continue
         settlement = invoice_settlement(invoice, authority=authority)
-        pairs.extend(pair for transaction in movements if (pair := _pair(transaction, invoice, settlement)) is not None)
+        within = movements[
+            bisect_left(movements, settlement - INVOICE_MATCH_TOLERANCE, key=_movement_amount) : bisect_right(
+                movements, settlement + INVOICE_MATCH_TOLERANCE, key=_movement_amount
+            )
+        ]
+        pairs.extend(pair for transaction in within if (pair := _pair(transaction, invoice, settlement)) is not None)
     pairs.sort(key=lambda pair: (pair.rank, _invoice_id(pair), _movement_id(pair)))
     return pairs
 

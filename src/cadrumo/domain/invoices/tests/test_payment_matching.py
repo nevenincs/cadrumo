@@ -81,6 +81,21 @@ def test_a_candidate_settles_the_total_less_its_retencion_on_the_invoices_flow_a
     }
     pairs = {name for name, row in rows.items() if suggest_payments([row], [withheld], authority=_pinned_operation())}
     assert pairs == {"paid", "cent", "under"}
+    # Weighed together in one flow: the exact amount wins alone; without it the two rows a cent away
+    # tie; without those, nothing a cent and more away or on another flow or currency settles it.
+    names = movement_names(*rows.values())
+
+    def suggested(*left_out: str) -> set[str]:
+        kept = [row for name, row in rows.items() if name not in left_out]
+        return {
+            names[pair.transaction.transaction_id]
+            for one in suggest_payments(kept, [withheld], authority=_pinned_operation())
+            for pair in (one.pair, *one.ties)
+        }
+
+    assert suggested() == {"paid"}
+    assert suggested("paid") == {"cent", "under"}
+    assert suggested("paid", "cent", "under") == set()
 
 
 def test_the_link_tolerance_is_the_one_the_link_suggestion_uses() -> None:
