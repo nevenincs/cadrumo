@@ -278,6 +278,8 @@ class TestEnrolledCommandDeterminism:
                 result = service.add(
                     bucket_id=profile.bucket_id,
                     source_path=Path("receipt.pdf"),
+                    # As the CLI leaf does: the invoking directory reads the relative path.
+                    source_directory=Path.cwd(),
                     supplier="Acme S.L.",
                     invoice_number="INV-001",
                 )
