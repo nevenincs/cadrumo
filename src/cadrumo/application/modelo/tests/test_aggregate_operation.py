@@ -28,6 +28,7 @@ from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.retenciones_bindings import resolve_retenciones_aggregation_binding_values
+from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.calculations.registry.withholding_bindings import WithholdingObservation
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -1033,11 +1034,20 @@ def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_o
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """The refusal writes nothing, so it asks for no commit and keeps its own reason."""
+    """The refusal writes nothing, so it asks for no commit and keeps its own reason.
+
+    Which family serves a modelo is a registry answer about the modelo alone, so
+    the refusal opens no profile store, and the only edition it reads is the one
+    whose grade names the calculation that answers the modelo instead.
+    """
     events = RecordingEvents()
     operands = _Operands()
-    ports = _ports(authority=authority_operation)
-    executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
+    executor = ModeloAggregateExecutor(
+        cast(
+            ModeloAggregateOperationPortsFactory,
+            cast(object, lambda **_kw: pytest.fail("an unsupported modelo opened profile ports")),
+        )
+    )
     context = _executor_context(events, operands, authority_operation=authority_operation)
     context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))
     monkeypatch.setattr(
@@ -1045,12 +1055,21 @@ def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_o
         lambda: str(_PROFILE),
     )
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+    decoded: list[str] = []
+    load_revision = PinnedAuthorityOperation.revision
+
+    def counting_revision(self: PinnedAuthorityOperation, modelo_id: str, revision_id: str) -> ModeloRevision:
+        decoded.append(str(modelo_id))
+        return load_revision(self, modelo_id, revision_id)
+
+    monkeypatch.setattr(PinnedAuthorityOperation, "revision", counting_revision)
 
     refused = asyncio.run(executor.execute(_request(command=_command(modelo="303")), context))
 
     assert isinstance(refused, OperationRefusalEvidence)
     assert refused.refusal_code == MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE
     assert events.effects == [OperationEffect.NONE]
+    assert len(decoded) <= 1
     (summary,) = operands.values
     assert isinstance(summary, ModeloAggregateReport)
     assert summary.projection.answered_by_operation == "modelo.work.calculate"

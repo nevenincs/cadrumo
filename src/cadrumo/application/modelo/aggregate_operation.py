@@ -282,6 +282,9 @@ class ModeloAggregateExecutor:
             authority=operation
         ):
             raise LedgerPaymentWithholdingEvidenceError("ledger_payment_withholding_wrong_modelo")
+        # The family is a registry answer about the modelo alone, so a modelo no
+        # family serves is refused before any profile store is opened or read.
+        provider = provider_for_modelo(payload.command.modelo, operation=operation)
         ports = _profile_ports(self._factory, profile_id=profile_id)
         with validating_governed_facts(operation):
             command = payload.command.to_domain()
@@ -296,7 +299,6 @@ class ModeloAggregateExecutor:
             calculation_rows = self._calculation_rows(command, ports, profile_id, operation)
             if calculation_rows is not None:
                 command = command.model_copy(update={"retencion_observations": calculation_rows.retenciones or ()})
-            provider = provider_for_modelo(command.modelo, operation=operation)
             preflight_result = aggregate_per_modelo(command, operation=operation)
         if preflight_result.provider is not provider:
             raise InternalInvariantError(
