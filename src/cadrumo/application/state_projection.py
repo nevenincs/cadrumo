@@ -121,6 +121,7 @@ if TYPE_CHECKING:
     from ..domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
     from ..domain.user_profile.values import UserProfileRecord
     from .auth.certificate_secret_backend import CertificateSecretBackendFactory
+    from .ledger.preflight_memo import HeldLedgerPreflight
 
 _log = get_logger(__name__)
 
@@ -417,6 +418,7 @@ def _build_modelo_ledger_stage(
     usage_ratio_profile_loader: UsageRatioProfileLoader,
     invoice_reader_for: StateProjectionInvoiceReaderFactory,
     operation: PinnedAuthorityOperation,
+    held: HeldLedgerPreflight | None = None,
 ) -> _ModeloReadinessLedgerStage:
     """Evaluate ledger preflight only when the registry declares it."""
     if snapshot is None or not _snapshot_requires_ledger_preflight(snapshot):
@@ -427,6 +429,7 @@ def _build_modelo_ledger_stage(
         usage_ratio_profile_loader=usage_ratio_profile_loader,
         invoice_reader=invoice_reader_for(bucket_id=bucket_id),
         operation=operation,
+        held=held,
     )
     return _ModeloReadinessLedgerStage(
         required=True,
@@ -461,6 +464,7 @@ def _evaluate_modelo_readiness(
         period=period,
         usage_ratio_profile_loader=read_ports.usage_ratio_profile_loader,
         invoice_reader_for=read_ports.invoice_reader_for,
+        held=read_ports.ledger_preflight,
         operation=operation,
     )
     missing_bindings = (

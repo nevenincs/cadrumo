@@ -20,6 +20,7 @@ from .invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from .ledger.usage_ratio_repository import UsageRatioProfileLoader
 
 if TYPE_CHECKING:
+    from .ledger.preflight_memo import HeldLedgerPreflight
     from .modelo.calculation_action_ports import CalculationActionPortsFactory
 
 
@@ -91,6 +92,8 @@ class StateProjectionReadPorts:
     #: source, so readiness reads it exactly as calculation does.
     invoice_reader_for: StateProjectionInvoiceReaderFactory
     calculation_ports_for: CalculationActionPortsFactory | None = None
+    #: The session's kept ledger preflight reports, when the projection is served to one.
+    ledger_preflight: HeldLedgerPreflight | None = None
 
 
 __all__ = [

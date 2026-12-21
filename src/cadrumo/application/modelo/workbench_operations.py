@@ -25,7 +25,7 @@ import asyncio
 import logging
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import perf_counter
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
@@ -435,6 +435,17 @@ class _FormRead:
     operation: PinnedAuthorityOperation
     held: WorkbenchCaptureMemory | None
 
+    def ports(self, bucket_id: str) -> ModeloWorkbenchReadPorts:
+        """The form's ports, its ledger preflight kept in the session memo under the store's epoch."""
+        ports = self.ports_factory(bucket_id, self.operation)
+        held, ledger, epoch_of = self.held, ports.ledger, ports.store_epoch
+        if held is None or ledger is None or epoch_of is None:
+            return ports
+        from ..ledger.preflight_memo import HeldLedgerPreflight
+
+        preflight = HeldLedgerPreflight(reports=held.ledger_preflight, store_epoch=epoch_of)
+        return replace(ports, ledger=replace(ledger, preflight=preflight))
+
     def keyed(
         self,
         bucket_id: str,
@@ -473,7 +484,7 @@ class _FormRead:
     def read(self) -> ModeloWorkbenchFormProjectionV1:
         """Serve the form, from the session memo when nothing it is read from changed."""
         bucket_id = _bucket_id(self.payload.profile_id)
-        ports = self.ports_factory(bucket_id, self.operation)
+        ports = self.ports(bucket_id)
         contracts = self.contracts()
         epoch_of = ports.store_epoch
         held = self.held
@@ -521,7 +532,7 @@ class _FormRead:
         if not memo.yield_to_requests(unless=lambda: False, quiet_for=_REFRESH_START_QUIET_SECONDS):
             return None
         bucket_id = _bucket_id(self.payload.profile_id)
-        ports = self.ports_factory(bucket_id, self.operation)
+        ports = self.ports(bucket_id)
         epoch_of = ports.store_epoch
         if epoch_of is None:
             return None

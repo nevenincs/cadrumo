@@ -100,6 +100,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.invoices.models import Invoice
     from ..ledger.preflight import LedgerPreflightIssue
+    from ..ledger.preflight_memo import HeldLedgerPreflight
     from ..live.borrador_100 import Borrador100SnapshotRepository
 
 _apply_iva_compensation_decision_binding = apply_iva_compensation_decision_binding
@@ -646,6 +647,7 @@ def _ledger_blocking_issues(
     usage_ratio_profile_loader: UsageRatioProfileLoader,
     operation: PinnedAuthorityOperation,
     profile_values: Mapping[str, str],
+    held: HeldLedgerPreflight | None = None,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Every ledger-readiness issue that holds this revision's calculation, in the order readiness reports them."""
     ledger_preflight_sources = frozenset(
@@ -665,6 +667,7 @@ def _ledger_blocking_issues(
         usage_ratio_profile_loader=usage_ratio_profile_loader,
         invoice_reader=invoice_reader,
         operation=operation,
+        held=held,
     )
     return issues_owed_to_return(
         _blocking_issues(report.issues, ledger_preflight_sources),
@@ -684,6 +687,7 @@ def ledger_preflight_hold(
     operation: PinnedAuthorityOperation,
     profile_values: Mapping[str, str],
     language: OutputLanguage,
+    held: HeldLedgerPreflight | None = None,
 ) -> LedgerPreflightHold | None:
     """The ledger issue that holds this revision's calculation, or ``None`` when its ledger is ready.
 
@@ -701,6 +705,7 @@ def ledger_preflight_hold(
         usage_ratio_profile_loader=usage_ratio_profile_loader,
         operation=operation,
         profile_values=profile_values,
+        held=held,
     )
     if not issues:
         return None

@@ -43,6 +43,8 @@ from time import monotonic
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from .ledger.preflight_memo import LedgerPreflightReports
+
 if TYPE_CHECKING:
     from ..domain.calculations.registry.authority_artifact import AuthorityGenerationPin
     from .modelo.declaration_targets import DeclarationTarget
@@ -298,6 +300,7 @@ class WorkbenchCaptureMemory:
         self.form_projection: WorkbenchMemoSlot[Hashable, FormProjectionPair | None] = WorkbenchMemoSlot()
         self.form_sections: WorkbenchMemoSlot[Hashable, Mapping[Hashable, FormSectionPair]] = WorkbenchMemoSlot()
         self.form_read: WorkbenchMemoSlot[WorkbenchFormReadKey, ModeloWorkbenchFormProjectionV1] = WorkbenchMemoSlot()
+        self.ledger_preflight = LedgerPreflightReports()
         self._refresh_lock = Lock()
         self._form_refresh: Callable[[], None] | None = None
         self._stored_answers_refresh: Callable[[], bool] | None = None
@@ -430,6 +433,7 @@ class WorkbenchCaptureMemory:
         self.form_projection.close()
         self.form_sections.close()
         self.form_read.close()
+        self.ledger_preflight.close()
 
 
 class WorkbenchCaptureMemoryOwner:
