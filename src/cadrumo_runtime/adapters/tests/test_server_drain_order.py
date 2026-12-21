@@ -40,6 +40,9 @@ class _Profiles:
         self.drained = Event()
         self.result = result or ProfileDrainResult((), (), (), ())
 
+    def settle_earlier_boot_operations(self) -> None:
+        pass
+
     def drain(self, *, deadline: float) -> ProfileDrainResult:
         assert time.monotonic() < deadline
         self.drained.set()

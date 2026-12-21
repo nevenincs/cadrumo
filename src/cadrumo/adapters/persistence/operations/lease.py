@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,8 @@ from ....core.storage_taxonomy import StorageCategory
 from ....core.storage_taxonomy_locations import storage_location
 from ....core.time.utc import validate_utc_aware
 from ..storage.errors import RepositoryError
+
+_LEASE_SUFFIX = ".lease.json"
 
 
 class _OperationLeaseRecord(BaseModel):
@@ -61,6 +64,15 @@ class _OperationLeaseRecord(BaseModel):
         return self.recorded_at
 
 
+def _records_released_lease(path: Path) -> bool:
+    """Tell whether a scope record decodes to an object whose ``lease`` member is null."""
+    try:
+        payload = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return False
+    return isinstance(payload, dict) and "lease" in payload and payload["lease"] is None
+
+
 class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
     """Shared operation-journal-root lease storage and lock authority.
 
@@ -85,7 +97,7 @@ class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
     @override
     def path_for(self, operation_id: str) -> Path:
         """Keep one lease record beside journals, using the supplied conflict-scope key."""
-        return super().path_for(operation_id).with_suffix(".lease.json")
+        return super().path_for(operation_id).with_suffix(_LEASE_SUFFIX)
 
     def ensure_root(self) -> None:
         """Materialize the canonical secure journal root before locking it."""
@@ -99,7 +111,7 @@ class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
     ) -> None:
         """Refuse a superseded operation-keyed path without opening its bytes."""
         current_path = self.path_for(scope_ref)
-        retired_path = super().path_for(operation_id).with_suffix(".lease.json")
+        retired_path = super().path_for(operation_id).with_suffix(_LEASE_SUFFIX)
         if retired_path != current_path and os.path.lexists(retired_path):
             raise RepositoryError("operation lease has a retired operation-keyed path")
 
@@ -117,6 +129,37 @@ class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
         if record.scope_ref != scope_ref:
             raise RepositoryError("durable operation lease filename scope does not match payload")
         return record
+
+    def root_exists(self) -> bool:
+        """Report whether the journal root exists and is a valid location, creating nothing."""
+        return self._validate_existing_root()
+
+    def held_unlocked(self) -> tuple[OperationOwnerLease, ...]:
+        """Return every lease a scope record still holds, while the caller owns :attr:`lock_target`.
+
+        A released scope keeps its record with no lease and is not returned.
+        Released records far outnumber held ones, so one is recognised by its
+        decoded ``lease`` member alone; every other record is read and
+        validated in full, and an unreadable one refuses the whole listing,
+        as a single read does.
+        """
+        if not self._validate_existing_root():
+            return ()
+        held: list[OperationOwnerLease] = []
+        with os.scandir(self.root) as entries:
+            # The listing reports links itself; a link is never read here, only refused by the full read.
+            names = sorted(
+                (entry.name, entry.is_symlink() or entry.is_junction())
+                for entry in entries
+                if entry.name.endswith(_LEASE_SUFFIX)
+            )
+        for name, linked in names:
+            if not linked and _records_released_lease(self.root / name):
+                continue
+            record = self._record_unlocked(name.removesuffix(_LEASE_SUFFIX))
+            if record is not None and record.lease is not None:
+                held.append(record.lease)
+        return tuple(held)
 
     def current_unlocked(self, scope_ref: OperationConflictScopeReference) -> OperationOwnerLease | None:
         """Load the scope's exact lease state while the caller owns ``lock_target``."""
@@ -192,6 +235,10 @@ class OperationLeaseFilesystemRepository(OperationLeaseRepository):
         """Return absent, active, or expired durable lease state at ``observed_at``."""
         return await asyncio.to_thread(self._inspect, scope_ref, operation_id, observed_at)
 
+    async def held(self) -> tuple[OperationOwnerLease, ...]:
+        """Return every lease still recorded in this root, read under one lock hold."""
+        return await asyncio.to_thread(self._held)
+
     @override
     async def acquire(self, candidate: OperationOwnerLease, *, observed_at: datetime) -> OperationLeaseResult:
         """Acquire only an absent lease; live and expired predecessors remain unchanged."""
@@ -214,6 +261,14 @@ class OperationLeaseFilesystemRepository(OperationLeaseRepository):
     async def release(self, predecessor: OperationOwnerLease, *, observed_at: datetime) -> OperationLeaseResult:
         """Release only the exact current lease and persist its absent successor."""
         return await asyncio.to_thread(self._release, predecessor, observed_at)
+
+    def _held(self) -> tuple[OperationOwnerLease, ...]:
+        # A root that never held a journal has no lease, and listing it creates nothing.
+        if not self._storage.root_exists():
+            return ()
+        self._storage.ensure_root()
+        with exclusive_file_lock(self._storage.lock_target):
+            return self._storage.held_unlocked()
 
     def _inspect(
         self,
