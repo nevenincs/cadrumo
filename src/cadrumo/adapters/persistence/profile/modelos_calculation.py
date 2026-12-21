@@ -69,7 +69,6 @@ from ....core.diagnostic_log import diagnostic_event, diagnostic_timing_event
 from ....core.errors.hierarchy import CadrumoError
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
-from ....core.modelo import Modelo
 from ....core.secure_object_write import (
     ABSENT_SECURE_OBJECT_REVISION_ID,
     SecureObjectRevisionAssertion,
@@ -80,10 +79,8 @@ from ....core.time.clock import now, today_madrid
 from ....core.type_guards import is_object_mapping
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
-from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from ....domain.modelos.calculation_revision import (
@@ -94,6 +91,7 @@ from ....domain.modelos.calculation_revision import (
 from ....domain.modelos.calculation_revision_aggregate import (
     CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY,
     CalculationRevisionAggregateContext,
+    m303_rectificativa_snapshots,
 )
 from ....domain.modelos.calculation_revision_invariants import revision_is_validated_against_its_aggregate
 from ....domain.modelos.calculation_revision_rendering import (
@@ -1057,20 +1055,11 @@ class CalculationRevisionCatalogueRepository:
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
         filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(operation=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
-        snapshots: dict[str, RegistrySnapshot] = {
-            unit.work_unit_id: operation.snapshot(
-                Modelo("303").value,
-                filing_year=unit.filing_year,
-                period=unit.period.registry_token,
-            )
-            for unit in work_units.values()
-            if unit.modelo == form_for_role("iva.periodic", authority=operation)
-        }
         return CalculationRevisionAggregateContext(
             work_units=work_units,
             filing_records=filing_records,
             justificantes=justificantes,
-            registry_snapshots=snapshots,
+            registry_snapshots=m303_rectificativa_snapshots(work_units, operation=operation),
             expected_taxpayer_tax_id=self._m303_rectificativa_taxpayer_tax_id,
         )
 
