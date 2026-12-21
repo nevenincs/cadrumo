@@ -23,6 +23,7 @@ import pytest
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
 from cadrumo.adapters.persistence.profile.catalogue_reads import build_invoice_catalogue_read_ports
+from cadrumo.adapters.persistence.profile.counterparty_establishment import CounterpartyEstablishmentRepository
 from cadrumo.adapters.persistence.profile.filing_drafts import ModeloDraftRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
@@ -50,6 +51,7 @@ from cadrumo.application.invoices.catalogue_lifecycle import (
     remove_catalogue_invoice,
     update_catalogue_invoice,
 )
+from cadrumo.application.ledger.counterparty_establishment import record_counterparty_filing_name
 from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
 from cadrumo.application.modelo import quickfile_operation as quickfile_operation_module
 from cadrumo.application.modelo import verification_actions as verification_module
@@ -59,7 +61,8 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
 )
 from cadrumo.application.modelo.edit_services import calculation_head_digest
 from cadrumo.application.modelo.export import export_modelo_revision
-from cadrumo.application.modelo.export_contracts import ModeloExportCommand
+from cadrumo.application.modelo.export_contracts import ModeloExportCommand, ModeloExportEvidenceMissingError
+from cadrumo.application.modelo.invoice_drift_gate import INVOICES_SUPERSEDED_FILED_KEY
 from cadrumo.application.modelo.operation_definitions import ModeloWorkVerifyExecutor
 from cadrumo.application.modelo.operation_shared import MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.quickfile import QuickfileStage, QuickfileStageStatus
@@ -70,13 +73,24 @@ from cadrumo.application.modelo.quickfile_operation import (
 )
 from cadrumo.application.modelo.quickfile_operation_contracts import QuickfileCalculationInputs, QuickfileRequest
 from cadrumo.application.modelo.quickfile_operation_ports import QuickfileOperationPorts, QuickfileOperationPortsFactory
+from cadrumo.application.modelo.sealed_source_drift import (
+    SealedSourceReads,
+    require_sources_current_for_export,
+    sealed_source_drift_findings,
+)
 from cadrumo.application.modelo.tests.m036_operation_support import CommitFence
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.application.modelo.verification_preconditions import ModeloVerificationResult
 from cadrumo.application.modelo.verification_repository_ports import VerificationRepositoryBundle
+from cadrumo.application.modelo.work_form_findings import finding_door_action_id
+from cadrumo.application.modelo.work_form_next_step import ModeloFormNextAction
 from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.application.modelo.work_verification_contracts import ModeloWorkVerifyRequest
+from cadrumo.application.modelo.workbench_read import (
+    ModeloWorkbenchFilingStateReadV1,
+    read_modelo_workbench_filing_state,
+)
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.next_step import OperationVerifyWorkStepV1, error_next_step
 from cadrumo.application.operations.public_period import PublicPeriod
@@ -95,6 +109,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -128,6 +143,7 @@ from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_ledger_membership_ports,
     build_verification_repository_bundle,
 )
+from cadrumo.entrypoints.operation_composition_inputs import build_modelo_workbench_read_ports
 from cadrumo.entrypoints.quickfile_operation_composition import build_quickfile_operation_ports
 from cadrumo.entrypoints.tests.profile_persistence.ledger_drift_support import (
     BUCKET_ID as IRENE_BUCKET,
@@ -798,6 +814,182 @@ def test_m347_untouched_draft_is_granted_and_a_sealed_revision_leaves_the_invoic
     )
     assert m347.second.invoice_id not in m347.invoices.load(operation=operation).invoices
     assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
+
+
+def _seal_m347(m347: _M347) -> CalculationRevision:
+    """A verified M347 whose file can be written: the supplier's filing name is stated."""
+    with bundled_indexed_authority().operation() as operation:
+        record_counterparty_filing_name(
+            bucket_id=_BUCKET,
+            tax_identifier=_SUPPLIER,
+            filing_name=DeclaredPartyFilingName(kind=DeclaredPartyKind.ENTITY, razon_social="PROVEEDOR GRANDE SL"),
+            asserted_by="operator",
+            asserted_at=_T0,
+            repository=CounterpartyEstablishmentRepository(objects=m347.objects),
+            operation=operation,
+        )
+    revision = _calculate(m347.work_unit)
+    assert _verify_m347(m347, revision).granted_verificado_completo is True
+    return revision
+
+
+def _export_m347(revision: CalculationRevision, output: Path) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        export_modelo_revision(
+            ModeloExportCommand(
+                calculation_revision_id=revision.calculation_revision_id, output_path=output, actor="operator"
+            ),
+            workflow_profile=workflow_profile(),
+            export_ports=modelo_export_ports_for_test(bucket_id=_BUCKET),
+            clock=_later(),
+            operation=operation,
+        )
+
+
+def _filing_state(m347: _M347) -> ModeloWorkbenchFilingStateReadV1:
+    """The declaration as the workbench reads it, through the ports production binds."""
+    with bundled_indexed_authority().operation() as operation:
+        return read_modelo_workbench_filing_state(
+            m347.work_unit.work_unit_id,
+            bucket_id=_BUCKET,
+            ports=build_modelo_workbench_read_ports(_BUCKET, operation),
+            operation=operation,
+            language=OutputLanguage.EN,
+        )
+
+
+def _form_findings(state: ModeloWorkbenchFilingStateReadV1, key: str) -> list[ModeloVerificationFinding]:
+    return [issue.finding for issue in state.load.summary.issues if issue.finding.message_locale_key == key]
+
+
+def _remove_second_invoice(m347: _M347, operation: PinnedAuthorityOperation) -> None:
+    remove_catalogue_invoice(
+        bucket_id=_BUCKET,
+        invoice_id=m347.second.invoice_id,
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
+    )
+
+
+def test_a_verified_revision_whose_invoices_did_not_change_exports_and_its_form_reports_nothing(
+    m347: _M347, tmp_path: Path
+) -> None:
+    revision = _seal_m347(m347)
+    output = tmp_path / "unchanged-347.txt"
+
+    _export_m347(revision, output)
+
+    assert output.stat().st_size > 0
+    state = _filing_state(m347)
+    assert not _form_findings(state, _DRIFT_KEY)
+    assert not state.load.summary.calculation_out_of_date
+
+
+def test_a_verified_revision_whose_invoice_was_removed_is_refused_by_export_and_reported_by_its_form(
+    m347: _M347, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _seal_m347(m347)
+    _remove_second_invoice(m347, operation)
+    output = tmp_path / "changed-347.txt"
+
+    with pytest.raises(ModeloExportEvidenceMissingError) as refused:
+        _export_m347(revision, output)
+
+    assert refused.value.translated_message == "application.modelo.errors.export_invoice_drift"
+    context = refused.value.context
+    assert context is not None
+    assert (context["changed_count"], context["removed_count"], context["added_count"]) == (0, 1, 0)
+    assert not output.exists()
+
+    state = _filing_state(m347)
+    (finding,) = _form_findings(state, _DRIFT_KEY)
+    assert finding.severity is ModeloVerificationFindingSeverity.BLOCKING
+    assert state.next_step is not None
+    assert state.next_step.action is ModeloFormNextAction.RECALCULATE
+
+
+def test_a_verified_revision_without_a_fingerprint_still_exports(
+    m347: _M347, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """What its invoices were is unknown, which verify disclosed and never held a grant for."""
+    revision = _seal_m347(m347)
+    sealed = _stored(m347, revision.calculation_revision_id, operation=operation)
+    m347.calculations.save(
+        upsert_calculation_revision(
+            m347.calculations.load(operation=operation),
+            sealed.model_copy(update={"invoice_fingerprint": None}),
+            authority=operation,
+        ),
+        operation=operation,
+    )
+    _remove_second_invoice(m347, operation)
+    output = tmp_path / "unknown-347.txt"
+
+    _export_m347(revision, output)
+
+    assert output.stat().st_size > 0
+
+
+def test_recalculating_a_verified_revision_whose_invoice_edit_moved_no_figure_lets_it_be_verified_and_exported(
+    m347: _M347, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """The figures repeat, so the id repeats: the revision is a draft again and its new grant exports."""
+    revision = _seal_m347(m347)
+    update_catalogue_invoice(
+        bucket_id=_BUCKET,
+        invoice_id=m347.first.invoice_id,
+        patch=CatalogueInvoicePatch(payment_status=PaymentStatus.PENDING),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
+        occurred_at=_T1,
+        authority=operation,
+    )
+    output = tmp_path / "again-347.txt"
+    with pytest.raises(ModeloExportEvidenceMissingError):
+        _export_m347(revision, output)
+
+    recalculated = _calculate(m347.work_unit, clock=_later())
+
+    assert recalculated.calculation_revision_id == revision.calculation_revision_id
+    stored = _stored(m347, revision.calculation_revision_id, operation=operation)
+    assert stored.state is CalculationRevisionState.BORRADOR
+    assert _verify_m347(m347, recalculated).granted_verificado_completo is True
+    _export_m347(revision, output)
+    assert output.stat().st_size > 0
+
+
+def test_recalculating_a_verified_revision_whose_records_did_not_change_leaves_it_verified(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _seal_m347(m347)
+    sealed = _stored(m347, revision.calculation_revision_id, operation=operation)
+
+    _calculate(m347.work_unit, clock=_later())
+
+    assert _stored(m347, revision.calculation_revision_id, operation=operation) == sealed
+
+
+def test_a_filed_revision_whose_invoice_was_removed_exports_as_filed_and_its_form_opens_the_amendment(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _seal_m347(m347)
+    sealed = _stored(m347, revision.calculation_revision_id, operation=operation)
+    filed = sealed.model_copy(
+        update={"state": CalculationRevisionState.PRESENTADO, "filed_at": _later(), "filed_by": "operator"}
+    )
+    _remove_second_invoice(m347, operation)
+    ports = build_calculation_action_ports(bucket_id=_BUCKET, operation=operation)
+    reads = SealedSourceReads(
+        transactions=ports.transaction_repository,
+        invoices=m347.invoices,
+        observations=ports.observation_repository,
+        filings=ports.filing_repository,
+    )
+
+    require_sources_current_for_export(filed, m347.work_unit, reads=reads, operation=operation)
+    (finding,) = sealed_source_drift_findings(filed, m347.work_unit, reads=reads, operation=operation)
+
+    assert finding.message_locale_key == INVOICES_SUPERSEDED_FILED_KEY
+    assert finding.severity is ModeloVerificationFindingSeverity.WARNING
+    assert finding_door_action_id(finding) == "operator.modelo.work.amend"
 
 
 def test_m347_blocked_draft_cannot_be_exported_or_filed(

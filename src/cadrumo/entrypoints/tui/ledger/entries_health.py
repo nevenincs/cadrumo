@@ -22,7 +22,6 @@ from ....application.operations.public_period import PublicPeriod
 from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
 from ....core.invoice_link import LinkInconsistencyDirection
-from ....domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from ..account import AccountSessionExpiredError
 from ..components.language import localized
 from ..components.theme import tokenised
@@ -48,7 +47,7 @@ def _readiness(ready: bool | None, *, findings: int, checked: int) -> str:
 
 
 def status_lines(status: LedgerStatusProjection, words: ServedPeriodWords) -> tuple[str, ...]:
-    """State the ledger's counts, money totals, readiness and stale filings."""
+    """State the ledger's counts, money totals and readiness."""
     lines = [
         tr("tui.ledger.entry_tools.health.status_heading", period=words.label(status.period)),
         tr(
@@ -76,60 +75,6 @@ def status_lines(status: LedgerStatusProjection, words: ServedPeriodWords) -> tu
     if status.unconverted_currency_count:
         lines.append(tr("tui.ledger.entry_tools.health.unconverted", count=status.unconverted_currency_count))
     lines.extend(f"{short_id(issue.transaction_id)}: {issue.detail}" for issue in status.readiness_issues)
-    lines.extend(
-        tr(
-            "tui.ledger.entry_tools.health.stale_filing",
-            modelo=filing.modelo,
-            year=filing.filing_year,
-            period=filing.period,
-            changed=filing.changed_count,
-            removed=filing.removed_count,
-        )
-        for filing in status.stale_filings
-        if filing.changed_count or filing.removed_count
-    )
-    lines.extend(
-        tr(
-            "tui.ledger.entry_tools.health.stale_filing_register",
-            modelo=filing.modelo,
-            year=filing.filing_year,
-            period=filing.period,
-            changes=filing.register_change_count,
-        )
-        for filing in status.stale_filings
-        if filing.register_state is FiledRegisterState.CHANGED
-    )
-    lines.extend(
-        tr(
-            "tui.ledger.entry_tools.health.stale_filing_register_unavailable",
-            modelo=filing.modelo,
-            year=filing.filing_year,
-            period=filing.period,
-        )
-        for filing in status.stale_filings
-        if filing.register_state is FiledRegisterState.UNAVAILABLE
-    )
-    lines.extend(
-        tr(
-            "tui.ledger.entry_tools.health.stale_filing_invoices",
-            modelo=filing.modelo,
-            year=filing.filing_year,
-            period=filing.period,
-            changes=filing.invoice_change_count,
-        )
-        for filing in status.stale_filings
-        if filing.invoice_state is FiledRegisterState.CHANGED
-    )
-    lines.extend(
-        tr(
-            "tui.ledger.entry_tools.health.stale_filing_invoices_unavailable",
-            modelo=filing.modelo,
-            year=filing.filing_year,
-            period=filing.period,
-        )
-        for filing in status.stale_filings
-        if filing.invoice_state is FiledRegisterState.UNAVAILABLE
-    )
     return tuple(lines)
 
 

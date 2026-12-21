@@ -455,33 +455,6 @@ export function HealthSection({
         </Panel>
       </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <Panel title={t("desktop.ledger.health.stale")}>
-          {!read ? null : read.stale_filings.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("desktop.ledger.health.stale_none")}
-            </p>
-          ) : (
-            <ul className="ledger-health-stale flex flex-col text-sm">
-              {read.stale_filings.map((filing) => (
-                <li
-                  key={filing.calculation_revision_id}
-                  className="flex items-center gap-2 border-t border-border py-1 first:border-t-0"
-                >
-                  <Icon name="clock" size="sm" className="text-warning" />
-                  <span className="flex-1">
-                    {t("desktop.ledger.health.stale_row", {
-                      modelo: filing.modelo,
-                      year: filing.filing_year,
-                      period: filing.period,
-                      changed: filing.changed_count,
-                      removed: filing.removed_count,
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
         <Panel
           title={t("desktop.ledger.health.links")}
           actions={

@@ -1,10 +1,8 @@
 """``ledger status`` publishes its findings, not just how many there were.
 
-The status command already computed the period's readiness issues and the
-bucket's drifted filings, and rendered both as text lines. Neither reached the
-``--json`` envelope: a consumer could read ``readiness_issue_count`` but never
-which rows, and could not see a stale filing at all. A second frontend cannot
-act on a count, which is the whole reason this policy sits in the backend.
+A consumer that could read ``readiness_issue_count`` but never which rows could
+not act on it, which is the whole reason this policy sits in the backend. The
+declarations that no longer match the ledger are the modelo work list's finding.
 
 The count roll-up has its own hazard. ``OutputSchema`` forbids extra keys and
 the result is projected from the report through a genuine JSON round trip, so a
@@ -20,13 +18,10 @@ import pytest
 
 from ....application.ledger.models import LedgerStatusReport
 from ....application.ledger.readiness_query import LedgerReadinessIssueV1
-from ....application.ledger.stale_filing_query import LedgerStaleFilingV1
+from ....application.modelo.stale_filing_query import ModeloStaleFilingV1
 from ....core.json_contract import strict_round_trip
-from ..ledger_results import (
-    LedgerReadinessIssuePayload,
-    LedgerStaleFilingPayload,
-    LedgerStatusResult,
-)
+from ..ledger_results import LedgerReadinessIssuePayload, LedgerStatusResult
+from ..modelo_results import StaleFilingPayload, WorkListResult
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -105,7 +100,7 @@ def test_a_stale_filing_reaches_json_carrying_its_coverage_qualifier() -> None:
     Publishing the counts without it would let a consumer read a narrow
     comparison as a complete one.
     """
-    finding = LedgerStaleFilingV1(
+    finding = ModeloStaleFilingV1(
         modelo="303",
         filing_year=2026,
         period="1T",
@@ -116,20 +111,17 @@ def test_a_stale_filing_reaches_json_carrying_its_coverage_qualifier() -> None:
         covers_current_fact_set=False,
     )
 
-    payload = strict_round_trip(LedgerStaleFilingPayload, finding)
+    payload = strict_round_trip(StaleFilingPayload, finding)
 
     assert payload.changed_count == 2
     assert payload.removed_count == 1
     assert payload.covers_current_fact_set is False
 
 
-def test_the_status_result_defaults_both_finding_lists_to_empty() -> None:
-    """A bucket with no findings publishes empty lists, not absent keys.
+def test_the_status_and_the_work_list_default_their_finding_lists_to_empty() -> None:
+    """No findings publish an empty list, not an absent key, and the ledger's status names no declaration."""
+    status = strict_round_trip(LedgerStatusResult, _report())
 
-    A consumer that has to distinguish "no stale filings" from "this build does
-    not report them" is back to guessing, so the keys are always present.
-    """
-    result = strict_round_trip(LedgerStatusResult, _report())
-
-    assert result.readiness_issues == []
-    assert result.stale_filings == []
+    assert status.readiness_issues == []
+    assert "stale_filings" not in LedgerStatusResult.model_fields
+    assert WorkListResult(include_discarded=False, work_unit_count=0, work_units=[]).stale_filings == []

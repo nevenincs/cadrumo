@@ -1,13 +1,11 @@
 """Registered encrypted ledger status under whole-profile read authority.
 
-The status reads the period's :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and the filings'
-:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision` records whose ledger snapshots name further
-rows.
+The status reads the period's :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and nothing of any
+declaration: whether one still matches the ledger is the declarations' own question.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -18,15 +16,9 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import TransactionCatalogue
-from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from ..aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION
-from ..modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
-from ..modelo.verification_repository_ports import VerificationRepositoryBundleFactory
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
@@ -48,14 +40,13 @@ from .preflight_operation import LedgerPreflightProjection
 from .read_access import resolve_ledger_request_read_access
 from .readiness_outcomes import flagged_transaction_ids, readiness_report
 from .readiness_query import LedgerReadinessIssueV1, ledger_readiness_issues
-from .stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
 from .state_counts import ledger_state_tally
 
 LEDGER_STATUS_OPERATION_DEFINITION_ID = "ledger.status"
 
 
 class LedgerStatusRequest(CredentialFreeOperationRequest):
-    """Optional period scoping the counts, money totals and readiness; filing history remains global.
+    """Optional period scoping the counts, money totals and readiness.
 
     With a period, only that period's rows are decrypted, so the counts are the
     period's rows by their ledger filing date; without one they span the bucket.
@@ -146,7 +137,6 @@ class LedgerStatusProjection(BaseModel):
     unconverted_currency_count: NonNegativeInt
     ready: bool | None
     readiness_issues: tuple[LedgerStatusReadinessIssueProjection, ...]
-    stale_filings: tuple[LedgerStaleFilingV1, ...]
     #: The period's preflight from the same snapshot as the counts, so a reader
     #: never asks for it again; "All periods" has none.
     preflight: LedgerPreflightProjection | None
@@ -157,7 +147,6 @@ class LedgerStatusProjection(BaseModel):
         report: LedgerStatusReport,
         *,
         readiness_issues: tuple[LedgerReadinessIssueV1, ...],
-        stale_filings: tuple[LedgerStaleFilingV1, ...],
         preflight: LedgerPreflightReport | None,
     ) -> LedgerStatusProjection:
         """Project canonical facts without a second totals or readiness policy."""
@@ -170,7 +159,6 @@ class LedgerStatusProjection(BaseModel):
                 "readiness_issues": tuple(
                     LedgerStatusReadinessIssueProjection.from_issue(issue) for issue in readiness_issues
                 ),
-                "stale_filings": stale_filings,
                 "preflight": (
                     LedgerPreflightProjection.from_report(preflight, profile_id=UUID(report.bucket_id))
                     if preflight is not None
@@ -181,7 +169,7 @@ class LedgerStatusProjection(BaseModel):
 
     def to_report(self) -> LedgerStatusReport:
         """Restore the canonical summary for frontend rendering."""
-        values = self.model_dump(exclude={"profile_id", "period", "readiness_issues", "stale_filings", "preflight"})
+        values = self.model_dump(exclude={"profile_id", "period", "readiness_issues", "preflight"})
         return LedgerStatusReport.model_validate(
             {
                 **values,
@@ -194,10 +182,9 @@ class LedgerStatusProjection(BaseModel):
 class LedgerStatusExecutor:
     """Read status only inside the retained exact-profile worker."""
 
-    def __init__(self, ports: LedgerActionPortsFactory, repositories: VerificationRepositoryBundleFactory) -> None:
-        """Retain the explicit profile-port factories used during execution."""
+    def __init__(self, ports: LedgerActionPortsFactory) -> None:
+        """Retain the explicit profile-port factory used during execution."""
         self._ports = ports
-        self._repositories = repositories
 
     async def execute(self, request: OperationRequest[LedgerStatusRequest], context: OperationExecutorContext) -> str:
         """Capture canonical queries and publish an encrypted no-effect result."""
@@ -211,13 +198,7 @@ class LedgerStatusExecutor:
         def read() -> LedgerStatusProjection:
             operation = context.authority_operation
             ports = self._ports(bucket_id=bucket_id, operation=operation)
-            repositories = self._repositories(bucket_id, operation=operation)
-            if (
-                ports.transaction_repository.bucket_id != bucket_id
-                or repositories.calculation.bucket_id != bucket_id
-                or repositories.work_unit.bucket_id != bucket_id
-                or ports.operation is not operation
-            ):
+            if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             period = payload.period.to_period() if payload.period is not None else None
             # The money totals select rows by filing date, so a period without
@@ -229,9 +210,6 @@ class LedgerStatusExecutor:
                 else None
             )
             money = read_month_totals(ports.month_totals_reader, period, operation=operation)
-            ledger_fingerprints = (
-                money if period is None else read_month_totals(ports.month_totals_reader, None, operation=operation)
-            )
             # A period decrypts at most its own date partition: its preflight,
             # readiness facts, counts and totals all inspect that one snapshot.
             # A kept readiness report spares the partition when the plain tally
@@ -289,36 +267,7 @@ class LedgerStatusExecutor:
                 money=money,
             )
             readiness = ledger_readiness_issues(preflight, transactions) if preflight is not None else ()
-            work_units = repositories.work_unit.load()
-            revisions = repositories.calculation.load(operation=operation).revisions
-            stale = read_stale_ledger_filings(
-                bucket_id=bucket_id,
-                revisions=revisions,
-                work_units=work_units,
-                transactions=_with_snapshot_rows(
-                    transactions,
-                    revisions,
-                    ports.transaction_repository,
-                    earlier_field_sets_only=ledger_fingerprints is not None,
-                    operation=operation,
-                ),
-                fingerprints=None if ledger_fingerprints is None else ledger_fingerprints.fingerprints,
-                register_reader=filed_register_reader(
-                    bucket_id=bucket_id,
-                    work_units=work_units,
-                    ports=repositories.ledger_membership_ports,
-                    operation=operation,
-                ),
-                invoice_reader=filed_invoice_reader(
-                    bucket_id=bucket_id,
-                    work_units=work_units,
-                    ports=repositories.ledger_membership_ports.invoice_catalogue_read_ports,
-                    operation=operation,
-                ),
-            )
-            return LedgerStatusProjection.from_report(
-                report, readiness_issues=readiness, stale_filings=stale, preflight=preflight
-            )
+            return LedgerStatusProjection.from_report(report, readiness_issues=readiness, preflight=preflight)
 
         return await capture_read_result(context, read, task_name="ledger-status")
 
@@ -333,42 +282,7 @@ def _filed_in_period(
     )
 
 
-def _with_snapshot_rows(
-    transactions: TransactionCatalogue,
-    revisions: Mapping[str, CalculationRevision],
-    repository: TransactionCatalogueRepositoryProtocol,
-    *,
-    earlier_field_sets_only: bool,
-    operation: PinnedAuthorityOperation,
-) -> TransactionCatalogue:
-    """Add, read by id, the rows the filings' ledger snapshots name that the snapshot does not hold.
-
-    A filing's staleness compares only the rows its snapshot fingerprinted, so
-    those rows are all it needs from the live ledger, wherever they are dated.
-    When the store keeps every row's current fingerprint, only a snapshot taken
-    under an earlier field set needs its rows, to fingerprint them that way.
-    """
-    named = {
-        row.transaction_id
-        for revision in revisions.values()
-        if revision.ledger_filing_snapshot is not None
-        and not (
-            earlier_field_sets_only
-            and revision.ledger_filing_snapshot.fingerprint_field_set_version == CURRENT_FINGERPRINT_FIELD_SET_VERSION
-        )
-        for row in revision.ledger_filing_snapshot.rows
-    }
-    missing = sorted(named.difference(transaction.transaction_id for transaction in transactions.values()))
-    if not missing:
-        return transactions
-    return TransactionCatalogue.from_transactions(
-        (*transactions.values(), *repository.load_by_ids(missing, operation=operation).values()), authority=operation
-    )
-
-
-def build_ledger_status_definition(
-    ports: LedgerActionPortsFactory, repositories: VerificationRepositoryBundleFactory
-) -> OperationDefinition:
+def build_ledger_status_definition(ports: LedgerActionPortsFactory) -> OperationDefinition:
     """Register the existing read services without mutation or provider authority."""
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
@@ -377,7 +291,7 @@ def build_ledger_status_definition(
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=LedgerStatusProjection,
         executor_type=LedgerStatusExecutor,
-        build=lambda: LedgerStatusExecutor(ports, repositories),
+        build=lambda: LedgerStatusExecutor(ports),
         capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
     )
 

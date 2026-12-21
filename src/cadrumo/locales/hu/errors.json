@@ -256,7 +256,7 @@
 "errors.error.ledger_category_needs_business_classification": "A kiadási kategóriához üzleti besorolás kell: előbb sorold be ezt a tételt.",
 "errors.error.ledger_gross_above_cash_needs_withholding_category": "A megadott alap és áfa többet ad ki, mint a tényleges pénzmozgás; ez a különbség IRPF-levonás, és nincs megadva IRPF-kategória.",
 "errors.error.ledger_gross_does_not_reconstitute": "Az alap, az áfa összege és az esetleges recargo de equivalencia együtt {reconstituted}, az összeg viszont {expected}. Javítsd az alapot és az áfa összegét, vagy az összeget, hogy egyezzenek, majd mentsd újra.",
-"errors.error.ledger_gross_net_paid_pairs": "Ha ezt a kifizetést IRPF-levonással csökkentett nettó összegben egyenlítették ki, a különbség csak a(z) {category_id_field} és {irpf_category_field} következő párosításainál fogadható el: {net_paid_pairs}.",
+"errors.error.ledger_gross_net_paid_pairs": "Ha ezt a kifizetést IRPF-levonással csökkentett nettó összegben egyenlítették ki, a különbséget csak a(z) {category_id_field} és {irpf_category_field} következő párosításai magyarázzák: {net_paid_pairs}.",
 "errors.error.ledger_gross_recargo_not_recorded": "A tényleges pénzmozgás meghaladja a megadott adóalapot és az áfát. Ha ez kiskereskedőnek történő, vagy kiskereskedőtől származó, recargo de equivalencia alá eső szállítás (LIVA art. 161), a pótlék a felszámított összeg része: rögzítsd a(z) {recargo_amount_field} mezőben, hogy az összegek egyezzenek.",
 "errors.error.ledger_gross_self_assessed_base_mismatch": "Olyan tételnél, amelynek áfáját te magad vallod be (fordított adózás), az adóalapnak meg kell egyeznie a mozgatott összeggel: az adóalap {taxable_base}, az összeg viszont {expected}. Javítsd az adóalapot vagy az összeget, majd mentsd újra.",
 "errors.error.ledger_gross_withholding_above_supported_rate": "Az adóalap és az áfa összege, valamint a tényleges pénzmozgás közötti különbség, {inferred_withholding}, nagyobb, mint amekkora IRPF-levonást egy tevékenység kulcsa megenged, vagyis {maximum_withholding}. Lehet, hogy az összeg a számla áfa nélküli adóalapja; ellenőrizd az összeget, az adóalapot és az áfa összegét.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "50afa53569fe17a26971a88b530cf9c52eafd44a638074d18fc4ff943bf8c764"
+"source_sha256": "55bff0462c311ae38de02a67fe6e3b4a368b60eb42b1675b9d61309efe2a926d"
 }

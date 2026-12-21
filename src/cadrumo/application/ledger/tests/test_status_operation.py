@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from decimal import Decimal
 from uuid import UUID
 
@@ -16,7 +15,6 @@ from ....core.operations import profile_operation_subject
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ...modelo.verification_repository_ports import VerificationRepositoryBundle
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationRequest
 from ...operations.public_period import PublicPeriod
@@ -30,7 +28,6 @@ from ..models import LedgerStatusReport
 from ..preflight import LedgerPreflightIssue, LedgerPreflightIssueReason, LedgerPreflightReport
 from ..preflight_operation import LedgerPreflightProjection
 from ..readiness_query import LedgerReadinessIssueV1
-from ..stale_filing_query import LedgerStaleFilingV1
 from ..status_operation import (
     LEDGER_STATUS_OPERATION_DEFINITION_ID,
     LedgerStatusProjection,
@@ -51,21 +48,8 @@ def _unexpected_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) ->
     raise AssertionError(f"access resolution attempted to compose ports for {bucket_id} with {operation!r}")
 
 
-def _unexpected_repositories(
-    bucket_id: str,
-    /,
-    *,
-    operation: PinnedAuthorityOperation,
-    mutation_writer: Callable[[Callable[[], None]], None] | None = None,
-) -> VerificationRepositoryBundle:
-    raise AssertionError(f"access resolution attempted to compose repositories for {bucket_id} with {operation!r}")
-
-
 def _registry() -> tuple[OperationRegistry, OperationPublicDefinitionRegistrationV1]:
-    definition = build_ledger_status_definition(
-        _unexpected_ports,
-        _unexpected_repositories,
-    )
+    definition = build_ledger_status_definition(_unexpected_ports)
     registration = build_ledger_status_registration(definition)
     return OperationRegistry(definitions=(definition,), public_registrations=(registration,)), registration
 
@@ -101,7 +85,7 @@ def test_status_registers_exact_strict_request_and_result_models() -> None:
     }
 
 
-def test_status_projection_roundtrips_zero_absence_decimal_issues_and_stale_facts() -> None:
+def test_status_projection_roundtrips_zero_absence_and_decimal_issues() -> None:
     report = LedgerStatusReport(
         bucket_id=str(_PROFILE),
         business_income_total="0.00",
@@ -145,22 +129,7 @@ def test_status_projection_roundtrips_zero_absence_decimal_issues_and_stale_fact
             iva_amount=Decimal("0.0000000000000000000000000000000000000000"),
         ),
     )
-    stale = (
-        LedgerStaleFilingV1(
-            modelo="303",
-            filing_year=2025,
-            period="1T",
-            calculation_revision_id="c" * 64,
-            work_unit_id="d" * 64,
-            changed_count=2,
-            removed_count=1,
-            covers_current_fact_set=False,
-        ),
-    )
-
-    projection = LedgerStatusProjection.from_report(
-        report, readiness_issues=issues, stale_filings=stale, preflight=None
-    )
+    projection = LedgerStatusProjection.from_report(report, readiness_issues=issues, preflight=None)
     restored = LedgerStatusProjection.model_validate_json(projection.model_dump_json())
 
     assert restored.to_report() == report
@@ -173,7 +142,6 @@ def test_status_projection_roundtrips_zero_absence_decimal_issues_and_stale_fact
     assert restored.readiness_issues[2].taxable_base == str(issues[2].taxable_base)
     assert restored.readiness_issues[2].iva_rate == str(issues[2].iva_rate)
     assert restored.readiness_issues[2].iva_amount == str(issues[2].iva_amount)
-    assert restored.stale_filings == stale
     assert LedgerStatusReadinessIssueProjection.from_issue(issues[0]).to_issue() == issues[0]
 
 
@@ -209,7 +177,7 @@ def test_a_period_status_carries_its_preflight_through_the_projection() -> None:
         ),
     )
 
-    projection = LedgerStatusProjection.from_report(report, readiness_issues=(), stale_filings=(), preflight=preflight)
+    projection = LedgerStatusProjection.from_report(report, readiness_issues=(), preflight=preflight)
     restored = LedgerStatusProjection.model_validate_json(projection.model_dump_json())
 
     assert restored.preflight == LedgerPreflightProjection.from_report(preflight, profile_id=_PROFILE)

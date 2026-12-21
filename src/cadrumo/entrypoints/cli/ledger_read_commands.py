@@ -642,41 +642,16 @@ def ledger_status(ctx: typer.Context, period: str | None = None, year: int | Non
             ]
         )
         lines.extend(_ledger_status_readiness_issue_line(issue) for issue in readiness_issues)
-    stale_filings = projection.stale_filings
-    lines.extend(
-        "	".join(
-            (
-                "ledger_filing_stale",
-                f"modelo={finding.modelo}",
-                f"year={finding.filing_year}",
-                f"period={finding.period}",
-                f"revision={finding.calculation_revision_id}",
-                f"changed={finding.changed_count}",
-                f"removed={finding.removed_count}",
-                # Always emitted, so the line keeps a fixed arity for a reader
-                # that splits it. `false` says the comparison behind the counts
-                # was sound but narrower than today's fact set, not that
-                # anything additional drifted.
-                f"covers_current_fact_set={str(finding.covers_current_fact_set).lower()}",
-                f"register={finding.register_state.value}",
-                f"register_changes={finding.register_change_count}",
-                f"invoices={finding.invoice_state.value}",
-                f"invoice_changes={finding.invoice_change_count}",
-            )
-        )
-        for finding in stale_filings
-    )
 
-    from .ledger_results import LedgerReadinessIssuePayload, LedgerStaleFilingPayload, LedgerStatusResult
+    from .ledger_results import LedgerReadinessIssuePayload, LedgerStatusResult
 
-    # The counts round-trip from the report; the two finding lists do not live
-    # on it, so they are attached here from the same values the lines above
+    # The counts round-trip from the report; the finding list does not live
+    # on it, so it is attached here from the same values the lines above
     # rendered. Each element is validated on the way in, so the payload is not
     # trusted merely because it was built locally.
     result = strict_round_trip(LedgerStatusResult, report).model_copy(
         update={
             "readiness_issues": [strict_round_trip(LedgerReadinessIssuePayload, issue) for issue in readiness_issues],
-            "stale_filings": [strict_round_trip(LedgerStaleFilingPayload, finding) for finding in stale_filings],
         },
     )
     emit_envelope(ctx, command="ledger.status", result=result, lines=lines)

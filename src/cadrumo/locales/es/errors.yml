@@ -432,8 +432,8 @@ errors:
       si lo hay, suman {reconstituted}, pero el importe es {expected}. Corrige la
       base y la cuota, o el importe, para que coincidan y guarda otra vez.
     ledger_gross_net_paid_pairs: 'Si este pago se liquidó neto de una retención de
-      IRPF, la diferencia solo se acepta para estos pares de {category_id_field} y
-      {irpf_category_field}: {net_paid_pairs}.'
+      IRPF, solo estos pares de {category_id_field} y {irpf_category_field} explican
+      la diferencia: {net_paid_pairs}.'
     ledger_gross_recargo_not_recorded: 'El dinero que se movió supera la base imponible
       y el IVA declarados. Si se trata de una entrega a un minorista, o de un minorista,
       sujeta al recargo de equivalencia (LIVA art. 161), el recargo forma parte de

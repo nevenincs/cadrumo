@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from uuid import UUID
 
 import typer
@@ -13,6 +14,7 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
+from ...application.modelo.stale_filing_query import ModeloStaleFilingV1
 from ...application.modelo.work_inventory_operation import (
     MODELO_WORK_LIST_OPERATION_DEFINITION_ID,
     ModeloWorkListProjection,
@@ -24,10 +26,22 @@ from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from .common import no_active_profile_refusal
 
 
+@dataclass(frozen=True, slots=True)
+class ModeloWorkInventoryRead:
+    """The profile's work units, and the finalized declarations their records moved under when asked for."""
+
+    units: tuple[WorkUnit, ...]
+    stale_filings: tuple[ModeloStaleFilingV1, ...]
+
+
 def read_modelo_work_inventory(
-    ctx: typer.Context, *, bucket_id: str | None, include_discarded: bool
-) -> tuple[WorkUnit, ...]:
-    """Return the admitted worker snapshot in canonical lifecycle order."""
+    ctx: typer.Context, *, bucket_id: str | None, include_discarded: bool, include_stale_filings: bool = False
+) -> ModeloWorkInventoryRead:
+    """Return the admitted worker snapshot in canonical lifecycle order.
+
+    ``include_stale_filings`` also asks which finalized declarations no longer
+    match the records they were worked out from.
+    """
     target = resolve_active_bucket_id()
     if target is None:
         raise no_active_profile_refusal()
@@ -36,7 +50,11 @@ def read_modelo_work_inventory(
         raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)
     completed = run_registered_operation(
         client,
-        ModeloWorkListRequest(profile_id=client.profile_id, include_discarded=include_discarded),
+        ModeloWorkListRequest(
+            profile_id=client.profile_id,
+            include_discarded=include_discarded,
+            include_stale_filings=include_stale_filings,
+        ),
         definition_id=MODELO_WORK_LIST_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=ModeloWorkListProjection,
@@ -45,9 +63,14 @@ def read_modelo_work_inventory(
         timeout=60,
     )
     projection = completed.projection
-    if _work_inventory_receipt_invalid(completed, projection, client.profile_id, include_discarded):
+    if (
+        _work_inventory_receipt_invalid(completed, projection, client.profile_id, include_discarded)
+        or (projection.stale_filings is not None) is not include_stale_filings
+    ):
         raise invalid_completion_error(completed)
-    return tuple(row.to_work_unit() for row in projection.units)
+    return ModeloWorkInventoryRead(
+        units=tuple(row.to_work_unit() for row in projection.units), stale_filings=projection.stale_filings or ()
+    )
 
 
 def _work_inventory_receipt_invalid(

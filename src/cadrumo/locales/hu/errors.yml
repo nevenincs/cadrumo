@@ -408,8 +408,8 @@ errors:
       az alapot és az áfa összegét, vagy az összeget, hogy egyezzenek, majd mentsd
       újra.
     ledger_gross_net_paid_pairs: 'Ha ezt a kifizetést IRPF-levonással csökkentett
-      nettó összegben egyenlítették ki, a különbség csak a(z) {category_id_field}
-      és {irpf_category_field} következő párosításainál fogadható el: {net_paid_pairs}.'
+      nettó összegben egyenlítették ki, a különbséget csak a(z) {category_id_field}
+      és {irpf_category_field} következő párosításai magyarázzák: {net_paid_pairs}.'
     ledger_gross_recargo_not_recorded: 'A tényleges pénzmozgás meghaladja a megadott
       adóalapot és az áfát. Ha ez kiskereskedőnek történő, vagy kiskereskedőtől származó,
       recargo de equivalencia alá eső szállítás (LIVA art. 161), a pótlék a felszámított

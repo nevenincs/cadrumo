@@ -10,11 +10,11 @@ longer holds, so the stored figures are not the operator's figures any more.
 Beside the ledger and invoice drift gates and resolved the same way: the
 revision is calculated again. Verify compares a draft; export compares a
 verified revision, because a grant seals the revision and verify then returns
-its report unchanged, while a profile edit is not held at the write the way a
-sealed invoice is. A filed revision is not refused here: its bytes are what was
-filed. Verify returns a filed revision's sealed report unchanged, so the form
-that shows the filed declaration serves :func:`filed_profile_superseded_findings`
-instead, a warning whose door is the amendment. This never recomputes casillas;
+its report unchanged, while no profile edit is held at the write. A filed
+revision is not refused here: its bytes are what was filed. Verify returns a
+filed revision's sealed report unchanged, so the form that shows the filed
+declaration serves :func:`filed_profile_superseded_findings` instead, a warning
+whose door is the amendment. This never recomputes casillas;
 a check that quietly recalculated would mint values the operator never saw.
 
 A revision calculated before reads were recorded is UNKNOWN, not stale: it is

@@ -14,7 +14,6 @@ import type {
   InvoiceLineSnapshot,
 } from "../shell/ledgerInvoiceContract";
 import type { JsonObject, JsonValue } from "../shell/ledger";
-import type { Translate } from "../shell/strings";
 import {
   INVOICE_UPDATE_FIELDS,
   OPERATION_TYPES,
@@ -43,17 +42,6 @@ type Tools = {
   events: () => string[];
   hex64: (text: string) => string;
 };
-
-// The catalogue's words, loaded only where a page holds the generated
-// catalogue. A spec that runs the fixture outside a page has none, and a key
-// then stands for its words, as the shell shows a key its catalogue lacks.
-let translator: ((locale: string) => Translate) | null = null;
-import("../shell/strings").then(
-  (strings) => {
-    translator = strings.translator;
-  },
-  () => undefined,
-);
 
 const CANONICAL = /^(0|[1-9]\d*)(\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -647,67 +635,10 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
     });
   }
 
-  // Declarations registered as presented, by quarter: none until the
-  // scenario files one elsewhere.
-  const presented: { modelo: string; year: number; quarter: number }[] = [];
-  function fileElsewhere(modelo: string, year: number, period: string) {
-    const quarter = /^([1-4])T$/.exec(period);
-    if (quarter) presented.push({ modelo, year, quarter: Number(quarter[1]) });
-  }
-
-  /** The presented declarations whose quarter holds a date's devengo: its
-   * operation date, else its issue date, as the ledger reads it. */
-  function presentedDeclarations(request: JsonObject): JsonObject {
-    const dates = request.dates;
-    const language = request.output_language;
-    if (
-      typeof language !== "string" ||
-      !Array.isArray(dates) ||
-      dates.length < 1 ||
-      dates.length > 2
-    )
-      throw new InvoiceRequestInvalid();
-    const days = dates.map((item) => {
-      const { issued_at: issued, operation_date: operation } =
-        item as JsonObject;
-      const day = typeof operation === "string" ? operation : issued;
-      if (typeof day !== "string" || !DATE.test(day))
-        throw new InvoiceRequestInvalid();
-      return {
-        year: Number(day.slice(0, 4)),
-        quarter: Math.ceil(Number(day.slice(5, 7)) / 3),
-      };
-    });
-    const t: Translate = translator?.(language) ?? ((key: string) => key);
-    return {
-      profile_id: profileId,
-      output_language: language,
-      declarations: presented
-        .filter((filed) =>
-          days.some(
-            (day) => day.year === filed.year && day.quarter === filed.quarter,
-          ),
-        )
-        .map((filed) => ({
-          modelo: filed.modelo,
-          filing_year: filed.year,
-          period: `${filed.quarter}T`,
-          period_words: t(`workspace.modelo.period.quarter_${filed.quarter}`, {
-            year: filed.year,
-          }),
-          calculation_revision_id: hex64(
-            `revision:${filed.modelo}:${filed.year}:${filed.quarter}T`,
-          ),
-        })),
-    };
-  }
-
   return {
-    fileElsewhere,
     reads: {
       "ledger.invoice.view": view,
       "ledger.invoice.preview": preview,
-      "ledger.invoice.presented-declarations": presentedDeclarations,
     },
     writes: {
       "ledger.invoice.add": add,

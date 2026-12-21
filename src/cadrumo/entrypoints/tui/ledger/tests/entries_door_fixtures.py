@@ -491,7 +491,6 @@ class MemoryEntriesLedger:
             unconverted_currency_count=0,
             ready=None if request.period is None else True,
             readiness_issues=(),
-            stale_filings=(),
             preflight=None
             if request.period is None
             else LedgerPreflightProjection(

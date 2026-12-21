@@ -20,7 +20,7 @@ import pytest
 from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ....domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from ....domain.transactions.models import TransactionCatalogue
-from ..stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
+from ..stale_filing_query import ModeloStaleFilingV1, read_stale_ledger_filings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -116,7 +116,7 @@ def test_a_drifted_filing_owned_by_this_bucket_is_reported() -> None:
     )
 
     assert findings == (
-        LedgerStaleFilingV1(
+        ModeloStaleFilingV1(
             modelo="303",
             filing_year=2024,
             period="1T",

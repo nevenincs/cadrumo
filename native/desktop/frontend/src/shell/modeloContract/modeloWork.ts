@@ -60,6 +60,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "iva_selected_scope_evidence_failure"
     | "iva_deduction_withheld_without_invoice"
     | "iva_movement_uncategorised"
+    | "ledger_movement_incomplete"
     | "iva_deduction_withheld_without_document"
     | "iva_compensation_annual_source_evidence_failure"
     | "unresolved_binding"
@@ -1062,6 +1063,43 @@ export type ModeloWorkDeadlinePostureSnapshot = {
 };
 
 /**
+ * The exact unit an operator approved for discard.
+ *
+ * Discard is destructive, so approval is bound to a state rather than to an
+ * id: the unit must still be the one that was shown. Carrying the observed
+ * `updated_at` is what makes a stale approval refusable instead of silently
+ * discarding a unit that moved after the operator looked at it.
+ */
+export type ModeloWorkDiscardBaseline = {
+  work_unit_id: string;
+  name: string;
+  observed_updated_at: string;
+};
+
+/**
+ * The committed discard and its writer-returned private metadata snapshot.
+ */
+export type ModeloWorkDiscardPublicResultV2 = {
+  result_version: 2;
+  work_unit_id: string;
+  bucket_id: string;
+  discarded: true;
+  unit: ModeloWorkMetadataSnapshot;
+};
+
+/**
+ * The approved unit and the reason recorded against its discard.
+ *
+ * `actor` is recorded as sent for a person's session. An automation's session
+ * is recorded under its own session label, whatever the request carries.
+ */
+export type ModeloWorkDiscardRequest = {
+  baseline: ModeloWorkDiscardBaseline;
+  reason?: string | null;
+  actor: string;
+};
+
+/**
  * The selected canonical filing and its exact owning work unit.
  */
 export type ModeloWorkFilingRecordProjection = {
@@ -1077,24 +1115,6 @@ export type ModeloWorkFilingRecordProjection = {
 export type ModeloWorkFilingRecordRequest = {
   profile_id: string;
   filing_record_id: FilingRecordId;
-};
-
-/**
- * One complete encrypted snapshot of canonical work metadata.
- */
-export type ModeloWorkListProjection = {
-  result_version: 1;
-  profile_id: string;
-  include_discarded: boolean;
-  units: ModeloWorkMetadataSnapshot[];
-};
-
-/**
- * Select complete work inventory under one immutable profile identity.
- */
-export type ModeloWorkListRequest = {
-  profile_id: string;
-  include_discarded?: boolean;
 };
 
 /**

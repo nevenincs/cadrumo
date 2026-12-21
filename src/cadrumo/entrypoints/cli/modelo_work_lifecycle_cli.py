@@ -17,7 +17,7 @@ from ...application.modelo.work_lifecycle import (
 from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from ...core.i18n.render import tr
-from ...core.json_contract import Notice
+from ...core.json_contract import Notice, strict_round_trip
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
@@ -30,8 +30,21 @@ from .modelo_behavior_support import (
 from .modelo_cli_support import (
     resolve_default_actor,
 )
-from .modelo_rendering import advisory_notice, work_unit_lines, work_unit_list_lines, work_unit_payload
-from .modelo_results import WorkCreateResult, WorkDiscardResult, WorkListResult, WorkRenameResult, WorkStatusResult
+from .modelo_rendering import (
+    advisory_notice,
+    stale_filing_lines,
+    work_unit_lines,
+    work_unit_list_lines,
+    work_unit_payload,
+)
+from .modelo_results import (
+    StaleFilingPayload,
+    WorkCreateResult,
+    WorkDiscardResult,
+    WorkListResult,
+    WorkRenameResult,
+    WorkStatusResult,
+)
 from .operation_modelo_metadata import discard_modelo_work, read_modelo_work_unit, rename_modelo_work
 from .operation_modelo_work_create import create_modelo_work
 from .operation_modelo_work_inventory import read_modelo_work_inventory
@@ -202,22 +215,26 @@ def work_list(
 ) -> None:
     """List modelo work units. Discarded units are excluded unless asked."""
     activate_subcommand_output_language(ctx, output_language)
-    units = read_modelo_work_inventory(
+    inventory = read_modelo_work_inventory(
         ctx,
         bucket_id=bucket_id,
         include_discarded=include_discarded,
+        include_stale_filings=True,
     )
+    units = inventory.units
     result = WorkListResult.model_validate(
         {
             "bucket_id_filter": bucket_id,
             "include_discarded": include_discarded,
             "work_unit_count": len(units),
             "work_units": [work_unit_payload(unit) for unit in units],
+            "stale_filings": [strict_round_trip(StaleFilingPayload, finding) for finding in inventory.stale_filings],
         }
     )
     lines = [
         f"active_profile\t{active_profile_label() or ''}",
         *work_unit_list_lines(units, include_discarded=include_discarded),
+        *stale_filing_lines(inventory.stale_filings),
     ]
     follow_up = resolve_lifecycle_continuation_notice(lifecycle_continuation_for_work_list(units))
     emit_envelope(ctx, command="modelo.work.list", result=result, lines=lines, notices=[follow_up])

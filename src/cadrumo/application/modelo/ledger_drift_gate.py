@@ -61,7 +61,7 @@ from ..aggregation.ledger_membership import (
 
 if TYPE_CHECKING:
     from ...domain.modelos.calculation_revision import CalculationRevision
-    from ...domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot
+    from ...domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot, LedgerFilingStalenessVerdict
     from ...domain.modelos.work_unit import WorkUnit
     from ...domain.transactions.models import TransactionCatalogue
 
@@ -74,6 +74,8 @@ LEDGER_DRIFT_LEGAL_REFS: tuple[str, ...] = (
     "ley-37-1992:art-164",
     "rd-1619-2012:art-2",
 )
+
+LEDGER_SUPERSEDED_FILED_KEY = "application.modelo.findings.ledger_snapshot_superseded_filed"
 
 #: Grounding for the register drift refusal: the amortization deducted in direct
 #: estimation is the one the register's recorded claims and schedules yield
@@ -259,15 +261,7 @@ def _transaction_drift_findings(
         _observe_drift_finding(blocking_finding_observer, finding, False, (), (), added)
         return [finding]
     catalogue = tx_repo.load_by_ids(sorted({row.transaction_id for row in anchor.rows}), operation=operation)
-    verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
-    newly_dated = (
-        *_operation_dated_since_older_anchor(anchor, catalogue, authority=operation),
-        *_accrual_dated_since_older_anchor(anchor, catalogue),
-    )
-    if newly_dated:
-        verdict = verdict.model_copy(
-            update={"is_stale": True, "changed": tuple(sorted({*verdict.changed, *newly_dated}))},
-        )
+    verdict = _anchored_rows_verdict(anchor, catalogue, authority=operation)
     if not verdict.is_stale and not added:
         return []
     finding = _drift_finding(
@@ -282,6 +276,69 @@ def _transaction_drift_findings(
         blocking_finding_observer, finding, True, tuple(verdict.changed), tuple(verdict.removed), added
     )
     return [finding]
+
+
+def _anchored_rows_verdict(
+    anchor: LedgerFilingSnapshot, catalogue: TransactionCatalogue, *, authority: GovernedFactSource
+) -> LedgerFilingStalenessVerdict:
+    """Compare the anchored rows with the live ones, a date an older anchor could not see included."""
+    verdict = evaluate_ledger_filing_staleness(anchor, catalogue)
+    newly_dated = (
+        *_operation_dated_since_older_anchor(anchor, catalogue, authority=authority),
+        *_accrual_dated_since_older_anchor(anchor, catalogue),
+    )
+    if not newly_dated:
+        return verdict
+    return verdict.model_copy(
+        update={"is_stale": True, "changed": tuple(sorted({*verdict.changed, *newly_dated}))},
+    )
+
+
+def sealed_ledger_drift_finding(
+    target: CalculationRevision,
+    work_unit: WorkUnit,
+    *,
+    transactions: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> ModeloVerificationFinding | None:
+    """Report a sealed revision whose anchored ledger rows changed or left since it was sealed.
+
+    The ledger is always writable, so the revision answers for itself. A verified
+    revision gets the draft gate's own blocking finding, because its figures are not
+    declared yet. A filed one gets a warning: its bytes are what was filed, and a
+    correction is an amendment. Only the anchored rows are read, so a movement that
+    entered the period later is not looked for here.
+
+    ``target`` is the :class:`CalculationRevision`, the saved calculation revision.
+    """
+    anchor = target.ledger_filing_snapshot
+    if anchor is None or not anchor.rows:
+        return None
+    catalogue = transactions.load_by_ids(sorted({row.transaction_id for row in anchor.rows}), operation=operation)
+    verdict = _anchored_rows_verdict(anchor, catalogue, authority=operation)
+    if not verdict.is_stale:
+        return None
+    if target.state is CalculationRevisionState.VERIFICADO_COMPLETO:
+        return _drift_finding(
+            work_unit=work_unit,
+            source_refs=(),
+            changed=len(verdict.changed),
+            removed=len(verdict.removed),
+            anchored=True,
+        )
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.STALE_CALCULATION,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key=LEDGER_SUPERSEDED_FILED_KEY,
+        message_facts={
+            "modelo": str(work_unit.modelo),
+            "filing_year": work_unit.filing_year,
+            "period": work_unit.period.registry_token,
+            "changed_count": len(verdict.changed),
+            "removed_count": len(verdict.removed),
+        },
+        legal_refs=LEDGER_DRIFT_LEGAL_REFS,
+    )
 
 
 def _operation_dated_since_older_anchor(
@@ -605,9 +662,11 @@ __all__ = [
     "ASSET_REGISTER_DRIFT_LEGAL_REFS",
     "INVENTORY_REGISTER_DRIFT_LEGAL_REFS",
     "LEDGER_DRIFT_LEGAL_REFS",
+    "LEDGER_SUPERSEDED_FILED_KEY",
     "RENTA_INMUEBLE_DRIFT_LEGAL_REFS",
     "UNDETERMINED_MIXED_USE_LEGAL_REFS",
     "ledger_drift_findings",
     "renta_inmueble_drift_finding",
+    "sealed_ledger_drift_finding",
     "undetermined_mixed_use_contributor_finding",
 ]

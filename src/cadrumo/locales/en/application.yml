@@ -1625,9 +1625,9 @@ application:
         rectification_original_not_stated: it is a substitution and does not state
           the original invoice's number
       uncategorised_iva_movement: This movement states no IVA category, so it is not
-        part of the IVA returns (303, 390). To include it, state its category in iva_category
-        with ledger.classify.single; to leave it out, exclude it with ledger.exclude.
-        The Renta needs the same fact to count the expense.
+        part of the IVA returns (303, 390) nor, when its base is missing, of the Renta
+        ones (100, 130). To include it, state its category in iva_category with ledger.classify.single;
+        to leave it out, exclude it with ledger.exclude.
       unsupported_currency: Its currency, %{currency}, cannot be converted to euros
         for the modelos.
       unsupported_period: This period has no start and end dates, so your movements
@@ -1650,9 +1650,6 @@ application:
             a direction and a description before it can be saved.
           mixed_needs_share: A Mixed movement needs a business share.
           needs_classification: This change needs the movement to be classified first.
-          needs_withholding_category: The declared base and IVA add up to more than
-            the money that moved. That gap is an IRPF withholding, and the movement
-            declares no IRPF category.
           share_needs_mixed: A business share only applies to a Mixed movement.
           transfer_with_tax: A transfer between your own accounts carries no tax fields.
         fix:
@@ -1667,8 +1664,6 @@ application:
           mixed_needs_share: Enter the business share as a percentage, such as 50
             for 50%.
           needs_classification: Classify the movement as Business or Personal.
-          needs_withholding_category: Name the IRPF category the withholding belongs
-            to, or correct the base and the IVA so they add up to the amount.
           share_needs_mixed: Drop the share, or classify the movement as Mixed.
           transfer_with_tax: Take the tax fields off the transfer, or change its direction.
         share_refusal: 'That is not a share: write a percentage, such as 50 for 50%.'
@@ -2147,6 +2142,11 @@ application:
         what_to_do: If it is, register the asset, because its cost is deducted through
           depreciation, then calculate again. If it is a consumable, leave the entry
           as it is.
+      ledger_movement_incomplete:
+        what: Some movements are incomplete or their amounts do not agree, so they
+          are not part of this declaration and none of their amounts is counted.
+        what_to_do: To include a movement, complete what it lacks in your records
+          and calculate again; if it does not belong here, exclude it.
       ledger_rows_outside_period:
         what: Some movements in your records are dated outside this declaration's
           period, so they do not count in it.
@@ -2530,6 +2530,8 @@ application:
         do not say which ledger entry books them.'
       inventory_retired_book_holds_stock: A retired {year} stock book still holds
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
+      ledger_movement_left_out: 'The movement of {row_date}, “{row_description}”,
+        {row_amount}, is left out of this declaration: {movement_gap}.'
       ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
         {start} to {end}. They do not count in this declaration.'
       ledger_rows_unplaced: 'Movements that cannot be placed in any tax year: {count}.
@@ -2785,6 +2787,52 @@ application:
         imputacion_derechos_imagen: image-rights imputation
         other: another income
         trabajo: employment income
+      movement_gap:
+        accrual_conflict: its accrual dates do not agree with each other
+        accrual_unknown: the date it accrued is missing
+        activity_marked_pending_annual_review: it is marked as part of the activity
+          and still needs your review
+        capital_subsidy_schedule_unknown: how the capital subsidy is spread over the
+          years is missing
+        cash_accounting_evidence_incoherent: its cash accounting facts do not agree
+          with each other
+        cuota_on_zero_rated_row: it carries an IVA amount at a zero rate
+        domestic_identification_on_intra_community_transaction: it is an intra-Community
+          operation and the other party has a Spanish VAT number
+        eu_member_state_on_export_transaction: it is an export and the other party
+          is in a European Union country
+        inadmissible_deduction_classification: the kind of deduction of its IVA does
+          not fit its category
+        inconsistent_irpf_category: 'its total does not agree with its base and IVA
+          amount: check whether IRPF was withheld'
+        inconsistent_iva_amount: 'its IVA amount is not its base at its rate: check
+          the IVA amount'
+        inconsistent_taxable_base: 'its base, IVA amount and total do not agree: check
+          the taxable base'
+        missing_category: its spending category is missing
+        missing_counterparty_establishment_on_export: it is an export and the other
+          party's country is missing
+        missing_counterparty_identification_state: the country of the other party's
+          VAT number is missing
+        missing_deduction_classification: the kind of deduction of its IVA is missing
+        missing_eur_tax_substrate: its base and IVA amount in euros are missing
+        missing_iva_amount: its IVA amount is missing
+        missing_iva_rate: its IVA rate is missing
+        missing_ownership_share: your ownership share is missing
+        missing_taxable_base: its taxable base is missing
+        missing_usage_ratio: the share of this expense that belongs to the activity
+          is missing
+        non_arising_category_for_invoice_side: its IVA category does not fit a receipt
+          or a payment like this one
+        non_zero_rate_on_zero_cuota_category: it states an IVA rate and its category
+          carries no IVA amount
+        recargo_departs_from_published_rate: its recargo de equivalencia does not
+          match the rate in force
+        uncategorised_movement: it states no IVA category
+        unclassified_business_state: it does not state whether it is business or personal
+        unknown_category: its spending category does not exist
+        unsupported_currency: its value in euros is missing
+        unsupported_iva_rate: its IVA rate was not one in force on its date
       named_element: '"{name}"'
       prior_figure:
         other: a figure
@@ -3246,6 +3294,12 @@ application:
         %{calculation_revision_id}.
       export_draft_write_failed: Could not write the export file for calculation revision
         %{calculation_revision_id}.
+      export_invoice_comparison_unproven: Cadrumo cannot confirm that Modelo %{modelo}
+        · %{period_words} still matches your invoices. Calculate it again and verify
+        it before exporting.
+      export_invoice_drift: Your invoices changed after Modelo %{modelo} · %{period_words}
+        was calculated (%{changed_count} changed, %{removed_count} removed, %{added_count}
+        added). Calculate it again and verify it before exporting.
       export_iva_annual_source_evidence_missing: 'Nothing was created: the calculation
         lacks figures from the Modelo 303 returns of the year it summarises (%{source_issue_count}).
         Calculate and check those 303 returns, then calculate this one again and check
@@ -3254,6 +3308,9 @@ application:
         with IVA in your records lack the invoice or supporting document the calculation
         asks for (%{source_issue_count}). Link their invoice in your records, calculate
         the declaration again and check it before exporting it.'
+      export_ledger_drift: Your entries changed after Modelo %{modelo} · %{period_words}
+        was calculated (%{changed_count} changed, %{removed_count} removed). Calculate
+        it again and verify it before exporting.
       export_ledger_evidence_missing: 'Nothing was created: the saved calculation
         does not keep the supporting records of the movements from your records it
         used. Calculate the declaration again and check it before exporting it.'
@@ -3472,6 +3529,7 @@ application:
           established in the EU
         inadmissible_deduction_classification: its deduction classification is not
           admissible for this operation
+        inconsistent_amounts: its amounts do not agree with each other
         invoice_cash_accounting_regime_unmodelled: you declare the régimen especial
           del criterio de caja, where IVA accrues on collection or payment, and your
           invoices' IVA cannot yet be placed by their collections and payments
@@ -3537,8 +3595,7 @@ application:
           pair'
         one_stop_shop_registration_unstated: it is not subject under the place-of-supply
           rules and nothing states whether it goes through the one-stop shop
-        uncategorised_iva_movement: it states no IVA category, which the Renta needs
-          to count the expense
+        uncategorised_iva_movement: it states no IVA category
         unsupported_currency: its currency cannot be converted to euros
         unsupported_period: this period cannot be checked against the Ledger
       local_observation_actor_blank: A manual correction of an observation must name
@@ -4143,6 +4200,10 @@ application:
       invoice_fingerprint_narrower_scope: This modelo %{modelo} %{filing_year}, %{period}
         calculation tracks fewer invoice facts than it now rests on, so it cannot
         prove it is current. Calculate it again before you verify it.
+      invoice_fingerprint_superseded_filed: Modelo %{modelo} %{filing_year}, %{period}
+        is recorded as filed, but your invoices have changed since (%{changed_count}
+        changed, %{removed_count} removed, %{added_count} added). The filed return
+        stays as filed; if the change affects it, file an amendment.
       invoice_fingerprint_unavailable: Cadrumo could not read your invoices to compare
         them with modelo %{modelo} %{filing_year}, %{period}, so this calculation
         cannot be shown to be current. Try again once they can be read.
@@ -4155,10 +4216,6 @@ application:
       iva_compensation_annual_source_evidence_failure: Modelo 390 needs figures from
         your modelo 303 returns for the year, and issues with them are still open
         (%{source_issue_count}), so this declaration cannot be completed.
-      iva_cuota_disagrees_with_rate: The VAT entry dated %{transaction_date} records
-        a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a
-        rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota,
-        the base or the rate, then calculate again before checking this declaration.
       iva_deduction_withheld_without_invoice: Some expenses in this period have no
         invoice attached or linked, so their VAT is not deducted in this declaration.
         You can file it as it is; to deduct that VAT, attach or link each invoice
@@ -4182,6 +4239,11 @@ application:
         and calculate again before checking this declaration.
       iva_wallet_precondition_failed: A condition for carrying VAT forward from earlier
         periods is not met.
+      ledger_movement_incomplete: '%{transaction_count} movement(s) in this period
+        are incomplete or their amounts do not agree, so they are left out of this
+        declaration and none of their amounts is counted. You can file it as it is;
+        to include one, complete what it lacks in your records and calculate again,
+        or exclude it if it does not belong here.'
       ledger_snapshot_drift: 'Your records changed after modelo %{modelo} %{filing_year},
         period %{period}, was calculated: %{changed_count} entries changed and %{removed_count}
         removed. Calculate it again.'
@@ -4202,6 +4264,10 @@ application:
         records with the calculation of Modelo %{modelo} %{filing_year}, period %{period}.
         Filing is blocked until this comparison succeeds. Try again when your records
         are available, and calculate again if they changed.
+      ledger_snapshot_superseded_filed: Modelo %{modelo} %{filing_year}, %{period}
+        is recorded as filed, but the entries it used have changed since (%{changed_count}
+        changed, %{removed_count} removed). The filed return stays as filed; if the
+        change affects it, file an amendment.
       limited_subtractions_below_floor: The deductions that may only be applied down
         to the minimum in box [%{box}] (%{floor_value}) add up to %{limited_total}
         and leave %{after_limited}, below that minimum. Enter only the part that fits
@@ -4833,6 +4899,8 @@ application:
         add_identity_to_profile: State those details in your profile, then check again.
         amend_filed_declaration: Check whether the profile change affects the filed
           return, and if it does, start an amendment of it.
+        amend_filed_declaration_records: Check whether the change in your records
+          affects the filed return, and if it does, start an amendment of it.
         attach_document: Attach the document to the entry in your records.
         attach_invoice_document: Open the invoice and attach its document.
         await_update: This cannot be resolved here yet. Update the application once
@@ -4859,6 +4927,8 @@ application:
         compare_withholding_with_periodic_returns: 'Check your withholding records
           and the quarterly returns: correct the record that is missing or extra,
           or file a complementary return for the quarter that does not match.'
+        complete_entry: Complete what each entry lacks in your records, or exclude
+          the entry, then calculate again.
         correct_and_recalculate: Correct what it describes, then calculate and check
           again.
         declare_asset_again: Declare that asset again in this declaration.
@@ -4933,7 +5003,6 @@ application:
         ledger_account_add: Add your bank account
         ledger_actividad_asset_correct_revision: Correct the business asset record
         ledger_classify: Classify your bank movements
-        ledger_classify_irpf_category: Set this movement's IRPF category
         ledger_classify_movement: Classify this movement
         ledger_counterparty_filing_name: State the counterparty's name for the declaration
         ledger_evidence_review_list: Review the pending documents

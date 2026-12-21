@@ -27,7 +27,6 @@ export function InvoiceEditorFooter({
     | "setWantsReview"
     | "setStage"
     | "close"
-    | "presented"
   >;
 }) {
   const t = useStrings();
@@ -47,15 +46,8 @@ export function InvoiceEditorFooter({
     setWantsReview,
     setStage,
     close,
-    presented,
   } = editor;
   const changed = corrected?.changed ?? [];
-  // A write waits for the check against presented declarations, and says
-  // "anyway" once that check names any.
-  const weighing = presented.check.phase === "checking";
-  const named =
-    presented.check.phase === "answered" &&
-    presented.check.declarations.length > 0;
   const primary = (): ReactNode => {
     if (unknown) return null;
     if (isNew) {
@@ -65,17 +57,9 @@ export function InvoiceEditorFooter({
             <Button
               size="sm"
               pending={sending}
-              aria-disabled={weighing ? true : undefined}
-              onClick={() => {
-                if (weighing) return;
-                void add(check.request!, check.invoiceId);
-              }}
+              onClick={() => void add(check.request!, check.invoiceId)}
             >
-              {t(
-                named
-                  ? "desktop.ledger.invoices.add_anyway"
-                  : "desktop.ledger.invoices.add",
-              )}
+              {t("desktop.ledger.invoices.add")}
             </Button>
           </WriteHold>
         );
@@ -99,17 +83,9 @@ export function InvoiceEditorFooter({
           <Button
             size="sm"
             pending={sending}
-            aria-disabled={weighing ? true : undefined}
-            onClick={() => {
-              if (weighing) return;
-              void update(corrected.request!);
-            }}
+            onClick={() => void update(corrected.request!)}
           >
-            {t(
-              named
-                ? "desktop.ledger.invoices.save_anyway"
-                : "desktop.ledger.invoices.save",
-            )}
+            {t("desktop.ledger.invoices.save")}
           </Button>
         </WriteHold>
       );

@@ -256,7 +256,7 @@
 "errors.error.ledger_category_needs_business_classification": "Una categoria de despesa necessita una classificació empresarial: classifica primer aquest moviment.",
 "errors.error.ledger_gross_above_cash_needs_withholding_category": "La base i l'IVA declarats sumen més que el diner que s'ha mogut; aquesta diferència és una retenció d'IRPF i no s'ha declarat cap categoria d'IRPF.",
 "errors.error.ledger_gross_does_not_reconstitute": "La base, la quota d'IVA i el recàrrec d'equivalència, si n'hi ha, sumen {reconstituted}, però l'import és {expected}. Corregeix la base i la quota, o l'import, perquè coincideixin i torna a desar.",
-"errors.error.ledger_gross_net_paid_pairs": "Si aquest pagament es va liquidar net d'una retenció d'IRPF, la diferència només s'accepta per a aquests parells de {category_id_field} i {irpf_category_field}: {net_paid_pairs}.",
+"errors.error.ledger_gross_net_paid_pairs": "Si aquest pagament es va liquidar net d'una retenció d'IRPF, només aquests parells de {category_id_field} i {irpf_category_field} expliquen la diferència: {net_paid_pairs}.",
 "errors.error.ledger_gross_recargo_not_recorded": "El diner que s'ha mogut supera la base imposable i l'IVA declarats. Si es tracta d'un lliurament a un minorista, o d'un minorista, subjecte al recàrrec d'equivalència (LIVA art. 161), el recàrrec forma part del que s'ha cobrat: registra'l a {recargo_amount_field} perquè els imports coincideixin.",
 "errors.error.ledger_gross_self_assessed_base_mismatch": "En un moviment l'IVA del qual autoliquides (inversió del subjecte passiu), la base imposable ha de ser igual a l'import que s'ha mogut: la base és {taxable_base}, però l'import és {expected}. Corregeix la base o l'import i torna a desar.",
 "errors.error.ledger_gross_withholding_above_supported_rate": "La diferència entre la base imposable més l'IVA i el diner que s'ha mogut, {inferred_withholding}, supera la retenció d'IRPF més gran que permet el tipus d'una activitat, {maximum_withholding}. És possible que l'import sigui la base imposable de la factura sense IVA; revisa l'import, la base i la quota d'IVA.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "980b0e1257feab2cc117f23c4ee7906c99b29dde095e127cd1d79286cec73aa8"
+"source_sha256": "e895865c33640431101cee1926e104364aad6b7cac49ca9be757a2afb4881e7d"
 }

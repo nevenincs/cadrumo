@@ -256,7 +256,7 @@
 "errors.error.ledger_category_needs_business_classification": "Una categoría de gasto necesita una clasificación empresarial: clasifica primero este movimiento.",
 "errors.error.ledger_gross_above_cash_needs_withholding_category": "La base y el IVA declarados suman más que el dinero que se movió; esa diferencia es una retención de IRPF y no se ha declarado ninguna categoría de IRPF.",
 "errors.error.ledger_gross_does_not_reconstitute": "La base, la cuota de IVA y el recargo de equivalencia, si lo hay, suman {reconstituted}, pero el importe es {expected}. Corrige la base y la cuota, o el importe, para que coincidan y guarda otra vez.",
-"errors.error.ledger_gross_net_paid_pairs": "Si este pago se liquidó neto de una retención de IRPF, la diferencia solo se acepta para estos pares de {category_id_field} y {irpf_category_field}: {net_paid_pairs}.",
+"errors.error.ledger_gross_net_paid_pairs": "Si este pago se liquidó neto de una retención de IRPF, solo estos pares de {category_id_field} y {irpf_category_field} explican la diferencia: {net_paid_pairs}.",
 "errors.error.ledger_gross_recargo_not_recorded": "El dinero que se movió supera la base imponible y el IVA declarados. Si se trata de una entrega a un minorista, o de un minorista, sujeta al recargo de equivalencia (LIVA art. 161), el recargo forma parte de lo cobrado: regístralo en {recargo_amount_field} para que los importes coincidan.",
 "errors.error.ledger_gross_self_assessed_base_mismatch": "En un movimiento cuyo IVA autoliquidas (inversión del sujeto pasivo), la base imponible debe ser igual al importe que se movió: la base es {taxable_base}, pero el importe es {expected}. Corrige la base o el importe y guarda otra vez.",
 "errors.error.ledger_gross_withholding_above_supported_rate": "La diferencia entre la base imponible más el IVA y el dinero que se movió, {inferred_withholding}, supera la mayor retención de IRPF que permite el tipo de una actividad, {maximum_withholding}. Es posible que el importe sea la base imponible de la factura sin IVA; revisa el importe, la base y la cuota de IVA.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bbf0a76302abc2cf7561300f82ca8530de25dcbb19acc8b609f554dbdde558cc"
+"source_sha256": "3df764c68fc3b3e4e1ddf6333694d68097928fe5171a793cb10f689ef59cb142"
 }

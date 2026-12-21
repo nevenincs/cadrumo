@@ -168,15 +168,15 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.iva_movement_uncategorised": (
             "application.modelo.work_form.finding_action.categorise_entry"
         ),
+        "application.modelo.findings.ledger_movement_incomplete": (
+            "application.modelo.work_form.finding_action.complete_entry"
+        ),
         INVOICE_SOURCE_DOCUMENT_MISSING_KEY: "application.modelo.work_form.finding_action.attach_invoice_document",
         ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY: (
             "application.modelo.work_form.finding_action.attach_invoice_document"
         ),
         "application.modelo.findings.iva_import_document_unrecordable": (
             "application.modelo.work_form.finding_action.file_another_way"
-        ),
-        "application.modelo.findings.iva_cuota_disagrees_with_rate": (
-            "application.modelo.work_form.finding_action.correct_and_recalculate"
         ),
         "application.modelo.findings.iva_rectification_document_unrecordable": (
             "application.modelo.work_form.finding_action.file_another_way"
@@ -288,7 +288,13 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.registry_snapshot_unresolved": (
             "application.modelo.work_form.finding_action.retry_or_update"
         ),
-        # A filed declaration whose profile facts were edited since.
+        # A filed declaration whose movements, invoices or profile facts were edited since.
+        "application.modelo.findings.ledger_snapshot_superseded_filed": (
+            "application.modelo.work_form.finding_action.amend_filed_declaration_records"
+        ),
+        "application.modelo.findings.invoice_fingerprint_superseded_filed": (
+            "application.modelo.work_form.finding_action.amend_filed_declaration_records"
+        ),
         "application.modelo.findings.profile_read_superseded_filed": (
             "application.modelo.work_form.finding_action.amend_filed_declaration"
         ),
@@ -349,6 +355,8 @@ def _issue_invoice(data: dict[str, object]) -> InvoiceId | None:
 FINDING_MESSAGE_DOORS: Final[Mapping[str, str]] = MappingProxyType(
     {
         # Correcting a declaration recorded as filed starts an amendment.
+        "application.modelo.findings.ledger_snapshot_superseded_filed": "operator.modelo.work.amend",
+        "application.modelo.findings.invoice_fingerprint_superseded_filed": "operator.modelo.work.amend",
         "application.modelo.findings.profile_read_superseded_filed": "operator.modelo.work.amend",
     }
 )

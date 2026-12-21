@@ -4,7 +4,6 @@ import { Icon } from "@/components/ui/icon";
 import type { Ref } from "react";
 import { listOf } from "../../../shared/lists";
 import type { InvoiceFiguresPreviewRateSlot } from "../../../shell/ledgerInvoiceContract";
-import type { PresentedCheck } from "./usePresentedDeclarations";
 import { useStrings } from "../../../shell/strings";
 import { wordOrToken } from "../../../shell/tokenWords";
 import type {
@@ -183,68 +182,5 @@ export function ReviewHeld({
       <Icon name="alert" size="xs" className="mt-0.5 shrink-0" />
       {words}
     </p>
-  );
-}
-
-/** Before a write lands, each declaration registered as presented that its
- * dates fall in, by the ledger's answer: the write is allowed, and that
- * declaration will need a correction. A check that failed says so. */
-export function PresentedWarning({
-  check,
-  onRetry,
-}: {
-  check: PresentedCheck;
-  onRetry(): void;
-}) {
-  const t = useStrings();
-  if (check.phase === "idle") return null;
-  if (check.phase === "checking")
-    return (
-      <p className="ledger-invoice-presented-checking text-sm text-muted-foreground">
-        {t("desktop.ledger.invoices.presented.checking")}
-      </p>
-    );
-  if (check.phase === "failed")
-    return (
-      <Alert
-        tone="warning"
-        role="alert"
-        icon={<Icon name="alert" />}
-        className="ledger-invoice-presented-unchecked"
-      >
-        <AlertDescription className="flex flex-wrap items-center gap-2">
-          {t("desktop.ledger.invoices.presented.unchecked")}
-          <Button variant="link" size="xs" onClick={onRetry}>
-            {t("desktop.ledger.invoices.presented.retry")}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  if (check.declarations.length === 0) return null;
-  return (
-    <Alert
-      tone="warning"
-      role="alert"
-      icon={<Icon name="alert" />}
-      className="ledger-invoice-presented"
-    >
-      <AlertTitle>{t("desktop.ledger.invoices.presented.title")}</AlertTitle>
-      <AlertDescription>
-        <ul className="flex flex-col gap-1">
-          {check.declarations.map((declaration) => (
-            <li
-              key={declaration.calculation_revision_id}
-              data-modelo={declaration.modelo}
-              data-period={declaration.period}
-            >
-              {t("desktop.ledger.invoices.presented.item", {
-                period: declaration.period_words,
-                modelo: declaration.modelo,
-              })}
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
   );
 }

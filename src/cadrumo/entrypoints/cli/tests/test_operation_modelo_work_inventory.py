@@ -57,7 +57,7 @@ def test_result_correlation_or_receipt_preserving_refusal(
     monkeypatch.setattr(bridge, "run_registered_operation", submit)
     context = cast(typer.Context, cast(object, None))
     if effect is OperationEffect.NONE:
-        assert bridge.read_modelo_work_inventory(context, bucket_id=None, include_discarded=False) == ()
+        assert bridge.read_modelo_work_inventory(context, bucket_id=None, include_discarded=False).units == ()
     else:
         with pytest.raises(CliRefusedBoundaryError) as refused:
             bridge.read_modelo_work_inventory(context, bucket_id=None, include_discarded=False)
@@ -68,3 +68,24 @@ def test_result_correlation_or_receipt_preserving_refusal(
     assert len(requests) == 1
     assert requests[0].profile_id == _PROFILE
     assert requests[0].include_discarded is False
+
+
+def test_a_comparison_the_answer_does_not_carry_is_refused_rather_than_read_as_no_finding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    projection = ModeloWorkListProjection(profile_id=_PROFILE, include_discarded=False, units=())
+    monkeypatch.setattr(bridge, "resolve_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(
+        bridge, "require_profile_client", lambda *_args, **_kwargs: SimpleNamespace(profile_id=_PROFILE)
+    )
+    monkeypatch.setattr(
+        bridge,
+        "run_registered_operation",
+        lambda _client, _request, **_kwargs: RegisteredOperationCompletion(
+            operation_id="a" * 64, projection=projection, effect=OperationEffect.NONE
+        ),
+    )
+    with pytest.raises(CliRefusedBoundaryError):
+        bridge.read_modelo_work_inventory(
+            cast(typer.Context, cast(object, None)), bucket_id=None, include_discarded=False, include_stale_filings=True
+        )

@@ -12,8 +12,6 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
-from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.participation_index import TransactionParticipationIndexRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -35,7 +33,6 @@ from cadrumo.application.ledger.manual_read import (
 from cadrumo.application.ledger.models import LedgerStatusReport
 from cadrumo.application.ledger.preflight import preflight_ledger_tax_readiness
 from cadrumo.application.ledger.readiness_query import LedgerReadinessIssueV1, ledger_readiness_issues
-from cadrumo.application.ledger.stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
 from cadrumo.application.ledger.status_operation import LEDGER_STATUS_OPERATION_DEFINITION_ID
 from cadrumo.application.ledger.transaction_projection import LedgerTransactionProjection
 from cadrumo.application.operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
@@ -48,7 +45,6 @@ from cadrumo.core.period import Period
 from cadrumo.core.redaction.rules import redact_structured_for_cli_output
 from cadrumo.domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from cadrumo.domain.modelos.participation_index import TransactionRevisionParticipationIndex
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
@@ -131,7 +127,6 @@ class _EncryptedOracle:
     all_report: LedgerStatusReport
     period_report: LedgerStatusReport
     readiness: tuple[LedgerReadinessIssueV1, ...]
-    stale: tuple[LedgerStaleFilingV1, ...]
     canonical_view: dict[str, object]
     canonical_track: dict[str, object]
     participation: TransactionRevisionParticipationIndex
@@ -276,16 +271,6 @@ def _read_encrypted_oracle(
             ),
             catalogue,
         )
-        stale = read_stale_ledger_filings(
-            register_reader=lambda revision: revision.activity_asset_consumption,
-            invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
-            bucket_id=bucket_id,
-            revisions=CalculationRevisionCatalogueRepository(bucket_id=bucket_id)
-            .load(operation=authority_operation)
-            .revisions,
-            work_units=WorkUnitCatalogueRepository(bucket_id=bucket_id).load(),
-            transactions=catalogue,
-        )
         manual = get_manual_transaction(
             bucket_id=bucket_id, transaction_id=transaction_id, ports=ports, operation=authority_operation
         )
@@ -325,7 +310,6 @@ def _read_encrypted_oracle(
         all_report,
         period_report,
         readiness,
-        stale,
         canonical_view,
         canonical_track,
         participation,
@@ -342,11 +326,6 @@ def _assert_status_reads_match_oracle(reads: _CliReads, oracle: _EncryptedOracle
     assert reads.filtered["readiness_issues"] == redact_structured_for_cli_output(
         [issue.model_dump(mode="json") for issue in oracle.readiness], reveal_identifiers=False
     )
-    expected_stale_filings = redact_structured_for_cli_output(
-        [finding.model_dump(mode="json") for finding in oracle.stale], reveal_identifiers=False
-    )
-    assert reads.unfiltered["stale_filings"] == expected_stale_filings
-    assert reads.filtered["stale_filings"] == expected_stale_filings
 
 
 def _assert_view_track_and_history_match_oracle(

@@ -94,6 +94,15 @@ class LedgerTransactionLinkFieldPayload(LedgerLinkFieldPayload):
     value: str | None = None
 
 
+class LedgerAmountInconsistencyResult(OutputSchema):
+    """The mark of a movement whose own amounts disagree: the field to look at first, and why."""
+
+    field: str
+    words: str
+    guidance: list[str] = []
+    words_language: str
+
+
 class LedgerEntryClassificationPayload(OutputSchema):
     """What one classification takes: a business share, a category on a new rule, a category on a split part."""
 
@@ -469,6 +478,7 @@ class TransactionPayload(OutputSchema):
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None
     eur_figures_rate_source: str | None = None
+    amount_inconsistency: LedgerAmountInconsistencyResult | None = None
     # Persistence-record lifecycle timestamps, rendered as ISO-8601 strings.
     created_at: str
     modified_at: str
@@ -823,6 +833,7 @@ class LedgerListRowPayload(OutputSchema):
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None
     eur_figures_rate_source: str | None = None
+    amount_inconsistency: LedgerAmountInconsistencyResult | None = None
     created_at: str
     modified_at: str
     # List-builder extras
@@ -916,29 +927,6 @@ class LedgerReadinessIssuePayload(OutputSchema):
     iva_amount: str | None = None
 
 
-class LedgerStaleFilingPayload(OutputSchema):
-    """One drifted filing nested in ``aeat app ledger status``.
-
-    Mirrors :class:`~cadrumo.application.ledger.stale_filing_query.LedgerStaleFilingV1`,
-    including ``covers_current_fact_set``: ``false`` means the comparison behind
-    the counts was sound but narrower than today's fact set, not that anything
-    additional drifted.
-    """
-
-    modelo: str
-    filing_year: int
-    period: str
-    calculation_revision_id: str
-    work_unit_id: str
-    changed_count: NonNegativeInt
-    removed_count: NonNegativeInt
-    covers_current_fact_set: bool = True
-    register_state: str = "current"
-    register_change_count: NonNegativeInt = 0
-    invoice_state: str = "current"
-    invoice_change_count: NonNegativeInt = 0
-
-
 class LedgerStatusResult(OutputSchema):
     """JSON envelope for ``aeat app ledger status``.
 
@@ -970,13 +958,8 @@ class LedgerStatusResult(OutputSchema):
     # roll-up from one missing every unconverted row.
     unconverted_currency_count: NonNegativeInt = 0
     ready: bool | None = None
-    # The findings behind ``readiness_issue_count``, and the drifted filings the
-    # text output already lists. Both were computed by this command and emitted
-    # only as text lines, so a JSON consumer could see that N issues existed but
-    # never which -- and could not see a stale filing at all. A second frontend
-    # cannot act on a count.
+    # The findings behind ``readiness_issue_count``: a frontend cannot act on a count.
     readiness_issues: list[LedgerReadinessIssuePayload] = []
-    stale_filings: list[LedgerStaleFilingPayload] = []
 
 
 class LedgerHistoryEventPayload(OutputSchema):
@@ -1178,7 +1161,6 @@ __all__ = [
     "LedgerStagedNotePayload",
     "LedgerStagedRoutePayload",
     "LedgerStagedRowPayload",
-    "LedgerStaleFilingPayload",
     "LedgerStashResult",
     "LedgerStatusResult",
     "LedgerTransactionLinkFieldPayload",

@@ -17,12 +17,7 @@ import {
   InvoiceDiscardConfirmation,
 } from "./InvoiceConfirmation";
 import { InvoiceEditorFooter } from "./InvoiceEditorFooter";
-import {
-  PreviewNotes,
-  OutcomeAlert,
-  PresentedWarning,
-  ReviewHeld,
-} from "./InvoiceEditorStatus";
+import { PreviewNotes, OutcomeAlert, ReviewHeld } from "./InvoiceEditorStatus";
 import { NewInvoice } from "./NewInvoiceEditor";
 import { StoredInvoice } from "./StoredInvoiceEditor";
 import { seriesAndNumber, type PlacedFindings } from "./invoiceModel";
@@ -78,7 +73,6 @@ export function InvoiceEditor({
   const t = useStrings();
   const editor = useInvoiceEditor({
     port,
-    locale,
     invoices,
     target,
     onClose,
@@ -109,7 +103,6 @@ export function InvoiceEditor({
     close,
     checkPending,
     held,
-    presented,
   } = editor;
   const fields = useRef<HTMLDivElement>(null);
   const heldNote = useRef<HTMLParagraphElement>(null);
@@ -267,9 +260,6 @@ export function InvoiceEditor({
             changed={changed}
             locale={locale}
           />
-        )}
-        {stage === "confirm" && (
-          <PresentedWarning check={presented.check} onRetry={presented.retry} />
         )}
         {stage === "remove" && stored && (
           <RemoveConfirmation invoice={stored} />

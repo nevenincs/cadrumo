@@ -245,12 +245,19 @@ def _refreshed_draft_fingerprint(
     *,
     now: datetime,
 ) -> CalculationRevision | None:
-    """Return the draft re-pinned to what this calculation read, when that moved.
+    """Return the revision as a draft re-pinned to what this calculation read, when that moved.
 
     An invoice, ledger or profile edit that moves no casilla derives the same revision id.
-    Without this the operator's recalculation would land on the stored draft and
-    leave it reporting drift that no further recalculation could clear.
+    Without this the operator's recalculation would land on the stored revision and
+    leave it reporting drift that no further recalculation could clear. A verified
+    revision becomes a draft again, because its grant judged the records as they
+    were: it is verified again over the ones this calculation read. One that
+    recorded no read is not held for it, so it stays as verified.
     """
+    if existing.state is CalculationRevisionState.VERIFICADO_COMPLETO:
+        return _reopened_verified_draft(
+            existing, invoice_fingerprint, ledger_filing_snapshot, profile_read_fingerprint, now=now
+        )
     if existing.state is not CalculationRevisionState.BORRADOR:
         return None
     update: dict[str, object] = {}
@@ -263,6 +270,45 @@ def _refreshed_draft_fingerprint(
     if not update:
         return None
     return existing.model_copy(update={**update, "updated_at": now})
+
+
+def _reopened_verified_draft(
+    existing: CalculationRevision,
+    invoice_fingerprint: InvoiceFingerprintSnapshot | None,
+    ledger_filing_snapshot: LedgerFilingSnapshot | None,
+    profile_read_fingerprint: ProfileReadFingerprint | None,
+    *,
+    now: datetime,
+) -> CalculationRevision | None:
+    recorded_reads_moved = (
+        (
+            existing.invoice_fingerprint is not None
+            and _invoice_fingerprint_moved(existing.invoice_fingerprint, invoice_fingerprint)
+        )
+        or (
+            existing.ledger_filing_snapshot is not None
+            and _ledger_filing_snapshot_moved(existing.ledger_filing_snapshot, ledger_filing_snapshot)
+        )
+        or (
+            existing.profile_read_fingerprint is not None
+            and profile_read_fingerprint is not None
+            and existing.profile_read_fingerprint != profile_read_fingerprint
+        )
+    )
+    if not recorded_reads_moved:
+        return None
+    return existing.model_copy(
+        update={
+            "state": CalculationRevisionState.BORRADOR,
+            "verified_at": None,
+            "verified_by": None,
+            "ledger_filing_evidence": None,
+            "ledger_filing_snapshot": ledger_filing_snapshot,
+            "invoice_fingerprint": invoice_fingerprint,
+            "profile_read_fingerprint": profile_read_fingerprint,
+            "updated_at": now,
+        }
+    )
 
 
 def _invoice_fingerprint_moved(
@@ -314,8 +360,11 @@ def _persist_duplicate_calculation_revision(
 
     ``before_commit`` sees the publication before anything it records is written.
     """
+    refreshed = _refreshed_draft_fingerprint(
+        existing, invoice_fingerprint, ledger_filing_snapshot, profile_read_fingerprint, now=now
+    )
     duplicate_work_units = _duplicate_calculation_work_units(
-        existing=existing,
+        existing=existing if refreshed is None else refreshed,
         revision_id=revision_id,
         work_unit=work_unit,
         work_units=work_units,
@@ -324,9 +373,6 @@ def _persist_duplicate_calculation_revision(
     duplicate_writes = _duplicate_calculation_secure_writes(
         revision_id=revision_id,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
-    )
-    refreshed = _refreshed_draft_fingerprint(
-        existing, invoice_fingerprint, ledger_filing_snapshot, profile_read_fingerprint, now=now
     )
     if refreshed is not None:
         publication = CalculationRevisionPublication(

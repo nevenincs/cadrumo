@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ...domain.modelos.calculation_revision import CalculationRevision
-from ..ledger.stale_filing_query import StaleFilingWorkUnitLookupV1
+from .stale_filing_query import StaleFilingWorkUnitLookupV1
 
 
 def calculation_revisions_consuming_claim(

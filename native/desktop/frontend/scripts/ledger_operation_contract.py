@@ -79,7 +79,6 @@ FAMILIES: dict[str, tuple[str, tuple[str, ...]]] = {
             "ledger.invoice.duplicate",
             "ledger.invoice.list",
             "ledger.invoice.match",
-            "ledger.invoice.presented-declarations",
             "ledger.invoice.view",
         ),
     ),

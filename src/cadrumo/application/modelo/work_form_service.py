@@ -109,6 +109,7 @@ from .profile_drift_gate import filed_profile_superseded_findings
 from .profile_export_binding import resolve_m303_profile_lexicals, resolve_profile_identity_producer_values
 from .projection_declaration import modelo_projection_available
 from .registry_input_refusals import registry_integrity_verdict
+from .sealed_source_drift import SealedSourceReads, sealed_source_drift_findings
 from .taxation_comparison import revision_compares_taxation
 from .verification_report_facts import verification_sources_digest
 from .work_addressing import law_selected_revision_for_work_target
@@ -512,7 +513,7 @@ class _FormReads:
     element_names: Mapping[str, str]
     screen_outdated: bool
     filed_before_grade_cap: CasillaId | None
-    filed_findings: tuple[ModeloVerificationFinding, ...]
+    sealed_findings: tuple[ModeloVerificationFinding, ...]
     last_export: ModeloFormExport | None
     verification_out_of_date: bool
     sources_arrived: bool
@@ -564,6 +565,7 @@ def _read_form(
     credit_resolutions: CreditResolutionReader | None,
     transactions: TransactionCatalogueRepositoryProtocol | None,
     observations: CalculationObservationRepositoryProtocol | None,
+    sealed_sources: SealedSourceReads | None,
 ) -> _FormReads:
     """Read the review, layout, operator layer and every fact the form classifies its boxes with."""
     work_unit_repository, calculation_repository, verification_repository = repositories
@@ -620,7 +622,9 @@ def _read_form(
         else calculation_filed_before_grade_cap(
             head, modelo=str(modelo), filing_year=filing_year, period=period, operation=operation
         ),
-        filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
+        sealed_findings=_sealed_findings(
+            head, review.work_unit_id, work_unit_repository, sealed_sources, operation=operation
+        ),
         last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, head, export_cited_values),
         verification_out_of_date=_verification_out_of_date(review, head, transactions, operation=operation),
         sources_arrived=_calculation_sources_arrived(
@@ -651,6 +655,7 @@ def load_modelo_work_form(
     transactions: TransactionCatalogueRepositoryProtocol | None = None,
     m303_arrivals: M303ArrivalPorts | None = None,
     observations: CalculationObservationRepositoryProtocol | None = None,
+    sealed_sources: SealedSourceReads | None = None,
 ) -> ModeloWorkFormLoadV1:
     """Read one declaration's review, layout and operator layer and build its form.
 
@@ -682,6 +687,8 @@ def load_modelo_work_form(
     ``observations`` is the profile's store of filed returns, read only to tell
     whether an earlier return the calculation found nothing of is held now;
     without it the form never says so.
+    ``sealed_sources`` are the stores a verified or filed declaration's movements
+    and invoices are compared with; without them the form never says they changed.
     """
     reads = _read_form(
         bucket_id,
@@ -698,6 +705,7 @@ def load_modelo_work_form(
         credit_resolutions=credit_resolutions,
         transactions=transactions,
         observations=observations,
+        sealed_sources=sealed_sources,
     )
     review, snapshot, layout, head = reads.review, reads.snapshot, reads.layout, reads.head
     surface = (
@@ -736,7 +744,7 @@ def load_modelo_work_form(
         resolutions=reads.resolutions,
         calculation_screen_outdated=reads.screen_outdated,
         calculation_filed_before_grade_cap=reads.filed_before_grade_cap,
-        filed_findings=reads.filed_findings,
+        sealed_findings=reads.sealed_findings,
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
@@ -781,6 +789,7 @@ def load_modelo_work_form_summary(
     credit_resolutions: CreditResolutionReader | None = None,
     transactions: TransactionCatalogueRepositoryProtocol | None = None,
     observations: CalculationObservationRepositoryProtocol | None = None,
+    sealed_sources: SealedSourceReads | None = None,
 ) -> ModeloWorkFormSummaryLoad:
     """Read one declaration as :func:`load_modelo_work_form` reads it and classify its form, presenting no field.
 
@@ -804,6 +813,7 @@ def load_modelo_work_form_summary(
         credit_resolutions=credit_resolutions,
         transactions=transactions,
         observations=observations,
+        sealed_sources=sealed_sources,
     )
     summary = summarize_modelo_work_form(
         review=reads.review,
@@ -821,7 +831,7 @@ def load_modelo_work_form_summary(
         resolutions=reads.resolutions,
         calculation_screen_outdated=reads.screen_outdated,
         calculation_filed_before_grade_cap=reads.filed_before_grade_cap,
-        filed_findings=reads.filed_findings,
+        sealed_findings=reads.sealed_findings,
         last_export=reads.last_export,
         verification_out_of_date=reads.verification_out_of_date,
         calculation_sources_arrived=reads.sources_arrived,
@@ -836,20 +846,28 @@ def load_modelo_work_form_summary(
     )
 
 
-def _filed_findings(
+def _sealed_findings(
     head: CalculationRevision | None,
     work_unit_id: str,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
+    sealed_sources: SealedSourceReads | None,
     *,
     operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloVerificationFinding, ...]:
-    """What has changed under a declaration recorded as filed since it was filed."""
-    if head is None or head.state not in FILED_REVISION_STATES:
+    """What has changed under a verified or filed declaration since it was sealed."""
+    if head is None or head.state not in SEALED_REVISION_STATES:
         return ()
     work_unit = work_unit_repository.load().get(work_unit_id)
     if work_unit is None:
         return ()
-    return filed_profile_superseded_findings(head, work_unit, operation=operation)
+    return (
+        *filed_profile_superseded_findings(head, work_unit, operation=operation),
+        *(
+            ()
+            if sealed_sources is None
+            else sealed_source_drift_findings(head, work_unit, reads=sealed_sources, operation=operation)
+        ),
+    )
 
 
 def _verification_out_of_date(
@@ -859,9 +877,14 @@ def _verification_out_of_date(
     *,
     operation: PinnedAuthorityOperation,
 ) -> bool:
-    """Whether the movements or the calculation the last check read have changed since it read them."""
+    """Whether the movements or the calculation the last check read have changed since it read them.
+
+    Checking a sealed calculation again returns its report unchanged, so for one
+    the check is never the next step: what changed under it is a sealed finding,
+    answered by calculating again or by an amendment.
+    """
     recorded = review.verification_sources_digest
-    if recorded is None or head is None or transactions is None:
+    if recorded is None or head is None or transactions is None or head.state in SEALED_REVISION_STATES:
         return False
     read = transactions.load_by_ids(head.source_transaction_ids, operation=operation)
     return verification_sources_digest(head, read) != recorded

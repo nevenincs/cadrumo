@@ -143,10 +143,10 @@ import type {
   CreditResolutionRevokeRequest,
   ModeloWorkCalculatePublicResultV3,
   ModeloWorkCalculateRequest,
+  ModeloWorkDiscardPublicResultV2,
+  ModeloWorkDiscardRequest,
   ModeloWorkFilingRecordProjection,
   ModeloWorkFilingRecordRequest,
-  ModeloWorkListProjection,
-  ModeloWorkListRequest,
   ModeloWorkMetadataProjection,
   ModeloWorkMetadataRequest,
   ModeloWorkRenamePublicResultV2,
@@ -183,10 +183,6 @@ import type {
   ModeloDependencyRequest,
 } from "./modeloWorkDependencies";
 import type {
-  ModeloWorkDiscardPublicResultV2,
-  ModeloWorkDiscardRequest,
-} from "./modeloWorkDiscard";
-import type {
   ModeloWorkFilePublicResultV2,
   ModeloWorkFileRequest,
 } from "./modeloWorkFile";
@@ -202,6 +198,10 @@ import type {
   ModeloWorkHistoryProjection,
   ModeloWorkHistoryRequest,
 } from "./modeloWorkHistory";
+import type {
+  ModeloWorkListProjection,
+  ModeloWorkListRequest,
+} from "./modeloWorkList";
 import type {
   ModeloWorkM303AttestationPublicResultV2,
   ModeloWorkM303AttestationRequest,

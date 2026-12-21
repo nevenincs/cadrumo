@@ -15,18 +15,6 @@ import type {
 import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
 
 /**
- * How a sealed revision's recorded state of one store compares with that store
- * now.
- *
- * The store is the asset register or, for the invoices a revision read, the
- * invoice catalogue and the movements paying those invoices.
- *
- * `UNAVAILABLE` means the comparison could not run, which proves neither drift
- * nor currency.
- */
-export type FiledRegisterState = "current" | "changed" | "unavailable";
-
-/**
  * One party as the records name it, most recently used spelling first.
  */
 export type KnownCounterparty = {
@@ -288,27 +276,6 @@ export type LedgerSortField =
 export type LedgerSortOrder = "asc" | "desc";
 
 /**
- * One finalized filing whose ledger basis has since changed.
- *
- * Carries the natural filing address rather than only the revision id, because
- * that is what an operator can act on.
- */
-export type LedgerStaleFilingV1 = {
-  modelo: string;
-  filing_year: number;
-  period: string;
-  calculation_revision_id: string;
-  work_unit_id: string;
-  changed_count: number;
-  removed_count: number;
-  covers_current_fact_set: boolean;
-  register_state: FiledRegisterState;
-  register_change_count: number;
-  invoice_state: FiledRegisterState;
-  invoice_change_count: number;
-};
-
-/**
  * Strict encrypted snapshot preserving all existing status result facts.
  */
 export type LedgerStatusProjection = {
@@ -330,7 +297,6 @@ export type LedgerStatusProjection = {
   unconverted_currency_count: number;
   ready: boolean | null;
   readiness_issues: LedgerStatusReadinessIssueProjection[];
-  stale_filings: LedgerStaleFilingV1[];
   preflight: LedgerPreflightProjection | null;
 };
 
@@ -351,8 +317,7 @@ export type LedgerStatusReadinessIssueProjection = {
 };
 
 /**
- * Optional period scoping the counts, money totals and readiness; filing
- * history remains global.
+ * Optional period scoping the counts, money totals and readiness.
  *
  * With a period, only that period's rows are decrypted, so the counts are the
  * period's rows by their ledger filing date; without one they span the bucket.

@@ -133,7 +133,7 @@ def build_modelo_work_form(
     profile_binding_values: Mapping[BindingId, ModeloFormScalar] | None = None,
     resolutions: SourceDisagreementResolutions = NO_SOURCE_DISAGREEMENT_RESOLUTIONS,
     redeme: RedemeEnrolmentState = RedemeEnrolmentState.UNSTATED,
-    filed_findings: tuple[ModeloVerificationFinding, ...] = (),
+    sealed_findings: tuple[ModeloVerificationFinding, ...] = (),
     last_export: ModeloFormExport | None = None,
     verification_out_of_date: bool = False,
     calculation_sources_arrived: bool = False,
@@ -189,10 +189,11 @@ def build_modelo_work_form(
     result may be elected as a refund in this period or only carried forward;
     its default leaves the answer unstated rather than assuming one.
 
-    ``filed_findings`` are what the caller found about a declaration recorded
-    as filed since it was filed, such as profile facts it rested on that were
-    edited. Verify returns a filed declaration's sealed report unchanged, so
-    these reach the filer only here, after the report's own findings.
+    ``sealed_findings`` are what the caller found changed under a verified or
+    filed declaration since, such as movements, invoices or profile facts it
+    rested on that were edited. Verify returns a sealed declaration's report
+    unchanged, so these reach the filer only here, after the report's own
+    findings.
 
     ``known_truths`` are the yes-or-no facts already known for the filer, by
     boolean binding. They decide which guarded inputs the calculation is
@@ -243,7 +244,7 @@ def build_modelo_work_form(
         deadline=deadline,
         last_export=last_export,
         verification_out_of_date=verification_out_of_date,
-        filed_findings=filed_findings,
+        sealed_findings=sealed_findings,
         calculation_sources_arrived=calculation_sources_arrived,
     )
     reason = inspection_reason(layout, context)
@@ -282,7 +283,7 @@ def summarize_modelo_work_form(
     known_truths: Mapping[BindingId, bool] | None = None,
     resolutions: SourceDisagreementResolutions = NO_SOURCE_DISAGREEMENT_RESOLUTIONS,
     redeme: RedemeEnrolmentState = RedemeEnrolmentState.UNSTATED,
-    filed_findings: tuple[ModeloVerificationFinding, ...] = (),
+    sealed_findings: tuple[ModeloVerificationFinding, ...] = (),
     last_export: ModeloFormExport | None = None,
     verification_out_of_date: bool = False,
     calculation_sources_arrived: bool = False,
@@ -326,7 +327,7 @@ def summarize_modelo_work_form(
         deadline=deadline,
         last_export=last_export,
         verification_out_of_date=verification_out_of_date,
-        filed_findings=filed_findings,
+        sealed_findings=sealed_findings,
         calculation_sources_arrived=calculation_sources_arrived,
     )
 

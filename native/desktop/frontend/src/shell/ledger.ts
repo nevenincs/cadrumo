@@ -68,8 +68,6 @@ import type {
 import type {
   InvoiceListWindowRequest,
   InvoiceListProjection,
-  InvoicePresentedDeclarationsResult,
-  InvoicePresentedDeclarationsWindowRequest,
   InvoiceViewWindowRequest,
   InvoiceViewProjection,
   LedgerInvoiceDuplicateWindowRequest,
@@ -295,7 +293,6 @@ export const LEDGER_DEFINITIONS = [
   "ledger.invoice.import",
   "ledger.invoice.list",
   "ledger.invoice.match",
-  "ledger.invoice.presented-declarations",
   "ledger.invoice.preview",
   "ledger.invoice.remove",
   "ledger.invoice.update",
@@ -741,7 +738,6 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.invoice.view": InvoiceViewWindowRequest;
   "ledger.invoice.add": InvoiceAddWindowRequest;
   "ledger.invoice.preview": InvoiceFiguresPreviewWindowRequest;
-  "ledger.invoice.presented-declarations": InvoicePresentedDeclarationsWindowRequest;
   "ledger.rule.trial": LedgerRuleTrialWindowRequest;
   "ledger.invoice.duplicate": LedgerInvoiceDuplicateWindowRequest;
   "ledger.invoice.match": LedgerInvoiceMatchWindowRequest;
@@ -940,7 +936,6 @@ export interface LedgerResults extends LedgerClassifyJobResults {
   "ledger.invoice.view": InvoiceViewProjection;
   "ledger.invoice.add": InvoiceAddResult;
   "ledger.invoice.preview": InvoiceFiguresPreviewResult;
-  "ledger.invoice.presented-declarations": InvoicePresentedDeclarationsResult;
   "ledger.rule.trial": LedgerRuleTrialResult;
   "ledger.invoice.duplicate": LedgerInvoiceDuplicateResult;
   "ledger.invoice.match": LedgerInvoiceMatchResult;

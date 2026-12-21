@@ -715,32 +715,6 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     return report(ids, true);
   }
 
-  /** Declarations calculated before their movements last changed. */
-  function staleFilings(period: JsonValue | null): JsonObject[] {
-    const year =
-      period && typeof period === "object" && !Array.isArray(period)
-        ? period.filing_year
-        : null;
-    const staleYear = Number(today.slice(0, 4));
-    if (year !== null && year !== staleYear) return [];
-    return [
-      {
-        modelo: "303",
-        filing_year: staleYear,
-        period: "3T",
-        calculation_revision_id: hex64(`revision:303:${staleYear}:3T`),
-        work_unit_id: hex64(`work-unit:303:${staleYear}:3T`),
-        changed_count: 6,
-        removed_count: 0,
-        covers_current_fact_set: false,
-        register_state: "current",
-        register_change_count: 0,
-        invoice_state: "current",
-        invoice_change_count: 0,
-      },
-    ];
-  }
-
   const provisional = assetOperations({
     now,
     hex64,
@@ -947,6 +921,5 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     writes,
     ownAccount,
     designations: designationRows,
-    staleFilings,
   };
 }

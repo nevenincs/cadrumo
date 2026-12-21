@@ -435,8 +435,8 @@ errors:
       si n'hi ha, sumen {reconstituted}, però l'import és {expected}. Corregeix la
       base i la quota, o l'import, perquè coincideixin i torna a desar.
     ledger_gross_net_paid_pairs: 'Si aquest pagament es va liquidar net d''una retenció
-      d''IRPF, la diferència només s''accepta per a aquests parells de {category_id_field}
-      i {irpf_category_field}: {net_paid_pairs}.'
+      d''IRPF, només aquests parells de {category_id_field} i {irpf_category_field}
+      expliquen la diferència: {net_paid_pairs}.'
     ledger_gross_recargo_not_recorded: 'El diner que s''ha mogut supera la base imposable
       i l''IVA declarats. Si es tracta d''un lliurament a un minorista, o d''un minorista,
       subjecte al recàrrec d''equivalència (LIVA art. 161), el recàrrec forma part

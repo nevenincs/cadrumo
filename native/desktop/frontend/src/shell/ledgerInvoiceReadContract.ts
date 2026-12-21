@@ -5,20 +5,11 @@ import type {
   CatalogueInvoiceSnapshot,
   InvoiceId,
   InvoiceKind,
-  OutputLanguage,
   PublicDecimal,
   TransactionId,
 } from "./ledgerInvoiceContract";
 
 export type DuplicateBasis = "number" | "party_day_total";
-
-/**
- * The dates one invoice would be saved with.
- */
-export type InvoiceDates = {
-  issued_at: string;
-  operation_date?: string | null;
-};
 
 /**
  * Independent authorized frontend schema of one page of the inventory.
@@ -59,41 +50,6 @@ export type InvoiceListRequest = {
  * Finite reasons why an invoice selector cannot identify one record.
  */
 export type InvoiceLookupRefusalReason = "required" | "not_found" | "ambiguous";
-
-/**
- * One declaration registered as presented whose period holds one of the dates.
- */
-export type InvoicePresentedDeclaration = {
-  modelo: string;
-  filing_year: number;
-  period: string;
-  period_words: string;
-  calculation_revision_id: string;
-};
-
-/**
- * The exact profile, the language its periods are named in, and the invoice's
- * dates.
- *
- * A correction asks with the dates as stored and as corrected: a move out of a
- * presented period changes that declaration as much as a move into one. The
- * answer is the union over every date given, so the count carries no meaning.
- */
-export type InvoicePresentedDeclarationsRequest = {
-  profile_id: string;
-  output_language: OutputLanguage;
-  dates: InvoiceDates[];
-};
-
-/**
- * Every presented declaration the dates fall in, in modelo, year and period
- * order; empty when none.
- */
-export type InvoicePresentedDeclarationsResult = {
-  profile_id: string;
-  output_language: OutputLanguage;
-  declarations: InvoicePresentedDeclaration[];
-};
 
 export type InvoiceViewOutcome = InvoiceViewSuccess | InvoiceViewRefusal;
 
@@ -291,10 +247,6 @@ export type LedgerInvoiceReadContracts = {
     request: LedgerInvoiceMatchRequest;
     result: LedgerInvoiceMatchResult;
   };
-  "ledger.invoice.presented-declarations": {
-    request: InvoicePresentedDeclarationsRequest;
-    result: InvoicePresentedDeclarationsResult;
-  };
   "ledger.invoice.view": {
     request: InvoiceViewRequest;
     result: InvoiceViewProjection;
@@ -302,11 +254,6 @@ export type LedgerInvoiceReadContracts = {
 };
 
 export type InvoiceListWindowRequest = Omit<InvoiceListRequest, "profile_id">;
-
-export type InvoicePresentedDeclarationsWindowRequest = Omit<
-  InvoicePresentedDeclarationsRequest,
-  "profile_id"
->;
 
 export type InvoiceViewWindowRequest = Omit<InvoiceViewRequest, "profile_id">;
 

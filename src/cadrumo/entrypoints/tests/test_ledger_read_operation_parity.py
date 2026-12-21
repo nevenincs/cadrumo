@@ -74,7 +74,6 @@ from ...application.ledger.preflight_operation import (
 from ...application.ledger.protocols import TransactionCatalogueCoCommitWriterProtocol
 from ...application.ledger.read_ports import LedgerReadPorts, LedgerReadPortsFactory
 from ...application.ledger.readiness_query import ledger_readiness_issues
-from ...application.ledger.stale_filing_query import read_stale_ledger_filings
 from ...application.ledger.status_operation import (
     LEDGER_STATUS_OPERATION_DEFINITION_ID,
     LedgerStatusExecutor,
@@ -102,7 +101,6 @@ from ...core.period import Period
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
-from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.transactions.date_partition import LedgerDatePartition
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -112,7 +110,6 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...domain.transactions.repository import transaction_object_key
 from ...domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
-from ..adapter_composition_work_ports import build_verification_repository_bundle
 from ..ledger_action_composition import compose_ledger_action_ports, compose_ledger_read_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -707,7 +704,7 @@ def test_preflight_over_a_store_without_its_index_is_refused_until_adopted_and_t
 def _status(period: Period | None, operation: PinnedAuthorityOperation) -> _Run:
     def run(observer: _Observer) -> _Outcome:
         return _execute(
-            LedgerStatusExecutor(_action_ports(observer), build_verification_repository_bundle),
+            LedgerStatusExecutor(_action_ports(observer)),
             LEDGER_STATUS_OPERATION_DEFINITION_ID,
             LedgerStatusRequest(
                 profile_id=_PROFILE_UUID,
@@ -722,7 +719,6 @@ def _status(period: Period | None, operation: PinnedAuthorityOperation) -> _Run:
 def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation) -> LedgerStatusProjection:
     """The status each helper gave when every one of them read the whole catalogue itself."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
-    repositories = build_verification_repository_bundle(_BUCKET, operation=operation)
     whole = every_transaction(ports.transaction_repository, operation=operation)
     counted = (
         whole
@@ -748,17 +744,7 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
         else None
     )
     readiness = ledger_readiness_issues(preflight, readiness_catalogue) if preflight is not None else ()
-    stale = read_stale_ledger_filings(
-        register_reader=lambda revision: revision.activity_asset_consumption,
-        invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
-        bucket_id=_BUCKET,
-        revisions=repositories.calculation.load(operation=operation).revisions,
-        work_units=repositories.work_unit.load(),
-        transactions=every_transaction(ports.transaction_repository, operation=operation),
-    )
-    return LedgerStatusProjection.from_report(
-        report, readiness_issues=readiness, stale_filings=stale, preflight=preflight
-    )
+    return LedgerStatusProjection.from_report(report, readiness_issues=readiness, preflight=preflight)
 
 
 def test_status_reads_the_catalogue_once_and_reports_what_separate_full_reads_reported(
@@ -767,8 +753,8 @@ def test_status_reads_the_catalogue_once_and_reports_what_separate_full_reads_re
 ) -> None:
     """A period's counts, money, readiness and preflight come from its own partition, read once.
 
-    The whole ledger's counts come from the plain tally and its money and
-    filing fingerprints from the encrypted month totals, so it decrypts no row.
+    The whole ledger's counts come from the plain tally and its money from
+    the encrypted month totals, so it decrypts no row.
     """
     for period in (*(period for period in _PERIODS if period.has_date_span()), None):
         outcome, calls, reference = _paired(_status(period, authority_operation))

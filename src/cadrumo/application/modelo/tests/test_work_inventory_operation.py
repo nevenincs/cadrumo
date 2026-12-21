@@ -17,6 +17,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope
 from ....core.config import override_settings
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState, derive_work_unit_id
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationIdentity, OperationRequest
@@ -25,6 +26,7 @@ from ...operations.registry import OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ...user_profile.operation_access_policy import operation_scope_refusal
 from ..metadata_projection import ModeloWorkMetadataSnapshot
+from ..stale_filing_query import ModeloStaleFilingV1
 from ..work_inventory_operation import (
     MODELO_WORK_LIST_OPERATION_DEFINITION_ID,
     ModeloWorkListExecutor,
@@ -81,8 +83,12 @@ def _factory(repository: _Repository):
     return factory
 
 
+def _no_stale_filings(bucket_id: str, operation: PinnedAuthorityOperation) -> tuple[ModeloStaleFilingV1, ...]:
+    raise AssertionError(f"a listing that did not ask compared the declarations of {bucket_id}")
+
+
 def _registration():
-    definition = build_modelo_work_list_definition(_factory(_Repository(())))
+    definition = build_modelo_work_list_definition(_factory(_Repository(())), _no_stale_filings)
     registration = build_modelo_work_list_registration(definition)
     registry = OperationRegistry(definitions=(definition,), public_registrations=(registration,))
     return registry, registration
@@ -207,16 +213,17 @@ def test_executor_captures_canonical_exact_profile_rows_without_reordering(inclu
     )
     request = _request(include_discarded=include_discarded)
     with override_settings(cadrumo_active_profile=str(_PROFILE)):
-        reference = asyncio.run(ModeloWorkListExecutor(factory).execute(request, context))
+        reference = asyncio.run(ModeloWorkListExecutor(factory, _no_stale_filings).execute(request, context))
     assert reference == "f" * 64
     assert effects == [OperationEffect.NONE]
     result = ModeloWorkListProjection.model_validate(recorded[0])
     expected = list_work_units(bucket_id=str(_PROFILE), include_discarded=include_discarded, ports=factory())
     assert tuple(row.to_work_unit() for row in result.units) == expected
     assert all(row.bucket_id == str(_PROFILE) for row in result.units)
+    assert result.stale_filings is None
     wrong_repository = _Repository(units, bucket_id=str(_OTHER))
     with override_settings(cadrumo_active_profile=str(_PROFILE)), pytest.raises(ProfileAccessRefusedError):
-        asyncio.run(ModeloWorkListExecutor(_factory(wrong_repository)).execute(request, context))
+        asyncio.run(ModeloWorkListExecutor(_factory(wrong_repository), _no_stale_filings).execute(request, context))
     assert wrong_repository.loads == 0
 
 

@@ -52,6 +52,7 @@
           "bucket_id_filter": null,
           "include_discarded": false,
           "operation": "modelo.work.list",
+          "stale_filings": [],
           "work_unit_count": 0,
           "work_units": []
         },

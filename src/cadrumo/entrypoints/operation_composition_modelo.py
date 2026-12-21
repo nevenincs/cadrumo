@@ -20,6 +20,8 @@ from ..application.operations.contract_manifest import (
 )
 
 if TYPE_CHECKING:
+    from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+
     pass
 
 
@@ -400,12 +402,24 @@ def compose_modelo_declarations_search_operation(inputs: OperationCompositionInp
 
 def compose_modelo_work_inventory_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose modelo work inventory operation."""
+    from ..application.modelo.stale_filing_query import ModeloStaleFilingV1, read_profile_stale_filings
     from ..application.modelo.work_inventory_operation import (
         build_modelo_work_list_definition,
         build_modelo_work_list_registration,
     )
 
-    definition = build_modelo_work_list_definition(inputs.work_lifecycle())
+    ledger_actions = inputs.ledger_actions()
+    verification_bundle = inputs.verification_bundle()
+
+    def stale_filings(bucket_id: str, operation: PinnedAuthorityOperation) -> tuple[ModeloStaleFilingV1, ...]:
+        return read_profile_stale_filings(
+            bucket_id=bucket_id,
+            repositories=verification_bundle(bucket_id, operation=operation),
+            month_totals_reader=ledger_actions(bucket_id=bucket_id, operation=operation).month_totals_reader,
+            operation=operation,
+        )
+
+    definition = build_modelo_work_list_definition(inputs.work_lifecycle(), stale_filings)
     return built((definition,), (build_modelo_work_list_registration(definition),))
 
 

@@ -35,13 +35,7 @@ import {
 } from "./matchingWords";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { useMatchingFacts, type Facts } from "./useMatchingFacts";
-import type {
-  LedgerStatusProjection,
-  LedgerTransactionReviewProjection,
-} from "../../../shell/ledgerReadContract";
-
-export type AffectedDeclaration =
-  LedgerStatusProjection["stale_filings"][number];
+import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 const movementAmount = (
   locale: string,
@@ -474,7 +468,6 @@ export function MatchQueue({
     onStage(stageLink(transactionId, invoiceId));
     setToast(t("desktop.ledger.matching.staged_toast"));
   };
-  const affected = facts.affected.value;
 
   let list;
   if (facts.invoices.phase === "failed")
@@ -591,47 +584,6 @@ export function MatchQueue({
                   }
                   onChoose={onChoose}
                 />
-              ))}
-            </ul>
-          )}
-        </section>
-        <section
-          className="ledger-match-affected pt-3 pb-3"
-          aria-label={t("desktop.ledger.matching.affected")}
-        >
-          <h3 className="flex items-center gap-2 px-3 text-sm font-semibold">
-            {t("desktop.ledger.matching.affected")}
-            {affected && affected.length > 0 && (
-              <Badge className="tabular-nums">{affected.length}</Badge>
-            )}
-          </h3>
-          <FailedRead t={t} facts={facts.affected} onRetry={reread} />
-          {affected && affected.length === 0 && (
-            <p className="px-3 py-1 text-sm text-muted-foreground">
-              {t("desktop.ledger.matching.affected_none")}
-            </p>
-          )}
-          {affected && affected.length > 0 && (
-            <ul>
-              {affected.map((declaration) => (
-                <li
-                  key={declaration.calculation_revision_id}
-                  className="ledger-match-declaration flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-sm"
-                >
-                  <span className="font-medium">
-                    {t("desktop.ledger.matching.declaration", {
-                      modelo: declaration.modelo,
-                      year: declaration.filing_year,
-                      period: declaration.period,
-                    })}
-                  </span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {t("desktop.ledger.matching.declaration_changes", {
-                      changed: declaration.changed_count,
-                      removed: declaration.removed_count,
-                    })}
-                  </span>
-                </li>
               ))}
             </ul>
           )}

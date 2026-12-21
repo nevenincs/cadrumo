@@ -28,7 +28,7 @@ def work_select(
         ctx,
         bucket_id=bucket_id,
         include_discarded=include_discarded,
-    )
+    ).units
 
     result = WorkSelectResult.model_validate(
         {

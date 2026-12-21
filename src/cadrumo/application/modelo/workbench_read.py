@@ -79,6 +79,7 @@ from .reconciliation_sources import (
     ReconciliationSourceRequirementV1,
     reconciliation_source_requirements,
 )
+from .sealed_source_drift import SealedSourceReads
 from .value_presentation import format_casilla_value
 from .verification_report_facts import granting_verification_report
 from .work_form_export_offer import ModeloFormExportOffer, ModeloFormReceipt, form_export_offer, form_receipt
@@ -478,6 +479,7 @@ def _load_form(
         transactions=_ledger_transactions(ports),
         m303_arrivals=ports.m303_arrivals,
         observations=ports.observations,
+        sealed_sources=_sealed_sources(ports),
     )
 
 
@@ -690,6 +692,7 @@ def read_modelo_workbench_filing_state(
         credit_resolutions=ports.credit_resolutions,
         transactions=_ledger_transactions(ports),
         observations=ports.observations,
+        sealed_sources=_sealed_sources(ports),
     )
     facts = _filing_facts(
         unit,
@@ -718,6 +721,18 @@ def _filing_catalogue(
 
 def _ledger_transactions(ports: ModeloWorkbenchReadPorts) -> TransactionCatalogueRepositoryProtocol | None:
     return None if ports.ledger is None else ports.ledger.transactions
+
+
+def _sealed_sources(ports: ModeloWorkbenchReadPorts) -> SealedSourceReads | None:
+    """The stores a sealed declaration is compared with; ``None`` when the read binds only some of them."""
+    if ports.ledger is None or ports.observations is None or ports.filings is None:
+        return None
+    return SealedSourceReads(
+        transactions=ports.ledger.transactions,
+        invoices=ports.ledger.invoices,
+        observations=ports.observations,
+        filings=ports.filings,
+    )
 
 
 def _loaded_profile(ports: ModeloWorkbenchReadPorts) -> ModeloWorkProfile | None:

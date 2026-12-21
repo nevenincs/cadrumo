@@ -450,10 +450,6 @@ aggregation:
       validation: 'Un valor del registro no es válido: comprueba los NIF del emisor
         y del plan, y que el importe no sea negativo y tenga como máximo dos decimales.'
   renta_gasto_ledger:
-    missing_taxable_base: Este gasto de la actividad no indica su base imponible.
-      Si lleva IVA, anota su base imponible; si no está sujeto al IVA, como la cuota
-      de autónomos a la Seguridad Social, indica en su categoría de IVA que no está
-      sujeto y el pago entero contará como gasto.
     unclassified_invoice:
       no_movement: La factura recibida %{number} se devenga en este periodo y ningún
         movimiento la nombra, así que no se sabe su categoría ni qué parte es de tu
@@ -3453,10 +3449,6 @@ desktop:
         una vista previa.
       reset_would: 'Quitaría · movimientos: {movements} · documentos: {documents}'
       run_check: Hacer la comprobación
-      stale: Declaraciones por recalcular
-      stale_none: 'Ninguna: cada cálculo cubre los movimientos tal como están.'
-      stale_row: 'Modelo {modelo} · {period} {year} · desde el cálculo, cambiados:
-        {changed}, quitados: {removed}'
       status: Estado · {period}
       unconverted: Extranjeros sin cambio
       whole_counts: Movimientos · todo el libro
@@ -4123,7 +4115,6 @@ desktop:
       action:
         add: Añadir factura
       add: Añadir factura
-      add_anyway: Añadir igualmente
       added: Factura {number} añadida
       added_no_rate: Factura {number} añadida · aún sin tipo de cambio a EUR
       any_class: Cualquier clase
@@ -4341,13 +4332,6 @@ desktop:
         other: Otros movimientos
         unread: Un movimiento guardado que aún no se ha leído
       payment_section: Pago
-      presented:
-        checking: Comprobando si la fecha cae en una declaración presentada…
-        item: 'La fecha cae en el {period} del modelo {modelo}, registrada como presentada:
-          esa declaración necesitará una corrección.'
-        retry: Volver a comprobar
-        title: La fecha cae en una declaración presentada
-        unchecked: No se ha podido comprobar si la fecha cae en una declaración presentada.
       problem:
         choose_kind: Indica si la has emitido o recibido.
         choose_rate: Elige un tipo.
@@ -4405,7 +4389,6 @@ desktop:
         missing: 'Para revisarla falta: {missing}.'
         unanswered: 'Para revisarla, el libro tiene que responder: vuelve a intentarlo.'
       save: Guardar
-      save_anyway: Guardar igualmente
       saved: Factura {number} guardada
       search: Buscar facturas
       search_placeholder: Buscar
@@ -4489,8 +4472,6 @@ desktop:
     loaded_of: '{loaded} de {total} cargados'
     loading: Leyendo el libro…
     matching:
-      affected: Declaraciones afectadas
-      affected_none: Ninguna declaración afectada
       ambiguous: Ambigua
       chip:
         after: Pagada {count} d tras la emisión
@@ -4504,8 +4485,6 @@ desktop:
       choose_note: Estas facturas encajan igual de bien. Elige la correcta; un vínculo
         no se puede deshacer.
       count: 'Parejas sugeridas: {count}'
-      declaration: Modelo {modelo} · {period} {year}
-      declaration_changes: '{changed} cambiados · {removed} eliminados'
       direction:
         invoice_only: La factura incluye el movimiento; el movimiento no la cita
         transaction_only: El movimiento cita la factura; la factura no lo incluye
@@ -4801,6 +4780,7 @@ desktop:
       domestic_identification_on_intra_community_transaction: NIF español
       eu_member_state_on_export_transaction: Estado exportación
       inadmissible_deduction_classification: Deducción
+      inconsistent_amounts: Importes que no concuerdan
       invoice_cash_accounting_regime_unmodelled: Criterio de caja
       invoice_category_contradicted: Categoría IVA
       invoice_deduction_family_unresolved: Deducción
@@ -4830,6 +4810,7 @@ desktop:
       missing_taxable_base: Base
       movement_invoice_double_count: Doble
       one_stop_shop_registration_unstated: Ventanilla única
+      uncategorised_iva_movement: Categoría de IVA
       unsupported_currency: Tipo EUR
       unsupported_period: Periodo
     reason_detail:
@@ -4840,6 +4821,7 @@ desktop:
         intracomunitaria
       eu_member_state_on_export_transaction: Estado miembro de la UE en una exportación
       inadmissible_deduction_classification: Clasificación no admitida para deducir
+      inconsistent_amounts: Los importes del movimiento no concuerdan entre sí
       invoice_cash_accounting_regime_unmodelled: Criterio de caja aún no admitido
         con facturas
       invoice_category_contradicted: La categoría de IVA no encaja con el país
@@ -4883,6 +4865,7 @@ desktop:
       movement_invoice_double_count: Coincide con una factura sin vincular
       one_stop_shop_registration_unstated: Sin factura ni régimen de ventanilla única
         indicado, no se declara
+      uncategorised_iva_movement: Falta la categoría de IVA
       unsupported_currency: Moneda no admitida
       unsupported_period: Periodo no admitido
     registers:
@@ -9772,24 +9755,6 @@ operation:
               LedgerInvoiceMatchStagedLink:
                 summary: 'Un vínculo que la persona ha preparado y no ha guardado:
                   el movimiento y la factura que toma.'
-        presented-declarations:
-          description: Nombra las declaraciones ya presentadas cuyo periodo incluye
-            las fechas de una factura.
-          name: Buscar declaraciones presentadas de una factura
-          request:
-            model:
-              InvoiceDates:
-                summary: Las fechas con las que se guardaría una factura.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         preview:
           description: Muestra las cifras de una factura en borrador antes de guardarla.
           name: Vista previa de una factura
@@ -15008,16 +14973,6 @@ tui:
         ready: 'Listo: ningún hallazgo en {checked} apuntes comprobados.'
         review_counts: 'Revisión: pendientes {pending}, revisados {reviewed}, omitidos
           {skipped}'
-        stale_filing: 'El Modelo {modelo} {period} {year} se presentó con apuntes
-          que han cambiado: {changed} cambiados, {removed} eliminados'
-        stale_filing_invoices: 'El Modelo {modelo} {period} {year} se presentó con
-          facturas, o movimientos que las pagan, que han cambiado: {changes} facturas'
-        stale_filing_invoices_unavailable: No se ha podido comparar el Modelo {modelo}
-          {period} {year} con sus facturas
-        stale_filing_register: 'El Modelo {modelo} {period} {year} se presentó con
-          un registro de activos que ha cambiado: {changes} cambios'
-        stale_filing_register_unavailable: No se ha podido comparar el Modelo {modelo}
-          {period} {year} con el registro de activos
         status_heading: Estado de {period}
         title: Estado y comprobaciones del libro
         totals: Ingresos de la actividad {income}, gastos {expense}, neto {net}

@@ -32,9 +32,9 @@ from ...aggregation.tests.ledger_source_mesh_support import (
     resolve_m100,
 )
 from ...aggregation.tests.test_modelo_bindings_asset_disposal import disposed_asset_history
-from ...ledger.stale_filing_query import read_stale_ledger_filings
 from ..calculation_resolution import calculation_source_provenance_refs
 from ..filed_register_reader import filed_register_reader
+from ..stale_filing_query import read_stale_ledger_filings
 from .empty_borrador_revision_support import empty_borrador_revision
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]

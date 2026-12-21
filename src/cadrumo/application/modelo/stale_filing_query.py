@@ -1,10 +1,11 @@
-"""Which of this profile's finalized filings no longer match the live ledger.
+"""Which of this profile's finalized declarations no longer match the live ledger.
 
-``stale_filed_revisions`` already decides whether one revision has drifted, but
-it is pure over inputs a caller must assemble: the revision catalogue, the work
-units, and the live transactions. Assembling them -- and deciding which
-revisions belong to this profile at all -- was done inside the CLI status verb,
-so the finding existed only where that verb happened to look.
+``stale_filed_revisions`` decides whether one revision has drifted, but it is
+pure over inputs a caller must assemble: the revision catalogue, the work units,
+and the live transactions. :func:`read_profile_stale_filings` assembles them from
+one profile's stores, and :func:`read_stale_ledger_filings` decides which
+revisions belong to the profile at all. The question is the declarations' own:
+the ledger is data, and no ledger read or write asks it.
 
 The bucket filter is the part that most needs a home. A revision reaches this
 code through a catalogue that is not itself bucket-scoped, so ownership is
@@ -24,8 +25,17 @@ from typing import TYPE_CHECKING, Any, Protocol
 from pydantic import BaseModel, NonNegativeInt
 
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES
 from ...domain.modelos.ledger_filing_snapshot import FiledRegisterState
-from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
+from ...domain.transactions.models import TransactionCatalogue
+from ..aggregation.ledger_filing_snapshot import (
+    CURRENT_FINGERPRINT_FIELD_SET_VERSION,
+    FiledInvoiceReader,
+    FiledRegisterReader,
+    stale_filed_revisions,
+)
+from ..ledger.business_money import read_month_totals
+from .filed_register_reader import filed_invoice_reader, filed_register_reader
 
 type StaleRevisionDetectorV1 = Callable[..., tuple[tuple[Any, Any], ...]]
 
@@ -33,11 +43,14 @@ type StaleRevisionDetectorV1 = Callable[..., tuple[tuple[Any, Any], ...]]
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.calculation_revision import CalculationRevision
-    from ...domain.transactions.models import TransactionCatalogue
+    from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+    from ..ledger.business_money import MonthTotalsReader
+    from .verification_repository_ports import VerificationRepositoryBundle
 
 
-class LedgerStaleFilingV1(BaseModel):
+class ModeloStaleFilingV1(BaseModel):
     """One finalized filing whose ledger basis has since changed.
 
     Carries the natural filing address rather than only the revision id,
@@ -113,7 +126,7 @@ def read_stale_ledger_filings(
     invoice_reader: FiledInvoiceReader,
     detector: StaleRevisionDetectorV1 = stale_filed_revisions,
     fingerprints: Mapping[str, str] | None = None,
-) -> tuple[LedgerStaleFilingV1, ...]:
+) -> tuple[ModeloStaleFilingV1, ...]:
     """Report this bucket's finalized filings that no longer match the ledger.
 
     A revision whose work unit is missing, or belongs to another profile, is
@@ -140,7 +153,7 @@ def read_stale_ledger_filings(
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
-    findings: list[LedgerStaleFilingV1] = []
+    findings: list[ModeloStaleFilingV1] = []
     for revision, verdict in detector(
         revisions=revisions,
         catalogue=transactions,
@@ -152,7 +165,7 @@ def read_stale_ledger_filings(
         if work_unit is None or work_unit.bucket_id != bucket_id:
             continue
         findings.append(
-            LedgerStaleFilingV1(
+            ModeloStaleFilingV1(
                 modelo=work_unit.modelo,
                 filing_year=work_unit.filing_year,
                 period=work_unit.period.registry_token,
@@ -170,4 +183,75 @@ def read_stale_ledger_filings(
     return tuple(findings)
 
 
-__all__ = ["LedgerStaleFilingV1", "read_stale_ledger_filings"]
+def read_profile_stale_filings(
+    *,
+    bucket_id: str,
+    repositories: VerificationRepositoryBundle,
+    month_totals_reader: MonthTotalsReader | None,
+    operation: PinnedAuthorityOperation,
+) -> tuple[ModeloStaleFilingV1, ...]:
+    """Compare every sealed declaration of one profile with the ledger, register and invoices as they are.
+
+    The store keeps every row's current fingerprint beside its month totals, so
+    no row is decoded except those of a snapshot taken under an earlier field
+    set, which are read by id. A profile with no sealed declaration asks its
+    ledger nothing.
+    """
+    work_units = repositories.work_unit.load()
+    revisions = {
+        revision_id: revision
+        for revision_id, revision in repositories.calculation.load(operation=operation).revisions.items()
+        if revision.state in SEALED_REVISION_STATES
+    }
+    if not revisions:
+        return ()
+    totals = read_month_totals(month_totals_reader, None, operation=operation)
+    fingerprints = None if totals is None else totals.fingerprints
+    return read_stale_ledger_filings(
+        bucket_id=bucket_id,
+        revisions=revisions,
+        work_units=work_units,
+        transactions=_snapshot_rows(
+            revisions,
+            repositories.transaction,
+            earlier_field_sets_only=fingerprints is not None,
+            operation=operation,
+        ),
+        fingerprints=fingerprints,
+        register_reader=filed_register_reader(
+            bucket_id=bucket_id,
+            work_units=work_units,
+            ports=repositories.ledger_membership_ports,
+            operation=operation,
+        ),
+        invoice_reader=filed_invoice_reader(
+            bucket_id=bucket_id,
+            work_units=work_units,
+            ports=repositories.ledger_membership_ports.invoice_catalogue_read_ports,
+            operation=operation,
+        ),
+    )
+
+
+def _snapshot_rows(
+    revisions: Mapping[str, CalculationRevision],
+    repository: TransactionCatalogueRepositoryProtocol,
+    *,
+    earlier_field_sets_only: bool,
+    operation: PinnedAuthorityOperation,
+) -> TransactionCatalogue:
+    """Read by id the rows whose fingerprints the comparison has to compute itself."""
+    named = {
+        row.transaction_id
+        for revision in revisions.values()
+        if revision.ledger_filing_snapshot is not None
+        and not (
+            earlier_field_sets_only
+            and revision.ledger_filing_snapshot.fingerprint_field_set_version == CURRENT_FINGERPRINT_FIELD_SET_VERSION
+        )
+        for row in revision.ledger_filing_snapshot.rows
+    }
+    return repository.load_by_ids(sorted(named), operation=operation) if named else TransactionCatalogue()
+
+
+__all__ = ["ModeloStaleFilingV1", "read_profile_stale_filings", "read_stale_ledger_filings"]

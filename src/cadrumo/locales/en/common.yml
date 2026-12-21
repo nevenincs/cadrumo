@@ -419,10 +419,6 @@ aggregation:
         the issuer and the plan, and that the amount is not negative and has at most
         two decimals.'
   renta_gasto_ledger:
-    missing_taxable_base: This business expense states no base imponible. If it bears
-      IVA, enter its base imponible; if it is not subject to IVA, like the self-employed
-      Social Security contribution, set its IVA category to not subject and the whole
-      payment counts as the expense.
     unclassified_invoice:
       no_movement: Received invoice %{number} accrues in this period and no movement
         names it, so its category and the share that belongs to your activity are
@@ -3378,10 +3374,6 @@ desktop:
         comes first.
       reset_would: 'It would remove · movements: {movements} · documents: {documents}'
       run_check: Run the check
-      stale: Declarations to recalculate
-      stale_none: 'None: every calculation covers the movements as they are.'
-      stale_row: 'Modelo {modelo} · {period} {year} · since it was calculated, changed:
-        {changed}, removed: {removed}'
       status: Status · {period}
       unconverted: Foreign without a rate
       whole_counts: Movements · whole ledger
@@ -4037,7 +4029,6 @@ desktop:
       action:
         add: Add invoice
       add: Add invoice
-      add_anyway: Add anyway
       added: Invoice {number} added
       added_no_rate: Invoice {number} added · no EUR rate yet
       any_class: Any class
@@ -4254,13 +4245,6 @@ desktop:
         other: Other movements
         unread: A stored movement not read yet
       payment_section: Payment
-      presented:
-        checking: Checking whether the date falls in a presented declaration…
-        item: 'The date falls in {period} of modelo {modelo}, registered as presented:
-          that declaration will need a correction.'
-        retry: Check again
-        title: The date falls in a presented declaration
-        unchecked: Could not check whether the date falls in a presented declaration.
       problem:
         choose_kind: Say whether you issued or received it.
         choose_rate: Choose a rate.
@@ -4317,7 +4301,6 @@ desktop:
         missing: 'To review it, it still needs: {missing}.'
         unanswered: 'To review it, the ledger has to answer: try again.'
       save: Save
-      save_anyway: Save anyway
       saved: Invoice {number} saved
       search: Search invoices
       search_placeholder: Search
@@ -4400,8 +4383,6 @@ desktop:
     loaded_of: '{loaded} of {total} loaded'
     loading: Reading the ledger…
     matching:
-      affected: Affected declarations
-      affected_none: No declaration affected
       ambiguous: Ambiguous
       chip:
         after: Paid {count} d after issue
@@ -4415,8 +4396,6 @@ desktop:
       choose_note: These invoices fit equally well. Pick the right one; a link cannot
         be undone.
       count: 'Suggested pairs: {count}'
-      declaration: Modelo {modelo} · {period} {year}
-      declaration_changes: '{changed} changed · {removed} removed'
       direction:
         invoice_only: The invoice lists the movement; the movement does not cite it
         transaction_only: The movement cites the invoice; the invoice does not list
@@ -4710,6 +4689,7 @@ desktop:
       domestic_identification_on_intra_community_transaction: Spanish id
       eu_member_state_on_export_transaction: Export state
       inadmissible_deduction_classification: Deduction
+      inconsistent_amounts: Amounts that do not agree
       invoice_cash_accounting_regime_unmodelled: Cash basis
       invoice_category_contradicted: IVA category
       invoice_deduction_family_unresolved: Deduction
@@ -4739,6 +4719,7 @@ desktop:
       missing_taxable_base: Base
       movement_invoice_double_count: Twice
       one_stop_shop_registration_unstated: One-stop shop
+      uncategorised_iva_movement: IVA category
       unsupported_currency: EUR rate
       unsupported_period: Period
     reason_detail:
@@ -4749,6 +4730,7 @@ desktop:
         intra-community operation
       eu_member_state_on_export_transaction: EU member state on an export
       inadmissible_deduction_classification: Classification not admitted for deduction
+      inconsistent_amounts: The movement's amounts do not agree with each other
       invoice_cash_accounting_regime_unmodelled: Cash basis not yet supported with
         invoices
       invoice_category_contradicted: The IVA category does not fit the country
@@ -4793,6 +4775,7 @@ desktop:
       movement_invoice_double_count: Matches an invoice not yet linked
       one_stop_shop_registration_unstated: No invoice and no one-stop-shop regime
         stated, so it is not declared
+      uncategorised_iva_movement: IVA category missing
       unsupported_currency: Currency not supported
       unsupported_period: Period not supported
     registers:
@@ -9438,22 +9421,6 @@ operation:
               LedgerInvoiceMatchStagedLink:
                 summary: 'A link the person has staged and not saved: the movement
                   and the invoice it takes.'
-        presented-declarations:
-          description: Name the declarations already presented whose period holds
-            an invoice's dates.
-          name: Find presented declarations for an invoice
-          request:
-            model:
-              InvoiceDates:
-                summary: The dates one invoice would be saved with.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         preview:
           description: Show the figures of a draft invoice before saving it.
           name: Preview an invoice
@@ -14400,16 +14367,6 @@ tui:
         read: Read status and checks
         ready: 'Ready: no findings in {checked} checked entries.'
         review_counts: 'Review: pending {pending}, reviewed {reviewed}, skipped {skipped}'
-        stale_filing: 'Modelo {modelo} {period} {year} was filed on entries that changed
-          since: {changed} changed, {removed} removed'
-        stale_filing_invoices: 'Modelo {modelo} {period} {year} was filed on invoices,
-          or movements paying them, that changed since: {changes} invoices'
-        stale_filing_invoices_unavailable: Modelo {modelo} {period} {year} could not
-          be compared with its invoices
-        stale_filing_register: 'Modelo {modelo} {period} {year} was filed on an asset
-          register that changed since: {changes} changes'
-        stale_filing_register_unavailable: Modelo {modelo} {period} {year} could not
-          be compared with the asset register
         status_heading: Status for {period}
         title: Ledger status and checks
         totals: Business income {income}, expenses {expense}, net {net}

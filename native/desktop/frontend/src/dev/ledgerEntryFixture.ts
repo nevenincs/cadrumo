@@ -47,11 +47,9 @@ export function entryOperations(
   tools: {
     now: () => string;
     events: () => string[];
-    /** Declarations calculated before their movements last changed. */
-    staleFilings: (period: JsonValue | null) => JsonObject[];
   },
 ) {
-  const { now, events, staleFilings } = tools;
+  const { now, events } = tools;
   const transactionOf = (id: string) =>
     ledger.movements.find(
       (movement) => movement.transaction.transaction_id === id,
@@ -453,6 +451,7 @@ export function entryOperations(
       eur_figures_rate: null,
       eur_figures_rate_date: null,
       eur_figures_rate_source: null,
+      amount_inconsistency: null,
       created_at: "",
       modified_at: "",
     };
@@ -602,7 +601,6 @@ export function entryOperations(
         iva_rate: null,
         iva_amount: null,
       })),
-      stale_filings: staleFilings(period),
       preflight: period === null ? null : preflight(request),
     };
   }

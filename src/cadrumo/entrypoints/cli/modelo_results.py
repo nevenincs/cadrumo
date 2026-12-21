@@ -496,12 +496,37 @@ class WorkCreateResult(OutputSchema):
     replaces_work_unit_id: WorkUnitId | None = None
 
 
+class StaleFilingPayload(OutputSchema):
+    """One finalized declaration whose records changed, nested in ``aeat app modelo work list``.
+
+    Mirrors :class:`~cadrumo.application.modelo.stale_filing_query.ModeloStaleFilingV1`,
+    including ``covers_current_fact_set``: ``false`` means the comparison behind
+    the counts was sound but narrower than today's fact set, not that anything
+    additional drifted.
+    """
+
+    modelo: str
+    filing_year: int
+    period: str
+    calculation_revision_id: str
+    work_unit_id: str
+    changed_count: NonNegativeInt
+    removed_count: NonNegativeInt
+    covers_current_fact_set: bool = True
+    register_state: str = "current"
+    register_change_count: NonNegativeInt = 0
+    invoice_state: str = "current"
+    invoice_change_count: NonNegativeInt = 0
+
+
 class WorkListResult(OutputSchema):
     """Work-unit listing result returned by ``aeat app modelo work list``.
 
     The list contains :class:`WorkUnitPayload` rows for the selected bucket and
     filters.  Discarded work units stay preserved in storage for audit history
-    but are omitted unless ``include_discarded`` is true.
+    but are omitted unless ``include_discarded`` is true.  ``stale_filings``
+    names the finalized declarations whose movements, asset register or
+    invoices changed since.
     """
 
     operation: str = "modelo.work.list"
@@ -509,6 +534,7 @@ class WorkListResult(OutputSchema):
     include_discarded: bool
     work_unit_count: int
     work_units: list[WorkUnitPayload]
+    stale_filings: list[StaleFilingPayload] = []
 
 
 class WorkSelectResult(OutputSchema):

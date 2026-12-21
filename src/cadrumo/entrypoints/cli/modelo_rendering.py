@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...application.modelo.finding_message_text import finding_message_text
 from ...application.modelo.lifecycle_advisories import Modelo184SocioHandoffV1
+from ...application.modelo.stale_filing_query import ModeloStaleFilingV1
 from ...application.modelo.verification_preconditions import VerificationFindingPreconditionProjection
 from ...application.modelo.work_plazo import (
     M210PlazoResolution,
@@ -485,6 +486,33 @@ def work_unit_list_lines(units: Sequence[WorkUnit], *, include_discarded: bool) 
         for unit in units
     )
     return lines
+
+
+def stale_filing_lines(findings: Sequence[ModeloStaleFilingV1]) -> list[str]:
+    """Render one line per finalized declaration whose records changed.
+
+    ``covers_current_fact_set=false`` says the comparison behind the counts was
+    sound but narrower than today's fact set, not that anything else drifted.
+    """
+    return [
+        "\t".join(
+            (
+                "ledger_filing_stale",
+                f"modelo={finding.modelo}",
+                f"year={finding.filing_year}",
+                f"period={finding.period}",
+                f"revision={finding.calculation_revision_id}",
+                f"changed={finding.changed_count}",
+                f"removed={finding.removed_count}",
+                f"covers_current_fact_set={str(finding.covers_current_fact_set).lower()}",
+                f"register={finding.register_state.value}",
+                f"register_changes={finding.register_change_count}",
+                f"invoices={finding.invoice_state.value}",
+                f"invoice_changes={finding.invoice_change_count}",
+            )
+        )
+        for finding in findings
+    ]
 
 
 def work_unit_plazo_lines(unit: WorkUnit, *, operation: PinnedAuthorityOperation) -> list[str]:

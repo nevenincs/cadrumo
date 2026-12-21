@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type {
-  CatalogueInvoiceSnapshot,
-  OutputLanguage,
-} from "../../../shell/ledgerInvoiceContract";
+import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
 import { useStrings } from "../../../shell/strings";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
@@ -21,16 +18,10 @@ import {
 import { useInvoicePreview } from "./invoicePreview";
 import { problemText } from "./invoiceWords";
 import { useInvoiceEditorWrites } from "./useInvoiceEditorWrites";
-import {
-  addedDates,
-  correctedDates,
-  usePresentedDeclarations,
-} from "./usePresentedDeclarations";
 
 /** Draft validation, preview correlation and review-stage state for the invoice sheet. */
 export function useInvoiceEditor({
   port,
-  locale,
   invoices,
   target,
   onClose,
@@ -38,7 +29,7 @@ export function useInvoiceEditor({
   say,
 }: Pick<
   InvoiceEditorProps,
-  "port" | "locale" | "invoices" | "target" | "onClose" | "onWritten" | "say"
+  "port" | "invoices" | "target" | "onClose" | "onWritten" | "say"
 >) {
   const t = useStrings();
   const vocabulary = useVocabulary();
@@ -120,21 +111,6 @@ export function useInvoiceEditor({
     chosen === "edit" && wantsReview && ready && duplicate === null
       ? "confirm"
       : chosen;
-  // Up for review, the write is weighed against the declarations registered
-  // as presented: the ledger names any whose period its dates fall in.
-  const presented = usePresentedDeclarations(
-    port,
-    locale as OutputLanguage,
-    stage !== "confirm"
-      ? null
-      : isNew
-        ? check.request
-          ? addedDates(check.request)
-          : null
-        : stored && corrected?.request
-          ? correctedDates(stored, corrected.request)
-          : null,
-  );
   // Once the answer to the draft as it stands is in, or its read failed, a
   // review it does not let open is held, never left silent.
   const settled =
@@ -226,7 +202,6 @@ export function useInvoiceEditor({
     setTried,
     setWantsReview,
     held,
-    presented,
   };
 }
 

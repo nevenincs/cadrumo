@@ -447,10 +447,6 @@ aggregation:
       validation: 'Un valor del registre no és vàlid: comprova els NIF de l''emissor
         i del pla, i que l''import no sigui negatiu i tingui com a màxim dos decimals.'
   renta_gasto_ledger:
-    missing_taxable_base: Aquesta despesa de l'activitat no indica la seva base imposable.
-      Si porta IVA, anota'n la base imposable; si no està subjecta a l'IVA, com la
-      quota d'autònoms a la Seguretat Social, indica a la seva categoria d'IVA que
-      no hi està subjecta i el pagament sencer comptarà com a despesa.
     unclassified_invoice:
       no_movement: La factura rebuda %{number} es merita en aquest període i cap moviment
         no la nomena, així que no se'n sap la categoria ni quina part és de la teva
@@ -3453,10 +3449,6 @@ desktop:
         previsualització.
       reset_would: 'Trauria · moviments: {movements} · documents: {documents}'
       run_check: Fes la comprovació
-      stale: Declaracions per recalcular
-      stale_none: 'Cap: cada càlcul cobreix els moviments tal com són.'
-      stale_row: 'Model {modelo} · {period} {year} · des del càlcul, canviats: {changed},
-        trets: {removed}'
       status: Estat · {period}
       unconverted: Estrangers sense canvi
       whole_counts: Moviments · tot el llibre
@@ -4120,7 +4112,6 @@ desktop:
       action:
         add: Afegeix una factura
       add: Afegeix la factura
-      add_anyway: Afegeix igualment
       added: Factura {number} afegida
       added_no_rate: Factura {number} afegida · encara sense tipus de canvi a EUR
       any_class: Qualsevol classe
@@ -4338,13 +4329,6 @@ desktop:
         other: Altres moviments
         unread: Un moviment desat que encara no s'ha llegit
       payment_section: Pagament
-      presented:
-        checking: Comprovant si la data cau en una declaració presentada…
-        item: 'La data cau en el {period} del model {modelo}, registrada com a presentada:
-          aquesta declaració necessitarà una correcció.'
-        retry: Torna a comprovar
-        title: La data cau en una declaració presentada
-        unchecked: No s'ha pogut comprovar si la data cau en una declaració presentada.
       problem:
         choose_kind: Indica si l'has emesa o rebuda.
         choose_rate: Tria un tipus.
@@ -4402,7 +4386,6 @@ desktop:
         missing: 'Per revisar-la falta: {missing}.'
         unanswered: 'Per revisar-la, el llibre ha de respondre: torna-ho a provar.'
       save: Desa
-      save_anyway: Desa igualment
       saved: Factura {number} desada
       search: Cerca factures
       search_placeholder: Cerca
@@ -4486,8 +4469,6 @@ desktop:
     loaded_of: '{loaded} de {total} carregats'
     loading: S'està llegint el llibre…
     matching:
-      affected: Declaracions afectades
-      affected_none: Cap declaració afectada
       ambiguous: Ambigua
       chip:
         after: Pagada {count} d després de l'emissió
@@ -4501,8 +4482,6 @@ desktop:
       choose_note: Aquestes factures encaixen igual de bé. Tria la correcta; un vincle
         no es pot desfer.
       count: 'Parelles suggerides: {count}'
-      declaration: Modelo {modelo} · {period} {year}
-      declaration_changes: '{changed} canviats · {removed} eliminats'
       direction:
         invoice_only: La factura inclou el moviment; el moviment no la cita
         transaction_only: El moviment cita la factura; la factura no l'inclou
@@ -4798,6 +4777,7 @@ desktop:
       domestic_identification_on_intra_community_transaction: NIF espanyol
       eu_member_state_on_export_transaction: Estat exportació
       inadmissible_deduction_classification: Deducció
+      inconsistent_amounts: Imports que no concorden
       invoice_cash_accounting_regime_unmodelled: Criteri de caixa
       invoice_category_contradicted: Categoria IVA
       invoice_deduction_family_unresolved: Deducció
@@ -4827,6 +4807,7 @@ desktop:
       missing_taxable_base: Base
       movement_invoice_double_count: Doble
       one_stop_shop_registration_unstated: Finestreta única
+      uncategorised_iva_movement: Categoria d'IVA
       unsupported_currency: Tipus EUR
       unsupported_period: Període
     reason_detail:
@@ -4837,6 +4818,7 @@ desktop:
         operació intracomunitària
       eu_member_state_on_export_transaction: Estat membre de la UE en una exportació
       inadmissible_deduction_classification: Classificació no admesa per deduir
+      inconsistent_amounts: Els imports del moviment no concorden entre si
       invoice_cash_accounting_regime_unmodelled: Criteri de caixa encara no admès
         amb factures
       invoice_category_contradicted: La categoria d'IVA no encaixa amb el país
@@ -4882,6 +4864,7 @@ desktop:
       movement_invoice_double_count: Coincideix amb una factura sense vincular
       one_stop_shop_registration_unstated: Sense factura ni règim de finestreta única
         indicat, no es declara
+      uncategorised_iva_movement: Falta la categoria d'IVA
       unsupported_currency: Moneda no admesa
       unsupported_period: Període no admès
     registers:
@@ -9733,23 +9716,6 @@ operation:
               LedgerInvoiceMatchStagedLink:
                 summary: 'Un vincle que la persona ha preparat i no ha desat: el moviment
                   i la factura que pren.'
-        presented-declarations:
-          description: Indica les declaracions ja presentades el període de les quals
-            inclou les dates d'una factura.
-          name: Cercar declaracions presentades d'una factura
-          request:
-            model:
-              InvoiceDates:
-                summary: Les dates amb què es desaria una factura.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         preview:
           description: Mostra les xifres d'una factura en esborrany abans de desar-la.
           name: Previsualitzar una factura
@@ -14893,16 +14859,6 @@ tui:
         read: Llegeix l'estat i les comprovacions
         ready: 'A punt: cap troballa en {checked} apunts comprovats.'
         review_counts: 'Revisió: pendents {pending}, revisats {reviewed}, omesos {skipped}'
-        stale_filing: 'El Modelo {modelo} {period} {year} es va presentar amb apunts
-          que han canviat: {changed} canviats, {removed} eliminats'
-        stale_filing_invoices: 'El Model {modelo} {period} {year} es va presentar
-          amb factures, o moviments que les paguen, que han canviat: {changes} factures'
-        stale_filing_invoices_unavailable: No s'ha pogut comparar el Model {modelo}
-          {period} {year} amb les seves factures
-        stale_filing_register: 'El Model {modelo} {period} {year} es va presentar
-          amb un registre d''actius que ha canviat: {changes} canvis'
-        stale_filing_register_unavailable: No s'ha pogut comparar el Model {modelo}
-          {period} {year} amb el registre d'actius
         status_heading: Estat de {period}
         title: Estat i comprovacions del llibre
         totals: Ingressos de l'activitat {income}, despeses {expense}, net {net}

@@ -209,9 +209,6 @@ declare global {
       /** Changes a stored movement's field, as another window saving it
        * would. */
       editElsewhere(id: string, field: string, value: string | null): void;
-      /** Registers a quarter's declaration as presented, as one filed from
-       * another window would. */
-      fileElsewhere(modelo: string, year: number, period: string): void;
       /** Holds every batch edit preview until released, so another window
        * can change the ledger while the page waits for its answer. */
       holdPreviews(): void;
@@ -410,8 +407,6 @@ export function ledgerFixture(options: Options): LedgerPort {
       ] = field === "notes" || field === "counterparty" ? (value ?? "") : value;
       movement.transaction.modified_at = now();
     },
-    fileElsewhere: (modelo, year, period) =>
-      invoiceWork.fileElsewhere(modelo, year, period),
     holdPreviews() {
       previewsHeld ??= new Promise<void>((resolve) => {
         releasePreviews = () => {
@@ -452,8 +447,6 @@ export function ledgerFixture(options: Options): LedgerPort {
       [...ledgers].flatMap((made) => made.requests(definition)),
     editElsewhere: (id, field, value) =>
       ledgers.forEach((made) => made.editElsewhere(id, field, value)),
-    fileElsewhere: (modelo, year, period) =>
-      ledgers.forEach((made) => made.fileElsewhere(modelo, year, period)),
     holdPreviews: () => ledgers.forEach((made) => made.holdPreviews()),
     releasePreviews: () => ledgers.forEach((made) => made.releasePreviews()),
     waitingReviews: () => [...ledgers].flatMap((made) => made.waitingReviews()),
@@ -476,7 +469,6 @@ export function ledgerFixture(options: Options): LedgerPort {
   } = entryOperations(ledger, {
     now,
     events,
-    staleFilings: (period) => setupWork.staleFilings(period),
   });
   const { importStatement, importInvoiceBook, addDocuments } = importOperations(
     ledger,

@@ -366,6 +366,7 @@ export type CalculationNoteSentence =
   | "ledger_rows_outside_period"
   | "ledger_rows_unplaced"
   | "ledger_rows_unplaced_named"
+  | "ledger_movement_left_out"
   | "collection_exchange_difference"
   | "received_invoices_unclassified"
   | "expense_items_unplaced"

@@ -400,8 +400,8 @@ errors:
       surcharge add up to {reconstituted}, but the amount is {expected}. Correct the
       base and the IVA amount, or the amount, so they agree, then save again.
     ledger_gross_net_paid_pairs: 'If this payment was settled net of an IRPF withholding,
-      the gap is accepted only for these {category_id_field} and {irpf_category_field}
-      pairs: {net_paid_pairs}.'
+      only these {category_id_field} and {irpf_category_field} pairs explain the gap:
+      {net_paid_pairs}.'
     ledger_gross_recargo_not_recorded: 'The money that moved is above the declared
       base and IVA. If this is a supply to or from a retailer under recargo de equivalencia
       (LIVA art. 161), the surcharge is part of what was charged: record it in {recargo_amount_field}

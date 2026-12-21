@@ -312,7 +312,6 @@ const status = (ready: boolean | null): LedgerStatusProjection => ({
   unconverted_currency_count: 0,
   ready,
   readiness_issues: [],
-  stale_filings: [],
   preflight:
     ready === null
       ? null

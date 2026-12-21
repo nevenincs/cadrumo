@@ -83,7 +83,6 @@ _LOCAL_READS: Final = (
     "ledger.invoice.duplicate",
     "ledger.invoice.match",
     "ledger.invoice.list",
-    "ledger.invoice.presented-declarations",
     "ledger.invoice.preview",
     "ledger.invoice.view",
     "ledger.list",

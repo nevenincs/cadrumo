@@ -1704,10 +1704,10 @@ application:
         rectification_original_not_stated: es una sustitución y no indica el número
           de la factura original
       uncategorised_iva_movement: Este movimiento no indica su categoría de IVA, así
-        que no forma parte de las declaraciones de IVA (303, 390). Para incluirlo,
-        indica su categoría en iva_category con ledger.classify.single; para dejarlo
-        fuera, exclúyelo con ledger.exclude. La Renta necesita el mismo dato para
-        contar el gasto.
+        que no forma parte de las declaraciones de IVA (303, 390) ni, si le falta
+        la base, de las de Renta (100, 130). Para incluirlo, indica su categoría en
+        iva_category con ledger.classify.single; para dejarlo fuera, exclúyelo con
+        ledger.exclude.
       unsupported_currency: Su moneda, %{currency}, no se puede convertir a euros
         para los modelos.
       unsupported_period: Este periodo no tiene fechas de inicio y fin, así que tus
@@ -1733,9 +1733,6 @@ application:
           mixed_needs_share: Un movimiento Mixto necesita una parte profesional.
           needs_classification: Este cambio necesita que el movimiento esté clasificado
             antes.
-          needs_withholding_category: La base y el IVA declarados suman más que el
-            dinero que se movió. Esa diferencia es una retención de IRPF y el movimiento
-            no declara ninguna categoría de IRPF.
           share_needs_mixed: La parte profesional solo se aplica a un movimiento Mixto.
           transfer_with_tax: Un traspaso entre tus propias cuentas no lleva datos
             fiscales.
@@ -1751,8 +1748,6 @@ application:
           mixed_needs_share: Indica la parte profesional como porcentaje, por ejemplo
             50 para el 50 %.
           needs_classification: Clasifica el movimiento como Profesional o Personal.
-          needs_withholding_category: Indica la categoría de IRPF a la que pertenece
-            la retención, o corrige la base y el IVA para que sumen el importe.
           share_needs_mixed: Quita la parte o clasifica el movimiento como Mixto.
           transfer_with_tax: Quita los datos fiscales del traspaso o cambia su sentido.
         share_refusal: 'Eso no es una parte: escribe un porcentaje, como 50 para el
@@ -2255,6 +2250,12 @@ application:
           más de un año. ¿Lo es?
         what_to_do: Si lo es, da de alta el bien, porque se deduce mediante dotaciones,
           y vuelve a calcular. Si es un consumible, deja el movimiento como está.
+      ledger_movement_incomplete:
+        what: Algunos movimientos están incompletos o sus importes no concuerdan,
+          así que no forman parte de esta declaración y no se cuenta ninguno de sus
+          importes.
+        what_to_do: Para incluir un movimiento, completa en tus registros lo que le
+          falta y vuelve a calcular; si no corresponde aquí, exclúyelo.
       ledger_rows_outside_period:
         what: Algunos movimientos de tus registros tienen fecha fuera del periodo
           de esta declaración, así que no cuentan en ella.
@@ -2655,6 +2656,8 @@ application:
       inventory_retired_book_holds_stock: Un libro de existencias de {year} dado de
         baja todavía tiene existencias. En Libro › Activos › Existencias, restáuralo
         o corrige sus existencias.
+      ledger_movement_left_out: 'El movimiento del {row_date}, «{row_description}»,
+        {row_amount}, queda fuera de esta declaración: {movement_gap}.'
       ledger_rows_outside_period: 'Movimientos con fecha fuera de este periodo: {count},
         del {start} al {end}. No cuentan en esta declaración.'
       ledger_rows_unplaced: 'Movimientos que no se pueden imputar a ningún ejercicio:
@@ -2916,6 +2919,51 @@ application:
         imputacion_derechos_imagen: imputación de derechos de imagen
         other: otra renta
         trabajo: rendimientos del trabajo
+      movement_gap:
+        accrual_conflict: sus fechas de devengo no coinciden entre sí
+        accrual_unknown: falta la fecha en que se devengó
+        activity_marked_pending_annual_review: está marcado como de la actividad y
+          falta revisarlo
+        capital_subsidy_schedule_unknown: falta cómo se reparte la subvención de capital
+          entre los años
+        cash_accounting_evidence_incoherent: sus datos del criterio de caja no concuerdan
+          entre sí
+        cuota_on_zero_rated_row: lleva cuota de IVA con un tipo del cero por ciento
+        domestic_identification_on_intra_community_transaction: es una operación intracomunitaria
+          y la otra parte figura con un NIF-IVA español
+        eu_member_state_on_export_transaction: es una exportación y la otra parte
+          figura en un país de la Unión Europea
+        inadmissible_deduction_classification: el tipo de deducción de su IVA no corresponde
+          a su categoría
+        inconsistent_irpf_category: 'su importe no concuerda con su base y su cuota:
+          revisa si llevaba retención de IRPF'
+        inconsistent_iva_amount: 'su cuota de IVA no es su base por su tipo: revisa
+          la cuota'
+        inconsistent_taxable_base: 'su base, su cuota y su importe no concuerdan:
+          revisa la base imponible'
+        missing_category: falta su categoría de gasto
+        missing_counterparty_establishment_on_export: es una exportación y falta el
+          país de la otra parte
+        missing_counterparty_identification_state: falta el país del NIF-IVA de la
+          otra parte
+        missing_deduction_classification: falta el tipo de deducción de su IVA
+        missing_eur_tax_substrate: faltan su base y su cuota en euros
+        missing_iva_amount: falta su cuota de IVA
+        missing_iva_rate: falta su tipo de IVA
+        missing_ownership_share: falta tu porcentaje de titularidad
+        missing_taxable_base: falta su base imponible
+        missing_usage_ratio: falta qué proporción de este gasto es de la actividad
+        non_arising_category_for_invoice_side: su categoría de IVA no corresponde
+          a un cobro o a un pago como este
+        non_zero_rate_on_zero_cuota_category: indica un tipo de IVA y su categoría
+          no lleva cuota
+        recargo_departs_from_published_rate: su recargo de equivalencia no corresponde
+          al tipo vigente
+        uncategorised_movement: no indica su categoría de IVA
+        unclassified_business_state: no indica si es de la actividad o personal
+        unknown_category: su categoría de gasto no existe
+        unsupported_currency: falta su valor en euros
+        unsupported_iva_rate: su tipo de IVA no era uno de los vigentes en su fecha
       named_element: «{name}»
       prior_figure:
         other: un importe
@@ -3394,6 +3442,13 @@ application:
         de cálculo %{calculation_revision_id}.
       export_draft_write_failed: No se pudo escribir el fichero de exportación para
         la revisión de cálculo %{calculation_revision_id}.
+      export_invoice_comparison_unproven: Cadrumo no puede confirmar que el Modelo
+        %{modelo} · %{period_words} siga coincidiendo con tus facturas. Vuelve a calcularlo
+        y verifica el resultado antes de exportarlo.
+      export_invoice_drift: Tus facturas han cambiado después de calcular el Modelo
+        %{modelo} · %{period_words} (%{changed_count} modificadas, %{removed_count}
+        eliminadas, %{added_count} añadidas). Vuelve a calcularlo y verifica el resultado
+        antes de exportarlo.
       export_iva_annual_source_evidence_missing: 'No se ha creado nada: al cálculo
         le faltan datos de las declaraciones del modelo 303 del año que resume (%{source_issue_count}).
         Calcula y comprueba esas declaraciones del 303, vuelve a calcular esta y compruébala
@@ -3402,6 +3457,9 @@ application:
         con IVA en tus registros sin la factura o el justificante que pide el cálculo
         (%{source_issue_count}). Vincula su factura en tus registros, vuelve a calcular
         la declaración y compruébala antes de exportarla.'
+      export_ledger_drift: Tus apuntes han cambiado después de calcular el Modelo
+        %{modelo} · %{period_words} (%{changed_count} modificados, %{removed_count}
+        eliminados). Vuelve a calcularlo y verifica el resultado antes de exportarlo.
       export_ledger_evidence_missing: 'No se ha creado nada: el cálculo guardado no
         conserva los justificantes de los movimientos de tus registros que usó. Vuelve
         a calcular la declaración y compruébala antes de exportarla.'
@@ -3634,6 +3692,7 @@ application:
           establecida en la UE
         inadmissible_deduction_classification: su clasificación de deducción no es
           admisible para esta operación
+        inconsistent_amounts: sus importes no concuerdan entre sí
         invoice_cash_accounting_regime_unmodelled: declaras el régimen especial del
           criterio de caja, en el que el IVA se devenga al cobrar o pagar, y el IVA
           de tus facturas aún no puede situarse según sus cobros y pagos
@@ -3699,8 +3758,7 @@ application:
           con una factura que ya declara la operación: vincúlalos o descarta la pareja'
         one_stop_shop_registration_unstated: no está sujeta por las reglas de localización
           y no consta si va por la ventanilla única
-        uncategorised_iva_movement: no indica su categoría de IVA, que la Renta necesita
-          para contar el gasto
+        uncategorised_iva_movement: no indica su categoría de IVA
         unsupported_currency: su moneda no se puede convertir a euros
         unsupported_period: este periodo no se puede comprobar con el Libro
       local_observation_actor_blank: Una corrección manual de una observación debe
@@ -4342,6 +4400,11 @@ application:
       invoice_fingerprint_narrower_scope: Este cálculo del modelo %{modelo} %{filing_year},
         %{period} sigue menos datos de las facturas de los que ahora necesita, así
         que no puede demostrar que esté al día. Vuelve a calcularlo antes de verificarlo.
+      invoice_fingerprint_superseded_filed: El modelo %{modelo} %{filing_year}, %{period}
+        consta como presentado, pero tus facturas han cambiado desde entonces (%{changed_count}
+        modificadas, %{removed_count} eliminadas, %{added_count} añadidas). La declaración
+        presentada sigue tal como se presentó; si el cambio la afecta, presenta una
+        complementaria o rectificación.
       invoice_fingerprint_unavailable: Cadrumo no ha podido leer tus facturas para
         compararlas con el modelo %{modelo} %{filing_year}, %{period}, así que no
         se puede confirmar que este cálculo esté al día. Inténtalo de nuevo cuando
@@ -4355,10 +4418,6 @@ application:
       iva_compensation_annual_source_evidence_failure: El modelo 390 necesita los
         datos de tus modelos 303 del año, y aún hay incidencias pendientes con ellos
         (%{source_issue_count}), así que esta declaración no se puede completar.
-      iva_cuota_disagrees_with_rate: La entrada de IVA con fecha %{transaction_date}
-        registra una cuota de %{recorded_cuota} EUR, pero su base de %{base_amount}
-        EUR al tipo del %{iva_rate_percent} % da %{expected_cuota} EUR. Corrige la
-        cuota, la base o el tipo y vuelve a calcular antes de comprobar esta declaración.
       iva_deduction_withheld_without_invoice: Algunos gastos de este periodo no tienen
         ninguna factura adjunta ni vinculada, así que su IVA no se deduce en esta
         declaración. Puedes presentarla tal cual; para deducir ese IVA, adjunta o
@@ -4383,6 +4442,11 @@ application:
         y vuelve a calcular antes de comprobar esta declaración.
       iva_wallet_precondition_failed: No se cumple una condición para compensar IVA
         de periodos anteriores.
+      ledger_movement_incomplete: '%{transaction_count} movimiento(s) de este periodo
+        están incompletos o sus importes no concuerdan, así que quedan fuera de esta
+        declaración y no se cuenta ninguno de sus importes. Puedes presentarla tal
+        cual; para incluir uno, completa en tus registros lo que le falta y vuelve
+        a calcular, o exclúyelo si no corresponde aquí.'
       ledger_snapshot_drift: 'Tus registros han cambiado desde que se calculó el modelo
         %{modelo} de %{filing_year}, periodo %{period}: %{changed_count} apuntes modificados
         y %{removed_count} eliminados. Vuelve a calcularlo.'
@@ -4404,6 +4468,11 @@ application:
         La presentación queda bloqueada hasta que esta comparación se complete. Inténtalo
         de nuevo cuando tus registros estén disponibles y vuelve a calcular si han
         cambiado.
+      ledger_snapshot_superseded_filed: El modelo %{modelo} %{filing_year}, %{period}
+        consta como presentado, pero los apuntes que usó han cambiado desde entonces
+        (%{changed_count} modificados, %{removed_count} eliminados). La declaración
+        presentada sigue tal como se presentó; si el cambio la afecta, presenta una
+        complementaria o rectificación.
       limited_subtractions_below_floor: Las deducciones que solo pueden aplicarse
         hasta el mínimo de la casilla [%{box}] (%{floor_value}) suman %{limited_total}
         y dejan la cuota en %{after_limited}, por debajo de ese mínimo. Consigna solo
@@ -5076,6 +5145,9 @@ application:
         add_identity_to_profile: Indica esos datos en tu perfil y vuelve a comprobar.
         amend_filed_declaration: Comprueba si el cambio del perfil afecta a la declaración
           presentada y, si la afecta, inicia una complementaria o rectificación.
+        amend_filed_declaration_records: Comprueba si el cambio en tus registros afecta
+          a la declaración presentada y, si la afecta, inicia una complementaria o
+          rectificación.
         attach_document: Adjunta el justificante al apunte de tus registros.
         attach_invoice_document: Abre la factura y adjunta su documento.
         await_update: Todavía no se puede resolver aquí. Actualiza la aplicación cuando
@@ -5101,6 +5173,8 @@ application:
         compare_withholding_with_periodic_returns: 'Revisa tus registros de retenciones
           y las declaraciones trimestrales: corrige el registro que falte o sobre,
           o presenta una complementaria del trimestre que no cuadre.'
+        complete_entry: Completa en tus registros lo que le falta a cada apunte, o
+          excluye el apunte, y vuelve a calcular.
         correct_and_recalculate: Corrige lo que indica y vuelve a calcular y comprobar.
         declare_asset_again: Vuelve a declarar ese bien en esta declaración.
         enter_box_value: Escribe el valor en la casilla y vuelve a calcular.
@@ -5175,7 +5249,6 @@ application:
         ledger_actividad_asset_correct_revision: Corrige el registro del bien afecto
           a la actividad
         ledger_classify: Clasifica tus movimientos bancarios
-        ledger_classify_irpf_category: Indica la categoría de IRPF de este movimiento
         ledger_classify_movement: Clasifica este movimiento
         ledger_counterparty_filing_name: Indica el nombre de la contraparte para la
           declaración

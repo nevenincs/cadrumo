@@ -175,6 +175,7 @@ from .refusal_door_verdicts import (
 from .required_binding_gate import (
     require_persisted_revision_required_bindings_resolved,
 )
+from .sealed_source_drift import SealedSourceReads, require_sources_current_for_export
 from .selectors import require_work_unit_holds_a_calculation
 from .trabajo_income_findings import trabajo_recorded
 from .verification_cross_period import cross_period_expected_member_sets_from_profile, require_cross_period_clean_state
@@ -951,9 +952,20 @@ def _prepare_modelo_export(
         operation=operation,
     )
     require_exportable_revision_state(revision, work_unit=work_unit)
-    # A grant seals the revision, but a profile edit is not held at the write, so
-    # the facts the verified figures rest on are compared again here.
+    # A grant seals the revision, but no profile, ledger or invoice write is held for
+    # it, so what the verified figures rest on is compared again here.
     require_profile_reads_current_for_export(revision, work_unit, operation=operation)
+    require_sources_current_for_export(
+        revision,
+        work_unit,
+        reads=SealedSourceReads(
+            transactions=export_ports.transaction,
+            invoices=export_ports.invoices,
+            observations=export_ports.observation,
+            filings=export_ports.filing,
+        ),
+        operation=operation,
+    )
     # A handoff whose filed source was replaced makes the revision a statement
     # about superseded facts, so it is refused before anything judges that
     # revision's own evidence -- the order verification and filing keep too.

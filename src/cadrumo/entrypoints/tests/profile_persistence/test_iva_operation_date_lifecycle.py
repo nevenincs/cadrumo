@@ -39,7 +39,7 @@ from ....application.invoices.catalogue_lifecycle import (
 from ....application.ledger.manual_update import update_manual_transaction_fields
 from ....application.ledger.models import ManualLedgerTransactionPatch
 from ....application.modelo.export import export_modelo_revision
-from ....application.modelo.export_contracts import ModeloExportCommand
+from ....application.modelo.export_contracts import ModeloExportCommand, ModeloExportEvidenceMissingError
 from ....application.modelo.filing_actions import file_modelo_revision
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -507,17 +507,19 @@ def _edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: PinnedAutho
     ).invoice
 
 
-def test_a_verified_revision_leaves_the_invoice_editable_and_exports_its_figures(
+def test_a_verified_revision_leaves_the_invoice_editable_and_then_stops_exporting(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation, operation=operation)
-        first = _export(revision.calculation_revision_id, tmp_path / "before.txt")
+        assert _export(revision.calculation_revision_id, tmp_path / "before.txt")
 
         edited = _edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
 
         assert edited.operation_date == date(2026, 4, 2)
-        assert _export(revision.calculation_revision_id, tmp_path / "after.txt") == first
+        with pytest.raises(ModeloExportEvidenceMissingError, match="export_invoice_drift"):
+            _export(revision.calculation_revision_id, tmp_path / "after.txt")
+        assert not (tmp_path / "after.txt").exists()
 
 
 def test_a_filed_revision_keeps_its_history_through_an_invoice_edit_and_removal(

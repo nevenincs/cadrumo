@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal, Self
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.work_unit import WorkUnitState
 from ..operations.access_resolution import (
     LIFECYCLE_WHOLE_PROFILE_REGISTERED_RESULT_TAX_VALUES_ACCESS,
@@ -28,10 +30,14 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .metadata_projection import ModeloWorkMetadataSnapshot
+from .stale_filing_query import ModeloStaleFilingV1
 from .work_lifecycle import list_work_units
 from .work_lifecycle_ports import ActiveWorkLifecyclePortsFactory
 
 MODELO_WORK_LIST_OPERATION_DEFINITION_ID = "modelo.work.list"
+
+type StaleFilingsReader = Callable[[str, PinnedAuthorityOperation], tuple[ModeloStaleFilingV1, ...]]
+"""Read one profile's finalized declarations that no longer match their sources."""
 
 
 class ModeloWorkListRequest(CredentialFreeOperationRequest):
@@ -39,6 +45,8 @@ class ModeloWorkListRequest(CredentialFreeOperationRequest):
 
     profile_id: UUID
     include_discarded: bool = False
+    #: Compare every finalized declaration with the ledger, register and invoices it was worked out from.
+    include_stale_filings: bool = False
 
 
 class ModeloWorkListProjection(BaseModel):
@@ -50,6 +58,8 @@ class ModeloWorkListProjection(BaseModel):
     profile_id: UUID
     include_discarded: bool
     units: tuple[ModeloWorkMetadataSnapshot, ...]
+    #: The finalized declarations that no longer match their sources; ``None`` when the comparison was not asked for.
+    stale_filings: tuple[ModeloStaleFilingV1, ...] | None = None
 
     @model_validator(mode="after")
     def _exact_rows(self) -> Self:
@@ -65,9 +75,10 @@ class ModeloWorkListProjection(BaseModel):
 class ModeloWorkListExecutor:
     """Capture the lifecycle reader's complete order inside profile custody."""
 
-    def __init__(self, factory: ActiveWorkLifecyclePortsFactory) -> None:
-        """Retain the composition-owned exact-profile work repository factory."""
+    def __init__(self, factory: ActiveWorkLifecyclePortsFactory, stale_filings: StaleFilingsReader) -> None:
+        """Retain the composition-owned exact-profile work repository factory and stale-filing read."""
         self._factory = factory
+        self._stale_filings = stale_filings
 
     async def execute(self, request: OperationRequest[ModeloWorkListRequest], context: OperationExecutorContext) -> str:
         """Store one encrypted inventory without writing domain state."""
@@ -93,12 +104,19 @@ class ModeloWorkListExecutor:
                 profile_id=payload.profile_id,
                 include_discarded=payload.include_discarded,
                 units=tuple(ModeloWorkMetadataSnapshot.from_work_unit(unit) for unit in units),
+                stale_filings=(
+                    self._stale_filings(profile_id, context.authority_operation)
+                    if payload.include_stale_filings
+                    else None
+                ),
             )
 
         return await capture_read_result(context, read, task_name="modelo-work-list")
 
 
-def build_modelo_work_list_definition(factory: ActiveWorkLifecyclePortsFactory) -> OperationDefinition:
+def build_modelo_work_list_definition(
+    factory: ActiveWorkLifecyclePortsFactory, stale_filings: StaleFilingsReader
+) -> OperationDefinition:
     """Declare one credential-free request with an encrypted result."""
     return build_single_phase_definition(
         person_act=OperationPersonAct.NONE,
@@ -107,7 +125,7 @@ def build_modelo_work_list_definition(factory: ActiveWorkLifecyclePortsFactory) 
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=ModeloWorkListProjection,
         executor_type=ModeloWorkListExecutor,
-        build=lambda: ModeloWorkListExecutor(factory),
+        build=lambda: ModeloWorkListExecutor(factory, stale_filings),
         capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
     )
 

@@ -50,13 +50,6 @@ def inspection_reason(
     return None
 
 
-def filed_issues(
-    context: WorkFormContext, filed_findings: tuple[ModeloVerificationFinding, ...]
-) -> tuple[ModeloFormIssue, ...]:
-    """The caller's findings about a filed declaration, shown only while the form shows one."""
-    return tuple(ModeloFormIssue(finding=finding) for finding in filed_findings) if context.filed else ()
-
-
 def summarize_work_form(
     context: WorkFormContext,
     layout: FormLayoutDefinition | None,
@@ -65,7 +58,7 @@ def summarize_work_form(
     deadline: ModeloFormDeadline | None,
     last_export: ModeloFormExport | None,
     verification_out_of_date: bool,
-    filed_findings: tuple[ModeloVerificationFinding, ...],
+    sealed_findings: tuple[ModeloVerificationFinding, ...],
     calculation_sources_arrived: bool = False,
 ) -> ModeloWorkFormSummary:
     """Classify the form ``layout`` arranges, or, without a usable one, every casilla in official box order.
@@ -104,7 +97,10 @@ def summarize_work_form(
         counts=count_work_form_fields(every, filed=context.filed),
         result_addresses=result_addresses,
         result=result,
-        issues=(*project_verification_issues(review, every), *filed_issues(context, filed_findings)),
+        issues=(
+            *project_verification_issues(review, every),
+            *(ModeloFormIssue(finding=finding) for finding in sealed_findings),
+        ),
         calculation_notes=project_calculation_notes(context, notes[0], every),
         calculation_notes_held=notes[1],
         verification=review.verification_outcome,
@@ -164,7 +160,6 @@ def _presented_results(
 
 
 __all__ = [
-    "filed_issues",
     "inspection_reason",
     "summarize_work_form",
 ]

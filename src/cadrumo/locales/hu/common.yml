@@ -445,11 +445,6 @@ aggregation:
         terv adóazonosító számát (NIF), valamint hogy az összeg ne legyen negatív,
         és legfeljebb két tizedesjegyet tartalmazzon.'
   renta_gasto_ledger:
-    missing_taxable_base: Ennél a tevékenységi költségnél nincs megadva az adóalap
-      (base imponible). Ha IVA terheli, add meg az adóalapját; ha nem tartozik az
-      IVA hatálya alá, mint az önálló vállalkozói társadalombiztosítási járulék (cuota
-      de autónomos), állítsd az IVA-kategóriáját nem adókötelesre, és a teljes kifizetés
-      költségként számít.
     unclassified_invoice:
       no_movement: A(z) %{number} kapott számla ebben az időszakban merül fel, és
         egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája, sem az, hogy
@@ -3433,10 +3428,6 @@ desktop:
         előnézet jön.
       reset_would: 'Eltávolítaná · tételek: {movements} · dokumentumok: {documents}'
       run_check: Ellenőrzés futtatása
-      stale: Újraszámolandó bevallások
-      stale_none: 'Nincs: minden számítás a jelenlegi tételekre épül.'
-      stale_row: '{modelo}-s nyomtatvány · {period} {year} · a számítás óta módosult:
-        {changed}, törlődött: {removed}'
       status: Állapot · {period}
       unconverted: Árfolyam nélküli devizás
       whole_counts: Tételek · teljes napló
@@ -4101,7 +4092,6 @@ desktop:
       action:
         add: Számla hozzáadása
       add: Számla hozzáadása
-      add_anyway: Hozzáadás mégis
       added: '{number} számla hozzáadva'
       added_no_rate: '{number} számla hozzáadva · még nincs EUR-árfolyam'
       any_class: Bármely típus
@@ -4318,13 +4308,6 @@ desktop:
         other: Egyéb tételek
         unread: Egy mentett tétel, amelyet még nem olvastunk be
       payment_section: Fizetés
-      presented:
-        checking: Ellenőrzöm, hogy a dátum benyújtott bevallásra esik-e…
-        item: 'A dátum a(z) {modelo} modell {period} időszakára esik, amely benyújtottként
-          van nyilvántartva: ezt a bevallást helyesbíteni kell.'
-        retry: Ellenőrzés újra
-        title: A dátum egy benyújtott bevallásra esik
-        unchecked: Nem sikerült ellenőrizni, hogy a dátum benyújtott bevallásra esik-e.
       problem:
         choose_kind: Add meg, hogy kiállítottad vagy befogadtad.
         choose_rate: Válassz kulcsot.
@@ -4381,7 +4364,6 @@ desktop:
         missing: 'Az áttekintéshez még hiányzik: {missing}.'
         unanswered: 'Az áttekintéshez a főkönyvnek válaszolnia kell: próbáld újra.'
       save: Mentés
-      save_anyway: Mentés mégis
       saved: '{number} számla mentve'
       search: Számlák keresése
       search_placeholder: Keresés
@@ -4464,8 +4446,6 @@ desktop:
     loaded_of: '{loaded} / {total} betöltve'
     loading: A napló beolvasása…
     matching:
-      affected: Érintett bevallások
-      affected_none: Nincs érintett bevallás
       ambiguous: Nem egyértelmű
       chip:
         after: Kiállítás után {count} nappal fizetve
@@ -4479,8 +4459,6 @@ desktop:
       choose_note: Ezek a számlák egyformán illenek. Válaszd ki a helyeset; az összekapcsolás
         nem vonható vissza.
       count: 'Javasolt párok: {count}'
-      declaration: Modelo {modelo} · {period} {year}
-      declaration_changes: '{changed} módosult · {removed} törölve'
       direction:
         invoice_only: A számla hivatkozik a tételre, a tétel nem a számlára
         transaction_only: A tétel hivatkozik a számlára, a számla nem a tételre
@@ -4777,6 +4755,7 @@ desktop:
       domestic_identification_on_intra_community_transaction: Spanyol adószám
       eu_member_state_on_export_transaction: Exportállam
       inadmissible_deduction_classification: Levonás
+      inconsistent_amounts: Nem egyező összegek
       invoice_cash_accounting_regime_unmodelled: Pénzforgalmi
       invoice_category_contradicted: IVA-kategória
       invoice_deduction_family_unresolved: Levonás
@@ -4806,6 +4785,7 @@ desktop:
       missing_taxable_base: Adóalap
       movement_invoice_double_count: Kétszer
       one_stop_shop_registration_unstated: Egyablakos rendszer
+      uncategorised_iva_movement: IVA-kategória
       unsupported_currency: EUR-árfolyam
       unsupported_period: Időszak
     reason_detail:
@@ -4816,6 +4796,7 @@ desktop:
         belüli ügyleten
       eu_member_state_on_export_transaction: EU-tagállam exportügyleten
       inadmissible_deduction_classification: A besorolás nem levonható
+      inconsistent_amounts: A tétel összegei nem egyeznek egymással
       invoice_cash_accounting_regime_unmodelled: A pénzforgalmi elszámolás számlákkal
         még nem támogatott
       invoice_category_contradicted: Az IVA-kategória nem illik az országhoz
@@ -4859,6 +4840,7 @@ desktop:
       movement_invoice_double_count: Egyezik egy össze nem kapcsolt számlával
       one_stop_shop_registration_unstated: Nincs számla és nincs megadva egyablakos
         rendszer, ezért nem kerül bevallásra
+      uncategorised_iva_movement: Hiányzik az IVA-kategória
       unsupported_currency: A pénznem nem támogatott
       unsupported_period: Az időszak nem támogatott
     registers:
@@ -9691,23 +9673,6 @@ operation:
               LedgerInvoiceMatchStagedLink:
                 summary: 'Egy hivatkozás, amelyet a személy előkészített, de nem mentett
                   el: a mozgás és a számla, amelyet felvesz.'
-        presented-declarations:
-          description: Megnevezi azokat a már benyújtott bevallásokat, amelyek időszakába
-            a számla dátumai esnek.
-          name: Benyújtott bevallások keresése egy számlához
-          request:
-            model:
-              InvoiceDates:
-                summary: Azok a dátumok, amelyekkel egy számla mentésre kerülne.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         preview:
           description: Megmutatja egy számlatervezet összegeit mentés előtt.
           name: Számla előnézete
@@ -14802,17 +14767,6 @@ tui:
         read: Állapot és ellenőrzések olvasása
         ready: 'Kész: {checked} ellenőrzött tételben nincs megállapítás.'
         review_counts: 'Átnézés: függő {pending}, átnézett {reviewed}, kihagyott {skipped}'
-        stale_filing: 'A(z) {modelo} Modelo ({period} {year}) olyan tételekkel lett
-          beadva, amelyek azóta változtak: {changed} módosult, {removed} törölve'
-        stale_filing_invoices: 'A(z) {modelo} {period} {year} modelót olyan számlákkal
-          vagy azokat kifizető mozgásokkal nyújtottad be, amelyek azóta megváltoztak:
-          {changes} számla'
-        stale_filing_invoices_unavailable: A(z) {modelo} {period} {year} modelót nem
-          sikerült összevetni a számláival
-        stale_filing_register: 'A(z) {modelo} {period} {year} modelót olyan eszköznyilvántartással
-          nyújtottad be, amely azóta megváltozott: {changes} változás'
-        stale_filing_register_unavailable: A(z) {modelo} {period} {year} modelót nem
-          sikerült összevetni az eszköznyilvántartással
         status_heading: 'Állapot: {period}'
         title: A napló állapota és ellenőrzései
         totals: Vállalkozási bevétel {income}, kiadás {expense}, nettó {net}

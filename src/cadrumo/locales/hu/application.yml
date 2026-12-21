@@ -1689,10 +1689,10 @@ application:
         rectification_original_not_stated: csereszámla, de nem adja meg az eredeti
           számla számát
       uncategorised_iva_movement: Ez a tétel nem adja meg az IVA-kategóriáját, ezért
-        nem része az IVA-bevallásoknak (303, 390). A felvételéhez add meg a kategóriáját
+        nem része az IVA-bevallásoknak (303, 390), és ha az adóalapja is hiányzik,
+        a Renta-bevallásoknak (100, 130) sem. A felvételéhez add meg a kategóriáját
         az iva_category mezőben a ledger.classify.single művelettel; a kihagyásához
-        zárd ki a ledger.exclude művelettel. A Renta ugyanezt az adatot igényli a
-        kiadás beszámításához.
+        zárd ki a ledger.exclude művelettel.
       unsupported_currency: A pénzneme (%{currency}) nem váltható át euróra a nyomtatványokhoz.
       unsupported_period: Ennek az időszaknak nincs kezdő és záró dátuma, így a tételeid
         nem ellenőrizhetők rá.
@@ -1714,9 +1714,6 @@ application:
             pénznem, irány és leírás.
           mixed_needs_share: A Vegyes tételnek üzleti arány kell.
           needs_classification: Ehhez a változtatáshoz előbb be kell sorolni a tételt.
-          needs_withholding_category: A megadott alap és áfa többet ad ki, mint a
-            tényleges pénzmozgás. Ez a különbség IRPF-levonás, a mozgás viszont nem
-            ad meg IRPF-kategóriát.
           share_needs_mixed: Üzleti arány csak Vegyes tételnél van.
           transfer_with_tax: A saját számlák közötti átvezetés nem hordoz adóadatot.
         fix:
@@ -1731,8 +1728,6 @@ application:
           mixed_needs_share: Add meg az üzleti arányt százalékként, például 50-et
             az 50%-hoz.
           needs_classification: Sorold be a tételt Üzletinek vagy Magánnak.
-          needs_withholding_category: Add meg, melyik IRPF-kategóriába tartozik a
-            levonás, vagy javítsd az alapot és az áfát, hogy kiadják az összeget.
           share_needs_mixed: Vesd el az arányt, vagy sorold a tételt Vegyesnek.
           transfer_with_tax: Vedd le az adóadatokat az átvezetésről, vagy változtasd
             meg az irányát.
@@ -2213,6 +2208,11 @@ application:
           lehet. Az?
         what_to_do: Ha igen, vedd fel az eszközt, mert értékcsökkenésen keresztül
           vonható le, majd számolj újra. Ha fogyóeszköz, hagyd a tételt változatlanul.
+      ledger_movement_incomplete:
+        what: Néhány tétel hiányos, vagy az összegei nem egyeznek, ezért nem része
+          ennek a bevallásnak, és egyik összegük sem számít bele.
+        what_to_do: Egy tétel felvételéhez pótold a nyilvántartásodban, ami hiányzik,
+          majd számolj újra; ha nem ide tartozik, zárd ki.
       ledger_rows_outside_period:
         what: A nyilvántartásod néhány tételének dátuma kívül esik a bevallás időszakán,
           ezért nem számítanak bele.
@@ -2618,6 +2618,8 @@ application:
       inventory_retired_book_holds_stock: Egy megszüntetett {year}. évi készletnyilvántartásban
         még van készlet. A Napló › Eszközök › Készlet részen állítsd vissza, vagy
         javítsd a készletét.
+      ledger_movement_left_out: 'A(z) {row_date} napi „{row_description}” tétel ({row_amount})
+        kimarad ebből a bevallásból: {movement_gap}.'
       ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
         és {end} között. Nem számítanak bele ebbe a bevallásba.'
       ledger_rows_unplaced: 'Egyetlen adóévhez sem rendelhető tételek: {count}. Ez
@@ -2884,6 +2886,52 @@ application:
         imputacion_derechos_imagen: Képmásjog-imputációs
         other: Egyéb
         trabajo: Munkából származó
+      movement_gap:
+        accrual_conflict: a teljesítési dátumai nem egyeznek egymással
+        accrual_unknown: hiányzik a teljesítés dátuma
+        activity_marked_pending_annual_review: a tevékenységhez van jelölve, de még
+          át kell nézned
+        capital_subsidy_schedule_unknown: hiányzik, hogyan oszlik meg a tőketámogatás
+          az évek között
+        cash_accounting_evidence_incoherent: a pénzforgalmi elszámolás adatai nem
+          egyeznek egymással
+        cuota_on_zero_rated_row: IVA-összeget tartalmaz nulla százalékos kulcs mellett
+        domestic_identification_on_intra_community_transaction: Közösségen belüli
+          ügylet, de a másik fél spanyol adószámmal szerepel
+        eu_member_state_on_export_transaction: export, de a másik fél egy európai
+          uniós országban szerepel
+        inadmissible_deduction_classification: az IVA-ja levonásának fajtája nem illik
+          a kategóriájához
+        inconsistent_irpf_category: 'a teljes összege nem egyezik az adóalappal és
+          az IVA-összeggel: ellenőrizd, vontak-e le IRPF-et'
+        inconsistent_iva_amount: 'az IVA-összege nem az adóalap és a kulcs szorzata:
+          ellenőrizd az IVA-összeget'
+        inconsistent_taxable_base: 'az adóalapja, az IVA-összege és a teljes összege
+          nem egyezik: ellenőrizd az adóalapot'
+        missing_category: hiányzik a kiadási kategóriája
+        missing_counterparty_establishment_on_export: export, de hiányzik a másik
+          fél országa
+        missing_counterparty_identification_state: hiányzik a másik fél közösségi
+          adószámának országa
+        missing_deduction_classification: hiányzik az IVA-ja levonásának fajtája
+        missing_eur_tax_substrate: hiányzik az adóalapja és az IVA-összege euróban
+        missing_iva_amount: hiányzik az IVA-összege
+        missing_iva_rate: hiányzik az IVA-kulcsa
+        missing_ownership_share: hiányzik a tulajdoni hányadod
+        missing_taxable_base: hiányzik az adóalapja
+        missing_usage_ratio: hiányzik, hogy a kiadás mekkora része tartozik a tevékenységhez
+        non_arising_category_for_invoice_side: az IVA-kategóriája nem illik egy ilyen
+          bevételhez vagy kifizetéshez
+        non_zero_rate_on_zero_cuota_category: IVA-kulcsot ad meg, pedig a kategóriájához
+          nem tartozik IVA-összeg
+        recargo_departs_from_published_rate: a recargo de equivalencia összege nem
+          felel meg az érvényes kulcsnak
+        uncategorised_movement: nem adja meg az IVA-kategóriáját
+        unclassified_business_state: nem adja meg, hogy a tevékenységhez tartozik
+          vagy magánjellegű
+        unknown_category: a kiadási kategóriája nem létezik
+        unsupported_currency: hiányzik az euróban kifejezett értéke
+        unsupported_iva_rate: az IVA-kulcsa nem volt érvényben a tétel napján
       named_element: „{name}”
       prior_figure:
         other: egy összeg
@@ -3354,6 +3402,13 @@ application:
         számítási revízió tervezetét.
       export_draft_write_failed: Nem sikerült kiírni a(z) %{calculation_revision_id}
         számítási revízió exportfájlját.
+      export_invoice_comparison_unproven: A Cadrumo nem tudja megerősíteni, hogy a(z)
+        %{modelo} · %{period_words} nyomtatvány még egyezik a számláiddal. Számítsd
+        ki újra, és ellenőrizd az exportálás előtt.
+      export_invoice_drift: A számláid megváltoztak a(z) %{modelo} · %{period_words}
+        nyomtatvány kiszámítása után (%{changed_count} módosult, %{removed_count}
+        törölve, %{added_count} új). Számítsd ki újra, és ellenőrizd az exportálás
+        előtt.
       export_iva_annual_source_evidence_missing: 'Semmi sem jött létre: a számításból
         hiányoznak az általa összegzett év Modelo 303 bevallásainak adatai (%{source_issue_count}).
         Számold ki és ellenőrizd azokat a 303-as bevallásokat, majd számold újra ezt,
@@ -3362,6 +3417,9 @@ application:
         vannak olyan IVA-t tartalmazó tételek, amelyekhez hiányzik a számítás által
         kért számla vagy bizonylat (%{source_issue_count}). Kapcsold hozzájuk a számlát
         a nyilvántartásaidban, számold újra a bevallást, és ellenőrizd, mielőtt exportálod.'
+      export_ledger_drift: A tételeid megváltoztak a(z) %{modelo} · %{period_words}
+        nyomtatvány kiszámítása után (%{changed_count} módosult, %{removed_count}
+        törölve). Számítsd ki újra, és ellenőrizd az exportálás előtt.
       export_ledger_evidence_missing: 'Semmi sem jött létre: a mentett számítás nem
         őrzi meg a nyilvántartásaid általa használt tételeinek bizonylatait. Számold
         újra a bevallást, és ellenőrizd, mielőtt exportálod.'
@@ -3592,6 +3650,7 @@ application:
           telepedett le
         inadmissible_deduction_classification: a levonási besorolása erre az ügyletre
           nem alkalmazható
+        inconsistent_amounts: az összegei nem egyeznek egymással
         invoice_cash_accounting_regime_unmodelled: a pénzforgalmi elszámolást (criterio
           de caja) választottad, amelyben az IVA a fizetéskor keletkezik, és a számláid
           IVA-ja még nem rendelhető időszakhoz a fizetéseik szerint
@@ -3660,8 +3719,7 @@ application:
           amely már bevallja az ügyletet: kapcsold össze őket, vagy vesd el a párosítást'
         one_stop_shop_registration_unstated: a teljesítési hely szabályai miatt nem
           adóköteles, és nincs megadva, hogy egyablakos rendszerben megy-e
-        uncategorised_iva_movement: nem adja meg az IVA-kategóriáját, amelyre a Renta-nak
-          szüksége van a kiadás beszámításához
+        uncategorised_iva_movement: nem adja meg az IVA-kategóriáját
         unsupported_currency: a pénzneme nem váltható át euróra
         unsupported_period: ez az időszak nem ellenőrizhető a Napló alapján
       local_observation_actor_blank: A megfigyelés kézi javításának meg kell neveznie
@@ -4296,6 +4354,10 @@ application:
       invoice_fingerprint_narrower_scope: Ez a(z) %{modelo} %{filing_year}, %{period}
         számítás kevesebb számlaadatot követ, mint amennyire most szüksége van, ezért
         nem igazolható, hogy naprakész. Számítsd újra, mielőtt ellenőrzöd.
+      invoice_fingerprint_superseded_filed: A(z) %{modelo} %{filing_year}, %{period}
+        benyújtottként szerepel, de a számláid azóta megváltoztak (%{changed_count}
+        módosult, %{removed_count} törölve, %{added_count} új). A benyújtott bevallás
+        változatlan marad; ha a módosítás érinti, nyújts be önellenőrzést.
       invoice_fingerprint_unavailable: A Cadrumo nem tudta beolvasni a számláidat,
         hogy összevesse őket a(z) %{modelo} %{filing_year}, %{period} modellel, ezért
         nem igazolható, hogy a számítás naprakész. Próbáld újra, ha már olvashatók.
@@ -4308,11 +4370,6 @@ application:
       iva_compensation_annual_source_evidence_failure: A Modelo 390-hez szükség van
         az év Modelo 303 bevallásainak adataira, és ezekkel kapcsolatban még %{source_issue_count}
         megoldatlan probléma van, ezért ez a bevallás nem fejezhető be.
-      iva_cuota_disagrees_with_rate: A(z) %{transaction_date} dátumú IVA-bejegyzés
-        %{recorded_cuota} EUR IVA-összeget rögzít, de a(z) %{base_amount} EUR alap
-        %{iva_rate_percent} százalékos kulcs mellett %{expected_cuota} EUR-t ad. Javítsd
-        az IVA-összeget, az alapot vagy a kulcsot, majd számolj újra, mielőtt ellenőrzöd
-        ezt a nyilatkozatot.
       iva_deduction_withheld_without_invoice: Ebben az időszakban néhány kiadáshoz
         nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk nem kerül levonásra
         ebben a bevallásban. Beadhatod így is; ha le akarod vonni ezt az IVA-t, csatold
@@ -4336,6 +4393,11 @@ application:
         majd számold újra a bevallást az ellenőrzés előtt.
       iva_wallet_precondition_failed: Nem teljesül a korábbi időszakokból származó
         IVA beszámításának (compensar) egyik feltétele.
+      ledger_movement_incomplete: Ebben az időszakban %{transaction_count} tétel hiányos,
+        vagy az összegei nem egyeznek, ezért kimarad ebből a bevallásból, és egyik
+        összegük sem számít bele. Beadhatod így is; egy tétel felvételéhez pótold
+        a nyilvántartásodban, ami hiányzik, és számolj újra, vagy zárd ki, ha nem
+        ide tartozik.
       ledger_snapshot_drift: 'A nyilvántartásod megváltozott a Modelo %{modelo} (%{filing_year},
         %{period} időszak) kiszámítása óta: %{changed_count} tétel módosult és %{removed_count}
         törlődött. Számítsd ki újra.'
@@ -4357,6 +4419,10 @@ application:
         %{period} időszakának számításával. A benyújtás az összehasonlítás sikeres
         befejezéséig tiltott. Próbáld újra, amikor a nyilvántartásaid elérhetők, és
         számold újra a bevallást, ha a tételek megváltoztak.
+      ledger_snapshot_superseded_filed: A(z) %{modelo} %{filing_year}, %{period} benyújtottként
+        szerepel, de az általa használt tételek azóta megváltoztak (%{changed_count}
+        módosult, %{removed_count} törölve). A benyújtott bevallás változatlan marad;
+        ha a módosítás érinti, nyújts be önellenőrzést.
       limited_subtractions_below_floor: Azok a levonások, amelyek csak a(z) [%{box}]
         rovatban szereplő minimumig (%{floor_value}) alkalmazhatók, összesen %{limited_total}
         összeget tesznek ki, és %{after_limited} összeget hagynak, ami e minimum alatt
@@ -5020,6 +5086,8 @@ application:
           újra.
         amend_filed_declaration: Ellenőrizd, hogy a profil módosítása érinti-e a benyújtott
           bevallást, és ha igen, indíts önellenőrzést.
+        amend_filed_declaration_records: Ellenőrizd, hogy a nyilvántartásod változása
+          érinti-e a benyújtott bevallást, és ha igen, indíts önellenőrzést.
         attach_document: Csatold a bizonylatot a nyilvántartásaid megfelelő tételéhez.
         attach_invoice_document: Nyisd meg a számlát, és csatold a dokumentumát.
         await_update: Ezt itt még nem lehet megoldani. Frissítsd az alkalmazást, amikor
@@ -5045,6 +5113,8 @@ application:
         compare_withholding_with_periodic_returns: 'Nézd át a forrásadó-nyilvántartásodat
           és a negyedéves bevallásokat: javítsd a hiányzó vagy fölösleges tételt,
           vagy nyújts be kiegészítő bevallást arra a negyedévre, amelyik nem egyezik.'
+        complete_entry: Pótold a nyilvántartásodban, ami az egyes tételekből hiányzik,
+          vagy zárd ki a tételt, majd számolj újra.
         correct_and_recalculate: Javítsd ki, amit leír, majd számolj és ellenőrizz
           újra.
         declare_asset_again: Valld be újra ezt a vagyontárgyat ebben a bevallásban.
@@ -5124,7 +5194,6 @@ application:
         ledger_actividad_asset_correct_revision: Javítsd a tevékenységhez rendelt
           eszköz nyilvántartását
         ledger_classify: Sorold be a banki tételeidet
-        ledger_classify_irpf_category: Add meg ennek a tételnek az IRPF-kategóriáját
         ledger_classify_movement: Sorold be ezt a tételt
         ledger_counterparty_filing_name: Add meg a partner nevét a bevalláshoz
         ledger_evidence_review_list: Nézd át a függő dokumentumokat

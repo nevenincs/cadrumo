@@ -10,7 +10,6 @@ import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContr
 import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import { periodScope } from "../../../shell/ledgerScope";
-import type { LedgerStatusProjection } from "../../../shell/ledgerReadContract";
 import {
   readAnswer,
   readFailure,
@@ -26,14 +25,12 @@ export type Facts<T> =
 export type MatchingFacts = {
   invoices: Facts<CatalogueInvoiceSnapshot[]>;
   inconsistencies: Facts<LedgerCheckProjection["link_inconsistencies"]>;
-  affected: Facts<LedgerStatusProjection["stale_filings"]>;
 };
 
 const READING = { phase: "reading", value: null } as const;
 const START: MatchingFacts = {
   invoices: READING,
   inconsistencies: READING,
-  affected: READING,
 };
 
 async function read<T>(
@@ -85,7 +82,6 @@ export function useMatchingFacts(
     setFacts((held) => ({
       invoices: keep(held.invoices),
       inconsistencies: keep(held.inconsistencies),
-      affected: keep(held.affected),
     }));
     const settle =
       <K extends keyof MatchingFacts>(key: K) =>
@@ -109,10 +105,6 @@ export function useMatchingFacts(
         ),
       (result: LedgerCheckProjection) => result.link_inconsistencies,
     ).then(settle("inconsistencies"));
-    void read(
-      () => port.submit("ledger.status", {}),
-      (result: LedgerStatusProjection) => result.stale_filings,
-    ).then(settle("affected"));
   }, [port, reader, shown, generation, wanted, year, code]);
 
   const reread = useCallback(() => setWanted((count) => count + 1), []);
